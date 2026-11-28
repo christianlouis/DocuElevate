@@ -18,7 +18,9 @@ router = APIRouter()
 
 def _require_admin(request: Request):
     """Return the session user if they are an admin, else return None."""
-    user = request.session.get("user")
+    from app.auth import get_current_user
+
+    user = get_current_user(request)
     if not user or not user.get("is_admin"):
         user_email = user.get("email", "anonymous") if user else "anonymous"
         logger.warning(f"Non-admin user {user_email} attempted to access /status")

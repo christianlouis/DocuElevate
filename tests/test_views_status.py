@@ -74,6 +74,7 @@ class TestStatusViews:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("admin_via_auth_helper")
 class TestStatusDashboard:
     """Tests for status_dashboard function."""
 
@@ -87,7 +88,8 @@ class TestStatusDashboard:
         mock_request = MagicMock()
         mock_request.session = {"user": {"email": "user@example.com", "is_admin": False}}
 
-        result = await status_dashboard(mock_request)
+        with patch("app.auth.get_current_user", return_value=mock_request.session["user"]):
+            result = await status_dashboard(mock_request)
 
         assert isinstance(result, RedirectResponse)
         assert result.status_code == 302
@@ -103,7 +105,8 @@ class TestStatusDashboard:
         mock_request = MagicMock()
         mock_request.session = {}
 
-        result = await status_dashboard(mock_request)
+        with patch("app.auth.get_current_user", return_value=None):
+            result = await status_dashboard(mock_request)
 
         assert isinstance(result, RedirectResponse)
         assert result.status_code == 302
@@ -260,6 +263,7 @@ class TestStatusDashboard:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("admin_via_auth_helper")
 class TestContainerInfoDetection:
     """Tests for container information detection logic."""
 

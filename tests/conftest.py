@@ -442,3 +442,16 @@ try:
 except ImportError:
     # OAuth fixtures not available (testcontainers may not be installed)
     pass
+
+
+@pytest.fixture
+def admin_via_auth_helper():
+    """Authenticate as an admin through ``app.auth.get_current_user``.
+
+    Admin guards resolve the user through the central auth helper, which
+    validates the server-side session. Unit tests that call admin-only handlers
+    directly with a mock request use this fixture instead of a bare session dict.
+    """
+    admin_user = {"id": "admin", "email": "admin@example.com", "is_admin": True}
+    with patch("app.auth.get_current_user", return_value=admin_user):
+        yield admin_user
