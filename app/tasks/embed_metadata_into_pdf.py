@@ -264,7 +264,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                     # default-language translation when the document is in a
                     # different language.
                     detected_lang = metadata.get("language") if metadata else None
-                    if detected_lang and extracted_text:
+                    if detected_lang and extracted_text and settings.auto_translate_enabled:
                         try:
                             file_record.detected_language = detected_lang
                             db.commit()

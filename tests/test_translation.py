@@ -198,6 +198,21 @@ class TestTranslateToDefaultLanguageTask:
         mock_provider_fn.assert_not_called()
 
     @pytest.mark.unit
+    @patch("app.tasks.translate_to_default_language.log_task_progress")
+    @patch("app.tasks.translate_to_default_language.get_ai_provider")
+    def test_skip_when_auto_translate_disabled(self, mock_provider_fn, mock_progress, file_with_ocr):
+        """Queued translations are skipped without AI calls when the switch is off."""
+        from app.tasks.translate_to_default_language import translate_to_default_language
+
+        with patch("app.tasks.translate_to_default_language.settings.auto_translate_enabled", False):
+            result = translate_to_default_language.apply(
+                args=[file_with_ocr.id, file_with_ocr.ocr_text, "de"],
+            ).get()
+
+        assert result == {"status": "skipped", "reason": "auto_translate_disabled"}
+        mock_provider_fn.assert_not_called()
+
+    @pytest.mark.unit
     def test_transient_database_failure_is_not_recorded_as_terminal_failure(self, db_session, file_with_ocr):
         """A temporary PostgreSQL outage is retried, not written as terminal failure progress."""
         from app.tasks.translate_to_default_language import translate_to_default_language

@@ -1142,6 +1142,7 @@ Other languages are translated **on the fly** via the AI provider and are not pe
 | **Variable**                 | **Description**                                                                                           | **Default** |
 |------------------------------|-----------------------------------------------------------------------------------------------------------|-------------|
 | `DEFAULT_DOCUMENT_LANGUAGE`  | ISO 639-1 code for the default translation target (e.g. `en`, `de`, `fr`). Documents whose detected language differs are automatically translated into this language after processing. | `en`        |
+| `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `true`      |
 
 Each user can override this global default in their profile (`UserProfile.default_document_language`).
 

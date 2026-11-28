@@ -372,6 +372,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    auto_translate_enabled: bool = Field(
+        default=True,
+        description=(
+            "Automatically translate processed documents into the default document "
+            "language. Disable to save AI calls; on-demand translation via the API/UI "
+            "keeps working. Env: AUTO_TRANSLATE_ENABLED. Default: True."
+        ),
+    )
+
     # Authentication settings
     auth_enabled: bool = True  # Default to enabled
     admin_username: Optional[str] = None
