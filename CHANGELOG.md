@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.198.2 (2026-11-28)
+
+### Bug Fixes
+
+- **security**: Enforce session revocation in admin guards and refuse the demo SESSION_SECRET
+  ([#1342](https://github.com/christianlouis/DocuElevate/pull/1342),
+  [`da4ac37`](https://github.com/christianlouis/DocuElevate/commit/da4ac37dc64c302520e19517f8e6a77eec0f75bc))
+
+
 ## v0.198.1 (2026-11-25)
 
 ### Bug Fixes
