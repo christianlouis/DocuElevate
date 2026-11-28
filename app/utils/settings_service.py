@@ -1079,6 +1079,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "auto_translate_enabled": {
+        "category": "AI Services",
+        "description": (
+            "Automatically translate processed documents into the default document language. "
+            "Disable to save AI calls; on-demand translation via the API/UI keeps working."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # OCR Engine Configuration
     "ocr_providers": {
         "category": "OCR Engines",
