@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.199.0 (2026-11-28)
+
+### Features
+
+- Add AUTO_TRANSLATE_ENABLED toggle for automatic translation
+  ([#1343](https://github.com/christianlouis/DocuElevate/pull/1343),
+  [`ee42435`](https://github.com/christianlouis/DocuElevate/commit/ee4243567754e38ed4d93d02887e88403073ec2e))
+
+
 ## v0.198.2 (2026-11-28)
 
 ### Bug Fixes
