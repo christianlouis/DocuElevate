@@ -137,6 +137,18 @@ def translate_to_default_language(
         A dict with ``status``, ``target_language``, and the translated text length.
     """
     task_id = self.request.id
+
+    # Tasks queued before automatic translation was switched off drain quickly.
+    if not settings.auto_translate_enabled:
+        log_task_progress(
+            task_id,
+            "translate_to_default_language",
+            "skipped",
+            "Automatic translation disabled",
+            file_id=file_id,
+        )
+        return {"status": "skipped", "reason": "auto_translate_disabled"}
+
     target_language = _resolve_default_language(owner_id)
 
     # Nothing to do when the document is already in the target language.
