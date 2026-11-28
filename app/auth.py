@@ -7,7 +7,7 @@ from functools import wraps
 from urllib.parse import urlencode, urlparse
 
 from authlib.integrations.starlette_client import OAuth
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
@@ -401,6 +401,28 @@ def get_current_user(request: Request):
     if _deletion_fenced(request, session_user):
         return None
     return session_user
+
+
+def get_admin_user(request: Request) -> dict | None:
+    """Return the current user when they are an administrator, otherwise ``None``.
+
+    Admin checks must go through :func:`get_current_user` so that revoked or
+    expired server-side sessions, and accounts being deleted, are rejected.
+    Reading ``request.session["user"]`` directly would trust the signed cookie
+    alone, which stays valid until it expires.
+    """
+    user = get_current_user(request)
+    if isinstance(user, dict) and user.get("is_admin"):
+        return user
+    return None
+
+
+def require_admin(request: Request) -> dict:
+    """FastAPI dependency that returns the admin user or raises HTTP 403."""
+    user = get_admin_user(request)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return user
 
 
 def _resolve_bearer_user(request: Request, db: Session) -> dict | None:

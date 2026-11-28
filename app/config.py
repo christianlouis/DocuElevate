@@ -7,6 +7,16 @@ from typing import Any, List, Literal, Optional, Union
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: SESSION_SECRET values that have been published (for example in ``.env.demo``)
+#: and must never be used as the active key. Anyone who knows the key can forge
+#: session cookies and derive the credential-encryption key. They remain
+#: allowed as ``SESSION_SECRET_PREVIOUS`` so operators can rotate away from them.
+PUBLICLY_KNOWN_SESSION_SECRETS: frozenset[str] = frozenset(
+    {
+        "b39fd43f68d0491ca942f28a16e484b1e763fe9accf4445ca2669a5f3b179eb4",
+    }
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
@@ -1890,6 +1900,13 @@ class Settings(BaseSettings):
             raise ValueError("SESSION_SECRET must be set when AUTH_ENABLED=True")
         if info.data.get("auth_enabled") and v and len(v) < 32:
             raise ValueError("SESSION_SECRET must be at least 32 characters long")
+        if v and v.strip() in PUBLICLY_KNOWN_SESSION_SECRETS:
+            raise ValueError(
+                "SESSION_SECRET is the publicly known example value from .env.demo. "
+                "Generate a new one with: python -c 'import secrets; print(secrets.token_hex(32))'. "
+                "To keep stored credentials readable, set SESSION_SECRET_PREVIOUS to the old value "
+                "and run 'python -m app.rotate_encryption_key' (see docs/CredentialRotationGuide.md)."
+            )
         return v
 
     @field_validator("session_secret_previous")

@@ -270,8 +270,9 @@ async def billing_success(request: Request) -> Any:
 
 def _require_admin(request: Request) -> None:
     """Raise 403 if the current session user is not an admin."""
-    user = request.session.get("user") or {}
-    if not user.get("is_admin"):
+    from app.auth import get_admin_user
+
+    if get_admin_user(request) is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
 
 

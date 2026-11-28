@@ -518,7 +518,7 @@ Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP
 | **Variable**            | **Description**                                               |
 |-------------------------|---------------------------------------------------------------|
 | `AUTH_ENABLED`          | Enable or disable authentication (`true`/`false`).           |
-| `SESSION_SECRET`        | Secret key used to encrypt sessions and cookies (at least 32 chars). |
+| `SESSION_SECRET`        | Secret key used to encrypt sessions and cookies (at least 32 chars). Must be unique to your installation: DocuElevate refuses to start with the example value that earlier versions of `.env.demo` shipped. With Docker Compose, leave it empty and the bootstrap service generates one. To move away from a known value, see the [Credential Rotation Guide](CredentialRotationGuide.md). |
 | `SESSION_LIFETIME_DAYS` | Number of days before a server-side session expires. Default: `30`. |
 | `SESSION_LIFETIME_CUSTOM_DAYS` | Override for `SESSION_LIFETIME_DAYS` when set.        |
 | `QR_LOGIN_CHALLENGE_TTL_SECONDS` | How long a QR login challenge is valid (seconds). Default: `120`. |

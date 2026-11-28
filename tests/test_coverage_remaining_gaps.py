@@ -311,6 +311,7 @@ class TestGeneralViewsAdditional:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("admin_via_auth_helper")
 class TestStatusViewsAdditional:
     """Additional tests for status view exception branches."""
 

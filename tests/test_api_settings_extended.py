@@ -16,10 +16,11 @@ class TestSettingsRequireAdmin:
         from app.api.settings import require_admin
 
         mock_request = MagicMock()
-        mock_request.session.get.return_value = {"username": "admin", "is_admin": True}
+        admin_user = {"username": "admin", "is_admin": True}
 
-        result = require_admin(mock_request)
-        assert result == {"username": "admin", "is_admin": True}
+        with patch("app.auth.get_current_user", return_value=admin_user):
+            result = require_admin(mock_request)
+        assert result == admin_user
 
     def test_require_admin_without_admin_user(self):
         """Test that non-admin users are rejected."""
