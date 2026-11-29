@@ -166,7 +166,7 @@ Documentation is a first-class citizen in DocuElevate. Every contribution **must
 ### Documentation Standards
 
 - Keep `docs/` files in sync with code changes in the same PR
-- Update `TODO.md` when completing or adding tasks
+- Open or update a GitHub issue when completing or adding tasks
 - `CHANGELOG.md` is generated automatically—**do not add regular release entries manually**. Retroactive corrections to historical entries are the only acceptable exception.
 - Screenshots in README and docs should reflect current UI; update them when the UI changes significantly
 - Use present tense and second person ("you") in user-facing docs
@@ -426,7 +426,7 @@ DocuElevate/
 - **[docs/CIWorkflow.md](docs/CIWorkflow.md)** - CI pipeline and linter details for maintainers
 - **[ROADMAP.md](ROADMAP.md)** - Future features and long-term vision
 - **[MILESTONES.md](MILESTONES.md)** - Release planning and versioning
-- **[TODO.md](TODO.md)** - Current tasks and priorities
+- **[GitHub milestones](https://github.com/christianlouis/DocuElevate/milestones)** - Current tasks and priorities
 - **[SECURITY.md](SECURITY.md)** - Security policy
 - **[SECURITY_AUDIT.md](SECURITY_AUDIT.md)** - Security findings and improvements
 

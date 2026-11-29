@@ -57,7 +57,7 @@ DocuElevate/
 
 1. **Understand the Context**
    - Read relevant documentation in `docs/`
-   - Check `TODO.md` for current priorities
+   - Check the open GitHub milestones (`Kernjob`, then `Trennung`) for current priorities
    - Review `SECURITY_AUDIT.md` for security considerations
    - Check `ROADMAP.md` for feature direction
 
@@ -733,7 +733,7 @@ mypy app/
 ### How to Document Changes
 1. Update relevant documentation
 2. Add comments for complex logic
-3. Update TODO.md if introducing tech debt
+3. Open a GitHub issue if introducing tech debt
 4. Note breaking changes in commit message
 5. Update API documentation if endpoints changed
 
