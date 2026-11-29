@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.199.2 (2026-11-29)
+
+### Bug Fixes
+
+- API replicas pick up settings saved on another replica; accept OneDrive 200 on replace
+  ([#1344](https://github.com/christianlouis/DocuElevate/pull/1344),
+  [`64229de`](https://github.com/christianlouis/DocuElevate/commit/64229de52cbd0e786cc47b94fc44d11c35903661))
+
+
 ## v0.199.1 (2026-11-29)
 
 ### Bug Fixes
