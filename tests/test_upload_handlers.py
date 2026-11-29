@@ -993,6 +993,32 @@ class TestUploadOneDrive:
 
         assert result["status"] == "Completed"
 
+    def test_replacing_existing_file_returns_200_and_counts_as_success(self, tmp_path):
+        """Graph answers 200 OK when the final chunk replaces an existing item."""
+        fp = str(tmp_path / "doc.pdf")
+        _write_file(fp, b"x" * 100)
+
+        mock_msal_app = MagicMock()
+        mock_msal_app.acquire_token_by_refresh_token.return_value = {"access_token": "tok-abc"}
+        mock_msal = MagicMock()
+        mock_msal.ConfidentialClientApplication.return_value = mock_msal_app
+        mock_post_resp = MagicMock()
+        mock_post_resp.json.return_value = {"uploadUrl": "https://upload.example.com/session"}
+        mock_put_resp = MagicMock()
+        mock_put_resp.status_code = 200
+        mock_requests = MagicMock()
+        mock_requests.post.return_value = mock_post_resp
+        mock_requests.put.return_value = mock_put_resp
+
+        with patch.dict("sys.modules", {"msal": mock_msal, "requests": mock_requests}):
+            result = self._call(
+                fp,
+                {"folder_path": "Documents/DocuElevate", "tenant_id": "my-tenant"},
+                {"client_id": "cid", "client_secret": "csec", "refresh_token": "rtoken"},
+            )
+
+        assert result["status"] == "Completed"
+
 
 # ---------------------------------------------------------------------------
 # finalize_document_storage - uncovered branches

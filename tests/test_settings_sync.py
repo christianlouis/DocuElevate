@@ -209,3 +209,49 @@ def test_reload_if_stale_ocr_error(
     mock_ensure_ocr.assert_called_once()
     assert "Could not schedule OCR language check on worker: OCR error" in caplog.text
     assert app.utils.settings_sync._last_seen_version == "new_version"
+
+
+@patch("app.utils.settings_sync.redis.from_url")
+@patch("app.utils.config_loader.reload_settings_from_db", return_value=True)
+@patch("app.auth.refresh_social_providers")
+def test_api_reload_skips_first_check_then_reloads_on_change(
+    mock_refresh, mock_reload, mock_redis, reset_last_seen_version
+):
+    """Another replica's save must reach this API process without a restart."""
+    from app.utils.settings_sync import reload_api_settings_if_stale
+
+    mock_redis.return_value.get.return_value = b"1.0"
+    assert reload_api_settings_if_stale() is False  # start-up: only remember
+    mock_reload.assert_not_called()
+
+    assert reload_api_settings_if_stale() is False  # unchanged
+    mock_reload.assert_not_called()
+
+    mock_redis.return_value.get.return_value = b"2.0"
+    assert reload_api_settings_if_stale() is True
+    mock_reload.assert_called_once()
+    mock_refresh.assert_called_once()
+    assert app.utils.settings_sync._last_seen_version == "2.0"
+
+
+@patch("app.utils.settings_sync.redis.from_url", side_effect=ConnectionError("down"))
+@patch("app.utils.config_loader.reload_settings_from_db")
+def test_api_reload_tolerates_redis_outage(mock_reload, mock_redis, reset_last_seen_version):
+    from app.utils.settings_sync import reload_api_settings_if_stale
+
+    assert reload_api_settings_if_stale() is False
+    mock_reload.assert_not_called()
+
+
+@patch("app.utils.settings_sync.redis.from_url")
+@patch("app.utils.config_loader.reload_settings_from_db", return_value=True)
+@patch("app.utils.ocr_language_manager.ensure_ocr_languages_async")
+@patch("app.utils.settings_sync.time.time", return_value=777.0)
+def test_notify_marks_own_version_as_seen(mock_time, mock_ocr, mock_reload, mock_redis, reset_last_seen_version):
+    from app.utils.settings_sync import reload_api_settings_if_stale
+
+    notify_settings_updated()
+    mock_reload.reset_mock()
+    mock_redis.return_value.get.return_value = b"777.0"
+    assert reload_api_settings_if_stale() is False
+    mock_reload.assert_not_called()
