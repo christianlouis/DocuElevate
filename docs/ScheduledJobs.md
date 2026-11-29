@@ -59,7 +59,7 @@ exists on disk are queued; others are skipped and counted.
 |---|---|
 | **Task** | `app.tasks.batch_tasks.cleanup_temp_files` |
 | **Default schedule** | Daily at 03:30 UTC (cron `30 3 * * *`) |
-| **Purpose** | Removes stale files from `workdir/tmp`. Only files older than 24 hours that are not referenced by any active processing job are deleted. |
+| **Purpose** | Removes stale files from `workdir/tmp`. Only files older than 7 days that are not referenced by any active processing job are deleted. |
 
 ---
 

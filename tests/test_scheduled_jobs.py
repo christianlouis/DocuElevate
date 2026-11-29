@@ -1345,6 +1345,43 @@ class TestReprocessFailedDocumentsQueuing:
         assert result["queued"] == 1
         assert result["skipped"] == 0
 
+    def test_requeues_from_original_when_tmp_copy_is_gone(self, sj_engine, tmp_path):
+        """A failed file whose tmp copy was cleaned up is re-queued from its saved original."""
+        from app.models import FileProcessingStep
+        from app.tasks.batch_tasks import reprocess_failed_documents
+
+        Session = sessionmaker(bind=sj_engine)
+        session = Session()
+        original = tmp_path / "original.pdf"
+        original.write_bytes(b"%PDF")
+        record = _make_file_record(
+            session,
+            filehash="hash_fail_orig",
+            local_filename=str(tmp_path / "tmp" / "gone.pdf"),
+            original_file_path=str(original),
+        )
+        session.add(FileProcessingStep(file_id=record.id, step_name="embed_metadata_into_pdf", status="failure"))
+        session.commit()
+        session.close()
+
+        dispatched = []
+        with (
+            patch("app.tasks.batch_tasks.SessionLocal") as mock_sl,
+            patch("app.tasks.batch_tasks._update_job_status"),
+        ):
+            real_session = sessionmaker(bind=sj_engine)()
+            mock_sl.return_value.__enter__ = MagicMock(return_value=real_session)
+            mock_sl.return_value.__exit__ = MagicMock(return_value=False)
+
+            with patch("app.tasks.process_document.process_document") as mock_pd:
+                mock_pd.delay = MagicMock(side_effect=lambda *a, **kw: dispatched.append((a, kw)))
+                result = reprocess_failed_documents()
+
+            real_session.close()
+
+        assert result["queued"] == 1
+        assert dispatched[0][0][0] == str(original)
+
 
 @pytest.mark.unit
 class TestCleanupTempFilesEdgeCases:

@@ -129,7 +129,7 @@ DEFAULT_JOBS: list[dict[str, Any]] = [
         "display_name": "Clean Up Temporary Files",
         "description": (
             "Removes stale files from the workdir/tmp directory. "
-            "Only files older than 24 hours that are not referenced by any active "
+            "Only files older than 7 days that are not referenced by any active "
             "processing job are deleted. Runs daily at 03:30 UTC by default."
         ),
         "task_name": "app.tasks.batch_tasks.cleanup_temp_files",

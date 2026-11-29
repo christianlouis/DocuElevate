@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import pypdf
+from sqlalchemy.exc import SQLAlchemyError
 
 # Import the shared Celery instance
 from app.celery_app import celery
@@ -86,6 +87,59 @@ def persist_metadata(metadata, final_pdf_path, original_file_path=None, processe
     return json_path
 
 
+def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str) -> str | None:
+    """Find a usable source PDF when the intermediate file handed to this task is gone.
+
+    Intermediate pipeline files in ``workdir/tmp`` can disappear while a task waits in
+    a long queue (for example through the temp-file cleanup job). The metadata has
+    already been extracted at that point, so embedding it into the document's working
+    copy (``FileRecord.local_filename``) or a fresh tmp copy of the saved original is
+    better than failing the whole document.
+
+    Args:
+        missing_path: The path this task was given, which no longer exists.
+        file_id: The ``FileRecord`` id, if known.
+        task_id: Celery task id, used for logging.
+
+    Returns:
+        A path inside ``workdir/tmp`` that exists, or ``None`` if nothing was found.
+    """
+    if file_id is None:
+        return None
+    try:
+        with SessionLocal() as db:
+            record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
+            if record is None:
+                return None
+            working_copy = record.local_filename
+            original = record.original_file_path
+    except SQLAlchemyError as exc:
+        logger.error(f"[{task_id}] Could not look up file_id {file_id} to recover its source: {exc}")
+        return None
+
+    tmp_dir = Path(settings.workdir) / TMP_SUBDIR
+    try:
+        tmp_resolved = tmp_dir.resolve()
+        if working_copy and working_copy != missing_path:
+            candidate = Path(working_copy).resolve()
+            if candidate.is_relative_to(tmp_resolved) and candidate.is_file():
+                logger.warning(f"[{task_id}] Intermediate file missing; using working copy {candidate.name}")
+                return str(candidate)
+
+        if original and os.path.isfile(original):
+            # Copy into tmp under the missing file's (sanitized) name, so the original
+            # itself is never modified or deleted by the post-embed cleanup.
+            target_name = sanitize_filename(os.path.basename(missing_path)) or f"recovered_{file_id}.pdf"
+            target = tmp_dir / target_name
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy(original, target)
+            logger.warning(f"[{task_id}] Intermediate file missing; restored {target.name} from the saved original")
+            return str(target)
+    except (OSError, ValueError) as exc:
+        logger.error(f"[{task_id}] Could not recover a source file for file_id {file_id}: {exc}")
+    return None
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, metadata: dict, file_id: int = None):
     """
@@ -121,11 +175,15 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
             if file_record:
                 file_id = file_record.id
 
-    # Check for file existence; if not found, try the known shared tmp directory.
+    # Check for file existence; if not found, try the known shared tmp directory,
+    # then fall back to the document's own working copy or its saved original.
     if not os.path.exists(local_file_path):
         alt_path = os.path.join(settings.workdir, TMP_SUBDIR, os.path.basename(local_file_path))
-        if os.path.exists(alt_path):
-            local_file_path = alt_path
+        recovered_path = alt_path if os.path.exists(alt_path) else None
+        if recovered_path is None:
+            recovered_path = _recover_missing_source(local_file_path, file_id, task_id)
+        if recovered_path:
+            local_file_path = recovered_path
         else:
             logger.error(f"[{task_id}] Local file {local_file_path} not found, cannot embed metadata.")
             log_task_progress(
