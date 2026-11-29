@@ -292,8 +292,18 @@ async def lifespan(app: FastAPI):
     except Exception:
         logging.debug("Compliance template seeding skipped — DB may not be ready yet")  # noqa: S110
 
+    # Keep this API process's settings in step with changes saved through
+    # another replica (the save only reloads the process that handled it).
+    import asyncio as _asyncio
+
+    from app.utils.settings_sync import api_settings_reload_loop
+
+    _settings_reload_task = _asyncio.create_task(api_settings_reload_loop())
+
     # Application is now running
     yield
+
+    _settings_reload_task.cancel()
 
     # Shutdown: Cleanup tasks
     try:

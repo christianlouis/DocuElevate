@@ -50,12 +50,16 @@ def notify_settings_updated() -> None:
     Errors are caught and logged rather than raised so that a Redis
     connectivity issue does not prevent the primary save from succeeding.
     """
+    global _last_seen_version
     try:
         from app.config import settings
 
         r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
         version = str(time.time())
         r.set(SETTINGS_VERSION_KEY, version)
+        # This process reloads right below, so it need not reload again
+        # when its own API poll sees the new version.
+        _last_seen_version = version
         logger.debug(f"Settings version bumped to {version}")
     except Exception as exc:
         logger.warning(f"Could not publish settings update to Redis: {exc}")
@@ -145,3 +149,65 @@ def register_settings_reload_signal() -> None:
                 )
 
     logger.info("Settings reload signal handler registered on task_prerun")
+
+
+#: Seconds between settings version checks in an API process.
+API_SETTINGS_POLL_SECONDS: float = 5.0
+
+
+def reload_api_settings_if_stale() -> bool:
+    """
+    Reload this API process's settings when another process saved a change.
+
+    ``notify_settings_updated`` only reloads the process that handled the save.
+    With several API replicas, the others would keep serving old values (for
+    example empty OAuth app credentials) until they restart.  This compares the
+    shared Redis version key with the version this process last saw and
+    reloads from the database when it changed.
+
+    Returns:
+        True if settings were reloaded, False otherwise.
+    """
+    global _last_seen_version
+    from app.config import settings
+
+    try:
+        r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+        current_version = (r.get(SETTINGS_VERSION_KEY) or b"").decode()
+    except Exception as exc:
+        logger.debug("API settings version check skipped: %s", type(exc).__name__)
+        return False
+
+    if not current_version or current_version == _last_seen_version:
+        return False
+    if not _last_seen_version:
+        # First check after start-up: settings were just loaded from the
+        # database, so only remember the version.
+        _last_seen_version = current_version
+        return False
+
+    from app.utils.config_loader import reload_settings_from_db
+
+    if not reload_settings_from_db(settings):
+        return False
+    _last_seen_version = current_version
+    logger.info("API settings reloaded after a change in another process (version=%s)", current_version)
+    try:
+        from app.auth import refresh_social_providers
+
+        refresh_social_providers()
+    except Exception as exc:
+        logger.warning("Could not refresh social login providers after settings reload: %s", exc)
+    return True
+
+
+async def api_settings_reload_loop(interval: float = API_SETTINGS_POLL_SECONDS) -> None:
+    """Poll the settings version key and reload stale API settings until cancelled."""
+    import asyncio
+
+    while True:
+        try:
+            await asyncio.to_thread(reload_api_settings_if_stale)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("API settings reload check failed: %s", exc)
+        await asyncio.sleep(interval)

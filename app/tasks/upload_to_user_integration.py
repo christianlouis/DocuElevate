@@ -369,7 +369,8 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
                 "Content-Range": f"bytes {start}-{end}/{file_size}",
             }
             upload_resp = _requests.put(upload_url, headers=upload_headers, data=chunk, timeout=120)
-            if upload_resp.status_code not in (201, 202):
+            # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
+            if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"OneDrive chunk upload failed: {upload_resp.status_code}")
             chunk_num += 1
 
@@ -1180,7 +1181,8 @@ def _upload_sharepoint(file_path: str, cfg: dict[str, Any], creds: dict[str, Any
                 "Content-Range": f"bytes {start}-{end}/{file_size}",
             }
             upload_resp = _requests.put(upload_url, headers=upload_headers, data=chunk, timeout=120)
-            if upload_resp.status_code not in (201, 202):
+            # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
+            if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"SharePoint chunk upload failed: {upload_resp.status_code}")
             chunk_num += 1
 
