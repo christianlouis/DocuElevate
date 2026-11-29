@@ -264,7 +264,11 @@ def reprocess_failed_documents() -> dict:
 # ---------------------------------------------------------------------------
 
 #: Files in ``workdir/tmp`` that are older than this threshold are deleted.
-_TEMP_FILE_MAX_AGE_HOURS: int = 24
+#: Intermediate pipeline files (e.g. OCR output) are not referenced by
+#: ``FileRecord.local_filename``, so they are only protected by their age.
+#: During a large backlog a document can wait in the queue for more than a
+#: day between metadata extraction and embedding, so keep a generous margin.
+_TEMP_FILE_MAX_AGE_HOURS: int = 7 * 24
 
 
 @celery.task(name="app.tasks.batch_tasks.cleanup_temp_files")
@@ -274,7 +278,7 @@ def cleanup_temp_files(max_age_hours: int = _TEMP_FILE_MAX_AGE_HOURS) -> dict:
 
     A file is considered stale when **both** of the following are true:
 
-    1. Its modification time is older than *max_age_hours* (default 24 h).
+    1. Its modification time is older than *max_age_hours* (default 7 days).
     2. No ``FileRecord.local_filename`` points to it  **or**  the file is not
        referenced by any active in-progress processing step.
 
@@ -283,7 +287,7 @@ def cleanup_temp_files(max_age_hours: int = _TEMP_FILE_MAX_AGE_HOURS) -> dict:
 
     Args:
         max_age_hours: Minimum age (in hours) before a temp file is eligible
-                       for deletion.  Defaults to 24.
+                       for deletion.  Defaults to 168 (7 days).
 
     Returns:
         A summary dict with ``deleted`` and ``skipped`` counts.
