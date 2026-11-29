@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.199.1 (2026-11-29)
+
+### Bug Fixes
+
+- Bulk-upload websocket off the event loop; keep and recover intermediate files during backlogs
+  ([#1341](https://github.com/christianlouis/DocuElevate/pull/1341),
+  [`eff4ad9`](https://github.com/christianlouis/DocuElevate/commit/eff4ad9f0099ca1d2a9435be65caab2d29c8b012))
+
+
 ## v0.199.0 (2026-11-28)
 
 ### Features
