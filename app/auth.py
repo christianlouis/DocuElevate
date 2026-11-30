@@ -17,6 +17,7 @@ from starlette.responses import RedirectResponse
 from app.config import settings
 from app.database import get_db
 from app.middleware.audit_log import get_client_ip
+from app.middleware.rate_limit import check_auth_rate_limit
 
 # Conditional imports: only used when multi_user_enabled=True. Imported here at
 # module level (not inside auth()) so they don't incur repeated import overhead.
@@ -1276,6 +1277,9 @@ async def auth(request: Request, db: Session = Depends(get_db)):
     table is never queried — only the configured ADMIN_USERNAME / ADMIN_PASSWORD
     are accepted, preserving full backward compatibility.
     """
+    if check_auth_rate_limit(request) is not None:
+        return RedirectResponse(url="/login?error=Too+many+login+attempts.+Please+wait+a+minute.", status_code=302)
+
     form_data = await request.form()
     username = form_data.get("username")
     password = form_data.get("password")

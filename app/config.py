@@ -1696,6 +1696,15 @@ class Settings(BaseSettings):
         description="Stricter rate limit for authentication endpoints to prevent brute force attacks.",
     )
 
+    integration_allowed_private_hosts: Optional[str] = Field(
+        default=None,
+        description=(
+            "Comma-separated hostnames, IPs or CIDR ranges that user integrations (storage destinations, "
+            "WebDAV/Nextcloud/S3 watch folders) may reach even though they are private or internal, "
+            "e.g. 'paperless.home.lan,10.0.0.0/8'. Empty (default) blocks all private targets (SSRF protection)."
+        ),
+    )
+
     # CORS Configuration (see SECURITY_AUDIT.md – Infrastructure Security section)
     # Disabled by default since most deployments use a reverse proxy (Traefik, Nginx, etc.)
     # that already adds CORS headers. Enable only if deploying without a reverse proxy or if

@@ -2220,6 +2220,7 @@ def _pull_user_integration_watch_folders() -> dict:
 
         from app.models import IntegrationDirection, IntegrationType, UserIntegration
         from app.utils.encryption import decrypt_value
+        from app.utils.network import find_blocked_integration_host
 
         db = _get_db_session()
         try:
@@ -2276,6 +2277,19 @@ def _pull_user_integration_watch_folders() -> dict:
                         queue_dropbox_watch_sync(integ.id, db)
                         n = 0
                     elif source_type in _USER_WF_CLOUD_HANDLERS:
+                        # SSRF protection at connect time: user-supplied endpoints must not be internal.
+                        blocked_host = find_blocked_integration_host(IntegrationType.WATCH_FOLDER, cfg)
+                        if blocked_host:
+                            error_msg = f"Watch folder host {blocked_host} is on a private network and is not allowed"
+                            logger.warning(
+                                "SSRF blocked: watch folder integration %d (owner %s) points at %s",
+                                integ.id,
+                                integ.owner_id,
+                                blocked_host,
+                            )
+                            integ.last_error = error_msg[:_MAX_ERROR_LENGTH]
+                            db.commit()
+                            continue
                         # Cloud source — decrypt per-user credentials and delegate
                         raw_creds = decrypt_value(integ.credentials) if integ.credentials else None
                         creds = _json.loads(raw_creds) if raw_creds else {}

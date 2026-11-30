@@ -300,6 +300,22 @@ def _validate_destination_size_config(
 # ---------------------------------------------------------------------------
 
 
+def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | None) -> None:
+    """Reject configs that point at private or internal hosts (SSRF protection at save time)."""
+    from app.utils.network import find_blocked_integration_host
+
+    blocked = find_blocked_integration_host(integration_type, config)
+    if blocked:
+        logger.warning("SSRF blocked: %s integration config points at private host %s", integration_type, blocked)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "The configured host points to a private or internal network and is not allowed. "
+                "An administrator can permit it with INTEGRATION_ALLOWED_PRIVATE_HOSTS."
+            ),
+        )
+
+
 def _to_response(integration: UserIntegration) -> dict[str, Any]:
     """Serialise a :class:`UserIntegration` row to a response dict.
 
@@ -406,6 +422,7 @@ def create_integration(
     _validate_direction(body.direction)
     _validate_integration_type(body.integration_type)
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id)
+    _validate_integration_hosts(body.integration_type, body.config)
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
 
@@ -489,6 +506,7 @@ def update_integration(
         integration.name = body.name
     if body.config is not None:
         _validate_destination_size_config(integration.integration_type, body.config, db, owner_id)
+        _validate_integration_hosts(integration.integration_type, body.config)
         integration.config = json.dumps(body.config)
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
