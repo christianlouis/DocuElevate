@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.200.1 (2026-11-30)
+
+### Bug Fixes
+
+- **security**: Stripe webhook fails closed, auth rate limiting, SSRF checks for integrations
+  ([#1356](https://github.com/christianlouis/DocuElevate/pull/1356),
+  [`5c5bd9a`](https://github.com/christianlouis/DocuElevate/commit/5c5bd9a75bdff4bcde7f738d68d0057ec6b32e6e))
+
+
 ## v0.200.0 (2026-11-30)
 
 ### Features
