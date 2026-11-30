@@ -176,6 +176,8 @@ Stripe webhooks allow DocuElevate to sync subscription status in real time.
    - `customer.subscription.deleted`
    - `invoice.payment_failed`
 5. Copy the **Signing secret** and set `STRIPE_WEBHOOK_SECRET` in your environment.
+   The webhook endpoint rejects every request with `503` until this secret is set, so
+   unsigned (possibly forged) events are never processed.
 
 #### Local testing with Stripe CLI
 
@@ -237,7 +239,7 @@ When a subscription is cancelled, Stripe fires `customer.subscription.deleted` a
 | `ALLOW_LOCAL_SIGNUP` | bool | `false` | Allow users to self-register with email/password |
 | `STRIPE_SECRET_KEY` | string | — | Stripe API secret key |
 | `STRIPE_PUBLISHABLE_KEY` | string | — | Stripe API publishable key |
-| `STRIPE_WEBHOOK_SECRET` | string | — | Webhook signing secret from Stripe Dashboard |
+| `STRIPE_WEBHOOK_SECRET` | string | — | Webhook signing secret from Stripe Dashboard. Required for the webhook: without it, `/api/billing/webhook` returns `503` |
 | `STRIPE_SUCCESS_URL` | string | — | Override redirect URL after successful checkout |
 | `STRIPE_CANCEL_URL` | string | — | Override redirect URL when checkout is cancelled |
 

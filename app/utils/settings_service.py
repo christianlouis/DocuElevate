@@ -3738,7 +3738,7 @@ SETTING_METADATA = {
     },
     "stripe_webhook_secret": {
         "category": "Billing",
-        "description": "Stripe webhook signing secret (starts with whsec_). Used to verify incoming webhook payloads.",
+        "description": "Stripe webhook signing secret (starts with whsec_). Required: the webhook rejects all events while it is unset.",
         "type": "string",
         "sensitive": True,
         "required": False,
