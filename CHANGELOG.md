@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Reprioritize roadmap around core-job reliability and per-person carve-out
+  ([#1353](https://github.com/christianlouis/DocuElevate/pull/1353),
+  [`3428591`](https://github.com/christianlouis/DocuElevate/commit/34285911838d8c392ed3577a93c55468f0f1ccfe))
+
+
 ## v0.199.2 (2026-11-29)
 
 ### Bug Fixes
