@@ -521,10 +521,10 @@ Retrieve a paginated list of processed files with advanced filtering and sorting
 - `sort_order` (optional, default: desc): Sort order (`asc` or `desc`)
 - `search` (optional): Search in filename (partial match)
 - `mime_type` (optional): Filter by exact MIME type (e.g. `application/pdf`)
-- `status` (optional): Filter by processing status (`pending`, `processing`, `completed`, `failed`, `duplicate`)
+- `status` (optional): Filter by status (`pending`, `processing`, `completed`, `failed`, `delivery_incomplete`, `duplicate`). `failed` means processing failed (OCR, metadata, embedding, finalizing) and the document needs a person. `delivery_incomplete` means the document was processed but at least one destination did not accept it.
 - `date_from` (optional): Filter files created on or after this date (ISO 8601, e.g. `2026-01-01`)
 - `date_to` (optional): Filter files created on or before this date (ISO 8601, e.g. `2026-12-31`)
-- `storage_provider` (optional): Filter by storage provider (e.g. `dropbox`, `s3`, `google_drive`, `onedrive`, `nextcloud`)
+- `storage_provider` (optional): Filter by destination (e.g. `dropbox`, `s3`, `google_drive`, `onedrive`, `nextcloud`, `user_integration_12`). Returns files delivered there. Combined with `status=delivery_incomplete` it returns files whose delivery there failed.
 - `tags` (optional): Filter by tags in AI metadata (comma-separated, AND logic, e.g. `invoice,amazon`)
 - `ocr_quality` (optional): Filter by AI-assessed OCR quality score (`poor` = score below threshold, `good` = score at or above threshold, `unchecked` = not yet assessed). The threshold is configured via `TEXT_QUALITY_THRESHOLD` (default: 85).
 
@@ -546,9 +546,17 @@ GET /api/files?status=completed&mime_type=application/pdf&tags=invoice&date_from
       "mime_type": "application/pdf",
       "created_at": "2026-04-15T12:30:45Z",
       "processing_status": {
-        "status": "completed",
-        "last_step": "send_to_all_destinations",
-        "has_errors": false,
+        "status": "delivery_incomplete",
+        "processing_status": "completed",
+        "delivery_status": "incomplete",
+        "destinations": [
+          {"destination": "dropbox", "step_name": "upload_to_dropbox", "status": "success",
+           "error": null, "updated_at": "2026-04-15T12:31:02"},
+          {"destination": "google_drive", "step_name": "upload_to_google_drive", "status": "failure",
+           "error": "Storage quota exceeded", "updated_at": "2026-04-15T12:31:05"}
+        ],
+        "last_step": "upload_to_google_drive",
+        "has_errors": true,
         "total_steps": 8
       }
     }
@@ -563,6 +571,16 @@ GET /api/files?status=completed&mime_type=application/pdf&tags=invoice&date_from
   }
 }
 ```
+
+`processing_status` fields:
+
+- `status`: the overall state that existing clients read: `pending`, `processing`, `completed`, `failed`, `delivery_incomplete` or `duplicate`. A failed destination no longer turns this into `failed`.
+- `processing_status`: `pending`, `processing`, `completed` or `failed` (ingest, OCR, metadata, embedding, finalizing).
+- `delivery_status`: `none` (no destinations), `pending`, `in_progress`, `delivered` or `incomplete`.
+- `destinations`: one entry per destination with its `status` (`pending`, `in_progress`, `success`, `skipped`, `failure`) and the last `error`.
+- `has_errors`: `true` if any step failed, including deliveries.
+
+`GET /api/files/{file_id}` returns the same `processing_status` object.
 
 > **Tip**: Filter state is reflected in query parameters, making URLs shareable as bookmarks or direct links.
 

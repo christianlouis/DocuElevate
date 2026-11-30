@@ -225,6 +225,7 @@
       { label: 'Processing', value: summary.processing, color: 'bg-blue-100 text-blue-800', icon: 'fa-spinner text-blue-500' },
       { label: 'Pending', value: summary.pending, color: 'bg-yellow-100 text-yellow-800', icon: 'fa-clock text-yellow-500' },
       { label: 'Failed', value: summary.failed, color: 'bg-red-100 text-red-800', icon: 'fa-times-circle text-red-500' },
+      { label: 'Delivery incomplete', value: summary.delivery_incomplete || 0, color: 'bg-orange-100 text-orange-800', icon: 'fa-truck text-orange-500' },
       { label: 'Total Files', value: summary.total_files, color: 'bg-gray-100 text-gray-700', icon: 'fa-folder text-gray-500' },
     ];
     tbody.innerHTML = rows.map(r => `

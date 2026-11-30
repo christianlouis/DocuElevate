@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import FileProcessingStep, FileRecord
+from app.utils.delivery_status import PROCESSING_STATUS_STEPS
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/queue", tags=["queue"])
@@ -133,9 +134,12 @@ def _get_db_processing_summary(db: Session) -> dict[str, Any]:
             or 0
         )
 
-        # Count files with at least one failure and no in_progress
-        failed_subq = (
-            db.query(FileProcessingStep.file_id).filter(FileProcessingStep.status == "failure").distinct().subquery()
+        # Processing failures ("needs a person") are counted apart from delivery
+        # failures ("processed, waiting for a destination"), and neither while
+        # something is still running.
+        processing_steps = set(PROCESSING_STATUS_STEPS) | {"check_for_duplicates"}
+        delivery_step = FileProcessingStep.step_name.startswith("upload_to_", autoescape=True) | (
+            FileProcessingStep.step_name.startswith("queue_", autoescape=True)
         )
         in_progress_subq = (
             db.query(FileProcessingStep.file_id)
@@ -143,9 +147,28 @@ def _get_db_processing_summary(db: Session) -> dict[str, Any]:
             .distinct()
             .subquery()
         )
+        processing_failed_subq = (
+            db.query(FileProcessingStep.file_id)
+            .filter(FileProcessingStep.status == "failure", FileProcessingStep.step_name.in_(processing_steps))
+            .distinct()
+            .subquery()
+        )
+        delivery_failed_subq = (
+            db.query(FileProcessingStep.file_id)
+            .filter(FileProcessingStep.status == "failure", delivery_step)
+            .distinct()
+            .subquery()
+        )
         failed_count = (
-            db.query(func.count(func.distinct(failed_subq.c.file_id)))
-            .filter(~failed_subq.c.file_id.in_(db.query(in_progress_subq.c.file_id)))
+            db.query(func.count(func.distinct(processing_failed_subq.c.file_id)))
+            .filter(~processing_failed_subq.c.file_id.in_(db.query(in_progress_subq.c.file_id)))
+            .scalar()
+            or 0
+        )
+        delivery_incomplete_count = (
+            db.query(func.count(func.distinct(delivery_failed_subq.c.file_id)))
+            .filter(~delivery_failed_subq.c.file_id.in_(db.query(in_progress_subq.c.file_id)))
+            .filter(~delivery_failed_subq.c.file_id.in_(db.query(processing_failed_subq.c.file_id)))
             .scalar()
             or 0
         )
@@ -194,6 +217,7 @@ def _get_db_processing_summary(db: Session) -> dict[str, Any]:
             "total_files": total_files,
             "processing": processing_count,
             "failed": failed_count,
+            "delivery_incomplete": delivery_incomplete_count,
             "completed": completed_count,
             "pending": pending_count,
             "recent_processing": recent_list,
@@ -204,6 +228,7 @@ def _get_db_processing_summary(db: Session) -> dict[str, Any]:
             "total_files": 0,
             "processing": 0,
             "failed": 0,
+            "delivery_incomplete": 0,
             "completed": 0,
             "pending": 0,
             "recent_processing": [],
