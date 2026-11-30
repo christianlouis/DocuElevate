@@ -8,8 +8,21 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.models import FileProcessingStep, FileRecord, ProcessingLog
-from app.utils.pipeline_stages import normalize_stage_name
-from app.utils.step_manager import TERMINAL_STEP, get_file_overall_status
+from app.utils.delivery_status import PROCESSING_STATUS_STEPS, summarize_steps
+from app.utils.step_manager import get_file_overall_status
+
+
+def pending_status_dict() -> Dict:
+    """Status for a file without any recorded steps."""
+    return {
+        "status": "pending",
+        "processing_status": "pending",
+        "delivery_status": "none",
+        "destinations": [],
+        "last_step": None,
+        "has_errors": False,
+        "total_steps": 0,
+    }
 
 
 def get_file_processing_status(db: Session, file_id: int) -> Dict:
@@ -29,6 +42,9 @@ def get_file_processing_status(db: Session, file_id: int) -> Dict:
     if file_record and file_record.is_duplicate:
         return {
             "status": "duplicate",
+            "processing_status": "completed",
+            "delivery_status": "none",
+            "destinations": [],
             "last_step": "check_for_duplicates",
             "has_errors": False,
             "total_steps": 0,
@@ -47,6 +63,9 @@ def get_file_processing_status(db: Session, file_id: int) -> Dict:
 
     return {
         "status": overall_status["status"],
+        "processing_status": overall_status.get("processing_status", "pending"),
+        "delivery_status": overall_status.get("delivery_status", "none"),
+        "destinations": overall_status.get("destinations", []),
         "last_step": latest_step.step_name if latest_step else None,
         "has_errors": overall_status["has_errors"],
         "total_steps": overall_status["total_steps"],
@@ -61,7 +80,7 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
     - Main steps: create_file_record, check_text, extract_text, process_with_ocr,
                   process_with_azure_document_intelligence (legacy), extract_metadata_with_gpt,
                   embed_metadata_into_pdf, finalize_document_storage, send_to_all_destinations
-    - Upload steps: upload_to_*
+    - Delivery steps: upload_to_* (reported separately as delivery status)
 
     Diagnostic/internal steps (poll_task, upload_file, set_custom_fields, etc.) are ignored.
 
@@ -81,29 +100,7 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
     # Define which steps are "real" status-determining steps
     from app.config import settings
 
-    REAL_STEPS = {
-        "create_file_record",
-        "check_text",
-        "extract_text",
-        "process_with_ocr",
-        "process_with_azure_document_intelligence",
-        "extract_metadata_with_gpt",
-        "embed_metadata_into_pdf",
-        "finalize_document_storage",
-        "send_to_all_destinations",
-        "upload_to_dropbox",
-        "upload_to_paperless",
-        "upload_to_google_drive",
-        "upload_to_ftp",
-        "upload_to_onedrive",
-        "upload_to_webdav",
-        "upload_to_sftp",
-        "upload_to_nextcloud",
-        "upload_to_paperless_ngx",
-        "upload_to_email",
-        "upload_to_s3",
-        "upload_to_s3_secondary",
-    }
+    REAL_STEPS = set(PROCESSING_STATUS_STEPS)
 
     # Add check_for_duplicates if deduplication is enabled
     if settings.enable_deduplication:
@@ -115,6 +112,7 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
             FileProcessingStep.file_id,
             FileProcessingStep.step_name,
             FileProcessingStep.status,
+            FileProcessingStep.error_message,
             FileProcessingStep.updated_at,
             FileProcessingStep.created_at,
         )
@@ -122,8 +120,7 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
             FileProcessingStep.file_id.in_(file_ids),
             or_(
                 FileProcessingStep.step_name.in_(REAL_STEPS),
-                FileProcessingStep.step_name == "send_to_user_destinations",
-                FileProcessingStep.step_name.like("upload_to_user_integration_%"),
+                FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
             ),
         )
         .all()
@@ -142,6 +139,9 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
         if duplicate_flags.get(file_id):
             result[file_id] = {
                 "status": "duplicate",
+                "processing_status": "completed",
+                "delivery_status": "none",
+                "destinations": [],
                 "last_step": "check_for_duplicates",
                 "has_errors": False,
                 "total_steps": 0,
@@ -149,53 +149,18 @@ def get_files_processing_status(db: Session, file_ids: List[int]) -> Dict[int, D
             continue
         file_steps = steps_by_file.get(file_id, [])
         if not file_steps:
-            result[file_id] = {"status": "pending", "last_step": None, "has_errors": False, "total_steps": 0}
+            result[file_id] = pending_status_dict()
         else:
-            # Compute overall status from steps
-            total_steps = len(file_steps)
-            completed_steps = sum(1 for s in file_steps if s.status == "success")
-            failed_steps = sum(1 for s in file_steps if s.status == "failure")
-            in_progress_steps = sum(1 for s in file_steps if s.status == "in_progress")
-            skipped_steps = sum(1 for s in file_steps if s.status == "skipped")
-
-            has_errors = failed_steps > 0
-
-            # Determine overall status
-            #
-            # The pipeline is dynamic: steps may be skipped, added, or
-            # left "pending" depending on the file type and processing path.
-            # The terminal step is the authoritative completion signal.
-            terminal_steps = [s for s in file_steps if normalize_stage_name(s.step_name) == TERMINAL_STEP]
-            terminal_step = next(
-                (s for s in terminal_steps if s.status == "success"),
-                terminal_steps[0] if terminal_steps else None,
-            )
-
-            if has_errors:
-                status = "failed"
-            elif in_progress_steps > 0:
-                status = "processing"
-            elif completed_steps + skipped_steps == total_steps:
-                if terminal_step is not None:
-                    status = "completed"
-                else:
-                    status = "pending"
-            elif terminal_step is not None and terminal_step.status == "success":
-                # Terminal step succeeded but some intermediate steps are
-                # still "pending" (dynamic pipeline artifacts). The file
-                # is effectively complete.
-                status = "completed"
-            else:
-                status = "pending"
-
-            # Get last updated step
+            summary = summarize_steps(file_steps)
             latest_step = max(file_steps, key=lambda s: s.updated_at if s.updated_at else s.created_at)
-
             result[file_id] = {
-                "status": status,
+                "status": summary["status"],
+                "processing_status": summary["processing_status"],
+                "delivery_status": summary["delivery_status"],
+                "destinations": summary["destinations"],
                 "last_step": latest_step.step_name,
-                "has_errors": has_errors,
-                "total_steps": total_steps,
+                "has_errors": summary["has_errors"],
+                "total_steps": len(file_steps),
             }
 
     return result

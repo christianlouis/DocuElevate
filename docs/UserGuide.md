@@ -318,6 +318,20 @@ The **Files** page provides access to all processed documents:
 3. Click on any file to view its details
 4. Sort the list by any column by clicking on the column header
 
+### Document status
+
+Each document shows one status. Processing and delivery are tracked separately, so a destination that rejects a document does not mark the document itself as failed.
+
+| Status | Meaning | What to do |
+|--------|---------|------------|
+| **Completed** | Processed and delivered to every configured destination | Nothing |
+| **Delivery incomplete** | Processed correctly, but at least one destination did not accept it (for example a full Google Drive or a Paperless timeout). Hover the badge to see which destination and why | Fix the destination, then retry that destination on the file's processing page |
+| **Failed** | Processing failed (OCR, metadata extraction, embedding or finalizing). The document needs a person | Open the processing page, check the error and retry |
+| **Processing**, **Pending** | Still running or waiting in the queue | Wait |
+| **Duplicate** | The same file was uploaded before | Nothing |
+
+To find documents that still need a delivery, filter the Files page by **Status: Delivery incomplete**. Add a **Storage provider** to see only the documents that failed to reach that destination.
+
 > **Tip:** When documents are being processed, a blue banner appears at the top of the Files page showing how many items are queued or currently processing. Files will appear in the list once their processing completes. Admins can click "View Queue" in the banner to open the Queue Monitor dashboard.
 
 ## Queue Monitor (Admin)
@@ -330,7 +344,7 @@ The dashboard shows:
 - **Files Processing** — files with at least one in-progress processing step
 - **Workers Online** — number of connected Celery worker processes
 - **Redis Queues** — per-queue breakdown of pending task counts
-- **Processing Pipeline** — database-level summary of file states (completed, processing, pending, failed)
+- **Processing Pipeline** — database-level summary of file states (completed, processing, pending, failed, delivery incomplete). "Failed" counts processing failures only; files that were processed but not delivered everywhere are counted under "Delivery incomplete"
 - **Recently Processing Files** — the most recent files being actively processed, with links to their detail pages
 
 The dashboard auto-refreshes every 10 seconds.

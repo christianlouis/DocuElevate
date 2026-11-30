@@ -573,8 +573,8 @@ class TestFileStatusMissingCoverage:
 
         assert result[file_record.id]["status"] == "completed"
 
-    def test_user_destination_failure_marks_file_failed(self, db_session):
-        """A failed personal destination must not leave the file looking pending."""
+    def test_user_destination_failure_marks_delivery_incomplete(self, db_session):
+        """A failed personal destination is reported as delivery_incomplete, not pending or failed."""
         from datetime import datetime
 
         from app.models import FileProcessingStep
@@ -611,4 +611,6 @@ class TestFileStatusMissingCoverage:
 
         result = get_files_processing_status(db_session, [file_record.id])
 
-        assert result[file_record.id]["status"] == "failed"
+        assert result[file_record.id]["status"] == "delivery_incomplete"
+        assert result[file_record.id]["processing_status"] == "completed"
+        assert result[file_record.id]["delivery_status"] == "incomplete"

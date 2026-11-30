@@ -199,11 +199,32 @@ def test_apply_status_filter_failed(db_session, sample_files):
     filtered_query = apply_status_filter(query, db_session, "failed")
     results = filtered_query.all()
 
-    # Should return file3 and file6 (both have failure steps)
-    assert len(results) == 2
-    filehashes = {r.filehash for r in results}
-    assert "hash3" in filehashes
-    assert "hash6" in filehashes
+    # Only file3 failed during processing. file6 only failed delivery to S3,
+    # which is "delivery_incomplete", not "failed" (#1345).
+    assert {r.filehash for r in results} == {"hash3"}
+
+
+@pytest.mark.unit
+def test_apply_status_filter_delivery_incomplete(db_session, sample_files):
+    """Files whose only failures are upload steps are reported as delivery_incomplete."""
+    query = db_session.query(FileRecord)
+    results = apply_status_filter(query, db_session, "delivery_incomplete").all()
+
+    assert {r.filehash for r in results} == {"hash6"}
+
+
+@pytest.mark.unit
+def test_apply_destination_filter(db_session, sample_files):
+    """The destination filter returns failed deliveries with delivery_incomplete, else successful ones."""
+    from app.utils.file_queries import apply_destination_filter
+
+    query = apply_status_filter(db_session.query(FileRecord), db_session, "delivery_incomplete")
+    assert {r.filehash for r in apply_destination_filter(query, db_session, "s3", "delivery_incomplete")} == {"hash6"}
+    assert apply_destination_filter(query, db_session, "dropbox", "delivery_incomplete").all() == []
+
+    # Without delivery_incomplete the filter keeps its old meaning: delivered there.
+    delivered = apply_destination_filter(db_session.query(FileRecord), db_session, "s3", None).all()
+    assert "hash6" not in {r.filehash for r in delivered}
 
 
 @pytest.mark.unit
