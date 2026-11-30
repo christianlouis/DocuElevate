@@ -118,7 +118,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 
@@ -333,7 +336,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 
@@ -397,7 +403,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 

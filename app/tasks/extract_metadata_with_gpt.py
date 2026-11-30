@@ -77,6 +77,30 @@ def extract_json_from_text(text):
     return None
 
 
+# How often the AI provider is asked for metadata when its answer holds no
+# parseable JSON object. The second request repeats the conversation and asks
+# for the JSON object only.
+AI_JSON_MAX_ATTEMPTS = 2
+AI_JSON_REPAIR_PROMPT = (
+    "Your previous answer was not a valid JSON object. Return the same metadata again "
+    "as one valid JSON object only, with no Markdown and no commentary."
+)
+
+
+def parse_metadata_json(content: str | None) -> dict | None:
+    """Return the metadata object from an AI response, or None when it holds no valid JSON object."""
+    if not content:
+        return None
+    json_text = extract_json_from_text(content)
+    if not json_text:
+        return None
+    try:
+        parsed = json.loads(json_text)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 @celery.task(base=ProviderTaskWithRetry, bind=True)
 def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: int = None):
     """
@@ -189,27 +213,49 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         logger.info(f"[{task_id}] Sending classification request for {filename}...")
         log_task_progress(task_id, "call_ai_provider", "in_progress", "Calling AI provider API", file_id=file_id)
         provider = get_ai_provider()
-        content = provider.chat_completion(
-            messages=[
-                {"role": "system", "content": "You are an intelligent document classifier."},
-                {"role": "user", "content": prompt},
-            ],
-            model=model,
-            temperature=0,
-        )
+        messages = [
+            {"role": "system", "content": "You are an intelligent document classifier."},
+            {"role": "user", "content": prompt},
+        ]
+        metadata: dict | None = None
+        content = ""
+        for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
+            content = provider.chat_completion(messages=messages, model=model, temperature=0)
 
-        logger.info(f"[{task_id}] Raw classification response for {filename}: {content[:200]}...")
-        log_task_progress(
-            task_id,
-            "call_ai_provider",
-            "success",
-            "Received AI provider response",
-            file_id=file_id,
-            detail=f"Raw classification response:\n{content}",
-        )
+            logger.info(f"[{task_id}] Raw classification response for {filename}: {content[:200]}...")
+            log_task_progress(
+                task_id,
+                "call_ai_provider",
+                "success",
+                "Received AI provider response",
+                file_id=file_id,
+                detail=f"Raw classification response:\n{content}",
+            )
 
-        json_text = extract_json_from_text(content)
-        if not json_text:
+            metadata = parse_metadata_json(content)
+            if metadata is not None or attempt == AI_JSON_MAX_ATTEMPTS:
+                break
+
+            logger.warning(
+                "[%s] AI response for %s contained no valid JSON object; asking again (attempt %d of %d)",
+                task_id,
+                filename,
+                attempt + 1,
+                AI_JSON_MAX_ATTEMPTS,
+            )
+            log_task_progress(
+                task_id,
+                "parse_metadata",
+                "in_progress",
+                "Invalid JSON in response, asking the AI provider again",
+                file_id=file_id,
+            )
+            messages = messages + [
+                {"role": "assistant", "content": content},
+                {"role": "user", "content": AI_JSON_REPAIR_PROMPT},
+            ]
+
+        if metadata is None:
             logger.error(f"[{task_id}] Could not find valid JSON in GPT response for {filename}.")
             log_task_progress(
                 task_id,
@@ -217,11 +263,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 "failure",
                 "Invalid JSON in response",
                 file_id=file_id,
-                detail=f"Could not parse valid JSON from GPT response.\nRaw response:\n{content}",
+                detail=(
+                    f"Could not parse valid JSON from GPT response after {AI_JSON_MAX_ATTEMPTS} attempts.\n"
+                    f"Last raw response:\n{content}"
+                ),
             )
             return {}
-
-        metadata = json.loads(json_text)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores

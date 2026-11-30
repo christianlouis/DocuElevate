@@ -140,6 +140,38 @@ def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str
     return None
 
 
+def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> None:
+    """Write a copy of *source_path* with the document metadata to *target_path*.
+
+    The source is only read and the target only written, so a failure can never
+    leave a half-written source behind.
+    """
+    with open(source_path, "rb") as source:
+        pdf_reader = pypdf.PdfReader(source)
+        pdf_writer = pypdf.PdfWriter()
+        for page in pdf_reader.pages:
+            pdf_writer.add_page(page)
+        pdf_writer.add_metadata(
+            {
+                "/Title": str(metadata.get("filename") or "Unknown Document"),
+                "/Author": str(metadata.get("absender") or "Unknown"),
+                "/Subject": str(metadata.get("document_type") or "Unknown"),
+                "/Keywords": ", ".join(str(tag) for tag in (metadata.get("tags") or [])),
+            }
+        )
+        with open(target_path, "wb") as target:
+            pdf_writer.write(target)
+
+
+def _remove_quietly(path: str, task_id: str | None) -> None:
+    """Delete a temporary file if it exists, logging instead of raising."""
+    try:
+        if os.path.exists(path):
+            os.remove(path)
+    except OSError as exc:
+        logger.warning("[%s] Could not remove temporary file %s: %s", task_id, path, exc)
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, metadata: dict, file_id: int = None):
     """
@@ -215,31 +247,37 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         logger.info(f"[{task_id}] Embedding metadata into {processed_file}...")
         log_task_progress(task_id, "modify_pdf", "in_progress", "Modifying PDF metadata", file_id=file_id)
 
-        # Open the PDF and modify metadata
-        with open(processed_file, "rb") as file:
-            pdf_reader = pypdf.PdfReader(file)
-            pdf_writer = pypdf.PdfWriter()
-
-            # Copy all pages from the reader to the writer
-            for page in pdf_reader.pages:
-                pdf_writer.add_page(page)
-
-            # Set PDF metadata
-            pdf_writer.add_metadata(
-                {
-                    "/Title": metadata.get("filename", "Unknown Document"),
-                    "/Author": metadata.get("absender", "Unknown"),
-                    "/Subject": metadata.get("document_type", "Unknown"),
-                    "/Keywords": ", ".join(metadata.get("tags", [])),
-                }
+        # Write into a second temporary file and replace the working copy only
+        # once the new PDF is complete. pypdf reads pages lazily, so writing to
+        # the file that is still being read would truncate its own input.
+        metadata_embedded = True
+        try:
+            _write_pdf_metadata(processed_file, processed_file + ".out", metadata)
+            os.replace(processed_file + ".out", processed_file)
+        except Exception as pdf_exc:
+            # The document itself is still fine: deliver it without embedded PDF
+            # metadata instead of failing the whole pipeline. The metadata is
+            # still saved to the database and the JSON sidecar below.
+            metadata_embedded = False
+            _remove_quietly(processed_file + ".out", task_id)
+            shutil.copy(original_file, processed_file)
+            logger.warning(
+                "[%s] Could not embed PDF metadata into %s (%s); continuing without embedded metadata",
+                task_id,
+                os.path.basename(original_file),
+                type(pdf_exc).__name__,
             )
-
-            # Write the modified PDF
-            with open(processed_file, "wb") as output_file:
-                pdf_writer.write(output_file)
-
-        logger.info(f"[{task_id}] Metadata embedded successfully in {processed_file}")
-        log_task_progress(task_id, "modify_pdf", "success", "PDF metadata embedded", file_id=file_id)
+            log_task_progress(
+                task_id,
+                "modify_pdf",
+                "skipped",
+                "PDF metadata could not be embedded; delivering the document without it",
+                file_id=file_id,
+                detail=f"{type(pdf_exc).__name__}: {pdf_exc}",
+            )
+        else:
+            logger.info(f"[{task_id}] Metadata embedded successfully in {processed_file}")
+            log_task_progress(task_id, "modify_pdf", "success", "PDF metadata embedded", file_id=file_id)
 
         # Use the suggested filename from metadata; if not provided, use the original basename.
         # SECURITY: Sanitize filename to prevent path traversal vulnerabilities
@@ -360,10 +398,12 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
             task_id,
             "embed_metadata_into_pdf",
             "success",
-            "Metadata embedded, queuing finalization",
+            "Metadata embedded, queuing finalization"
+            if metadata_embedded
+            else "Metadata saved without embedding into the PDF, queuing finalization",
             file_id=file_id,
             detail=(
-                f"Metadata embedded into PDF successfully.\n"
+                f"Metadata embedded into PDF: {'yes' if metadata_embedded else 'no'}.\n"
                 f"Original file: {original_file}\n"
                 f"Final file: {final_file_path}\n"
                 f"Metadata JSON: {json_path}\n"
@@ -389,7 +429,11 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         except (ValueError, OSError) as e:
             logger.error(f"[{task_id}] Error validating path for deletion {original_file}: {e}")
 
-        return {"file": final_file_path, "metadata_file": json_path, "status": "Metadata embedded"}
+        return {
+            "file": final_file_path,
+            "metadata_file": json_path,
+            "status": "Metadata embedded" if metadata_embedded else "Metadata saved without PDF embedding",
+        }
 
     except Exception as e:
         logger.exception(f"[{task_id}] Failed to embed metadata into {processed_file}: {e}")
