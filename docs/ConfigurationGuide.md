@@ -1334,6 +1334,7 @@ TESSERACT_LANGUAGE=eng+deu
 | `PAPERLESS_HOST`                    | Root URL for Paperless NGX (e.g. `https://paperless.example.com`).                                 |
 | `PAPERLESS_CUSTOM_FIELD_ABSENDER`   | (Optional, Legacy) Name of the custom field in Paperless-ngx to store the sender ("absender") information. If set, the extracted sender will be automatically set as a custom field after document upload. Example: `Absender` or `Sender` |
 | `PAPERLESS_CUSTOM_FIELDS_MAPPING`   | (Optional, Recommended) JSON mapping of extracted metadata fields to Paperless custom field names. This allows you to map multiple fields at once. Format: `{"metadata_field": "CustomFieldName", ...}`. See examples below. |
+| `PAPERLESS_POLL_TIMEOUT`            | (Optional) Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload counts as failed. The checks start every 3 seconds and back off to every 30 seconds. Range 30–800. Default: `300` |
 
 #### Custom Fields Mapping Examples
 

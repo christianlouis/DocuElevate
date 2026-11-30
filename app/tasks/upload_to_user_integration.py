@@ -529,7 +529,7 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     import requests as _requests
 
-    from app.tasks.upload_to_paperless import _is_duplicate_error, normalize_metadata_value
+    from app.tasks.upload_to_paperless import _is_duplicate_error, normalize_metadata_value, paperless_poll_delays
 
     host = (cfg.get("host") or "").rstrip("/")
     api_token = creds.get("api_token") or ""
@@ -546,8 +546,19 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     metadata = {}
     metadata_path = os.path.splitext(file_path)[0] + ".json"
     if os.path.exists(metadata_path):
-        with open(metadata_path, "r", encoding="utf-8") as fh:
-            metadata = json.load(fh)
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            metadata = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError) as exc:
+            # A broken sidecar only costs the custom fields; the document
+            # itself must still be delivered.
+            logger.warning(
+                "[%s] Could not read metadata sidecar for Paperless (%s); uploading without custom fields",
+                task_id,
+                exc,
+            )
+            metadata = {}
 
     with open(file_path, "rb") as fh:
         resp = _requests.post(
@@ -560,12 +571,14 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     resp.raise_for_status()
     raw_task_id = resp.text.strip().strip('"').strip("'")
 
-    # Poll for completion (up to 30 s). A timeout is a failed upload, never a
-    # successful personal destination delivery.
+    # Poll for completion with back-off (settings.paperless_poll_timeout, default
+    # 300 s). A timeout is a failed upload, never a successful personal
+    # destination delivery.
     task_url = f"{host}/api/tasks/"
     doc_id = None
-    for _ in range(10):
-        time.sleep(3)
+    poll_delays = paperless_poll_delays()
+    for delay in poll_delays:
+        time.sleep(delay)
         try:
             poll_resp = _requests.get(task_url, headers=headers, params={"task_id": raw_task_id}, timeout=30)
             poll_resp.raise_for_status()
@@ -593,7 +606,7 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
             logger.warning("[%s] Paperless poll error: %s", task_id, poll_exc)
 
     if doc_id is None:
-        raise TimeoutError(f"Paperless task {raw_task_id} did not complete")
+        raise TimeoutError(f"Paperless task {raw_task_id} did not complete within {sum(poll_delays):.0f} seconds")
 
     custom_fields = {}
     mapping = cfg.get("custom_fields_mapping")

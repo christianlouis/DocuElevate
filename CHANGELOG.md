@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.199.3 (2026-11-30)
+
+### Bug Fixes
+
+- Robust metadata embedding, no clobbering of same-named documents, longer Paperless wait, AI JSON
+  re-ask ([#1354](https://github.com/christianlouis/DocuElevate/pull/1354),
+  [`4684dc2`](https://github.com/christianlouis/DocuElevate/commit/4684dc2dd91f2347396cbdf7224c75791abe380b))
+
+### Documentation
+
+- Reprioritize roadmap around core-job reliability and per-person carve-out
+  ([#1353](https://github.com/christianlouis/DocuElevate/pull/1353),
+  [`3428591`](https://github.com/christianlouis/DocuElevate/commit/34285911838d8c392ed3577a93c55468f0f1ccfe))
+
+- **changelog**: Update changelog [skip ci]
+  ([`66b6082`](https://github.com/christianlouis/DocuElevate/commit/66b608216b45e0eea815cfdf7dfe6d290445d243))
+
+
+## Unreleased
+
+### Documentation
+
+- Reprioritize roadmap around core-job reliability and per-person carve-out
+  ([#1353](https://github.com/christianlouis/DocuElevate/pull/1353),
+  [`3428591`](https://github.com/christianlouis/DocuElevate/commit/34285911838d8c392ed3577a93c55468f0f1ccfe))
+
+
 ## v0.199.2 (2026-11-29)
 
 ### Bug Fixes

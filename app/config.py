@@ -256,6 +256,15 @@ class Settings(BaseSettings):
     # Example: {"absender": "Sender", "empfaenger": "Recipient",
     #           "language": "Language", "correspondent": "Correspondent"}
     paperless_custom_fields_mapping: Optional[str] = None
+    paperless_poll_timeout: int = Field(
+        default=300,
+        ge=30,
+        le=800,
+        description=(
+            "Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload "
+            "counts as failed. The wait starts with short checks and backs off to one check every 30 seconds."
+        ),
+    )
 
     # Evernote destination settings
     evernote_enabled: bool = Field(
