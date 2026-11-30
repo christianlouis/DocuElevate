@@ -11,6 +11,9 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.models import SubscriptionPlan, UserImapAccount, UserProfile
 
+# Made-up test hostnames must not hit the DNS-based SSRF check.
+pytestmark = pytest.mark.usefixtures("public_hosts")
+
 # ---------------------------------------------------------------------------
 # Test data constants
 # ---------------------------------------------------------------------------

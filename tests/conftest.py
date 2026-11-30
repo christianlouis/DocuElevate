@@ -124,6 +124,44 @@ def db_session():
         Base.metadata.drop_all(bind=engine)
 
 
+@pytest.fixture
+def public_hosts(monkeypatch):
+    """Treat made-up hostnames as public so SSRF checks do not depend on DNS.
+
+    IP literals and ``localhost`` keep the real private-address check. Tests that need
+    a specific answer can still patch ``app.utils.network.is_private_ip`` themselves.
+    """
+    import ipaddress
+
+    from app.utils import network
+
+    real_is_private_ip = network.is_private_ip
+
+    def _is_private_ip(hostname: str) -> bool:
+        try:
+            ipaddress.ip_address(hostname)
+        except ValueError:
+            return hostname.lower() == "localhost"
+        return real_is_private_ip(hostname)
+
+    monkeypatch.setattr(network, "is_private_ip", _is_private_ip)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_auth_rate_limiter(monkeypatch):
+    """Give every test a fresh in-memory auth rate limiter.
+
+    CI runs a real Redis, so a shared limiter would carry login attempts from one
+    test into the next and turn unrelated auth tests into 429s.
+    """
+    from limits.storage import MemoryStorage
+    from limits.strategies import FixedWindowRateLimiter
+
+    from app.middleware import rate_limit
+
+    monkeypatch.setattr(rate_limit, "_auth_limiter", FixedWindowRateLimiter(MemoryStorage()))
+
+
 @pytest.fixture(autouse=True)
 def _central_session_factory(db_session, request):
     """Keep direct ``SessionLocal`` users on the test database.

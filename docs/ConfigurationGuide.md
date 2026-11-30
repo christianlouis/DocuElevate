@@ -812,19 +812,20 @@ Rate limits are specified in the format `count/period`, where:
 
 | **Variable**           | **Description**                                                      | **Default**      | **Applies To**                          |
 |------------------------|----------------------------------------------------------------------|------------------|-----------------------------------------|
-| `RATE_LIMIT_DEFAULT`   | Default rate limit for all API endpoints                             | `100/minute`     | Most API endpoints                      |
-| `RATE_LIMIT_UPLOAD`    | Rate limit for file upload endpoints (prevents resource exhaustion)  | `600/minute`     | `/api/ui-upload` and similar            |
-| `RATE_LIMIT_AUTH`      | Stricter rate limit for authentication (prevents brute force)        | `10/minute`      | Login, authentication endpoints         |
+| `RATE_LIMIT_DEFAULT`   | Reserved. Not enforced at the moment                                 | `100/minute`     | —                                       |
+| `RATE_LIMIT_UPLOAD`    | Reserved. Not enforced at the moment                                 | `600/minute`     | —                                       |
+| `RATE_LIMIT_AUTH`      | Attempts per client IP and endpoint (brute force protection)         | `10/minute`      | Local login (`POST /auth`), `/api/auth/signup`, `/api/auth/request-password-reset`, `/api/auth/reset-password`, `/api/auth/forgot-username`, `/api/auth/resend-verification`, `/api/qr-auth/claim` |
+
+Uploads are limited per user by `UPLOAD_RATE_LIMIT_PER_USER` and `UPLOAD_RATE_LIMIT_WINDOW` (see [Per-User Upload Rate Limiting](#per-user-upload-rate-limiting)).
 
 **Note**: Processing endpoints (OCR, metadata extraction) use built-in queue throttling via Celery to control processing rates and prevent upstream API overloads. No additional API-level rate limit is configured for processing endpoints.
 
 #### How Rate Limiting Works
 
-1. **Per-User Tracking**: For authenticated requests, limits are enforced per user ID
-2. **Per-IP Tracking**: For unauthenticated requests, limits are enforced per IP address
-3. **429 Response**: When limit is exceeded, API returns `429 Too Many Requests` with `Retry-After` header
-4. **Redis Backend**: Uses Redis for distributed rate limiting (required for multi-worker deployments)
-5. **In-Memory Fallback**: Falls back to in-memory storage if Redis is unavailable (not recommended for production)
+1. **Per-IP and per-endpoint**: each authentication endpoint has its own budget per client IP. The client IP is taken from the request after the proxy-headers middleware, so make sure your reverse proxy sets `X-Forwarded-For` itself and does not pass through a value sent by the client.
+2. **429 Response**: API endpoints answer `429 Too Many Requests` with a `Retry-After` header. The login form redirects back to `/login` with an error message.
+3. **Redis Backend**: counters live in Redis (`REDIS_URL`), so the limit holds across replicas. Without `REDIS_URL` they are kept in memory per process.
+4. **Fail open**: if Redis cannot be reached, requests are allowed and a warning is logged, so a Redis outage never locks users out.
 
 #### Configuration Example
 
@@ -836,33 +837,12 @@ RATE_LIMITING_ENABLED=true
 REDIS_URL=redis://redis:6379/0
 
 # Customize rate limits
-RATE_LIMIT_DEFAULT=100/minute     # 100 requests per minute per user/IP
-RATE_LIMIT_UPLOAD=600/minute      # 600 uploads per minute
-RATE_LIMIT_AUTH=10/minute         # 10 auth attempts per minute (brute force protection)
+RATE_LIMIT_AUTH=10/minute         # 10 auth attempts per minute per IP and endpoint
 ```
 
-#### Recommended Limits by Deployment Size
+#### Recommended Limits
 
-**Small Deployment (1-10 users)**:
-```bash
-RATE_LIMIT_DEFAULT=200/minute
-RATE_LIMIT_UPLOAD=1200/minute
-RATE_LIMIT_AUTH=20/minute
-```
-
-**Medium Deployment (10-100 users)**:
-```bash
-RATE_LIMIT_DEFAULT=100/minute
-RATE_LIMIT_UPLOAD=600/minute
-RATE_LIMIT_AUTH=10/minute
-```
-
-**Large Deployment (100+ users)**:
-```bash
-RATE_LIMIT_DEFAULT=50/minute
-RATE_LIMIT_UPLOAD=300/minute
-RATE_LIMIT_AUTH=5/minute
-```
+`10/minute` suits most deployments. Lower it (for example `5/minute`) for internet-facing instances with many accounts. Raise it only if many users share one public IP address, for example behind a company NAT.
 
 #### Disabling Rate Limiting (Development Only)
 
@@ -876,14 +856,35 @@ RATE_LIMITING_ENABLED=false
 
 #### Monitoring Rate Limits
 
-When rate limits are exceeded, check application logs for details:
+Refused attempts are logged as warnings:
 
 ```
-2024-02-10 16:00:00 - Rate limiting by user: testuser
-2024-02-10 16:00:01 - Rate limit exceeded: 100 per 1 minute
+[SECURITY] Auth rate limit exceeded: path=/auth ip=203.0.113.7 retry_after=42s
 ```
 
 For more information on handling rate-limited responses in API clients, see [API Documentation - Rate Limiting](API.md#rate-limiting).
+
+---
+
+## Outbound Connections to User-Supplied Hosts (SSRF Protection)
+
+Users can point integrations at their own servers. To stop them from reaching internal services (cloud metadata endpoints, Redis, the Kubernetes API, other pods), DocuElevate rejects hosts that are private, loopback, link-local, reserved or that do not resolve. The check runs when an integration is saved (the API answers `422`) and again right before a worker connects, so a host that later resolves to an internal address is caught too.
+
+Checked hosts:
+
+| Integration | Config field |
+|---|---|
+| WebDAV, Nextcloud | `url` |
+| S3 (custom endpoint) | `endpoint_url` |
+| FTP, SFTP, Email (SMTP), Paperless | `host` |
+| Watch folder with source `webdav`, `nextcloud` or `s3` | `url` / `endpoint_url` |
+| IMAP (integration and IMAP account) | `host` |
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `INTEGRATION_ALLOWED_PRIVATE_HOSTS` | Comma-separated hostnames, IP addresses or CIDR ranges that user integrations may reach although they are private, e.g. `paperless.home.lan,10.0.0.0/8`. A hostname matched by CIDR must resolve only to addresses inside the listed ranges. Does not apply to IMAP, which always rejects private hosts. | *(empty)* |
+
+Self-hosted setups that deliver to services in the same network (for example a Paperless instance in the LAN or cluster) need to list those hosts here. Destinations configured by the administrator through environment variables (such as `PAPERLESS_HOST`) are not affected.
 
 ---
 

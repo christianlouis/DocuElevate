@@ -449,7 +449,8 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     """
     # For API routes, always return JSON
     if request.url.path.startswith("/api/"):
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        # Keep headers such as Retry-After (429) and WWW-Authenticate (401).
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
     # For frontend routes, return appropriate HTML templates
     # Handle 404 errors with a custom template

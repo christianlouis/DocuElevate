@@ -69,6 +69,7 @@ from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorksp
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.logging import log_task_progress
+from app.utils.network import find_blocked_integration_host
 
 logger = logging.getLogger(__name__)
 
@@ -1396,6 +1397,21 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
             raise ValueError(f"Integration {integration_id} has invalid JSON in credentials: {exc}") from exc
 
         cfg = _effective_size_config(cfg, file_record)
+
+    # SSRF protection at connect time: the host may have changed or now resolve to an internal address.
+    blocked_host = find_blocked_integration_host(itype, cfg)
+    if blocked_host:
+        error_msg = f"Destination host {blocked_host} is on a private or internal network and is not allowed"
+        logger.warning("[%s] SSRF blocked for integration %d (%s): %s", task_id, integration_id, itype, blocked_host)
+        with SessionLocal() as db:
+            integ = db.query(UserIntegration).filter(UserIntegration.id == integration_id).first()
+            if integ:
+                integ.last_error = error_msg
+                db.commit()
+        log_task_progress(
+            task_id, f"upload_to_user_integration_{integration_id}", "failure", error_msg, file_id=file_id
+        )
+        raise ValueError(error_msg)
 
     handler = _UPLOAD_HANDLERS.get(itype)
     if handler is None:

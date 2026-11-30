@@ -3650,6 +3650,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "integration_allowed_private_hosts": {
+        "category": "Security",
+        "description": (
+            "Comma-separated hostnames, IPs or CIDR ranges that user integrations may reach although they are "
+            "private (e.g. 'paperless.home.lan,10.0.0.0/8'). Empty blocks all private targets (SSRF protection). "
+            "Does not apply to IMAP, which always rejects private hosts."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # CORS
     "cors_enabled": {
         "category": "Security",
@@ -3749,7 +3761,7 @@ SETTING_METADATA = {
     },
     "stripe_webhook_secret": {
         "category": "Billing",
-        "description": "Stripe webhook signing secret (starts with whsec_). Used to verify incoming webhook payloads.",
+        "description": "Stripe webhook signing secret (starts with whsec_). Required: the webhook rejects all events while it is unset.",
         "type": "string",
         "sensitive": True,
         "required": False,

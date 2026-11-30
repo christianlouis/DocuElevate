@@ -304,6 +304,37 @@ def test_webhook_not_configured(bill_client):
 
 
 @pytest.mark.integration
+def test_webhook_rejects_when_secret_missing(bill_client, bill_session, user_profile):
+    """POST /api/billing/webhook fails closed (503) when STRIPE_WEBHOOK_SECRET is not set.
+
+    An unsigned, forged event must not change the user's subscription tier.
+    """
+    user_profile.stripe_customer_id = "cus_forged"
+    user_profile.subscription_tier = "starter"
+    bill_session.commit()
+    payload = json.dumps(
+        {"type": "customer.subscription.deleted", "data": {"object": {"customer": "cus_forged"}}}
+    ).encode()
+
+    with (
+        patch("app.api.billing.settings") as mock_settings,
+        patch("stripe.Webhook.construct_event") as mock_construct,
+    ):
+        mock_settings.stripe_secret_key = "sk_test_fake"
+        mock_settings.stripe_webhook_secret = None
+        resp = bill_client.post(
+            "/api/billing/webhook",
+            content=payload,
+            headers={"content-type": "application/json"},
+        )
+    assert resp.status_code == 503
+    mock_construct.assert_not_called()
+    bill_session.expire_all()
+    profile = bill_session.query(UserProfile).filter(UserProfile.user_id == "user1@example.com").first()
+    assert profile.subscription_tier == "starter"
+
+
+@pytest.mark.integration
 def test_webhook_invalid_signature(bill_client):
     """POST /api/billing/webhook returns 400 on invalid Stripe signature."""
     import stripe
@@ -343,14 +374,14 @@ def test_webhook_checkout_completed(bill_client, bill_session, starter_plan, use
 
     with (
         patch("app.api.billing.settings") as mock_settings,
-        patch("stripe.Event.construct_from", return_value=json.loads(payload)),
+        patch("stripe.Webhook.construct_event", return_value=json.loads(payload)),
     ):
         mock_settings.stripe_secret_key = "sk_test_fake"
-        mock_settings.stripe_webhook_secret = None
+        mock_settings.stripe_webhook_secret = "whsec_test"
         resp = bill_client.post(
             "/api/billing/webhook",
             content=payload,
-            headers={"content-type": "application/json"},
+            headers={"stripe-signature": "t=1,v1=sig", "content-type": "application/json"},
         )
     assert resp.status_code == 200
 
@@ -375,14 +406,14 @@ def test_webhook_subscription_deleted(bill_client, bill_session, user_profile):
 
     with (
         patch("app.api.billing.settings") as mock_settings,
-        patch("stripe.Event.construct_from", return_value=json.loads(payload)),
+        patch("stripe.Webhook.construct_event", return_value=json.loads(payload)),
     ):
         mock_settings.stripe_secret_key = "sk_test_fake"
-        mock_settings.stripe_webhook_secret = None
+        mock_settings.stripe_webhook_secret = "whsec_test"
         resp = bill_client.post(
             "/api/billing/webhook",
             content=payload,
-            headers={"content-type": "application/json"},
+            headers={"stripe-signature": "t=1,v1=sig", "content-type": "application/json"},
         )
     assert resp.status_code == 200
 

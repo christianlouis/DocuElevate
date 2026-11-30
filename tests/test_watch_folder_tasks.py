@@ -7,6 +7,9 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# Made-up test hostnames must not hit the DNS-based SSRF check.
+pytestmark = pytest.mark.usefixtures("public_hosts")
+
 
 @pytest.mark.unit
 class TestCacheHelpers:

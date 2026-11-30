@@ -58,3 +58,108 @@ def join_url(base: str, *parts: str) -> str:
     if not new_path:
         new_path = "/"
     return urlunsplit((parsed.scheme, parsed.netloc, new_path, parsed.query, parsed.fragment))
+
+
+def _allowed_private_entries() -> list[str]:
+    """Return the operator's allow-list of private integration hosts (lower-case, stripped)."""
+    from app.config import settings
+
+    raw = getattr(settings, "integration_allowed_private_hosts", None) or ""
+    return [entry.strip().lower() for entry in str(raw).split(",") if entry.strip()]
+
+
+def _is_allowlisted(hostname: str, entries: list[str]) -> bool:
+    """Return True when *hostname* matches an allow-list entry (exact host, IP, or CIDR)."""
+    host = hostname.strip().lower().rstrip(".")
+    if host in entries:
+        return True
+    networks = []
+    for entry in entries:
+        try:
+            networks.append(ipaddress.ip_network(entry, strict=False))
+        except ValueError:
+            continue
+    if not networks:
+        return False
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addresses = {ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host, None)}
+        except (socket.gaierror, OSError):
+            return False
+    # Every resolved address must be covered, otherwise DNS could mix in another internal target.
+    return bool(addresses) and all(any(addr in net for net in networks) for addr in addresses)
+
+
+def is_blocked_integration_host(hostname: str) -> bool:
+    """Return True when a user-supplied integration host must not be contacted.
+
+    Private, loopback, link-local, reserved and unresolvable hosts are blocked (see
+    :func:`is_private_ip`) unless the operator lists them in ``INTEGRATION_ALLOWED_PRIVATE_HOSTS``.
+    """
+    if not is_private_ip(hostname):
+        return False
+    entries = _allowed_private_entries()
+    return not (entries and _is_allowlisted(hostname, entries))
+
+
+def _extract_hostname(value: object) -> str | None:
+    """Return the hostname from a URL (``https://host:8000/x``) or a bare ``host[:port]`` value."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = urlsplit(text if "://" in text else f"//{text}")
+        return parsed.hostname or None
+    except ValueError:
+        # Malformed values (e.g. bad IPv6 brackets) are treated as unsafe by returning the raw text.
+        return text
+
+
+# Config keys that hold a user-supplied network target, per integration type.
+_INTEGRATION_HOST_KEYS: dict[str, tuple[str, ...]] = {
+    "IMAP": ("host",),
+    "S3": ("endpoint_url",),
+    "WEBDAV": ("url",),
+    "NEXTCLOUD": ("url",),
+    "FTP": ("host",),
+    "SFTP": ("host",),
+    "EMAIL": ("host",),
+    "PAPERLESS": ("host",),
+}
+# Watch-folder sources whose config carries a user-supplied endpoint.
+_WATCH_FOLDER_HOST_KEYS: dict[str, tuple[str, ...]] = {
+    "s3": ("endpoint_url",),
+    "webdav": ("url",),
+    "nextcloud": ("url",),
+}
+
+
+def find_blocked_integration_host(integration_type: str, config: dict | None) -> str | None:
+    """Return the first user-supplied host in an integration config that must not be contacted.
+
+    Used both when an integration is saved and right before a worker connects, so a host
+    that later resolves to an internal address (DNS rebinding) is caught as well.
+
+    Args:
+        integration_type: The ``IntegrationType`` value (e.g. ``"WEBDAV"``).
+        config: The decoded, non-secret integration config.
+
+    Returns:
+        The offending hostname, or ``None`` when every configured host is allowed.
+    """
+    if not isinstance(config, dict):
+        return None
+    if integration_type == "WATCH_FOLDER":
+        keys = _WATCH_FOLDER_HOST_KEYS.get(str(config.get("source_type") or "").lower(), ())
+    else:
+        keys = _INTEGRATION_HOST_KEYS.get(integration_type, ())
+    # IMAP connections are checked with the strict is_private_ip() at connect time (no allow-list),
+    # so saving must apply the same rule.
+    check = is_private_ip if integration_type == "IMAP" else is_blocked_integration_host
+    for key in keys:
+        hostname = _extract_hostname(config.get(key))
+        if hostname and check(hostname):
+            return hostname
+    return None
