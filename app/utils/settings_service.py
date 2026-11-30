@@ -3131,6 +3131,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paperless_poll_timeout": {
+        "category": "Storage Providers",
+        "description": (
+            "Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload "
+            "counts as failed (30-800). Default: 300."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Meilisearch / Search
     "meilisearch_url": {
         "category": "Core",
