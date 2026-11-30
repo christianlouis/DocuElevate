@@ -82,9 +82,44 @@ def persist_metadata(metadata, final_pdf_path, original_file_path=None, processe
     if processed_file_path:
         metadata_with_paths["processed_file_path"] = processed_file_path
 
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(metadata_with_paths, f, ensure_ascii=False, indent=2)
+    # Write to a unique temp file in the same directory and swap it in, so a
+    # reader (or a concurrent writer) never sees a half-written or interleaved
+    # sidecar such as "Extra data: line 22 column 2".
+    fd, tmp_json_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(base)}.", suffix=".json.tmp", dir=os.path.dirname(json_path) or None
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(metadata_with_paths, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_json_path, json_path)
+    except BaseException:
+        try:
+            os.remove(tmp_json_path)
+        except OSError:
+            pass
+        raise
     return json_path
+
+
+def _claim_processed_path(final_dir: str, suggested_filename: str, task_id: str | None) -> str:
+    """Pick a free ``processed/`` path and create it exclusively.
+
+    Several workers can finish documents with the same suggested filename at
+    the same moment. ``get_unique_filepath_with_counter`` only checks for
+    existence, so without a claim two documents would be moved onto the same
+    path and overwrite each other's PDF and JSON sidecar.
+    """
+    candidate = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+    for _ in range(50):
+        try:
+            os.close(os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            return candidate
+        except FileExistsError:
+            candidate = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+        except OSError as exc:
+            logger.warning("[%s] Could not reserve %s (%s); using it unreserved", task_id, candidate, exc)
+            return candidate
+    return candidate
 
 
 def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str) -> str | None:
@@ -290,7 +325,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         final_dir = os.path.join(settings.workdir, PROCESSED_SUBDIR)
         os.makedirs(final_dir, exist_ok=True)
         # Get a unique filepath in case of collisions using -0001, -0002 suffix format
-        final_file_path = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+        final_file_path = _claim_processed_path(final_dir, suggested_filename, task_id)
 
         logger.info(f"[{task_id}] Moving file to: {final_file_path}")
         log_task_progress(

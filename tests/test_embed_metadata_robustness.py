@@ -85,3 +85,49 @@ def test_unreadable_pdf_is_delivered_without_embedded_metadata(tmp_path):
     assert ("modify_pdf", "skipped") in steps
     assert ("embed_metadata_into_pdf", "success") in steps
     assert ("embed_metadata_into_pdf", "failure") not in steps
+
+
+@pytest.mark.unit
+def test_claim_processed_path_never_hands_out_the_same_path_twice(tmp_path):
+    from app.tasks.embed_metadata_into_pdf import _claim_processed_path
+
+    first = _claim_processed_path(str(tmp_path), "2026-01-02_Rechnung", "t")
+    second = _claim_processed_path(str(tmp_path), "2026-01-02_Rechnung", "t")
+
+    assert first == str(tmp_path / "2026-01-02_Rechnung.pdf")
+    assert second == str(tmp_path / "2026-01-02_Rechnung-0001.pdf")
+
+
+@pytest.mark.unit
+def test_claim_processed_path_retries_when_another_worker_wins_the_race(tmp_path):
+    from app.tasks import embed_metadata_into_pdf as module
+
+    taken = str(tmp_path / "Doc.pdf")
+    free = str(tmp_path / "Doc-0001.pdf")
+    with open(taken, "wb"):
+        pass
+    # The existence check still says "Doc.pdf" is free, as it would right before another worker creates it.
+    with patch.object(module, "get_unique_filepath_with_counter", side_effect=[taken, free]):
+        assert module._claim_processed_path(str(tmp_path), "Doc", "t") == free
+
+
+@pytest.mark.unit
+def test_paperless_user_integration_uploads_with_broken_sidecar(tmp_path):
+    from app.tasks.upload_to_user_integration import _upload_paperless
+
+    pdf = tmp_path / "doc.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    (tmp_path / "doc.json").write_text('{"absender": "A"}\n}', encoding="utf-8")
+    done = MagicMock()
+    done.json.return_value = [{"status": "SUCCESS", "related_document": 5}]
+    with (
+        patch("requests.post", return_value=MagicMock(text='"tid"')),
+        patch("requests.get", return_value=done),
+        patch("time.sleep"),
+    ):
+        result = _upload_paperless(
+            str(pdf), {"host": "http://p", "custom_fields_mapping": {"absender": "Sender"}}, {"api_token": "t"}, "x"
+        )
+
+    assert result["status"] == "Completed"
+    assert result["paperless_document_id"] == 5

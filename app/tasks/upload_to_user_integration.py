@@ -545,8 +545,19 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     metadata = {}
     metadata_path = os.path.splitext(file_path)[0] + ".json"
     if os.path.exists(metadata_path):
-        with open(metadata_path, "r", encoding="utf-8") as fh:
-            metadata = json.load(fh)
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            metadata = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError) as exc:
+            # A broken sidecar only costs the custom fields; the document
+            # itself must still be delivered.
+            logger.warning(
+                "[%s] Could not read metadata sidecar for Paperless (%s); uploading without custom fields",
+                task_id,
+                exc,
+            )
+            metadata = {}
 
     with open(file_path, "rb") as fh:
         resp = _requests.post(
