@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.200.0 (2026-11-30)
+
+### Features
+
+- Separate processing status from delivery status
+  ([#1357](https://github.com/christianlouis/DocuElevate/pull/1357),
+  [`4161c15`](https://github.com/christianlouis/DocuElevate/commit/4161c15ee67d1caf073f6d07344063b9e1c18a8b))
+
+
 ## v0.199.4 (2026-11-30)
 
 ### Bug Fixes
