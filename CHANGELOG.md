@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.199.4 (2026-11-30)
+
+### Bug Fixes
+
+- Manual reprocess falls back to the original file when the tmp copy is gone
+  ([#1358](https://github.com/christianlouis/DocuElevate/pull/1358),
+  [`6640888`](https://github.com/christianlouis/DocuElevate/commit/6640888e0076f05e51054f2c636f5ab946950e44))
+
+
 ## v0.199.3 (2026-11-30)
 
 ### Bug Fixes
