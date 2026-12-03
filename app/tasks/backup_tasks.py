@@ -35,6 +35,7 @@ import time
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from app.celery_app import celery
 from app.config import settings
@@ -221,6 +222,36 @@ def _verify_sqlite_archive(archive_path: Path) -> tuple[str, str | None]:
     return "passed", "Isolated SQLite restore verification passed."
 
 
+def _validate_records_outside_transaction(
+    db: object, records: list[BackupRecord]
+) -> list[tuple[int, bool, str | None]]:
+    """Validate local archives without holding a database transaction open.
+
+    Validation hashes and decompresses every archive, which takes minutes for a
+    realistic retention window. Holding the read transaction open meanwhile
+    trips PostgreSQL's ``idle_in_transaction_session_timeout`` and kills the
+    connection, so every backup run fails. The relevant columns are copied into
+    plain objects and the (read-only) transaction is ended before any file I/O.
+
+    Args:
+        db: Active SQLAlchemy session with no pending changes.
+        records: Records loaded from *db*.
+
+    Returns:
+        ``(record_id, valid, detail)`` tuples in the order of *records*.
+    """
+    snapshots = [
+        SimpleNamespace(id=rec.id, local_path=rec.local_path, checksum=rec.checksum, filename=rec.filename)
+        for rec in records
+    ]
+    db.commit()
+    results: list[tuple[int, bool, str | None]] = []
+    for snap in snapshots:
+        valid, detail = _validate_local_archive(snap)  # type: ignore[arg-type]
+        results.append((snap.id, valid, detail))
+    return results
+
+
 def _mark_invalid_archive(rec: BackupRecord, detail: str) -> None:
     rec.status = "failed"
     rec.error_detail = detail[:2000]
@@ -355,14 +386,18 @@ def _apply_storage_budget(
             .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
             .all()
         )
+        tiers = {rec.id: rec.backup_type for rec in records}
+        validation = _validate_records_outside_transaction(db, records)
         protected_paths: set[str] = set()
         valid_records: list[BackupRecord] = []
         for tier in _BACKUP_TYPE_RETAIN:
             newest = None
-            for rec in records:
-                if rec.backup_type != tier:
+            for record_id, valid, detail in validation:
+                if tiers[record_id] != tier:
                     continue
-                valid, detail = _validate_local_archive(rec)
+                rec = db.get(BackupRecord, record_id)
+                if rec is None:
+                    continue
                 if valid:
                     valid_records.append(rec)
                     if newest is None:
@@ -763,8 +798,10 @@ def _apply_retention(backup_type: str, db: object) -> None:
     )
 
     records = []
-    for rec in candidates:
-        valid, detail = _validate_local_archive(rec)
+    for record_id, valid, detail in _validate_records_outside_transaction(db, candidates):
+        rec = db.get(BackupRecord, record_id)
+        if rec is None:
+            continue
         if valid:
             records.append(rec)
             continue

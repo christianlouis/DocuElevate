@@ -11,6 +11,7 @@ import base64
 import binascii
 import hashlib
 import json
+import logging
 import mimetypes
 import os
 import tempfile
@@ -33,6 +34,8 @@ from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
 from app.utils.tribe_scope import ensure_document_scope
 
+logger = logging.getLogger(__name__)
+
 CLAIM_SECONDS = 600
 # A broker-accepted task can spend considerably longer than the consumer lease
 # waiting behind a large historical catch-up.  Do not republish that handoff
@@ -41,6 +44,12 @@ CLAIM_SECONDS = 600
 DISPATCH_RECOVERY_SECONDS = CLAIM_SECONDS * 6
 FAILED_RETRY_BASE_SECONDS = 300
 FAILED_RETRY_MAX_SECONDS = 3600
+# After this many failed first-stage attempts (about a day with the backoff
+# above) automatic retries stop. The staged file and the failed state stay for
+# operator action. Without a cap, inputs that always fail (for example HTML that
+# Gotenberg times out on) were retried every hour forever and kept worker slots
+# busy for 30 s each.
+FAILED_RETRY_MAX_ATTEMPTS = 30
 BROKER_INVENTORY_MAX_MESSAGES = 50_000
 BROKER_INVENTORY_MAX_BYTES = 25 * 1024 * 1024
 BROKER_QUEUE_NAMES = ("document_processor",) + tuple(f"document_processor\x06\x16{i}" for i in range(1, 10))
@@ -178,7 +187,12 @@ def _record_intake_failure(row, metadata, error):
     attempts = int(metadata.get("intake_attempts") or 0) + 1
     delay = min(FAILED_RETRY_MAX_SECONDS, FAILED_RETRY_BASE_SECONDS * (2 ** min(attempts - 1, 4)))
     metadata["intake_attempts"] = attempts
-    metadata["next_retry_at"] = (_now() + timedelta(seconds=delay)).isoformat()
+    if attempts >= FAILED_RETRY_MAX_ATTEMPTS:
+        metadata["suppress_automatic_retry"] = True
+        metadata.pop("next_retry_at", None)
+        logger.warning("Intake %s failed %s times; automatic retries stopped", row.id, attempts)
+    else:
+        metadata["next_retry_at"] = (_now() + timedelta(seconds=delay)).isoformat()
     row.metadata_json = json.dumps(metadata)
     row.state, row.error = "failed", str(error)[:500]
 
