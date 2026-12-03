@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.200.2 (2026-12-03)
+
+### Bug Fixes
+
+- Unblock hourly backups and stop endless intake retries
+  ([#1360](https://github.com/christianlouis/DocuElevate/pull/1360),
+  [`13d844e`](https://github.com/christianlouis/DocuElevate/commit/13d844e58a28e6a7c8a74447a78a095f93588c1a))
+
+
 ## v0.200.1 (2026-11-30)
 
 ### Bug Fixes
