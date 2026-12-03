@@ -893,6 +893,44 @@ class TestBackupTaskHelpers:
         assert db_session.get(BackupRecord, corrupt.id).status == "failed"
         assert "unreadable" in db_session.get(BackupRecord, corrupt.id).error_detail.lower()
 
+    def test_apply_retention_validates_archives_outside_transaction(self, tmp_path, db_session):
+        """Slow archive validation must not hold a DB transaction (idle-in-transaction timeout)."""
+        from app.tasks import backup_tasks
+
+        for i in range(3):
+            f = tmp_path / f"backup_hourly_tx_{i}.db.gz"
+            checksum = _write_archive(f)
+            db_session.add(
+                BackupRecord(
+                    filename=f.name,
+                    local_path=str(f),
+                    backup_type="hourly",
+                    size_bytes=f.stat().st_size,
+                    checksum=checksum,
+                    status="ok",
+                    created_at=datetime(2026, 1, 1, i, tzinfo=timezone.utc),
+                )
+            )
+        db_session.commit()
+
+        real_validate = backup_tasks._validate_local_archive
+        seen_in_transaction: list[bool] = []
+
+        def spy(rec):
+            seen_in_transaction.append(db_session.in_transaction())
+            return real_validate(rec)
+
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._validate_local_archive", side_effect=spy),
+        ):
+            mock_settings.backup_retain_hourly = 2
+            backup_tasks._apply_retention("hourly", db_session)
+
+        assert seen_in_transaction == [False, False, False]
+        kept = db_session.query(BackupRecord).filter(BackupRecord.local_path.isnot(None)).count()
+        assert kept == 2
+
     def test_apply_retention_marks_missing_record_failed(self, tmp_path, db_session):
         """A missing archive remains as a failed diagnostic record."""
         from app.tasks.backup_tasks import _apply_retention

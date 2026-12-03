@@ -624,3 +624,20 @@ def test_consumer_reservation_holds_owner_lifecycle_lock(intake_env):
     ):
         assert imap_intake.process_imap_intake.run(intake_id)["status"] == "completed"
     lock.assert_called_once_with(ANY, "owner-a", exclusive=False)
+
+
+@pytest.mark.unit
+def test_transient_failures_stop_retrying_after_attempt_cap():
+    """An input that always fails transiently must not be retried forever."""
+    row = MagicMock(id=7)
+    metadata = {"intake_attempts": imap_intake.FAILED_RETRY_MAX_ATTEMPTS - 2}
+
+    imap_intake._record_intake_failure(row, metadata, RuntimeError("Status code: 503"))
+    assert "next_retry_at" in metadata
+    assert not metadata.get("suppress_automatic_retry")
+
+    imap_intake._record_intake_failure(row, metadata, RuntimeError("Status code: 503"))
+    assert metadata["intake_attempts"] == imap_intake.FAILED_RETRY_MAX_ATTEMPTS
+    assert metadata["suppress_automatic_retry"] is True
+    assert "next_retry_at" not in metadata
+    assert row.state == "failed"
