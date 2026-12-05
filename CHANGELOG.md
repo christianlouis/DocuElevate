@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.0 (2026-12-05)
+
+### Features
+
+- **backup**: Choose which backup tiers go offsite and how many to keep
+  ([#1362](https://github.com/christianlouis/DocuElevate/pull/1362),
+  [`83cca54`](https://github.com/christianlouis/DocuElevate/commit/83cca54d836595cb847908b72ca58d1dc6a78b40))
+
+
 ## v0.200.2 (2026-12-03)
 
 ### Bug Fixes
