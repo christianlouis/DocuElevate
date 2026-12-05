@@ -65,11 +65,16 @@
     "undici": "6.29.1",
     "tar": "7.5.24",
     "js-yaml@^4.1.0": "4.3.2",
+    "cross-spawn": "7.1.1",
+    "node-forge": "1.4.4",
+    "terser": "5.51.3",
+    "ws@7": "7.5.14",
+    "ws@8": "8.23.0",
     "@react-native/dev-middleware": {
-      "ws@^6.0.0": "6.2.4"
+      "ws@^6.0.0": "6.2.7"
     },
     "react-native": {
-      "ws@^6.0.0": "6.2.4"
+      "ws@^6.0.0": "6.2.7"
     },
     "brace-expansion@^1.1.7": "1.1.21",
     "brace-expansion@^2.0.2": "2.1.7",

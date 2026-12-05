@@ -67,6 +67,6 @@
 **Prevention:** Auth endpoints depend on `require_auth_rate_limit` (or call `check_auth_rate_limit`), keyed by client IP and path. Every user-supplied integration host goes through `app.utils.network.find_blocked_integration_host` both when saved and right before the worker connects; operators can allow specific internal hosts with `INTEGRATION_ALLOWED_PRIVATE_HOSTS`.
 
 ## 2026-12-05 - [Patch mobile tooling dependencies within Expo SDK 54]
-**Vulnerability:** Advisory ranges covered locked copies of brace-expansion, js-yaml, postcss, tar and undici in the mobile dependency graph.
+**Vulnerability:** Advisory ranges covered locked copies of brace-expansion, js-yaml, postcss, tar and undici in the mobile dependency graph. The registry audit also identified advisories for cross-spawn (including the Windows-only CVE-2026-137199), node-forge, terser and ws.
 **Learning:** A single package can appear at several lockfile paths and require different patched versions. Tar 7.5.24 fixes CVE-2026-140242, while five other tar alerts require 8.0.0 or removal of tar from the dependency graph.
 **Prevention:** Compare every locked version with its advisory range and rerun clean-install, lint and type checks after regenerating the lockfile. Track SDK-level dependency changes through a coordinated Expo upgrade.
