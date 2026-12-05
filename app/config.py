@@ -1282,6 +1282,29 @@ class Settings(BaseSettings):
             "Sub-folder / key prefix used when uploading backup archives to the remote destination. Default: 'backups'."
         ),
     )
+    backup_remote_tiers: str = Field(
+        default="hourly,daily,weekly",
+        description=(
+            "Comma-separated backup tiers (hourly, daily, weekly) that are uploaded to the remote destination. "
+            "Tiers left out stay local only, and their existing remote copies are pruned. "
+            "Default: all tiers."
+        ),
+    )
+    backup_remote_retain_hourly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote hourly backups to keep. 0 uses BACKUP_RETAIN_HOURLY.",
+    )
+    backup_remote_retain_daily: int = Field(
+        default=0,
+        ge=0,
+        description="Remote daily backups to keep. 0 uses BACKUP_RETAIN_DAILY.",
+    )
+    backup_remote_retain_weekly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote weekly backups to keep. 0 uses BACKUP_RETAIN_WEEKLY.",
+    )
     # Retention counts (number of snapshots to keep per tier)
     backup_retain_hourly: int = Field(
         default=96,
