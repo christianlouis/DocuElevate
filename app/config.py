@@ -1282,6 +1282,29 @@ class Settings(BaseSettings):
             "Sub-folder / key prefix used when uploading backup archives to the remote destination. Default: 'backups'."
         ),
     )
+    backup_remote_tiers: str = Field(
+        default="hourly,daily,weekly",
+        description=(
+            "Comma-separated backup tiers (hourly, daily, weekly) that are uploaded to the remote destination. "
+            "Tiers left out stay local only, and their existing remote copies are pruned. "
+            "Default: all tiers."
+        ),
+    )
+    backup_remote_retain_hourly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote hourly backups to keep. 0 uses BACKUP_RETAIN_HOURLY.",
+    )
+    backup_remote_retain_daily: int = Field(
+        default=0,
+        ge=0,
+        description="Remote daily backups to keep. 0 uses BACKUP_RETAIN_DAILY.",
+    )
+    backup_remote_retain_weekly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote weekly backups to keep. 0 uses BACKUP_RETAIN_WEEKLY.",
+    )
     # Retention counts (number of snapshots to keep per tier)
     backup_retain_hourly: int = Field(
         default=96,
@@ -1873,6 +1896,25 @@ class Settings(BaseSettings):
                     if (value[0] == '"' and value[-1] == '"') or (value[0] == "'" and value[-1] == "'"):
                         data[key] = value[1:-1]
         return data
+
+    @field_validator("backup_remote_tiers", mode="before")
+    @classmethod
+    def validate_backup_remote_tiers(cls, v: Any) -> str:
+        """Normalise BACKUP_REMOTE_TIERS and reject unknown tier names.
+
+        A typo such as ``daliy`` must not silently exclude a tier, because excluded
+        tiers have their remote copies pruned. An empty value is allowed and means
+        no tier is uploaded.
+        """
+        if v is None:
+            return ""
+        tiers = [part.strip().lower() for part in str(v).split(",") if part.strip()]
+        unknown = sorted(set(tiers) - {"hourly", "daily", "weekly"})
+        if unknown:
+            raise ValueError(
+                f"BACKUP_REMOTE_TIERS contains unknown tier(s): {', '.join(unknown)}. Allowed: hourly, daily, weekly."
+            )
+        return ",".join(dict.fromkeys(tiers))
 
     @field_validator("notification_urls", mode="before")
     @classmethod

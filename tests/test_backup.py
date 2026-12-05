@@ -1161,6 +1161,40 @@ class TestCreateBackupTask:
         assert candidate.verification_status == "skipped"
         assert candidate.verification_at is None
 
+    @pytest.mark.parametrize(("tiers", "expect_upload"), [("daily,weekly", False), ("hourly, daily", True)])
+    def test_remote_upload_respects_remote_tiers(self, tmp_path, tiers, expect_upload):
+        """Only tiers listed in BACKUP_REMOTE_TIERS are uploaded; pruning still runs."""
+        from app.tasks.backup_tasks import create_backup
+
+        db_file = tmp_path / "test.db"
+        sqlite3.connect(db_file).close()
+        backup_dir = tmp_path / "backups"
+
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._db_path", return_value=db_file),
+            patch("app.tasks.backup_tasks._backup_dir", return_value=backup_dir),
+            patch("app.tasks.backup_tasks._upload_remote", return_value=("s3", "backups/x")) as upload,
+            patch("app.tasks.backup_tasks._apply_retention"),
+            patch("app.tasks.backup_tasks._prune_remote_backups") as prune,
+            patch("app.tasks.backup_tasks.SessionLocal") as mock_sl,
+        ):
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            mock_settings.backup_enabled = True
+            mock_settings.backup_restore_verification_enabled = False
+            mock_settings.backup_remote_destination = "s3"
+            mock_settings.backup_remote_tiers = tiers
+            mock_settings.database_url = f"sqlite:///{db_file}"
+            mock_db = MagicMock()
+            mock_sl.return_value.__enter__ = MagicMock(return_value=mock_db)
+            mock_sl.return_value.__exit__ = MagicMock(return_value=False)
+            result = create_backup("hourly")
+
+        assert result["status"] == "ok"
+        assert upload.called is expect_upload
+        assert result["remote_destination"] == ("s3" if expect_upload else None)
+        prune.assert_called_once()
+
     def test_failed_restore_verification_keeps_archive_local_and_skips_upload(self, tmp_path):
         """A failed optional restore check cannot replace or publish a recovery point."""
         from app.tasks.backup_tasks import create_backup
@@ -2233,6 +2267,72 @@ class TestPruneRemoteBackups:
         # Oldest record should have been passed to _delete_remote_copy
         mock_delete.assert_called_once()
 
+    def _add_remote_records(self, db_session, backup_type: str, count: int) -> None:
+        for i in range(count):
+            db_session.add(
+                BackupRecord(
+                    filename=f"bkp_{backup_type}_tier_{i}.db.gz",
+                    backup_type=backup_type,
+                    size_bytes=1,
+                    status="ok",
+                    remote_destination="s3",
+                    remote_path=f"backups/bkp_{backup_type}_tier_{i}.db.gz",
+                    created_at=datetime(2026, 2, i + 1, tzinfo=timezone.utc),
+                )
+            )
+        db_session.commit()
+
+    def test_prune_remote_uses_remote_retention_override(self, db_session):
+        """A positive remote retention overrides the local retention for remote copies."""
+        from app.tasks.backup_tasks import _prune_remote_backups
+
+        self._add_remote_records(db_session, "daily", 5)
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._delete_remote_copy", return_value=True) as mock_delete,
+        ):
+            mock_settings.backup_remote_tiers = "daily,weekly"
+            mock_settings.backup_retain_daily = 21
+            mock_settings.backup_remote_retain_daily = 2
+            _prune_remote_backups("daily", db_session)
+
+        assert mock_delete.call_count == 3
+
+    def test_prune_remote_removes_all_copies_of_disabled_tier(self, db_session):
+        """Remote copies of a tier that is no longer uploaded are pruned completely."""
+        from app.tasks.backup_tasks import _prune_remote_backups
+
+        self._add_remote_records(db_session, "hourly", 4)
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._delete_remote_copy", return_value=True) as mock_delete,
+        ):
+            mock_settings.backup_remote_tiers = "daily,weekly"
+            mock_settings.backup_retain_hourly = 96
+            mock_settings.backup_remote_retain_hourly = 0
+            _prune_remote_backups("hourly", db_session)
+
+        assert mock_delete.call_count == 4
+        remaining = db_session.query(BackupRecord).filter(BackupRecord.backup_type == "hourly").all()
+        assert all(r.remote_path is None for r in remaining)
+
+    def test_unknown_remote_tier_fails_safe(self, db_session):
+        """A typo in BACKUP_REMOTE_TIERS keeps uploading every tier and prunes nothing extra."""
+        from app.tasks.backup_tasks import _prune_remote_backups, _remote_tier_enabled
+
+        self._add_remote_records(db_session, "daily", 3)
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._delete_remote_copy", return_value=True) as mock_delete,
+        ):
+            mock_settings.backup_remote_tiers = "daliy,weekly"
+            mock_settings.backup_retain_daily = 21
+            mock_settings.backup_remote_retain_daily = 0
+            assert _remote_tier_enabled("daily") is True
+            _prune_remote_backups("daily", db_session)
+
+        mock_delete.assert_not_called()
+
     def test_prune_remote_backups_no_remote_records(self, db_session):
         """_prune_remote_backups() is a no-op when no records have remote paths."""
         from app.tasks.backup_tasks import _prune_remote_backups
@@ -2887,3 +2987,20 @@ class TestCleanupOldBackupsTask:
         for btype in ("hourly", "daily", "weekly"):
             mock_apply.assert_any_call(btype, mock_db)
             mock_prune.assert_any_call(btype, mock_db)
+
+
+@pytest.mark.unit
+class TestBackupRemoteTiersSetting:
+    """Validation of the BACKUP_REMOTE_TIERS setting."""
+
+    def test_normalises_value(self):
+        from app.config import Settings
+
+        assert Settings.validate_backup_remote_tiers(" Daily, weekly,daily ") == "daily,weekly"
+        assert Settings.validate_backup_remote_tiers("") == ""
+
+    def test_rejects_unknown_tier(self):
+        from app.config import Settings
+
+        with pytest.raises(ValueError, match="daliy"):
+            Settings.validate_backup_remote_tiers("daliy,weekly")

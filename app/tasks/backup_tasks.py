@@ -54,6 +54,39 @@ _BACKUP_TYPE_RETAIN: dict[str, str] = {
     "weekly": "backup_retain_weekly",
 }
 
+_BACKUP_TYPE_REMOTE_RETAIN: dict[str, str] = {
+    "hourly": "backup_remote_retain_hourly",
+    "daily": "backup_remote_retain_daily",
+    "weekly": "backup_remote_retain_weekly",
+}
+
+
+def _remote_tier_enabled(backup_type: str) -> bool:
+    """Return whether archives of *backup_type* should be copied to the remote destination."""
+    raw = getattr(settings, "backup_remote_tiers", None)
+    if not isinstance(raw, str):
+        return True
+    tiers = {part.strip().lower() for part in raw.split(",") if part.strip()}
+    unknown = tiers - set(_BACKUP_TYPE_RETAIN)
+    if unknown:
+        # Fail safe: a typo must never exclude a tier and prune its remote copies.
+        logger.error("Ignoring BACKUP_REMOTE_TIERS with unknown tier(s) %s; uploading all tiers", sorted(unknown))
+        return True
+    return backup_type in tiers
+
+
+def _remote_retain(backup_type: str) -> int:
+    """Return how many remote copies of *backup_type* to keep (0 when the tier is not uploaded)."""
+    if not _remote_tier_enabled(backup_type):
+        return 0
+    remote_attr = _BACKUP_TYPE_REMOTE_RETAIN.get(backup_type, "backup_remote_retain_hourly")
+    remote_value = getattr(settings, remote_attr, 0)
+    if isinstance(remote_value, int) and remote_value > 0:
+        return remote_value
+    retain_attr = _BACKUP_TYPE_RETAIN.get(backup_type, "backup_retain_hourly")
+    return max(1, int(getattr(settings, retain_attr, 96)))
+
+
 #: Map of backend name → archive file extension.
 _BACKEND_EXTENSIONS: dict[str, str] = {
     "sqlite": ".db.gz",
@@ -836,8 +869,7 @@ def _prune_remote_backups(backup_type: str, db: object) -> None:
         backup_type: One of ``hourly``, ``daily``, ``weekly``.
         db: Active SQLAlchemy session.
     """
-    retain_attr = _BACKUP_TYPE_RETAIN.get(backup_type, "backup_retain_hourly")
-    retain = max(1, int(getattr(settings, retain_attr, 96)))
+    retain = _remote_retain(backup_type)
 
     # Count only successful records that still have a remote recovery point.
     records = (
@@ -1164,10 +1196,14 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
             db.commit()
         return {"status": "error", "detail": detail, "filename": filename}
 
-    # Optional remote upload
-    result = _upload_remote(archive_path, filename)
-    if result:
-        remote_destination, remote_path = result
+    # Optional remote upload (only for tiers listed in BACKUP_REMOTE_TIERS)
+    remote_configured = bool(getattr(settings, "backup_remote_destination", None))
+    if remote_configured and _remote_tier_enabled(backup_type):
+        result = _upload_remote(archive_path, filename)
+        if result:
+            remote_destination, remote_path = result
+    elif remote_configured:
+        logger.info("Skipping remote upload for %s backup: tier not in BACKUP_REMOTE_TIERS", backup_type)
 
     with SessionLocal() as db:
         rec = candidate
@@ -1179,7 +1215,7 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
 
         # Apply retention policy for this tier
         _apply_retention(backup_type, db)
-        if remote_destination:
+        if remote_configured:
             _prune_remote_backups(backup_type, db)
 
     return {

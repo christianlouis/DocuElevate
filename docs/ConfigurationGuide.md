@@ -1736,6 +1736,10 @@ See the [Database Configuration Guide](DatabaseConfiguration.md#backup-procedure
 | `BACKUP_DIR`                   | Filesystem path where local backup archives are stored. Defaults to `<WORKDIR>/backups`.     | *(workdir/backups)* |
 | `BACKUP_REMOTE_DESTINATION`    | Storage provider to copy backups to. Options: `s3`, `dropbox`, `google_drive`, `onedrive`, `nextcloud`, `webdav`, `ftp`, `sftp`, `email`. Leave empty for local-only storage. | *(empty)*           |
 | `BACKUP_REMOTE_FOLDER`         | Sub-folder / key prefix used when uploading to the remote destination.                       | `backups`           |
+| `BACKUP_REMOTE_TIERS`          | Comma-separated tiers uploaded to the remote destination (`hourly`, `daily`, `weekly`). Tiers left out stay local only, and their existing remote copies are pruned on the next run. Example for a lean offsite copy: `daily,weekly`. | `hourly,daily,weekly` |
+| `BACKUP_REMOTE_RETAIN_HOURLY`  | Remote hourly copies to keep. `0` uses `BACKUP_RETAIN_HOURLY`.                               | `0`                 |
+| `BACKUP_REMOTE_RETAIN_DAILY`   | Remote daily copies to keep. `0` uses `BACKUP_RETAIN_DAILY`.                                 | `0`                 |
+| `BACKUP_REMOTE_RETAIN_WEEKLY`  | Remote weekly copies to keep. `0` uses `BACKUP_RETAIN_WEEKLY`.                               | `0`                 |
 | `BACKUP_RETAIN_HOURLY`         | Number of hourly snapshots to keep (1 per hour = 96 covers 4 days).                         | `96`                |
 | `BACKUP_RETAIN_DAILY`          | Number of daily snapshots to keep (21 = 3 weeks).                                           | `21`                |
 | `BACKUP_RETAIN_WEEKLY`         | Number of weekly snapshots to keep (13 ≈ 3 months).                                         | `13`                |
@@ -2207,6 +2211,8 @@ BACKUP_ENABLED=True
 BACKUP_DIR=/data/backups
 BACKUP_REMOTE_DESTINATION=s3         # or dropbox, google_drive, onedrive, nextcloud, webdav, ftp, sftp, email
 BACKUP_REMOTE_FOLDER=backups
+BACKUP_REMOTE_TIERS=hourly,daily,weekly   # e.g. daily,weekly for a lean offsite copy
+BACKUP_REMOTE_RETAIN_DAILY=0        # 0 = same as BACKUP_RETAIN_DAILY
 BACKUP_RETAIN_HOURLY=96
 BACKUP_RETAIN_DAILY=21
 BACKUP_RETAIN_WEEKLY=13
