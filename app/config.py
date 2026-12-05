@@ -1897,6 +1897,25 @@ class Settings(BaseSettings):
                         data[key] = value[1:-1]
         return data
 
+    @field_validator("backup_remote_tiers", mode="before")
+    @classmethod
+    def validate_backup_remote_tiers(cls, v: Any) -> str:
+        """Normalise BACKUP_REMOTE_TIERS and reject unknown tier names.
+
+        A typo such as ``daliy`` must not silently exclude a tier, because excluded
+        tiers have their remote copies pruned. An empty value is allowed and means
+        no tier is uploaded.
+        """
+        if v is None:
+            return ""
+        tiers = [part.strip().lower() for part in str(v).split(",") if part.strip()]
+        unknown = sorted(set(tiers) - {"hourly", "daily", "weekly"})
+        if unknown:
+            raise ValueError(
+                f"BACKUP_REMOTE_TIERS contains unknown tier(s): {', '.join(unknown)}. Allowed: hourly, daily, weekly."
+            )
+        return ",".join(dict.fromkeys(tiers))
+
     @field_validator("notification_urls", mode="before")
     @classmethod
     def parse_notification_urls(cls, v: str | list[str]) -> list[str]:

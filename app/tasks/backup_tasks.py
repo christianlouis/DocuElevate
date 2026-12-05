@@ -67,6 +67,11 @@ def _remote_tier_enabled(backup_type: str) -> bool:
     if not isinstance(raw, str):
         return True
     tiers = {part.strip().lower() for part in raw.split(",") if part.strip()}
+    unknown = tiers - set(_BACKUP_TYPE_RETAIN)
+    if unknown:
+        # Fail safe: a typo must never exclude a tier and prune its remote copies.
+        logger.error("Ignoring BACKUP_REMOTE_TIERS with unknown tier(s) %s; uploading all tiers", sorted(unknown))
+        return True
     return backup_type in tiers
 
 

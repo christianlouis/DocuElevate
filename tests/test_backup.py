@@ -2316,6 +2316,23 @@ class TestPruneRemoteBackups:
         remaining = db_session.query(BackupRecord).filter(BackupRecord.backup_type == "hourly").all()
         assert all(r.remote_path is None for r in remaining)
 
+    def test_unknown_remote_tier_fails_safe(self, db_session):
+        """A typo in BACKUP_REMOTE_TIERS keeps uploading every tier and prunes nothing extra."""
+        from app.tasks.backup_tasks import _prune_remote_backups, _remote_tier_enabled
+
+        self._add_remote_records(db_session, "daily", 3)
+        with (
+            patch("app.tasks.backup_tasks.settings") as mock_settings,
+            patch("app.tasks.backup_tasks._delete_remote_copy", return_value=True) as mock_delete,
+        ):
+            mock_settings.backup_remote_tiers = "daliy,weekly"
+            mock_settings.backup_retain_daily = 21
+            mock_settings.backup_remote_retain_daily = 0
+            assert _remote_tier_enabled("daily") is True
+            _prune_remote_backups("daily", db_session)
+
+        mock_delete.assert_not_called()
+
     def test_prune_remote_backups_no_remote_records(self, db_session):
         """_prune_remote_backups() is a no-op when no records have remote paths."""
         from app.tasks.backup_tasks import _prune_remote_backups
@@ -2970,3 +2987,20 @@ class TestCleanupOldBackupsTask:
         for btype in ("hourly", "daily", "weekly"):
             mock_apply.assert_any_call(btype, mock_db)
             mock_prune.assert_any_call(btype, mock_db)
+
+
+@pytest.mark.unit
+class TestBackupRemoteTiersSetting:
+    """Validation of the BACKUP_REMOTE_TIERS setting."""
+
+    def test_normalises_value(self):
+        from app.config import Settings
+
+        assert Settings.validate_backup_remote_tiers(" Daily, weekly,daily ") == "daily,weekly"
+        assert Settings.validate_backup_remote_tiers("") == ""
+
+    def test_rejects_unknown_tier(self):
+        from app.config import Settings
+
+        with pytest.raises(ValueError, match="daliy"):
+            Settings.validate_backup_remote_tiers("daliy,weekly")
