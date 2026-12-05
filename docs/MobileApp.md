@@ -71,6 +71,8 @@ An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates 
 - **Build:** Both iOS and Android production builds run in parallel on EAS Build.
 - **Auto-submit (iOS):** After a successful iOS build, the workflow automatically submits the binary to **App Store Connect** using the credentials configured in `eas.json` (`submit.production.ios`).  The build then appears in **TestFlight** for internal testing and can be promoted to the App Store from App Store Connect.
 
+GitHub validates dependency updates with `npm ci --ignore-scripts`, lint and type checking before merge. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
+
 > **Prerequisite:** An App Store Connect API Key must be configured in EAS for non-interactive submission.  See [Troubleshooting → "Session expired"](#session-expired-local-session-during-ios-build) below for setup instructions.
 
 ### Version Management
