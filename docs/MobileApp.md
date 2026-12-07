@@ -73,6 +73,8 @@ An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates 
 
 GitHub validates dependency updates with `npm ci --ignore-scripts`, lint and type checking before merge. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
 
+Expo SDK 54's mobile lockfile pins `glob` 14 and `minimatch` 11 for the Expo and TypeScript tooling that requests the affected releases. When changing these overrides, verify the clean install on the pinned Node version and export both platform bundles. React Native's legacy `glob` 7 callers use a separate dependency path.
+
 > **Prerequisite:** An App Store Connect API Key must be configured in EAS for non-interactive submission.  See [Troubleshooting → "Session expired"](#session-expired-local-session-during-ios-build) below for setup instructions.
 
 ### Version Management
