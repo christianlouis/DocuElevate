@@ -76,3 +76,9 @@
 - **Vulnerability.** The mobile tooling resolved `glob` and `minimatch` versions affected by CVE-2026-137196 and CVE-2026-118764.
 - **Learning.** Expo and React Native request different generations of `glob`. Expo's modern callers and the TypeScript tooling can use the patched releases within SDK 54.
 - **Prevention.** Check every locked copy against the current advisory ranges. Verify clean installation on the pinned Node version and export iOS and Android bundles after changing the overrides.
+
+## 2026-12-08 - [Remove the affected image-size dependency from mobile tooling]
+
+- **Vulnerability.** The mobile lockfile contained `image-size` 1.2.1 through Metro's asset tooling.
+- **Learning.** Metro 0.83.8 removes the dependency within the Expo SDK 54 bundler series.
+- **Prevention.** Keep Metro's packages aligned on the same patch release, confirm the affected package is absent from the lockfile, and test asset bundling for both mobile platforms.
