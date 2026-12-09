@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.3 (2026-12-09)
+
+### Bug Fixes
+
+- **mobile**: Pin safe decode-uri-component release
+  ([`652c8a3`](https://github.com/christianlouis/DocuElevate/commit/652c8a3218e7ee5c84529799b819441ea2de58d0))
+
+
 ## v0.201.2 (2026-12-09)
 
 ### Bug Fixes
