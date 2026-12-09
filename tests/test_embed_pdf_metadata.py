@@ -1,5 +1,6 @@
 """Comprehensive unit tests for app/tasks/embed_metadata_into_pdf.py module."""
 
+import json
 from unittest.mock import MagicMock, mock_open, patch
 
 import pytest
@@ -11,52 +12,52 @@ from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf, persist_m
 class TestPersistMetadata:
     """Tests for persist_metadata function."""
 
-    @patch("builtins.open", new_callable=mock_open)
-    def test_saves_metadata_to_json_file(self, mock_file):
-        """Test metadata is saved to JSON file with correct path."""
+    def test_saves_metadata_to_json_file(self, tmp_path):
+        """Test metadata is saved to a JSON file with the PDF's base name."""
         metadata = {
             "filename": "test_document.pdf",
             "document_type": "Invoice",
             "tags": ["test", "invoice"],
         }
 
-        result = persist_metadata(metadata, "/workdir/processed/MyFile.pdf")
+        result = persist_metadata(metadata, str(tmp_path / "MyFile.pdf"))
 
-        assert result == "/workdir/processed/MyFile.json"
-        mock_file.assert_called_once_with("/workdir/processed/MyFile.json", "w", encoding="utf-8")
+        assert result == str(tmp_path / "MyFile.json")
+        assert json.loads((tmp_path / "MyFile.json").read_text(encoding="utf-8")) == metadata
+        assert [p.name for p in tmp_path.iterdir()] == ["MyFile.json"]
 
-    @patch("builtins.open", new_callable=mock_open)
-    @patch("app.tasks.embed_metadata_into_pdf.json.dump")
-    def test_augments_metadata_with_file_paths(self, mock_json_dump, mock_file):
+    def test_augments_metadata_with_file_paths(self, tmp_path):
         """Test metadata is augmented with file path references."""
         metadata = {"filename": "test.pdf"}
 
-        persist_metadata(
+        result = persist_metadata(
             metadata,
-            "/workdir/processed/test.pdf",
+            str(tmp_path / "test.pdf"),
             original_file_path="/workdir/original/file.pdf",
             processed_file_path="/workdir/processed/test.pdf",
         )
 
-        # Verify json.dump was called with augmented metadata
-        call_args = mock_json_dump.call_args
-        augmented_metadata = call_args[0][0]
+        augmented_metadata = json.loads(open(result, encoding="utf-8").read())
         assert augmented_metadata["original_file_path"] == "/workdir/original/file.pdf"
         assert augmented_metadata["processed_file_path"] == "/workdir/processed/test.pdf"
         assert augmented_metadata["filename"] == "test.pdf"
+        assert "original_file_path" not in metadata
 
-    @patch("builtins.open", new_callable=mock_open)
-    @patch("app.tasks.embed_metadata_into_pdf.json.dump")
-    def test_handles_metadata_without_optional_paths(self, mock_json_dump, mock_file):
+    def test_handles_metadata_without_optional_paths(self, tmp_path):
         """Test metadata persistence works without optional file paths."""
-        metadata = {"filename": "test.pdf"}
+        result = persist_metadata({"filename": "test.pdf"}, str(tmp_path / "test.pdf"))
 
-        persist_metadata(metadata, "/workdir/processed/test.pdf")
-
-        call_args = mock_json_dump.call_args
-        augmented_metadata = call_args[0][0]
+        augmented_metadata = json.loads(open(result, encoding="utf-8").read())
         assert "original_file_path" not in augmented_metadata
         assert "processed_file_path" not in augmented_metadata
+
+    def test_overwrites_longer_sidecar_without_leftover_bytes(self, tmp_path):
+        """Replacing a longer sidecar must not leave trailing data behind ("Extra data" on read)."""
+        (tmp_path / "doc.json").write_text(json.dumps({"x": "y" * 500}), encoding="utf-8")
+
+        persist_metadata({"a": 1}, str(tmp_path / "doc.pdf"))
+
+        assert json.loads((tmp_path / "doc.json").read_text(encoding="utf-8")) == {"a": 1}
 
 
 @pytest.mark.unit
@@ -118,7 +119,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 
@@ -333,7 +337,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 
@@ -397,7 +404,10 @@ class TestEmbedMetadataIntoPdf:
 
             with patch("app.tasks.embed_metadata_into_pdf.os.path.exists", return_value=True):
                 with patch("app.tasks.embed_metadata_into_pdf.shutil.copy"):
-                    with patch("app.tasks.embed_metadata_into_pdf.os.remove"):
+                    with (
+                        patch("app.tasks.embed_metadata_into_pdf.os.remove"),
+                        patch("app.tasks.embed_metadata_into_pdf.os.replace"),
+                    ):
                         with patch("app.tasks.embed_metadata_into_pdf.settings") as mock_settings:
                             mock_settings.workdir = "/workdir"
 

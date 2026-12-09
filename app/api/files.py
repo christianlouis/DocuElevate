@@ -23,14 +23,15 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.middleware.upload_rate_limit import require_upload_rate_limit
-from app.models import BulkOperation, FileProcessingStep, FileRecord, PrivacyRuleModel, ProcessingLog, TribeMembership
+from app.models import BulkOperation, FileRecord, PrivacyRuleModel, ProcessingLog, TribeMembership
+from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
-from app.utils.file_queries import apply_status_filter
-from app.utils.file_status import get_files_processing_status
+from app.utils.file_queries import apply_destination_filter, apply_status_filter
+from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.preview_media import safe_preview_media_type
@@ -336,10 +337,16 @@ def list_files_api(
     sort_order: str = Query("desc", description="Sort order: asc or desc"),
     search: Optional[str] = Query(None, description="Search in filename"),
     mime_type: Optional[str] = Query(None, description="Filter by MIME type"),
-    status: Optional[str] = Query(None, description="Filter by processing status"),
+    status: Optional[str] = Query(
+        None,
+        description="Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate)",
+    ),
     date_from: Optional[str] = Query(None, description="Filter files created on or after this date (ISO 8601)"),
     date_to: Optional[str] = Query(None, description="Filter files created on or before this date (ISO 8601)"),
-    storage_provider: Optional[str] = Query(None, description="Filter by storage provider (e.g. dropbox, s3)"),
+    storage_provider: Optional[str] = Query(
+        None,
+        description="Filter by destination (e.g. dropbox, s3). With status=delivery_incomplete: failed there.",
+    ),
     tags: Optional[str] = Query(None, description="Filter by tag (comma-separated for multiple, AND logic)"),
 ):
     """
@@ -353,10 +360,13 @@ def list_files_api(
     - sort_order: asc or desc (default: desc)
     - search: Search in filename
     - mime_type: Filter by MIME type
-    - status: Filter by processing status (pending, processing, completed, failed)
+    - status: Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate).
+      ``failed`` means processing failed; a document that was processed but not delivered to every
+      destination is ``delivery_incomplete``.
     - date_from: Filter files created on or after this date (ISO 8601, e.g. 2026-01-01)
     - date_to: Filter files created on or before this date (ISO 8601, e.g. 2026-12-31)
-    - storage_provider: Filter by storage provider (e.g. dropbox, s3, google_drive)
+    - storage_provider: Filter by destination (e.g. dropbox, s3, google_drive). Combined with
+      ``status=delivery_incomplete`` it returns the files whose delivery to that destination failed.
     - tags: Filter by tags (comma-separated, AND logic)
 
     Example response:
@@ -410,19 +420,8 @@ def list_files_api(
                 detail="Invalid date_to format. Use ISO 8601 (e.g. 2026-12-31)",
             )
 
-    # Apply storage provider filter (files that have a successful upload_to_{provider} step)
-    if storage_provider:
-        step_name = f"upload_to_{storage_provider}"
-        uploaded_file_ids = (
-            db.query(FileProcessingStep.file_id)
-            .filter(
-                FileProcessingStep.step_name == step_name,
-                FileProcessingStep.status == "success",
-            )
-            .distinct()
-            .subquery()
-        )
-        query = query.filter(FileRecord.id.in_(db.query(uploaded_file_ids.c.file_id)))
+    # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
+    query = apply_destination_filter(query, db, storage_provider, status)
 
     # Apply tags filter (AND logic: all specified tags must be present in ai_metadata)
     if tags:
@@ -475,15 +474,7 @@ def list_files_api(
                 "is_private": f.is_private,
                 "privacy_manual_override": f.privacy_manual_override,
                 "created_at": f.created_at.isoformat() if f.created_at else None,
-                "processing_status": statuses.get(
-                    f.id,
-                    {
-                        "status": "pending",
-                        "last_step": None,
-                        "has_errors": False,
-                        "total_steps": 0,
-                    },
-                ),
+                "processing_status": statuses.get(f.id) or pending_status_dict(),
             }
         )
 
@@ -771,19 +762,19 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
 
         for file_record in file_records:
             try:
-                # Check if local file exists
-                if not file_record.local_filename or not os.path.exists(file_record.local_filename):
+                source_file = _reprocess_source_path(file_record)
+                if not source_file:
                     errors.append(
                         {
                             "file_id": file_record.id,
                             "filename": file_record.original_filename,
-                            "error": "Local file not found",
+                            "error": "Local file not found (original is missing too)",
                         }
                     )
                     continue
 
                 # Queue the file for processing, passing file_id to skip duplicate check
-                task = process_document.delay(file_record.local_filename, file_id=file_record.id)
+                task = process_document.delay(source_file, file_id=file_record.id)
                 task_ids.append(task.id)
                 processed_files.append(
                     {
@@ -1174,16 +1165,17 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
-        # Check if local file exists
-        if not file_record.local_filename or not os.path.exists(file_record.local_filename):
+        # Prefer the immutable original; the tmp working copy is removed after embedding.
+        source_file = _reprocess_source_path(file_record)
+        if not source_file:
             raise HTTPException(
                 status_code=400,
-                detail="Local file not found on disk. Cannot reprocess.",
+                detail="File not found on disk (neither the original nor the local copy exists). Cannot reprocess.",
             )
 
         # Queue the file for processing, passing file_id to skip duplicate check
         task = process_document.delay(
-            file_record.local_filename,
+            source_file,
             original_filename=file_record.original_filename,
             file_id=file_record.id,
         )
@@ -1233,17 +1225,11 @@ def reprocess_with_cloud_ocr(request: Request, file_id: int, db: DbSession):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer using the original_file_path if available, otherwise fall back to local_filename
-        source_file = None
-        if file_record.original_file_path and os.path.exists(file_record.original_file_path):
-            source_file = file_record.original_file_path
-            logger.info(f"Using original file for Cloud OCR reprocessing: {source_file}")
-        elif file_record.local_filename and os.path.exists(file_record.local_filename):
-            source_file = file_record.local_filename
-            logger.info(f"Using local file for Cloud OCR reprocessing: {source_file}")
-        else:
+        source_file = _reprocess_source_path(file_record)
+        if not source_file:
             raise HTTPException(
                 status_code=400,
-                detail="Neither original nor local file found on disk. Cannot reprocess.",
+                detail="File not found on disk (neither the original nor the local copy exists). Cannot reprocess.",
             )
 
         # Queue the file for processing with force_cloud_ocr=True
@@ -1329,22 +1315,21 @@ def _retry_pipeline_step(file_record: FileRecord, step_name: str, db: Session) -
             )
 
     if step_name == "process_document":
-        # Full reprocessing with duplicate check bypass
-        logger.info(f"Retrying process_document for file {file_id}: local_filename={file_record.local_filename!r}")
-        if not file_record.local_filename:
-            logger.error(f"process_document retry failed for file {file_id}: local_filename is None")
-            raise HTTPException(status_code=400, detail="Local file path is None. Cannot retry.")
-
-        exists = os.path.exists(file_record.local_filename)
-        logger.info(f"Checking local_filename: {file_record.local_filename!r}, exists={exists}")
-        if not exists:
-            error_message = f"Local file not found on disk. Cannot retry. Path checked: local_filename={file_record.local_filename!r} (exists=False)"
+        # Full reprocessing with duplicate check bypass. Prefer the immutable original,
+        # because the tmp working copy is removed after a successful embed.
+        source_file = _reprocess_source_path(file_record)
+        if not source_file:
+            error_message = (
+                "File not found on disk. Cannot retry. "
+                f"Path checked: original_file_path={file_record.original_file_path!r}, "
+                f"local_filename={file_record.local_filename!r} (exists=False)"
+            )
             logger.error(f"process_document retry failed for file {file_id}: {error_message}")
             raise HTTPException(status_code=400, detail=error_message)
 
-        logger.info(f"Found file for process_document retry at: {file_record.local_filename!r}")
+        logger.info(f"Found file for process_document retry at: {source_file!r}")
         task = process_document.delay(
-            file_record.local_filename,
+            source_file,
             original_filename=file_record.original_filename,
             file_id=file_id,
         )

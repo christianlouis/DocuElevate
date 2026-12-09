@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+from app.config import settings
 from app.scheduler import HeartbeatScheduler
 from app.utils import upload_health
 
@@ -68,6 +69,18 @@ def test_upload_maintenance_tasks_use_dedicated_queue():
     assert routes["app.tasks.dispatch_uploads.reconcile_upload_states"]["queue"] == "upload_maintenance"
 
 
+def test_external_upload_tasks_use_configured_upload_queue():
+    from app.celery_app import celery
+
+    upload_routes = {
+        name: route["queue"]
+        for name, route in celery.conf.task_routes.items()
+        if name.startswith("app.tasks.upload_to_")
+    }
+    assert len(upload_routes) == 16
+    assert all(queue == settings.celery_upload_queue for queue in upload_routes.values())
+
+
 def test_document_pipeline_tasks_keep_the_normal_processing_queue():
     from app.celery_app import celery
 
@@ -78,3 +91,14 @@ def test_document_pipeline_tasks_keep_the_normal_processing_queue():
         route = celery.amqp.router.route({}, task_name, (), {})
         queue = route["queue"]
         assert (queue.name if hasattr(queue, "name") else queue) == "document_processor"
+
+
+def test_document_health_checks_bypass_the_document_backlog():
+    from app.celery_app import celery
+
+    router = celery.amqp.Router()
+    for name in (
+        "app.tasks.monitor_stalled_steps.monitor_stalled_steps",
+        "app.tasks.uptime_kuma_tasks.ping_uptime_kuma",
+    ):
+        assert router.route({}, name)["queue"].name == "upload_maintenance"

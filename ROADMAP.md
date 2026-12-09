@@ -1,7 +1,7 @@
 # DocuElevate Roadmap
 
-**Last Updated:** 2026-11-01
-**Version:** 2.4
+**Last Updated:** 2026-11-29
+**Version:** 3.0
 
 ## Vision
 
@@ -19,44 +19,65 @@ For the detailed milestone breakdown and target dates, see [MILESTONES.md](MILES
 
 ## Current Focus and Delivery Order
 
-The automated release number (`0.188.2` at the time of this review) is independent
-from the named planning anchors below. The team should execute work in dependency
-order, not in numeric-anchor order:
+Reprioritized on 2026-11-29. DocuElevate has one job: take in scans and mail,
+run OCR and AI metadata extraction, and deliver the result to the configured
+destinations. The building blocks exist. What is missing is reliability on that
+path, not features next to it. Work therefore follows four GitHub milestones, in
+this order. Nothing outside the first two milestones gets new features.
 
-1. **Close the active security and privacy gaps** — rotate the affected Preprod
-   credentials (#1162), complete owner/Tribe assignment for legacy corpora, and
-   keep secret values out of GitOps, diagnostics, and browser responses. The
-   single-user privacy regression (#1170) is closed; its guardrails stay mandatory.
-2. **Make a clean installation genuinely useful** — finish the disposable
-   fresh-install journey (#1134, #1151), including integrations, a first processed
-   document, a second isolated user, recovery paths, and browser E2E evidence.
-3. **Complete Family/Tribe document separation** — deliver recipient profiles,
-   explainable classification, per-user routing, review, invitations, delegated
-   administration, and owner-controlled privacy (#1142–#1147).
-4. **Finish retrieval quality rather than widening brute-force context** — tune
-   hybrid ranking (#871), add an evaluation harness (#880), and only then close
-   Chat with Library (#478) against cited-answer quality and latency targets.
-5. **Remove operational single points of failure** — executable backup creation
-   and restore acceptance are complete (#1062, #1102). Next, make credential
-   monitor state transactional (#1190), verify protected archives before retention
-   (#1191), account for abandoned partial archives (#1192), estimate first-backup
-   capacity conservatively (#1193), harden maintenance monitors (#1103, #1121),
-   and finish the single-host-loss resilience plan (#902).
-6. **Build later enterprise and ecosystem layers on proven contracts** — workflow
-   editing, RBAC, full organization management, audit, plugins, governance, MCP,
-   and agent actions remain sequenced behind the user-facing foundations above.
+1. **Kernjob — make the core job reliable.**
+   - Security first: rotate the exposed Preprod credentials (#1162), enforce
+     manual approval for production syncs (#1201), fail closed on the Stripe
+     webhook (#1351), apply rate limiting and SSRF checks (#1352).
+   - Separate processing status from delivery status so a failed destination no
+     longer marks a document as failed (#1345).
+   - Destination health: pause a destination that is full, unauthorized or
+     unreachable, notify once, redeliver after recovery (#1346, builds on #1190).
+   - Bulk redelivery without reprocessing (#1347), workdir free-space guard for
+     every intake path (#1348), a terminal state for unreadable PDFs (#1349), a
+     size-aware Paperless upload timeout (#1350), watch-folder connection tests
+     (#1045).
+   - Measure metadata quality on a small golden set of real documents (#880).
+   - Operations: verify backups before counting them as recovery points (#1191),
+     keep a fresh Docker install working (#1134).
+2. **Trennung — assign documents to people and prepare the carve-out.**
+   Recipient profiles and an explainable multi-recipient match (#1143), then a
+   dry-run report over the existing corpus, a review queue for ambiguous items
+   and a copy-only export per person (#1145). After that, owner-controlled
+   privacy inside the Tribe (#1147) and per-person routing of new shared intake
+   (#1144). Parent issue: #1142.
+3. **SaaS — later phase.** Hosted service contract and launch readiness (#1297,
+   #1298), organization management and RBAC (#199, #200), SSO, audit, quotas and
+   billing hooks (#882–#884, #894, epic #866). Billing code stays in the
+   codebase and is only hardened until this phase starts.
+4. **Später — parked.** Search ranking and Chat with Library (#871, #478),
+   local LLMs (#479), knowledge and corpus follow-ups, comfort features,
+   delegated Tribe administration (#1146), single-host-loss resilience (#902).
+
+### Definition of done for the core job
+
+1. Every document ends in exactly one of three states: delivered everywhere,
+   waiting for destination X with a reason, or needing a person with a reason.
+2. A backlog of 10,000 documents drains without manual intervention.
+3. A 24-hour destination outage loses nothing and duplicates nothing.
+4. Metadata quality is measured on the golden set and re-measured on every
+   prompt or model change.
+5. Restore from backup is tested (#1062, #1102).
+
+### Frozen areas
+
+The mobile app, browser extension, comments and annotations, GraphQL, compliance
+templates and knowledge search receive security fixes only. The DearConcierge
+integration stays a later goal: the REST API with API tokens, webhooks and the
+retrieval contract (#1082, parked) are the only interface, with no
+DearConcierge-specific code paths.
 
 GitHub issues and milestones are the source of truth for executable scope. This
 document explains sequencing and product intent; it should not duplicate a sprint
 backlog.
 
 Production promotion is not implied by a merge or Preprod acceptance. The
-production deployment remains pinned to its explicitly approved Evergreen legacy
-image until a separate manual production approval is given.
-
-The current issue inventory also contains post-merge follow-ups. Before starting
-one, verify it against `main` and existing regression tests; close already-delivered
-findings with evidence instead of carrying stale work forward.
+production deployment needs a separate manual approval.
 
 ## User-specific sources, profiles, and destinations
 
@@ -262,57 +283,15 @@ Conductor, and Signal are currently planning-track names because their former
 - **P1:** SCIM provisioning, SAML/Okta/Azure AD hardening, quotas/billing at org level
 - **P2:** multi-region deployment patterns and disaster recovery playbooks
 
-## Release Plan (Extended)
+## Release Plan
 
-This plan extends the existing milestone anchors with a clearer thematic arc and a forward-looking “beyond v2.0” horizon. The anchor labels are planning references, not promises that the automated semantic-release stream will stay numerically below them. Each milestone links to an epic issue that owns scope and sub-issues.
-
-### Clarity (Search & UX)
-- **Outcome:** users can reliably find, preview, and act on documents in seconds
-- **P0:** semantic search + hybrid ranking, saved searches, fast filters, preview-first UX
-- **P1:** bulk operations, query suggestions, accessibility/dark mode polish
-- **Tracking:** GitHub milestone `Clarity - Enhanced Search & UI` (epic #863)
-
-### Conductor (Workflows & Integrations)
-- **Outcome:** workflows are explicit, inspectable, and automatable end-to-end
-- **P0:** workflow object model + workflow-aware UI status, retries, pipeline definitions
-- **P1:** workflow builder, scheduling, inbound/outbound webhooks
-- **P2:** integration templates + “connector marketplace” concepts
-- **Tracking:** GitHub milestone `Conductor - Workflow Automation` (epic #864)
-
-### Signal (AI Quality + “Chat with Library” Foundations)
-- **Outcome:** AI features are measurable, reviewable, and safe to trust
-- **P0:** vector DB + embeddings pipeline, chat UI foundations, local AI options
-- **P1:** confidence scoring and review loop, extraction evaluation harness
-- **P2:** multilingual UX + localization expansion
-- **Tracking:** GitHub milestone `Signal - Advanced AI & Multi-language` (epic #865)
-
-### v1.0.0 — Summit (Enterprise Readiness)
-- **Outcome:** teams can run DocuElevate with strong isolation, access control, and scale
-- **P0:** multi-tenancy, RBAC, audit logging, scaling guidance
-- **P1:** SSO hardening (SAML/LDAP), org-level quotas and billing hooks
-- **P2:** enterprise admin experience (policies, approvals, reporting)
-- **Tracking:** GitHub milestone `v1.0.0 - Enterprise Edition` (epic #866)
-
-### v2.0.0 — Horizon (Platform Expansion)
-- **Outcome:** DocuElevate becomes an extensible platform with a thriving ecosystem
-- **P0:** plugin system foundations, SDK + templates, deeper integrations
-- **P1:** marketplace patterns, app distribution, mobile/extension maturity
-- **P2:** multi-workspace experiences (personal + org)
-- **Tracking:** GitHub milestone `v2.0.0 - Platform Expansion` (epic #867)
-
-### v2.1.0+ — Sentinel (Governance & Policy)
-- **Outcome:** governance becomes a first-class layer (policy-driven automation)
-- **P0:** retention + legal hold, PII detection/redaction, tamper-evident audit trails
-- **P1:** BYOK/KMS integration patterns, advanced access policies, compliance reporting
-- **P2:** “policy as code” for workflows + approvals (change management)
-- **Tracking:** GitHub milestone `v2.1.0 - Governance & Policy (Sentinel)` (epic #868)
-
-### v3.0.0 — Constellation (Integration Hub & Agent Platform)
-- **Outcome:** DocuElevate plugs into modern automation and AI ecosystems as a first-class system of record
-- **P0:** MCP server, durable event stream + production-grade webhooks
-- **P1:** connector templates + curated catalog, agent-friendly permissioning and auditing
-- **P2:** bring-your-own-agent patterns (sandboxing, scoped credentials)
-- **Tracking:** GitHub milestone `v3.0.0 - Integration Hub & Agent Platform (Constellation)` (epic #869)
+The former planning tracks Clarity, Conductor and Signal and the anchors
+v1.0.0 Summit and v3.0.0 Constellation were retired as GitHub milestones on
+2026-11-29. Their open issues moved to the milestones `Kernjob`, `Trennung`,
+`SaaS` and `Später` described under "Current Focus and Delivery Order". The
+theme sections above remain as a description of the product landscape, not as a
+delivery commitment. The codenames in the table under "Release Naming" stay
+reserved for the matching semantic versions.
 
 ## Research Bets (Optional / Experimental)
 

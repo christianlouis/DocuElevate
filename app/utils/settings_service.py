@@ -56,6 +56,42 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "celery_backup_queue": {
+        "category": "Core",
+        "description": "Celery queue consumed by database backup and backup-cleanup workers",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "celery_upload_queue": {
+        "category": "Core",
+        "description": "Celery queue consumed by external document-upload workers",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "upload_destination_concurrency": {
+        "category": "Core",
+        "description": "Maximum concurrent uploads per concrete destination; zero disables distributed admission",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+        "min": 0,
+        "max": 128,
+    },
+    "upload_destination_lease_seconds": {
+        "category": "Core",
+        "description": "Crash-recovery lease TTL for one upload destination slot; must exceed the upload hard deadline",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+        "min": 1200,
+        "max": 7200,
+    },
     "db_pool_size": {
         "category": "Core",
         "description": (
@@ -1039,6 +1075,17 @@ SETTING_METADATA = {
             "are automatically translated into this language after processing."
         ),
         "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "auto_translate_enabled": {
+        "category": "AI Services",
+        "description": (
+            "Automatically translate processed documents into the default document language. "
+            "Disable to save AI calls; on-demand translation via the API/UI keeps working."
+        ),
+        "type": "boolean",
         "sensitive": False,
         "required": False,
         "restart_required": False,
@@ -2460,6 +2507,78 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "imap_pipeline_enabled": {
+        "category": "IMAP",
+        "description": "Enable the durable lane-separated IMAP scan and download pipeline",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_metadata_batch_size": {
+        "category": "IMAP",
+        "description": "Maximum number of messages inspected in one metadata scan batch (default: 750)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_download_batch_size": {
+        "category": "IMAP",
+        "description": "Maximum number of candidate mails claimed by one download task (default: 25)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_download_workers": {
+        "category": "IMAP",
+        "description": "Total IMAP download worker count; deploy one new-mail and four backlog workers separately (default: 5)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_backlog_active_batches": {
+        "category": "IMAP",
+        "description": "Maximum concurrent durable backlog download batches (default: 4)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_connection_ttl_seconds": {
+        "category": "IMAP",
+        "description": "Maximum lifetime of a reusable IMAP worker connection in seconds (default: 900)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_connection_idle_seconds": {
+        "category": "IMAP",
+        "description": "Close an unused reusable IMAP connection after this many seconds (default: 300)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_lease_seconds": {
+        "category": "IMAP",
+        "description": "Lease duration for a claimed IMAP download task in seconds (default: 900)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "imap_pipeline_target_scan_per_hour": {
+        "category": "IMAP",
+        "description": "Target historical metadata scan throughput per hour (default: 7200)",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Monitoring - Uptime Kuma
     "uptime_kuma_url": {
         "category": "Monitoring",
@@ -2912,6 +3031,38 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "backup_remote_tiers": {
+        "category": "Backup",
+        "description": "Comma-separated tiers (hourly, daily, weekly) uploaded to the remote destination. Tiers left out stay local only and their remote copies are pruned.",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "backup_remote_retain_hourly": {
+        "category": "Backup",
+        "description": "Remote hourly backups to keep. 0 uses the local retention for this tier.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "backup_remote_retain_daily": {
+        "category": "Backup",
+        "description": "Remote daily backups to keep. 0 uses the local retention for this tier.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "backup_remote_retain_weekly": {
+        "category": "Backup",
+        "description": "Remote weekly backups to keep. 0 uses the local retention for this tier.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "backup_retain_hourly": {
         "category": "Backup",
         "description": "Number of hourly backups to retain (default 96 = 4 days × 24 h).",
@@ -3008,6 +3159,17 @@ SETTING_METADATA = {
             'Example: {"absender": "Sender", "empfaenger": "Recipient", "language": "Language"}.'
         ),
         "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "paperless_poll_timeout": {
+        "category": "Storage Providers",
+        "description": (
+            "Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload "
+            "counts as failed (30-800). Default: 300."
+        ),
+        "type": "integer",
         "sensitive": False,
         "required": False,
         "restart_required": False,
@@ -3520,6 +3682,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "integration_allowed_private_hosts": {
+        "category": "Security",
+        "description": (
+            "Comma-separated hostnames, IPs or CIDR ranges that user integrations may reach although they are "
+            "private (e.g. 'paperless.home.lan,10.0.0.0/8'). Empty blocks all private targets (SSRF protection). "
+            "Does not apply to IMAP, which always rejects private hosts."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # CORS
     "cors_enabled": {
         "category": "Security",
@@ -3619,7 +3793,7 @@ SETTING_METADATA = {
     },
     "stripe_webhook_secret": {
         "category": "Billing",
-        "description": "Stripe webhook signing secret (starts with whsec_). Used to verify incoming webhook payloads.",
+        "description": "Stripe webhook signing secret (starts with whsec_). Required: the webhook rejects all events while it is unset.",
         "type": "string",
         "sensitive": True,
         "required": False,

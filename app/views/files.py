@@ -12,7 +12,7 @@ from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.utils.cache import cache_get, cache_set
-from app.utils.file_queries import apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
@@ -88,7 +88,7 @@ def files_page(
         # Import the model here to avoid circular imports
         from sqlalchemy import asc, desc
 
-        from app.models import FileProcessingStep, FileRecord
+        from app.models import FileRecord
 
         # Start with base query
         query = apply_owner_filter(db.query(FileRecord), request)
@@ -116,19 +116,8 @@ def files_page(
             except ValueError:
                 pass
 
-        # Apply storage provider filter
-        if storage_provider:
-            step_name = f"upload_to_{storage_provider}"
-            uploaded_file_ids = (
-                db.query(FileProcessingStep.file_id)
-                .filter(
-                    FileProcessingStep.step_name == step_name,
-                    FileProcessingStep.status == "success",
-                )
-                .distinct()
-                .subquery()
-            )
-            query = query.filter(FileRecord.id.in_(db.query(uploaded_file_ids.c.file_id)))
+        # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
+        query = apply_destination_filter(query, db, storage_provider, status)
 
         # Apply tags filter (AND logic)
         if tags:
@@ -186,7 +175,9 @@ def files_page(
         # Add status to each file
         files_with_status = []
         for file in files:
-            file.processing_status = statuses.get(file.id, {}).get("status", "pending")
+            file_status = statuses.get(file.id, {})
+            file.processing_status = file_status.get("status", "pending")
+            file.failed_destinations = [d for d in file_status.get("destinations", []) if d.get("status") == "failure"]
             files_with_status.append(file)
 
         # Calculate pagination info

@@ -25,6 +25,7 @@ from starlette.responses import RedirectResponse
 
 from app.config import settings
 from app.database import get_db
+from app.middleware.rate_limit import require_auth_rate_limit
 from app.models import LocalUser, UserProfile
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
@@ -213,7 +214,7 @@ async def auth_capabilities(request: Request, response: Response) -> dict[str, A
     }
 
 
-@router.post("/api/auth/signup", status_code=status.HTTP_201_CREATED)
+@router.post("/api/auth/signup", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_auth_rate_limit)])
 async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str, str | bool]:
     """Create a new local user account.
 
@@ -357,7 +358,7 @@ async def verify_email(request: Request, db: DbSession) -> Any:
     return RedirectResponse(url="/upload", status_code=302)
 
 
-@router.post("/api/auth/resend-verification")
+@router.post("/api/auth/resend-verification", dependencies=[Depends(require_auth_rate_limit)])
 async def resend_verification(request: Request, body: ResendVerificationBody, db: DbSession) -> dict[str, str]:
     """Re-send the verification email for a pending account.
 
@@ -381,7 +382,7 @@ async def resend_verification(request: Request, body: ResendVerificationBody, db
     return {"message": "Verification email resent if account exists."}
 
 
-@router.post("/api/auth/request-password-reset")
+@router.post("/api/auth/request-password-reset", dependencies=[Depends(require_auth_rate_limit)])
 async def request_password_reset(request: Request, body: PasswordResetRequestBody, db: DbSession) -> dict[str, str]:
     """Send a password reset email.
 
@@ -405,7 +406,7 @@ async def request_password_reset(request: Request, body: PasswordResetRequestBod
     return {"message": "Password reset email sent if account exists."}
 
 
-@router.post("/api/auth/reset-password")
+@router.post("/api/auth/reset-password", dependencies=[Depends(require_auth_rate_limit)])
 async def reset_password(body: PasswordResetBody, db: DbSession) -> dict[str, str]:
     """Set a new password using a valid reset token.
 
@@ -437,7 +438,7 @@ async def reset_password(body: PasswordResetBody, db: DbSession) -> dict[str, st
     return {"message": "Password updated successfully."}
 
 
-@router.post("/api/auth/forgot-username")
+@router.post("/api/auth/forgot-username", dependencies=[Depends(require_auth_rate_limit)])
 async def forgot_username(body: ForgotUsernameBody, db: DbSession) -> dict[str, str]:
     """Send a username reminder email.
 

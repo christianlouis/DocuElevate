@@ -124,7 +124,8 @@ class TestRequireAdminDependency:
         mock_request = MagicMock()
         admin_user = {"name": "admin", "is_admin": True}
         mock_request.session.get.return_value = admin_user
-        result = require_admin(mock_request)
+        with patch("app.auth.get_current_user", return_value=admin_user):
+            result = require_admin(mock_request)
         assert result == admin_user
 
 

@@ -173,6 +173,10 @@
       background-color: #FEE2E2;
       color: #991B1B;
     }
+    .status-delivery_incomplete {
+      background-color: #FFEDD5;
+      color: #9A3412;
+    }
     .status-duplicate {
       background-color: #E5E7EB;
       color: #374151;
@@ -501,6 +505,7 @@
           <option value="processing" {% if status == "processing" %}selected{% endif %}>{{ _("common.processing") }}</option>
           <option value="completed" {% if status == "completed" %}selected{% endif %}>{{ _("common.completed") }}</option>
           <option value="failed" {% if status == "failed" %}selected{% endif %}>{{ _("common.failed") }}</option>
+          <option value="delivery_incomplete" {% if status == "delivery_incomplete" %}selected{% endif %}>{{ _("files.status_delivery_incomplete") }}</option>
           <option value="duplicate" {% if status == "duplicate" %}selected{% endif %}>{{ _("files.status_duplicate") }}</option>
         </select>
       </div>
@@ -724,8 +729,8 @@
           <td>{{ (file.file_size / 1024) | round(2) }} KB</td>
           <td>{{ file.mime_type }}</td>
           <td>
-            <span class="status-badge status-{{ file.processing_status }}">
-              {% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}
+            <span class="status-badge status-{{ file.processing_status }}"{% if file.failed_destinations %} title="{{ _('files.delivery_failed_title') }}: {% for d in file.failed_destinations %}{{ d.destination | replace('_', ' ') | title }}{% if d.error %} ({{ d.error | truncate(120) }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}"{% endif %}>
+              {% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'delivery_incomplete' %}{{ _("files.status_delivery_incomplete") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}
             </span>
           </td>
           <td>{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else _('common.not_available') }}</td>
@@ -774,7 +779,7 @@
           <p class="text-xs text-gray-400 mt-0.5">{{ file.created_at.strftime('%Y-%m-%d %H:%M') if file.created_at else _('common.not_available') }}</p>
         </div>
         <div class="flex flex-col items-end gap-2 flex-shrink-0">
-          <span class="status-badge status-{{ file.processing_status }}">{% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}</span>
+          <span class="status-badge status-{{ file.processing_status }}"{% if file.failed_destinations %} title="{{ _('files.delivery_failed_title') }}: {% for d in file.failed_destinations %}{{ d.destination | replace('_', ' ') | title }}{% if d.error %} ({{ d.error | truncate(120) }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}"{% endif %}>{% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'delivery_incomplete' %}{{ _("files.status_delivery_incomplete") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}</span>
           <div class="flex gap-1" role="group" aria-label="{{ _('files.file_actions_aria') }}" onclick="event.stopPropagation();" onkeydown="event.stopPropagation();">
             <button type="button" onclick="openPreviewModal({{ file.id }}, '{{ file.mime_type or '' }}', '{{ file.original_filename | e }}', event)" class="action-btn" title="{{ _('files.action_preview') }}" aria-label="{{ _('files.action_preview') }} {{ file.original_filename }}" style="min-height:44px;min-width:44px;">
               <i class="fas fa-eye" aria-hidden="true"></i>

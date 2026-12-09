@@ -6,11 +6,15 @@ from email.message import EmailMessage
 from unittest.mock import ANY, MagicMock, patch
 
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 
 from app.tasks.imap_tasks import (
+    _decode_attachment_filename,
+    _decode_attachment_payload,
     _decrypt_imap_password,
     _pull_user_imap_accounts,
     _resolve_categories_for_profile,
+    _retry_backoff_ready,
     acquire_lock,
     check_and_pull_mailbox,
     cleanup_old_entries,
@@ -60,6 +64,7 @@ def mock_imap_ledger_session(monkeypatch):
 
     db.add.side_effect = assign_ledger_id
     monkeypatch.setattr("app.tasks.imap_tasks._get_db_session", lambda: db)
+    monkeypatch.setattr("app.tasks.imap_tasks._historical_payload_admission_available", lambda: True)
     return db
 
 
@@ -463,6 +468,55 @@ class TestFindAllMailFolder:
         result = find_all_mail_folder(mock_mail)
         assert result == "[Gmail]/All Mail"
         mock_xlist.assert_called_once_with(mock_mail)
+        mock_mail.select.assert_not_called()
+
+    def test_uses_list_special_use_before_select_fallback(self):
+        """LIST discovery must avoid selecting a large All Mail folder."""
+        mock_mail = MagicMock()
+        mock_mail.capability.return_value = ("OK", [b"IMAP4REV1"])
+        mock_mail.list.return_value = (
+            "OK",
+            [b'(\\HasNoChildren \\AllMail) "/" "[Gmail]/All Mail"'],
+        )
+
+        result = find_all_mail_folder(mock_mail)
+
+        assert result == "[Gmail]/All Mail"
+        mock_mail.select.assert_not_called()
+
+    def test_list_requires_all_mail_flag_not_similar_name(self):
+        """A folder such as AllTrash must never be selected as the history source."""
+        mock_mail = MagicMock()
+        mock_mail.list.return_value = (
+            "OK",
+            [b'(\\HasNoChildren \\AllTrash) "/" "[Gmail]/All Trash"'],
+        )
+        mock_mail.capability.return_value = ("OK", [b"IMAP4REV1"])
+        mock_mail.select.return_value = ("NO", None)
+
+        assert find_all_mail_folder(mock_mail) is None
+        assert all("All Trash" not in call.args[0] for call in mock_mail.select.call_args_list)
+
+    def test_list_special_use_does_not_require_capability_probe(self):
+        """LIST/SPECIAL-USE is sufficient and avoids an extra capability round trip."""
+        mock_mail = MagicMock()
+        mock_mail.list.return_value = (
+            "OK",
+            [b'(\\HasNoChildren \\All) "/" "[Gmail]/All Mail"'],
+        )
+
+        assert find_all_mail_folder(mock_mail) == "[Gmail]/All Mail"
+        mock_mail.capability.assert_not_called()
+        mock_mail.select.assert_not_called()
+
+    def test_list_soft_limit_is_not_swallowed(self):
+        """Worker time limits must abort discovery instead of falling through to SELECT."""
+        mock_mail = MagicMock()
+        mock_mail.list.side_effect = SoftTimeLimitExceeded()
+
+        with pytest.raises(SoftTimeLimitExceeded):
+            find_all_mail_folder(mock_mail)
+        mock_mail.select.assert_not_called()
 
 
 @pytest.mark.unit
@@ -1542,6 +1596,57 @@ class TestFetchAttachmentsExtended:
         mock_process.delay.assert_not_called()
         mock_convert.delay.assert_not_called()
 
+    def test_recovers_malformed_base64_payload(self):
+        """Malformed transfer encoding must not strand a mailbox ledger row."""
+        from email import message_from_bytes
+
+        part = message_from_bytes(
+            b"Content-Type: application/octet-stream; name=scan.bin\r\n"
+            b"Content-Disposition: attachment; filename=scan.bin\r\n"
+            b"Content-Transfer-Encoding: base64\r\n\r\n"
+            b"not-valid-base64!!\r\n"
+        )
+
+        assert _decode_attachment_payload(part) == b"not-valid-base64!!"
+
+    def test_serializes_message_rfc822_attachment(self):
+        """Nested messages are preserved as .eml bytes instead of returning None."""
+        from email import message_from_bytes
+
+        part = message_from_bytes(
+            b"Content-Type: message/rfc822; name=forwarded.eml\r\n"
+            b"Content-Disposition: attachment; filename=forwarded.eml\r\n\r\n"
+            b"From: sender@example.test\r\nSubject: forwarded\r\n\r\nBody\r\n"
+        )
+
+        payload = _decode_attachment_payload(part)
+        assert payload is not None
+        assert b"Subject: forwarded" in payload
+
+    def test_decodes_rfc2047_attachment_filename(self):
+        from email import message_from_bytes
+
+        part = message_from_bytes(
+            b"Content-Type: application/pdf\r\n"
+            b'Content-Disposition: attachment; filename="=?UTF-8?Q?Rechnung_=C3=84.pdf?="\r\n\r\n'
+        )
+
+        assert _decode_attachment_filename(part) == "Rechnung Ä.pdf"
+
+
+@pytest.mark.unit
+class TestRetryBackoff:
+    def test_failed_rows_wait_with_exponential_backoff(self):
+        now = datetime(2026, 11, 19, tzinfo=timezone.utc)
+        assert _retry_backoff_ready(1, now - timedelta(seconds=1), now=now)
+        assert not _retry_backoff_ready(2, now - timedelta(seconds=119), now=now)
+        assert _retry_backoff_ready(2, now - timedelta(seconds=120), now=now)
+        assert not _retry_backoff_ready(3, now - timedelta(seconds=239), now=now)
+        assert _retry_backoff_ready(3, now - timedelta(seconds=240), now=now)
+
+    def test_missing_timestamp_remains_retryable(self):
+        assert _retry_backoff_ready(100, None)
+
 
 @pytest.mark.unit
 class TestLoadProcessedEmailsEdgeCases:
@@ -1843,6 +1948,32 @@ class TestFetchAttachmentsOwnerIdPassthrough:
 @pytest.mark.unit
 class TestPullUserIntegrationImap:
     """Tests for _pull_user_integration_imap() multi-tenant IMAP polling."""
+
+    @pytest.mark.parametrize(("global_deadline", "expected_deadline"), [(300, 190), (150, 150)])
+    @patch("app.tasks.imap_tasks._get_db_session")
+    @patch("app.tasks.imap_tasks.pull_inbox")
+    def test_passes_bounded_deadline_to_each_integration(
+        self, mock_pull, mock_session_factory, global_deadline, expected_deadline
+    ):
+        from app.tasks import imap_tasks
+
+        integ = MagicMock()
+        integ.id = 20
+        integ.owner_id = "owner-budget"
+        integ.config = '{"host": "imap.example.com", "port": 993, "username": "user@test.com"}'
+        integ.credentials = "enc:encrypted"
+        mock_db = MagicMock()
+        mock_db.query.return_value.filter.return_value.all.return_value = [integ]
+        mock_session_factory.return_value = mock_db
+        mock_pull.return_value = True
+
+        with (
+            patch("app.utils.encryption.decrypt_value", return_value='{"password": "secret"}'),
+            patch.object(imap_tasks.time, "monotonic", return_value=100),
+        ):
+            imap_tasks._pull_user_integration_imap(deadline=global_deadline)
+
+        assert mock_pull.call_args.kwargs["deadline"] == expected_deadline
 
     @patch("app.tasks.imap_tasks._get_db_session")
     @patch("app.tasks.imap_tasks.pull_inbox")
@@ -2456,7 +2587,8 @@ def test_pull_inbox_uses_uid_search_peek_and_preserves_seen_state():
     assert mail.uid.call_args_list[0].args[:3] == ("search", None, "UID")
     assert mail.uid.call_args_list[0].args[3].endswith(f":{imap_tasks.UID_SCAN_WINDOW}")
     assert mail.uid.call_args_list[1].args[:3] == ("search", None, "UID")
-    assert mail.uid.call_args_list[2].args[:3] == ("fetch", b"7", "(BODY.PEEK[])")
+    assert mail.uid.call_args_list[2].args[:3] == ("fetch", "7", "(UID BODYSTRUCTURE)")
+    assert mail.uid.call_args_list[3].args[:3] == ("fetch", b"7", "(BODY.PEEK[])")
     assert not any(call.args[0] == "store" for call in mail.uid.call_args_list)
 
 

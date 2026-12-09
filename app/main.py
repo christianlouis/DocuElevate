@@ -292,8 +292,18 @@ async def lifespan(app: FastAPI):
     except Exception:
         logging.debug("Compliance template seeding skipped — DB may not be ready yet")  # noqa: S110
 
+    # Keep this API process's settings in step with changes saved through
+    # another replica (the save only reloads the process that handled it).
+    import asyncio as _asyncio
+
+    from app.utils.settings_sync import api_settings_reload_loop
+
+    _settings_reload_task = _asyncio.create_task(api_settings_reload_loop())
+
     # Application is now running
     yield
+
+    _settings_reload_task.cancel()
 
     # Shutdown: Cleanup tasks
     try:
@@ -439,7 +449,8 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     """
     # For API routes, always return JSON
     if request.url.path.startswith("/api/"):
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+        # Keep headers such as Retry-After (429) and WWW-Authenticate (401).
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
     # For frontend routes, return appropriate HTML templates
     # Handle 404 errors with a custom template
