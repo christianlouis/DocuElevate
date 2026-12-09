@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Align roadmap with hosted SaaS proposal
+  ([`8e0ad61`](https://github.com/christianlouis/DocuElevate/commit/8e0ad6104ea707a2e292f60d6161db0ec8cfa5d1))
+
+- Define hosted SaaS product boundary
+  ([`6872983`](https://github.com/christianlouis/DocuElevate/commit/68729831271ffdd24dd360374c3234c03137ba89))
+
+- Link SaaS release readiness issue
+  ([`8dad0dc`](https://github.com/christianlouis/DocuElevate/commit/8dad0dc2d24876eff95c9802dae50cfbf85d1675))
+
+
 ## v0.201.1 (2026-12-09)
 
 ### Bug Fixes
