@@ -10,6 +10,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.2 (2026-12-09)
+
+### Bug Fixes
+
+- **mobile**: Keep Expo SDK aligned with React Native
+  ([`9f7214e`](https://github.com/christianlouis/DocuElevate/commit/9f7214e7ef7285e571ef458916ed9feb339112b0))
+
+### Chores
+
+- **deps**: Bump tar and expo in /mobile
+  ([`711dfc7`](https://github.com/christianlouis/DocuElevate/commit/711dfc7de9d531c9eeeef6d52e6e8d057ed04c0e))
+
+### Documentation
+
+- Align roadmap with hosted SaaS proposal
+  ([`8e0ad61`](https://github.com/christianlouis/DocuElevate/commit/8e0ad6104ea707a2e292f60d6161db0ec8cfa5d1))
+
+- Define hosted SaaS product boundary
+  ([`6872983`](https://github.com/christianlouis/DocuElevate/commit/68729831271ffdd24dd360374c3234c03137ba89))
+
+- Link SaaS release readiness issue
+  ([`8dad0dc`](https://github.com/christianlouis/DocuElevate/commit/8dad0dc2d24876eff95c9802dae50cfbf85d1675))
+
+- **changelog**: Update changelog [skip ci]
+  ([`b8a3703`](https://github.com/christianlouis/DocuElevate/commit/b8a3703e19b3b571dd97022e4aaaa1d59b67326d))
+
+- **changelog**: Update changelog [skip ci]
+  ([`366037f`](https://github.com/christianlouis/DocuElevate/commit/366037fd7b57af91b799d0ef395de12ad0198e36))
+
+
 ## Unreleased
 
 ### Chores
