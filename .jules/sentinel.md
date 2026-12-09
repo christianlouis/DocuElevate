@@ -65,3 +65,20 @@
 **Vulnerability:** (1) Rate limiting was configured but never applied: `slowapi` was set up in `app/main.py`, yet no endpoint carried a limit and no middleware enforced the default, so login, signup and password-reset endpoints accepted unlimited attempts. (2) User integrations (WebDAV, Nextcloud, S3 endpoint, FTP, SFTP, SMTP, Paperless) and WebDAV/Nextcloud/S3 watch folders could point at private or internal hosts. Only the "test connection" buttons checked this, so saving such a config and letting the worker connect reached internal services (SSRF). IMAP accounts were checked when polling but not when saved.
 **Learning:** A limiter object on `app.state` does nothing until a route uses it; check that a control actually fires, not that it is configured. An SSRF check in a "test" endpoint does not protect the code path that really connects.
 **Prevention:** Auth endpoints depend on `require_auth_rate_limit` (or call `check_auth_rate_limit`), keyed by client IP and path. Every user-supplied integration host goes through `app.utils.network.find_blocked_integration_host` both when saved and right before the worker connects; operators can allow specific internal hosts with `INTEGRATION_ALLOWED_PRIVATE_HOSTS`.
+
+## 2026-12-05 - [Patch mobile tooling dependencies within Expo SDK 54]
+**Vulnerability:** Advisory ranges covered locked copies of brace-expansion, js-yaml, postcss, tar and undici in the mobile dependency graph. The registry audit also identified advisories for cross-spawn (including the Windows-only CVE-2026-137199), node-forge, terser and ws.
+**Learning:** A single package can appear at several lockfile paths and require different patched versions. Tar 7.5.24 fixes CVE-2026-140242, while five other tar alerts require 8.0.0 or removal of tar from the dependency graph.
+**Prevention:** Compare every locked version with its advisory range and rerun clean-install, lint and type checks after regenerating the lockfile. Track SDK-level dependency changes through a coordinated Expo upgrade.
+
+## 2026-12-07 - [Update glob and minimatch in mobile tooling]
+
+- **Vulnerability.** The mobile tooling resolved `glob` and `minimatch` versions affected by CVE-2026-137196 and CVE-2026-118764.
+- **Learning.** Expo and React Native request different generations of `glob`. Expo's modern callers and the TypeScript tooling can use the patched releases within SDK 54.
+- **Prevention.** Check every locked copy against the current advisory ranges. Verify clean installation on the pinned Node version and export iOS and Android bundles after changing the overrides.
+
+## 2026-12-08 - [Remove the affected image-size dependency from mobile tooling]
+
+- **Vulnerability.** The mobile lockfile contained `image-size` 1.2.1 through Metro's asset tooling.
+- **Learning.** Metro 0.83.8 removes the dependency within the Expo SDK 54 bundler series.
+- **Prevention.** Keep Metro's packages aligned on the same patch release, confirm the affected package is absent from the lockfile, and test asset bundling for both mobile platforms.

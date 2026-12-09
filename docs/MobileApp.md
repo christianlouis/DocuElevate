@@ -71,6 +71,12 @@ An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates 
 - **Build:** Both iOS and Android production builds run in parallel on EAS Build.
 - **Auto-submit (iOS):** After a successful iOS build, the workflow automatically submits the binary to **App Store Connect** using the credentials configured in `eas.json` (`submit.production.ios`).  The build then appears in **TestFlight** for internal testing and can be promoted to the App Store from App Store Connect.
 
+GitHub validates dependency updates with `npm ci --ignore-scripts`, lint and type checking before merge. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
+
+Expo SDK 54's mobile lockfile pins `glob` 14 and `minimatch` 11 for the Expo and TypeScript tooling that requests the affected releases. When changing these overrides, verify the clean install on the pinned Node version and export both platform bundles. React Native's legacy `glob` 7 callers use a separate dependency path.
+
+The Metro overrides keep the bundler packages on the same patch release. Metro 0.83.8 removes its `image-size` dependency. Validate both Android and iOS exports when changing these pins.
+
 > **Prerequisite:** An App Store Connect API Key must be configured in EAS for non-interactive submission.  See [Troubleshooting → "Session expired"](#session-expired-local-session-during-ios-build) below for setup instructions.
 
 ### Version Management
