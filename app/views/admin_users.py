@@ -13,7 +13,9 @@ router = APIRouter()
 
 def _require_admin(request: Request):
     """Return the session user if they are an admin, else redirect."""
-    user = request.session.get("user")
+    from app.auth import get_current_user
+
+    user = get_current_user(request)
     if not user or not user.get("is_admin"):
         logger.warning("Non-admin user attempted to access /admin/users")
         return None

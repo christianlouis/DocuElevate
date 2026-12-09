@@ -169,6 +169,7 @@ class TestReleaseNameProperty:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("admin_via_auth_helper")
 class TestReleaseNameInStatusView:
     """Tests for release name display in status dashboard."""
 

@@ -57,10 +57,9 @@ def require_admin(request: Request) -> dict:
     Returns:
         User dict from session
     """
-    user = request.session.get("user")
-    if not user or not user.get("is_admin"):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
-    return user
+    from app.auth import require_admin as _central_require_admin
+
+    return _central_require_admin(request)
 
 
 DbSession = Annotated[Session, Depends(get_db)]

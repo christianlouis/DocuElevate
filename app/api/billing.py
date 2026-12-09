@@ -14,7 +14,6 @@ SOC2:  Stripe is SOC 2 Type II certified.
 EU VAT: Configure Stripe Tax in the Stripe Dashboard for automatic VAT collection.
 """
 
-import json
 import logging
 import pathlib
 from datetime import datetime, timezone
@@ -232,19 +231,16 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)) -> dic
     if not settings.stripe_secret_key:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Billing not configured.")
 
+    if not settings.stripe_webhook_secret:
+        # Fail closed: without the signing secret we cannot tell a real Stripe event from a forged one.
+        logger.error("[SECURITY] Rejected Stripe webhook: STRIPE_WEBHOOK_SECRET is not configured")
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Webhook not configured.")
+
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature", "")
 
     try:
-        if settings.stripe_webhook_secret:
-            event = stripe.Webhook.construct_event(payload, sig_header, settings.stripe_webhook_secret)
-        else:
-            logger.warning(
-                "[SECURITY] STRIPE_WEBHOOK_SECRET is not configured. "
-                "Webhook events are accepted without signature verification. "
-                "Set STRIPE_WEBHOOK_SECRET in production to prevent spoofed events."
-            )
-            event = stripe.Event.construct_from(json.loads(payload), stripe.api_key)
+        event = stripe.Webhook.construct_event(payload, sig_header, settings.stripe_webhook_secret)
     except stripe.SignatureVerificationError:
         logger.warning("[SECURITY] Stripe webhook signature verification failed")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid webhook signature.")
@@ -270,8 +266,9 @@ async def billing_success(request: Request) -> Any:
 
 def _require_admin(request: Request) -> None:
     """Raise 403 if the current session user is not an admin."""
-    user = request.session.get("user") or {}
-    if not user.get("is_admin"):
+    from app.auth import get_admin_user
+
+    if get_admin_user(request) is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required.")
 
 

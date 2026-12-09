@@ -181,6 +181,25 @@ def process_new_documents() -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _reprocess_source_path(record: FileRecord) -> str | None:
+    """Return the best existing source file to reprocess *record* from.
+
+    The immutable copy in ``workdir/original`` is preferred, because the working
+    copy in ``workdir/tmp`` is removed after a successful embed or by the temp-file
+    cleanup. This matches the manual reprocess endpoints in ``app/api/files.py``.
+
+    Args:
+        record: The file record to reprocess.
+
+    Returns:
+        The path of an existing source file, or ``None`` if neither exists.
+    """
+    for path in (record.original_file_path, record.local_filename):
+        if path and os.path.exists(path):
+            return path
+    return None
+
+
 @celery.task(name="app.tasks.batch_tasks.reprocess_failed_documents")
 def reprocess_failed_documents() -> dict:
     """
@@ -231,23 +250,23 @@ def reprocess_failed_documents() -> dict:
                 if record is None:
                     skipped += 1
                     continue
-                if not record.local_filename or not os.path.exists(record.local_filename):
+                source_path = _reprocess_source_path(record)
+                if source_path is None:
                     logger.warning(
-                        "[batch] Skipping file_id=%s — local file not found: %s",
+                        "[batch] Skipping file_id=%s — neither original nor local file found",
                         record.id,
-                        record.local_filename,
                     )
                     skipped += 1
                     continue
                 process_document.delay(
-                    record.local_filename,
+                    source_path,
                     original_filename=record.original_filename,
                     file_id=record.id,
                     owner_id=record.owner_id,
                 )
                 queued += 1
 
-        detail = f"Re-queued {queued} failed document(s); skipped {skipped} (file not on disk)."
+        detail = f"Re-queued {queued} failed document(s); skipped {skipped} (no source file on disk)."
         logger.info("[batch] reprocess_failed_documents: %s", detail)
         _update_job_status(job_name, "success", detail)
         return {"queued": queued, "skipped": skipped}
@@ -264,7 +283,11 @@ def reprocess_failed_documents() -> dict:
 # ---------------------------------------------------------------------------
 
 #: Files in ``workdir/tmp`` that are older than this threshold are deleted.
-_TEMP_FILE_MAX_AGE_HOURS: int = 24
+#: Intermediate pipeline files (e.g. OCR output) are not referenced by
+#: ``FileRecord.local_filename``, so they are only protected by their age.
+#: During a large backlog a document can wait in the queue for more than a
+#: day between metadata extraction and embedding, so keep a generous margin.
+_TEMP_FILE_MAX_AGE_HOURS: int = 7 * 24
 
 
 @celery.task(name="app.tasks.batch_tasks.cleanup_temp_files")
@@ -274,7 +297,7 @@ def cleanup_temp_files(max_age_hours: int = _TEMP_FILE_MAX_AGE_HOURS) -> dict:
 
     A file is considered stale when **both** of the following are true:
 
-    1. Its modification time is older than *max_age_hours* (default 24 h).
+    1. Its modification time is older than *max_age_hours* (default 7 days).
     2. No ``FileRecord.local_filename`` points to it  **or**  the file is not
        referenced by any active in-progress processing step.
 
@@ -283,7 +306,7 @@ def cleanup_temp_files(max_age_hours: int = _TEMP_FILE_MAX_AGE_HOURS) -> dict:
 
     Args:
         max_age_hours: Minimum age (in hours) before a temp file is eligible
-                       for deletion.  Defaults to 24.
+                       for deletion.  Defaults to 168 (7 days).
 
     Returns:
         A summary dict with ``deleted`` and ``skipped`` counts.

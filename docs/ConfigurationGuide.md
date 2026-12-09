@@ -2,6 +2,10 @@
 
 DocuElevate is designed to be highly configurable through environment variables. This guide explains all available configuration options and how to use them effectively.
 
+### Settings changed in the UI
+
+Settings saved through the web UI are stored in the database and take effect without a restart. The process that handles the save reloads them right away. Every other process notices the change through the Redis key `docuelevate:settings_version`. Celery workers reload before their next task, and other API replicas check every 5 seconds. With several API replicas, a change can therefore take up to about 5 seconds to reach all of them.
+
 ## Environment Variables
 
 Configuration is primarily done through environment variables specified in a `.env` file.
@@ -18,9 +22,18 @@ Configuration is primarily done through environment variables specified in a `.e
 | `REDIS_URL`            | Shared Redis URL for caching and as the default Celery route. | `redis://redis:6379/0`         |
 | `CELERY_BROKER_URL`    | Optional dedicated Celery broker URL; falls back to `REDIS_URL`. | unset |
 | `CELERY_RESULT_BACKEND` | Optional dedicated Celery result-backend URL; must resolve to a writable primary and falls back to `REDIS_URL`. | unset |
+| `CELERY_BACKUP_QUEUE` | Celery queue for database backup and cleanup tasks; set this to isolate backups on a dedicated worker. | `document_processor` |
+| `CELERY_UPLOAD_QUEUE` | Celery queue for external document delivery; set this to `upload_delivery` when a dedicated upload worker is deployed. | `document_processor` |
+| `UPLOAD_DESTINATION_CONCURRENCY` | Maximum simultaneous uploads per concrete destination across workers; production compose default is 3, zero disables the gate. | `0` |
+| `UPLOAD_DESTINATION_LEASE_SECONDS` | Crash-recovery Redis lease TTL; it is kept above the upload hard time limit. | `1200` |
 | `WORKDIR`              | Working directory for the application.                  | `/workdir`                     |
 | `GOTENBERG_URL`        | Gotenberg PDF processing URL.                           | `http://gotenberg:3000`        |
 | `MEILISEARCH_DELETION_MODE` | Operator-only deletion contract: `managed` (default, fail-closed cleanup) or `never_used` (only with an explicit no-data attestation). | `managed` |
+
+External upload tasks use a 15-minute soft time limit and a 16-minute hard time limit; the
+dedicated worker's 20-minute shutdown grace period lets active tasks finish cleanly. Late
+acknowledgement preserves the source for redelivery when retry publication fails. Provider
+operations remain at-least-once: an ambiguous provider result is not an exactly-once guarantee.
 | `EXTERNAL_HOSTNAME`    | The external hostname for the application.             | `docuelevate.example.com`      |
 | `PUBLIC_BASE_URL`      | Full public base URL including scheme (e.g., `https://docuelevate.example.com`). When set, overrides auto-detected URLs used for OAuth redirect URIs. **Required when your reverse proxy does not forward `X-Forwarded-Proto` headers.** | *(not set)* |
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
@@ -419,6 +432,24 @@ IMAP socket operations time out after 30 seconds. The polling task has a 240-sec
 
 Polling uses the dedicated `imap_polling` queue; attachment processing uses `document_processor`. Workers consuming both queues must share the same durable `WORKDIR` volume, including `imap-staging`, and the same database. Apply database migrations before starting the new poller. The former `processed_mails.json` cache is no longer used to decide which messages to ingest. A legacy `imap_lock=locked` without an expiry is recovered atomically on the next poll.
 
+#### Separate discovery and download workers
+
+Set `IMAP_PIPELINE_ENABLED=true` after applying migration 074 to enable metadata-only discovery. The existing `imap_polling` worker scans `UID BODYSTRUCTURE` in bounded batches without downloading message bodies. It records classifications and cursor progress together in the database. Historical scanning has a fixed initial boundary; a separate new-mail cursor covers subsequent arrivals without skipping older new arrivals.
+
+Download candidates remain in the database until successfully handed to the durable attachment intake. Redis carries bounded batches of candidate IDs, never mailbox passwords. Expired claims can be republished after a worker restart or Redis loss; duplicate deliveries must acquire the database claim before downloading. The existing attachment intake supplies the final idempotent document handoff.
+
+Run one worker consuming `imap_download_new` and four workers consuming `imap_download_backlog`, each with concurrency 1. Keep these queues separate from `imap_polling` and `document_processor`, and mount the same persistent `WORKDIR` on all workers. Each worker reuses a bounded IMAP session (credential/identity fenced, finite TTL and idle timeout); socket or protocol failures discard the session. Downloads may build a processing backlog; discovery does not wait for OCR or AI capacity. Downloads pause when persistent storage falls below the reserved free-space threshold.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `IMAP_PIPELINE_ENABLED` | `false` | Enable separate discovery and downloads after migrations and consumers are ready. |
+| `IMAP_PIPELINE_METADATA_BATCH_SIZE` | `750` | Maximum metadata batch size. |
+| `IMAP_PIPELINE_DOWNLOAD_BATCH_SIZE` | `25` | Maximum candidate IDs per download task. |
+| `IMAP_PIPELINE_LEASE_SECONDS` | `900` | Claim recovery interval; minimum 300 seconds, exceeding the download task's hard limit. |
+| `IMAP_PIPELINE_TARGET_SCAN_PER_HOUR` | `7200` | Operational scan-rate goal, not a throttle or throughput guarantee. |
+
+Monitor historical and new-mail scan rates, candidates waiting for download, active claims, retry waits, and completed downloads separately from document processing. A scanned message can still have a pending attachment download. For a one-week catch-up, divide remaining messages by 168 to obtain the minimum hourly scan rate, then verify the observed rate after deployment. OCR completion may take longer.
+
 #### System-Level IMAP Configuration
 
 | **Variable**                  | **Description**                                              | **Example**       |
@@ -491,7 +522,7 @@ Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP
 | **Variable**            | **Description**                                               |
 |-------------------------|---------------------------------------------------------------|
 | `AUTH_ENABLED`          | Enable or disable authentication (`true`/`false`).           |
-| `SESSION_SECRET`        | Secret key used to encrypt sessions and cookies (at least 32 chars). |
+| `SESSION_SECRET`        | Secret key used to encrypt sessions and cookies (at least 32 chars). Must be unique to your installation: DocuElevate refuses to start with the example value that earlier versions of `.env.demo` shipped. With Docker Compose, leave it empty and the bootstrap service generates one. To move away from a known value, see the [Credential Rotation Guide](CredentialRotationGuide.md). |
 | `SESSION_LIFETIME_DAYS` | Number of days before a server-side session expires. Default: `30`. |
 | `SESSION_LIFETIME_CUSTOM_DAYS` | Override for `SESSION_LIFETIME_DAYS` when set.        |
 | `QR_LOGIN_CHALLENGE_TTL_SECONDS` | How long a QR login challenge is valid (seconds). Default: `120`. |
@@ -781,19 +812,20 @@ Rate limits are specified in the format `count/period`, where:
 
 | **Variable**           | **Description**                                                      | **Default**      | **Applies To**                          |
 |------------------------|----------------------------------------------------------------------|------------------|-----------------------------------------|
-| `RATE_LIMIT_DEFAULT`   | Default rate limit for all API endpoints                             | `100/minute`     | Most API endpoints                      |
-| `RATE_LIMIT_UPLOAD`    | Rate limit for file upload endpoints (prevents resource exhaustion)  | `600/minute`     | `/api/ui-upload` and similar            |
-| `RATE_LIMIT_AUTH`      | Stricter rate limit for authentication (prevents brute force)        | `10/minute`      | Login, authentication endpoints         |
+| `RATE_LIMIT_DEFAULT`   | Reserved. Not enforced at the moment                                 | `100/minute`     | —                                       |
+| `RATE_LIMIT_UPLOAD`    | Reserved. Not enforced at the moment                                 | `600/minute`     | —                                       |
+| `RATE_LIMIT_AUTH`      | Attempts per client IP and endpoint (brute force protection)         | `10/minute`      | Local login (`POST /auth`), `/api/auth/signup`, `/api/auth/request-password-reset`, `/api/auth/reset-password`, `/api/auth/forgot-username`, `/api/auth/resend-verification`, `/api/qr-auth/claim` |
+
+Uploads are limited per user by `UPLOAD_RATE_LIMIT_PER_USER` and `UPLOAD_RATE_LIMIT_WINDOW` (see [Per-User Upload Rate Limiting](#per-user-upload-rate-limiting)).
 
 **Note**: Processing endpoints (OCR, metadata extraction) use built-in queue throttling via Celery to control processing rates and prevent upstream API overloads. No additional API-level rate limit is configured for processing endpoints.
 
 #### How Rate Limiting Works
 
-1. **Per-User Tracking**: For authenticated requests, limits are enforced per user ID
-2. **Per-IP Tracking**: For unauthenticated requests, limits are enforced per IP address
-3. **429 Response**: When limit is exceeded, API returns `429 Too Many Requests` with `Retry-After` header
-4. **Redis Backend**: Uses Redis for distributed rate limiting (required for multi-worker deployments)
-5. **In-Memory Fallback**: Falls back to in-memory storage if Redis is unavailable (not recommended for production)
+1. **Per-IP and per-endpoint**: each authentication endpoint has its own budget per client IP. The client IP is taken from the request after the proxy-headers middleware, so make sure your reverse proxy sets `X-Forwarded-For` itself and does not pass through a value sent by the client.
+2. **429 Response**: API endpoints answer `429 Too Many Requests` with a `Retry-After` header. The login form redirects back to `/login` with an error message.
+3. **Redis Backend**: counters live in Redis (`REDIS_URL`), so the limit holds across replicas. Without `REDIS_URL` they are kept in memory per process.
+4. **Fail open**: if Redis cannot be reached, requests are allowed and a warning is logged, so a Redis outage never locks users out.
 
 #### Configuration Example
 
@@ -805,33 +837,12 @@ RATE_LIMITING_ENABLED=true
 REDIS_URL=redis://redis:6379/0
 
 # Customize rate limits
-RATE_LIMIT_DEFAULT=100/minute     # 100 requests per minute per user/IP
-RATE_LIMIT_UPLOAD=600/minute      # 600 uploads per minute
-RATE_LIMIT_AUTH=10/minute         # 10 auth attempts per minute (brute force protection)
+RATE_LIMIT_AUTH=10/minute         # 10 auth attempts per minute per IP and endpoint
 ```
 
-#### Recommended Limits by Deployment Size
+#### Recommended Limits
 
-**Small Deployment (1-10 users)**:
-```bash
-RATE_LIMIT_DEFAULT=200/minute
-RATE_LIMIT_UPLOAD=1200/minute
-RATE_LIMIT_AUTH=20/minute
-```
-
-**Medium Deployment (10-100 users)**:
-```bash
-RATE_LIMIT_DEFAULT=100/minute
-RATE_LIMIT_UPLOAD=600/minute
-RATE_LIMIT_AUTH=10/minute
-```
-
-**Large Deployment (100+ users)**:
-```bash
-RATE_LIMIT_DEFAULT=50/minute
-RATE_LIMIT_UPLOAD=300/minute
-RATE_LIMIT_AUTH=5/minute
-```
+`10/minute` suits most deployments. Lower it (for example `5/minute`) for internet-facing instances with many accounts. Raise it only if many users share one public IP address, for example behind a company NAT.
 
 #### Disabling Rate Limiting (Development Only)
 
@@ -845,14 +856,35 @@ RATE_LIMITING_ENABLED=false
 
 #### Monitoring Rate Limits
 
-When rate limits are exceeded, check application logs for details:
+Refused attempts are logged as warnings:
 
 ```
-2024-02-10 16:00:00 - Rate limiting by user: testuser
-2024-02-10 16:00:01 - Rate limit exceeded: 100 per 1 minute
+[SECURITY] Auth rate limit exceeded: path=/auth ip=203.0.113.7 retry_after=42s
 ```
 
 For more information on handling rate-limited responses in API clients, see [API Documentation - Rate Limiting](API.md#rate-limiting).
+
+---
+
+## Outbound Connections to User-Supplied Hosts (SSRF Protection)
+
+Users can point integrations at their own servers. To stop them from reaching internal services (cloud metadata endpoints, Redis, the Kubernetes API, other pods), DocuElevate rejects hosts that are private, loopback, link-local, reserved or that do not resolve. The check runs when an integration is saved (the API answers `422`) and again right before a worker connects, so a host that later resolves to an internal address is caught too.
+
+Checked hosts:
+
+| Integration | Config field |
+|---|---|
+| WebDAV, Nextcloud | `url` |
+| S3 (custom endpoint) | `endpoint_url` |
+| FTP, SFTP, Email (SMTP), Paperless | `host` |
+| Watch folder with source `webdav`, `nextcloud` or `s3` | `url` / `endpoint_url` |
+| IMAP (integration and IMAP account) | `host` |
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `INTEGRATION_ALLOWED_PRIVATE_HOSTS` | Comma-separated hostnames, IP addresses or CIDR ranges that user integrations may reach although they are private, e.g. `paperless.home.lan,10.0.0.0/8`. A hostname matched by CIDR must resolve only to addresses inside the listed ranges. Does not apply to IMAP, which always rejects private hosts. | *(empty)* |
+
+Self-hosted setups that deliver to services in the same network (for example a Paperless instance in the LAN or cluster) need to list those hosts here. Destinations configured by the administrator through environment variables (such as `PAPERLESS_HOST`) are not affected.
 
 ---
 
@@ -1115,6 +1147,7 @@ Other languages are translated **on the fly** via the AI provider and are not pe
 | **Variable**                 | **Description**                                                                                           | **Default** |
 |------------------------------|-----------------------------------------------------------------------------------------------------------|-------------|
 | `DEFAULT_DOCUMENT_LANGUAGE`  | ISO 639-1 code for the default translation target (e.g. `en`, `de`, `fr`). Documents whose detected language differs are automatically translated into this language after processing. | `en`        |
+| `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `true`      |
 
 Each user can override this global default in their profile (`UserProfile.default_document_language`).
 
@@ -1301,6 +1334,7 @@ TESSERACT_LANGUAGE=eng+deu
 | `PAPERLESS_HOST`                    | Root URL for Paperless NGX (e.g. `https://paperless.example.com`).                                 |
 | `PAPERLESS_CUSTOM_FIELD_ABSENDER`   | (Optional, Legacy) Name of the custom field in Paperless-ngx to store the sender ("absender") information. If set, the extracted sender will be automatically set as a custom field after document upload. Example: `Absender` or `Sender` |
 | `PAPERLESS_CUSTOM_FIELDS_MAPPING`   | (Optional, Recommended) JSON mapping of extracted metadata fields to Paperless custom field names. This allows you to map multiple fields at once. Format: `{"metadata_field": "CustomFieldName", ...}`. See examples below. |
+| `PAPERLESS_POLL_TIMEOUT`            | (Optional) Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload counts as failed. The checks start every 3 seconds and back off to every 30 seconds. Range 30–800. Default: `300` |
 
 #### Custom Fields Mapping Examples
 
@@ -1702,6 +1736,10 @@ See the [Database Configuration Guide](DatabaseConfiguration.md#backup-procedure
 | `BACKUP_DIR`                   | Filesystem path where local backup archives are stored. Defaults to `<WORKDIR>/backups`.     | *(workdir/backups)* |
 | `BACKUP_REMOTE_DESTINATION`    | Storage provider to copy backups to. Options: `s3`, `dropbox`, `google_drive`, `onedrive`, `nextcloud`, `webdav`, `ftp`, `sftp`, `email`. Leave empty for local-only storage. | *(empty)*           |
 | `BACKUP_REMOTE_FOLDER`         | Sub-folder / key prefix used when uploading to the remote destination.                       | `backups`           |
+| `BACKUP_REMOTE_TIERS`          | Comma-separated tiers uploaded to the remote destination (`hourly`, `daily`, `weekly`). Tiers left out stay local only, and their existing remote copies are pruned on the next run. Example for a lean offsite copy: `daily,weekly`. | `hourly,daily,weekly` |
+| `BACKUP_REMOTE_RETAIN_HOURLY`  | Remote hourly copies to keep. `0` uses `BACKUP_RETAIN_HOURLY`.                               | `0`                 |
+| `BACKUP_REMOTE_RETAIN_DAILY`   | Remote daily copies to keep. `0` uses `BACKUP_RETAIN_DAILY`.                                 | `0`                 |
+| `BACKUP_REMOTE_RETAIN_WEEKLY`  | Remote weekly copies to keep. `0` uses `BACKUP_RETAIN_WEEKLY`.                               | `0`                 |
 | `BACKUP_RETAIN_HOURLY`         | Number of hourly snapshots to keep (1 per hour = 96 covers 4 days).                         | `96`                |
 | `BACKUP_RETAIN_DAILY`          | Number of daily snapshots to keep (21 = 3 weeks).                                           | `21`                |
 | `BACKUP_RETAIN_WEEKLY`         | Number of weekly snapshots to keep (13 ≈ 3 months).                                         | `13`                |
@@ -2173,6 +2211,8 @@ BACKUP_ENABLED=True
 BACKUP_DIR=/data/backups
 BACKUP_REMOTE_DESTINATION=s3         # or dropbox, google_drive, onedrive, nextcloud, webdav, ftp, sftp, email
 BACKUP_REMOTE_FOLDER=backups
+BACKUP_REMOTE_TIERS=hourly,daily,weekly   # e.g. daily,weekly for a lean offsite copy
+BACKUP_REMOTE_RETAIN_DAILY=0        # 0 = same as BACKUP_RETAIN_DAILY
 BACKUP_RETAIN_HOURLY=96
 BACKUP_RETAIN_DAILY=21
 BACKUP_RETAIN_WEEKLY=13

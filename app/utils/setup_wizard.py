@@ -7,7 +7,7 @@ Detects if the system needs initial setup and provides required settings list.
 import logging
 from typing import Any, Dict, List
 
-from app.config import settings
+from app.config import PUBLICLY_KNOWN_SESSION_SECRETS, settings
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +176,13 @@ def is_setup_required() -> bool:
     try:
         # Critical settings that must be configured
         critical_settings = [
-            ("session_secret", ["INSECURE_DEFAULT_FOR_DEVELOPMENT_ONLY_DO_NOT_USE_IN_PRODUCTION_MINIMUM_32_CHARS"]),
+            (
+                "session_secret",
+                [
+                    "INSECURE_DEFAULT_FOR_DEVELOPMENT_ONLY_DO_NOT_USE_IN_PRODUCTION_MINIMUM_32_CHARS",
+                    *PUBLICLY_KNOWN_SESSION_SECRETS,
+                ],
+            ),
             ("admin_password", [None, "", "your_secure_password", "changeme", "admin"]),
         ]
 
@@ -221,6 +227,7 @@ def get_missing_required_settings() -> List[str]:
             "your_secure_password",
             "changeme",
             "INSECURE_DEFAULT_FOR_DEVELOPMENT_ONLY_DO_NOT_USE_IN_PRODUCTION_MINIMUM_32_CHARS",
+            *PUBLICLY_KNOWN_SESSION_SECRETS,
         ]
 
         if value in placeholder_values:

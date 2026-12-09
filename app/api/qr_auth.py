@@ -35,6 +35,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.middleware.audit_log import get_client_ip
+from app.middleware.rate_limit import require_auth_rate_limit
 from app.utils.session_manager import (
     claim_qr_challenge,
     create_qr_challenge,
@@ -212,7 +213,7 @@ async def poll_challenge_status(
     return result
 
 
-@router.post("/claim", response_model=ClaimChallengeResponse)
+@router.post("/claim", response_model=ClaimChallengeResponse, dependencies=[Depends(require_auth_rate_limit)])
 async def claim_challenge(
     request: Request,
     body: ClaimChallengeRequest,

@@ -10,6 +10,261 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.0 (2026-12-05)
+
+### Features
+
+- **backup**: Choose which backup tiers go offsite and how many to keep
+  ([#1362](https://github.com/christianlouis/DocuElevate/pull/1362),
+  [`83cca54`](https://github.com/christianlouis/DocuElevate/commit/83cca54d836595cb847908b72ca58d1dc6a78b40))
+
+
+## v0.200.2 (2026-12-03)
+
+### Bug Fixes
+
+- Unblock hourly backups and stop endless intake retries
+  ([#1360](https://github.com/christianlouis/DocuElevate/pull/1360),
+  [`13d844e`](https://github.com/christianlouis/DocuElevate/commit/13d844e58a28e6a7c8a74447a78a095f93588c1a))
+
+
+## v0.200.1 (2026-11-30)
+
+### Bug Fixes
+
+- **security**: Stripe webhook fails closed, auth rate limiting, SSRF checks for integrations
+  ([#1356](https://github.com/christianlouis/DocuElevate/pull/1356),
+  [`5c5bd9a`](https://github.com/christianlouis/DocuElevate/commit/5c5bd9a75bdff4bcde7f738d68d0057ec6b32e6e))
+
+
+## v0.200.0 (2026-11-30)
+
+### Features
+
+- Separate processing status from delivery status
+  ([#1357](https://github.com/christianlouis/DocuElevate/pull/1357),
+  [`4161c15`](https://github.com/christianlouis/DocuElevate/commit/4161c15ee67d1caf073f6d07344063b9e1c18a8b))
+
+
+## v0.199.4 (2026-11-30)
+
+### Bug Fixes
+
+- Manual reprocess falls back to the original file when the tmp copy is gone
+  ([#1358](https://github.com/christianlouis/DocuElevate/pull/1358),
+  [`6640888`](https://github.com/christianlouis/DocuElevate/commit/6640888e0076f05e51054f2c636f5ab946950e44))
+
+
+## v0.199.3 (2026-11-30)
+
+### Bug Fixes
+
+- Robust metadata embedding, no clobbering of same-named documents, longer Paperless wait, AI JSON
+  re-ask ([#1354](https://github.com/christianlouis/DocuElevate/pull/1354),
+  [`4684dc2`](https://github.com/christianlouis/DocuElevate/commit/4684dc2dd91f2347396cbdf7224c75791abe380b))
+
+### Documentation
+
+- Reprioritize roadmap around core-job reliability and per-person carve-out
+  ([#1353](https://github.com/christianlouis/DocuElevate/pull/1353),
+  [`3428591`](https://github.com/christianlouis/DocuElevate/commit/34285911838d8c392ed3577a93c55468f0f1ccfe))
+
+- **changelog**: Update changelog [skip ci]
+  ([`66b6082`](https://github.com/christianlouis/DocuElevate/commit/66b608216b45e0eea815cfdf7dfe6d290445d243))
+
+
+## Unreleased
+
+### Documentation
+
+- Reprioritize roadmap around core-job reliability and per-person carve-out
+  ([#1353](https://github.com/christianlouis/DocuElevate/pull/1353),
+  [`3428591`](https://github.com/christianlouis/DocuElevate/commit/34285911838d8c392ed3577a93c55468f0f1ccfe))
+
+
+## v0.199.2 (2026-11-29)
+
+### Bug Fixes
+
+- API replicas pick up settings saved on another replica; accept OneDrive 200 on replace
+  ([#1344](https://github.com/christianlouis/DocuElevate/pull/1344),
+  [`64229de`](https://github.com/christianlouis/DocuElevate/commit/64229de52cbd0e786cc47b94fc44d11c35903661))
+
+
+## v0.199.1 (2026-11-29)
+
+### Bug Fixes
+
+- Bulk-upload websocket off the event loop; keep and recover intermediate files during backlogs
+  ([#1341](https://github.com/christianlouis/DocuElevate/pull/1341),
+  [`eff4ad9`](https://github.com/christianlouis/DocuElevate/commit/eff4ad9f0099ca1d2a9435be65caab2d29c8b012))
+
+
+## v0.199.0 (2026-11-28)
+
+### Features
+
+- Add AUTO_TRANSLATE_ENABLED toggle for automatic translation
+  ([#1343](https://github.com/christianlouis/DocuElevate/pull/1343),
+  [`ee42435`](https://github.com/christianlouis/DocuElevate/commit/ee4243567754e38ed4d93d02887e88403073ec2e))
+
+
+## v0.198.2 (2026-11-28)
+
+### Bug Fixes
+
+- **security**: Enforce session revocation in admin guards and refuse the demo SESSION_SECRET
+  ([#1342](https://github.com/christianlouis/DocuElevate/pull/1342),
+  [`da4ac37`](https://github.com/christianlouis/DocuElevate/commit/da4ac37dc64c302520e19517f8e6a77eec0f75bc))
+
+
+## v0.198.1 (2026-11-25)
+
+### Bug Fixes
+
+- Defer document processing safely during database outages
+  ([#1339](https://github.com/christianlouis/DocuElevate/pull/1339),
+  [`78b11a6`](https://github.com/christianlouis/DocuElevate/commit/78b11a6daa8ebc178ef1f26c57238743e87a92bf))
+
+
+## v0.198.0 (2026-11-21)
+
+### Features
+
+- **imap**: Accelerate historical downloads with four slots and session reuse
+  ([#1338](https://github.com/christianlouis/DocuElevate/pull/1338),
+  [`b17e4cf`](https://github.com/christianlouis/DocuElevate/commit/b17e4cf46dd3f287678bdbf46fffe71c7e86735f))
+
+
+## v0.197.1 (2026-11-21)
+
+### Bug Fixes
+
+- **mobile**: Patch shell-quote CVE-2026-102422
+  ([#1335](https://github.com/christianlouis/DocuElevate/pull/1335),
+  [`2beba5c`](https://github.com/christianlouis/DocuElevate/commit/2beba5cd6d1d7709425f8952560fb29e81eebb7e))
+
+### Documentation
+
+- Clarify IMAP pipeline recovery modes
+  ([`9129290`](https://github.com/christianlouis/DocuElevate/commit/9129290edbae18c6ee12f82fd62473a2ba825ced))
+
+- **changelog**: Update changelog [skip ci]
+  ([`a9af579`](https://github.com/christianlouis/DocuElevate/commit/a9af5792639d3c9bc2d38a41283328e105ab8af7))
+
+
+## Unreleased
+
+### Documentation
+
+- Clarify IMAP pipeline recovery modes
+  ([`9129290`](https://github.com/christianlouis/DocuElevate/commit/9129290edbae18c6ee12f82fd62473a2ba825ced))
+
+
+## v0.197.0 (2026-11-21)
+
+### Features
+
+- **imap**: Separate durable mailbox discovery and download lanes
+  ([#1336](https://github.com/christianlouis/DocuElevate/pull/1336),
+  [`2dd43ec`](https://github.com/christianlouis/DocuElevate/commit/2dd43ec43cc8e1d2f73dda5272321332bfd719ee))
+
+
+## v0.196.7 (2026-11-21)
+
+### Bug Fixes
+
+- Chunk long default-language translations
+  ([`245f873`](https://github.com/christianlouis/DocuElevate/commit/245f873e0b6b9b484a28fbc480dbd1709cfd48f5))
+
+- Fence translation checkpoints and validate durable recovery
+  ([`64d54f0`](https://github.com/christianlouis/DocuElevate/commit/64d54f0943d08a8749d3bb871afc07e97cd44f20))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`e677d85`](https://github.com/christianlouis/DocuElevate/commit/e677d85a009d8e928d9afa265140a225ee65f64b))
+
+### Testing
+
+- Model Celery retry in database disconnect regression
+  ([#1333](https://github.com/christianlouis/DocuElevate/pull/1333),
+  [`b6947f6`](https://github.com/christianlouis/DocuElevate/commit/b6947f612235f51fab9279021eed89b7a44a5f6a))
+
+
+## Unreleased
+
+### Testing
+
+- Model Celery retry in database disconnect regression
+  ([#1333](https://github.com/christianlouis/DocuElevate/pull/1333),
+  [`b6947f6`](https://github.com/christianlouis/DocuElevate/commit/b6947f612235f51fab9279021eed89b7a44a5f6a))
+
+
+## v0.196.6 (2026-11-20)
+
+### Bug Fixes
+
+- Keep provider capacity waits pending without exhausting retries
+  ([#1332](https://github.com/christianlouis/DocuElevate/pull/1332),
+  [`bb29cb1`](https://github.com/christianlouis/DocuElevate/commit/bb29cb1be52910da3c5c9a93cfc6f9b05e06684e))
+
+
+## v0.196.5 (2026-11-20)
+
+### Bug Fixes
+
+- **uploads**: Stop retrying Paperless duplicate deliveries
+  ([#1331](https://github.com/christianlouis/DocuElevate/pull/1331),
+  [`fb5d934`](https://github.com/christianlouis/DocuElevate/commit/fb5d9347518041f124f32e7563e80fa81cf04de4))
+
+
+## v0.196.4 (2026-11-20)
+
+### Bug Fixes
+
+- **uploads**: Bound parallel delivery per destination
+  ([#1330](https://github.com/christianlouis/DocuElevate/pull/1330),
+  [`e517117`](https://github.com/christianlouis/DocuElevate/commit/e5171170ded819fa1f5a368d78ae1b9eda36d424))
+
+
+## v0.196.3 (2026-11-20)
+
+### Bug Fixes
+
+- **celery**: Isolate uploads on a parallel delivery queue
+  ([`00b6a19`](https://github.com/christianlouis/DocuElevate/commit/00b6a1905e5ab0b5d7d6451a265c0f9432dfeb93))
+
+
+## v0.196.2 (2026-11-20)
+
+### Bug Fixes
+
+- **mail**: Keep large Gmail catch-up and document processing moving
+  ([#1328](https://github.com/christianlouis/DocuElevate/pull/1328),
+  [`ff6f856`](https://github.com/christianlouis/DocuElevate/commit/ff6f856bf91536b6b2ce3d78f8c83821a415ee47))
+
+
+## v0.196.1 (2026-11-19)
+
+### Bug Fixes
+
+- Recover historical IMAP backlog without starving new mail
+  ([#1327](https://github.com/christianlouis/DocuElevate/pull/1327),
+  [`2732166`](https://github.com/christianlouis/DocuElevate/commit/27321663789862221901bcdb3be53c6fcfefe965))
+
+### Continuous Integration
+
+- Stop automatic preprod manifest updates
+  ([#1323](https://github.com/christianlouis/DocuElevate/pull/1323),
+  [`4b5fe31`](https://github.com/christianlouis/DocuElevate/commit/4b5fe31aeaa30149a28b1e03778af0ffbd368f4a))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`2912078`](https://github.com/christianlouis/DocuElevate/commit/29120783a581fccc621dbcdf2f6032dbf9a7979d))
+
+
 ## Unreleased
 
 ### Continuous Integration

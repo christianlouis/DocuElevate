@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord
+from app.utils.delivery_status import TERMINAL_STEP as _TERMINAL_STEP
+from app.utils.delivery_status import summarize_steps
 from app.utils.pipeline_stages import normalize_stage_name, stage_keys_for_pipeline_steps
 
 # Define the expected processing steps for a standard file workflow
@@ -34,7 +36,8 @@ OPTIONAL_PROCESSING_STEPS = {
 
 # The terminal step is the last mandatory step in the processing pipeline.
 # A file is only considered "completed" once this step has been recorded.
-TERMINAL_STEP = "send_to_all_destinations"
+# Defined in delivery_status and re-exported here for existing imports.
+TERMINAL_STEP = _TERMINAL_STEP
 
 # Combine steps based on configuration
 MAIN_PROCESSING_STEPS = []
@@ -194,7 +197,10 @@ def get_file_overall_status(db: Session, file_id: int) -> Dict:
     Returns:
         Dictionary with overall status info:
         {
-            "status": "completed",  # "pending", "processing", "completed", "failed"
+            "status": "completed",  # pending, processing, completed, failed, delivery_incomplete
+            "processing_status": "completed",
+            "delivery_status": "delivered",
+            "destinations": [...],
             "has_errors": False,
             "total_steps": 10,
             "completed_steps": 8,
@@ -207,6 +213,9 @@ def get_file_overall_status(db: Session, file_id: int) -> Dict:
     if file_record and file_record.is_duplicate:
         return {
             "status": "duplicate",
+            "processing_status": "completed",
+            "delivery_status": "none",
+            "destinations": [],
             "has_errors": False,
             "total_steps": 0,
             "completed_steps": 0,
@@ -257,6 +266,9 @@ def get_file_overall_status(db: Session, file_id: int) -> Dict:
     if not steps:
         return {
             "status": "pending",
+            "processing_status": "pending",
+            "delivery_status": "none",
+            "destinations": [],
             "has_errors": False,
             "total_steps": 0,
             "completed_steps": 0,
@@ -264,56 +276,18 @@ def get_file_overall_status(db: Session, file_id: int) -> Dict:
             "in_progress_steps": 0,
         }
 
-    total_steps = len(steps)
-    completed_steps = sum(1 for s in steps if s.status == "success")
-    failed_steps = sum(1 for s in steps if s.status == "failure")
-    in_progress_steps = sum(1 for s in steps if s.status == "in_progress")
-    skipped_steps = sum(1 for s in steps if s.status == "skipped")
-
-    has_errors = failed_steps > 0
-
-    # Determine overall status
-    #
-    # The processing pipeline is not strictly linear: steps may be skipped,
-    # repeated, or dynamically added depending on the file (e.g. OCR is
-    # skipped when embedded text is found, local extraction is skipped for
-    # non-PDF files, dedup check may not record its result).  Because of
-    # this, we use the terminal step as the authoritative signal that the
-    # pipeline finished successfully, rather than requiring every single
-    # intermediate step to be explicitly marked as success/skipped.
-    terminal_steps = [s for s in steps if normalize_stage_name(s.step_name) == TERMINAL_STEP]
-    terminal_step_obj = next(
-        (s for s in terminal_steps if s.status == "success"),
-        terminal_steps[0] if terminal_steps else None,
-    )
-
-    if has_errors:
-        status = "failed"
-    elif in_progress_steps > 0:
-        status = "processing"
-    elif completed_steps + skipped_steps == total_steps:
-        # All steps resolved – completed only if terminal step was recorded.
-        if terminal_step_obj is not None:
-            status = "completed"
-        else:
-            status = "pending"
-    elif terminal_step_obj is not None and terminal_step_obj.status == "success":
-        # The terminal step succeeded but some intermediate steps are still
-        # "pending" (e.g. check_for_duplicates logged without file_id, or
-        # extract_text not marked when OCR path was taken).  The pipeline
-        # is effectively complete.
-        status = "completed"
-    else:
-        status = "pending"
-
+    summary = summarize_steps(steps)
     return {
-        "status": status,
-        "has_errors": has_errors,
-        "total_steps": total_steps,
-        "completed_steps": completed_steps,
-        "failed_steps": failed_steps,
-        "in_progress_steps": in_progress_steps,
-        "skipped_steps": skipped_steps,
+        "status": summary["status"],
+        "processing_status": summary["processing_status"],
+        "delivery_status": summary["delivery_status"],
+        "destinations": summary["destinations"],
+        "has_errors": summary["has_errors"],
+        "total_steps": len(steps),
+        "completed_steps": sum(1 for s in steps if s.status == "success"),
+        "failed_steps": sum(1 for s in steps if s.status == "failure"),
+        "in_progress_steps": sum(1 for s in steps if s.status == "in_progress"),
+        "skipped_steps": sum(1 for s in steps if s.status == "skipped"),
     }
 
 

@@ -7,11 +7,22 @@ based on their processing status using the FileProcessingStep table.
 
 from typing import Optional
 
-from sqlalchemy import or_
+from sqlalchemy import ColumnElement, Subquery, or_
 from sqlalchemy.orm import Query, Session
 
+from app.config import settings
 from app.models import FileProcessingStep, FileRecord
-from app.utils.step_manager import TERMINAL_STEP
+from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE, TERMINAL_STEP
+
+
+def _processing_failures(db: Session, processing_step: ColumnElement[bool]) -> Subquery:
+    """Subquery of file ids with a failed processing (non-delivery) step."""
+    return (
+        db.query(FileProcessingStep.file_id)
+        .filter(processing_step, FileProcessingStep.status == "failure")
+        .distinct()
+        .subquery()
+    )
 
 
 def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Query:
@@ -25,7 +36,7 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
     - Main steps: create_file_record, check_text, extract_text, process_with_ocr,
                   process_with_azure_document_intelligence (legacy), extract_metadata_with_gpt,
                   embed_metadata_into_pdf, finalize_document_storage, send_to_all_destinations
-    - Upload steps: queue_*, upload_to_*
+    - Delivery steps: upload_to_*
 
     Diagnostic/internal steps (poll_task, upload_file, set_custom_fields, etc.) are ignored
     as they may not complete properly and don't affect the actual status.
@@ -36,7 +47,8 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
         status: Status filter to apply. Valid values:
             - "pending": Files with no real FileProcessingStep entries
             - "processing": Files with in_progress real steps
-            - "failed": Files with failure real steps
+            - "failed": Files whose processing failed (delivery failures excluded)
+            - "delivery_incomplete": Processed files with at least one failed destination
             - "completed": Files with all real steps success/skipped
             - None: No filter applied (returns query unchanged)
 
@@ -51,39 +63,17 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
     if not status:
         return query
 
-    # Define which steps are "real" status-determining steps
-    # Only high-level logical steps and actual upload destinations (not queue_* steps)
-    from app.config import settings
-
-    REAL_STEPS = {
-        "create_file_record",
-        "check_text",
-        "extract_text",
-        "process_with_ocr",
-        "process_with_azure_document_intelligence",
-        "extract_metadata_with_gpt",
-        "embed_metadata_into_pdf",
-        "finalize_document_storage",
-        "send_to_all_destinations",
-        "upload_to_dropbox",
-        "upload_to_paperless",
-        "upload_to_google_drive",
-        "upload_to_ftp",
-        "upload_to_onedrive",
-        "upload_to_webdav",
-        "upload_to_sftp",
-        "upload_to_nextcloud",
-        "upload_to_paperless_ngx",
-        "upload_to_email",
-        "upload_to_s3",
-    }
+    processing_steps = set(PROCESSING_STATUS_STEPS)
 
     # Add check_for_duplicates if deduplication is enabled
     if settings.enable_deduplication:
-        REAL_STEPS.add("check_for_duplicates")
+        processing_steps.add("check_for_duplicates")
+
+    delivery_step = FileProcessingStep.step_name.startswith("upload_to_", autoescape=True)
+    processing_step = FileProcessingStep.step_name.in_(processing_steps)
 
     # Filter to only real steps
-    real_steps_subq = db.query(FileProcessingStep).filter(FileProcessingStep.step_name.in_(REAL_STEPS))
+    real_steps_subq = db.query(FileProcessingStep).filter(or_(processing_step, delivery_step))
 
     if status == "pending":
         # Files with no real steps (never started processing)
@@ -94,9 +84,31 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
         subq = real_steps_subq.filter(FileProcessingStep.status == "in_progress").distinct().subquery()
         query = query.filter(FileRecord.id.in_(db.query(subq.c.file_id)))
     elif status == "failed":
-        # Files with failure real steps
-        subq = real_steps_subq.filter(FileProcessingStep.status == "failure").distinct().subquery()
+        # Processing failed: needs a person. Delivery failures are reported as
+        # "delivery_incomplete" instead.
+        subq = _processing_failures(db, processing_step)
         query = query.filter(FileRecord.id.in_(db.query(subq.c.file_id)))
+    elif status == STATUS_DELIVERY_INCOMPLETE:
+        # Processed, but at least one destination failed and nothing is running.
+        failed_delivery = (
+            db.query(FileProcessingStep.file_id)
+            .filter(delivery_step, FileProcessingStep.status == "failure")
+            .distinct()
+            .subquery()
+        )
+        running = (
+            real_steps_subq.filter(FileProcessingStep.status == "in_progress")
+            .with_entities(FileProcessingStep.file_id)
+            .distinct()
+            .subquery()
+        )
+        processing_failed = _processing_failures(db, processing_step)
+        query = (
+            query.filter(FileRecord.is_duplicate.is_(False))
+            .filter(FileRecord.id.in_(db.query(failed_delivery.c.file_id)))
+            .filter(~FileRecord.id.in_(db.query(processing_failed.c.file_id)))
+            .filter(~FileRecord.id.in_(db.query(running.c.file_id)))
+        )
     elif status == "completed":
         # Files where all real steps are either success or skipped (no failures or in_progress)
         # and the terminal send_to_all_destinations step has been recorded.
@@ -136,3 +148,33 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
         query = query.filter(FileRecord.is_duplicate.is_(True))
 
     return query
+
+
+def apply_destination_filter(query: Query, db: Session, destination: Optional[str], status: Optional[str]) -> Query:
+    """Filter files by destination.
+
+    With ``status == "delivery_incomplete"`` this returns the files whose delivery to
+    ``destination`` failed. Otherwise it returns the files delivered there successfully.
+
+    Args:
+        query: The base SQLAlchemy query for FileRecord objects
+        db: Database session for creating subqueries
+        destination: Destination key, e.g. ``dropbox`` or ``user_integration_12``
+        status: The status filter in use, if any
+
+    Returns:
+        Modified query
+    """
+    if not destination:
+        return query
+    wanted = "failure" if status == STATUS_DELIVERY_INCOMPLETE else "success"
+    subq = (
+        db.query(FileProcessingStep.file_id)
+        .filter(
+            FileProcessingStep.step_name == f"upload_to_{destination}",
+            FileProcessingStep.status == wanted,
+        )
+        .distinct()
+        .subquery()
+    )
+    return query.filter(FileRecord.id.in_(db.query(subq.c.file_id)))

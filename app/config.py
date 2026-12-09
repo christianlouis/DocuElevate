@@ -7,6 +7,16 @@ from typing import Any, List, Literal, Optional, Union
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+#: SESSION_SECRET values that have been published (for example in ``.env.demo``)
+#: and must never be used as the active key. Anyone who knows the key can forge
+#: session cookies and derive the credential-encryption key. They remain
+#: allowed as ``SESSION_SECRET_PREVIOUS`` so operators can rotate away from them.
+PUBLICLY_KNOWN_SESSION_SECRETS: frozenset[str] = frozenset(
+    {
+        "b39fd43f68d0491ca942f28a16e484b1e763fe9accf4445ca2669a5f3b179eb4",
+    }
+)
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
@@ -20,6 +30,32 @@ class Settings(BaseSettings):
     celery_result_backend: Optional[str] = Field(
         default=None,
         description="Optional Celery result-backend URL; falls back to REDIS_URL.",
+    )
+    celery_backup_queue: str = Field(
+        default="document_processor",
+        description=(
+            "Celery queue for database backup and backup-cleanup tasks. "
+            "Defaults to document_processor for standalone compatibility."
+        ),
+    )
+    celery_upload_queue: str = Field(
+        default="document_processor",
+        description=(
+            "Celery queue for external document-upload tasks. "
+            "Defaults to document_processor for standalone compatibility."
+        ),
+    )
+    upload_destination_concurrency: int = Field(
+        default=0,
+        ge=0,
+        le=128,
+        description="Maximum concurrent uploads per destination; zero disables distributed admission.",
+    )
+    upload_destination_lease_seconds: int = Field(
+        default=1200,
+        ge=1200,
+        le=7200,
+        description="Redis lease TTL for one upload destination slot; must exceed the upload hard deadline.",
     )
 
     @property
@@ -220,6 +256,15 @@ class Settings(BaseSettings):
     # Example: {"absender": "Sender", "empfaenger": "Recipient",
     #           "language": "Language", "correspondent": "Correspondent"}
     paperless_custom_fields_mapping: Optional[str] = None
+    paperless_poll_timeout: int = Field(
+        default=300,
+        ge=30,
+        le=800,
+        description=(
+            "Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload "
+            "counts as failed. The wait starts with short checks and backs off to one check every 30 seconds."
+        ),
+    )
 
     # Evernote destination settings
     evernote_enabled: bool = Field(
@@ -333,6 +378,15 @@ class Settings(BaseSettings):
             "(e.g. 'en', 'de', 'fr'). Documents whose detected language "
             "differs are automatically translated into this language after "
             "processing. Default: 'en' (English)."
+        ),
+    )
+
+    auto_translate_enabled: bool = Field(
+        default=True,
+        description=(
+            "Automatically translate processed documents into the default document "
+            "language. Disable to save AI calls; on-demand translation via the API/UI "
+            "keeps working. Env: AUTO_TRANSLATE_ENABLED. Default: True."
         ),
     )
 
@@ -761,6 +815,17 @@ class Settings(BaseSettings):
     imap2_ssl: bool = True
     imap2_poll_interval_minutes: int = 10
     imap2_delete_after_process: bool = False
+
+    # Lane-separated IMAP pipeline. Disabled by default for additive rollout.
+    imap_pipeline_enabled: bool = False
+    imap_pipeline_metadata_batch_size: int = Field(default=750, ge=50, le=5000)
+    imap_pipeline_download_batch_size: int = Field(default=25, ge=1, le=100)
+    imap_pipeline_download_workers: int = Field(default=5, ge=1, le=8)
+    imap_pipeline_backlog_active_batches: int = Field(default=4, ge=1, le=8)
+    imap_pipeline_connection_ttl_seconds: int = Field(default=900, ge=60, le=7200)
+    imap_pipeline_connection_idle_seconds: int = Field(default=300, ge=30, le=3600)
+    imap_pipeline_lease_seconds: int = Field(default=900, ge=300, le=7200)
+    imap_pipeline_target_scan_per_hour: int = Field(default=7200, ge=6000)
 
     # Google Drive settings
     google_drive_enabled: bool = Field(
@@ -1217,6 +1282,29 @@ class Settings(BaseSettings):
             "Sub-folder / key prefix used when uploading backup archives to the remote destination. Default: 'backups'."
         ),
     )
+    backup_remote_tiers: str = Field(
+        default="hourly,daily,weekly",
+        description=(
+            "Comma-separated backup tiers (hourly, daily, weekly) that are uploaded to the remote destination. "
+            "Tiers left out stay local only, and their existing remote copies are pruned. "
+            "Default: all tiers."
+        ),
+    )
+    backup_remote_retain_hourly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote hourly backups to keep. 0 uses BACKUP_RETAIN_HOURLY.",
+    )
+    backup_remote_retain_daily: int = Field(
+        default=0,
+        ge=0,
+        description="Remote daily backups to keep. 0 uses BACKUP_RETAIN_DAILY.",
+    )
+    backup_remote_retain_weekly: int = Field(
+        default=0,
+        ge=0,
+        description="Remote weekly backups to keep. 0 uses BACKUP_RETAIN_WEEKLY.",
+    )
     # Retention counts (number of snapshots to keep per tier)
     backup_retain_hourly: int = Field(
         default=96,
@@ -1640,6 +1728,15 @@ class Settings(BaseSettings):
         description="Stricter rate limit for authentication endpoints to prevent brute force attacks.",
     )
 
+    integration_allowed_private_hosts: Optional[str] = Field(
+        default=None,
+        description=(
+            "Comma-separated hostnames, IPs or CIDR ranges that user integrations (storage destinations, "
+            "WebDAV/Nextcloud/S3 watch folders) may reach even though they are private or internal, "
+            "e.g. 'paperless.home.lan,10.0.0.0/8'. Empty (default) blocks all private targets (SSRF protection)."
+        ),
+    )
+
     # CORS Configuration (see SECURITY_AUDIT.md – Infrastructure Security section)
     # Disabled by default since most deployments use a reverse proxy (Traefik, Nginx, etc.)
     # that already adds CORS headers. Enable only if deploying without a reverse proxy or if
@@ -1800,6 +1897,25 @@ class Settings(BaseSettings):
                         data[key] = value[1:-1]
         return data
 
+    @field_validator("backup_remote_tiers", mode="before")
+    @classmethod
+    def validate_backup_remote_tiers(cls, v: Any) -> str:
+        """Normalise BACKUP_REMOTE_TIERS and reject unknown tier names.
+
+        A typo such as ``daliy`` must not silently exclude a tier, because excluded
+        tiers have their remote copies pruned. An empty value is allowed and means
+        no tier is uploaded.
+        """
+        if v is None:
+            return ""
+        tiers = [part.strip().lower() for part in str(v).split(",") if part.strip()]
+        unknown = sorted(set(tiers) - {"hourly", "daily", "weekly"})
+        if unknown:
+            raise ValueError(
+                f"BACKUP_REMOTE_TIERS contains unknown tier(s): {', '.join(unknown)}. Allowed: hourly, daily, weekly."
+            )
+        return ",".join(dict.fromkeys(tiers))
+
     @field_validator("notification_urls", mode="before")
     @classmethod
     def parse_notification_urls(cls, v: str | list[str]) -> list[str]:
@@ -1853,6 +1969,13 @@ class Settings(BaseSettings):
             raise ValueError("SESSION_SECRET must be set when AUTH_ENABLED=True")
         if info.data.get("auth_enabled") and v and len(v) < 32:
             raise ValueError("SESSION_SECRET must be at least 32 characters long")
+        if v and v.strip() in PUBLICLY_KNOWN_SESSION_SECRETS:
+            raise ValueError(
+                "SESSION_SECRET is the publicly known example value from .env.demo. "
+                "Generate a new one with: python -c 'import secrets; print(secrets.token_hex(32))'. "
+                "To keep stored credentials readable, set SESSION_SECRET_PREVIOUS to the old value "
+                "and run 'python -m app.rotate_encryption_key' (see docs/CredentialRotationGuide.md)."
+            )
         return v
 
     @field_validator("session_secret_previous")

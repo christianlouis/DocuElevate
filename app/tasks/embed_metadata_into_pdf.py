@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import pypdf
+from sqlalchemy.exc import SQLAlchemyError
 
 # Import the shared Celery instance
 from app.celery_app import celery
@@ -81,9 +82,129 @@ def persist_metadata(metadata, final_pdf_path, original_file_path=None, processe
     if processed_file_path:
         metadata_with_paths["processed_file_path"] = processed_file_path
 
-    with open(json_path, "w", encoding="utf-8") as f:
-        json.dump(metadata_with_paths, f, ensure_ascii=False, indent=2)
+    # Write to a unique temp file in the same directory and swap it in, so a
+    # reader (or a concurrent writer) never sees a half-written or interleaved
+    # sidecar such as "Extra data: line 22 column 2".
+    fd, tmp_json_path = tempfile.mkstemp(
+        prefix=f".{os.path.basename(base)}.", suffix=".json.tmp", dir=os.path.dirname(json_path) or None
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(metadata_with_paths, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_json_path, json_path)
+    except BaseException:
+        try:
+            os.remove(tmp_json_path)
+        except OSError:
+            pass
+        raise
     return json_path
+
+
+def _claim_processed_path(final_dir: str, suggested_filename: str, task_id: str | None) -> str:
+    """Pick a free ``processed/`` path and create it exclusively.
+
+    Several workers can finish documents with the same suggested filename at
+    the same moment. ``get_unique_filepath_with_counter`` only checks for
+    existence, so without a claim two documents would be moved onto the same
+    path and overwrite each other's PDF and JSON sidecar.
+    """
+    candidate = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+    for _ in range(50):
+        try:
+            os.close(os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            return candidate
+        except FileExistsError:
+            candidate = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+        except OSError as exc:
+            logger.warning("[%s] Could not reserve %s (%s); using it unreserved", task_id, candidate, exc)
+            return candidate
+    return candidate
+
+
+def _recover_missing_source(missing_path: str, file_id: int | None, task_id: str) -> str | None:
+    """Find a usable source PDF when the intermediate file handed to this task is gone.
+
+    Intermediate pipeline files in ``workdir/tmp`` can disappear while a task waits in
+    a long queue (for example through the temp-file cleanup job). The metadata has
+    already been extracted at that point, so embedding it into the document's working
+    copy (``FileRecord.local_filename``) or a fresh tmp copy of the saved original is
+    better than failing the whole document.
+
+    Args:
+        missing_path: The path this task was given, which no longer exists.
+        file_id: The ``FileRecord`` id, if known.
+        task_id: Celery task id, used for logging.
+
+    Returns:
+        A path inside ``workdir/tmp`` that exists, or ``None`` if nothing was found.
+    """
+    if file_id is None:
+        return None
+    try:
+        with SessionLocal() as db:
+            record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
+            if record is None:
+                return None
+            working_copy = record.local_filename
+            original = record.original_file_path
+    except SQLAlchemyError as exc:
+        logger.error(f"[{task_id}] Could not look up file_id {file_id} to recover its source: {exc}")
+        return None
+
+    tmp_dir = Path(settings.workdir) / TMP_SUBDIR
+    try:
+        tmp_resolved = tmp_dir.resolve()
+        if working_copy and working_copy != missing_path:
+            candidate = Path(working_copy).resolve()
+            if candidate.is_relative_to(tmp_resolved) and candidate.is_file():
+                logger.warning(f"[{task_id}] Intermediate file missing; using working copy {candidate.name}")
+                return str(candidate)
+
+        if original and os.path.isfile(original):
+            # Copy into tmp under the missing file's (sanitized) name, so the original
+            # itself is never modified or deleted by the post-embed cleanup.
+            target_name = sanitize_filename(os.path.basename(missing_path)) or f"recovered_{file_id}.pdf"
+            target = tmp_dir / target_name
+            tmp_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy(original, target)
+            logger.warning(f"[{task_id}] Intermediate file missing; restored {target.name} from the saved original")
+            return str(target)
+    except (OSError, ValueError) as exc:
+        logger.error(f"[{task_id}] Could not recover a source file for file_id {file_id}: {exc}")
+    return None
+
+
+def _write_pdf_metadata(source_path: str, target_path: str, metadata: dict) -> None:
+    """Write a copy of *source_path* with the document metadata to *target_path*.
+
+    The source is only read and the target only written, so a failure can never
+    leave a half-written source behind.
+    """
+    with open(source_path, "rb") as source:
+        pdf_reader = pypdf.PdfReader(source)
+        pdf_writer = pypdf.PdfWriter()
+        for page in pdf_reader.pages:
+            pdf_writer.add_page(page)
+        pdf_writer.add_metadata(
+            {
+                "/Title": str(metadata.get("filename") or "Unknown Document"),
+                "/Author": str(metadata.get("absender") or "Unknown"),
+                "/Subject": str(metadata.get("document_type") or "Unknown"),
+                "/Keywords": ", ".join(str(tag) for tag in (metadata.get("tags") or [])),
+            }
+        )
+        with open(target_path, "wb") as target:
+            pdf_writer.write(target)
+
+
+def _remove_quietly(path: str, task_id: str | None) -> None:
+    """Delete a temporary file if it exists, logging instead of raising."""
+    try:
+        if os.path.exists(path):
+            os.remove(path)
+    except OSError as exc:
+        logger.warning("[%s] Could not remove temporary file %s: %s", task_id, path, exc)
 
 
 @celery.task(base=BaseTaskWithRetry, bind=True)
@@ -121,11 +242,15 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
             if file_record:
                 file_id = file_record.id
 
-    # Check for file existence; if not found, try the known shared tmp directory.
+    # Check for file existence; if not found, try the known shared tmp directory,
+    # then fall back to the document's own working copy or its saved original.
     if not os.path.exists(local_file_path):
         alt_path = os.path.join(settings.workdir, TMP_SUBDIR, os.path.basename(local_file_path))
-        if os.path.exists(alt_path):
-            local_file_path = alt_path
+        recovered_path = alt_path if os.path.exists(alt_path) else None
+        if recovered_path is None:
+            recovered_path = _recover_missing_source(local_file_path, file_id, task_id)
+        if recovered_path:
+            local_file_path = recovered_path
         else:
             logger.error(f"[{task_id}] Local file {local_file_path} not found, cannot embed metadata.")
             log_task_progress(
@@ -157,31 +282,37 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         logger.info(f"[{task_id}] Embedding metadata into {processed_file}...")
         log_task_progress(task_id, "modify_pdf", "in_progress", "Modifying PDF metadata", file_id=file_id)
 
-        # Open the PDF and modify metadata
-        with open(processed_file, "rb") as file:
-            pdf_reader = pypdf.PdfReader(file)
-            pdf_writer = pypdf.PdfWriter()
-
-            # Copy all pages from the reader to the writer
-            for page in pdf_reader.pages:
-                pdf_writer.add_page(page)
-
-            # Set PDF metadata
-            pdf_writer.add_metadata(
-                {
-                    "/Title": metadata.get("filename", "Unknown Document"),
-                    "/Author": metadata.get("absender", "Unknown"),
-                    "/Subject": metadata.get("document_type", "Unknown"),
-                    "/Keywords": ", ".join(metadata.get("tags", [])),
-                }
+        # Write into a second temporary file and replace the working copy only
+        # once the new PDF is complete. pypdf reads pages lazily, so writing to
+        # the file that is still being read would truncate its own input.
+        metadata_embedded = True
+        try:
+            _write_pdf_metadata(processed_file, processed_file + ".out", metadata)
+            os.replace(processed_file + ".out", processed_file)
+        except Exception as pdf_exc:
+            # The document itself is still fine: deliver it without embedded PDF
+            # metadata instead of failing the whole pipeline. The metadata is
+            # still saved to the database and the JSON sidecar below.
+            metadata_embedded = False
+            _remove_quietly(processed_file + ".out", task_id)
+            shutil.copy(original_file, processed_file)
+            logger.warning(
+                "[%s] Could not embed PDF metadata into %s (%s); continuing without embedded metadata",
+                task_id,
+                os.path.basename(original_file),
+                type(pdf_exc).__name__,
             )
-
-            # Write the modified PDF
-            with open(processed_file, "wb") as output_file:
-                pdf_writer.write(output_file)
-
-        logger.info(f"[{task_id}] Metadata embedded successfully in {processed_file}")
-        log_task_progress(task_id, "modify_pdf", "success", "PDF metadata embedded", file_id=file_id)
+            log_task_progress(
+                task_id,
+                "modify_pdf",
+                "skipped",
+                "PDF metadata could not be embedded; delivering the document without it",
+                file_id=file_id,
+                detail=f"{type(pdf_exc).__name__}: {pdf_exc}",
+            )
+        else:
+            logger.info(f"[{task_id}] Metadata embedded successfully in {processed_file}")
+            log_task_progress(task_id, "modify_pdf", "success", "PDF metadata embedded", file_id=file_id)
 
         # Use the suggested filename from metadata; if not provided, use the original basename.
         # SECURITY: Sanitize filename to prevent path traversal vulnerabilities
@@ -194,7 +325,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         final_dir = os.path.join(settings.workdir, PROCESSED_SUBDIR)
         os.makedirs(final_dir, exist_ok=True)
         # Get a unique filepath in case of collisions using -0001, -0002 suffix format
-        final_file_path = get_unique_filepath_with_counter(final_dir, suggested_filename, extension=".pdf")
+        final_file_path = _claim_processed_path(final_dir, suggested_filename, task_id)
 
         logger.info(f"[{task_id}] Moving file to: {final_file_path}")
         log_task_progress(
@@ -264,7 +395,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                     # default-language translation when the document is in a
                     # different language.
                     detected_lang = metadata.get("language") if metadata else None
-                    if detected_lang and extracted_text:
+                    if detected_lang and extracted_text and settings.auto_translate_enabled:
                         try:
                             file_record.detected_language = detected_lang
                             db.commit()
@@ -302,10 +433,12 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
             task_id,
             "embed_metadata_into_pdf",
             "success",
-            "Metadata embedded, queuing finalization",
+            "Metadata embedded, queuing finalization"
+            if metadata_embedded
+            else "Metadata saved without embedding into the PDF, queuing finalization",
             file_id=file_id,
             detail=(
-                f"Metadata embedded into PDF successfully.\n"
+                f"Metadata embedded into PDF: {'yes' if metadata_embedded else 'no'}.\n"
                 f"Original file: {original_file}\n"
                 f"Final file: {final_file_path}\n"
                 f"Metadata JSON: {json_path}\n"
@@ -331,7 +464,11 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         except (ValueError, OSError) as e:
             logger.error(f"[{task_id}] Error validating path for deletion {original_file}: {e}")
 
-        return {"file": final_file_path, "metadata_file": json_path, "status": "Metadata embedded"}
+        return {
+            "file": final_file_path,
+            "metadata_file": json_path,
+            "status": "Metadata embedded" if metadata_embedded else "Metadata saved without PDF embedding",
+        }
 
     except Exception as e:
         logger.exception(f"[{task_id}] Failed to embed metadata into {processed_file}: {e}")

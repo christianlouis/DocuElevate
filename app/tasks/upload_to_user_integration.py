@@ -69,6 +69,7 @@ from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorksp
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.logging import log_task_progress
+from app.utils.network import find_blocked_integration_host
 
 logger = logging.getLogger(__name__)
 
@@ -369,7 +370,8 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
                 "Content-Range": f"bytes {start}-{end}/{file_size}",
             }
             upload_resp = _requests.put(upload_url, headers=upload_headers, data=chunk, timeout=120)
-            if upload_resp.status_code not in (201, 202):
+            # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
+            if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"OneDrive chunk upload failed: {upload_resp.status_code}")
             chunk_num += 1
 
@@ -527,7 +529,7 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     import requests as _requests
 
-    from app.tasks.upload_to_paperless import normalize_metadata_value
+    from app.tasks.upload_to_paperless import _is_duplicate_error, normalize_metadata_value, paperless_poll_delays
 
     host = (cfg.get("host") or "").rstrip("/")
     api_token = creds.get("api_token") or ""
@@ -544,8 +546,19 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     metadata = {}
     metadata_path = os.path.splitext(file_path)[0] + ".json"
     if os.path.exists(metadata_path):
-        with open(metadata_path, "r", encoding="utf-8") as fh:
-            metadata = json.load(fh)
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            metadata = loaded if isinstance(loaded, dict) else {}
+        except (OSError, ValueError) as exc:
+            # A broken sidecar only costs the custom fields; the document
+            # itself must still be delivered.
+            logger.warning(
+                "[%s] Could not read metadata sidecar for Paperless (%s); uploading without custom fields",
+                task_id,
+                exc,
+            )
+            metadata = {}
 
     with open(file_path, "rb") as fh:
         resp = _requests.post(
@@ -558,12 +571,14 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     resp.raise_for_status()
     raw_task_id = resp.text.strip().strip('"').strip("'")
 
-    # Poll for completion (up to 30 s). A timeout is a failed upload, never a
-    # successful personal destination delivery.
+    # Poll for completion with back-off (settings.paperless_poll_timeout, default
+    # 300 s). A timeout is a failed upload, never a successful personal
+    # destination delivery.
     task_url = f"{host}/api/tasks/"
     doc_id = None
-    for _ in range(10):
-        time.sleep(3)
+    poll_delays = paperless_poll_delays()
+    for delay in poll_delays:
+        time.sleep(delay)
         try:
             poll_resp = _requests.get(task_url, headers=headers, params={"task_id": raw_task_id}, timeout=30)
             poll_resp.raise_for_status()
@@ -577,14 +592,21 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
                     doc_id = info.get("related_document")
                     break
                 elif status == "FAILURE":
-                    raise RuntimeError(f"Paperless processing failed: {info.get('result')}")
+                    result_message = info.get("result")
+                    if _is_duplicate_error(result_message):
+                        # Paperless has already rejected/retained this document as
+                        # a duplicate.  This is a terminal provider outcome: do
+                        # not turn it into another upload claim or Celery retry.
+                        logger.info("[%s] Paperless reported an existing document; upload skipped", task_id)
+                        return {"status": "Skipped", "reason": "already_exists", "provider": "paperless"}
+                    raise RuntimeError("Paperless processing failed")
         except RuntimeError:
             raise
         except Exception as poll_exc:
             logger.warning("[%s] Paperless poll error: %s", task_id, poll_exc)
 
     if doc_id is None:
-        raise TimeoutError(f"Paperless task {raw_task_id} did not complete")
+        raise TimeoutError(f"Paperless task {raw_task_id} did not complete within {sum(poll_delays):.0f} seconds")
 
     custom_fields = {}
     mapping = cfg.get("custom_fields_mapping")
@@ -1173,7 +1195,8 @@ def _upload_sharepoint(file_path: str, cfg: dict[str, Any], creds: dict[str, Any
                 "Content-Range": f"bytes {start}-{end}/{file_size}",
             }
             upload_resp = _requests.put(upload_url, headers=upload_headers, data=chunk, timeout=120)
-            if upload_resp.status_code not in (201, 202):
+            # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
+            if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"SharePoint chunk upload failed: {upload_resp.status_code}")
             chunk_num += 1
 
@@ -1334,6 +1357,11 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
         if integration is None:
             error_msg = f"UserIntegration {integration_id} not found"
             logger.error("[%s] %s", task_id, error_msg)
+            # Release the lookup connection before progress logging opens its
+            # own session.  The task lifecycle wrapper already holds one
+            # session, so keeping this one open can exhaust a small worker
+            # pool on this error path.
+            db.close()
             log_task_progress(
                 task_id, f"upload_to_user_integration_{integration_id}", "failure", error_msg, file_id=file_id
             )
@@ -1369,6 +1397,21 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
             raise ValueError(f"Integration {integration_id} has invalid JSON in credentials: {exc}") from exc
 
         cfg = _effective_size_config(cfg, file_record)
+
+    # SSRF protection at connect time: the host may have changed or now resolve to an internal address.
+    blocked_host = find_blocked_integration_host(itype, cfg)
+    if blocked_host:
+        error_msg = f"Destination host {blocked_host} is on a private or internal network and is not allowed"
+        logger.warning("[%s] SSRF blocked for integration %d (%s): %s", task_id, integration_id, itype, blocked_host)
+        with SessionLocal() as db:
+            integ = db.query(UserIntegration).filter(UserIntegration.id == integration_id).first()
+            if integ:
+                integ.last_error = error_msg
+                db.commit()
+        log_task_progress(
+            task_id, f"upload_to_user_integration_{integration_id}", "failure", error_msg, file_id=file_id
+        )
+        raise ValueError(error_msg)
 
     handler = _UPLOAD_HANDLERS.get(itype)
     if handler is None:
@@ -1418,18 +1461,24 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
                 integ.last_error = None
                 db.commit()
 
+        result_status = result.get("status") if isinstance(result, dict) else None
+        if result_status == "Skipped":
+            progress_status = "skipped"
+            progress_message = f"Skipped upload to {itype} '{int_name}': document already exists"
+        else:
+            progress_status = "success"
+            progress_message = f"Uploaded to {itype} '{int_name}': {filename}"
+            if (
+                isinstance(result, dict)
+                and result.get("delivery_mode")
+                and isinstance(result.get("message_size_bytes"), int)
+            ):
+                progress_message += f" ({result['delivery_mode']}, {result['message_size_bytes']} bytes)"
         log_task_progress(
             task_id,
             f"upload_to_user_integration_{integration_id}",
-            "success",
-            f"Uploaded to {itype} '{int_name}': {filename}"
-            + (
-                f" ({result.get('delivery_mode')}, {result.get('message_size_bytes')} bytes)"
-                if isinstance(result, dict)
-                and result.get("delivery_mode")
-                and isinstance(result.get("message_size_bytes"), int)
-                else ""
-            ),
+            progress_status,
+            progress_message,
             file_id=file_id,
         )
         return result

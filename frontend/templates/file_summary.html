@@ -24,6 +24,7 @@
     }
     .pill-completed  { background: #d1fae5; color: #065f46; }
     .pill-failed     { background: #fee2e2; color: #991b1b; }
+    .pill-delivery   { background: #ffedd5; color: #9a3412; }
     .pill-processing { background: #dbeafe; color: #1e3a8a; }
     .pill-pending    { background: #fef3c7; color: #92400e; }
     .pill-duplicate  { background: #e5e7eb; color: #374151; }
@@ -116,10 +117,12 @@
         <span class="status-pill pill-duplicate"><i class="fas fa-copy" aria-hidden="true"></i> Duplicate</span>
       {% elif step_summary %}
         {% set main_completed = step_summary.main.success + step_summary.main.skipped %}
-        {% if step_summary.main.failure > 0 or step_summary.uploads.failure > 0 %}
+        {% if step_summary.main.failure > 0 %}
           <span class="status-pill pill-failed"><i class="fas fa-times-circle" aria-hidden="true"></i> Failed</span>
         {% elif step_summary.main["in_progress"] > 0 or step_summary.uploads["in_progress"] > 0 %}
           <span class="status-pill pill-processing"><i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> Processing</span>
+        {% elif step_summary.uploads.failure > 0 %}
+          <span class="status-pill pill-delivery"><i class="fas fa-truck" aria-hidden="true"></i> {{ _("files.status_delivery_incomplete") }}</span>
         {% elif step_summary.total_main_steps > 0 and main_completed == step_summary.total_main_steps and step_summary.main.failure == 0 %}
           <span class="status-pill pill-completed"><i class="fas fa-check-circle" aria-hidden="true"></i> Completed</span>
         {% else %}
