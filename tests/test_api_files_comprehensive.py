@@ -3320,12 +3320,13 @@ class TestRetryPipelineStepEmptyLocalFilename:
         mock_file = MagicMock(spec=FileRecord)
         mock_file.id = 1
         mock_file.local_filename = ""
+        mock_file.original_file_path = None
         mock_file.original_filename = "test.pdf"
 
         with pytest.raises(HTTPException) as exc_info:
             _retry_pipeline_step(mock_file, "process_document", db_session)
         assert exc_info.value.status_code == 400
-        assert "Local file path is None. Cannot retry." in exc_info.value.detail
+        assert "File not found on disk. Cannot retry." in exc_info.value.detail
 
     def test_retry_process_with_ocr_empty_local_filename(self, db_session):
         """Test process_with_ocr retry with empty-string local_filename raises 400."""

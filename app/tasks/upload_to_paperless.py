@@ -15,8 +15,12 @@ from app.utils import log_task_progress
 
 logger = logging.getLogger(__name__)
 
-POLL_MAX_ATTEMPTS = 10
+# Upper bound on status checks; the real limit is the time budget from
+# settings.paperless_poll_timeout (see paperless_poll_delays).
+POLL_MAX_ATTEMPTS = 200
 POLL_INTERVAL_SEC = 3
+POLL_MAX_INTERVAL_SEC = 30
+DEFAULT_POLL_TIMEOUT_SEC = 300
 # Sentinel value used to indicate missing/unknown metadata that should not be set as custom fields
 METADATA_UNKNOWN_PLACEHOLDER = "Unknown"
 
@@ -72,6 +76,36 @@ def _is_duplicate_error(result_message: str) -> bool:
     return "duplicate" in lowered and "not consuming" in lowered
 
 
+def paperless_poll_delays(timeout: object = None) -> list[float]:
+    """Return the sleep before each Paperless task-status check.
+
+    Paperless often needs minutes to OCR a large scan, so a fixed 30-second
+    window failed many uploads that would have succeeded. The checks start
+    every POLL_INTERVAL_SEC seconds for the first 30 seconds, then back off by
+    half each time up to POLL_MAX_INTERVAL_SEC, until *timeout* seconds
+    (default: ``settings.paperless_poll_timeout``) have been spent waiting.
+    """
+    if timeout is None:
+        timeout = getattr(settings, "paperless_poll_timeout", DEFAULT_POLL_TIMEOUT_SEC)
+    try:
+        budget = float(timeout)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        budget = float(DEFAULT_POLL_TIMEOUT_SEC)
+    if budget <= 0:
+        budget = float(DEFAULT_POLL_TIMEOUT_SEC)
+
+    delays: list[float] = []
+    waited = 0.0
+    delay = float(POLL_INTERVAL_SEC)
+    while waited < budget and len(delays) < POLL_MAX_ATTEMPTS:
+        step = min(delay, budget - waited)
+        delays.append(step)
+        waited += step
+        if waited >= 30:
+            delay = min(delay * 1.5, float(POLL_MAX_INTERVAL_SEC))
+    return delays
+
+
 def poll_task_for_document_id(task_id: str) -> Optional[int]:
     """
     Polls /api/tasks/?task_id=<uuid> until we get status=SUCCESS or FAILURE,
@@ -82,9 +116,9 @@ def poll_task_for_document_id(task_id: str) -> Optional[int]:
     If times out, raises TimeoutError.
     """
     url = _paperless_api_url("/api/tasks/")
-    attempts = 0
+    delays = paperless_poll_delays()
 
-    while attempts < POLL_MAX_ATTEMPTS:
+    for attempt, delay in enumerate(delays, start=1):
         try:
             resp = requests.get(
                 url, headers=_get_headers(), params={"task_id": task_id}, timeout=settings.http_request_timeout
@@ -92,9 +126,8 @@ def poll_task_for_document_id(task_id: str) -> Optional[int]:
             resp.raise_for_status()
             tasks_data = resp.json()
         except requests.exceptions.RequestException as exc:
-            logger.warning("Failed to poll for task_id='%s'. Attempt=%d Error=%s", task_id, attempts + 1, exc)
-            time.sleep(POLL_INTERVAL_SEC)
-            attempts += 1
+            logger.warning("Failed to poll for task_id='%s'. Attempt=%d Error=%s", task_id, attempt, exc)
+            time.sleep(delay)
             continue
 
         if isinstance(tasks_data, dict) and "results" in tasks_data:
@@ -115,10 +148,9 @@ def poll_task_for_document_id(task_id: str) -> Optional[int]:
                     return None
                 raise RuntimeError(f"Task {task_id} failed: {result_message}")
 
-        attempts += 1
-        time.sleep(POLL_INTERVAL_SEC)
+        time.sleep(delay)
 
-    raise TimeoutError(f"Task {task_id} didn't reach SUCCESS within {POLL_MAX_ATTEMPTS} attempts.")
+    raise TimeoutError(f"Task {task_id} didn't reach SUCCESS within {sum(delays):.0f} seconds ({len(delays)} checks).")
 
 
 def get_custom_field_id(field_name: str) -> int:

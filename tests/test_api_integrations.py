@@ -13,6 +13,9 @@ from app.database import Base, get_db
 from app.models import SubscriptionPlan, UserIntegration, UserProfile
 from app.utils.encryption import decrypt_value
 
+# Made-up test hostnames must not hit the DNS-based SSRF check.
+pytestmark = pytest.mark.usefixtures("public_hosts")
+
 # ---------------------------------------------------------------------------
 # Test data constants
 # ---------------------------------------------------------------------------

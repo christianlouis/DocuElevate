@@ -738,6 +738,7 @@ class TestFilemanagerRouteUnit:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("admin_via_auth_helper")
 class TestFilemanagerDownloadUnit:
     """Unit tests for filemanager_download route handler."""
 

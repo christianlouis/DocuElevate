@@ -35,6 +35,7 @@ import time
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from app.celery_app import celery
 from app.config import settings
@@ -52,6 +53,39 @@ _BACKUP_TYPE_RETAIN: dict[str, str] = {
     "daily": "backup_retain_daily",
     "weekly": "backup_retain_weekly",
 }
+
+_BACKUP_TYPE_REMOTE_RETAIN: dict[str, str] = {
+    "hourly": "backup_remote_retain_hourly",
+    "daily": "backup_remote_retain_daily",
+    "weekly": "backup_remote_retain_weekly",
+}
+
+
+def _remote_tier_enabled(backup_type: str) -> bool:
+    """Return whether archives of *backup_type* should be copied to the remote destination."""
+    raw = getattr(settings, "backup_remote_tiers", None)
+    if not isinstance(raw, str):
+        return True
+    tiers = {part.strip().lower() for part in raw.split(",") if part.strip()}
+    unknown = tiers - set(_BACKUP_TYPE_RETAIN)
+    if unknown:
+        # Fail safe: a typo must never exclude a tier and prune its remote copies.
+        logger.error("Ignoring BACKUP_REMOTE_TIERS with unknown tier(s) %s; uploading all tiers", sorted(unknown))
+        return True
+    return backup_type in tiers
+
+
+def _remote_retain(backup_type: str) -> int:
+    """Return how many remote copies of *backup_type* to keep (0 when the tier is not uploaded)."""
+    if not _remote_tier_enabled(backup_type):
+        return 0
+    remote_attr = _BACKUP_TYPE_REMOTE_RETAIN.get(backup_type, "backup_remote_retain_hourly")
+    remote_value = getattr(settings, remote_attr, 0)
+    if isinstance(remote_value, int) and remote_value > 0:
+        return remote_value
+    retain_attr = _BACKUP_TYPE_RETAIN.get(backup_type, "backup_retain_hourly")
+    return max(1, int(getattr(settings, retain_attr, 96)))
+
 
 #: Map of backend name → archive file extension.
 _BACKEND_EXTENSIONS: dict[str, str] = {
@@ -221,6 +255,36 @@ def _verify_sqlite_archive(archive_path: Path) -> tuple[str, str | None]:
     return "passed", "Isolated SQLite restore verification passed."
 
 
+def _validate_records_outside_transaction(
+    db: object, records: list[BackupRecord]
+) -> list[tuple[int, bool, str | None]]:
+    """Validate local archives without holding a database transaction open.
+
+    Validation hashes and decompresses every archive, which takes minutes for a
+    realistic retention window. Holding the read transaction open meanwhile
+    trips PostgreSQL's ``idle_in_transaction_session_timeout`` and kills the
+    connection, so every backup run fails. The relevant columns are copied into
+    plain objects and the (read-only) transaction is ended before any file I/O.
+
+    Args:
+        db: Active SQLAlchemy session with no pending changes.
+        records: Records loaded from *db*.
+
+    Returns:
+        ``(record_id, valid, detail)`` tuples in the order of *records*.
+    """
+    snapshots = [
+        SimpleNamespace(id=rec.id, local_path=rec.local_path, checksum=rec.checksum, filename=rec.filename)
+        for rec in records
+    ]
+    db.commit()
+    results: list[tuple[int, bool, str | None]] = []
+    for snap in snapshots:
+        valid, detail = _validate_local_archive(snap)  # type: ignore[arg-type]
+        results.append((snap.id, valid, detail))
+    return results
+
+
 def _mark_invalid_archive(rec: BackupRecord, detail: str) -> None:
     rec.status = "failed"
     rec.error_detail = detail[:2000]
@@ -355,14 +419,18 @@ def _apply_storage_budget(
             .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
             .all()
         )
+        tiers = {rec.id: rec.backup_type for rec in records}
+        validation = _validate_records_outside_transaction(db, records)
         protected_paths: set[str] = set()
         valid_records: list[BackupRecord] = []
         for tier in _BACKUP_TYPE_RETAIN:
             newest = None
-            for rec in records:
-                if rec.backup_type != tier:
+            for record_id, valid, detail in validation:
+                if tiers[record_id] != tier:
                     continue
-                valid, detail = _validate_local_archive(rec)
+                rec = db.get(BackupRecord, record_id)
+                if rec is None:
+                    continue
                 if valid:
                     valid_records.append(rec)
                     if newest is None:
@@ -763,8 +831,10 @@ def _apply_retention(backup_type: str, db: object) -> None:
     )
 
     records = []
-    for rec in candidates:
-        valid, detail = _validate_local_archive(rec)
+    for record_id, valid, detail in _validate_records_outside_transaction(db, candidates):
+        rec = db.get(BackupRecord, record_id)
+        if rec is None:
+            continue
         if valid:
             records.append(rec)
             continue
@@ -799,8 +869,7 @@ def _prune_remote_backups(backup_type: str, db: object) -> None:
         backup_type: One of ``hourly``, ``daily``, ``weekly``.
         db: Active SQLAlchemy session.
     """
-    retain_attr = _BACKUP_TYPE_RETAIN.get(backup_type, "backup_retain_hourly")
-    retain = max(1, int(getattr(settings, retain_attr, 96)))
+    retain = _remote_retain(backup_type)
 
     # Count only successful records that still have a remote recovery point.
     records = (
@@ -1127,10 +1196,14 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
             db.commit()
         return {"status": "error", "detail": detail, "filename": filename}
 
-    # Optional remote upload
-    result = _upload_remote(archive_path, filename)
-    if result:
-        remote_destination, remote_path = result
+    # Optional remote upload (only for tiers listed in BACKUP_REMOTE_TIERS)
+    remote_configured = bool(getattr(settings, "backup_remote_destination", None))
+    if remote_configured and _remote_tier_enabled(backup_type):
+        result = _upload_remote(archive_path, filename)
+        if result:
+            remote_destination, remote_path = result
+    elif remote_configured:
+        logger.info("Skipping remote upload for %s backup: tier not in BACKUP_REMOTE_TIERS", backup_type)
 
     with SessionLocal() as db:
         rec = candidate
@@ -1142,7 +1215,7 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
 
         # Apply retention policy for this tier
         _apply_retention(backup_type, db)
-        if remote_destination:
+        if remote_configured:
             _prune_remote_backups(backup_type, db)
 
     return {

@@ -17,6 +17,7 @@ from app.database import get_db
 from app.models import UserImapAccount
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.imap import test_imap_connection
+from app.utils.network import find_blocked_integration_host
 from app.utils.subscription import get_tier, get_user_tier_id
 from app.utils.user_scope import get_current_owner_id
 
@@ -182,6 +183,16 @@ def _to_response(acct: UserImapAccount) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _validate_imap_host(host: str | None) -> None:
+    """Reject private or internal IMAP hosts at save time; the poller rejects them too (SSRF protection)."""
+    if find_blocked_integration_host("IMAP", {"host": host}):
+        logger.warning("SSRF blocked: IMAP account points at private host %s", host)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="IMAP hosts on private or internal networks are not allowed.",
+        )
+
+
 @router.get("/", summary="List IMAP accounts for the current user")
 def list_imap_accounts(request: Request, db: DbSession, owner_id: CurrentOwner) -> list[dict[str, Any]]:
     """Return all IMAP accounts belonging to the authenticated user."""
@@ -199,6 +210,7 @@ def create_imap_account(
     limit before the account is persisted.
     """
     _check_quota(db, owner_id)
+    _validate_imap_host(body.host)
 
     acct = UserImapAccount(
         owner_id=owner_id,
@@ -253,6 +265,7 @@ def update_imap_account(
     if body.name is not None:
         acct.name = body.name
     if body.host is not None:
+        _validate_imap_host(body.host)
         acct.host = body.host
     if body.port is not None:
         acct.port = body.port

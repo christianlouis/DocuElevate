@@ -1,6 +1,6 @@
 # DocuElevate Milestones
 
-**Last Updated:** 2026-11-01
+**Last Updated:** 2026-11-29
 
 This document outlines the release milestones, versioning strategy, and detailed feature breakdown for DocuElevate.
 
@@ -141,211 +141,23 @@ As of February 2026, DocuElevate uses **automated semantic versioning**:
 
 ---
 
-## Upcoming Planning Anchors
+## Current Milestones
 
-### User-specific document integration acceptance (P0–P3)
-**Target:** acceptance track beginning 2026-11-01
+Reprioritized on 2026-11-29. Scope lives in the GitHub milestones of the same
+name; the order and rationale are in [ROADMAP.md](ROADMAP.md).
 
-**Status:** 🚧 Foundations implemented; disposable live E2E and strict-routing gate remain
+| Order | GitHub milestone | Outcome | Status |
+|---|---|---|---|
+| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Active |
+| 2 | `Trennung` | Documents are assigned to people; a copy-only carve-out per person is possible | Next |
+| 3 | `SaaS` | Hosted service: service contract, organizations, RBAC, SSO, audit, billing | Later phase |
+| 4 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
 
-**Scope:** sources, owner profiles, classification, and explicitly scoped destinations. SaaS packaging and broader Tribe product proposals are separate tracks.
-
-#### Acceptance gates
-
-- **P0 — owner-to-sink E2E and rollback:** In a disposable environment, PersonA,
-  PersonB, and PersonC each configure a source/profile and personal destination.
-  Their processed documents reach only their own active destinations. A missing
-  destination or lookup error fails closed and never sends to a global sink; the
-  release can be rolled back or the integration disabled without orphaning work.
-- **P1 — classification and ownership:** A document classified to a person,
-  profile, or pipeline records the rule owner, proposed result, correction, and
-  authorized destination decision. Corrections cannot widen access implicitly.
-- **P2 — shared intake rules:** A joint document can route to multiple explicitly
-  authorized people. An optional Tribe-owner copy, Example Street10/12 object
-  targets, and a `tax-review` topic folder are each opt-in rules with audit
-  evidence; no shared copy is inferred from global defaults.
-- **P3 — click-login OAuth:** Future setup may reuse a centrally registered
-  provider application so each person need not create an app/key. Provider
-  consent, OAuth state/redirect URI/scope, revocation, and owner binding remain
-  mandatory. This does not change the current provider requirements documented in
-  [ROADMAP.md](ROADMAP.md).
-
-#### Current evidence and limits
-
-`UserIntegration` stores owner-scoped config and encrypted credentials, and the
-owner dispatcher queues one upload per active destination
-([app/tasks/send_to_all.py](app/tasks/send_to_all.py),
-[app/tasks/upload_to_user_integration.py](app/tasks/upload_to_user_integration.py)).
-Focused tests cover strict no-fallback behavior and personal-handler isolation
-([tests/test_user_destination_routing.py](tests/test_user_destination_routing.py),
-[tests/test_upload_handlers.py](tests/test_upload_handlers.py)). These are code
-and unit-test foundations, not provider-account or production acceptance. In
-particular, Google Drive's personal OAuth start/callback still uses global
-`google_drive_client_id` and `google_drive_client_secret`, but its destination
-handler also supports explicitly owner-scoped service-account `credentials_json`.
-OneDrive may reuse or accept per-integration client credentials. The roadmap's
-operator-runtime matrix also distinguishes optional system SMTP notifications
-from per-user EMAIL delivery and per-user IMAP sources; do not call setup
-app-key-free until the provider-specific path and live E2E evidence are proven.
-
-### Clarity: Enhanced Search & UI (Planning track)
-**Target Date:** October 31, 2026
-**Status:** 🚧 In progress — hybrid ranking and relevance evaluation remain
-**Theme:** Search, Discovery, Modern UX
-**Epic:** #863
-
-#### Goals
-- Hybrid discovery: keyword + semantic search, fast filtering, saved searches
-- Preview-first UX (open, skim, and act quickly)
-- Modern UX polish (accessibility, responsiveness, performance)
-
-#### Deliverables
-- Semantic search foundation (vectorization + ranking signals)
-- Saved searches / smart views
-- In-browser preview + “quick actions” (tag, route, export)
-- Bulk operations and pagination improvements
-- UX polish (dark mode/accessibility where applicable)
-
-#### Breaking Changes
-- Potential pagination/search response changes (must be versioned and documented)
-
-#### Migration Path
-- Version endpoints where needed and keep previous versions working for at least 2 minor milestones
+The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
+Constellation are closed. Their open issues were moved into the four milestones
+above; nothing was deleted.
 
 ---
-
-### Conductor: Workflow Automation & Integrations (Planning track)
-**Target Date:** January 31, 2027
-**Status:** 🚧 In progress — builder, scheduling, templates, and bidirectional sync remain
-**Theme:** Automation, Integration, Webhooks
-**Epic:** #864
-
-#### Goals
-- First-class workflow model (steps, state, retries) that matches what the system actually executes
-- Workflow-aware UI status, retries, and observability
-- Webhooks + event-driven automation foundations
-
-#### Deliverables
-- Workflow object model and storage
-- Workflow-aware file detail view + status dashboard
-- Scheduling primitives (recurring jobs / delayed runs)
-- Webhook system (outbound events + inbound triggers)
-- Integration templates and documentation
-
----
-
-### Signal: AI Quality, RAG, and Multi-language (Planning track)
-**Target Date:** April 30, 2027
-**Status:** 🚧 In progress — retrieval exists, but quality evaluation and review UX remain
-**Theme:** AI Quality, Retrieval, Internationalization
-**Epic:** #865
-
-#### Goals
-- “Chat with Library” foundations (retrieval + UI)
-- Local AI options for privacy-sensitive setups
-- Measurable AI quality (confidence + human review loop)
-- Expand multilingual capability across OCR + UI
-
-#### Deliverables
-- Vector DB integration and embeddings pipeline
-- Chat UI foundations and retrieval API
-- Confidence scoring + human review/edit loop for extracted fields
-- Multi-language OCR configuration improvements
-- Expanded i18n coverage + localized docs
-
----
-
-### v1.0.0 - Summit: Enterprise Edition (Planning anchor)
-**Target Date:** September 30, 2027
-**Status:** 🚧 Foundation in progress — full tenant administration, RBAC, and scale acceptance remain
-**Theme:** Enterprise Features, Scalability, Multi-tenancy
-**Epic:** #866
-
-This is our first major release, marking production-ready enterprise capabilities.
-
-#### Goals
-- Multi-tenancy and organization management
-- Role-based access control (RBAC)
-- Horizontal scaling support
-- Comprehensive audit logging
-- SLA monitoring and alerting
-- Professional support offerings
-
-#### Deliverables
-- **Multi-tenancy**
-  - Organization/team management UI
-  - Per-tenant configuration and branding
-  - Resource quotas and billing integration
-  - Tenant isolation at database level
-
-- **Access Control**
-  - RBAC with customizable roles
-  - Permission management UI
-  - API key management per organization
-  - SSO integration (SAML, LDAP)
-
-- **Scalability**
-  - Horizontal scaling documentation
-  - Load balancer configuration
-  - Distributed caching
-  - Database replication support
-  - Message queue clustering
-
----
-
-### v2.0.0 - Horizon: Platform Expansion (Planning anchor)
-**Target Date:** March 31, 2028
-**Status:** 📋 Planned
-**Theme:** Ecosystem, Platform, Distribution
-**Epic:** #867
-
-#### Goals
-- Make DocuElevate extensible by design (plugins + templates)
-- Expand integrations and developer experience
-- Harden multi-surface experiences (web, mobile, extension, CLI) as a cohesive product
-
-#### Deliverables
-- Plugin system foundations and public extension points
-- Template library for pipelines/workflows + “starter kits”
-- Integration hub patterns (webhooks, events, connectors)
-- SDK + documentation for extensions
-
----
-
-### v2.1.0 - Sentinel: Governance & Policy (Planning anchor)
-**Target Date:** September 30, 2028
-**Status:** 📋 Planned
-**Theme:** Governance, Compliance, Policy-driven Automation
-**Epic:** #868
-
-#### Goals
-- Make governance first-class (retention, legal hold, PII workflows)
-- Provide tamper-evident auditing and admin controls
-- Introduce policy-driven approvals for sensitive automation
-
-#### Deliverables
-- Retention policies + legal hold primitives
-- PII detection + redaction workflows
-- Tamper-evident audit trails + admin activity feed
-- Policy-as-code concepts for workflows (with approval gates)
-
----
-
-### v3.0.0 - Constellation: Integration Hub & Agent Platform (Planning anchor)
-**Target Date:** March 31, 2029
-**Status:** 📋 Planned
-**Theme:** Ecosystem, Agents, Interoperability
-**Epic:** #869
-
-#### Goals
-- Make DocuElevate the “system of record” for document intelligence in an organization
-- Support external automation ecosystems (Zapier/Make/n8n) and agent runtimes
-- Provide a clean interoperability layer for modern AI tools
-
-#### Deliverables
-- DocuElevate MCP server (search, retrieve, summarize, route) and documentation
-- Connector marketplace concepts (curated + community)
-- Event stream + webhooks at scale (delivery guarantees, retries, signing)
 
 ## Release Process
 
@@ -398,13 +210,10 @@ Starting with v0.6.0, releases are fully automated using `python-semantic-releas
 | v0.3.2 | 2026-02-06 | Security Updates | Released |
 | v0.3.3 | 2026-02-08 | Drag-and-Drop Upload | Released |
 | v0.5.0 | 2026-02-08 | **Settings & Encryption** | **Released** |
-| Planning track | 2026-10-31 | **Clarity:** Search & UX | Planned |
-| Planning track | 2027-01-31 | **Conductor:** Workflows & Integrations | Planned |
-| Planning track | 2027-04-30 | **Signal:** AI Quality, RAG, Multi-language | Planned |
-| v1.0.0 | 2027-09-30 | **Summit:** Enterprise | Planned |
-| v2.0.0 | 2028-03-31 | **Horizon:** Platform Expansion | Future |
-| v2.1.0 | 2028-09-30 | **Sentinel:** Governance & Policy | Future |
-| v3.0.0 | 2029-03-31 | **Constellation:** Integration Hub & Agents | Future |
+| Kernjob | no fixed date | Core job reliability | Active |
+| Trennung | no fixed date | Per-person assignment and carve-out | Next |
+| SaaS | no fixed date | Hosted service | Later phase |
+| Später | no fixed date | Parked work | Parked |
 
 ---
 

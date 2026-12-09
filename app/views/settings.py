@@ -35,7 +35,9 @@ def require_admin_access(func):
 
     @wraps(func)
     async def wrapper(request: Request, *args, **kwargs):
-        user = request.session.get("user")
+        from app.auth import get_current_user
+
+        user = get_current_user(request)
         if not user or not user.get("is_admin"):
             logger.warning("Non-admin user attempted to access admin-only route")
             return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
