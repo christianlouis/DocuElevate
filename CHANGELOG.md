@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Chores
+
+- **deps**: Update cryptography requirement from >=41.0.0 to >=50.0.2
+  ([#1324](https://github.com/christianlouis/DocuElevate/pull/1324),
+  [`2d6c249`](https://github.com/christianlouis/DocuElevate/commit/2d6c24989c83869f648a56b1a2f18914d16374da))
+
+
 ## v0.201.0 (2026-12-05)
 
 ### Features
