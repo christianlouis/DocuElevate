@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.1 (2026-12-09)
+
+### Bug Fixes
+
+- **mobile**: Remediate compatible dependency vulnerabilities
+  ([#1361](https://github.com/christianlouis/DocuElevate/pull/1361),
+  [`b58b857`](https://github.com/christianlouis/DocuElevate/commit/b58b8575bade83bdae7e67e7347dbc1c5930ce11))
+
+### Chores
+
+- **deps**: Update cryptography requirement from >=41.0.0 to >=50.0.2
+  ([#1324](https://github.com/christianlouis/DocuElevate/pull/1324),
+  [`2d6c249`](https://github.com/christianlouis/DocuElevate/commit/2d6c24989c83869f648a56b1a2f18914d16374da))
+
+- **deps-dev**: Update pytest requirement from >=9.1.1 to >=9.2.0
+  ([#1325](https://github.com/christianlouis/DocuElevate/pull/1325),
+  [`9bc259c`](https://github.com/christianlouis/DocuElevate/commit/9bc259c18ccba19da0cd1affd06bfff0f30efeca))
+
+- **deps-dev**: Update types-paramiko requirement from >=5.0.0.20261006 to >=5.1.0.20261030
+  ([#1326](https://github.com/christianlouis/DocuElevate/pull/1326),
+  [`3dfbad2`](https://github.com/christianlouis/DocuElevate/commit/3dfbad2294e4d1b59ef91e2f7e2400877daee117))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`fa83e4b`](https://github.com/christianlouis/DocuElevate/commit/fa83e4b82ce480691f352f2c631fd06860ce557c))
+
+
 ## Unreleased
 
 ### Chores
