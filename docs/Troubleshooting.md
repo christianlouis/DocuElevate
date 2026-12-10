@@ -126,6 +126,9 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
 6. **Replace incomplete PDF inputs**
    A file with a `.pdf` name can contain a truncated PDF or another format. When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
 
+7. **Check which token limit was reached**
+   A PDF parser limit measures the complexity of an internal PDF stream. DocuElevate can try local text extraction with Poppler if the first parser reaches this limit. A `metadata_input_sampling` event instead records that the application sampled long document text before requesting AI metadata. That event is informational.
+
 ### Email Integration Problems
 
 #### Symptoms
