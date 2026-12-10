@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.4 (2026-12-10)
+
+### Bug Fixes
+
+- Stop retrying unreadable PDFs and recover parser-limit documents
+  ([#1372](https://github.com/christianlouis/DocuElevate/pull/1372),
+  [`d453d9c`](https://github.com/christianlouis/DocuElevate/commit/d453d9c488082391e926827d703fa778dd949b57))
+
+
 ## v0.201.3 (2026-12-09)
 
 ### Bug Fixes
