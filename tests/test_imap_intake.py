@@ -1,7 +1,9 @@
 """Crash and duplicate-delivery coverage for the IMAP consumer handoff."""
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import ANY, MagicMock, patch
 
 import pytest
@@ -9,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models import DocumentIntake, FileRecord
 from app.tasks import imap_intake
+from app.utils.pdf_security import INVALID_PDF_ERROR_CODE, INVALID_PDF_MESSAGE
 
 
 @pytest.fixture
@@ -418,6 +421,30 @@ def test_permanent_conversion_failure_preserves_stage_but_stops_automatic_retry(
         assert row.state == "failed"
         assert __import__("json").loads(row.metadata_json)["suppress_automatic_retry"] is True
         assert row.local_path
+    publish.reset_mock()
+    assert imap_intake.reconcile_imap_intakes() == 0
+    publish.assert_not_called()
+
+
+@pytest.mark.unit
+def test_invalid_pdf_preserves_stage_but_stops_automatic_retry(intake_env):
+    factory, publish = intake_env
+    intake_id = _prepare()
+    invalid_pdf = {"error": INVALID_PDF_MESSAGE, "error_code": INVALID_PDF_ERROR_CODE}
+
+    with patch.object(imap_intake.process_document, "apply", return_value=MagicMock(result=invalid_pdf)):
+        result = imap_intake.process_imap_intake.run(intake_id)
+
+    assert result["status"] == "permanent_failure"
+    with factory() as db:
+        row = db.query(DocumentIntake).filter_by(id=intake_id).one()
+        assert row.state == "failed"
+        assert row.error == INVALID_PDF_MESSAGE
+        metadata = json.loads(row.metadata_json)
+        assert metadata["suppress_automatic_retry"] is True
+        assert "next_retry_at" not in metadata
+        assert Path(row.local_path).read_bytes() == b"%PDF test"
+
     publish.reset_mock()
     assert imap_intake.reconcile_imap_intakes() == 0
     publish.assert_not_called()

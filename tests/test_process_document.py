@@ -6,13 +6,16 @@ and doesn't cause DetachedInstanceError when accessing database objects.
 """
 
 from contextlib import nullcontext
+from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import MagicMock, patch
 
 import pypdf
 import pytest
+from pypdf.errors import LimitReachedError, PdfReadError
 
 from app.models import FileRecord
-from app.tasks.process_document import process_document
+from app.tasks.process_document import _extract_text_with_strict_pdf_fallback, process_document
 
 
 @pytest.mark.unit
@@ -771,48 +774,11 @@ def test_process_document_non_pdf_file(db_session, tmp_path):
 
 @pytest.mark.unit
 @pytest.mark.requires_db
-def test_process_document_pdf_read_error_retry(db_session, tmp_path):
-    """
-    Test that PdfReadError during embedded text check triggers a retry.
-    """
+def test_process_document_pdf_read_error_marks_terminal_failure(db_session, tmp_path):
+    """Malformed PDFs are retained and surfaced as an actionable terminal failure."""
     # Create a test PDF file
     test_pdf = tmp_path / "test.pdf"
-    pdf_content = b"""%PDF-1.4
-1 0 obj
-<<
-/Type /Catalog
-/Pages 2 0 R
->>
-endobj
-2 0 obj
-<<
-/Type /Pages
-/Kids [3 0 R]
-/Count 1
->>
-endobj
-3 0 obj
-<<
-/Type /Page
-/Parent 2 0 R
-/MediaBox [0 0 612 792]
->>
-endobj
-xref
-0 4
-0000000000 65535 f
-0000000009 00000 n
-0000000058 00000 n
-0000000115 00000 n
-trailer
-<<
-/Size 4
-/Root 1 0 R
->>
-startxref
-197
-%%EOF
-"""
+    pdf_content = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n"
     test_pdf.write_bytes(pdf_content)
 
     # Mock environment and dependencies
@@ -820,46 +786,165 @@ startxref
         patch("app.tasks.process_document.SessionLocal") as mock_session_local,
         patch("app.tasks.process_document.settings") as mock_settings,
         patch("app.tasks.process_document.log_task_progress"),
-        patch("app.tasks.process_document.open_pdf_reader") as mock_pdf_reader,
         patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.process_document.mark_bulk_terminal_failure") as mark_terminal,
     ):
         # Setup mocks
         mock_settings.workdir = str(tmp_path)
         mock_session_local.return_value.__enter__.return_value = db_session
         mock_session_local.return_value.__exit__.return_value = None
 
-        # Make PdfReader raise PdfReadError
-        from pypdf.errors import PdfReadError
-
-        mock_pdf_reader.side_effect = PdfReadError("Test error")
-
         # Call the task body directly so Celery's autoretry wrapper does not
-        # issue a second retry for the test exception itself.
-        from celery.exceptions import Retry
+        # issue a second retry for the parser exception itself.
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="provided.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
 
-        mock_retry.side_effect = Retry()
-        with pytest.raises(Retry):
-            process_document._orig_run(
-                str(test_pdf),
-                original_filename="provided.pdf",
-                owner_id="owner@example.test",
-                index_only=True,
-            )
+        assert result["status"] == "Invalid PDF"
+        assert result["error_code"] == "invalid_pdf_stream"
+        mock_retry.assert_not_called()
+        mark_terminal.assert_called_once_with(result["file_id"], result["error"])
 
-        # Celery retains the original positional request args when ``args`` is
-        # omitted.  Supplying original_local_file again via kwargs would then
-        # fail with "multiple values for argument" on the retry attempt.
-        mock_retry.assert_called_once()
-        retry_call = mock_retry.call_args.kwargs
-        assert retry_call["args"] == ()
-        assert retry_call["kwargs"] == {
-            "original_local_file": str(test_pdf),
-            "original_filename": "provided.pdf",
-            "file_id": 1,
-            "force_cloud_ocr": False,
-            "owner_id": "owner@example.test",
-            "index_only": True,
-        }
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_pdf_parser_limit_marks_terminal_failure(db_session, tmp_path):
+    """The pypdf token safety limit is terminal, not a Celery retry."""
+    test_pdf = tmp_path / "parser-limit.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.open_pdf_reader", side_effect=LimitReachedError("token limit")),
+        patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.process_document.mark_bulk_terminal_failure") as mark_terminal,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="parser-limit.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Invalid PDF"
+        assert result["error_code"] == "pdf_parser_limit"
+        mock_retry.assert_not_called()
+        mark_terminal.assert_called_once_with(result["file_id"], result["error"])
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_uses_poppler_after_second_parser_limit_in_index_only(db_session, tmp_path):
+    """A parser limit during extraction falls back without exposing extracted text."""
+    test_pdf = tmp_path / "parser-limit-second-pass.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+    page = MagicMock()
+    page.extract_text.return_value = "embedded marker"
+    reader = MagicMock()
+    reader.pages = [page]
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch(
+            "app.tasks.process_document.open_pdf_reader",
+            side_effect=[reader, LimitReachedError("token limit")],
+        ),
+        patch("app.tasks.process_document._extract_text_with_poppler", return_value="Poppler recovered text"),
+        patch("app.tasks.vector_index.index_document_vectors.delay") as index_vectors,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="parser-limit-second-pass.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Queued for vector indexing"
+        assert result["text_chars"] == len("Poppler recovered text")
+        assert "Poppler recovered text" not in repr(result)
+        index_vectors.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("validator_status", "poppler_diagnostic", "expected", "process_count"),
+    [(0, b"", "Recovered text", 2), (0, b"warning", None, 2), (1, b"", None, 1)],
+)
+def test_strict_pdf_fallback_requires_both_parsers_to_accept_the_file(
+    tmp_path, validator_status, poppler_diagnostic, expected, process_count
+):
+    source = tmp_path / "source.pdf"
+    source.write_bytes(b"%PDF-1.7\n")
+
+    def run_parser(args, **kwargs):
+        if args[0] == "pdftotext":
+            Path(args[-1]).write_text("Recovered text", encoding="utf-8")
+            return CompletedProcess(args, 0, stderr=poppler_diagnostic)
+        return CompletedProcess(args, validator_status, stderr=b"")
+
+    with patch("app.tasks.process_document.subprocess.run", side_effect=run_parser) as parser:
+        assert _extract_text_with_strict_pdf_fallback(str(source)) == expected
+
+    assert parser.call_count == process_count
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_uses_strict_poppler_after_second_pdf_read_error(db_session, tmp_path):
+    """A clean alternate-parser recovery handles a pypdf parser disagreement."""
+    test_pdf = tmp_path / "strict-recovery.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+    page = MagicMock()
+    page.extract_text.return_value = "embedded marker"
+    reader = MagicMock()
+    reader.pages = [page]
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch(
+            "app.tasks.process_document.open_pdf_reader",
+            side_effect=[reader, PdfReadError("parser disagreement")],
+        ),
+        patch(
+            "app.tasks.process_document._extract_text_with_strict_pdf_fallback",
+            return_value="Strict recovered text",
+        ) as strict_fallback,
+        patch("app.tasks.vector_index.index_document_vectors.delay") as index_vectors,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="strict-recovery.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Queued for vector indexing"
+        assert result["text_chars"] == len("Strict recovered text")
+        assert "Strict recovered text" not in repr(result)
+        strict_fallback.assert_called_once()
+        assert strict_fallback.call_args.args[0].endswith(".pdf")
+        index_vectors.assert_called_once()
 
 
 @pytest.mark.unit
