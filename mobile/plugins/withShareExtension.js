@@ -18,7 +18,7 @@ function extensionSettings(settings, appleTeamId) {
     CODE_SIGN_ENTITLEMENTS: `${EXTENSION}/DocuElevateShareExtension.entitlements`,
     CURRENT_PROJECT_VERSION: "7",
     INFOPLIST_FILE: `${EXTENSION}/DocuElevateShareExtension-Info.plist`,
-    IPHONEOS_DEPLOYMENT_TARGET: "15.0",
+    IPHONEOS_DEPLOYMENT_TARGET: "15.1",
     MARKETING_VERSION: "1.0.0",
     PRODUCT_BUNDLE_IDENTIFIER: BUNDLE_ID,
     SKIP_INSTALL: "YES",

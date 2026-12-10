@@ -129,18 +129,31 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: mobile/.nvmrc
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - name: Install mobile dependencies from lockfile
         working-directory: mobile
-        run: npm ci --ignore-scripts
+        run: npm ci --ignore-scripts --engine-strict
+      - name: Check Expo SDK dependencies and configuration
+        working-directory: mobile
+        run: |
+          npx --no-install expo install --check
+          npx --no-install expo config --type prebuild > /dev/null
       - name: Check mobile lint
         working-directory: mobile
         run: npm run lint
       - name: Check mobile types
         working-directory: mobile
         run: npm run type-check
+      - name: Test mobile auth and share extension
+        working-directory: mobile
+        run: |
+          npm run test:mobile-auth
+          npm run test:share-extension
+      - name: Check Metro bundles for iOS and Android
+        working-directory: mobile
+        run: npx --no-install expo export --platform ios --platform android --no-bytecode
 
   run-tests:
     name: Execute All Tests (Quick + Integration)
