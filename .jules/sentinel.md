@@ -82,3 +82,9 @@
 - **Vulnerability.** The mobile lockfile contained `image-size` 1.2.1 through Metro's asset tooling.
 - **Learning.** Metro 0.83.8 removes the dependency within the Expo SDK 54 bundler series.
 - **Prevention.** Keep Metro's packages aligned on the same patch release, confirm the affected package is absent from the lockfile, and test asset bundling for both mobile platforms.
+
+## 2026-12-10 - [Move mobile tooling to Expo SDK 55 to remove tar]
+
+- **Vulnerability.** Expo SDK 54's CLI required `tar` 7.x, while the remaining advisories require removing `tar` rather than forcing incompatible tar 8 APIs into the SDK 54 CLI.
+- **Learning.** SDK 55 removes `tar` and introduces Zod through Expo CLI. The Expo CLI 55.0.37 override uses patched Zod 4.6.7. The published CLI's plugin metadata, output and MCP command schemas pass validation with this version.
+- **Prevention.** Keep Expo, React Native, native modules, Metro, Node and the EAS Xcode image on the SDK's supported versions. Audit the regenerated lockfile for both remaining and newly introduced advisories. Declare the SDK-matched Babel preset directly because the app's Babel configuration resolves it by name.

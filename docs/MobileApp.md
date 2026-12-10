@@ -26,7 +26,7 @@ DocuElevate includes a native mobile application for iOS and Android built with 
 
 ### Prerequisites
 
-- Node.js 20.19.4 or later (use [nvm](https://github.com/nvm-sh/nvm): `nvm install` inside `mobile/` reads `.nvmrc` automatically)
+- Node.js 22.23.4 or later (use [nvm](https://github.com/nvm-sh/nvm): `nvm install` inside `mobile/` reads `.nvmrc` automatically)
 - [Expo CLI](https://docs.expo.dev/get-started/installation/): `npm install -g @expo/cli`
 - [Expo Go](https://expo.dev/client) app on your iOS or Android device (for development)
 - A running DocuElevate server reachable from your device
@@ -59,7 +59,7 @@ eas build --platform ios
 eas build --platform android
 ```
 
-> **Note:** The mobile app uses `expo-build-properties` with `buildReactNativeFromSource: true` for iOS builds. This is required for Expo SDK 54 (React Native 0.81) compatibility — some native modules still use legacy bridge APIs (`RCTBridge`, `RCTViewManager`, etc.) that are no longer included in the default precompiled XCFrameworks. Building React Native from source makes these headers available, at the cost of slightly longer iOS build times.
+> **Note:** The mobile app uses Expo SDK 55 with React Native 0.83 and requires iOS 15.1 or later. EAS profiles use the SDK 55-compatible Xcode 26.2 image.
 
 See the [EAS Build documentation](https://docs.expo.dev/build/introduction/) for full setup instructions.
 
@@ -71,11 +71,11 @@ An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates 
 - **Build:** Both iOS and Android production builds run in parallel on EAS Build.
 - **Auto-submit (iOS):** After a successful iOS build, the workflow automatically submits the binary to **App Store Connect** using the credentials configured in `eas.json` (`submit.production.ios`).  The build then appears in **TestFlight** for internal testing and can be promoted to the App Store from App Store Connect.
 
-GitHub validates dependency updates with `npm ci --ignore-scripts`, lint and type checking before merge. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
+GitHub validates dependency updates with the pinned `.nvmrc` Node version, `npm ci --ignore-scripts --engine-strict`, Expo package and prebuild configuration checks, lint, type checking, the mobile auth/share tests, and Metro exports for iOS and Android. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
 
-Expo SDK 54's mobile lockfile pins `glob` 14 and `minimatch` 11 for the Expo and TypeScript tooling that requests the affected releases. When changing these overrides, verify the clean install on the pinned Node version and export both platform bundles. React Native's legacy `glob` 7 callers use a separate dependency path.
+Expo SDK 55's mobile lockfile keeps the Expo and React Native native modules on their bundled versions. When changing security overrides, verify the clean install on the pinned Node version and export both platform bundles. React Native's legacy `glob` caller remains a separate dependency path and is audited independently.
 
-The Metro overrides keep the bundler packages on the same patch release. Metro 0.83.8 removes its `image-size` dependency. Validate both Android and iOS exports when changing these pins.
+Metro is resolved by the Expo SDK rather than a repository-wide version override, so its package family stays aligned with Expo's supported release.
 
 > **Prerequisite:** An App Store Connect API Key must be configured in EAS for non-interactive submission.  See [Troubleshooting → "Session expired"](#session-expired-local-session-during-ios-build) below for setup instructions.
 
@@ -509,7 +509,7 @@ or by activating the project's pinned Node.js version first:
 
 ```bash
 cd mobile
-nvm use   # reads .nvmrc → Node 20.19.4 (no deprecation warning)
+nvm use   # reads .nvmrc → Node 22.23.4 (no deprecation warning)
 eas build --platform ios
 ```
 
