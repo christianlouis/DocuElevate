@@ -841,6 +841,45 @@ def test_process_document_pdf_parser_limit_marks_terminal_failure(db_session, tm
 
 @pytest.mark.unit
 @pytest.mark.requires_db
+def test_process_document_uses_poppler_after_second_parser_limit_in_index_only(db_session, tmp_path):
+    """A parser limit during extraction falls back without exposing extracted text."""
+    test_pdf = tmp_path / "parser-limit-second-pass.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+    page = MagicMock()
+    page.extract_text.return_value = "embedded marker"
+    reader = MagicMock()
+    reader.pages = [page]
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch(
+            "app.tasks.process_document.open_pdf_reader",
+            side_effect=[reader, LimitReachedError("token limit")],
+        ),
+        patch("app.tasks.process_document._extract_text_with_poppler", return_value="Poppler recovered text"),
+        patch("app.tasks.vector_index.index_document_vectors.delay") as index_vectors,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="parser-limit-second-pass.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Queued for vector indexing"
+        assert result["text_chars"] == len("Poppler recovered text")
+        assert "Poppler recovered text" not in repr(result)
+        index_vectors.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
 def test_process_document_initializes_file_steps_for_new_file(db_session, tmp_path):
     """
     Test that process_document calls initialize_file_steps for new file records
