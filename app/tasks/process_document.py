@@ -7,6 +7,8 @@ import logging
 import mimetypes
 import os
 import shutil
+import subprocess
+import tempfile
 import uuid
 from typing import TYPE_CHECKING
 
@@ -48,6 +50,30 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
+
+_POPPLER_TEXT_MAX_BYTES = 50 * 1024 * 1024
+_POPPLER_TIMEOUT_SECONDS = 30
+
+
+def _extract_text_with_poppler(pdf_path: str) -> str | None:
+    """Use bounded local Poppler extraction for pypdf token-limit failures."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="docuelevate-pdf-text-") as temp_dir:
+            output_path = os.path.join(temp_dir, "extracted.txt")
+            subprocess.run(  # noqa: S603
+                ["pdftotext", "-enc", "UTF-8", pdf_path, output_path],  # noqa: S607
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+                timeout=_POPPLER_TIMEOUT_SECONDS,
+            )
+            if not os.path.isfile(output_path) or os.path.getsize(output_path) > _POPPLER_TEXT_MAX_BYTES:
+                return None
+            with open(output_path, encoding="utf-8", errors="replace") as extracted_file:
+                extracted_text = extracted_file.read()
+            return extracted_text if extracted_text.strip() else None
+    except (FileNotFoundError, OSError, subprocess.SubprocessError):
+        return None
 
 
 def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[str, object]:
@@ -889,6 +915,7 @@ def process_document(
         "Checking for embedded text",
         file_id=file_id,
     )
+    poppler_text: str | None = None
     try:
         with open(new_local_path, "rb") as file:
             pdf_reader = open_pdf_reader(file)
@@ -904,14 +931,17 @@ def process_document(
         logger.warning("[%s] Stopped processing an invalid PDF: %s", task_id, exc)
         return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
     except LimitReachedError as exc:
-        logger.warning("[%s] Stopped processing at the PDF parser safety limit: %s", task_id, exc)
-        return _mark_invalid_pdf(
-            task_id,
-            file_id,
-            diagnostic="pdf_parser_limit",
-            error_code=PDF_PARSER_LIMIT_ERROR_CODE,
-            message=PDF_PARSER_LIMIT_MESSAGE,
-        )
+        logger.warning("[%s] Falling back to local Poppler after the PDF parser safety limit: %s", task_id, exc)
+        poppler_text = _extract_text_with_poppler(new_local_path)
+        if poppler_text is None:
+            return _mark_invalid_pdf(
+                task_id,
+                file_id,
+                diagnostic="pdf_parser_limit",
+                error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+                message=PDF_PARSER_LIMIT_MESSAGE,
+            )
+        has_text = True
 
     if has_text:
         logger.info(f"[{task_id}] PDF {original_local_file} contains embedded text. Processing locally.")
@@ -932,30 +962,33 @@ def process_document(
             "Extracting text locally",
             file_id=file_id,
         )
-        extracted_text = ""
-        try:
-            with open(new_local_path, "rb") as file:
-                pdf_reader = open_pdf_reader(file)
-                for page in pdf_reader.pages:
-                    extracted_text += page.extract_text() + "\n"
-        except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
-            logger.info("[%s] Stopped processing a password-protected PDF", task_id)
-            return _mark_encrypted_pdf_password_required(task_id, file_id)
-        except PdfReadError as exc:
-            logger.warning("[%s] Stopped extracting text from an invalid PDF: %s", task_id, exc)
-            return _mark_invalid_pdf(
-                task_id, file_id, failed_step="extract_text", diagnostic=getattr(exc, "reason", None)
-            )
-        except LimitReachedError as exc:
-            logger.warning("[%s] Stopped extracting text at the PDF parser safety limit: %s", task_id, exc)
-            return _mark_invalid_pdf(
-                task_id,
-                file_id,
-                failed_step="extract_text",
-                diagnostic="pdf_parser_limit",
-                error_code=PDF_PARSER_LIMIT_ERROR_CODE,
-                message=PDF_PARSER_LIMIT_MESSAGE,
-            )
+        extracted_text = poppler_text or ""
+        if poppler_text is None:
+            try:
+                with open(new_local_path, "rb") as file:
+                    pdf_reader = open_pdf_reader(file)
+                    for page in pdf_reader.pages:
+                        extracted_text += page.extract_text() + "\n"
+            except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+                logger.info("[%s] Stopped processing a password-protected PDF", task_id)
+                return _mark_encrypted_pdf_password_required(task_id, file_id)
+            except PdfReadError as exc:
+                logger.warning("[%s] Stopped extracting text from an invalid PDF: %s", task_id, exc)
+                return _mark_invalid_pdf(
+                    task_id, file_id, failed_step="extract_text", diagnostic=getattr(exc, "reason", None)
+                )
+            except LimitReachedError as exc:
+                logger.warning("[%s] Falling back to local Poppler at the PDF parser safety limit: %s", task_id, exc)
+                extracted_text = _extract_text_with_poppler(new_local_path) or ""
+                if not extracted_text.strip():
+                    return _mark_invalid_pdf(
+                        task_id,
+                        file_id,
+                        failed_step="extract_text",
+                        diagnostic="pdf_parser_limit",
+                        error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+                        message=PDF_PARSER_LIMIT_MESSAGE,
+                    )
 
         logger.info(f"[{task_id}] Extracted {len(extracted_text)} characters")
         log_task_progress(

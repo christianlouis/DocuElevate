@@ -58,6 +58,8 @@ def classify_pdf_input(file_obj: BinaryIO) -> str | None:
     normalized = prefix.lstrip(b" \t\r\n\xef\xbb\xbf").lower()
     if normalized.startswith(_HTML_OR_XML_PREFIXES):
         return "html_or_xml_payload"
+    if b"%pdf-" in normalized[:1024]:
+        return None
 
     header = prefix[:4096].lstrip(b" \t\r\n")
     has_mime_header = header.lower().startswith(_MIME_HEADER_PREFIXES)
@@ -65,7 +67,7 @@ def classify_pdf_input(file_obj: BinaryIO) -> str | None:
         return "mime_wrapped_payload"
 
     compact = b"".join(prefix.split())
-    if len(compact) >= 16 and len(compact) % 4 == 0:
+    if len(compact) >= 8 and compact.lower().startswith(b"jvberi0"):
         try:
             decoded = base64.b64decode(compact, validate=True)
         except ValueError:
