@@ -32,9 +32,20 @@ from app.services.account_deletion import assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
+from app.utils.pdf_security import (
+    INVALID_PDF_ERROR_CODE,
+    INVALID_PDF_MESSAGE,
+    PDF_PARSER_LIMIT_ERROR_CODE,
+    PDF_PARSER_LIMIT_MESSAGE,
+)
 from app.utils.tribe_scope import ensure_document_scope
 
 logger = logging.getLogger(__name__)
+
+
+class _PermanentPdfInputError(Exception):
+    """The document task rejected the staged bytes as an unreadable PDF."""
+
 
 CLAIM_SECONDS = 600
 # A broker-accepted task can spend considerably longer than the consumer lease
@@ -476,9 +487,14 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
         if task is convert_to_pdf:
             kwargs["raise_on_error"] = True
         result = task.apply(args=[path], kwargs=kwargs, throw=True, **delivery_options).result
+        if isinstance(result, dict):
+            if result.get("error_code") == INVALID_PDF_ERROR_CODE:
+                raise _PermanentPdfInputError(INVALID_PDF_MESSAGE)
+            if result.get("error_code") == PDF_PARSER_LIMIT_ERROR_CODE:
+                raise _PermanentPdfInputError(PDF_PARSER_LIMIT_MESSAGE)
         if result is None or (isinstance(result, dict) and (result.get("error") or result.get("status") == "skipped")):
             raise RuntimeError(f"First ingestion stage failed: {result}")
-    except PermanentConversionError as exc:
+    except (PermanentConversionError, _PermanentPdfInputError) as exc:
         with SessionLocal() as db:
             row = db.query(DocumentIntake).filter_by(id=intake_id).with_for_update().one()
             metadata = json.loads(row.metadata_json or "{}")

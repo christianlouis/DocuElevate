@@ -123,6 +123,9 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
 5. **Retry a failed PDF metadata step after a PostgreSQL NUL error**
    Some PDF extractors can return an invisible NUL character (`\x00`) in the OCR text. DocuElevate removes this character before database, search, and translation writes. Deploy the fix, then use the UI's **Retry from this step** action so the original text can be saved safely.
 
+6. **Replace incomplete PDF inputs**
+   A file with a `.pdf` name can contain a truncated PDF or another format. When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
+
 ### Email Integration Problems
 
 #### Symptoms

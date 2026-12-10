@@ -1304,6 +1304,36 @@ class TestProcessNewDocumentsQueuing:
 class TestReprocessFailedDocumentsQueuing:
     """Tests for the file-queuing path of reprocess_failed_documents."""
 
+    def test_skips_invalid_pdf_with_another_failed_step(self, sj_engine, tmp_path):
+        from app.models import FileProcessingStep
+        from app.tasks.batch_tasks import reprocess_failed_documents
+        from app.utils.pdf_security import INVALID_PDF_MESSAGE
+
+        session_factory = sessionmaker(bind=sj_engine)
+        original = tmp_path / "retained.pdf"
+        original.write_bytes(b"%PDF")
+        with session_factory() as session:
+            record = _make_file_record(session, filehash="hash_invalid_pdf", original_file_path=str(original))
+            session.add_all(
+                [
+                    FileProcessingStep(
+                        file_id=record.id, step_name="check_text", status="failure", error_message=INVALID_PDF_MESSAGE
+                    ),
+                    FileProcessingStep(file_id=record.id, step_name="extract_metadata_with_gpt", status="failure"),
+                ]
+            )
+            session.commit()
+
+        with (
+            patch("app.tasks.batch_tasks.SessionLocal", session_factory),
+            patch("app.tasks.batch_tasks._update_job_status"),
+            patch("app.tasks.process_document.process_document.delay") as dispatch,
+        ):
+            assert reprocess_failed_documents() == {"queued": 0, "skipped": 0}
+
+        dispatch.assert_not_called()
+        assert original.read_bytes() == b"%PDF"
+
     def test_queues_failed_file_that_exists(self, sj_engine, tmp_path):
         """A file with a failed step whose path exists is re-queued."""
         from app.tasks.batch_tasks import reprocess_failed_documents
