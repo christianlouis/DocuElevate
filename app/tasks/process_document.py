@@ -10,7 +10,7 @@ import shutil
 import uuid
 from typing import TYPE_CHECKING
 
-from pypdf.errors import FileNotDecryptedError, PdfReadError
+from pypdf.errors import FileNotDecryptedError, LimitReachedError, PdfReadError
 
 from app.celery_app import celery
 from app.config import settings
@@ -32,6 +32,10 @@ from app.utils import get_unique_filepath_with_counter, hash_file, log_task_prog
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
     ENCRYPTED_PDF_MESSAGE,
+    INVALID_PDF_ERROR_CODE,
+    INVALID_PDF_MESSAGE,
+    PDF_PARSER_LIMIT_ERROR_CODE,
+    PDF_PARSER_LIMIT_MESSAGE,
     EncryptedPdfPasswordRequiredError,
     open_pdf_reader,
 )
@@ -81,6 +85,48 @@ def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[st
         "status": "Password required",
         "error": ENCRYPTED_PDF_MESSAGE,
         "error_code": ENCRYPTED_PDF_ERROR_CODE,
+        "file_id": file_id,
+    }
+
+
+def _mark_invalid_pdf(
+    task_id: str,
+    file_id: int,
+    failed_step: str = "check_text",
+    diagnostic: str | None = None,
+    error_code: str = INVALID_PDF_ERROR_CODE,
+    message: str = INVALID_PDF_MESSAGE,
+) -> dict[str, object]:
+    """Stop processing a malformed PDF while retaining its immutable source."""
+    with SessionLocal() as db:
+        _set_index_first_source_state(db, task_id, "failed", message)
+        db.commit()
+
+    detail = diagnostic or error_code
+    log_task_progress(
+        task_id, failed_step, "failure", message, file_id=file_id, detail=detail
+    )
+    skipped_steps = {
+        "check_text": ("extract_text", "process_with_ocr"),
+        "extract_text": ("process_with_ocr",),
+    }.get(failed_step, ("extract_text", "process_with_ocr"))
+    for step_name in skipped_steps:
+        log_task_progress(
+            task_id,
+            step_name,
+            "skipped",
+            "Skipped because the PDF could not be processed",
+            file_id=file_id,
+            detail=detail,
+        )
+    log_task_progress(
+        task_id, "process_document", "failure", message, file_id=file_id, detail=detail
+    )
+    mark_bulk_terminal_failure(file_id, message)
+    return {
+        "status": "Invalid PDF",
+        "error": message,
+        "error_code": error_code,
         "file_id": file_id,
     }
 
@@ -749,6 +795,18 @@ def process_document(
             except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
                 logger.info("[%s] Stopped forced OCR for a password-protected PDF", task_id)
                 return _mark_encrypted_pdf_password_required(task_id, file_id)
+            except PdfReadError as exc:
+                logger.warning("[%s] Stopped forced OCR for an invalid PDF: %s", task_id, exc)
+                return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+            except LimitReachedError as exc:
+                logger.warning("[%s] Stopped forced OCR at the PDF parser safety limit: %s", task_id, exc)
+                return _mark_invalid_pdf(
+                    task_id,
+                    file_id,
+                    diagnostic="pdf_parser_limit",
+                    error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+                    message=PDF_PARSER_LIMIT_MESSAGE,
+                )
         if index_only:
             return _mark_index_first_pending(
                 task_id,
@@ -843,27 +901,16 @@ def process_document(
         logger.info("[%s] Stopped processing a password-protected PDF", task_id)
         return _mark_encrypted_pdf_password_required(task_id, file_id)
     except PdfReadError as exc:
-        logger.warning(f"[{task_id}] PDF read error during embedded text check: {exc}")
-        log_task_progress(
+        logger.warning("[%s] Stopped processing an invalid PDF: %s", task_id, exc)
+        return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+    except LimitReachedError as exc:
+        logger.warning("[%s] Stopped processing at the PDF parser safety limit: %s", task_id, exc)
+        return _mark_invalid_pdf(
             task_id,
-            "check_text",
-            "in_progress",
-            "PDF read error, retrying embedded text check",
-            file_id=file_id,
-            detail=str(exc),
-        )
-        raise self.retry(
-            args=(),
-            exc=exc,
-            countdown=10,
-            kwargs={
-                "original_local_file": original_local_file,
-                "original_filename": original_filename,
-                "file_id": file_id,
-                "force_cloud_ocr": force_cloud_ocr,
-                "owner_id": owner_id,
-                "index_only": index_only,
-            },
+            file_id,
+            diagnostic="pdf_parser_limit",
+            error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+            message=PDF_PARSER_LIMIT_MESSAGE,
         )
 
     if has_text:
@@ -886,10 +933,29 @@ def process_document(
             file_id=file_id,
         )
         extracted_text = ""
-        with open(new_local_path, "rb") as file:
-            pdf_reader = open_pdf_reader(file)
-            for page in pdf_reader.pages:
-                extracted_text += page.extract_text() + "\n"
+        try:
+            with open(new_local_path, "rb") as file:
+                pdf_reader = open_pdf_reader(file)
+                for page in pdf_reader.pages:
+                    extracted_text += page.extract_text() + "\n"
+        except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+            logger.info("[%s] Stopped processing a password-protected PDF", task_id)
+            return _mark_encrypted_pdf_password_required(task_id, file_id)
+        except PdfReadError as exc:
+            logger.warning("[%s] Stopped extracting text from an invalid PDF: %s", task_id, exc)
+            return _mark_invalid_pdf(
+                task_id, file_id, failed_step="extract_text", diagnostic=getattr(exc, "reason", None)
+            )
+        except LimitReachedError as exc:
+            logger.warning("[%s] Stopped extracting text at the PDF parser safety limit: %s", task_id, exc)
+            return _mark_invalid_pdf(
+                task_id,
+                file_id,
+                failed_step="extract_text",
+                diagnostic="pdf_parser_limit",
+                error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+                message=PDF_PARSER_LIMIT_MESSAGE,
+            )
 
         logger.info(f"[{task_id}] Extracted {len(extracted_text)} characters")
         log_task_progress(

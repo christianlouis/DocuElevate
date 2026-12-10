@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pypdf
 import pytest
+from pypdf.errors import LimitReachedError
 
 from app.models import FileRecord
 from app.tasks.process_document import process_document
@@ -771,48 +772,11 @@ def test_process_document_non_pdf_file(db_session, tmp_path):
 
 @pytest.mark.unit
 @pytest.mark.requires_db
-def test_process_document_pdf_read_error_retry(db_session, tmp_path):
-    """
-    Test that PdfReadError during embedded text check triggers a retry.
-    """
+def test_process_document_pdf_read_error_marks_terminal_failure(db_session, tmp_path):
+    """Malformed PDFs are retained and surfaced as an actionable terminal failure."""
     # Create a test PDF file
     test_pdf = tmp_path / "test.pdf"
-    pdf_content = b"""%PDF-1.4
-1 0 obj
-<<
-/Type /Catalog
-/Pages 2 0 R
->>
-endobj
-2 0 obj
-<<
-/Type /Pages
-/Kids [3 0 R]
-/Count 1
->>
-endobj
-3 0 obj
-<<
-/Type /Page
-/Parent 2 0 R
-/MediaBox [0 0 612 792]
->>
-endobj
-xref
-0 4
-0000000000 65535 f
-0000000009 00000 n
-0000000058 00000 n
-0000000115 00000 n
-trailer
-<<
-/Size 4
-/Root 1 0 R
->>
-startxref
-197
-%%EOF
-"""
+    pdf_content = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n"
     test_pdf.write_bytes(pdf_content)
 
     # Mock environment and dependencies
@@ -820,46 +784,59 @@ startxref
         patch("app.tasks.process_document.SessionLocal") as mock_session_local,
         patch("app.tasks.process_document.settings") as mock_settings,
         patch("app.tasks.process_document.log_task_progress"),
-        patch("app.tasks.process_document.open_pdf_reader") as mock_pdf_reader,
         patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.process_document.mark_bulk_terminal_failure") as mark_terminal,
     ):
         # Setup mocks
         mock_settings.workdir = str(tmp_path)
         mock_session_local.return_value.__enter__.return_value = db_session
         mock_session_local.return_value.__exit__.return_value = None
 
-        # Make PdfReader raise PdfReadError
-        from pypdf.errors import PdfReadError
-
-        mock_pdf_reader.side_effect = PdfReadError("Test error")
-
         # Call the task body directly so Celery's autoretry wrapper does not
-        # issue a second retry for the test exception itself.
-        from celery.exceptions import Retry
+        # issue a second retry for the parser exception itself.
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="provided.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
 
-        mock_retry.side_effect = Retry()
-        with pytest.raises(Retry):
-            process_document._orig_run(
-                str(test_pdf),
-                original_filename="provided.pdf",
-                owner_id="owner@example.test",
-                index_only=True,
-            )
+        assert result["status"] == "Invalid PDF"
+        assert result["error_code"] == "invalid_pdf_stream"
+        mock_retry.assert_not_called()
+        mark_terminal.assert_called_once_with(result["file_id"], result["error"])
 
-        # Celery retains the original positional request args when ``args`` is
-        # omitted.  Supplying original_local_file again via kwargs would then
-        # fail with "multiple values for argument" on the retry attempt.
-        mock_retry.assert_called_once()
-        retry_call = mock_retry.call_args.kwargs
-        assert retry_call["args"] == ()
-        assert retry_call["kwargs"] == {
-            "original_local_file": str(test_pdf),
-            "original_filename": "provided.pdf",
-            "file_id": 1,
-            "force_cloud_ocr": False,
-            "owner_id": "owner@example.test",
-            "index_only": True,
-        }
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_pdf_parser_limit_marks_terminal_failure(db_session, tmp_path):
+    """The pypdf token safety limit is terminal, not a Celery retry."""
+    test_pdf = tmp_path / "parser-limit.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.open_pdf_reader", side_effect=LimitReachedError("token limit")),
+        patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.process_document.mark_bulk_terminal_failure") as mark_terminal,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="parser-limit.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Invalid PDF"
+        assert result["error_code"] == "pdf_parser_limit"
+        mock_retry.assert_not_called()
+        mark_terminal.assert_called_once_with(result["file_id"], result["error"])
 
 
 @pytest.mark.unit
