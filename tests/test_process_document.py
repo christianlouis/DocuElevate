@@ -6,14 +6,16 @@ and doesn't cause DetachedInstanceError when accessing database objects.
 """
 
 from contextlib import nullcontext
+from pathlib import Path
+from subprocess import CompletedProcess
 from unittest.mock import MagicMock, patch
 
 import pypdf
 import pytest
-from pypdf.errors import LimitReachedError
+from pypdf.errors import LimitReachedError, PdfReadError
 
 from app.models import FileRecord
-from app.tasks.process_document import process_document
+from app.tasks.process_document import _extract_text_with_strict_pdf_fallback, process_document
 
 
 @pytest.mark.unit
@@ -875,6 +877,73 @@ def test_process_document_uses_poppler_after_second_parser_limit_in_index_only(d
         assert result["status"] == "Queued for vector indexing"
         assert result["text_chars"] == len("Poppler recovered text")
         assert "Poppler recovered text" not in repr(result)
+        index_vectors.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("validator_status", "poppler_diagnostic", "expected", "process_count"),
+    [(0, b"", "Recovered text", 2), (0, b"warning", None, 2), (1, b"", None, 1)],
+)
+def test_strict_pdf_fallback_requires_both_parsers_to_accept_the_file(
+    tmp_path, validator_status, poppler_diagnostic, expected, process_count
+):
+    source = tmp_path / "source.pdf"
+    source.write_bytes(b"%PDF-1.7\n")
+
+    def run_parser(args, **kwargs):
+        if args[0] == "pdftotext":
+            Path(args[-1]).write_text("Recovered text", encoding="utf-8")
+            return CompletedProcess(args, 0, stderr=poppler_diagnostic)
+        return CompletedProcess(args, validator_status, stderr=b"")
+
+    with patch("app.tasks.process_document.subprocess.run", side_effect=run_parser) as parser:
+        assert _extract_text_with_strict_pdf_fallback(str(source)) == expected
+
+    assert parser.call_count == process_count
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_uses_strict_poppler_after_second_pdf_read_error(db_session, tmp_path):
+    """A clean alternate-parser recovery handles a pypdf parser disagreement."""
+    test_pdf = tmp_path / "strict-recovery.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+    page = MagicMock()
+    page.extract_text.return_value = "embedded marker"
+    reader = MagicMock()
+    reader.pages = [page]
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch(
+            "app.tasks.process_document.open_pdf_reader",
+            side_effect=[reader, PdfReadError("parser disagreement")],
+        ),
+        patch(
+            "app.tasks.process_document._extract_text_with_strict_pdf_fallback",
+            return_value="Strict recovered text",
+        ) as strict_fallback,
+        patch("app.tasks.vector_index.index_document_vectors.delay") as index_vectors,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="strict-recovery.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Queued for vector indexing"
+        assert result["text_chars"] == len("Strict recovered text")
+        assert "Strict recovered text" not in repr(result)
+        strict_fallback.assert_called_once()
+        assert strict_fallback.call_args.args[0].endswith(".pdf")
         index_vectors.assert_called_once()
 
 
