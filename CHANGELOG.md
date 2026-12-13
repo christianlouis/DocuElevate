@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.202.0 (2026-12-13)
+
+### Features
+
+- **mobile**: Show document, destinations and content in file details
+  ([#1377](https://github.com/christianlouis/DocuElevate/pull/1377),
+  [`2ed0079`](https://github.com/christianlouis/DocuElevate/commit/2ed00799976a98ca88508c01c77965b3b4215a82))
+
+
 ## v0.201.5 (2026-12-13)
 
 ### Bug Fixes

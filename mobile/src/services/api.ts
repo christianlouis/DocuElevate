@@ -125,6 +125,30 @@ export interface ProcessingLog {
   timestamp: string;
 }
 
+/** Human-readable summary of what a document is (from AI metadata). */
+export interface DocumentSummary {
+  title: string | null;
+  document_type: string | null;
+  date: string | null;
+  sender: string | null;
+  recipient: string | null;
+  amount: string | null;
+  language: string | null;
+  filename: string | null;
+  tags: string[];
+}
+
+/** One storage destination the document was (or is being) delivered to. */
+export interface FileDestination {
+  destination: string;
+  step_name: string;
+  status: string;
+  error: string | null;
+  updated_at: string | null;
+  label?: string;
+  kind?: string | null;
+}
+
 export interface FileDetail {
   file: {
     id: number;
@@ -139,7 +163,13 @@ export interface FileDetail {
   logs: ProcessingLog[];
   files_on_disk: {
     original: boolean;
+    processed?: boolean;
   };
+  // Added in Dec 2026; older servers omit these fields.
+  document?: DocumentSummary;
+  destinations?: FileDestination[];
+  text_excerpt?: string | null;
+  text_length?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -372,6 +402,23 @@ class DocuElevateAPI {
   /** Get full file details including processing logs. */
   async getFileDetail(fileId: number): Promise<FileDetail> {
     return this.request<FileDetail>("GET", `/api/files/${fileId}`);
+  }
+
+  /**
+   * URL and auth headers for downloading a document's content for viewing.
+   *
+   * ``version`` is "processed" (the searchable PDF) or "original" (the upload).
+   */
+  async getDocumentRequest(
+    fileId: number,
+    version: "processed" | "original"
+  ): Promise<{ url: string; headers: Record<string, string> }> {
+    const token = await this.getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    return { url: `${this.baseUrl}/api/files/${fileId}/preview?version=${version}`, headers };
   }
 }
 

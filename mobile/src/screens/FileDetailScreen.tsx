@@ -1,16 +1,23 @@
 /**
- * FileDetailScreen – shows detailed status and processing logs for a single file.
+ * FileDetailScreen – shows a single document from the user's point of view.
  *
- * Replicates the web /files/:id and /files/:id/detail views in a
- * mobile-friendly layout.  Displays file metadata, processing status with
- * a progress indicator, and a chronological list of processing log entries.
+ * The top of the screen answers "what is this document and where did it go?":
+ * the document itself (viewable in-app and shareable), the facts the AI
+ * extracted (sender, date, amount, tags), an excerpt of the recognised text
+ * and the storage destinations it was delivered to.  Technical processing
+ * details (hash, MIME type, step log) stay available in a collapsed section.
  */
 
 import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system/legacy";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as Sharing from "expo-sharing";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,7 +25,8 @@ import {
   Text,
   View,
 } from "react-native";
-import type { FileDetail } from "../services/api";
+import { WebView } from "react-native-webview";
+import type { FileDestination, FileDetail } from "../services/api";
 import api from "../services/api";
 import { useLocale, t } from "../i18n";
 
@@ -33,7 +41,8 @@ function formatBytes(bytes: number | null | undefined): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function formatDateTime(iso: string): string {
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "–";
   try {
     return new Date(iso).toLocaleString(undefined, {
       year: "numeric",
@@ -54,6 +63,7 @@ function statusColor(status: string): string {
     pending: "#6b7280",
     failed: "#dc2626",
     duplicate: "#6b7280",
+    delivery_incomplete: "#d97706",
   };
   return colors[status?.toLowerCase()] ?? "#6b7280";
 }
@@ -65,6 +75,7 @@ function statusIcon(status: string): keyof typeof Ionicons.glyphMap {
     pending: "time-outline",
     failed: "close-circle",
     duplicate: "copy-outline",
+    delivery_incomplete: "alert-circle",
   };
   return icons[status?.toLowerCase()] ?? "document-outline";
 }
@@ -72,10 +83,41 @@ function statusIcon(status: string): keyof typeof Ionicons.glyphMap {
 function logStepIcon(status: string): { name: keyof typeof Ionicons.glyphMap; color: string } {
   const lower = status?.toLowerCase();
   if (lower === "completed" || lower === "success") return { name: "checkmark-circle", color: "#059669" };
-  if (lower === "failed" || lower === "error") return { name: "close-circle", color: "#dc2626" };
+  if (lower === "failed" || lower === "error" || lower === "failure")
+    return { name: "close-circle", color: "#dc2626" };
   if (lower === "skipped") return { name: "remove-circle-outline", color: "#9ca3af" };
-  if (lower === "processing" || lower === "running") return { name: "sync-circle", color: "#d97706" };
+  if (lower === "processing" || lower === "running" || lower === "in_progress")
+    return { name: "sync-circle", color: "#d97706" };
   return { name: "ellipse-outline", color: "#6b7280" };
+}
+
+function destinationIcon(kind: string | null | undefined): keyof typeof Ionicons.glyphMap {
+  const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
+    dropbox: "logo-dropbox",
+    google_drive: "logo-google",
+    email: "mail-outline",
+    icloud: "logo-apple",
+    s3: "server-outline",
+    s3_secondary: "server-outline",
+    ftp: "server-outline",
+    sftp: "server-outline",
+    webdav: "server-outline",
+  };
+  return (kind && icons[kind]) || "cloud-upload-outline";
+}
+
+function destinationStatusText(dest: FileDestination): string {
+  const key = `file_detail.destination_status_${dest.status?.toLowerCase()}`;
+  const translated = t(key);
+  return translated === key ? dest.status : translated;
+}
+
+/** Build a cache file name that keeps the user-facing name for the share sheet. */
+function viewerFileName(originalName: string, version: "processed" | "original"): string {
+  const base = originalName.replace(/\.[^.]+$/, "").replace(/[^\w.\- ]+/g, "_").slice(0, 80) || "document";
+  if (version === "processed") return `${base}.pdf`;
+  const ext = (originalName.match(/\.([A-Za-z0-9]{1,5})$/)?.[1] ?? "pdf").toLowerCase();
+  return `${base}.${ext}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -89,6 +131,10 @@ export default function FileDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<"view" | "share" | null>(null);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
+  const [textExpanded, setTextExpanded] = useState(false);
+  const [technicalOpen, setTechnicalOpen] = useState(false);
   // Subscribe to language changes so translated strings re-render.
   useLocale();
 
@@ -119,6 +165,70 @@ export default function FileDetailScreen() {
     setRefreshing(false);
   }, [fetchDetail]);
 
+  /** Download the document into the cache and return its local URI. */
+  const downloadDocument = useCallback(async (): Promise<{ uri: string; mimeType: string }> => {
+    if (!detail || !FileSystem.cacheDirectory) throw new Error(t("file_detail.open_failed"));
+    const versions: ("processed" | "original")[] =
+      detail.files_on_disk.processed === false ? ["original"] : ["processed", "original"];
+    const dir = `${FileSystem.cacheDirectory}docuelevate-view/`;
+    await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => undefined);
+
+    let lastStatus = 0;
+    for (const version of versions) {
+      if (version === "original" && !detail.files_on_disk.original) continue;
+      const target = `${dir}${detail.file.id}-${viewerFileName(detail.file.original_filename, version)}`;
+      await FileSystem.deleteAsync(target, { idempotent: true });
+      const { url, headers } = await api.getDocumentRequest(detail.file.id, version);
+      const result = await FileSystem.downloadAsync(url, target, { headers });
+      if (result.status === 200) {
+        const mimeType = version === "processed" ? "application/pdf" : detail.file.mime_type || "application/pdf";
+        return { uri: result.uri, mimeType };
+      }
+      lastStatus = result.status;
+      await FileSystem.deleteAsync(target, { idempotent: true });
+    }
+    throw new Error(lastStatus === 404 ? t("file_detail.document_unavailable") : t("file_detail.open_failed"));
+  }, [detail]);
+
+  const shareUri = useCallback(async (uri: string, mimeType: string) => {
+    if (!(await Sharing.isAvailableAsync())) throw new Error(t("file_detail.open_failed"));
+    await Sharing.shareAsync(uri, {
+      mimeType,
+      UTI: mimeType === "application/pdf" ? "com.adobe.pdf" : undefined,
+      dialogTitle: detail?.file.original_filename,
+    });
+  }, [detail]);
+
+  const handleView = useCallback(async () => {
+    setDownloading("view");
+    try {
+      const { uri, mimeType } = await downloadDocument();
+      // WKWebView renders PDFs and images natively; Android's WebView does not,
+      // so hand the file to a viewer app there instead.
+      if (Platform.OS === "ios") {
+        setViewerUri(uri);
+      } else {
+        await shareUri(uri, mimeType);
+      }
+    } catch (err: unknown) {
+      Alert.alert(t("file_detail.open_document"), err instanceof Error ? err.message : t("file_detail.open_failed"));
+    } finally {
+      setDownloading(null);
+    }
+  }, [downloadDocument, shareUri]);
+
+  const handleShare = useCallback(async () => {
+    setDownloading("share");
+    try {
+      const { uri, mimeType } = await downloadDocument();
+      await shareUri(uri, mimeType);
+    } catch (err: unknown) {
+      Alert.alert(t("file_detail.share_document"), err instanceof Error ? err.message : t("file_detail.open_failed"));
+    } finally {
+      setDownloading(null);
+    }
+  }, [downloadDocument, shareUri]);
+
   if (loading) {
     return (
       <View style={styles.center}>
@@ -143,78 +253,261 @@ export default function FileDetailScreen() {
 
   const file = detail.file;
   const status = detail.processing_status;
+  const doc = detail.document;
+  const title = doc?.title || file.original_filename;
+  const subtitle = [doc?.document_type, doc?.date].filter(Boolean).join(" · ");
+  const hasDocument = Boolean(detail.files_on_disk.processed || detail.files_on_disk.original);
+  const facts: { label: string; value: string }[] = [
+    { label: t("file_detail.sender"), value: doc?.sender ?? "" },
+    { label: t("file_detail.recipient"), value: doc?.recipient ?? "" },
+    { label: t("file_detail.document_date"), value: doc?.date ?? "" },
+    { label: t("file_detail.amount"), value: doc?.amount ?? "" },
+    { label: t("file_detail.document_type"), value: doc?.document_type ?? "" },
+  ].filter((f) => f.value);
+  const tags = doc?.tags ?? [];
+  const destinations = detail.destinations ?? [];
+  const excerpt = detail.text_excerpt ?? null;
+  const textTruncated = (detail.text_length ?? 0) > (excerpt?.length ?? 0);
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
-    >
-      {/* Header with back button */}
-      <Pressable
-        style={styles.backRow}
-        onPress={() => router.back()}
-        accessibilityRole="button"
-        accessibilityLabel={t("file_detail.back")}
+    <>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
-        <Ionicons name="arrow-back" size={20} color="#1e40af" />
-        <Text style={styles.backLabel}>{t("file_detail.back")}</Text>
-      </Pressable>
+        {/* Header with back button */}
+        <Pressable
+          style={styles.backRow}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel={t("file_detail.back")}
+        >
+          <Ionicons name="arrow-back" size={20} color="#1e40af" />
+          <Text style={styles.backLabel}>{t("file_detail.back")}</Text>
+        </Pressable>
 
-      {/* File info card */}
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Ionicons
-            name={statusIcon(status.status)}
-            size={28}
-            color={statusColor(status.status)}
-            style={{ marginRight: 12 }}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.filename} numberOfLines={2}>
-              {file.original_filename}
-            </Text>
-            <Text style={[styles.statusBadge, { color: statusColor(status.status) }]}>
-              {status.status.charAt(0).toUpperCase() + status.status.slice(1)}
-            </Text>
+        {/* Document header and actions */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Ionicons
+              name={statusIcon(status.status)}
+              size={28}
+              color={statusColor(status.status)}
+              style={{ marginRight: 12 }}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.filename} numberOfLines={3}>
+                {title}
+              </Text>
+              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+              {title !== file.original_filename ? (
+                <Text style={styles.originalName} numberOfLines={1}>
+                  {file.original_filename}
+                </Text>
+              ) : null}
+              <Text style={[styles.statusBadge, { color: statusColor(status.status) }]}>
+                {status.status.charAt(0).toUpperCase() + status.status.slice(1).replace(/_/g, " ")}
+              </Text>
+            </View>
           </View>
+
+          {hasDocument ? (
+            <View style={styles.actionRow}>
+              <Pressable
+                style={[styles.primaryButton, downloading !== null && styles.buttonDisabled]}
+                onPress={handleView}
+                disabled={downloading !== null}
+                accessibilityRole="button"
+              >
+                {downloading === "view" ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Ionicons name="document-text-outline" size={18} color="#fff" />
+                )}
+                <Text style={styles.primaryButtonText}>{t("file_detail.open_document")}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.secondaryButton, downloading !== null && styles.buttonDisabled]}
+                onPress={handleShare}
+                disabled={downloading !== null}
+                accessibilityRole="button"
+                accessibilityLabel={t("file_detail.share_document")}
+              >
+                {downloading === "share" ? (
+                  <ActivityIndicator color="#1e40af" size="small" />
+                ) : (
+                  <Ionicons name="share-outline" size={18} color="#1e40af" />
+                )}
+                <Text style={styles.secondaryButtonText}>{t("file_detail.share_document")}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Text style={styles.hint}>{t("file_detail.document_unavailable")}</Text>
+          )}
         </View>
 
-        <View style={styles.metaGrid}>
-          <MetaRow label={t("file_detail.file_size")} value={formatBytes(file.file_size)} />
-          <MetaRow label={t("file_detail.mime_type")} value={file.mime_type ?? "–"} />
-          <MetaRow label={t("file_detail.uploaded")} value={formatDateTime(file.created_at)} />
-          <MetaRow label={t("file_detail.file_hash")} value={file.filehash ? `${file.filehash.slice(0, 24)}…` : "–"} />
-          <MetaRow label={t("file_detail.last_step")} value={status.last_step ?? "–"} />
-          <MetaRow label={t("file_detail.total_steps")} value={String(status.total_steps)} />
-        </View>
-      </View>
-
-      {/* Processing logs */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>{t("file_detail.processing_log")}</Text>
-        {detail.logs.length === 0 ? (
-          <Text style={styles.emptyLog}>{t("file_detail.no_logs")}</Text>
-        ) : (
-          detail.logs.map((log, idx) => {
-            const icon = logStepIcon(log.status);
-            const isLast = idx === detail.logs.length - 1;
-            return (
-              <View key={log.id} style={[styles.logEntry, !isLast && styles.logEntryBorder]}>
-                <Ionicons name={icon.name} size={18} color={icon.color} style={styles.logIcon} />
-                <View style={styles.logContent}>
-                  <Text style={styles.logStep}>{log.step_name}</Text>
-                  <Text style={styles.logMessage} numberOfLines={3}>
-                    {log.message}
-                  </Text>
-                  <Text style={styles.logTimestamp}>{formatDateTime(log.timestamp)}</Text>
+        {/* Where the document was delivered */}
+        {destinations.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t("file_detail.stored_in")}</Text>
+            {destinations.map((dest, idx) => {
+              const icon = logStepIcon(dest.status);
+              const isLast = idx === destinations.length - 1;
+              return (
+                <View key={dest.step_name} style={[styles.destRow, !isLast && styles.logEntryBorder]}>
+                  <Ionicons name={destinationIcon(dest.kind)} size={20} color="#374151" style={styles.logIcon} />
+                  <View style={styles.logContent}>
+                    <Text style={styles.destLabel}>{dest.label ?? dest.destination}</Text>
+                    {dest.error ? (
+                      <Text style={styles.destError} numberOfLines={2}>
+                        {dest.error}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Ionicons name={icon.name} size={16} color={icon.color} />
+                  <Text style={[styles.destStatus, { color: icon.color }]}>{destinationStatusText(dest)}</Text>
                 </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {/* Extracted facts */}
+        {facts.length > 0 || tags.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t("file_detail.about_document")}</Text>
+            {facts.map((f) => (
+              <MetaRow key={f.label} label={f.label} value={f.value} />
+            ))}
+            {tags.length > 0 ? (
+              <View style={styles.tagRow}>
+                {tags.map((tag) => (
+                  <View key={tag} style={styles.tag}>
+                    <Text style={styles.tagText}>{tag}</Text>
+                  </View>
+                ))}
               </View>
-            );
-          })
-        )}
-      </View>
-    </ScrollView>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Recognised text */}
+        {excerpt ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>{t("file_detail.content")}</Text>
+            <Text style={styles.bodyText} numberOfLines={textExpanded ? undefined : 8} selectable>
+              {excerpt}
+              {textExpanded && textTruncated ? " …" : ""}
+            </Text>
+            <Pressable onPress={() => setTextExpanded((v) => !v)} style={styles.linkButton} accessibilityRole="button">
+              <Text style={styles.linkText}>
+                {textExpanded ? t("file_detail.show_less") : t("file_detail.show_more")}
+              </Text>
+            </Pressable>
+            {textExpanded && textTruncated ? <Text style={styles.hint}>{t("file_detail.excerpt_hint")}</Text> : null}
+          </View>
+        ) : null}
+
+        {/* Technical details, collapsed by default */}
+        <View style={styles.card}>
+          <Pressable
+            style={styles.collapseHeader}
+            onPress={() => setTechnicalOpen((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: technicalOpen }}
+          >
+            <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{t("file_detail.technical_details")}</Text>
+            <Ionicons name={technicalOpen ? "chevron-up" : "chevron-down"} size={18} color="#6b7280" />
+          </Pressable>
+
+          {technicalOpen ? (
+            <>
+              <View style={styles.metaGrid}>
+                <MetaRow label={t("file_detail.file_size")} value={formatBytes(file.file_size)} />
+                <MetaRow label={t("file_detail.mime_type")} value={file.mime_type ?? "–"} />
+                <MetaRow label={t("file_detail.uploaded")} value={formatDateTime(file.created_at)} />
+                <MetaRow
+                  label={t("file_detail.file_hash")}
+                  value={file.filehash ? `${file.filehash.slice(0, 24)}…` : "–"}
+                />
+                <MetaRow label={t("file_detail.last_step")} value={status.last_step ?? "–"} />
+                <MetaRow label={t("file_detail.total_steps")} value={String(status.total_steps)} />
+              </View>
+
+              <Text style={[styles.sectionTitle, { marginTop: 16 }]}>{t("file_detail.processing_log")}</Text>
+              {detail.logs.length === 0 ? (
+                <Text style={styles.emptyLog}>{t("file_detail.no_logs")}</Text>
+              ) : (
+                detail.logs.map((log, idx) => {
+                  const icon = logStepIcon(log.status);
+                  const isLast = idx === detail.logs.length - 1;
+                  return (
+                    <View key={log.id} style={[styles.logEntry, !isLast && styles.logEntryBorder]}>
+                      <Ionicons name={icon.name} size={18} color={icon.color} style={styles.logIcon} />
+                      <View style={styles.logContent}>
+                        <Text style={styles.logStep}>{log.step_name}</Text>
+                        <Text style={styles.logMessage} numberOfLines={3}>
+                          {log.message}
+                        </Text>
+                        <Text style={styles.logTimestamp}>{formatDateTime(log.timestamp)}</Text>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      {/* In-app document viewer (iOS) */}
+      <Modal
+        visible={viewerUri !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setViewerUri(null)}
+      >
+        <View style={styles.viewer}>
+          <View style={styles.viewerHeader}>
+            <Pressable
+              onPress={() => setViewerUri(null)}
+              style={styles.viewerHeaderButton}
+              accessibilityRole="button"
+              accessibilityLabel={t("file_detail.close")}
+            >
+              <Text style={styles.linkText}>{t("file_detail.close")}</Text>
+            </Pressable>
+            <Text style={styles.viewerTitle} numberOfLines={1}>
+              {title}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (viewerUri) {
+                  const mimeType = viewerUri.endsWith(".pdf") ? "application/pdf" : file.mime_type;
+                  shareUri(viewerUri, mimeType).catch(() => undefined);
+                }
+              }}
+              style={styles.viewerHeaderButton}
+              accessibilityRole="button"
+              accessibilityLabel={t("file_detail.share_document")}
+            >
+              <Ionicons name="share-outline" size={22} color="#1e40af" />
+            </Pressable>
+          </View>
+          {viewerUri ? (
+            <WebView
+              source={{ uri: viewerUri }}
+              originWhitelist={["file://*"]}
+              allowingReadAccessToURL={viewerUri}
+              allowFileAccess
+              style={styles.viewer}
+              startInLoadingState
+            />
+          ) : null}
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -226,7 +519,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.metaRow}>
       <Text style={styles.metaLabel}>{label}</Text>
-      <Text style={styles.metaValue} numberOfLines={1}>
+      <Text style={styles.metaValue} numberOfLines={2}>
         {value}
       </Text>
     </View>
@@ -292,12 +585,40 @@ const styles = StyleSheet.create({
     color: "#111827",
     marginBottom: 4,
   },
+  subtitle: { fontSize: 14, color: "#374151", marginBottom: 2 },
+  originalName: { fontSize: 12, color: "#9ca3af", marginBottom: 4 },
   statusBadge: {
     fontSize: 13,
     fontWeight: "600",
-    textTransform: "capitalize",
   },
-  metaGrid: {},
+  actionRow: { flexDirection: "row", gap: 10 },
+  primaryButton: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: "#1e40af",
+    borderRadius: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  primaryButtonText: { color: "#fff", fontWeight: "600", fontSize: 15 },
+  secondaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: "#1e40af",
+    borderRadius: 10,
+    minHeight: 44,
+    paddingHorizontal: 14,
+  },
+  secondaryButtonText: { color: "#1e40af", fontWeight: "600", fontSize: 15 },
+  buttonDisabled: { opacity: 0.6 },
+  hint: { fontSize: 12, color: "#6b7280", marginTop: 8 },
+  metaGrid: { marginTop: 12 },
   metaRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -307,12 +628,28 @@ const styles = StyleSheet.create({
     borderBottomColor: "#f3f4f6",
   },
   metaLabel: { fontSize: 13, color: "#6b7280", fontWeight: "500" },
-  metaValue: { fontSize: 13, color: "#374151", maxWidth: "55%", textAlign: "right" },
+  metaValue: { fontSize: 13, color: "#374151", maxWidth: "60%", textAlign: "right" },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
     color: "#374151",
     marginBottom: 12,
+  },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  tag: { backgroundColor: "#eff6ff", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  tagText: { fontSize: 12, color: "#1e40af" },
+  bodyText: { fontSize: 14, color: "#374151", lineHeight: 20 },
+  linkButton: { paddingVertical: 8, alignSelf: "flex-start" },
+  linkText: { color: "#1e40af", fontWeight: "600", fontSize: 15 },
+  destRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 4 },
+  destLabel: { fontSize: 14, fontWeight: "600", color: "#111827" },
+  destError: { fontSize: 12, color: "#dc2626", marginTop: 2 },
+  destStatus: { fontSize: 12, fontWeight: "600", marginLeft: 4 },
+  collapseHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 32,
   },
   emptyLog: { fontSize: 13, color: "#9ca3af", fontStyle: "italic" },
   logEntry: {
@@ -329,4 +666,16 @@ const styles = StyleSheet.create({
   logStep: { fontSize: 13, fontWeight: "600", color: "#374151", marginBottom: 2 },
   logMessage: { fontSize: 12, color: "#6b7280", lineHeight: 17, marginBottom: 2 },
   logTimestamp: { fontSize: 11, color: "#9ca3af" },
+  viewer: { flex: 1, backgroundColor: "#fff" },
+  viewerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    minHeight: 52,
+    borderBottomWidth: 1,
+    borderBottomColor: "#e5e7eb",
+  },
+  viewerHeaderButton: { minWidth: 60, minHeight: 44, justifyContent: "center", alignItems: "center" },
+  viewerTitle: { flex: 1, textAlign: "center", fontSize: 15, fontWeight: "600", color: "#111827" },
 });

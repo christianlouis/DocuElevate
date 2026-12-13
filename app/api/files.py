@@ -28,6 +28,7 @@ from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
+from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
 from app.utils.file_queries import apply_destination_filter, apply_status_filter
@@ -582,6 +583,9 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
         "processed": bool(file_record.processed_file_path and os.path.exists(file_record.processed_file_path)),
     }
 
+    # User-facing view of the document: what it is and where it was delivered.
+    destinations = label_destinations(db, file_record, list(processing_status.get("destinations") or []))
+
     return {
         "file": {
             "id": file_record.id,
@@ -598,6 +602,9 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
         "processing_status": processing_status,
         "logs": log_list,
         "files_on_disk": files_on_disk,
+        "document": build_document_summary(file_record),
+        "destinations": destinations,
+        **build_text_excerpt(file_record),
     }
 
 

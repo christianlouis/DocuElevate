@@ -1,0 +1,171 @@
+"""User-facing summary of a processed document for API clients.
+
+The file detail API historically returned only technical processing data.
+Clients such as the mobile app also need to show *what* a document is and
+*where* it was delivered.  These helpers build that view from data that is
+already stored on the file record, without touching the file system.
+"""
+
+import json
+import logging
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import FileRecord, IntegrationDirection, UserIntegration
+
+logger = logging.getLogger(__name__)
+
+# Maximum number of characters of extracted text returned inline.
+TEXT_EXCERPT_LENGTH = 2000
+
+# Scalar metadata fields that are safe and useful to show to the document owner.
+_SCALAR_FIELDS: dict[str, tuple[str, ...]] = {
+    "title": ("title",),
+    "document_type": ("document_type",),
+    "date": ("date",),
+    "sender": ("correspondent", "absender"),
+    "recipient": ("empfaenger",),
+    "amount": ("betrag",),
+    "language": ("language",),
+    "filename": ("filename",),
+}
+
+_UNKNOWN_VALUES = {"", "unknown", "unbekannt", "n/a", "none", "null"}
+
+# Friendly names for system-wide destinations (``upload_to_<key>`` steps).
+BUILTIN_DESTINATION_LABELS: dict[str, str] = {
+    "dropbox": "Dropbox",
+    "nextcloud": "Nextcloud",
+    "paperless": "Paperless-ngx",
+    "google_drive": "Google Drive",
+    "onedrive": "OneDrive",
+    "s3": "S3",
+    "s3_secondary": "S3 (secondary)",
+    "webdav": "WebDAV",
+    "ftp": "FTP",
+    "sftp": "SFTP",
+    "email": "Email",
+    "evernote": "Evernote",
+    "notion": "Notion",
+    "sharepoint": "SharePoint",
+    "icloud": "iCloud Drive",
+    "rclone": "rclone",
+}
+
+_USER_INTEGRATION_PREFIX = "user_integration_"
+
+
+def _clean_scalar(value: Any) -> str | None:
+    """Return a trimmed string for scalar metadata values, or None if empty/unknown."""
+    if value is None or isinstance(value, (dict, list, bool)):
+        return None
+    text = str(value).strip()
+    if text.lower() in _UNKNOWN_VALUES:
+        return None
+    return text[:500]
+
+
+def build_document_summary(file_record: FileRecord) -> dict[str, Any]:
+    """Build the human-readable summary of a document from its AI metadata.
+
+    Args:
+        file_record: The (already owner-scoped) file record.
+
+    Returns:
+        A dict with ``title``, ``document_type``, ``date``, ``sender``,
+        ``recipient``, ``amount``, ``language``, ``filename`` (each a string or
+        None) and ``tags`` (list of strings).
+    """
+    metadata: dict[str, Any] = {}
+    if file_record.ai_metadata:
+        try:
+            parsed = json.loads(file_record.ai_metadata)
+            if isinstance(parsed, dict):
+                metadata = parsed
+        except (TypeError, ValueError):
+            logger.warning("Could not parse ai_metadata for file %s", file_record.id)
+
+    summary: dict[str, Any] = {}
+    for field, keys in _SCALAR_FIELDS.items():
+        summary[field] = next((v for v in (_clean_scalar(metadata.get(k)) for k in keys) if v), None)
+
+    if not summary["title"]:
+        summary["title"] = _clean_scalar(file_record.document_title)
+
+    raw_tags = metadata.get("tags")
+    if isinstance(raw_tags, str):
+        raw_tags = [t for t in raw_tags.split(",")]
+    tags: list[str] = []
+    if isinstance(raw_tags, list):
+        for tag in raw_tags:
+            cleaned = _clean_scalar(tag)
+            if cleaned and cleaned not in tags:
+                tags.append(cleaned)
+    summary["tags"] = tags[:20]
+    return summary
+
+
+def build_text_excerpt(file_record: FileRecord) -> dict[str, Any]:
+    """Return the beginning of the extracted text and the full text length."""
+    text = (file_record.ocr_text or "").strip()
+    return {
+        "text_excerpt": text[:TEXT_EXCERPT_LENGTH] or None,
+        "text_length": len(text),
+    }
+
+
+def label_destinations(
+    db: Session, file_record: FileRecord, destinations: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Add a human-readable ``label`` and ``kind`` to each delivery destination.
+
+    Personal destinations (``user_integration_<id>``) are labelled with the
+    integration's name, but only for integrations owned by the file's owner, so
+    another tenant's integration name can never be revealed.
+
+    Args:
+        db: Database session.
+        file_record: The (already owner-scoped) file record.
+        destinations: Entries from ``summarize_destinations``.
+
+    Returns:
+        New list of destination dicts with ``label`` and ``kind`` keys added.
+    """
+    integration_ids: set[int] = set()
+    for dest in destinations:
+        key = str(dest.get("destination") or "")
+        suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
+        if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
+            integration_ids.add(int(suffix))
+
+    integrations: dict[int, UserIntegration] = {}
+    if integration_ids and file_record.owner_id:
+        rows = (
+            db.query(UserIntegration)
+            .filter(
+                UserIntegration.id.in_(integration_ids),
+                UserIntegration.owner_id == file_record.owner_id,
+                UserIntegration.direction == IntegrationDirection.DESTINATION,
+            )
+            .all()
+        )
+        integrations = {int(row.id): row for row in rows}
+
+    labelled = []
+    for dest in destinations:
+        key = str(dest.get("destination") or "")
+        suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
+        kind: str | None = key
+        label: str
+        if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
+            integration = integrations.get(int(suffix))
+            kind = str(integration.integration_type).lower() if integration else None
+            if integration is not None:
+                label = str(integration.name or integration.integration_type)
+            else:
+                label = "Personal destination"
+        else:
+            label = BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
+        labelled.append({**dest, "label": label, "kind": kind})
+    return labelled
