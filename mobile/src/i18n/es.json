@@ -35,10 +35,11 @@
     "sign_in_failed": "Error al iniciar sesión",
     "qr_login_failed": "Error en inicio de sesión QR",
     "create_account": "Crear cuenta",
-    "https_only_msg": "Usa una URL HTTPS válida para tu servidor DocuElevate."
+    "https_only_msg": "Usa una URL HTTPS válida para tu servidor DocuElevate.",
+    "own_server": "Usar tu propio servidor"
   },
   "upload": {
-    "camera": "Cámara",
+    "camera": "Escanear",
     "photos": "Fotos",
     "files": "Archivos",
     "camera_access_title": "Acceso a la cámara requerido",
@@ -47,7 +48,7 @@
     "photo_access_msg": "Permite el acceso a la biblioteca de fotos en Ajustes para seleccionar imágenes.",
     "file_picker_error": "Error del selector de archivos",
     "file_picker_error_msg": "No se pudo abrir el selector de archivos",
-    "empty_title": "Toca Cámara, Fotos o Archivos para subir un documento.",
+    "empty_title": "Toca Escanear, Fotos o Archivos para subir un documento.",
     "empty_hint": "También puedes compartir archivos desde otras apps directamente a DocuElevate.",
     "sign_in_required": "Inicia sesión para subir documentos.",
     "status_queued": "En cola para procesamiento…",
@@ -58,10 +59,12 @@
     "tap_retry": "Toca para reintentar",
     "retry_title": "Reintentar Subida",
     "retry_msg": "¿Deseas reintentar la subida de \"{filename}\"?",
-    "capture_label": "Capturar documento con la cámara",
+    "capture_label": "Escanear un documento con la cámara",
     "photo_label": "Seleccionar foto de la biblioteca",
     "file_label": "Seleccionar archivo del dispositivo",
-    "failed": "La subida falló. Inténtalo de nuevo."
+    "failed": "La subida falló. Inténtalo de nuevo.",
+    "scan_failed": "Error al escanear",
+    "scan_failed_msg": "No se pudo guardar el escaneo. Inténtalo de nuevo."
   },
   "files": {
     "title": "Mis Documentos",
@@ -115,7 +118,8 @@
     "delete_account_confirmation": "Escribe DELETE MY ACCOUNT para confirmar",
     "delete_account_confirm": "Eliminar definitivamente",
     "delete_account_done": "Tu cuenta se ha eliminado y se ha cerrado la sesión.",
-    "delete_account_failed": "No se pudo eliminar. Tu cuenta sigue activa; inténtalo de nuevo."
+    "delete_account_failed": "No se pudo eliminar. Tu cuenta sigue activa; inténtalo de nuevo.",
+    "advanced": "Avanzado"
   },
   "legal": {
     "privacy_policy": "Privacidad",

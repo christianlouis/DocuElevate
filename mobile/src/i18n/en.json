@@ -35,10 +35,11 @@
     "invalid_url_msg": "The server URL must start with http:// or https://",
     "https_only_msg": "Use a valid HTTPS URL for your DocuElevate server.",
     "sign_in_failed": "Sign-in failed",
-    "qr_login_failed": "QR Login Failed"
+    "qr_login_failed": "QR Login Failed",
+    "own_server": "Use your own server"
   },
   "upload": {
-    "camera": "Camera",
+    "camera": "Scan",
     "photos": "Photos",
     "files": "Files",
     "camera_access_title": "Camera access required",
@@ -47,7 +48,7 @@
     "photo_access_msg": "Please grant photo library access in Settings to select images.",
     "file_picker_error": "File picker error",
     "file_picker_error_msg": "Could not open file picker",
-    "empty_title": "Tap Camera, Photos, or Files to upload a document.",
+    "empty_title": "Tap Scan, Photos or Files to upload a document.",
     "empty_hint": "You can also share files from other apps directly to DocuElevate.",
     "sign_in_required": "Please sign in to upload documents.",
     "status_queued": "Queued for processing…",
@@ -58,13 +59,15 @@
     "tap_retry": "Tap to retry",
     "retry_title": "Retry Upload",
     "retry_msg": "Do you want to retry uploading \"{filename}\"?",
-    "capture_label": "Capture document with camera",
+    "capture_label": "Scan a document with the camera",
     "photo_label": "Select photo from library",
     "file_label": "Pick file from device",
     "share_confirm_title": "Upload shared file?",
     "share_confirm_msg": "Do you want to upload \"{filename}\" to DocuElevate?",
     "confirm_upload": "Upload",
-    "failed": "Upload failed. Please try again."
+    "failed": "Upload failed. Please try again.",
+    "scan_failed": "Scan failed",
+    "scan_failed_msg": "The scan could not be saved. Please try again."
   },
   "files": {
     "title": "My Documents",
@@ -141,7 +144,8 @@
     "admin": "Admin",
     "settings": "Settings",
     "language": "Language",
-    "version": "Version {version} ({build})"
+    "version": "Version {version} ({build})",
+    "advanced": "Advanced"
   },
   "legal": {
     "privacy_policy": "Privacy Policy",

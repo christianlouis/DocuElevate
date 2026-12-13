@@ -41,10 +41,17 @@ function signInErrorMessage(err: unknown): string {
   return t("login.sign_in_failed");
 }
 
+const DEFAULT_SERVER_URL = "https://app.docuelevate.org";
+
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const router = useRouter();
-  const [serverUrl, setServerUrl] = useState("https://app.docuelevate.org");
+  // Start with the last server used on this device, otherwise the hosted service.
+  const [serverUrl, setServerUrl] = useState(() => api.getBaseUrl() || DEFAULT_SERVER_URL);
+  // Most people use the hosted service; the URL field is only for self-hosters.
+  const [showServerField, setShowServerField] = useState(
+    () => !!api.getBaseUrl() && api.getBaseUrl() !== DEFAULT_SERVER_URL
+  );
   const [loading, setLoading] = useState(false);
   // Subscribe to language changes so translated strings re-render.
   useLocale();
@@ -105,6 +112,8 @@ export default function LoginScreen() {
         </View>
         <Text style={styles.tagline}>{t("welcome.tagline")}</Text>
 
+        {showServerField ? (
+          <>
         <Text style={styles.label}>{t("login.server_url")}</Text>
         <TextInput
           style={styles.input}
@@ -119,6 +128,18 @@ export default function LoginScreen() {
           onSubmitEditing={handleSignIn}
           accessibilityLabel={t("login.server_url")}
         />
+          </>
+        ) : (
+          <Pressable
+            style={styles.serverToggle}
+            onPress={() => setShowServerField(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t("login.own_server")}
+          >
+            <Ionicons name="server-outline" size={16} color="#6b7280" />
+            <Text style={styles.serverToggleText}>{t("login.own_server")}</Text>
+          </Pressable>
+        )}
 
         <Pressable
           style={[styles.button, loading && styles.buttonDisabled]}
@@ -179,7 +200,7 @@ export default function LoginScreen() {
         <View style={styles.legalLinks}>
           <Pressable
             onPress={() => {
-              const base = serverUrl.trim() || "https://app.docuelevate.org";
+              const base = serverUrl.trim() || DEFAULT_SERVER_URL;
               Linking.openURL(`${base.replace(/\/$/, "")}/privacy`);
             }}
             accessibilityRole="link"
@@ -191,7 +212,7 @@ export default function LoginScreen() {
           <Text style={styles.legalSeparator}>·</Text>
           <Pressable
             onPress={() => {
-              const base = serverUrl.trim() || "https://app.docuelevate.org";
+              const base = serverUrl.trim() || DEFAULT_SERVER_URL;
               Linking.openURL(`${base.replace(/\/$/, "")}/terms`);
             }}
             accessibilityRole="link"
@@ -203,7 +224,7 @@ export default function LoginScreen() {
           <Text style={styles.legalSeparator}>·</Text>
           <Pressable
             onPress={() => {
-              const base = serverUrl.trim() || "https://app.docuelevate.org";
+              const base = serverUrl.trim() || DEFAULT_SERVER_URL;
               Linking.openURL(`${base.replace(/\/$/, "")}/imprint`);
             }}
             accessibilityRole="link"
@@ -261,6 +282,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginBottom: 32,
   },
+  serverToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    marginBottom: 12,
+  },
+  serverToggleText: { fontSize: 14, color: "#6b7280" },
   label: {
     fontSize: 14,
     fontWeight: "600",
