@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.203.0 (2026-12-13)
+
+### Features
+
+- **mobile**: Polish iOS app UI and UX, readable file list and full-text search
+  ([#1376](https://github.com/christianlouis/DocuElevate/pull/1376),
+  [`f01f10a`](https://github.com/christianlouis/DocuElevate/commit/f01f10a6be7bcd703e8dfba9ff7b6934384f05b3))
+
+
 ## v0.202.0 (2026-12-13)
 
 ### Features
