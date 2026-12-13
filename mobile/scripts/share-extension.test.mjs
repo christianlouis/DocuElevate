@@ -123,8 +123,16 @@ test("every extension has its own Swift file name and an EAS app extension entry
   }
 });
 
-test("share and action extensions accept photos (images are not covered by the file and attachment counts)", () => {
+test("share and action extensions activate for any data attachment (PDF data, photos, files), not only file URLs", () => {
+  // The dictionary rule left DocuElevate out of the share sheet for photos and for PDFs that apps
+  // such as Claude share as data instead of a file URL. The 10-item limit is enforced in Swift.
   for (const plist of [infoPlist, actionPlist]) {
-    assert.match(plist, /<key>NSExtensionActivationSupportsImageWithMaxCount<\/key><integer>10<\/integer>/);
+    assert.match(plist, /<key>NSExtensionActivationRule<\/key><string>SUBQUERY \(extensionItems/);
+    assert.match(plist, /UTI-CONFORMS-TO &quot;public\.data&quot;/);
+    assert.match(plist, /UTI-CONFORMS-TO &quot;public\.file-url&quot;/);
+    assert.doesNotMatch(plist, /TRUEPREDICATE/);
   }
+  assert.match(infoPlist, /UTI-CONFORMS-TO &quot;public\.plain-text&quot;/);
+  assert.match(infoPlist, /UTI-CONFORMS-TO &quot;public\.url&quot;/);
+  assert.match(swift, /providers\.count <= maxItems/);
 });
