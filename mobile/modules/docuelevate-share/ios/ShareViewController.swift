@@ -84,7 +84,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
       buttons.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
       buttons.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
     ])
-    guard readCredential() != nil else { fail(tr("Sign in to DocuElevate first, then share again.", "Bitte melden Sie sich zuerst in der DocuElevate-App an und teilen Sie dann erneut.")); return }; stageItems()
+    guard readCredential() != nil else { fail(tr("Sign in to DocuElevate first, then share again.", "Bitte melde dich zuerst in der DocuElevate-App an und teile dann erneut.")); return }; stageItems()
   }
 
   @objc private func cancelShare() { cancelled = true; currentTask?.cancel(); session?.invalidateAndCancel(); removeCurrentBody(); cleanup(); extensionContext?.cancelRequest(withError: NSError(domain: "DocuElevate.Share", code: NSUserCancelledError)) }
@@ -95,7 +95,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   }
   @objc private func retryFailed() {
     let files = failures.map(\.file)
-    guard let previous = acceptedCredential, let current = readCredential(), previous.baseURL == current.baseURL, previous.ownerID == current.ownerID, let base = secureURL(current.baseURL) else { fail(tr("Your signed-in server or account changed. Reopen sharing from the current session.", "Server oder Konto haben sich geändert. Bitte teilen Sie die Datei erneut.")); return }
+    guard let previous = acceptedCredential, let current = readCredential(), previous.baseURL == current.baseURL, previous.ownerID == current.ownerID, let base = secureURL(current.baseURL) else { fail(tr("Your signed-in server or account changed. Reopen sharing from the current session.", "Server oder Konto haben sich geändert. Bitte teile die Datei erneut.")); return }
     failures = []; begin(files: files, credential: current, base: base)
   }
   private func begin(files: [StagedFile], credential: Credential, base: URL) {
@@ -107,7 +107,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private func stageItems() {
     let providers = (extensionContext?.inputItems ?? []).compactMap { $0 as? NSExtensionItem }.flatMap { $0.attachments ?? [] }
     guard !providers.isEmpty else { fail(tr("No supported shared content was found.", "Es wurde kein unterstützter Inhalt gefunden.")); return }
-    guard providers.count <= maxItems else { fail(tr("Select no more than \(maxItems) items.", "Bitte wählen Sie höchstens \(maxItems) Dateien aus.")); return }
+    guard providers.count <= maxItems else { fail(tr("Select no more than \(maxItems) items.", "Bitte wähle höchstens \(maxItems) Dateien aus.")); return }
     let group = DispatchGroup(); var results = Array<Result<StagedFile, StageError>?>(repeating: nil, count: providers.count)
     for (index, provider) in providers.enumerated() { group.enter(); stage(provider, index) { result in DispatchQueue.main.async { if self.cancelled, case let .success(file) = result { try? FileManager.default.removeItem(at: file.url) } else { results[index] = result }; group.leave() } } }
     group.notify(queue: .main) {
@@ -198,8 +198,8 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     if let http = response as? HTTPURLResponse {
       let code = http.statusCode
       switch code {
-      case 401, 403: return tr("was not accepted by the server (HTTP \(code)). Open the main DocuElevate app, sign in with upload permission, then retry.", "wurde vom Server abgelehnt (HTTP \(code)). Öffnen Sie die DocuElevate-App, melden Sie sich mit Upload-Berechtigung an und versuchen Sie es erneut.")
-      case 400, 415, 422: return tr("was rejected by the server (HTTP \(code)). Share a PDF or another supported document, then retry.", "wurde vom Server zurückgewiesen (HTTP \(code)). Teilen Sie ein PDF oder ein anderes unterstütztes Dokument und versuchen Sie es erneut.")
+      case 401, 403: return tr("was not accepted by the server (HTTP \(code)). Open the main DocuElevate app, sign in with upload permission, then retry.", "wurde vom Server abgelehnt (HTTP \(code)). Öffne die DocuElevate-App, melde dich mit Upload-Berechtigung an und versuche es erneut.")
+      case 400, 415, 422: return tr("was rejected by the server (HTTP \(code)). Share a PDF or another supported document, then retry.", "wurde vom Server zurückgewiesen (HTTP \(code)). Teile ein PDF oder ein anderes unterstütztes Dokument und versuche es erneut.")
       default: return tr("was not accepted by the server (HTTP \(code))", "wurde vom Server nicht angenommen (HTTP \(code))")
       }
     }
@@ -260,7 +260,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   }
   private func itemError(_ index: Int, _ message: String) -> String { tr("Item \(index + 1) \(message).", "Datei \(index + 1) \(message).") }
   private func isRawEML(_ source: URL, _ suggestedName: String?) -> Bool { source.pathExtension.lowercased() == "eml" || suggestedName?.split(separator: ".").last?.lowercased() == "eml" }
-  private func rawEMLGuard(_ index: Int) -> StageError { StageError(message: itemError(index, tr("raw .eml files are not supported; share the mail text or a PDF attachment, or print the mail as PDF, then retry", "ist eine .eml-Datei, die nicht unterstützt wird. Teilen Sie den Mailtext oder einen PDF-Anhang oder drucken Sie die Mail als PDF und versuchen Sie es erneut"))) }
+  private func rawEMLGuard(_ index: Int) -> StageError { StageError(message: itemError(index, tr("raw .eml files are not supported; share the mail text or a PDF attachment, or print the mail as PDF, then retry", "ist eine .eml-Datei, die nicht unterstützt wird. Teile den Mailtext oder einen PDF-Anhang oder drucke die Mail als PDF und versuche es erneut"))) }
   private func safeName(_ value: String) -> String { let clean = value.replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression); return clean.isEmpty ? "shared-document" : String(clean.prefix(120)) }
   private func mime(_ ext: String) -> String { UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream" }
 }
