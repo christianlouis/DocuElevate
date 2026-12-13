@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.201.5 (2026-12-13)
+
+### Bug Fixes
+
+- **mobile**: Remove vulnerable tar dependency with Expo SDK 55 [skip eas] [skip ci]
+  ([`eed3bab`](https://github.com/christianlouis/DocuElevate/commit/eed3bab80f52c5cf8b0d8358f2dea0dbf89ff12f))
+
+- **mobile**: Stop iOS app crashing when a PDF is opened from another app
+  ([#1374](https://github.com/christianlouis/DocuElevate/pull/1374),
+  [`4286053`](https://github.com/christianlouis/DocuElevate/commit/4286053835eae2f005c6dd063ff05a419e086f9c))
+
+
 ## v0.201.4 (2026-12-10)
 
 ### Bug Fixes
