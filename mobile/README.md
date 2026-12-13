@@ -159,7 +159,7 @@ The app registers itself as a share target so any file can be sent directly to D
 
 ### iOS – how it works
 
-The standalone native iOS Share Extension is the primary share path. It receives PDFs, mail text, URLs, and supported files in its own process, stages up to 10 items, and shows a review before the user presses **Upload**. It sends files to the direct HTTPS `/api/ui-upload` endpoint using the scoped shared Keychain credential and reports success only after a queued task receipt or duplicate receipt. Raw `.eml` files are rejected before upload with guidance to share mail text, a PDF attachment, or print the mail as PDF. The extension is not implemented by `CFBundleDocumentTypes`.
+The standalone native iOS Share Extension is the primary share path. It receives PDFs, mail text, URLs, and supported files in its own process, stages up to 10 items, and starts the upload right away (sharing is the confirmation). It sends files to the direct HTTPS `/api/ui-upload` endpoint using the scoped shared Keychain credential and reports success only after a queued task receipt or duplicate receipt. Raw `.eml` files are rejected before upload with guidance to share mail text, a PDF attachment, or print the mail as PDF. The extension is not implemented by `CFBundleDocumentTypes`.
 
 To test the native extension repeatedly, use an EAS simulator build such as:
 
@@ -172,9 +172,9 @@ The `simulator-test` profile contains a development client. Install the resultin
 To use the native share extension:
 
 1. Ensure the app is installed on the device.
-2. Open a supported file or select mail text/attachment in Files, Mail, Safari, or another sharing app. Raw `.eml` files are intentionally rejected before upload; share the mail text, share a PDF attachment, or print the mail as PDF and retry. The native extension is limited to 10 items; iOS may cancel the share before launch when more than 10 files are selected.
-3. Tap the **Share** button → find **DocuElevate** in the share sheet.
-4. Review the staged items in the native extension and press **Upload**. The app reports success only after the server returns a queued task or duplicate receipt.
+2. Open a supported file or select mail text/attachment in Files, Mail, Safari, or another sharing app. Raw `.eml` files are intentionally rejected before upload; share the mail text, share a PDF attachment, or print the mail as PDF and retry. The native extension is limited to 10 items and says so when more are selected.
+3. Tap the **Share** button → find **DocuElevate** in the share sheet's app row, or choose **Upload to DocuElevate** (German: **In DocuElevate hochladen**) in the action list below it. The action is a second extension (`DocuElevateActionExtension`, `org.docuelevate.mobile.action`) that runs the same `ShareViewController`; its files live in `modules/docuelevate-share/ios/action/`.
+4. The native extension lists the staged items and uploads them right away. The app reports success only after the server returns a queued task or duplicate receipt.
 
 
 #### iOS fallback: Open With and deep links

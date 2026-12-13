@@ -120,7 +120,11 @@ When developing with **Expo Go** the app does not have the `docuelevate://` cust
 
 ### iOS Share Extension
 
-The standalone iOS build includes a native DocuElevate share target (`org.docuelevate.mobile.share`). From Files, Mail, Safari, or Photos, share a PDF, attachment, selected text, or URL and choose DocuElevate. Mail text and selected text are rendered into uniquely named, wrapped and paginated PDFs; PDF attachments remain PDFs. The extension stages at most 10 items (50 MB per item, 100 MB total), preserves share-sheet order, and uploads only after the user presses **Upload** to the direct HTTPS `/api/ui-upload` endpoint. Raw `.eml`/`message/rfc822` files are intentionally rejected before upload; share the mail text, share a PDF attachment, or print the mail as PDF and retry. Selecting more than 10 files can be cancelled by iOS before the extension launches because the Share Extension activation limit is 10. A share completes only after a queued response with a task ID or a duplicate receipt; redirects are refused.
+The standalone iOS build includes a native DocuElevate share target (`org.docuelevate.mobile.share`). From Files, Mail, Safari, or Photos, share a PDF, attachment, selected text, or URL and choose DocuElevate. Mail text and selected text are rendered into uniquely named, wrapped and paginated PDFs; PDF attachments remain PDFs. The extension stages at most 10 items (50 MB per item, 100 MB total), preserves share-sheet order, and starts uploading to the direct HTTPS `/api/ui-upload` endpoint as soon as the items are staged (sharing to DocuElevate is the confirmation; there is no extra Upload button). Raw `.eml`/`message/rfc822` files are intentionally rejected before upload; share the mail text, share a PDF attachment, or print the mail as PDF and retry. The extension is offered for any shared data (files, PDFs shared as data, photos, text, links); selecting more than 10 items opens it with a message to pick at most 10. A share completes only after a queued response with a task ID or a duplicate receipt; redirects are refused.
+
+The extension shows the DocuElevate mark, the signed-in server and a list of the staged files with their sizes, with upload progress below. On success it briefly confirms the upload and closes; **Cancel** stops the upload, and failed items can be retried. Texts follow the device language (German or English; other languages fall back to English), because the extension cannot read the language chosen inside the app.
+
+The same upload screen is also available as an action (`org.docuelevate.mobile.action`): in the share sheet's list of actions, below the app row, choose **In DocuElevate hochladen** / **Upload to DocuElevate** (shown with the DocuElevate folder glyph). It accepts files and attachments only (up to 10). If it is missing, scroll to **Edit Actions…** at the bottom of the share sheet and enable it there.
 
 The app synchronizes the active server URL, API token, and owner ID into a shared iOS Keychain access group while retaining its default Keychain group for Expo SecureStore. The extension has no access to app storage, browser cookies, UserDefaults, or files for credentials. Sign-out, failed session restoration, and changing server clear the shared record. Retrying failed items rereads the shared credential and stops if the server or account has changed. Cancelling removes staged multipart and temporary files. Expo Go and Android continue to use the existing app-only authentication flow; a development build is required to test the iOS share target.
 
@@ -214,7 +218,7 @@ The native iOS Share Extension is the primary iOS share path; Android continues 
 1. Open a file in Files, Mail, Safari, or any other app.
 2. Tap the **Share** button (iOS) or **Share** (Android).
 3. Find and tap **DocuElevate** in the share sheet.
-4. On iOS, review the staged items and press **Upload**. The extension reports success only after a queued task receipt or duplicate receipt. Android continues through the app upload flow.
+4. On iOS, the upload starts right away. The extension reports success only after a queued task receipt or duplicate receipt. Android continues through the app upload flow.
 
 > **Note:** The app must be installed on the device for it to appear in the share sheet.
 
