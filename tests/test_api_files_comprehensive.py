@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.models import BulkOperation, FileRecord, ProcessingLog, TribeMembership
+from app.models import BulkOperation, FileProcessingStep, FileRecord, ProcessingLog, TribeMembership
 from app.utils.tribe_scope import ensure_document_scope
 
 
@@ -260,6 +260,55 @@ class TestGetFileDetails:
         assert len(data["logs"]) == 1
         assert data["logs"][0]["step_name"] == "process_document"
         assert data["logs"][0]["status"] == "success"
+
+    def test_get_file_details_includes_document_summary(self, client: TestClient, db_session):
+        """File details expose what the document is, its text and where it was delivered."""
+        file = FileRecord(
+            filehash="hash-summary",
+            original_filename="scan.pdf",
+            local_filename="/tmp/scan.pdf",
+            file_size=1024,
+            mime_type="application/pdf",
+            ai_metadata=json.dumps(
+                {
+                    "title": "Rechnung Dezember",
+                    "document_type": "Invoice",
+                    "absender": "Stadtwerke",
+                    "empfaenger": "Unknown",
+                    "tags": ["strom", "rechnung"],
+                }
+            ),
+            ocr_text="Rechnung Nr. 42 " * 300,
+        )
+        db_session.add(file)
+        db_session.commit()
+        db_session.add(
+            FileProcessingStep(file_id=file.id, step_name="upload_to_dropbox", status="success"),
+        )
+        db_session.commit()
+
+        response = client.get(f"/api/files/{file.id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["document"]["title"] == "Rechnung Dezember"
+        assert data["document"]["document_type"] == "Invoice"
+        assert data["document"]["sender"] == "Stadtwerke"
+        assert data["document"]["recipient"] is None
+        assert data["document"]["tags"] == ["strom", "rechnung"]
+        assert data["text_excerpt"].startswith("Rechnung Nr. 42")
+        assert len(data["text_excerpt"]) <= 2000
+        assert data["text_length"] > 2000
+        assert data["destinations"] == [
+            {
+                "destination": "dropbox",
+                "step_name": "upload_to_dropbox",
+                "status": "success",
+                "error": None,
+                "updated_at": data["destinations"][0]["updated_at"],
+                "label": "Dropbox",
+                "kind": "dropbox",
+            }
+        ]
 
 
 @pytest.mark.unit
