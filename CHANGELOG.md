@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.205.0 (2026-12-13)
+
+### Features
+
+- **mobile**: Multi-page document scanner and simpler sign-in
+  ([#1378](https://github.com/christianlouis/DocuElevate/pull/1378),
+  [`f75da8d`](https://github.com/christianlouis/DocuElevate/commit/f75da8d9839a48c896b3679ecf74faa1fec200d7))
+
+
 ## v0.204.0 (2026-12-13)
 
 ### Features
