@@ -122,3 +122,9 @@ test("every extension has its own Swift file name and an EAS app extension entry
     assert.deepEqual(entry.entitlements["keychain-access-groups"], ["$(AppIdentifierPrefix)org.docuelevate.shared"]);
   }
 });
+
+test("share and action extensions accept photos (images are not covered by the file and attachment counts)", () => {
+  for (const plist of [infoPlist, actionPlist]) {
+    assert.match(plist, /<key>NSExtensionActivationSupportsImageWithMaxCount<\/key><integer>10<\/integer>/);
+  }
+});
