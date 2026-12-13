@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.206.0 (2026-12-13)
+
+### Features
+
+- Link to documents at their storage destinations
+  ([#1379](https://github.com/christianlouis/DocuElevate/pull/1379),
+  [`b1e04e8`](https://github.com/christianlouis/DocuElevate/commit/b1e04e88054f95a31fcdfb733c40c762b5928093))
+
+
 ## v0.205.0 (2026-12-13)
 
 ### Features
