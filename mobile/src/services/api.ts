@@ -7,6 +7,7 @@
  */
 
 import * as SecureStore from "expo-secure-store";
+import { ApiError } from "./apiError";
 import { checkMobileSupport } from "./mobileAuth";
 export { MobileServerPreflightError, MobileServerUnsupportedError } from "./mobileAuth";
 
@@ -202,11 +203,13 @@ class DocuElevateAPI {
       let detail = `HTTP ${response.status}`;
       try {
         const err = await response.json();
-        detail = err.detail || JSON.stringify(err);
+        // FastAPI returns a string for most errors and a list of objects for
+        // validation errors; only a string is worth showing to a user.
+        if (typeof err?.detail === "string" && err.detail) detail = err.detail;
       } catch {
         // ignore
       }
-      throw new Error(detail);
+      throw new ApiError(detail, response.status);
     }
 
     if (response.status === 204) {
@@ -229,7 +232,7 @@ class DocuElevateAPI {
 
   async authCapabilities(origin = this.baseUrl): Promise<AuthCapabilities> {
     const response = await fetch(`${origin}/api/auth/capabilities`, { credentials: "include" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new ApiError(`HTTP ${response.status}`, response.status);
     const capabilities: AuthCapabilities = await response.json();
     if (capabilities.csrf_token) this.csrfByOrigin[origin] = capabilities.csrf_token;
     return capabilities;

@@ -8,6 +8,7 @@
  * navigates to the main app.
  */
 
+import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -18,6 +19,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -26,6 +28,18 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
+import { AuthCancelledError } from "../services/mobileAuth";
+import { ApiError, isNetworkError, userMessage } from "../utils/errors";
+
+/**
+ * Message for a failed sign-in.  Preflight errors from mobileAuth already
+ * explain what to do; API and network errors are mapped to friendly text.
+ */
+function signInErrorMessage(err: unknown): string {
+  if (err instanceof ApiError || isNetworkError(err)) return userMessage(err, "login.sign_in_failed");
+  if (err instanceof Error && err.message) return err.message;
+  return t("login.sign_in_failed");
+}
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -61,8 +75,9 @@ export default function LoginScreen() {
     try {
       await signIn(url);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : t("login.sign_in_failed");
-      Alert.alert(t("login.sign_in_failed"), message);
+      // Closing the sign-in browser is the user's choice; no error dialog.
+      if (err instanceof AuthCancelledError) return;
+      Alert.alert(t("login.sign_in_failed"), signInErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -73,6 +88,11 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <View style={styles.card}>
         <View style={styles.logoContainer}>
           <Image
@@ -134,6 +154,7 @@ export default function LoginScreen() {
           accessibilityRole="button"
           accessibilityLabel={t("login.scan_qr")}
         >
+          <Ionicons name="qr-code-outline" size={20} color="#1e40af" style={styles.qrIcon} />
           <Text style={styles.qrButtonText}>{t("login.scan_qr")}</Text>
         </Pressable>
 
@@ -193,6 +214,7 @@ export default function LoginScreen() {
           </Pressable>
         </View>
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -201,8 +223,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#f3f4f6",
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     padding: 24,
+    paddingTop: 64,
   },
   card: {
     backgroundColor: "#ffffff",
@@ -283,7 +309,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: "#9ca3af",
   },
+  qrIcon: { marginRight: 8 },
   qrButton: {
+    flexDirection: "row",
     borderWidth: 1,
     borderColor: "#1e40af",
     borderRadius: 8,

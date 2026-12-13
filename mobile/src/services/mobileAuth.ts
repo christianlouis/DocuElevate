@@ -14,6 +14,14 @@ export class MobileServerPreflightError extends Error {
   }
 }
 
+/** Thrown when the user closes the sign-in browser without signing in. */
+export class AuthCancelledError extends Error {
+  constructor() {
+    super("Sign-in was cancelled");
+    this.name = "AuthCancelledError";
+  }
+}
+
 export function classifyMobilePreflight(status: number, contentType: string): MobilePreflightDecision {
   if (status === 404) return "unsupported";
   const isJson = contentType.toLowerCase().includes("application/json");

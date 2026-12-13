@@ -24,7 +24,7 @@
     "server_url": "Server-URL",
     "server_url_placeholder": "https://ihr-docuelevate-server.com",
     "sign_in_sso": "Mit SSO anmelden",
-    "scan_qr": "📱 QR-Code scannen zum Anmelden",
+    "scan_qr": "Mit QR-Code anmelden",
     "hint": "Melden Sie sich per SSO an oder scannen Sie einen QR-Code aus der Web-App.",
     "create_account": "Konto erstellen",
     "back": "← Zurück",
@@ -69,7 +69,13 @@
     "empty_hint": "Laden Sie ein Dokument über den Upload-Tab hoch.",
     "search_empty": "Keine Dokumente gefunden.",
     "search_empty_hint": "Versuchen Sie einen anderen Suchbegriff.",
-    "view_details": "Details für {filename} anzeigen"
+    "view_details": "Details für {filename} anzeigen",
+    "load_failed": "Ihre Dokumente konnten nicht geladen werden.",
+    "status_pending": "Wartet",
+    "status_processing": "In Arbeit",
+    "status_completed": "Fertig",
+    "status_failed": "Fehler",
+    "status_duplicate": "Duplikat"
   },
   "file_detail": {
     "title": "Dateidetails",
@@ -91,7 +97,7 @@
     "server": "Server",
     "user_id": "Benutzer-ID",
     "legal": "Rechtliches",
-    "privacy_policy": "Datenschutzrichtlinie",
+    "privacy_policy": "Datenschutzerklärung",
     "terms_of_service": "Nutzungsbedingungen",
     "imprint": "Impressum",
     "sign_out": "Abmelden",
@@ -107,7 +113,8 @@
     "could_not_open": "Konnte {page} nicht öffnen. Bitte versuchen Sie es erneut.",
     "admin": "Admin",
     "settings": "Einstellungen",
-    "language": "Sprache"
+    "language": "Sprache",
+    "version": "Version {version} ({build})"
   },
   "legal": {
     "privacy_policy": "Datenschutz",
@@ -121,7 +128,7 @@
     "display_name": "Anzeigename (optional)",
     "password": "Passwort",
     "confirm": "Passwort bestätigen",
-    "consent": "Ich akzeptiere Nutzungsbedingungen und Datenschutzrichtlinie",
+    "consent": "Ich akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung",
     "submit": "Konto erstellen",
     "invalid": "Bitte füllen Sie alle Felder aus, verwenden Sie mindestens 8 Zeichen und akzeptieren Sie die Richtlinien.",
     "failed": "Registrierung fehlgeschlagen. Bitte versuchen Sie es erneut.",
@@ -146,7 +153,7 @@
     "personal": "Persönlich",
     "shared": "Gemeinsam",
     "space_name": "Name des gemeinsamen Bereichs",
-    "current_plan": "Aktueller Tarif: {plan}. Du kannst deinen Tarif später verwalten.",
+    "current_plan": "Aktueller Tarif: {plan}. Sie können Ihren Tarif später verwalten.",
     "current_destination": "Aktuelles externes Ziel: {destination}.",
     "local_only": "Nur lokalen Speicher verwenden",
     "configure_cloud": "Integrationen im Browser einrichten",
@@ -156,5 +163,24 @@
     "upload": "Hochladen",
     "files": "Dateien",
     "profile": "Profil"
+  },
+  "errors": {
+    "network": "Keine Verbindung zum Server. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+    "server": "Der Server hat gerade ein Problem. Bitte versuchen Sie es gleich noch einmal.",
+    "session_expired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+  },
+  "qr": {
+    "permission_msg": "DocuElevate braucht Zugriff auf die Kamera, um den Anmelde-QR-Code zu scannen.",
+    "grant": "Kamerazugriff erlauben",
+    "signing_in": "Anmeldung läuft…",
+    "instruction": "Richten Sie die Kamera auf den QR-Code in der DocuElevate-Web-App.",
+    "cancel": "Abbrechen",
+    "invalid_title": "Ungültiger QR-Code",
+    "invalid_msg": "Dieser QR-Code enthält keine Anmeldung für den gewählten Server.",
+    "confirm_title": "Anmelden?",
+    "confirm_msg": "Bei {server} anmelden?",
+    "sign_in": "Anmelden",
+    "failed": "QR-Anmeldung fehlgeschlagen"
   }
 }
