@@ -124,6 +124,8 @@ The standalone iOS build includes a native DocuElevate share target (`org.docuel
 
 The extension shows a short review screen: the DocuElevate mark, the signed-in server, a list of the staged files with their sizes, and an **Upload** button. While uploading, the button shows progress; on success it briefly confirms the upload and closes. Texts follow the device language (German or English; other languages fall back to English), because the extension cannot read the language chosen inside the app.
 
+The same upload screen is also available as an action (`org.docuelevate.mobile.action`): in the share sheet's list of actions, below the app row, choose **In DocuElevate hochladen** / **Upload to DocuElevate** (shown with the DocuElevate folder glyph). It accepts files and attachments only (up to 10). If it is missing, scroll to **Edit Actions…** at the bottom of the share sheet and enable it there.
+
 The app synchronizes the active server URL, API token, and owner ID into a shared iOS Keychain access group while retaining its default Keychain group for Expo SecureStore. The extension has no access to app storage, browser cookies, UserDefaults, or files for credentials. Sign-out, failed session restoration, and changing server clear the shared record. Retrying failed items rereads the shared credential and stops if the server or account has changed. Cancelling removes staged multipart and temporary files. Expo Go and Android continue to use the existing app-only authentication flow; a development build is required to test the iOS share target.
 
 1. `Linking.createURL('callback')` returns an `exp://` URI pointing at the local dev server (e.g. `exp://192.168.1.5:8081/--/callback`).

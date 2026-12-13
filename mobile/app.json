@@ -147,6 +147,15 @@
                       "$(AppIdentifierPrefix)org.docuelevate.shared"
                     ]
                   }
+                },
+                {
+                  "targetName": "DocuElevateActionExtension",
+                  "bundleIdentifier": "org.docuelevate.mobile.action",
+                  "entitlements": {
+                    "keychain-access-groups": [
+                      "$(AppIdentifierPrefix)org.docuelevate.shared"
+                    ]
+                  }
                 }
               ]
             }

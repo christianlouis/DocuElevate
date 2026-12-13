@@ -2,29 +2,52 @@ const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject
 const fs = require("fs");
 const path = require("path");
 
-const EXTENSION = "DocuElevateShareExtension";
-const BUNDLE_ID = "org.docuelevate.mobile.share";
+const SOURCE_ROOT = path.join(__dirname, "../modules/docuelevate-share/ios");
 const SHARED_GROUP = "$(AppIdentifierPrefix)org.docuelevate.shared";
 const DEFAULT_GROUP = "$(AppIdentifierPrefix)$(CFBundleIdentifier)";
-const SOURCE_FILES = ["ShareViewController.swift", "DocuElevateShareExtension.entitlements", "DocuElevateShareExtension-Info.plist"];
+// Both extensions run the same ShareViewController. The share extension shows
+// DocuElevate in the share sheet's app row; the action extension adds an
+// "Upload to DocuElevate" row with a glyph to the share sheet's action list.
+const EXTENSIONS = [
+  {
+    name: "DocuElevateShareExtension",
+    bundleId: "org.docuelevate.mobile.share",
+    swiftFile: "ShareViewController.swift",
+    files: ["DocuElevateShareExtension.entitlements", "DocuElevateShareExtension-Info.plist"],
+  },
+  {
+    name: "DocuElevateActionExtension",
+    bundleId: "org.docuelevate.mobile.action",
+    sourceDir: "action",
+    // node-xcode skips a source file whose path another target already uses,
+    // so the action extension's copy of the controller needs its own name.
+    swiftFile: "ActionViewController.swift",
+    files: ["DocuElevateActionExtension.entitlements", "DocuElevateActionExtension-Info.plist"],
+    // Copied as directories and added to the target's Resources phase.
+    assetCatalog: "ActionAssets.xcassets",
+    localizations: ["en", "de"],
+  },
+];
 
 function keychainGroups(existing = []) {
   return [DEFAULT_GROUP, ...existing.filter((group) => group !== DEFAULT_GROUP && group !== SHARED_GROUP), SHARED_GROUP];
 }
 
-function extensionSettings(settings, appleTeamId) {
+function extensionSettings(settings, appleTeamId, extension = EXTENSIONS[0]) {
+  const { name } = extension;
   Object.assign(settings, {
     APPLICATION_EXTENSION_API_ONLY: "YES",
-    CODE_SIGN_ENTITLEMENTS: `${EXTENSION}/DocuElevateShareExtension.entitlements`,
+    CODE_SIGN_ENTITLEMENTS: `${name}/${name}.entitlements`,
     CURRENT_PROJECT_VERSION: "7",
-    INFOPLIST_FILE: `${EXTENSION}/DocuElevateShareExtension-Info.plist`,
+    INFOPLIST_FILE: `${name}/${name}-Info.plist`,
     IPHONEOS_DEPLOYMENT_TARGET: "15.1",
     MARKETING_VERSION: "1.0.0",
-    PRODUCT_BUNDLE_IDENTIFIER: BUNDLE_ID,
+    PRODUCT_BUNDLE_IDENTIFIER: extension.bundleId,
     SKIP_INSTALL: "YES",
     SWIFT_VERSION: "5.0",
     TARGETED_DEVICE_FAMILY: '"1,2"',
   });
+  if (extension.assetCatalog) settings.ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon";
   if (appleTeamId) settings.DEVELOPMENT_TEAM = appleTeamId;
 }
 
@@ -42,36 +65,63 @@ function withShareExtension(config) {
     return mod;
   });
   config = withDangerousMod(config, ["ios", async (mod) => {
-    const targetRoot = path.join(mod.modRequest.platformProjectRoot, EXTENSION);
-    const sourceRoot = path.join(__dirname, "../modules/docuelevate-share/ios");
-    fs.mkdirSync(targetRoot, { recursive: true });
-    SOURCE_FILES.forEach((file) => fs.copyFileSync(path.join(sourceRoot, file), path.join(targetRoot, file)));
+    for (const extension of EXTENSIONS) {
+      const targetRoot = path.join(mod.modRequest.platformProjectRoot, extension.name);
+      const sourceRoot = path.join(SOURCE_ROOT, extension.sourceDir || "");
+      fs.mkdirSync(targetRoot, { recursive: true });
+      extension.files.forEach((file) => fs.copyFileSync(path.join(sourceRoot, file), path.join(targetRoot, file)));
+      // Every extension compiles its own copy of the shared controller.
+      fs.copyFileSync(path.join(SOURCE_ROOT, "ShareViewController.swift"), path.join(targetRoot, extension.swiftFile));
+      const folders = [extension.assetCatalog, ...(extension.localizations || []).map((lang) => `${lang}.lproj`)].filter(Boolean);
+      folders.forEach((folder) => fs.cpSync(path.join(sourceRoot, folder), path.join(targetRoot, folder), { recursive: true }));
+    }
     return mod;
   }]);
   return withXcodeProject(config, (mod) => {
     const project = mod.modResults;
-    let target = targetNamed(project, EXTENSION);
-    if (!target) {
-      target = project.addTarget(EXTENSION, "app_extension", EXTENSION, BUNDLE_ID);
-      const group = project.addPbxGroup([], EXTENSION, EXTENSION);
-      const mainGroup = project.findPBXGroupKey({ name: "DocuElevate" }) || project.findPBXGroupKey({ name: "" });
-      project.addToPbxGroup({ fileRef: group.uuid, basename: EXTENSION }, mainGroup);
-      // node-xcode's addTarget does not create a Sources phase for an app
-      // extension. Create it before addSourceFile so it cannot fall back to
-      // the host app's Sources phase.
-      project.addBuildPhase([], "PBXSourcesBuildPhase", "Sources", target.uuid);
-      // The group itself is rooted at `DocuElevateShareExtension`; keep the
-      // file reference relative to that group so Xcode does not double it.
-      project.addSourceFile("ShareViewController.swift", { target: target.uuid }, group.uuid);
-    }
+    EXTENSIONS.forEach((extension) => addExtensionTarget(project, extension));
     for (const buildConfig of Object.values(project.pbxXCBuildConfigurationSection())) {
       const settings = buildConfig?.buildSettings;
-      if (settings && (settings.PRODUCT_BUNDLE_IDENTIFIER === `\"${BUNDLE_ID}\"` || settings.PRODUCT_BUNDLE_IDENTIFIER === BUNDLE_ID)) extensionSettings(settings, config.ios?.appleTeamId);
+      const extension = settings && EXTENSIONS.find(({ bundleId }) => settings.PRODUCT_BUNDLE_IDENTIFIER === `"${bundleId}"` || settings.PRODUCT_BUNDLE_IDENTIFIER === bundleId);
+      if (extension) extensionSettings(settings, config.ios?.appleTeamId, extension);
     }
     return mod;
   });
 }
 
+function addExtensionTarget(project, extension) {
+  const { name } = extension;
+  if (targetNamed(project, name)) return;
+  const target = project.addTarget(name, "app_extension", name, extension.bundleId);
+  const group = project.addPbxGroup([], name, name);
+  const mainGroup = project.findPBXGroupKey({ name: "DocuElevate" }) || project.findPBXGroupKey({ name: "" });
+  project.addToPbxGroup({ fileRef: group.uuid, basename: name }, mainGroup);
+  // node-xcode's addTarget does not create build phases for an app
+  // extension. Create them before adding files so they cannot fall back to
+  // the host app's phases.
+  project.addBuildPhase([], "PBXSourcesBuildPhase", "Sources", target.uuid);
+  // The group itself is rooted at the extension folder; keep file references
+  // relative to that group so Xcode does not double the path.
+  project.addSourceFile(extension.swiftFile, { target: target.uuid }, group.uuid);
+  if (!extension.assetCatalog && !extension.localizations) return;
+  project.addBuildPhase([], "PBXResourcesBuildPhase", "Resources", target.uuid);
+  if (extension.assetCatalog) project.addResourceFile(extension.assetCatalog, { target: target.uuid }, group.uuid);
+  if (extension.localizations) {
+    // InfoPlist.strings localizes the action's name in the share sheet.
+    const variantGroup = project.pbxCreateVariantGroup("InfoPlist.strings");
+    project.addToPbxGroup(variantGroup, group.uuid);
+    const buildFile = { uuid: project.generateUuid(), fileRef: variantGroup, basename: "InfoPlist.strings", group: "Resources", target: target.uuid };
+    project.addToPbxBuildFileSection(buildFile);
+    project.addToPbxResourcesBuildPhase(buildFile);
+    for (const lang of extension.localizations) {
+      const file = project.addResourceFile(`${lang}.lproj/InfoPlist.strings`, { variantGroup: true }, variantGroup);
+      if (file) project.pbxFileReferenceSection()[file.fileRef].name = lang;
+      project.addKnownRegion(lang);
+    }
+  }
+}
+
 module.exports = withShareExtension;
 module.exports.keychainGroups = keychainGroups;
 module.exports.extensionSettings = extensionSettings;
+module.exports.EXTENSIONS = EXTENSIONS;
