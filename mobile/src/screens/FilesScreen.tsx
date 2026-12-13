@@ -3,7 +3,7 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import {
 import type { FileRecord } from "../services/api";
 import api from "../services/api";
 import { useLocale, t } from "../i18n";
+import { userMessage } from "../utils/errors";
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null || bytes === undefined) return "–";
@@ -26,9 +27,9 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, lang: string): string {
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(lang, {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -38,16 +39,27 @@ function formatDate(iso: string): string {
   }
 }
 
-function statusIcon(status: string): { name: keyof typeof Ionicons.glyphMap; color: string } {
-  const map: Record<string, { name: keyof typeof Ionicons.glyphMap; color: string }> = {
-    completed: { name: "checkmark-circle", color: "#059669" },
-    processing: { name: "sync-circle", color: "#d97706" },
-    pending: { name: "time-outline", color: "#6b7280" },
-    failed: { name: "close-circle", color: "#dc2626" },
-    duplicate: { name: "copy-outline", color: "#6b7280" },
-  };
-  return map[status?.toLowerCase()] ?? { name: "document-outline", color: "#6b7280" };
+interface StatusStyle {
+  icon: keyof typeof Ionicons.glyphMap;
+  color: string;
+  background: string;
+  labelKey: string;
 }
+
+const STATUS_STYLES: Record<string, StatusStyle> = {
+  completed: { icon: "checkmark-circle", color: "#047857", background: "#d1fae5", labelKey: "files.status_completed" },
+  processing: { icon: "sync-circle", color: "#b45309", background: "#fef3c7", labelKey: "files.status_processing" },
+  pending: { icon: "time-outline", color: "#4b5563", background: "#f3f4f6", labelKey: "files.status_pending" },
+  failed: { icon: "close-circle", color: "#b91c1c", background: "#fee2e2", labelKey: "files.status_failed" },
+  duplicate: { icon: "copy-outline", color: "#4b5563", background: "#f3f4f6", labelKey: "files.status_duplicate" },
+};
+
+/** Visual style and translated label for a server-side processing status. */
+function statusStyle(status: string): StatusStyle {
+  return STATUS_STYLES[status?.toLowerCase()] ?? STATUS_STYLES.pending;
+}
+
+const PAGE_SIZE = 20;
 
 export default function FilesScreen() {
   const router = useRouter();
@@ -60,24 +72,59 @@ export default function FilesScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Subscribe to language changes so translated strings re-render.
-  useLocale();
+  const { lang } = useLocale();
+  // Skip the focus refresh on the first focus: the mount effect loads already.
+  const focusedOnceRef = useRef(false);
+  const searchQueryRef = useRef("");
+  // Which search answered page 1 of the current query, so later pages ask the same one.
+  const searchModeRef = useRef<"fulltext" | "filename">("fulltext");
+  // Only the newest request may update the list (typing fires several searches).
+  const requestIdRef = useRef(0);
+
+  /**
+   * Load one page.  A search first asks the full-text index (OCR text, AI
+   * title, sender, tags) and falls back to the filename search when the index
+   * finds nothing or is not configured on the server.
+   */
+  const loadPage = useCallback(async (pageNum: number, search: string): Promise<FileRecord[]> => {
+    if (!search) return api.listFiles(pageNum, PAGE_SIZE);
+    if (pageNum === 1) {
+      try {
+        const hits = await api.searchDocuments(search, 1, PAGE_SIZE);
+        if (hits.length > 0) {
+          searchModeRef.current = "fulltext";
+          return hits;
+        }
+      } catch (err) {
+        console.debug("[files] full-text search unavailable, using filename search", err);
+      }
+      searchModeRef.current = "filename";
+      return api.listFiles(1, PAGE_SIZE, search);
+    }
+    return searchModeRef.current === "fulltext"
+      ? api.searchDocuments(search, pageNum, PAGE_SIZE)
+      : api.listFiles(pageNum, PAGE_SIZE, search);
+  }, []);
 
   const fetchFiles = useCallback(
     async (pageNum: number, replace: boolean, search?: string) => {
+      const requestId = ++requestIdRef.current;
       try {
-        const data = await api.listFiles(pageNum, 20, search || undefined);
+        const data = await loadPage(pageNum, search ?? "");
+        if (requestId !== requestIdRef.current) return;
         if (replace) {
           setFiles(data);
         } else {
           setFiles((prev) => [...prev, ...data]);
         }
-        setHasMore(data.length === 20);
+        setHasMore(data.length === PAGE_SIZE);
         setError(null);
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : "Failed to load files");
+        if (requestId !== requestIdRef.current) return;
+        setError(userMessage(err, "files.load_failed"));
       }
     },
-    []
+    [loadPage]
   );
 
   useEffect(() => {
@@ -87,6 +134,19 @@ export default function FilesScreen() {
       setLoading(false);
     })();
   }, [fetchFiles]);
+
+  // Reload when the tab comes back into view, so documents uploaded from the
+  // Upload tab (or processed meanwhile) show up without pulling to refresh.
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnceRef.current) {
+        focusedOnceRef.current = true;
+        return;
+      }
+      setPage(1);
+      void fetchFiles(1, true, searchQueryRef.current);
+    }, [fetchFiles])
+  );
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -105,6 +165,7 @@ export default function FilesScreen() {
   const handleSearch = useCallback(
     (text: string) => {
       setSearchQuery(text);
+      searchQueryRef.current = text;
       // Debounce search requests
       if (searchTimeoutRef.current) {
         clearTimeout(searchTimeoutRef.current);
@@ -123,7 +184,9 @@ export default function FilesScreen() {
   );
 
   const handleClearSearch = useCallback(async () => {
+    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     setSearchQuery("");
+    searchQueryRef.current = "";
     setPage(1);
     setLoading(true);
     try {
@@ -151,6 +214,7 @@ export default function FilesScreen() {
   if (error && files.length === 0) {
     return (
       <View style={styles.center}>
+        <Ionicons name="cloud-offline-outline" size={48} color="#9ca3af" style={{ marginBottom: 12 }} />
         <Text style={styles.errorText}>{error}</Text>
         <Pressable style={styles.retryButton} onPress={handleRefresh}>
           <Text style={styles.retryText}>{t("common.retry")}</Text>
@@ -192,7 +256,7 @@ export default function FilesScreen() {
         data={files}
         keyExtractor={(item) => String(item.id)}
         contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => <FileRow file={item} onPress={handleFilePress} />}
+        renderItem={({ item }) => <FileRow file={item} lang={lang} onPress={handleFilePress} />}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
         }
@@ -219,28 +283,54 @@ export default function FilesScreen() {
   );
 }
 
-function FileRow({ file, onPress }: { file: FileRecord; onPress: (file: FileRecord) => void }) {
-  const status = file.processing_status?.status ?? "pending";
-  const icon = statusIcon(status);
+function FileRow({
+  file,
+  lang,
+  onPress,
+}: {
+  file: FileRecord;
+  lang: string;
+  onPress: (file: FileRecord) => void;
+}) {
+  // Search results carry no processing status; they are indexed documents.
+  const style = file.processing_status ? statusStyle(file.processing_status.status) : null;
+  const label = style ? t(style.labelKey) : "";
+  const title = file.document_title?.trim() || file.original_filename;
+  const about = [file.sender, file.document_type].filter((part) => part && part.trim()).join(" · ");
+  const meta = [file.created_at ? formatDate(file.created_at, lang) : "", file.file_size ? formatBytes(file.file_size) : ""]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Pressable
-      style={rowStyles.row}
+      style={({ pressed }) => [rowStyles.row, pressed && rowStyles.rowPressed]}
       onPress={() => onPress(file)}
       accessibilityRole="button"
-      accessibilityLabel={`View details for ${file.original_filename}`}
+      accessibilityLabel={[t("files.view_details", { filename: title }), about, label].filter(Boolean).join(", ")}
     >
-      <Ionicons name={icon.name} size={22} color={icon.color} style={rowStyles.icon} />
+      <Ionicons
+        name={style?.icon ?? "document-text-outline"}
+        size={22}
+        color={style?.color ?? "#1e40af"}
+        style={rowStyles.icon}
+      />
       <View style={rowStyles.info}>
         <Text style={rowStyles.filename} numberOfLines={1}>
-          {file.original_filename}
+          {title}
         </Text>
-        <Text style={rowStyles.meta}>
-          {formatDate(file.created_at)} · {formatBytes(file.file_size)}
-        </Text>
+        {about ? (
+          <Text style={rowStyles.about} numberOfLines={1}>
+            {about}
+          </Text>
+        ) : null}
+        {meta ? <Text style={rowStyles.meta}>{meta}</Text> : null}
       </View>
       <View style={rowStyles.right}>
-        <Text style={rowStyles.status}>{status}</Text>
-        <Ionicons name="chevron-forward" size={16} color="#d1d5db" />
+        {style ? (
+          <View style={[rowStyles.statusPill, { backgroundColor: style.background }]}>
+            <Text style={[rowStyles.status, { color: style.color }]}>{label}</Text>
+          </View>
+        ) : null}
+        <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
       </View>
     </Pressable>
   );
@@ -283,7 +373,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#f9fafb",
     padding: 24,
   },
-  errorText: { color: "#dc2626", fontSize: 15, textAlign: "center", marginBottom: 16 },
+  errorText: { color: "#374151", fontSize: 15, textAlign: "center", marginBottom: 16, lineHeight: 21 },
   retryButton: {
     backgroundColor: "#1e40af",
     borderRadius: 8,
@@ -315,6 +405,7 @@ const rowStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  rowPressed: { opacity: 0.7 },
   icon: { marginRight: 12 },
   info: { flex: 1 },
   filename: {
@@ -323,16 +414,20 @@ const rowStyles = StyleSheet.create({
     color: "#111827",
     marginBottom: 4,
   },
+  about: { fontSize: 13, color: "#374151", marginBottom: 2 },
   meta: { fontSize: 12, color: "#6b7280" },
   right: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
+  statusPill: {
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
   status: {
     fontSize: 11,
-    color: "#6b7280",
-    fontWeight: "500",
-    textTransform: "capitalize",
+    fontWeight: "600",
   },
 });

@@ -16,7 +16,8 @@ def test_qr_login_requires_persisted_server_origin():
     source = (ROOT / "mobile/src/screens/QRScannerScreen.tsx").read_text()
     assert "!configuredServer" in source
     assert "new URL(configuredServer).origin !== url.origin" in source
-    assert "Confirm QR Login" in source
+    # The scan must still ask for explicit confirmation before claiming the token.
+    assert 't("qr.confirm_title")' in source
 
 
 def test_qr_challenges_require_https_origin():

@@ -24,7 +24,7 @@
     "server_url": "URL del Servidor",
     "server_url_placeholder": "https://tu-servidor-docuelevate.com",
     "sign_in_sso": "Iniciar sesión con SSO",
-    "scan_qr": "📱 Escanear código QR para iniciar sesión",
+    "scan_qr": "Iniciar sesión con código QR",
     "hint": "Inicia sesión mediante SSO o escanea un código QR desde la app web.",
     "back": "← Atrás",
     "or": "o",
@@ -33,7 +33,9 @@
     "invalid_url": "URL inválida",
     "invalid_url_msg": "La URL del servidor debe comenzar con http:// o https://",
     "sign_in_failed": "Error al iniciar sesión",
-    "qr_login_failed": "Error en inicio de sesión QR"
+    "qr_login_failed": "Error en inicio de sesión QR",
+    "create_account": "Crear cuenta",
+    "https_only_msg": "Usa una URL HTTPS válida para tu servidor DocuElevate."
   },
   "upload": {
     "camera": "Cámara",
@@ -58,16 +60,23 @@
     "retry_msg": "¿Deseas reintentar la subida de \"{filename}\"?",
     "capture_label": "Capturar documento con la cámara",
     "photo_label": "Seleccionar foto de la biblioteca",
-    "file_label": "Seleccionar archivo del dispositivo"
+    "file_label": "Seleccionar archivo del dispositivo",
+    "failed": "La subida falló. Inténtalo de nuevo."
   },
   "files": {
     "title": "Mis Documentos",
-    "search_placeholder": "Buscar documentos…",
+    "search_placeholder": "Buscar título, remitente o texto…",
     "empty_title": "Aún no hay documentos.",
     "empty_hint": "Sube un documento desde la pestaña Subir para comenzar.",
     "search_empty": "Ningún documento coincide con tu búsqueda.",
     "search_empty_hint": "Intenta con otro término de búsqueda.",
-    "view_details": "Ver detalles de {filename}"
+    "view_details": "Ver detalles de {filename}",
+    "load_failed": "No se pudieron cargar tus documentos.",
+    "status_pending": "En espera",
+    "status_processing": "Procesando",
+    "status_completed": "Listo",
+    "status_failed": "Error",
+    "status_duplicate": "Duplicado"
   },
   "file_detail": {
     "title": "Detalles del Archivo",
@@ -101,7 +110,12 @@
     "could_not_open": "No se pudo abrir {page}. Inténtalo de nuevo.",
     "admin": "Admin",
     "settings": "Configuración",
-    "language": "Idioma"
+    "language": "Idioma",
+    "version": "Versión {version} ({build})",
+    "delete_account_confirmation": "Escribe DELETE MY ACCOUNT para confirmar",
+    "delete_account_confirm": "Eliminar definitivamente",
+    "delete_account_done": "Tu cuenta se ha eliminado y se ha cerrado la sesión.",
+    "delete_account_failed": "No se pudo eliminar. Tu cuenta sigue activa; inténtalo de nuevo."
   },
   "legal": {
     "privacy_policy": "Privacidad",
@@ -112,5 +126,62 @@
     "upload": "Subir",
     "files": "Archivos",
     "profile": "Perfil"
+  },
+  "errors": {
+    "network": "Sin conexión con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.",
+    "server": "El servidor tiene problemas en este momento. Inténtalo de nuevo en un momento.",
+    "session_expired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+    "generic": "Algo salió mal. Inténtalo de nuevo."
+  },
+  "qr": {
+    "permission_msg": "DocuElevate necesita acceso a la cámara para escanear el código QR de inicio de sesión.",
+    "grant": "Permitir acceso a la cámara",
+    "signing_in": "Iniciando sesión…",
+    "instruction": "Apunta la cámara al código QR que muestra la aplicación web de DocuElevate.",
+    "cancel": "Cancelar",
+    "invalid_title": "Código QR no válido",
+    "invalid_msg": "Este código QR no contiene un inicio de sesión para el servidor seleccionado.",
+    "confirm_title": "¿Iniciar sesión?",
+    "confirm_msg": "¿Iniciar sesión en {server}?",
+    "sign_in": "Iniciar sesión",
+    "failed": "Error al iniciar sesión con QR"
+  },
+  "signup": {
+    "title": "Crear cuenta",
+    "email": "Correo electrónico",
+    "username": "Nombre de usuario",
+    "display_name": "Nombre visible (opcional)",
+    "password": "Contraseña",
+    "confirm": "Confirmar contraseña",
+    "consent": "Acepto los Términos y la Política de privacidad",
+    "submit": "Crear cuenta",
+    "invalid": "Completa todos los campos, usa una contraseña de al menos 8 caracteres y acepta las políticas.",
+    "failed": "El registro falló. Inténtalo de nuevo.",
+    "verify_title": "Revisa tu correo",
+    "verify_msg": "Se ha enviado un enlace de verificación a {email}.",
+    "resend": "Reenviar correo de verificación",
+    "resend_done": "Correo de verificación enviado.",
+    "back_login": "Volver a iniciar sesión",
+    "capabilities_failed": "No se pudo cargar la configuración del servidor. Comprueba la dirección e inténtalo de nuevo.",
+    "disabled": "El registro no está disponible en este servidor.",
+    "smtp_unavailable": "El registro no está disponible porque el correo no está configurado."
+  },
+  "onboarding": {
+    "title": "Configura tu cuenta",
+    "intro": "Completa tu perfil. Las conexiones en la nube son opcionales y se pueden configurar más tarde.",
+    "name": "Nombre visible",
+    "email": "Correo de contacto",
+    "cloud_optional": "Puedes omitir el almacenamiento en la nube y conectarlo más tarde.",
+    "finish": "Finalizar configuración",
+    "failed": "No se pudo guardar la configuración. Inténtalo de nuevo.",
+    "space": "Elige un espacio",
+    "personal": "Personal",
+    "shared": "Compartido",
+    "space_name": "Nombre del espacio compartido",
+    "current_plan": "Plan actual: {plan}. Puedes gestionar tu plan más tarde.",
+    "current_destination": "Destino externo actual: {destination}.",
+    "local_only": "Usar solo almacenamiento local",
+    "configure_cloud": "Configurar integraciones en el navegador",
+    "status_failed": "No se pudo comprobar la configuración de la cuenta."
   }
 }

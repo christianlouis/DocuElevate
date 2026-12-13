@@ -24,7 +24,7 @@
     "server_url": "URL du Serveur",
     "server_url_placeholder": "https://votre-serveur-docuelevate.com",
     "sign_in_sso": "Se connecter avec SSO",
-    "scan_qr": "📱 Scanner le code QR pour se connecter",
+    "scan_qr": "Se connecter avec un QR code",
     "hint": "Connectez-vous via SSO ou scannez un code QR depuis l'application web.",
     "back": "← Retour",
     "or": "ou",
@@ -33,7 +33,9 @@
     "invalid_url": "URL invalide",
     "invalid_url_msg": "L'URL du serveur doit commencer par http:// ou https://",
     "sign_in_failed": "Échec de la connexion",
-    "qr_login_failed": "Échec de la connexion QR"
+    "qr_login_failed": "Échec de la connexion QR",
+    "create_account": "Créer un compte",
+    "https_only_msg": "Utilisez une URL HTTPS valide pour votre serveur DocuElevate."
   },
   "upload": {
     "camera": "Appareil photo",
@@ -58,16 +60,23 @@
     "retry_msg": "Voulez-vous réessayer le téléchargement de \"{filename}\" ?",
     "capture_label": "Capturer un document avec l'appareil photo",
     "photo_label": "Sélectionner une photo de la bibliothèque",
-    "file_label": "Choisir un fichier depuis l'appareil"
+    "file_label": "Choisir un fichier depuis l'appareil",
+    "failed": "Échec de l'envoi. Veuillez réessayer."
   },
   "files": {
     "title": "Mes Documents",
-    "search_placeholder": "Rechercher des documents…",
+    "search_placeholder": "Rechercher un titre, un expéditeur ou du texte…",
     "empty_title": "Pas encore de documents.",
     "empty_hint": "Téléchargez un document depuis l'onglet Télécharger pour commencer.",
     "search_empty": "Aucun document ne correspond à votre recherche.",
     "search_empty_hint": "Essayez un autre terme de recherche.",
-    "view_details": "Voir les détails de {filename}"
+    "view_details": "Voir les détails de {filename}",
+    "load_failed": "Impossible de charger vos documents.",
+    "status_pending": "En attente",
+    "status_processing": "En cours",
+    "status_completed": "Terminé",
+    "status_failed": "Échec",
+    "status_duplicate": "Doublon"
   },
   "file_detail": {
     "title": "Détails du Fichier",
@@ -101,7 +110,12 @@
     "could_not_open": "Impossible d'ouvrir {page}. Veuillez réessayer.",
     "admin": "Admin",
     "settings": "Paramètres",
-    "language": "Langue"
+    "language": "Langue",
+    "version": "Version {version} ({build})",
+    "delete_account_confirmation": "Saisissez DELETE MY ACCOUNT pour confirmer",
+    "delete_account_confirm": "Supprimer définitivement",
+    "delete_account_done": "Votre compte a été supprimé. Vous avez été déconnecté.",
+    "delete_account_failed": "La suppression a échoué. Votre compte est toujours actif ; veuillez réessayer."
   },
   "legal": {
     "privacy_policy": "Confidentialité",
@@ -112,5 +126,62 @@
     "upload": "Télécharger",
     "files": "Fichiers",
     "profile": "Profil"
+  },
+  "errors": {
+    "network": "Pas de connexion au serveur. Vérifiez votre connexion internet et réessayez.",
+    "server": "Le serveur rencontre un problème. Veuillez réessayer dans un instant.",
+    "session_expired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "generic": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "qr": {
+    "permission_msg": "DocuElevate a besoin de l'appareil photo pour scanner le QR code de connexion.",
+    "grant": "Autoriser l'appareil photo",
+    "signing_in": "Connexion…",
+    "instruction": "Pointez l'appareil photo vers le QR code affiché dans l'application web DocuElevate.",
+    "cancel": "Annuler",
+    "invalid_title": "QR code invalide",
+    "invalid_msg": "Ce QR code ne contient pas de connexion pour le serveur sélectionné.",
+    "confirm_title": "Se connecter ?",
+    "confirm_msg": "Se connecter à {server} ?",
+    "sign_in": "Se connecter",
+    "failed": "Échec de la connexion par QR code"
+  },
+  "signup": {
+    "title": "Créer un compte",
+    "email": "E-mail",
+    "username": "Nom d'utilisateur",
+    "display_name": "Nom affiché (facultatif)",
+    "password": "Mot de passe",
+    "confirm": "Confirmer le mot de passe",
+    "consent": "J'accepte les Conditions et la Politique de confidentialité",
+    "submit": "Créer un compte",
+    "invalid": "Remplissez tous les champs, utilisez un mot de passe d'au moins 8 caractères et acceptez les politiques.",
+    "failed": "L'inscription a échoué. Veuillez réessayer.",
+    "verify_title": "Vérifiez vos e-mails",
+    "verify_msg": "Un lien de vérification a été envoyé à {email}.",
+    "resend": "Renvoyer l'e-mail de vérification",
+    "resend_done": "E-mail de vérification envoyé.",
+    "back_login": "Retour à la connexion",
+    "capabilities_failed": "Impossible de charger les paramètres du serveur. Vérifiez l'adresse et réessayez.",
+    "disabled": "L'inscription n'est pas disponible sur ce serveur.",
+    "smtp_unavailable": "L'inscription n'est pas disponible car l'e-mail n'est pas configuré."
+  },
+  "onboarding": {
+    "title": "Configurer votre compte",
+    "intro": "Complétez votre profil. Les connexions cloud sont facultatives et peuvent être configurées plus tard.",
+    "name": "Nom affiché",
+    "email": "E-mail de contact",
+    "cloud_optional": "Vous pouvez ignorer le stockage cloud et le connecter plus tard.",
+    "finish": "Terminer la configuration",
+    "failed": "La configuration n'a pas pu être enregistrée. Veuillez réessayer.",
+    "space": "Choisissez un espace",
+    "personal": "Personnel",
+    "shared": "Partagé",
+    "space_name": "Nom de l'espace partagé",
+    "current_plan": "Offre actuelle : {plan}. Vous pourrez gérer votre offre plus tard.",
+    "current_destination": "Destination externe actuelle : {destination}.",
+    "local_only": "Utiliser uniquement le stockage local",
+    "configure_cloud": "Configurer les intégrations dans le navigateur",
+    "status_failed": "Impossible de vérifier la configuration du compte."
   }
 }

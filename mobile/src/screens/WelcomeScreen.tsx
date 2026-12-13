@@ -5,6 +5,7 @@
  * and a "Get Started" button that navigates to the LoginScreen.
  */
 
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import * as Linking from "expo-linking";
 import React from "react";
@@ -24,19 +25,19 @@ export default function WelcomeScreen() {
   // Subscribe to language changes so translated strings re-render.
   useLocale();
 
-  const features = [
+  const features: { icon: keyof typeof Ionicons.glyphMap; title: string; description: string }[] = [
     {
-      icon: "🔍",
+      icon: "scan-outline",
       title: t("welcome.feature_ocr_title"),
       description: t("welcome.feature_ocr_desc"),
     },
     {
-      icon: "🤖",
+      icon: "sparkles-outline",
       title: t("welcome.feature_ai_title"),
       description: t("welcome.feature_ai_desc"),
     },
     {
-      icon: "☁️",
+      icon: "cloud-upload-outline",
       title: t("welcome.feature_cloud_title"),
       description: t("welcome.feature_cloud_desc"),
     },
@@ -67,7 +68,9 @@ export default function WelcomeScreen() {
         <View style={styles.features}>
           {features.map((feature) => (
             <View key={feature.title} style={styles.featureRow}>
-              <Text style={styles.featureIcon} aria-hidden={true}>{feature.icon}</Text>
+              <View style={styles.featureIcon} importantForAccessibility="no" accessibilityElementsHidden>
+                <Ionicons name={feature.icon} size={22} color="#ffffff" />
+              </View>
               <View style={styles.featureText}>
                 <Text style={styles.featureTitle}>{feature.title}</Text>
                 <Text style={styles.featureDescription}>{feature.description}</Text>
@@ -189,9 +192,13 @@ const styles = StyleSheet.create({
     borderBottomColor: "rgba(255,255,255,0.2)",
   },
   featureIcon: {
-    fontSize: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
     marginRight: 14,
-    marginTop: 1,
   },
   featureText: {
     flex: 1,

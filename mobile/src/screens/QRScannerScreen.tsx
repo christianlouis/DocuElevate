@@ -18,7 +18,9 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
+import { t, useLocale } from "../i18n";
 import api from "../services/api";
+import { userMessage } from "../utils/errors";
 
 export default function QRScannerScreen() {
   const { signInWithQR } = useAuth();
@@ -27,6 +29,8 @@ export default function QRScannerScreen() {
   const [scanned, setScanned] = useState(false);
   const [processing, setProcessing] = useState(false);
   const processingRef = useRef(false);
+  // Subscribe to language changes so translated strings re-render.
+  useLocale();
 
   const handleBarCodeScanned = useCallback(
     async (result: { data: string }) => {
@@ -56,7 +60,7 @@ export default function QRScannerScreen() {
           !configuredServer ||
           new URL(configuredServer).origin !== url.origin
         ) {
-          Alert.alert("Invalid QR Code", "This QR code does not contain valid login information.");
+          Alert.alert(t("qr.invalid_title"), t("qr.invalid_msg"));
           setScanned(false);
           processingRef.current = false;
           setProcessing(false);
@@ -64,11 +68,11 @@ export default function QRScannerScreen() {
         }
 
         Alert.alert(
-          "Confirm QR Login",
-          `Sign in to ${server}?`,
+          t("qr.confirm_title"),
+          t("qr.confirm_msg", { server: url.host }),
           [
             {
-              text: "Cancel",
+              text: t("common.cancel"),
               style: "cancel",
               onPress: () => {
                 setScanned(false);
@@ -77,11 +81,10 @@ export default function QRScannerScreen() {
               },
             },
             {
-              text: "Sign In",
+              text: t("qr.sign_in"),
               onPress: () => {
                 void signInWithQR(server, token).catch((err: unknown) => {
-                  const message = err instanceof Error ? err.message : "QR login failed";
-                  Alert.alert("QR Login Failed", message);
+                  Alert.alert(t("qr.failed"), userMessage(err));
                   setScanned(false);
                   processingRef.current = false;
                   setProcessing(false);
@@ -91,8 +94,7 @@ export default function QRScannerScreen() {
           ],
         );
       } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "QR login failed";
-        Alert.alert("QR Login Failed", message);
+        Alert.alert(t("qr.failed"), userMessage(err));
         setScanned(false);
         processingRef.current = false;
         setProcessing(false);
@@ -115,23 +117,23 @@ export default function QRScannerScreen() {
     return (
       <View style={styles.centered}>
         <Text style={styles.permissionText}>
-          Camera access is required to scan QR codes.
+          {t("qr.permission_msg")}
         </Text>
         <Pressable
           style={styles.permissionButton}
           onPress={requestPermission}
           accessibilityRole="button"
-          accessibilityLabel="Grant camera access"
+          accessibilityLabel={t("qr.grant")}
         >
-          <Text style={styles.permissionButtonText}>Grant Camera Access</Text>
+          <Text style={styles.permissionButtonText}>{t("qr.grant")}</Text>
         </Pressable>
         <Pressable
           onPress={() => router.back()}
           style={styles.backLink}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t("common.back")}
         >
-          <Text style={styles.backLinkText}>← Back</Text>
+          <Text style={styles.backLinkText}>{t("login.back")}</Text>
         </Pressable>
       </View>
     );
@@ -165,11 +167,11 @@ export default function QRScannerScreen() {
           {processing ? (
             <View style={styles.statusContainer}>
               <ActivityIndicator color="#fff" />
-              <Text style={styles.statusText}>Signing in…</Text>
+              <Text style={styles.statusText}>{t("qr.signing_in")}</Text>
             </View>
           ) : (
             <Text style={styles.instructionText}>
-              Point your camera at the QR code{"\n"}shown on the DocuElevate web app
+              {t("qr.instruction")}
             </Text>
           )}
 
@@ -177,9 +179,9 @@ export default function QRScannerScreen() {
             onPress={() => router.back()}
             style={styles.cancelButton}
             accessibilityRole="button"
-            accessibilityLabel="Cancel QR scan"
+            accessibilityLabel={t("qr.cancel")}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t("qr.cancel")}</Text>
           </Pressable>
         </View>
       </View>
@@ -313,6 +315,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: "center",
     lineHeight: 22,
+    paddingHorizontal: 32,
   },
   cancelButton: {
     marginTop: 24,

@@ -162,10 +162,18 @@ function AuthGuard() {
       {(isLoading || (isAuthenticated && (onboarding === "checking" || onboarding === "error" || checkedRoute !== onOnboarding || checkedOwner !== (user?.owner_id || null)))) && (
         <View style={[styles.loading, StyleSheet.absoluteFillObject]}>
           {onboarding === "error" && !isLoading ? <>
-            <Text style={styles.loadingText}>{t("onboarding.status_failed")}</Text>
-            <Pressable onPress={() => setRetry((value) => value + 1)}><Text style={styles.loadingText}>{t("common.retry")}</Text></Pressable>
-            <Pressable onPress={() => void signOut()}><Text style={styles.loadingText}>{t("signup.back_login")}</Text></Pressable>
-          </> : <><ActivityIndicator size="large" color="#1e40af" /><Text style={styles.loadingText}>Loading…</Text></>}
+            <Text style={styles.errorText}>{t("onboarding.status_failed")}</Text>
+            <Pressable
+              style={styles.primaryButton}
+              onPress={() => setRetry((value) => value + 1)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.primaryButtonText}>{t("common.retry")}</Text>
+            </Pressable>
+            <Pressable style={styles.secondaryButton} onPress={() => void signOut()} accessibilityRole="button">
+              <Text style={styles.secondaryButtonText}>{t("signup.back_login")}</Text>
+            </Pressable>
+          </> : <><ActivityIndicator size="large" color="#1e40af" /><Text style={styles.loadingText}>{t("common.loading")}</Text></>}
         </View>
       )}
     </View>
@@ -202,4 +210,23 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     fontSize: 15,
   },
+  errorText: {
+    color: "#374151",
+    fontSize: 15,
+    textAlign: "center",
+    paddingHorizontal: 32,
+    marginBottom: 4,
+  },
+  primaryButton: {
+    backgroundColor: "#1e40af",
+    borderRadius: 10,
+    minHeight: 48,
+    minWidth: 200,
+    paddingHorizontal: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryButtonText: { color: "#ffffff", fontSize: 15, fontWeight: "600" },
+  secondaryButton: { minHeight: 44, paddingHorizontal: 24, alignItems: "center", justifyContent: "center" },
+  secondaryButtonText: { color: "#1e40af", fontSize: 15 },
 });

@@ -25,7 +25,7 @@ import {
   api,
   type WhoAmIResponse,
 } from "../services/api";
-import { callbackToken } from "../services/mobileAuth";
+import { AuthCancelledError, callbackToken } from "../services/mobileAuth";
 import { clearShareCredentials, syncShareCredentials } from "@docuelevate/auth-bridge";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -141,6 +141,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         redirectUri
       );
 
+      if (result.type === "cancel" || result.type === "dismiss") {
+        // Closing the browser is a normal choice, not an error to report.
+        throw new AuthCancelledError();
+      }
       if (result.type !== "success") {
         throw new Error("Authentication was cancelled or failed");
       }

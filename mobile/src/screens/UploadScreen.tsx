@@ -16,6 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
+import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -28,6 +29,7 @@ import {
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
+import { userMessage } from "../utils/errors";
 import { normalizeFileUri } from "../utils/normalizeUri";
 import api from "../services/api";
 import { useLocale, t } from "../i18n";
@@ -56,6 +58,7 @@ interface UploadItem {
 export default function UploadScreen() {
   const { isAuthenticated } = useAuth();
   const { pendingFiles, clearPendingFiles } = useShare();
+  const router = useRouter();
   const [uploads, setUploads] = useState<UploadItem[]>([]);
   // Subscribe to language changes so translated strings re-render.
   useLocale();
@@ -157,7 +160,7 @@ export default function UploadScreen() {
     } catch (err: unknown) {
       // Allow retrying this URI on failure.
       uploadedUrisRef.current.delete(normUri);
-      const msg = err instanceof Error ? err.message : "Upload failed";
+      const msg = userMessage(err, "upload.failed");
       setUploads((prev) =>
         prev.map((item) => (item.id === id ? { ...item, status: "error", error: msg } : item))
       );
@@ -203,7 +206,7 @@ export default function UploadScreen() {
         );
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Upload failed";
+      const msg = userMessage(err, "upload.failed");
       setUploads((prev) =>
         prev.map((u) => (u.id === item.id ? { ...u, status: "error", error: msg } : u))
       );
@@ -238,7 +241,7 @@ export default function UploadScreen() {
               setUploads((prev) =>
                 prev.map((u) =>
                   u.id === item.id
-                    ? { ...u, fileId: found.id, serverStatus: found.processing_status.status }
+                    ? { ...u, fileId: found.id, serverStatus: found.processing_status?.status }
                     : u
                 )
               );
@@ -398,7 +401,14 @@ export default function UploadScreen() {
           </View>
         ) : (
           uploads.map((item) => (
-            <UploadRow key={item.id} item={item} onRetry={retryUpload} />
+            <UploadRow
+              key={item.id}
+              item={item}
+              onRetry={retryUpload}
+              onOpen={(fileId) =>
+                router.push({ pathname: "/(tabs)/file-detail", params: { id: String(fileId) } })
+              }
+            />
           ))
         )}
       </ScrollView>
@@ -406,7 +416,15 @@ export default function UploadScreen() {
   );
 }
 
-function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: (item: UploadItem) => void }) {
+function UploadRow({
+  item,
+  onRetry,
+  onOpen,
+}: {
+  item: UploadItem;
+  onRetry: (item: UploadItem) => void;
+  onOpen: (fileId: number) => void;
+}) {
   // Subscribe to language changes so status labels re-render.
   useLocale();
 
@@ -430,6 +448,9 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: (item: Upload
   }
 
   const canRetry = item.status === "error" && !!item.uri;
+  // Once the server created the record (or found the original of a
+  // duplicate), the row leads to the document.
+  const openFileId = item.status === "done" && item.fileId !== undefined ? item.fileId : null;
 
   function handleLongPress() {
     if (!canRetry) return;
@@ -442,11 +463,16 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: (item: Upload
   return (
     <Pressable
       onLongPress={handleLongPress}
-      onPress={canRetry ? () => onRetry(item) : undefined}
-      style={rowStyles.row}
-      accessibilityRole={canRetry ? "button" : "none"}
-      accessibilityLabel={canRetry ? `${t("common.retry")} ${item.filename}` : undefined}
-      accessibilityHint={canRetry ? "Tap or long-press to retry this upload" : undefined}
+      onPress={canRetry ? () => onRetry(item) : openFileId !== null ? () => onOpen(openFileId) : undefined}
+      style={({ pressed }) => [rowStyles.row, pressed && (canRetry || openFileId !== null) && rowStyles.rowPressed]}
+      accessibilityRole={canRetry || openFileId !== null ? "button" : "none"}
+      accessibilityLabel={
+        canRetry
+          ? `${t("common.retry")} ${item.filename}`
+          : openFileId !== null
+            ? t("files.view_details", { filename: item.filename })
+            : undefined
+      }
     >
       <Ionicons name={uploadIconProps[item.status].name} size={22} color={uploadIconProps[item.status].color} style={rowStyles.icon} />
       <View style={rowStyles.info}>
@@ -481,6 +507,7 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: (item: Upload
           </View>
         )}
       </View>
+      {openFileId !== null && <Ionicons name="chevron-forward" size={16} color="#9ca3af" />}
     </Pressable>
   );
 }
@@ -548,6 +575,7 @@ const rowStyles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  rowPressed: { opacity: 0.7 },
   icon: { marginRight: 12 },
   info: { flex: 1 },
   filename: {

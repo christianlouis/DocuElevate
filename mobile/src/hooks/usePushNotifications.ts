@@ -10,6 +10,7 @@
  */
 
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useRef } from "react";
@@ -25,6 +26,24 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 });
+
+/**
+ * Return the file ID carried by a notification (the server sends `file_id`
+ * with "document processed" and "processing failed" events), or null.
+ */
+export function fileIdFromNotificationData(data: unknown): number | null {
+  if (!data || typeof data !== "object") return null;
+  const raw = (data as Record<string, unknown>).file_id;
+  const id = typeof raw === "string" ? Number(raw) : raw;
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** Open the document a tapped notification is about. */
+function openNotification(response: Notifications.NotificationResponse): void {
+  const fileId = fileIdFromNotificationData(response.notification.request.content.data);
+  if (fileId === null) return;
+  router.push({ pathname: "/(tabs)/file-detail", params: { id: String(fileId) } });
+}
 
 export function usePushNotifications(isAuthenticated: boolean) {
   const notificationListener = useRef<Notifications.Subscription | null>(null);
@@ -99,14 +118,15 @@ export function usePushNotifications(isAuthenticated: boolean) {
     });
 
     // Listen for user taps on notifications
-    responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as Record<string, unknown>;
-      // Navigate to file detail if file_id is present
-      if (data?.file_id) {
-        console.log("User tapped notification for file:", data.file_id);
-        // Navigation would be wired up by the caller via a callback prop
-      }
-    });
+    responseListener.current = Notifications.addNotificationResponseReceivedListener(openNotification);
+
+    // Cold start: the app was launched by tapping a notification.
+    const launchResponse = Notifications.getLastNotificationResponse();
+    if (launchResponse) {
+      openNotification(launchResponse);
+      // Do not open the same document again on the next sign-in.
+      Notifications.clearLastNotificationResponse();
+    }
 
     return () => {
       notificationListener.current?.remove();

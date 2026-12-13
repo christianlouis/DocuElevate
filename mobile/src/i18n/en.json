@@ -24,7 +24,7 @@
     "server_url": "Server URL",
     "server_url_placeholder": "https://your-docuelevate-server.com",
     "sign_in_sso": "Sign in with SSO",
-    "scan_qr": "📱 Scan QR Code to Login",
+    "scan_qr": "Sign in with QR code",
     "hint": "Sign in via SSO or scan a QR code from the web app.",
     "create_account": "Create account",
     "back": "← Back",
@@ -63,16 +63,23 @@
     "file_label": "Pick file from device",
     "share_confirm_title": "Upload shared file?",
     "share_confirm_msg": "Do you want to upload \"{filename}\" to DocuElevate?",
-    "confirm_upload": "Upload"
+    "confirm_upload": "Upload",
+    "failed": "Upload failed. Please try again."
   },
   "files": {
     "title": "My Documents",
-    "search_placeholder": "Search documents…",
+    "search_placeholder": "Search title, sender or text…",
     "empty_title": "No documents yet.",
     "empty_hint": "Upload a document from the Upload tab to get started.",
     "search_empty": "No documents match your search.",
     "search_empty_hint": "Try a different search term.",
-    "view_details": "View details for {filename}"
+    "view_details": "View details for {filename}",
+    "load_failed": "Your documents could not be loaded.",
+    "status_pending": "Waiting",
+    "status_processing": "Processing",
+    "status_completed": "Done",
+    "status_failed": "Failed",
+    "status_duplicate": "Duplicate"
   },
   "file_detail": {
     "title": "File Details",
@@ -133,7 +140,8 @@
     "could_not_open": "Could not open the {page}. Please try again.",
     "admin": "Admin",
     "settings": "Settings",
-    "language": "Language"
+    "language": "Language",
+    "version": "Version {version} ({build})"
   },
   "legal": {
     "privacy_policy": "Privacy Policy",
@@ -182,5 +190,24 @@
     "upload": "Upload",
     "files": "Files",
     "profile": "Profile"
+  },
+  "errors": {
+    "network": "No connection to the server. Check your internet connection and try again.",
+    "server": "The server is having trouble right now. Please try again in a moment.",
+    "session_expired": "Your session has expired. Please sign in again.",
+    "generic": "Something went wrong. Please try again."
+  },
+  "qr": {
+    "permission_msg": "DocuElevate needs camera access to scan the login QR code.",
+    "grant": "Allow camera access",
+    "signing_in": "Signing in…",
+    "instruction": "Point your camera at the QR code shown in the DocuElevate web app.",
+    "cancel": "Cancel",
+    "invalid_title": "Invalid QR code",
+    "invalid_msg": "This QR code does not contain a login for the selected server.",
+    "confirm_title": "Sign in?",
+    "confirm_msg": "Sign in to {server}?",
+    "sign_in": "Sign in",
+    "failed": "QR sign-in failed"
   }
 }

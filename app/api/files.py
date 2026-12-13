@@ -16,7 +16,7 @@ import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import asc, desc
+from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
@@ -394,7 +394,8 @@ def list_files_api(
 
     # Apply search filter
     if search:
-        query = query.filter(FileRecord.original_filename.ilike(f"%{search}%"))
+        pattern = f"%{search}%"
+        query = query.filter(or_(FileRecord.original_filename.ilike(pattern), FileRecord.document_title.ilike(pattern)))
 
     # Apply MIME type filter
     if mime_type:
@@ -476,6 +477,7 @@ def list_files_api(
                 "privacy_manual_override": f.privacy_manual_override,
                 "created_at": f.created_at.isoformat() if f.created_at else None,
                 "processing_status": statuses.get(f.id) or pending_status_dict(),
+                **_list_summary(f),
             }
         )
 
@@ -496,6 +498,32 @@ def list_files_api(
             "next": next_url,
             "previous": previous_url,
         },
+    }
+
+
+def _list_summary(file_record: FileRecord) -> dict[str, str | None]:
+    """Return the AI title, document type and sender shown in file lists.
+
+    The mobile app shows these instead of machine file names such as
+    ``scan_1734….jpg``.  Values are ``None`` until metadata extraction ran.
+    """
+    try:
+        metadata = json.loads(file_record.ai_metadata or "{}")
+    except (TypeError, ValueError):
+        metadata = {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+
+    def clean(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        text = value.strip()
+        return text if text and text.casefold() not in {"unknown", "unbekannt", "n/a"} else None
+
+    return {
+        "document_title": clean(metadata.get("title")) or clean(file_record.document_title),
+        "document_type": clean(metadata.get("document_type")),
+        "sender": clean(metadata.get("absender")),
     }
 
 

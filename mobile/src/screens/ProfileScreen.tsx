@@ -2,6 +2,8 @@
  * ProfileScreen – authenticated user profile and settings.
  */
 
+import { Ionicons } from "@expo/vector-icons";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import React, { useState } from "react";
@@ -20,6 +22,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useLocale, getSupportedLanguages, t } from "../i18n";
 import api from "../services/api";
+import { userMessage } from "../utils/errors";
 
 const DEFAULT_SERVER_URL = "https://app.docuelevate.org";
 
@@ -28,7 +31,9 @@ export default function ProfileScreen() {
   const { lang, setLang } = useLocale();
 
   const effectiveBaseUrl = baseUrl || DEFAULT_SERVER_URL;
-  const appVersion = Constants.expoConfig?.version ?? "1.0.0";
+  const appVersion = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
+  // The build number tells TestFlight builds apart (the version stays 1.0.0).
+  const buildNumber = Application.nativeBuildVersion ?? "–";
   const languages = getSupportedLanguages();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -68,7 +73,7 @@ export default function ProfileScreen() {
       await signOut();
       Alert.alert(t("profile.delete_account_title"), t("profile.delete_account_done"));
     } catch (err: unknown) {
-      setDeleteError(err instanceof Error ? err.message : t("profile.delete_account_failed"));
+      setDeleteError(userMessage(err, "profile.delete_account_failed"));
     } finally { setDeleting(false); }
   }
 
@@ -107,7 +112,7 @@ export default function ProfileScreen() {
           <Image
             source={{ uri: user.avatar_url }}
             style={styles.avatar}
-            accessibilityLabel={`Avatar for ${user.display_name ?? user.owner_id}`}
+            accessibilityIgnoresInvertColors
           />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
@@ -152,7 +157,7 @@ export default function ProfileScreen() {
               ]}
               onPress={() => handleLanguageSelect(l.code)}
               accessibilityRole="button"
-              accessibilityLabel={`Set language to ${l.label}`}
+              accessibilityLabel={l.label}
               accessibilityState={{ selected: lang === l.code }}
             >
               <Text
@@ -178,7 +183,7 @@ export default function ProfileScreen() {
           accessibilityLabel={t("profile.privacy_policy")}
         >
           <Text style={styles.linkText}>{t("profile.privacy_policy")}</Text>
-          <Text style={styles.linkChevron}>›</Text>
+          <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
         </Pressable>
         <Pressable
           style={styles.linkRow}
@@ -187,7 +192,7 @@ export default function ProfileScreen() {
           accessibilityLabel={t("profile.terms_of_service")}
         >
           <Text style={styles.linkText}>{t("profile.terms_of_service")}</Text>
-          <Text style={styles.linkChevron}>›</Text>
+          <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
         </Pressable>
         <Pressable
           style={[styles.linkRow, styles.linkRowLast]}
@@ -196,7 +201,7 @@ export default function ProfileScreen() {
           accessibilityLabel={t("profile.imprint")}
         >
           <Text style={styles.linkText}>{t("profile.imprint")}</Text>
-          <Text style={styles.linkChevron}>›</Text>
+          <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
         </Pressable>
       </View>
 
@@ -225,16 +230,19 @@ export default function ProfileScreen() {
       </View>
 
       {/* App version */}
-      <Text style={styles.versionText}>DocuElevate v{appVersion}</Text>
+      <Text style={styles.versionText}>
+        DocuElevate · {t("profile.version", { version: appVersion, build: buildNumber })}
+      </Text>
     </ScrollView>
     <Modal visible={deleteModalVisible} transparent animationType="fade" onRequestClose={() => !deleting && setDeleteModalVisible(false)}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
         <Text style={styles.modalTitle}>{t("profile.delete_account_title")}</Text>
         <Text style={styles.modalText}>{t("profile.delete_account_msg")}</Text>
+        <Text style={styles.confirmLabel}>{t("profile.delete_account_confirmation")}</Text>
         <TextInput style={styles.confirmInput} value={deleteConfirmation} onChangeText={setDeleteConfirmation} autoCapitalize="characters" autoCorrect={false} editable={!deleting} placeholder="DELETE MY ACCOUNT" accessibilityLabel={t("profile.delete_account_confirmation")} />
         {deleteError ? <Text style={styles.errorText}>{deleteError}</Text> : null}
         <Pressable style={[styles.deleteAccountButton, (deleting || deleteConfirmation !== "DELETE MY ACCOUNT") && styles.disabledButton]} disabled={deleting || deleteConfirmation !== "DELETE MY ACCOUNT"} onPress={confirmDeleteAccount}>{deleting ? <ActivityIndicator color="#dc2626" /> : <Text style={styles.deleteAccountText}>{t("profile.delete_account_confirm")}</Text>}</Pressable>
-        <Pressable style={styles.cancelButton} disabled={deleting} onPress={() => setDeleteModalVisible(false)}><Text>{t("common.cancel")}</Text></Pressable>
+        <Pressable style={styles.cancelButton} disabled={deleting} onPress={() => setDeleteModalVisible(false)} accessibilityRole="button"><Text style={styles.cancelButtonText}>{t("common.cancel")}</Text></Pressable>
       </View></View>
     </Modal>
     </>
@@ -346,11 +354,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#1e40af",
   },
-  linkChevron: {
-    fontSize: 18,
-    color: "#9ca3af",
-    fontWeight: "600",
-  },
   signOutButton: {
     backgroundColor: "#fee2e2",
     borderRadius: 10,
@@ -382,9 +385,11 @@ const styles = StyleSheet.create({
   modalCard: { backgroundColor: "#fff", borderRadius: 14, padding: 20 },
   modalTitle: { fontSize: 20, fontWeight: "700", color: "#111827", marginBottom: 10 },
   modalText: { color: "#374151", lineHeight: 20, marginBottom: 14 },
+  confirmLabel: { color: "#111827", fontWeight: "600", marginBottom: 8 },
   confirmInput: { borderWidth: 1, borderColor: "#d1d5db", borderRadius: 8, padding: 12, marginBottom: 8, minHeight: 48 },
   errorText: { color: "#b91c1c", marginBottom: 10 },
-  cancelButton: { alignItems: "center", padding: 14, marginTop: 4 },
+  cancelButton: { alignItems: "center", padding: 14, marginTop: 4, minHeight: 48 },
+  cancelButtonText: { color: "#1e40af", fontSize: 15, fontWeight: "600" },
   versionText: {
     fontSize: 12,
     color: "#9ca3af",
