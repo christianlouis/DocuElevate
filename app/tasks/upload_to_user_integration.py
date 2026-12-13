@@ -66,6 +66,7 @@ from app.models import DestinationDeliveryPart, FileRecord, IntegrationDirection
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.tasks.upload_to_evernote import upload_to_evernote_integration
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
+from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.logging import log_task_progress
@@ -303,6 +304,18 @@ def _upload_google_drive(file_path: str, cfg: dict[str, Any], creds: dict[str, A
     return {"status": "Completed", "google_drive_file_id": gdrive_id, "web_link": web_link}
 
 
+def _drive_item_web_url(response: Any) -> str | None:
+    """Return the ``webUrl`` of the driveItem in a final Graph upload response, if any."""
+    if getattr(response, "status_code", None) not in (200, 201):
+        return None
+    try:
+        body = response.json()
+    except Exception:  # noqa: BLE001
+        return None
+    url = body.get("webUrl") if isinstance(body, dict) else None
+    return url if isinstance(url, str) else None
+
+
 def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to OneDrive using per-user MSAL credentials."""
     import urllib.parse
@@ -357,6 +370,7 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
 
     file_size = os.path.getsize(file_path)
     chunk_size = 10 * 1024 * 1024
+    web_url: str | None = None
     with open(file_path, "rb") as fh:
         chunk_num = 0
         while True:
@@ -373,10 +387,11 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
             # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
             if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"OneDrive chunk upload failed: {upload_resp.status_code}")
+            web_url = _drive_item_web_url(upload_resp) or web_url
             chunk_num += 1
 
     logger.info("[%s] OneDrive upload complete: %s/%s", task_id, folder_path, filename)
-    return {"status": "Completed", "onedrive_folder": folder_path, "filename": filename}
+    return {"status": "Completed", "onedrive_folder": folder_path, "filename": filename, "web_url": web_url}
 
 
 def _upload_webdav(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -1182,6 +1197,7 @@ def _upload_sharepoint(file_path: str, cfg: dict[str, Any], creds: dict[str, Any
 
     file_size = os.path.getsize(file_path)
     chunk_size = 10 * 1024 * 1024
+    web_url: str | None = None
     with open(file_path, "rb") as fh:
         chunk_num = 0
         while True:
@@ -1198,10 +1214,11 @@ def _upload_sharepoint(file_path: str, cfg: dict[str, Any], creds: dict[str, Any
             # 200 OK: the last chunk replaced an existing item (conflictBehavior=replace).
             if upload_resp.status_code not in (200, 201, 202):
                 raise RuntimeError(f"SharePoint chunk upload failed: {upload_resp.status_code}")
+            web_url = _drive_item_web_url(upload_resp) or web_url
             chunk_num += 1
 
     logger.info("[%s] SharePoint upload complete: %s/%s", task_id, folder_path, filename)
-    return {"status": "Completed", "sharepoint_folder": folder_path, "filename": filename}
+    return {"status": "Completed", "sharepoint_folder": folder_path, "filename": filename, "web_url": web_url}
 
 
 def _upload_icloud(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
@@ -1474,6 +1491,10 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
                 and isinstance(result.get("message_size_bytes"), int)
             ):
                 progress_message += f" ({result['delivery_mode']}, {result['message_size_bytes']} bytes)"
+        if progress_status == "success":
+            record_destination_link(
+                file_id, f"user_integration_{integration_id}", build_destination_link(itype, cfg, result)
+            )
         log_task_progress(
             task_id,
             f"upload_to_user_integration_{integration_id}",

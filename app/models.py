@@ -250,6 +250,24 @@ class FileRecord(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
+class FileDestinationLink(Base):
+    """Where a delivered document can be opened at a storage destination.
+
+    One row per file and destination key (the ``upload_to_<key>`` suffix, e.g.
+    ``user_integration_4``).  Only ``http``/``https`` URLs are stored.  The
+    link is shown to the document's owner so they can open the stored copy.
+    """
+
+    __tablename__ = "file_destination_links"
+    __table_args__ = (UniqueConstraint("file_id", "destination", name="uq_file_destination_link"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    destination = Column(String(100), nullable=False)
+    url = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class DestinationDeliveryPart(Base):
     """Idempotent ledger for size-policy delivery parts."""
 

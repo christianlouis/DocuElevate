@@ -12,7 +12,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, IntegrationDirection, UserIntegration
+from app.models import FileDestinationLink, FileRecord, IntegrationDirection, UserIntegration
+from app.utils.destination_links import safe_link
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +119,10 @@ def build_text_excerpt(file_record: FileRecord) -> dict[str, Any]:
 def label_destinations(
     db: Session, file_record: FileRecord, destinations: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """Add a human-readable ``label`` and ``kind`` to each delivery destination.
+    """Add a human-readable ``label``, ``kind`` and ``url`` to each delivery destination.
+
+    ``url`` is the stored link to the document at that destination (see
+    ``app.utils.destination_links``), or None when none is known.
 
     Personal destinations (``user_integration_<id>``) are labelled with the
     integration's name, but only for integrations owned by the file's owner, so
@@ -152,6 +156,13 @@ def label_destinations(
         )
         integrations = {int(row.id): row for row in rows}
 
+    links: dict[str, str] = {}
+    if destinations:
+        for link in db.query(FileDestinationLink).filter(FileDestinationLink.file_id == file_record.id).all():
+            safe = safe_link(link.url)
+            if safe:
+                links[str(link.destination)] = safe
+
     labelled = []
     for dest in destinations:
         key = str(dest.get("destination") or "")
@@ -167,5 +178,5 @@ def label_destinations(
                 label = "Personal destination"
         else:
             label = BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
-        labelled.append({**dest, "label": label, "kind": kind})
+        labelled.append({**dest, "label": label, "kind": kind, "url": links.get(key)})
     return labelled
