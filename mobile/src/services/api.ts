@@ -83,7 +83,24 @@ export interface FileRecord {
   file_size: number | null;
   mime_type: string | null;
   created_at: string;
-  processing_status: ProcessingStatus;
+  /** Missing for full-text search results (the search index has no status). */
+  processing_status?: ProcessingStatus;
+  /** AI title, type and sender; filled for full-text search results. */
+  document_title?: string | null;
+  document_type?: string | null;
+  sender?: string | null;
+}
+
+/** One hit from GET /api/search (Meilisearch full-text index). */
+interface SearchHit {
+  file_id: number;
+  original_filename?: string;
+  document_title?: string;
+  document_type?: string;
+  sender?: string;
+  mime_type?: string;
+  file_size?: number;
+  created_at_ts?: number;
 }
 
 export interface UploadResponse {
@@ -318,6 +335,29 @@ class DocuElevateAPI {
     if (search) url += `&search=${encodeURIComponent(search)}`;
     const data = await this.request<{ files: FileRecord[]; pagination: unknown }>("GET", url);
     return data.files;
+  }
+
+  /**
+   * Full-text search over OCR text, AI title, sender and tags.
+   *
+   * Returns an empty list when the server has no search index configured;
+   * callers fall back to the filename search of `listFiles`.
+   */
+  async searchDocuments(query: string, page = 1, pageSize = 20): Promise<FileRecord[]> {
+    const url = `/api/search?q=${encodeURIComponent(query)}&page=${page}&per_page=${pageSize}`;
+    const data = await this.request<{ results?: SearchHit[] }>("GET", url);
+    return (data.results ?? [])
+      .filter((hit) => Number.isInteger(hit.file_id))
+      .map((hit) => ({
+        id: hit.file_id,
+        original_filename: hit.original_filename || hit.document_title || String(hit.file_id),
+        file_size: hit.file_size ?? null,
+        mime_type: hit.mime_type ?? null,
+        created_at: hit.created_at_ts ? new Date(hit.created_at_ts * 1000).toISOString() : "",
+        document_title: hit.document_title || null,
+        document_type: hit.document_type || null,
+        sender: hit.sender || null,
+      }));
   }
 
   /** Get the processing status for a single file by its ID. */

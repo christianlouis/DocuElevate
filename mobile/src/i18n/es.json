@@ -60,11 +60,12 @@
     "retry_msg": "¿Deseas reintentar la subida de \"{filename}\"?",
     "capture_label": "Capturar documento con la cámara",
     "photo_label": "Seleccionar foto de la biblioteca",
-    "file_label": "Seleccionar archivo del dispositivo"
+    "file_label": "Seleccionar archivo del dispositivo",
+    "failed": "La subida falló. Inténtalo de nuevo."
   },
   "files": {
     "title": "Mis Documentos",
-    "search_placeholder": "Buscar documentos…",
+    "search_placeholder": "Buscar título, remitente o texto…",
     "empty_title": "Aún no hay documentos.",
     "empty_hint": "Sube un documento desde la pestaña Subir para comenzar.",
     "search_empty": "Ningún documento coincide con tu búsqueda.",

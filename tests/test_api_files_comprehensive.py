@@ -114,6 +114,56 @@ class TestListFilesAPI:
         assert len(data["files"]) == 1
         assert data["files"][0]["original_filename"] == "invoice.pdf"
 
+    def test_list_files_includes_ai_summary(self, client: TestClient, db_session):
+        """List entries carry the AI title, type and sender for readable mobile lists."""
+        import json
+
+        record = FileRecord(
+            filehash="hash-summary",
+            original_filename="scan_1734.jpg",
+            local_filename="/tmp/scan_1734.jpg",
+            file_size=1024,
+            mime_type="image/jpeg",
+            document_title="2026-01-15_Invoice_Telekom",
+            ai_metadata=json.dumps(
+                {"title": "Telekom Rechnung Januar", "document_type": "Invoice", "absender": "Unknown"}
+            ),
+        )
+        plain = FileRecord(
+            filehash="hash-plain",
+            original_filename="plain.pdf",
+            local_filename="/tmp/plain.pdf",
+            file_size=10,
+            mime_type="application/pdf",
+            ai_metadata="not json",
+        )
+        db_session.add_all([record, plain])
+        db_session.commit()
+
+        files = {f["original_filename"]: f for f in client.get("/api/files").json()["files"]}
+        assert files["scan_1734.jpg"]["document_title"] == "Telekom Rechnung Januar"
+        assert files["scan_1734.jpg"]["document_type"] == "Invoice"
+        assert files["scan_1734.jpg"]["sender"] is None
+        assert files["plain.pdf"]["document_title"] is None
+        assert files["plain.pdf"]["document_type"] is None
+
+    def test_list_files_search_matches_document_title(self, client: TestClient, db_session):
+        """The filename search also finds documents by their AI title."""
+        db_session.add(
+            FileRecord(
+                filehash="hash-title",
+                original_filename="scan_1.jpg",
+                local_filename="/tmp/scan_1.jpg",
+                file_size=1,
+                mime_type="image/jpeg",
+                document_title="Telekom Rechnung",
+            )
+        )
+        db_session.commit()
+
+        data = client.get("/api/files?search=telekom").json()
+        assert [f["original_filename"] for f in data["files"]] == ["scan_1.jpg"]
+
     def test_list_files_with_mime_type_filter(self, client: TestClient, db_session):
         """Test MIME type filtering."""
         file1 = FileRecord(

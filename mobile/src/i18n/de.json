@@ -60,11 +60,12 @@
     "retry_msg": "Möchtest du den Upload von \"{filename}\" wiederholen?",
     "capture_label": "Dokument mit Kamera aufnehmen",
     "photo_label": "Foto aus der Bibliothek auswählen",
-    "file_label": "Datei vom Gerät auswählen"
+    "file_label": "Datei vom Gerät auswählen",
+    "failed": "Upload fehlgeschlagen. Bitte versuch es erneut."
   },
   "files": {
     "title": "Meine Dokumente",
-    "search_placeholder": "Dokumente durchsuchen…",
+    "search_placeholder": "Titel, Absender oder Text suchen…",
     "empty_title": "Noch keine Dokumente.",
     "empty_hint": "Lade ein Dokument über den Upload-Tab hoch.",
     "search_empty": "Keine Dokumente gefunden.",

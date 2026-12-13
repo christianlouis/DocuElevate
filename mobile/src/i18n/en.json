@@ -63,11 +63,12 @@
     "file_label": "Pick file from device",
     "share_confirm_title": "Upload shared file?",
     "share_confirm_msg": "Do you want to upload \"{filename}\" to DocuElevate?",
-    "confirm_upload": "Upload"
+    "confirm_upload": "Upload",
+    "failed": "Upload failed. Please try again."
   },
   "files": {
     "title": "My Documents",
-    "search_placeholder": "Search documents…",
+    "search_placeholder": "Search title, sender or text…",
     "empty_title": "No documents yet.",
     "empty_hint": "Upload a document from the Upload tab to get started.",
     "search_empty": "No documents match your search.",

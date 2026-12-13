@@ -59,6 +59,8 @@ function statusStyle(status: string): StatusStyle {
   return STATUS_STYLES[status?.toLowerCase()] ?? STATUS_STYLES.pending;
 }
 
+const PAGE_SIZE = 20;
+
 export default function FilesScreen() {
   const router = useRouter();
   const [files, setFiles] = useState<FileRecord[]>([]);
@@ -74,23 +76,55 @@ export default function FilesScreen() {
   // Skip the focus refresh on the first focus: the mount effect loads already.
   const focusedOnceRef = useRef(false);
   const searchQueryRef = useRef("");
+  // Which search answered page 1 of the current query, so later pages ask the same one.
+  const searchModeRef = useRef<"fulltext" | "filename">("fulltext");
+  // Only the newest request may update the list (typing fires several searches).
+  const requestIdRef = useRef(0);
+
+  /**
+   * Load one page.  A search first asks the full-text index (OCR text, AI
+   * title, sender, tags) and falls back to the filename search when the index
+   * finds nothing or is not configured on the server.
+   */
+  const loadPage = useCallback(async (pageNum: number, search: string): Promise<FileRecord[]> => {
+    if (!search) return api.listFiles(pageNum, PAGE_SIZE);
+    if (pageNum === 1) {
+      try {
+        const hits = await api.searchDocuments(search, 1, PAGE_SIZE);
+        if (hits.length > 0) {
+          searchModeRef.current = "fulltext";
+          return hits;
+        }
+      } catch (err) {
+        console.debug("[files] full-text search unavailable, using filename search", err);
+      }
+      searchModeRef.current = "filename";
+      return api.listFiles(1, PAGE_SIZE, search);
+    }
+    return searchModeRef.current === "fulltext"
+      ? api.searchDocuments(search, pageNum, PAGE_SIZE)
+      : api.listFiles(pageNum, PAGE_SIZE, search);
+  }, []);
 
   const fetchFiles = useCallback(
     async (pageNum: number, replace: boolean, search?: string) => {
+      const requestId = ++requestIdRef.current;
       try {
-        const data = await api.listFiles(pageNum, 20, search || undefined);
+        const data = await loadPage(pageNum, search ?? "");
+        if (requestId !== requestIdRef.current) return;
         if (replace) {
           setFiles(data);
         } else {
           setFiles((prev) => [...prev, ...data]);
         }
-        setHasMore(data.length === 20);
+        setHasMore(data.length === PAGE_SIZE);
         setError(null);
       } catch (err: unknown) {
+        if (requestId !== requestIdRef.current) return;
         setError(userMessage(err, "files.load_failed"));
       }
     },
-    []
+    [loadPage]
   );
 
   useEffect(() => {
@@ -258,28 +292,44 @@ function FileRow({
   lang: string;
   onPress: (file: FileRecord) => void;
 }) {
-  const style = statusStyle(file.processing_status?.status ?? "pending");
-  const label = t(style.labelKey);
+  // Search results carry no processing status; they are indexed documents.
+  const style = file.processing_status ? statusStyle(file.processing_status.status) : null;
+  const label = style ? t(style.labelKey) : "";
+  const title = file.document_title?.trim() || file.original_filename;
+  const about = [file.sender, file.document_type].filter((part) => part && part.trim()).join(" · ");
+  const meta = [file.created_at ? formatDate(file.created_at, lang) : "", file.file_size ? formatBytes(file.file_size) : ""]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Pressable
       style={({ pressed }) => [rowStyles.row, pressed && rowStyles.rowPressed]}
       onPress={() => onPress(file)}
       accessibilityRole="button"
-      accessibilityLabel={`${t("files.view_details", { filename: file.original_filename })}, ${label}`}
+      accessibilityLabel={[t("files.view_details", { filename: title }), about, label].filter(Boolean).join(", ")}
     >
-      <Ionicons name={style.icon} size={22} color={style.color} style={rowStyles.icon} />
+      <Ionicons
+        name={style?.icon ?? "document-text-outline"}
+        size={22}
+        color={style?.color ?? "#1e40af"}
+        style={rowStyles.icon}
+      />
       <View style={rowStyles.info}>
         <Text style={rowStyles.filename} numberOfLines={1}>
-          {file.original_filename}
+          {title}
         </Text>
-        <Text style={rowStyles.meta}>
-          {formatDate(file.created_at, lang)} · {formatBytes(file.file_size)}
-        </Text>
+        {about ? (
+          <Text style={rowStyles.about} numberOfLines={1}>
+            {about}
+          </Text>
+        ) : null}
+        {meta ? <Text style={rowStyles.meta}>{meta}</Text> : null}
       </View>
       <View style={rowStyles.right}>
-        <View style={[rowStyles.statusPill, { backgroundColor: style.background }]}>
-          <Text style={[rowStyles.status, { color: style.color }]}>{label}</Text>
-        </View>
+        {style ? (
+          <View style={[rowStyles.statusPill, { backgroundColor: style.background }]}>
+            <Text style={[rowStyles.status, { color: style.color }]}>{label}</Text>
+          </View>
+        ) : null}
         <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
       </View>
     </Pressable>
@@ -364,6 +414,7 @@ const rowStyles = StyleSheet.create({
     color: "#111827",
     marginBottom: 4,
   },
+  about: { fontSize: 13, color: "#374151", marginBottom: 2 },
   meta: { fontSize: 12, color: "#6b7280" },
   right: {
     flexDirection: "row",

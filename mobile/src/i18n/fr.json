@@ -60,11 +60,12 @@
     "retry_msg": "Voulez-vous réessayer le téléchargement de \"{filename}\" ?",
     "capture_label": "Capturer un document avec l'appareil photo",
     "photo_label": "Sélectionner une photo de la bibliothèque",
-    "file_label": "Choisir un fichier depuis l'appareil"
+    "file_label": "Choisir un fichier depuis l'appareil",
+    "failed": "Échec de l'envoi. Veuillez réessayer."
   },
   "files": {
     "title": "Mes Documents",
-    "search_placeholder": "Rechercher des documents…",
+    "search_placeholder": "Rechercher un titre, un expéditeur ou du texte…",
     "empty_title": "Pas encore de documents.",
     "empty_hint": "Téléchargez un document depuis l'onglet Télécharger pour commencer.",
     "search_empty": "Aucun document ne correspond à votre recherche.",

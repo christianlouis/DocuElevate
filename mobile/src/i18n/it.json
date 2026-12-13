@@ -60,11 +60,12 @@
     "retry_msg": "Vuoi riprovare a caricare \"{filename}\"?",
     "capture_label": "Acquisisci documento con la fotocamera",
     "photo_label": "Seleziona foto dalla libreria",
-    "file_label": "Seleziona file dal dispositivo"
+    "file_label": "Seleziona file dal dispositivo",
+    "failed": "Caricamento non riuscito. Riprova."
   },
   "files": {
     "title": "I Miei Documenti",
-    "search_placeholder": "Cerca documenti…",
+    "search_placeholder": "Cerca titolo, mittente o testo…",
     "empty_title": "Nessun documento ancora.",
     "empty_hint": "Carica un documento dalla scheda Carica per iniziare.",
     "search_empty": "Nessun documento corrisponde alla tua ricerca.",

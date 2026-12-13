@@ -15,7 +15,7 @@ DocuElevate includes a native mobile application for iOS and Android built with 
 | Multi-image selection from library | ✅ | ✅ |
 | Share Sheet / Share Intent | ✅ | ✅ |
 | Push notifications | ✅ | ✅ |
-| Document list with search | ✅ | ✅ |
+| Document list with full-text search (title, sender, OCR text) | ✅ | ✅ |
 | File detail view with processing logs | ✅ | ✅ |
 | Pre-login legal pages (GDPR) | ✅ | ✅ |
 | Localization (EN, DE, ES, FR, IT) | ✅ | ✅ |
@@ -163,6 +163,7 @@ Push notifications are delivered via the **Expo Push Notification** service, whi
 2. If granted, the app obtains an **Expo Push Token** (`ExponentPushToken[…]`).
 3. The token is registered with the backend via `POST /api/mobile/register-device`.
 4. When a document finishes processing, the server sends a push notification to all registered devices for that user.
+5. Tapping the notification opens the document's details in the app (the payload carries `file_id`).
 
 ### Managing registered devices
 
@@ -175,6 +176,13 @@ curl -H "Authorization: Bearer <token>" https://your-server/api/mobile/devices
 # Remove a device
 curl -X DELETE -H "Authorization: Bearer <token>" https://your-server/api/mobile/devices/<id>
 ```
+
+## Document List
+
+The **Files** tab shows each document's AI title, sender and document type (from `GET /api/files`, fields
+`document_title`, `sender`, `document_type`) instead of the raw file name. The search box first queries the
+full-text index (`GET /api/search`, Meilisearch). If the index is not configured or finds nothing, it falls
+back to the file name and title search of `GET /api/files?search=`. The list reloads whenever the tab is opened.
 
 ## Uploading Documents
 
