@@ -137,7 +137,23 @@ class TestListFilesAPI:
             mime_type="application/pdf",
             ai_metadata="not json",
         )
-        db_session.add_all([record, plain])
+        odd = FileRecord(
+            filehash="hash-odd",
+            original_filename="odd.pdf",
+            local_filename="/tmp/odd.pdf",
+            file_size=10,
+            mime_type="application/pdf",
+            ai_metadata=json.dumps(["not", "a", "dict"]),
+        )
+        typed = FileRecord(
+            filehash="hash-typed",
+            original_filename="typed.pdf",
+            local_filename="/tmp/typed.pdf",
+            file_size=10,
+            mime_type="application/pdf",
+            ai_metadata=json.dumps({"title": 42, "absender": "Telekom"}),
+        )
+        db_session.add_all([record, plain, odd, typed])
         db_session.commit()
 
         files = {f["original_filename"]: f for f in client.get("/api/files").json()["files"]}
@@ -146,6 +162,9 @@ class TestListFilesAPI:
         assert files["scan_1734.jpg"]["sender"] is None
         assert files["plain.pdf"]["document_title"] is None
         assert files["plain.pdf"]["document_type"] is None
+        assert files["odd.pdf"]["document_title"] is None
+        assert files["typed.pdf"]["document_title"] is None
+        assert files["typed.pdf"]["sender"] == "Telekom"
 
     def test_list_files_search_matches_document_title(self, client: TestClient, db_session):
         """The filename search also finds documents by their AI title."""
