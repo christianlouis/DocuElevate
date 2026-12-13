@@ -27,7 +27,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private var acceptedCredential: Credential?
   private var session: URLSession?, currentTask: URLSessionUploadTask?, currentBody: URL?
   private var cancelled = false
-  private let status = UILabel(), upload = UIButton(type: .system), retry = UIButton(type: .system), cancel = UIButton(type: .system)
+  private let status = UILabel(), retry = UIButton(type: .system), cancel = UIButton(type: .system)
   private let spinner = UIActivityIndicatorView(style: .medium)
   private let titleLabel = UILabel(), serverLabel = UILabel(), fileCard = UIView(), fileList = UIStackView()
 
@@ -54,19 +54,18 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     status.adjustsFontForContentSizeCategory = true
     setStatus(tr("Preparing shared items…", "Dateien werden vorbereitet …")); spinner.startAnimating()
 
-    style(upload, tr("Upload", "Hochladen"), filled: true); style(retry, tr("Retry failed uploads", "Fehlgeschlagene erneut hochladen"), filled: true)
+    style(retry, tr("Retry failed uploads", "Fehlgeschlagene erneut hochladen"), filled: true)
     style(cancel, tr("Cancel", "Abbrechen"), filled: false)
-    upload.addTarget(self, action: #selector(startUpload), for: .touchUpInside)
     retry.addTarget(self, action: #selector(retryFailed), for: .touchUpInside)
     cancel.addTarget(self, action: #selector(cancelShare), for: .touchUpInside)
-    upload.isHidden = true; retry.isHidden = true
+    retry.isHidden = true
 
     let header = UIStackView(arrangedSubviews: [badge, titleLabel, serverLabel]); header.axis = .vertical; header.alignment = .center; header.spacing = 4
     header.setCustomSpacing(16, after: badge)
     let content = UIStackView(arrangedSubviews: [header, fileCard, spinner, status]); content.axis = .vertical; content.spacing = 24
     content.translatesAutoresizingMaskIntoConstraints = false
     let scroll = UIScrollView(); scroll.alwaysBounceVertical = true; scroll.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(content)
-    let buttons = UIStackView(arrangedSubviews: [upload, retry, cancel]); buttons.axis = .vertical; buttons.spacing = 8
+    let buttons = UIStackView(arrangedSubviews: [retry, cancel]); buttons.axis = .vertical; buttons.spacing = 8
     buttons.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(scroll); view.addSubview(buttons)
     NSLayoutConstraint.activate([
@@ -89,7 +88,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   }
 
   @objc private func cancelShare() { cancelled = true; currentTask?.cancel(); session?.invalidateAndCancel(); removeCurrentBody(); cleanup(); extensionContext?.cancelRequest(withError: NSError(domain: "DocuElevate.Share", code: NSUserCancelledError)) }
-  @objc private func startUpload() {
+  private func startUpload() {
     guard let credential = readCredential(), let base = secureURL(credential.baseURL) else { fail(tr("Your signed-in server is unavailable or is not an HTTPS URL.", "Der angemeldete Server ist nicht verfügbar oder keine HTTPS-Adresse.")); return }
     guard stagedBytes() <= maxTotalBytes else { fail(tr("Shared files exceed the 100 MB limit.", "Die geteilten Dateien sind zusammen größer als 100 MB.")); return }
     acceptedCredential = credential; failures = []; begin(files: staged, credential: credential, base: base)
@@ -102,8 +101,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private func begin(files: [StagedFile], credential: Credential, base: URL) {
     guard !files.isEmpty else { fail(tr("No supported shared content was found.", "Es wurde kein unterstützter Inhalt gefunden.")); return }
     cancelled = false; retry.isHidden = true; cancel.isHidden = false; setStatus(nil)
-    style(upload, tr("Uploading…", "Wird hochgeladen …"), filled: true); upload.configuration?.showsActivityIndicator = true
-    upload.isHidden = false; upload.isUserInteractionEnabled = false; uploadNext(files, 0, credential, base)
+    spinner.startAnimating(); uploadNext(files, 0, credential, base)
   }
 
   private func stageItems() {
@@ -119,7 +117,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
       guard errors.isEmpty else { self.cleanup(); self.fail(errors.joined(separator: "\n")); return }
       guard !self.staged.isEmpty else { self.fail(tr("No supported shared content was found.", "Es wurde kein unterstützter Inhalt gefunden.")); return }
       guard self.stagedBytes() <= maxTotalBytes else { self.cleanup(); self.fail(tr("Shared files exceed the 100 MB limit.", "Die geteilten Dateien sind zusammen größer als 100 MB.")); return }
-      self.showReview()
+      self.showFiles(); self.startUpload()
     }
   }
   private func stage(_ provider: NSItemProvider, _ index: Int, _ completion: @escaping (Result<StagedFile, StageError>) -> Void) {
@@ -183,17 +181,15 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     currentTask?.resume()
   }
   private func finish() {
-    spinner.stopAnimating(); upload.configuration?.showsActivityIndicator = false
+    spinner.stopAnimating()
     if failures.isEmpty {
       cleanup(); session?.finishTasksAndInvalidate(); cancel.isHidden = true
-      upload.configuration?.title = tr("Uploaded", "Hochgeladen"); upload.configuration?.image = UIImage(systemName: "checkmark.circle.fill")
-      upload.configuration?.imagePadding = 8
-      setStatus(tr("Uploaded and queued for processing.", "Hochgeladen, die Verarbeitung läuft."))
+      setStatus(tr("✓ Uploaded and queued for processing.", "✓ Hochgeladen, die Verarbeitung läuft."))
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
         guard let self, !self.cancelled else { return }; self.extensionContext?.completeRequest(returningItems: nil)
       }
     } else {
-      upload.isHidden = true; setStatus(failures.map(\.message).joined(separator: "\n"), error: true); retry.isHidden = false; cancel.isHidden = false
+      setStatus(failures.map(\.message).joined(separator: "\n"), error: true); retry.isHidden = false; cancel.isHidden = false
     }
   }
   private func accepted(_ data: Data?, _ response: URLResponse?, _ error: Error?) -> Bool { guard error == nil, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let status = json["status"] as? String else { return false }; if status == "queued" { return !(json["task_id"] as? String ?? "").isEmpty }; return status == "duplicate" && json["duplicate_of"] is [String: Any] }
@@ -228,9 +224,9 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     status.text = text; status.isHidden = text == nil; status.textColor = error ? .systemRed : .secondaryLabel
   }
   private func showProgress(_ current: Int, _ total: Int) {
-    upload.configuration?.title = total == 1 ? tr("Uploading…", "Wird hochgeladen …") : tr("Uploading \(current) of \(total)…", "Wird hochgeladen … \(current) von \(total)")
+    setStatus(total == 1 ? tr("Uploading…", "Wird hochgeladen …") : tr("Uploading \(current) of \(total)…", "Wird hochgeladen … \(current) von \(total)"))
   }
-  private func showReview() {
+  private func showFiles() {
     spinner.stopAnimating(); setStatus(nil)
     fileList.arrangedSubviews.forEach { $0.removeFromSuperview() }
     for (offset, file) in staged.enumerated() {
@@ -242,8 +238,6 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
       fileList.addArrangedSubview(fileRow(file))
     }
     fileCard.isHidden = staged.isEmpty
-    style(upload, staged.count == 1 ? tr("Upload", "Hochladen") : tr("Upload \(staged.count) files", "\(staged.count) Dateien hochladen"), filled: true)
-    upload.isHidden = false; upload.isUserInteractionEnabled = true
   }
   private func fileRow(_ file: StagedFile) -> UIView {
     let icon = UIImageView(image: UIImage(systemName: file.mime == "application/pdf" ? "doc.richtext" : "doc"))
@@ -261,7 +255,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private func cleanup() { Set(staged.map { $0.url.path }).forEach { try? FileManager.default.removeItem(atPath: $0) }; staged = []; failures = [] }
   private func removeCurrentBody() { if let currentBody { try? FileManager.default.removeItem(at: currentBody) }; currentBody = nil }
   private func fail(_ message: String) {
-    spinner.stopAnimating(); upload.isHidden = true; retry.isHidden = true; fileCard.isHidden = staged.isEmpty
+    spinner.stopAnimating(); retry.isHidden = true; fileCard.isHidden = staged.isEmpty
     setStatus(message, error: true); style(cancel, tr("Close", "Schließen"), filled: false)
   }
   private func itemError(_ index: Int, _ message: String) -> String { tr("Item \(index + 1) \(message).", "Datei \(index + 1) \(message).") }
