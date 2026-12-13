@@ -16,7 +16,7 @@ DocuElevate includes a native mobile application for iOS and Android built with 
 | Share Sheet / Share Intent | ✅ | ✅ |
 | Push notifications | ✅ | ✅ |
 | Document list with search | ✅ | ✅ |
-| File detail view with processing logs | ✅ | ✅ |
+| File detail view: open/share document, destinations, content | ✅ | ✅ |
 | Pre-login legal pages (GDPR) | ✅ | ✅ |
 | Localization (EN, DE, ES, FR, IT) | ✅ | ✅ |
 | Language selection | ✅ | ✅ |
@@ -263,13 +263,19 @@ The **Files** tab includes a search bar at the top that lets users search throug
 
 ## File Detail View
 
-Tapping any document in the **Files** tab opens a detail view showing:
+Tapping any document in the **Files** tab opens a detail view that starts with the document itself:
 
-- **File metadata**: filename, file size, MIME type, upload date, and file hash
-- **Processing status**: current status with a colour-coded icon
-- **Processing log**: chronological list of processing steps with individual status indicators and timestamps
+- **Title and status**: the AI-extracted title (or the filename), document type and date, and a colour-coded status
+- **View document**: downloads the processed PDF (or the original upload if no processed copy exists) and shows it in an in-app viewer on iOS. On Android it opens in a viewer app.
+- **Share**: hands the document to the system share sheet, for example to save it to Files or send it by mail
+- **Stored in**: every storage destination (Dropbox, Google Drive, Paperless-ngx, personal integrations, …) with its delivery status and error, if any
+- **About this document**: sender, recipient, document date, amount, type and tags from the AI metadata
+- **Content**: an excerpt (first 2,000 characters) of the recognised text, expandable in place
+- **Technical details** (collapsed): file size, MIME type, upload date, hash, last step and the processing log
 
-Pull-to-refresh updates the detail view. This replicates the web interface at `/files/{id}` and `/files/{id}/detail` in a mobile-friendly layout.
+Pull-to-refresh updates the detail view. The data comes from `GET /api/files/{id}`, which returns `document`,
+`destinations`, `text_excerpt` and `text_length` in addition to the technical fields. Older servers omit these
+fields, and the app then shows only the sections it has data for.
 
 ## Legal & Compliance
 
@@ -438,7 +444,7 @@ mobile/
     │   ├── QRScannerScreen.tsx  # Camera-based QR code scanner for login
     │   ├── UploadScreen.tsx     # Camera capture + photo library + file picker
     │   ├── FilesScreen.tsx      # Processed document list with search
-    │   ├── FileDetailScreen.tsx # File detail view with processing logs
+    │   ├── FileDetailScreen.tsx # Document view, destinations, content, logs
     │   ├── ProfileScreen.tsx    # User profile + settings + sign out
     │   └── WelcomeScreen.tsx    # Pre-login welcome with legal links
     ├── i18n/                    # Localization (i18n)
