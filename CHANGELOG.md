@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.207.0 (2026-12-13)
+
+### Features
+
+- **mobile**: Show upload time in the file list
+  ([#1380](https://github.com/christianlouis/DocuElevate/pull/1380),
+  [`f6ad409`](https://github.com/christianlouis/DocuElevate/commit/f6ad40999b3c0a1d6a0d76d71be89ec5e41f89eb))
+
+
 ## v0.206.0 (2026-12-13)
 
 ### Features
