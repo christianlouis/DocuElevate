@@ -35,10 +35,11 @@
     "sign_in_failed": "Échec de la connexion",
     "qr_login_failed": "Échec de la connexion QR",
     "create_account": "Créer un compte",
-    "https_only_msg": "Utilisez une URL HTTPS valide pour votre serveur DocuElevate."
+    "https_only_msg": "Utilisez une URL HTTPS valide pour votre serveur DocuElevate.",
+    "own_server": "Utiliser votre propre serveur"
   },
   "upload": {
-    "camera": "Appareil photo",
+    "camera": "Numériser",
     "photos": "Photos",
     "files": "Fichiers",
     "camera_access_title": "Accès à l'appareil photo requis",
@@ -47,7 +48,7 @@
     "photo_access_msg": "Veuillez autoriser l'accès à la photothèque dans les Réglages pour sélectionner des images.",
     "file_picker_error": "Erreur du sélecteur de fichiers",
     "file_picker_error_msg": "Impossible d'ouvrir le sélecteur de fichiers",
-    "empty_title": "Appuyez sur Appareil photo, Photos ou Fichiers pour télécharger un document.",
+    "empty_title": "Touchez Numériser, Photos ou Fichiers pour envoyer un document.",
     "empty_hint": "Vous pouvez aussi partager des fichiers depuis d'autres applications vers DocuElevate.",
     "sign_in_required": "Veuillez vous connecter pour télécharger des documents.",
     "status_queued": "En file d'attente…",
@@ -58,10 +59,12 @@
     "tap_retry": "Appuyez pour réessayer",
     "retry_title": "Réessayer le téléchargement",
     "retry_msg": "Voulez-vous réessayer le téléchargement de \"{filename}\" ?",
-    "capture_label": "Capturer un document avec l'appareil photo",
+    "capture_label": "Numériser un document avec l'appareil photo",
     "photo_label": "Sélectionner une photo de la bibliothèque",
     "file_label": "Choisir un fichier depuis l'appareil",
-    "failed": "Échec de l'envoi. Veuillez réessayer."
+    "failed": "Échec de l'envoi. Veuillez réessayer.",
+    "scan_failed": "Échec de la numérisation",
+    "scan_failed_msg": "La numérisation n'a pas pu être enregistrée. Veuillez réessayer."
   },
   "files": {
     "title": "Mes Documents",
@@ -115,7 +118,8 @@
     "delete_account_confirmation": "Saisissez DELETE MY ACCOUNT pour confirmer",
     "delete_account_confirm": "Supprimer définitivement",
     "delete_account_done": "Votre compte a été supprimé. Vous avez été déconnecté.",
-    "delete_account_failed": "La suppression a échoué. Votre compte est toujours actif ; veuillez réessayer."
+    "delete_account_failed": "La suppression a échoué. Votre compte est toujours actif ; veuillez réessayer.",
+    "advanced": "Avancé"
   },
   "legal": {
     "privacy_policy": "Confidentialité",

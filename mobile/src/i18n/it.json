@@ -35,10 +35,11 @@
     "sign_in_failed": "Accesso fallito",
     "qr_login_failed": "Accesso QR fallito",
     "create_account": "Crea account",
-    "https_only_msg": "Usa un URL HTTPS valido per il tuo server DocuElevate."
+    "https_only_msg": "Usa un URL HTTPS valido per il tuo server DocuElevate.",
+    "own_server": "Usa il tuo server"
   },
   "upload": {
-    "camera": "Fotocamera",
+    "camera": "Scansiona",
     "photos": "Foto",
     "files": "File",
     "camera_access_title": "Accesso alla fotocamera richiesto",
@@ -47,7 +48,7 @@
     "photo_access_msg": "Consenti l'accesso alla libreria foto nelle Impostazioni per selezionare immagini.",
     "file_picker_error": "Errore nel selettore file",
     "file_picker_error_msg": "Impossibile aprire il selettore file",
-    "empty_title": "Tocca Fotocamera, Foto o File per caricare un documento.",
+    "empty_title": "Tocca Scansiona, Foto o File per caricare un documento.",
     "empty_hint": "Puoi anche condividere file da altre app direttamente su DocuElevate.",
     "sign_in_required": "Accedi per caricare documenti.",
     "status_queued": "In coda per l'elaborazione…",
@@ -58,10 +59,12 @@
     "tap_retry": "Tocca per riprovare",
     "retry_title": "Riprova Caricamento",
     "retry_msg": "Vuoi riprovare a caricare \"{filename}\"?",
-    "capture_label": "Acquisisci documento con la fotocamera",
+    "capture_label": "Scansiona un documento con la fotocamera",
     "photo_label": "Seleziona foto dalla libreria",
     "file_label": "Seleziona file dal dispositivo",
-    "failed": "Caricamento non riuscito. Riprova."
+    "failed": "Caricamento non riuscito. Riprova.",
+    "scan_failed": "Scansione non riuscita",
+    "scan_failed_msg": "Impossibile salvare la scansione. Riprova."
   },
   "files": {
     "title": "I Miei Documenti",
@@ -115,7 +118,8 @@
     "delete_account_confirmation": "Digita DELETE MY ACCOUNT per confermare",
     "delete_account_confirm": "Elimina definitivamente",
     "delete_account_done": "Il tuo account è stato eliminato ed è stata effettuata la disconnessione.",
-    "delete_account_failed": "Eliminazione non riuscita. Il tuo account è ancora attivo; riprova."
+    "delete_account_failed": "Eliminazione non riuscita. Il tuo account è ancora attivo; riprova.",
+    "advanced": "Avanzate"
   },
   "legal": {
     "privacy_policy": "Privacy",

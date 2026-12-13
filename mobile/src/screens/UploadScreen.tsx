@@ -29,6 +29,7 @@ import {
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
+import { ScannerUnavailableError, scanDocumentToPdf, scanFilename } from "../services/documentScanner";
 import { userMessage } from "../utils/errors";
 import { normalizeFileUri } from "../utils/normalizeUri";
 import api from "../services/api";
@@ -289,6 +290,21 @@ export default function UploadScreen() {
       return;
     }
 
+    // Preferred: the system document scanner (edge detection, several pages,
+    // one PDF per document).
+    try {
+      const scan = await scanDocumentToPdf();
+      if (scan) await uploadFile(scan.uri, scan.filename, "application/pdf");
+      return;
+    } catch (err: unknown) {
+      if (!(err instanceof ScannerUnavailableError)) {
+        Alert.alert(t("upload.scan_failed"), userMessage(err, "upload.scan_failed_msg"));
+        return;
+      }
+      // Builds without the native scanner fall back to a single photo.
+      console.warn("[scan] document scanner unavailable, using the camera", err);
+    }
+
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ["images"],
       quality: 0.9,
@@ -297,7 +313,7 @@ export default function UploadScreen() {
 
     if (!result.canceled && result.assets.length > 0) {
       const asset = result.assets[0];
-      const filename = `scan_${Date.now()}.jpg`;
+      const filename = scanFilename().replace(/\.pdf$/, ".jpg");
       await uploadFile(asset.uri, filename, "image/jpeg");
     }
   }
@@ -366,7 +382,7 @@ export default function UploadScreen() {
           accessibilityRole="button"
           accessibilityLabel={t("upload.capture_label")}
         >
-          <Ionicons name="camera-outline" size={28} color="#fff" style={styles.actionIcon} />
+          <Ionicons name="scan-outline" size={28} color="#fff" style={styles.actionIcon} />
           <Text style={styles.actionLabel}>{t("upload.camera")}</Text>
         </Pressable>
 

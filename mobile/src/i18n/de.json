@@ -35,10 +35,11 @@
     "https_only_msg": "Verwende eine gültige HTTPS-URL für deinen DocuElevate-Server.",
     "invalid_url_msg": "Die Server-URL muss mit http:// oder https:// beginnen",
     "sign_in_failed": "Anmeldung fehlgeschlagen",
-    "qr_login_failed": "QR-Anmeldung fehlgeschlagen"
+    "qr_login_failed": "QR-Anmeldung fehlgeschlagen",
+    "own_server": "Eigenen Server verwenden"
   },
   "upload": {
-    "camera": "Kamera",
+    "camera": "Scannen",
     "photos": "Fotos",
     "files": "Dateien",
     "camera_access_title": "Kamerazugriff erforderlich",
@@ -47,7 +48,7 @@
     "photo_access_msg": "Bitte erlaube den Zugriff auf die Fotobibliothek in den Einstellungen.",
     "file_picker_error": "Dateiauswahl-Fehler",
     "file_picker_error_msg": "Dateiauswahl konnte nicht geöffnet werden",
-    "empty_title": "Tippe auf Kamera, Fotos oder Dateien, um ein Dokument hochzuladen.",
+    "empty_title": "Tippe auf Scannen, Fotos oder Dateien, um ein Dokument hochzuladen.",
     "empty_hint": "Du kannst auch Dateien aus anderen Apps direkt an DocuElevate senden.",
     "sign_in_required": "Bitte melde dich an, um Dokumente hochzuladen.",
     "status_queued": "In der Warteschlange…",
@@ -58,10 +59,12 @@
     "tap_retry": "Zum Wiederholen tippen",
     "retry_title": "Upload wiederholen",
     "retry_msg": "Möchtest du den Upload von \"{filename}\" wiederholen?",
-    "capture_label": "Dokument mit Kamera aufnehmen",
+    "capture_label": "Dokument mit der Kamera scannen",
     "photo_label": "Foto aus der Bibliothek auswählen",
     "file_label": "Datei vom Gerät auswählen",
-    "failed": "Upload fehlgeschlagen. Bitte versuch es erneut."
+    "failed": "Upload fehlgeschlagen. Bitte versuch es erneut.",
+    "scan_failed": "Scan fehlgeschlagen",
+    "scan_failed_msg": "Der Scan konnte nicht gespeichert werden. Bitte versuch es erneut."
   },
   "files": {
     "title": "Meine Dokumente",
@@ -138,7 +141,8 @@
     "admin": "Admin",
     "settings": "Einstellungen",
     "language": "Sprache",
-    "version": "Version {version} ({build})"
+    "version": "Version {version} ({build})",
+    "advanced": "Erweitert"
   },
   "legal": {
     "privacy_policy": "Datenschutz",

@@ -186,12 +186,16 @@ back to the file name and title search of `GET /api/files?search=`. The list rel
 
 ## Uploading Documents
 
-### Camera Capture
+### Scanning Documents
 
 1. Open the **Upload** tab.
-2. Tap **Camera**.
-3. Point the camera at the document and take a photo.
-4. The image is immediately uploaded and queued for processing.
+2. Tap **Scan**.
+3. The system document scanner opens (VisionKit on iOS, ML Kit on Android). It finds the page edges, straightens
+   the page, and lets you add more pages.
+4. Tap **Save**. All pages are combined into one PDF (`Scan YYYY-MM-DD HH-MM.pdf`) and uploaded as one document.
+
+The scanner is a native module (`react-native-document-scanner-plugin`). A build without it, such as Expo Go,
+falls back to taking a single photo. Page images are combined on the device with `pdf-lib`.
 
 ### Photo Library
 

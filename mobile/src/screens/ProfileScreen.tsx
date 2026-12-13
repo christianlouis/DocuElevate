@@ -36,6 +36,7 @@ export default function ProfileScreen() {
   const buildNumber = Application.nativeBuildVersion ?? "–";
   const languages = getSupportedLanguages();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -135,12 +136,24 @@ export default function ProfileScreen() {
             {effectiveBaseUrl}
           </Text>
         </View>
-        <View style={styles.row}>
-          <Text style={styles.rowLabel}>{t("profile.user_id")}</Text>
-          <Text style={styles.rowValue} numberOfLines={1}>
-            {user.owner_id}
-          </Text>
-        </View>
+        <Pressable
+          style={[styles.row, styles.advancedToggle]}
+          onPress={() => setShowAdvanced((value) => !value)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showAdvanced }}
+          accessibilityLabel={t("profile.advanced")}
+        >
+          <Text style={styles.rowLabel}>{t("profile.advanced")}</Text>
+          <Ionicons name={showAdvanced ? "chevron-up" : "chevron-down"} size={16} color="#9ca3af" />
+        </Pressable>
+        {showAdvanced && (
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>{t("profile.user_id")}</Text>
+            <Text style={styles.rowValue} numberOfLines={1} selectable>
+              {user.owner_id}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Settings */}
@@ -331,6 +344,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#f3f4f6",
   },
+  advancedToggle: { minHeight: 44 },
   rowLabel: { fontSize: 14, color: "#374151" },
   rowValue: {
     fontSize: 14,

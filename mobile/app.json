@@ -83,6 +83,7 @@
     "plugins": [
       "expo-router",
       "./plugins/withShareExtension",
+      "react-native-document-scanner-plugin",
       [
         "expo-build-properties",
         {
