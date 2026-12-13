@@ -160,7 +160,7 @@ function AuthGuard() {
         <Stack.Screen name="+not-found" />
       </Stack>
       {(isLoading || (isAuthenticated && (onboarding === "checking" || onboarding === "error" || checkedRoute !== onOnboarding || checkedOwner !== (user?.owner_id || null)))) && (
-        <View style={[styles.loading, StyleSheet.absoluteFillObject]}>
+        <View style={[styles.loading, StyleSheet.absoluteFill]}>
           {onboarding === "error" && !isLoading ? <>
             <Text style={styles.errorText}>{t("onboarding.status_failed")}</Text>
             <Pressable

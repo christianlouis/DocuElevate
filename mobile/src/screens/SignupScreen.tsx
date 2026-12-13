@@ -33,8 +33,6 @@ export default function SignupScreen() {
 
   useEffect(() => {
     let active = true;
-    setCapabilities(null);
-    setAccepted(false);
     const timer = setTimeout(async () => {
       try {
         const url = new URL(serverUrl.trim());
@@ -122,7 +120,12 @@ export default function SignupScreen() {
           <LabeledInput
             label={t("login.server_url")}
             value={serverUrl}
-            onChangeText={setServerUrl}
+            onChangeText={(value) => {
+              setServerUrl(value);
+              // A different server may have different signup capabilities and terms.
+              setCapabilities(null);
+              setAccepted(false);
+            }}
             placeholder="https://…"
             autoCapitalize="none"
             autoCorrect={false}

@@ -59,7 +59,7 @@ eas build --platform ios
 eas build --platform android
 ```
 
-> **Note:** The mobile app uses Expo SDK 55 with React Native 0.83 and requires iOS 15.1 or later. EAS profiles use the SDK 55-compatible Xcode 26.2 image.
+> **Note:** The mobile app uses Expo SDK 58 with React Native 0.88 and requires iOS 16.4 or later. EAS profiles use the Xcode 27.1 image (`macos-tahoe-26.6-xcode-27.1`), so builds use the iOS 27 SDK that App Store Connect requires from April 2027. Apps built with the iOS 27 SDK must use the UIKit scene life cycle; Expo SDK 58 generates `SceneDelegate.swift` during prebuild, so keep custom native code out of `AppDelegate.swift`.
 
 See the [EAS Build documentation](https://docs.expo.dev/build/introduction/) for full setup instructions.
 
@@ -73,7 +73,7 @@ An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates 
 
 GitHub validates dependency updates with the pinned `.nvmrc` Node version, `npm ci --ignore-scripts --engine-strict`, Expo package and prebuild configuration checks, lint, type checking, the mobile auth/share tests, and Metro exports for iOS and Android. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
 
-Expo SDK 55's mobile lockfile keeps the Expo and React Native native modules on their bundled versions. When changing security overrides, verify the clean install on the pinned Node version and export both platform bundles. React Native's legacy `glob` caller remains a separate dependency path and is audited independently.
+Expo SDK 58's mobile lockfile keeps the Expo and React Native native modules on their bundled versions. When changing security overrides, verify the clean install on the pinned Node version and export both platform bundles.
 
 Metro is resolved by the Expo SDK rather than a repository-wide version override, so its package family stays aligned with Expo's supported release.
 

@@ -247,7 +247,7 @@ export default function ProfileScreen() {
         DocuElevate · {t("profile.version", { version: appVersion, build: buildNumber })}
       </Text>
     </ScrollView>
-    <Modal visible={deleteModalVisible} transparent animationType="fade" onRequestClose={() => !deleting && setDeleteModalVisible(false)}>
+    <Modal visible={deleteModalVisible} transparent animationType="fade" onRequestClose={() => { if (!deleting) setDeleteModalVisible(false); }}>
       <View style={styles.modalBackdrop}><View style={styles.modalCard}>
         <Text style={styles.modalTitle}>{t("profile.delete_account_title")}</Text>
         <Text style={styles.modalText}>{t("profile.delete_account_msg")}</Text>

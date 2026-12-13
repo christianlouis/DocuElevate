@@ -279,7 +279,7 @@ export default function FilesScreen() {
         ListFooterComponent={
           hasMore && files.length > 0 ? (
             <ActivityIndicator color="#1e40af" style={{ marginVertical: 16 }} />
-          ) : null
+          ) : undefined
         }
       />
     </View>
