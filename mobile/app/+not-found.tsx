@@ -1,29 +1,14 @@
 /** Redirect unmatched routes without interpreting URL text as a file path. */
 
-import { usePathname, useRouter } from "expo-router";
-import React, { useEffect } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Redirect } from "expo-router";
+import React from "react";
 
+/**
+ * Declarative redirect: an imperative `router.replace()` inside an effect can
+ * run before the root navigator is mounted on a cold start, which throws
+ * "Attempted to navigate before mounting the Root Layout component" and
+ * aborts a release build.
+ */
 export default function NotFoundScreen() {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/");
-  }, [pathname, router]);
-
-  return (
-    <View style={styles.container}>
-      <ActivityIndicator size="large" color="#1e40af" />
-    </View>
-  );
+  return <Redirect href="/" />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#f9fafb",
-  },
-});

@@ -10,10 +10,8 @@
  * file:// / content:// URL is captured and forwarded to UploadScreen via
  * ShareContext.
  *
- * The companion `+not-found.tsx` handles the case where expo-router receives
- * a `docuelevate://` URL with a filesystem path (from iOS "Open In…") and
- * cannot match it to a route.  It adds the file directly to ShareContext and
- * redirects to the Upload tab so the file is uploaded transparently.
+ * `+native-intent.tsx` keeps expo-router from treating those file URLs as
+ * routes, and `+not-found.tsx` redirects any other unmatched URL to "/".
  */
 
 import * as Linking from "expo-linking";
@@ -57,16 +55,9 @@ function filenameFromUri(uri: string): string {
  * URLs to ShareContext.  Extracted as a module-level factory so the handler
  * itself is created once and can be easily unit-tested without a React context.
  *
- * On iOS the Share Sheet / "Open In…" action may deliver the file path under
- * the app's custom URL scheme (`docuelevate://…/file.pdf`) instead of a plain
- * `file://` URL.  When that happens we rewrite the URL to `file:///…` so the
- * upload logic can read the file normally.
- *
- * Note: expo-router also receives the same URL and will attempt to match it as
- * an in-app route.  When no route matches it renders `+not-found.tsx`, which
- * adds the file to ShareContext directly and redirects to the Upload tab.
- * Both this handler and `+not-found.tsx` call `addPendingFile`;
- * `ShareContext` deduplicates by URI so the file is only uploaded once.
+ * Custom-scheme (`docuelevate://`) URLs are ignored: they are never proof of
+ * an OS-granted local file.  expo-router does not route `file://` or
+ * `content://` URLs at all, because `+native-intent.tsx` redirects them to "/".
  */
 function makeUrlHandler(addPendingFile: (f: { uri: string; filename: string; mimeType?: string }) => void) {
   return ({ url }: { url: string }) => {
@@ -79,8 +70,13 @@ function makeUrlHandler(addPendingFile: (f: { uri: string; filename: string; mim
     }
 
     if (!fileUri.startsWith("file://") && !fileUri.startsWith("content://")) return;
-    const filename = filenameFromUri(fileUri);
-    addPendingFile({ uri: fileUri, filename, mimeType: mimeTypeFromFilename(filename) });
+    // Never let an unusual file name from another app crash the app on launch.
+    try {
+      const filename = filenameFromUri(fileUri);
+      addPendingFile({ uri: fileUri, filename, mimeType: mimeTypeFromFilename(filename) });
+    } catch (error) {
+      console.warn("[share] could not accept shared file", error);
+    }
   };
 }
 
@@ -117,9 +113,11 @@ function AuthGuard() {
     const handleIncomingUrl = makeUrlHandler(addPendingFile);
 
     // Cold start – app launched directly by a share action
-    Linking.getInitialURL().then((url) => {
-      if (url) handleIncomingUrl({ url });
-    });
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) handleIncomingUrl({ url });
+      })
+      .catch((error) => console.warn("[share] could not read the launch URL", error));
 
     // Warm start – app was already running when the share action occurred
     const subscription = Linking.addEventListener("url", handleIncomingUrl);
