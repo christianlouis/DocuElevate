@@ -27,12 +27,15 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/** Upload date and time in the app language, e.g. "13. Dez. 2026, 21:26". */
 function formatDate(iso: string, lang: string): string {
   try {
-    return new Date(iso).toLocaleDateString(lang, {
+    return new Date(iso).toLocaleString(lang, {
       year: "numeric",
       month: "short",
       day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   } catch {
     return iso;
