@@ -16,6 +16,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -110,6 +111,19 @@ function destinationStatusText(dest: FileDestination): string {
   const key = `file_detail.destination_status_${dest.status?.toLowerCase()}`;
   const translated = t(key);
   return translated === key ? dest.status : translated;
+}
+
+/** Return the URL if it is safe to hand to the OS (http/https only), else null. */
+function openableUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  return /^https?:\/\/[^\s]+$/i.test(url) ? url : null;
+}
+
+/** Open a destination link: in the provider's app when installed, else the browser. */
+function openDestination(url: string): void {
+  Linking.openURL(url).catch(() => {
+    Alert.alert(t("file_detail.stored_in"), t("file_detail.open_link_failed"));
+  });
 }
 
 /** Build a cache file name that keeps the user-facing name for the share sheet. */
@@ -354,11 +368,14 @@ export default function FileDetailScreen() {
             {destinations.map((dest, idx) => {
               const icon = logStepIcon(dest.status);
               const isLast = idx === destinations.length - 1;
-              return (
-                <View key={dest.step_name} style={[styles.destRow, !isLast && styles.logEntryBorder]}>
+              const url = openableUrl(dest.url);
+              const row = (
+                <>
                   <Ionicons name={destinationIcon(dest.kind)} size={20} color="#374151" style={styles.logIcon} />
                   <View style={styles.logContent}>
-                    <Text style={styles.destLabel}>{dest.label ?? dest.destination}</Text>
+                    <Text style={[styles.destLabel, url ? styles.destLabelLink : null]}>
+                      {dest.label ?? dest.destination}
+                    </Text>
                     {dest.error ? (
                       <Text style={styles.destError} numberOfLines={2}>
                         {dest.error}
@@ -367,6 +384,23 @@ export default function FileDetailScreen() {
                   </View>
                   <Ionicons name={icon.name} size={16} color={icon.color} />
                   <Text style={[styles.destStatus, { color: icon.color }]}>{destinationStatusText(dest)}</Text>
+                  {url ? <Ionicons name="open-outline" size={18} color="#1e40af" style={{ marginLeft: 8 }} /> : null}
+                </>
+              );
+              const rowStyle = [styles.destRow, !isLast && styles.logEntryBorder];
+              return url ? (
+                <Pressable
+                  key={dest.step_name}
+                  style={({ pressed }) => [...rowStyle, pressed && styles.rowPressed]}
+                  onPress={() => openDestination(url)}
+                  accessibilityRole="link"
+                  accessibilityLabel={t("file_detail.open_in", { destination: dest.label ?? dest.destination })}
+                >
+                  {row}
+                </Pressable>
+              ) : (
+                <View key={dest.step_name} style={rowStyle}>
+                  {row}
                 </View>
               );
             })}
@@ -643,6 +677,8 @@ const styles = StyleSheet.create({
   linkText: { color: "#1e40af", fontWeight: "600", fontSize: 15 },
   destRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 4 },
   destLabel: { fontSize: 14, fontWeight: "600", color: "#111827" },
+  destLabelLink: { color: "#1e40af" },
+  rowPressed: { opacity: 0.6 },
   destError: { fontSize: 12, color: "#dc2626", marginTop: 2 },
   destStatus: { fontSize: 12, fontWeight: "600", marginLeft: 4 },
   collapseHeader: {

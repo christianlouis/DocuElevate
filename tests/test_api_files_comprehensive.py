@@ -14,7 +14,14 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from app.models import BulkOperation, FileProcessingStep, FileRecord, ProcessingLog, TribeMembership
+from app.models import (
+    BulkOperation,
+    FileDestinationLink,
+    FileProcessingStep,
+    FileRecord,
+    ProcessingLog,
+    TribeMembership,
+)
 from app.utils.tribe_scope import ensure_document_scope
 
 
@@ -354,6 +361,9 @@ class TestGetFileDetails:
         db_session.add(
             FileProcessingStep(file_id=file.id, step_name="upload_to_dropbox", status="success"),
         )
+        db_session.add(
+            FileDestinationLink(file_id=file.id, destination="dropbox", url="https://www.dropbox.com/home/x"),
+        )
         db_session.commit()
 
         response = client.get(f"/api/files/{file.id}")
@@ -376,6 +386,7 @@ class TestGetFileDetails:
                 "updated_at": data["destinations"][0]["updated_at"],
                 "label": "Dropbox",
                 "kind": "dropbox",
+                "url": "https://www.dropbox.com/home/x",
             }
         ]
 

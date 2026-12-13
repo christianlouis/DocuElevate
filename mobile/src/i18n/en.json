@@ -118,7 +118,9 @@
     "destination_status_pending": "Waiting",
     "destination_status_queued": "Waiting",
     "destination_status_in_progress": "Uploading",
-    "destination_status_skipped": "Skipped"
+    "destination_status_skipped": "Skipped",
+    "open_in": "Open in {destination}",
+    "open_link_failed": "The link could not be opened."
   },
   "profile": {
     "title": "Profile",

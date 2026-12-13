@@ -612,3 +612,60 @@ class TestGetUserDestinationCount:
         mock_db.query.return_value.filter.return_value.count.return_value = 0
 
         assert get_user_destination_count("empty@example.com") == 0
+
+
+@pytest.mark.unit
+class TestDestinationLinkRecording:
+    """Successful uploads store a link to the document at the destination."""
+
+    def _run(self, tmp_path, handler_result, int_type):
+        from app.tasks.upload_to_user_integration import _UPLOAD_HANDLERS
+
+        test_file = tmp_path / "doc.pdf"
+        test_file.write_bytes(b"PDF content")
+        integration = _make_integration(int_id=7, int_type=int_type)
+        with (
+            patch("app.tasks.upload_to_user_integration.log_task_progress"),
+            patch("app.tasks.upload_to_user_integration.SessionLocal") as mock_session_local,
+            patch("app.tasks.upload_to_user_integration.record_destination_link") as mock_record,
+            patch.dict(_UPLOAD_HANDLERS, {int_type: MagicMock(return_value=handler_result)}),
+        ):
+            mock_db = MagicMock()
+            mock_session_local.return_value.__enter__.return_value = mock_db
+            mock_db.query.return_value.filter.return_value.first.return_value = integration
+            _run_upload_task(str(test_file), integration_id=7, file_id=99)
+        return mock_record
+
+    def test_success_records_link(self, tmp_path):
+        from app.models import IntegrationType
+
+        result = {"status": "Completed", "web_link": "https://drive.google.com/file/d/x/view"}
+        mock_record = self._run(tmp_path, result, IntegrationType.GOOGLE_DRIVE)
+        mock_record.assert_called_once_with(99, "user_integration_7", "https://drive.google.com/file/d/x/view")
+
+    def test_skipped_does_not_record_link(self, tmp_path):
+        from app.models import IntegrationType
+
+        mock_record = self._run(tmp_path, {"status": "Skipped"}, IntegrationType.PAPERLESS)
+        mock_record.assert_not_called()
+
+
+@pytest.mark.unit
+class TestDriveItemWebUrl:
+    def test_returns_web_url_on_final_chunk(self):
+        from app.tasks.upload_to_user_integration import _drive_item_web_url
+
+        resp = MagicMock(status_code=201)
+        resp.json.return_value = {"webUrl": "https://onedrive.live.com/x"}
+        assert _drive_item_web_url(resp) == "https://onedrive.live.com/x"
+
+    def test_ignores_intermediate_and_bad_bodies(self):
+        from app.tasks.upload_to_user_integration import _drive_item_web_url
+
+        assert _drive_item_web_url(MagicMock(status_code=202)) is None
+        bad = MagicMock(status_code=200)
+        bad.json.side_effect = ValueError("no json")
+        assert _drive_item_web_url(bad) is None
+        listy = MagicMock(status_code=200)
+        listy.json.return_value = ["x"]
+        assert _drive_item_web_url(listy) is None

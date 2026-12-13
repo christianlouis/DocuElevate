@@ -285,6 +285,7 @@ Tapping any document in the **Files** tab opens a detail view that starts with t
 - **View document**: downloads the processed PDF (or the original upload if no processed copy exists) and shows it in an in-app viewer on iOS. On Android it opens in a viewer app.
 - **Share**: hands the document to the system share sheet, for example to save it to Files or send it by mail
 - **Stored in**: every storage destination (Dropbox, Google Drive, Paperless-ngx, personal integrations, …) with its delivery status and error, if any
+  - Tapping a destination opens the document there when a link is known (in the provider's app if installed, otherwise in the browser). Links are recorded for personal destinations at upload time: Google Drive, OneDrive and SharePoint (provider web link), Dropbox (`dropbox.com/home/…` preview; points to the wrong folder for apps with "App folder" access), Paperless-ngx (document page on the configured host), Nextcloud (folder in the Files app), WebDAV (file URL), Notion (page), and AWS S3 (console; not for S3-compatible endpoints). FTP, SFTP, email, iCloud and rclone have no link. Documents uploaded before this feature have no link until they are delivered again.
 - **About this document**: sender, recipient, document date, amount, type and tags from the AI metadata
 - **Content**: an excerpt (first 2,000 characters) of the recognised text, expandable in place
 - **Technical details** (collapsed): file size, MIME type, upload date, hash, last step and the processing log

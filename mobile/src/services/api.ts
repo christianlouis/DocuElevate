@@ -147,6 +147,8 @@ export interface FileDestination {
   updated_at: string | null;
   label?: string;
   kind?: string | null;
+  /** Link to the document at this destination, when known. */
+  url?: string | null;
 }
 
 export interface FileDetail {
