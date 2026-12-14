@@ -886,6 +886,39 @@ Queue multiple files for reprocessing with forced Cloud OCR (Azure Document Inte
 
 ---
 
+**POST** `/api/files/bulk-redeliver`
+
+Send failed destination uploads again without running OCR, AI extraction or embedding. The already processed file is used. Only upload steps in state `failure` are queued (with `include_pending`, also uploads stuck in `pending` for more than 60 minutes). Each queued step goes back to `pending`, so running the action twice does not queue the same delivery twice. A personal destination that already has the document is skipped with an error entry. At most 5,000 files per call.
+
+**Request body** (all fields optional, but at least files or one filter are required):
+```json
+{
+  "file_ids": [1, 2, 3],
+  "destination": "upload_to_dropbox",
+  "since": "2026-11-28T00:00:00Z",
+  "until": "2026-11-30T00:00:00Z",
+  "include_pending": false
+}
+```
+
+`destination` is an upload step name such as `upload_to_paperless` or `upload_to_user_integration_7`.
+
+**Response**:
+```json
+{
+  "status": "success",
+  "message": "Queued 2 deliveries for 2 files",
+  "queued": [
+    {"file_id": 1, "filename": "a.pdf", "destination": "upload_to_dropbox", "task_id": "abc123"}
+  ],
+  "errors": [],
+  "task_ids": ["abc123"],
+  "bulk_action": {"operation_id": "…", "action": "redeliver", "state": "queued"}
+}
+```
+
+---
+
 **POST** `/api/files/bulk-download`
 
 Download multiple files as a single ZIP archive. For each file, the processed version is preferred; falls back to the original. Files not found on disk are silently skipped.

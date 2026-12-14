@@ -1098,6 +1098,140 @@ def bulk_tag_files(request: Request, body: BulkTagRequest, db: DbSession):
         raise HTTPException(status_code=500, detail=f"Error bulk tagging files: {str(e)}")
 
 
+MAX_REDELIVER_FILES = 5000
+REDELIVER_PENDING_MIN_AGE_MINUTES = 60
+
+
+class BulkRedeliverRequest(BaseModel):
+    """Select which failed destination deliveries to send again."""
+
+    file_ids: list[int] | None = Field(default=None, description="Files to redeliver; omit to use the filters")
+    destination: str | None = Field(
+        default=None,
+        max_length=120,
+        description="Only this upload step, e.g. 'upload_to_dropbox' or 'upload_to_user_integration_7'",
+    )
+    since: datetime | None = Field(default=None, description="Only files uploaded at or after this time")
+    until: datetime | None = Field(default=None, description="Only files uploaded before this time")
+    include_pending: bool = Field(
+        default=False,
+        description=f"Also resend uploads stuck in 'pending' for more than {REDELIVER_PENDING_MIN_AGE_MINUTES} minutes",
+    )
+
+
+@router.post("/files/bulk-redeliver")
+@require_login
+def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSession):
+    """Send failed destination uploads again without running OCR, AI extraction or embedding.
+
+    Uses the already processed file. Only upload steps in state ``failure``
+    (and, with ``include_pending``, long-stuck ``pending``) are queued. Each
+    queued step is set back to ``pending``, so running the action twice does
+    not queue the same delivery twice.
+    """
+    from datetime import timedelta
+
+    from app.models import FileProcessingStep
+
+    if not body.file_ids and body.since is None and body.until is None and not body.destination:
+        raise HTTPException(status_code=400, detail="Select files or set at least one filter")
+    if body.destination is not None and not body.destination.startswith("upload_to_"):
+        raise HTTPException(status_code=400, detail="destination must be an upload step name (upload_to_...)")
+
+    files_query = apply_owner_filter(db.query(FileRecord), request)
+    if body.file_ids:
+        files_query = files_query.filter(FileRecord.id.in_(body.file_ids))
+    if body.since is not None:
+        files_query = files_query.filter(FileRecord.created_at >= body.since)
+    if body.until is not None:
+        files_query = files_query.filter(FileRecord.created_at < body.until)
+    file_ids_subquery = files_query.with_entities(FileRecord.id).subquery()
+
+    statuses = ["failure"]
+    stale_before = datetime.now(timezone.utc) - timedelta(minutes=REDELIVER_PENDING_MIN_AGE_MINUTES)
+    steps_query = db.query(FileProcessingStep).filter(
+        FileProcessingStep.file_id.in_(db.query(file_ids_subquery.c.id)),
+        FileProcessingStep.step_name.like("upload\\_to\\_%", escape="\\"),
+    )
+    if body.destination:
+        steps_query = steps_query.filter(FileProcessingStep.step_name == body.destination)
+    if body.include_pending:
+        steps_query = steps_query.filter(
+            or_(
+                FileProcessingStep.status.in_(statuses),
+                (FileProcessingStep.status == "pending") & (FileProcessingStep.updated_at < stale_before),
+            )
+        )
+    else:
+        steps_query = steps_query.filter(FileProcessingStep.status.in_(statuses))
+    steps = steps_query.order_by(FileProcessingStep.file_id, FileProcessingStep.step_name).all()
+
+    affected_file_ids = sorted({step.file_id for step in steps})
+    if len(affected_file_ids) > MAX_REDELIVER_FILES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{len(affected_file_ids)} files match; narrow the selection to at most {MAX_REDELIVER_FILES}",
+        )
+    records = {
+        record.id: record
+        for record in apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id.in_(affected_file_ids))
+    }
+
+    queued: list[dict] = []
+    errors: list[dict] = []
+    task_ids: list[str] = []
+    for step in steps:
+        record = records.get(step.file_id)
+        if record is None:
+            continue
+        try:
+            result = _queue_upload_retry(record, step.step_name, db)
+        except HTTPException as exc:
+            errors.append(
+                {
+                    "file_id": record.id,
+                    "filename": record.original_filename,
+                    "destination": step.step_name,
+                    "error": str(exc.detail),
+                }
+            )
+            continue
+        step.status = "pending"
+        step.error_message = None
+        step.completed_at = None
+        task_ids.append(result["task_id"])
+        queued.append(
+            {
+                "file_id": record.id,
+                "filename": record.original_filename,
+                "destination": step.step_name,
+                "task_id": result["task_id"],
+            }
+        )
+
+    operation = _record_bulk_operation(
+        db,
+        request,
+        "redeliver",
+        len(steps),
+        state="queued" if task_ids else "completed",
+        failed_items=len(errors),
+        task_ids=task_ids,
+        result={"queued": queued, "errors": errors},
+    )
+    db.commit()
+    logger.info("Bulk redelivery queued %d upload(s), %d error(s)", len(queued), len(errors))
+
+    return {
+        "status": "success" if queued or not errors else "error",
+        "message": f"Queued {len(queued)} deliveries for {len({q['file_id'] for q in queued})} files",
+        "queued": queued,
+        "errors": errors,
+        "task_ids": task_ids,
+        "bulk_action": _serialize_bulk_operation(operation),
+    }
+
+
 @router.post("/files/bulk-download")
 @require_login
 def bulk_download_files(request: Request, file_ids: List[int], db: DbSession):
@@ -1495,6 +1629,160 @@ def _retry_pipeline_step(file_record: FileRecord, step_name: str, db: Session) -
     }
 
 
+# Pipeline processing steps that can be retried from the failed step
+_PIPELINE_RETRY_STEPS = {
+    "process_document",
+    "process_with_ocr",
+    "process_with_azure_document_intelligence",
+    "extract_metadata_with_gpt",
+    "embed_metadata_into_pdf",
+}
+
+
+def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session) -> dict:
+    """Queue one upload step again for an already processed file, without OCR or AI work.
+
+    Raises ``HTTPException`` when the destination or the processed file is not
+    available, or when a personal destination already has the document.
+    """
+    file_id = file_record.id
+    # Personal destinations can be retried without repeating document processing.
+    personal_destination_id = None
+    if subtask_name.startswith("upload_to_user_integration_"):
+        from app.models import DestinationDeliveryPart, IntegrationDirection, UserIntegration
+        from app.tasks.upload_to_user_integration import upload_to_user_integration
+
+        suffix = subtask_name.removeprefix("upload_to_user_integration_")
+        if not suffix.isdecimal():
+            raise HTTPException(status_code=400, detail="Invalid destination task name")
+        personal_destination_id = int(suffix)
+        destination = (
+            db.query(UserIntegration)
+            .filter(
+                UserIntegration.id == personal_destination_id,
+                UserIntegration.owner_id == file_record.owner_id,
+                UserIntegration.direction == IntegrationDirection.DESTINATION,
+                UserIntegration.is_active.is_(True),
+            )
+            .first()
+        )
+        if destination is None:
+            raise HTTPException(status_code=404, detail="Active destination not found for this document")
+        parts = (
+            db.query(DestinationDeliveryPart).filter_by(file_id=file_id, integration_id=personal_destination_id).all()
+        )
+        if any(part.status in {"unknown", "sending"} for part in parts):
+            raise HTTPException(
+                status_code=409, detail="Delivery outcome is uncertain; check the destination before retrying"
+            )
+        if parts and all(part.status == "accepted" for part in parts):
+            raise HTTPException(status_code=409, detail="This document was already delivered to this destination")
+
+    # Map subtask names to their corresponding Celery tasks
+    from app.tasks.upload_to_dropbox import upload_to_dropbox
+    from app.tasks.upload_to_email import upload_to_email
+    from app.tasks.upload_to_ftp import upload_to_ftp
+    from app.tasks.upload_to_google_drive import upload_to_google_drive
+    from app.tasks.upload_to_nextcloud import upload_to_nextcloud
+    from app.tasks.upload_to_onedrive import upload_to_onedrive
+    from app.tasks.upload_to_paperless import upload_to_paperless
+    from app.tasks.upload_to_s3 import upload_to_s3
+    from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
+    from app.tasks.upload_to_sftp import upload_to_sftp
+    from app.tasks.upload_to_webdav import upload_to_webdav
+
+    task_map = {
+        "upload_to_dropbox": upload_to_dropbox,
+        "upload_to_nextcloud": upload_to_nextcloud,
+        "upload_to_paperless": upload_to_paperless,
+        "upload_to_google_drive": upload_to_google_drive,
+        "upload_to_onedrive": upload_to_onedrive,
+        "upload_to_s3": upload_to_s3,
+        "upload_to_s3_secondary": upload_to_s3_secondary,
+        "upload_to_webdav": upload_to_webdav,
+        "upload_to_ftp": upload_to_ftp,
+        "upload_to_sftp": upload_to_sftp,
+        "upload_to_email": upload_to_email,
+    }
+
+    if personal_destination_id is not None:
+        task_map[subtask_name] = upload_to_user_integration
+
+    if subtask_name not in task_map:
+        all_valid = sorted(list(task_map.keys()) + sorted(_PIPELINE_RETRY_STEPS))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid subtask name: {subtask_name}. Must be one of: {', '.join(all_valid)}",
+        )
+
+    # Check for processed file (upload tasks work with processed files)
+    logger.info(
+        f"Retrying upload task {subtask_name} for file {file_id}: "
+        f"original_filename={file_record.original_filename!r}, "
+        f"filehash={file_record.filehash!r}, "
+        f"processed_file_path={file_record.processed_file_path!r}"
+    )
+
+    # Try to find the processed file using multiple strategies:
+    # 1. DB-stored processed_file_path (most reliable - set during finalization)
+    # 2. Hash-based path in processed dir
+    # 3. Original filename with _processed suffix
+    # 4. Original filename in processed dir
+    file_path = None
+    checked_paths = []
+
+    # Check 1: processed_file_path from DB
+    if file_record.processed_file_path:
+        exists = os.path.exists(file_record.processed_file_path)
+        checked_paths.append(f"processed_file_path={file_record.processed_file_path!r} (exists={exists})")
+        logger.info(f"Checking processed_file_path: {file_record.processed_file_path!r}, exists={exists}")
+        if exists:
+            file_path = file_record.processed_file_path
+
+    # Check 2-4: Legacy path patterns in processed directory
+    if not file_path:
+        workdir = settings.workdir
+        processed_dir = os.path.join(workdir, "processed")
+        base_filename = os.path.splitext(file_record.original_filename)[0]
+        legacy_paths = [
+            os.path.join(processed_dir, f"{file_record.filehash}.pdf"),
+            os.path.join(processed_dir, f"{base_filename}_processed.pdf"),
+            os.path.join(processed_dir, file_record.original_filename),
+        ]
+
+        for path in legacy_paths:
+            exists = os.path.exists(path)
+            checked_paths.append(f"{path!r} (exists={exists})")
+            logger.info(f"Checking processed file path: {path!r}, exists={exists}")
+            if exists:
+                file_path = path
+                break
+
+    if not file_path:
+        paths_detail = "; ".join(checked_paths)
+        error_message = f"Processed file not found. Cannot retry upload. Paths checked: {paths_detail}"
+        logger.error(f"Upload retry failed for file {file_id}: {error_message}")
+        raise HTTPException(status_code=400, detail=error_message)
+
+    logger.info(f"Found processed file for upload retry at: {file_path!r}")
+    # Queue the specific upload task
+    upload_task = task_map[subtask_name]
+    if personal_destination_id is not None:
+        task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
+    else:
+        task = upload_task.delay(file_path, file_id)
+
+    logger.info(f"Retrying upload subtask: FileID={file_record.id}, Subtask={subtask_name}, TaskID={task.id}")
+
+    return {
+        "status": "success",
+        "message": f"Upload task {subtask_name} queued for retry",
+        "file_id": file_record.id,
+        "subtask_name": subtask_name,
+        "task_id": task.id,
+    }
+
+
 @router.post("/files/{file_id}/retry-subtask")
 @require_login
 def retry_subtask(
@@ -1529,155 +1817,10 @@ def retry_subtask(
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
-        # Pipeline processing steps that can be retried from the failed step
-        pipeline_step_names = {
-            "process_document",
-            "process_with_ocr",
-            "process_with_azure_document_intelligence",
-            "extract_metadata_with_gpt",
-            "embed_metadata_into_pdf",
-        }
-
-        if subtask_name in pipeline_step_names:
+        if subtask_name in _PIPELINE_RETRY_STEPS:
             return _retry_pipeline_step(file_record, subtask_name, db)
 
-        # Personal destinations can be retried without repeating document processing.
-        personal_destination_id = None
-        if subtask_name.startswith("upload_to_user_integration_"):
-            from app.models import DestinationDeliveryPart, IntegrationDirection, UserIntegration
-            from app.tasks.upload_to_user_integration import upload_to_user_integration
-
-            suffix = subtask_name.removeprefix("upload_to_user_integration_")
-            if not suffix.isdecimal():
-                raise HTTPException(status_code=400, detail="Invalid destination task name")
-            personal_destination_id = int(suffix)
-            destination = (
-                db.query(UserIntegration)
-                .filter(
-                    UserIntegration.id == personal_destination_id,
-                    UserIntegration.owner_id == file_record.owner_id,
-                    UserIntegration.direction == IntegrationDirection.DESTINATION,
-                    UserIntegration.is_active.is_(True),
-                )
-                .first()
-            )
-            if destination is None:
-                raise HTTPException(status_code=404, detail="Active destination not found for this document")
-            parts = (
-                db.query(DestinationDeliveryPart)
-                .filter_by(file_id=file_id, integration_id=personal_destination_id)
-                .all()
-            )
-            if any(part.status in {"unknown", "sending"} for part in parts):
-                raise HTTPException(
-                    status_code=409, detail="Delivery outcome is uncertain; check the destination before retrying"
-                )
-            if parts and all(part.status == "accepted" for part in parts):
-                raise HTTPException(status_code=409, detail="This document was already delivered to this destination")
-
-        # Map subtask names to their corresponding Celery tasks
-        from app.tasks.upload_to_dropbox import upload_to_dropbox
-        from app.tasks.upload_to_email import upload_to_email
-        from app.tasks.upload_to_ftp import upload_to_ftp
-        from app.tasks.upload_to_google_drive import upload_to_google_drive
-        from app.tasks.upload_to_nextcloud import upload_to_nextcloud
-        from app.tasks.upload_to_onedrive import upload_to_onedrive
-        from app.tasks.upload_to_paperless import upload_to_paperless
-        from app.tasks.upload_to_s3 import upload_to_s3
-        from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
-        from app.tasks.upload_to_sftp import upload_to_sftp
-        from app.tasks.upload_to_webdav import upload_to_webdav
-
-        task_map = {
-            "upload_to_dropbox": upload_to_dropbox,
-            "upload_to_nextcloud": upload_to_nextcloud,
-            "upload_to_paperless": upload_to_paperless,
-            "upload_to_google_drive": upload_to_google_drive,
-            "upload_to_onedrive": upload_to_onedrive,
-            "upload_to_s3": upload_to_s3,
-            "upload_to_s3_secondary": upload_to_s3_secondary,
-            "upload_to_webdav": upload_to_webdav,
-            "upload_to_ftp": upload_to_ftp,
-            "upload_to_sftp": upload_to_sftp,
-            "upload_to_email": upload_to_email,
-        }
-
-        if personal_destination_id is not None:
-            task_map[subtask_name] = upload_to_user_integration
-
-        if subtask_name not in task_map:
-            all_valid = sorted(list(task_map.keys()) + sorted(pipeline_step_names))
-            raise HTTPException(
-                status_code=400,
-                detail=f"Invalid subtask name: {subtask_name}. Must be one of: {', '.join(all_valid)}",
-            )
-
-        # Check for processed file (upload tasks work with processed files)
-        logger.info(
-            f"Retrying upload task {subtask_name} for file {file_id}: "
-            f"original_filename={file_record.original_filename!r}, "
-            f"filehash={file_record.filehash!r}, "
-            f"processed_file_path={file_record.processed_file_path!r}"
-        )
-
-        # Try to find the processed file using multiple strategies:
-        # 1. DB-stored processed_file_path (most reliable - set during finalization)
-        # 2. Hash-based path in processed dir
-        # 3. Original filename with _processed suffix
-        # 4. Original filename in processed dir
-        file_path = None
-        checked_paths = []
-
-        # Check 1: processed_file_path from DB
-        if file_record.processed_file_path:
-            exists = os.path.exists(file_record.processed_file_path)
-            checked_paths.append(f"processed_file_path={file_record.processed_file_path!r} (exists={exists})")
-            logger.info(f"Checking processed_file_path: {file_record.processed_file_path!r}, exists={exists}")
-            if exists:
-                file_path = file_record.processed_file_path
-
-        # Check 2-4: Legacy path patterns in processed directory
-        if not file_path:
-            workdir = settings.workdir
-            processed_dir = os.path.join(workdir, "processed")
-            base_filename = os.path.splitext(file_record.original_filename)[0]
-            legacy_paths = [
-                os.path.join(processed_dir, f"{file_record.filehash}.pdf"),
-                os.path.join(processed_dir, f"{base_filename}_processed.pdf"),
-                os.path.join(processed_dir, file_record.original_filename),
-            ]
-
-            for path in legacy_paths:
-                exists = os.path.exists(path)
-                checked_paths.append(f"{path!r} (exists={exists})")
-                logger.info(f"Checking processed file path: {path!r}, exists={exists}")
-                if exists:
-                    file_path = path
-                    break
-
-        if not file_path:
-            paths_detail = "; ".join(checked_paths)
-            error_message = f"Processed file not found. Cannot retry upload. Paths checked: {paths_detail}"
-            logger.error(f"Upload retry failed for file {file_id}: {error_message}")
-            raise HTTPException(status_code=400, detail=error_message)
-
-        logger.info(f"Found processed file for upload retry at: {file_path!r}")
-        # Queue the specific upload task
-        upload_task = task_map[subtask_name]
-        if personal_destination_id is not None:
-            task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
-        else:
-            task = upload_task.delay(file_path, file_id)
-
-        logger.info(f"Retrying upload subtask: FileID={file_record.id}, Subtask={subtask_name}, TaskID={task.id}")
-
-        return {
-            "status": "success",
-            "message": f"Upload task {subtask_name} queued for retry",
-            "file_id": file_record.id,
-            "subtask_name": subtask_name,
-            "task_id": task.id,
-        }
+        return _queue_upload_retry(file_record, subtask_name, db)
 
     except HTTPException:
         raise

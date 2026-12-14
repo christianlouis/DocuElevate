@@ -638,6 +638,9 @@
         <button type="button" onclick="bulkReprocessCloudOcr()" style="padding: 0.5rem 1rem; background-color: #805ad5; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
           <i class="fas fa-cloud" aria-hidden="true"></i> {{ _("files.bulk_cloud_ocr") }}
         </button>
+        <button type="button" onclick="bulkRedeliver()" title="{{ _("files.bulk_redeliver_hint") }}" style="padding: 0.5rem 1rem; background-color: #dd6b20; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
+          <i class="fas fa-paper-plane" aria-hidden="true"></i> {{ _("files.bulk_redeliver") }}
+        </button>
         <button type="button" onclick="bulkDownload()" style="padding: 0.5rem 1rem; background-color: #38a169; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
           <i class="fas fa-file-archive" aria-hidden="true"></i> {{ _("files.bulk_download") }}
         </button>
@@ -885,6 +888,8 @@
       errorDeletingFiles: {{ _("files.js_error_deleting_files") | tojson }},
       selectFilesReprocess: {{ _("files.js_select_files_reprocess") | tojson }},
       confirmReprocessFiles: {{ _("files.js_confirm_reprocess_files") | tojson }},
+      confirmRedeliverFiles: {{ _("files.js_confirm_redeliver_files") | tojson }},
+      errorRedeliveringFiles: {{ _("files.js_error_redelivering_files") | tojson }},
       failedReprocessFiles: {{ _("files.js_failed_reprocess_files") | tojson }},
       errorReprocessingFiles: {{ _("files.js_error_reprocessing_files") | tojson }},
       selectFilesCloudOcr: {{ _("files.js_select_files_cloud_ocr") | tojson }},
@@ -1383,6 +1388,48 @@
       .catch(error => {
         console.error('Error:', error);
         alert(__i18n.errorReprocessingFiles.replace('{error}', error.message));
+      });
+    }
+
+    function bulkRedeliver() {
+      const fileIds = getSelectedFileIds();
+      if (fileIds.length === 0) {
+        alert(__i18n.selectFilesReprocess);
+        return;
+      }
+
+      if (!confirm(__i18n.confirmRedeliverFiles.replace('{count}', fileIds.length))) {
+        return;
+      }
+
+      fetch('/api/files/bulk-redeliver', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file_ids: fileIds })
+      })
+      .then(response => {
+        if (!response.ok) {
+          return response.json().then(err => {
+            throw new Error(err.detail || response.statusText);
+          });
+        }
+        return response.json();
+      })
+      .then(data => {
+        if (data.errors && data.errors.length > 0) {
+          const errorMsg = data.errors.map(e => `${e.filename} (${e.destination}): ${e.error}`).join('\n');
+          alert(`${data.message}\n\nErrors:\n${errorMsg}`);
+        } else {
+          alert(data.message);
+        }
+        clearSelection();
+        window.location.reload();
+      })
+      .catch(error => {
+        console.error('Error:', error);
+        alert(__i18n.errorRedeliveringFiles.replace('{error}', error.message));
       });
     }
 
