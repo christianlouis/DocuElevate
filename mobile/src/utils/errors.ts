@@ -16,6 +16,10 @@ export { ApiError };
 export function isNetworkError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   if (err.name === "AbortError") return true;
+  // Native uploads (FileSystem.uploadAsync) reject with the NSURLError text.
+  if (/internet connection appears to be offline|could not connect to the server|network connection was lost/i.test(err.message)) {
+    return true;
+  }
   return (
     err.name === "TypeError" &&
     /network request failed|network request timed out|failed to fetch|load failed|timed out/i.test(err.message)

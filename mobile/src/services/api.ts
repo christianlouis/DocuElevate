@@ -8,6 +8,7 @@
 
 import * as SecureStore from "expo-secure-store";
 import { ApiError } from "./apiError";
+import { uploadMultipart } from "./fileUpload";
 import { checkMobileSupport } from "./mobileAuth";
 export { MobileServerPreflightError, MobileServerUnsupportedError } from "./mobileAuth";
 
@@ -351,14 +352,16 @@ class DocuElevateAPI {
 
   /** Upload a file for processing. */
   async uploadFile(uri: string, filename: string, mimeType?: string): Promise<UploadResponse> {
-    const formData = new FormData();
-    formData.append("file", {
-      uri,
-      name: filename,
-      type: mimeType || "application/octet-stream",
-    } as unknown as Blob);
-
-    return this.request<UploadResponse>("POST", "/api/ui-upload", { formData });
+    // Not through fetch: expo/fetch (the global fetch since SDK 58) cannot send
+    // a file from a URI in FormData.  See fileUpload.ts.
+    const token = await this.getToken();
+    return uploadMultipart<UploadResponse>({
+      url: `${this.baseUrl}/api/ui-upload`,
+      fileUri: uri,
+      filename,
+      mimeType,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
   }
 
   /** List recently processed files, optionally filtered by filename search. */
