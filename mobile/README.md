@@ -99,7 +99,13 @@ Android is not built in CI at the moment.
 
 ### Secrets
 
-Set these once under *Settings → Secrets and variables → Actions → New repository secret*:
+The quickest way is the setup script on your Mac (needs `gh` and a logged-in `eas-cli`):
+
+```bash
+cd mobile && ./scripts/setup-ios-ci-secrets.sh
+```
+
+It downloads the distribution certificate EAS has been using, picks up the newest `AuthKey_*.p8` from `~/Downloads`, asks for the Issuer ID, and stores all five secrets with `gh secret set`. To set them by hand instead, add them under *Settings → Secrets and variables → Actions → New repository secret*:
 
 | Secret | Content |
 |---|---|
