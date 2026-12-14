@@ -199,7 +199,14 @@ back to the file name and title search of `GET /api/files?search=`. The list rel
 4. Tap **Save**. All pages are combined into one PDF (`Scan YYYY-MM-DD HH-MM.pdf`) and uploaded as one document.
 
 The scanner is a native module (`react-native-document-scanner-plugin`). A build without it, such as Expo Go,
-falls back to taking a single photo. Page images are combined on the device with `pdf-lib`.
+falls back to taking a single photo. Page images are combined on the device with `pdf-lib`. Before that, each
+page is scaled down to at most 2200 px on its long side (about 200 dpi on A4) and saved as a JPEG at 60 % quality
+with `expo-image-manipulator`, so a page is a few hundred KB instead of several MB. That keeps uploads fast on slow
+connections and is still sharp enough for OCR.
+
+If an upload fails, the upload list shows a short technical reason in grey under the error message (for example
+`HTTP 413` or `TypeError: Network request timed out`). The app has no crash reporting, so this reason is what to
+look for in a screenshot.
 
 ### Photo Library
 

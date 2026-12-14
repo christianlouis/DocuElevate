@@ -198,7 +198,9 @@
     "network": "Keine Verbindung zum Server. Bitte prüf deine Internetverbindung und versuch es erneut.",
     "server": "Der Server hat gerade ein Problem. Bitte versuch es gleich noch einmal.",
     "session_expired": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
-    "generic": "Etwas ist schiefgelaufen. Bitte versuch es erneut."
+    "generic": "Etwas ist schiefgelaufen. Bitte versuch es erneut.",
+    "timeout": "Der Upload hat zu lange gedauert. Bitte prüf deine Verbindung und versuch es erneut.",
+    "too_large": "Die Datei ist zu groß für den Server."
   },
   "qr": {
     "permission_msg": "DocuElevate braucht Zugriff auf die Kamera, um den Anmelde-QR-Code zu scannen.",
