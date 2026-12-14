@@ -15,6 +15,7 @@
     "test:native-intent": "node --test scripts/native-intent.test.mjs",
     "test:document-scanner": "node --test scripts/document-scanner.test.mjs",
     "test:errors": "node --test scripts/errors.test.mjs",
+    "test:file-upload": "node --test scripts/file-upload.test.mjs",
     "build:ios": "eas build --platform ios",
     "build:android": "eas build --platform android",
     "build:all": "eas build --platform all",

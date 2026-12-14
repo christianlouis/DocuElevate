@@ -204,6 +204,11 @@ page is scaled down to at most 2200 px on its long side (about 200 dpi on A4) an
 with `expo-image-manipulator`, so a page is a few hundred KB instead of several MB. That keeps uploads fast on slow
 connections and is still sharp enough for OCR.
 
+Uploads from the app (scan, photos, files) are sent with `FileSystem.uploadAsync` from `expo-file-system`, which
+builds the multipart body natively from the file on disk. They do not use `fetch`: since Expo SDK 58 the global
+`fetch` is `expo/fetch`, which cannot send a file from a URI in `FormData`. The share extension uploads in its own
+native code and is not affected.
+
 If an upload fails, the upload list shows a short technical reason in grey under the error message (for example
 `HTTP 413` or `TypeError: Network request timed out`). The app has no crash reporting, so this reason is what to
 look for in a screenshot.
