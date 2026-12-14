@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- **mobile**: Build iOS on GitHub Actions with fastlane instead of EAS
+  ([#1385](https://github.com/christianlouis/DocuElevate/pull/1385),
+  [`e5b32b9`](https://github.com/christianlouis/DocuElevate/commit/e5b32b9001f50ee293f4d68d0de0619f50ed8f5a))
+
+
 ## v0.208.2 (2026-12-14)
 
 ### Bug Fixes
