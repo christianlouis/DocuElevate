@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.208.1 (2026-12-14)
+
+### Bug Fixes
+
+- **mobile**: Shrink scanned pages before upload and show why an upload failed
+  ([#1386](https://github.com/christianlouis/DocuElevate/pull/1386),
+  [`0243ed4`](https://github.com/christianlouis/DocuElevate/commit/0243ed4478346e76b8c234b6ea92eb951bf65a50))
+
+
 ## v0.208.0 (2026-12-14)
 
 ### Features
