@@ -1317,6 +1317,15 @@ AZURE_ENDPOINT=https://...
 TESSERACT_LANGUAGE=eng+deu
 ```
 
+#### Unreadable PDFs
+
+When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it is marked as invalid: first qpdf (via pikepdf) rebuilds the cross-reference table, then Ghostscript re-writes the file. Only the working copy is changed; the immutable original stays as it was. A repaired file is processed normally. No AI call is made for a file that stays unreadable.
+
+| **Variable**                      | **Description**                                                                                                                                     | **Default** |
+|-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
+| `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, then Ghostscript) before marking an unparseable PDF as invalid.                                                          | `true`      |
+| `PDF_RASTERIZE_FALLBACK_ENABLED`  | If the repair fails, render the pages that are still readable to images (Poppler, 200 dpi, at most 200 pages) and continue with OCR. Costs an OCR run per page. | `false`     |
+
 ### Azure Document Intelligence (Legacy)
 
 > **Note:** This section documents the standalone Azure Document Intelligence credentials. When using `OCR_PROVIDERS=azure` these same credentials are used automatically.

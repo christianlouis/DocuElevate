@@ -33,6 +33,7 @@ from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import get_unique_filepath_with_counter, hash_file, log_task_progress, remove_nul_bytes
+from app.utils.pdf_repair import repair_pdf
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
     ENCRYPTED_PDF_MESSAGE,
@@ -122,6 +123,22 @@ def _extract_text_with_strict_pdf_fallback(pdf_path: str) -> str | None:
         )
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+def _try_repair_pdf(task_id: str, file_id: int, pdf_path: str) -> bool:
+    """Give an unreadable PDF one local repair attempt; the immutable original is never touched."""
+    log_task_progress(task_id, "repair_pdf", "in_progress", "PDF unreadable, trying one repair", file_id=file_id)
+    method = repair_pdf(pdf_path)
+    if method is None:
+        log_task_progress(
+            task_id, "repair_pdf", "failure", "PDF could not be repaired", file_id=file_id, detail="repair_failed"
+        )
+        return False
+    logger.info("[%s] Repaired unreadable PDF with %s", task_id, method)
+    log_task_progress(
+        task_id, "repair_pdf", "success", f"PDF repaired ({method})", file_id=file_id, detail=f"repaired_{method}"
+    )
+    return True
 
 
 def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[str, object]:
@@ -866,8 +883,9 @@ def process_document(
                 logger.info("[%s] Stopped forced OCR for a password-protected PDF", task_id)
                 return _mark_encrypted_pdf_password_required(task_id, file_id)
             except PdfReadError as exc:
-                logger.warning("[%s] Stopped forced OCR for an invalid PDF (%s)", task_id, type(exc).__name__)
-                return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+                if not _try_repair_pdf(task_id, file_id, new_local_path):
+                    logger.warning("[%s] Stopped forced OCR for an invalid PDF (%s)", task_id, type(exc).__name__)
+                    return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
             except LimitReachedError as exc:
                 logger.warning("[%s] Stopped forced OCR at the PDF parser safety limit: %s", task_id, exc)
                 return _mark_invalid_pdf(
@@ -961,38 +979,46 @@ def process_document(
     )
     poppler_text: str | None = None
     text_fallback_detail: str | None = None
-    try:
-        with open(new_local_path, "rb") as file:
-            pdf_reader = open_pdf_reader(file)
-            has_text = False
-            for page in pdf_reader.pages:
-                if page.extract_text().strip():
-                    has_text = True
-                    break
-    except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
-        logger.info("[%s] Stopped processing a password-protected PDF", task_id)
-        return _mark_encrypted_pdf_password_required(task_id, file_id)
-    except PdfReadError as exc:
-        strict_text = _extract_text_with_strict_pdf_fallback(new_local_path)
-        if strict_text is None:
-            logger.warning("[%s] Stopped processing an invalid PDF (%s)", task_id, type(exc).__name__)
-            return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
-        poppler_text = strict_text
-        text_fallback_detail = "strict_poppler_after_pdf_parser_error"
-        has_text = True
-    except LimitReachedError as exc:
-        logger.warning("[%s] Falling back to local Poppler after the PDF parser safety limit: %s", task_id, exc)
-        poppler_text = _extract_text_with_poppler(new_local_path)
-        if poppler_text is None:
-            return _mark_invalid_pdf(
-                task_id,
-                file_id,
-                diagnostic="pdf_parser_limit",
-                error_code=PDF_PARSER_LIMIT_ERROR_CODE,
-                message=PDF_PARSER_LIMIT_MESSAGE,
-            )
-        has_text = True
-        text_fallback_detail = "poppler_after_pdf_parser_limit"
+    repair_attempted = False
+    while True:
+        try:
+            with open(new_local_path, "rb") as file:
+                pdf_reader = open_pdf_reader(file)
+                has_text = False
+                for page in pdf_reader.pages:
+                    if page.extract_text().strip():
+                        has_text = True
+                        break
+        except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+            logger.info("[%s] Stopped processing a password-protected PDF", task_id)
+            return _mark_encrypted_pdf_password_required(task_id, file_id)
+        except PdfReadError as exc:
+            strict_text = _extract_text_with_strict_pdf_fallback(new_local_path)
+            if strict_text is None:
+                if not repair_attempted:
+                    # One repair pass, then read the repaired copy again.
+                    repair_attempted = True
+                    if _try_repair_pdf(task_id, file_id, new_local_path):
+                        continue
+                logger.warning("[%s] Stopped processing an invalid PDF (%s)", task_id, type(exc).__name__)
+                return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+            poppler_text = strict_text
+            text_fallback_detail = "strict_poppler_after_pdf_parser_error"
+            has_text = True
+        except LimitReachedError as exc:
+            logger.warning("[%s] Falling back to local Poppler after the PDF parser safety limit: %s", task_id, exc)
+            poppler_text = _extract_text_with_poppler(new_local_path)
+            if poppler_text is None:
+                return _mark_invalid_pdf(
+                    task_id,
+                    file_id,
+                    diagnostic="pdf_parser_limit",
+                    error_code=PDF_PARSER_LIMIT_ERROR_CODE,
+                    message=PDF_PARSER_LIMIT_MESSAGE,
+                )
+            has_text = True
+            text_fallback_detail = "poppler_after_pdf_parser_limit"
+        break
 
     if has_text:
         logger.info(f"[{task_id}] PDF {original_local_file} contains embedded text. Processing locally.")
