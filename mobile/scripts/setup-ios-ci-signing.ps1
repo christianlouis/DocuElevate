@@ -85,8 +85,19 @@ try {
   # --- 2. Certificate from EAS ----------------------------------------------
   if (-not $SkipCert) {
     Say "2/4 App-Projekt holen (dauert ein paar Minuten)"
-    git clone --quiet --depth 1 --branch $Branch "https://github.com/$Repo.git" $work
-    if ($LASTEXITCODE -ne 0) { Fail "git clone fehlgeschlagen." }
+    # Only the mobile/ folder (sparse, shallow, no blobs outside it), with
+    # retries: a full clone of the repository is large and can break off.
+    $cloned = $false
+    for ($try = 1; $try -le 3 -and -not $cloned; $try++) {
+      if (Test-Path $work) { Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue }
+      git -c http.postBuffer=524288000 clone --quiet --depth 1 --filter=blob:none --sparse --branch $Branch "https://github.com/$Repo.git" $work
+      if ($LASTEXITCODE -eq 0) {
+        git -C $work sparse-checkout set mobile
+        if ($LASTEXITCODE -eq 0) { $cloned = $true }
+      }
+      if (-not $cloned) { Write-Host "  Download abgebrochen, Versuch $try von 3 ..."; Start-Sleep -Seconds 5 }
+    }
+    if (-not $cloned) { Fail "git clone fehlgeschlagen (Netzwerk). Bitte spaeter nochmal starten." }
     $mobile = Join-Path $work "mobile"
     Push-Location $mobile
     try {
