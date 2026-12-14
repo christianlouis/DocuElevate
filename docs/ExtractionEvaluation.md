@@ -31,6 +31,23 @@ python -m app.utils.extraction_evaluation dataset.json --output report.json
 `--fail-under 0.8` makes the command exit with status 1 when any model's overall field accuracy is below 80 %.
 Use it once a baseline exists and the check should block.
 
+## CI report
+
+The workflow `.github/workflows/extraction-eval.yml` runs the harness as a non-blocking job. It never fails the
+pipeline. It runs on pull requests that change the prompt, the harness or the dataset, every Monday (for a trend
+over time), and on demand ("Run workflow", where you can name the models to compare).
+
+The Markdown comparison appears in the job summary; the JSON report and the raw model answers are kept as an
+artifact for 90 days. The job needs two repository secrets and skips with a notice without them:
+
+| Secret / variable | Meaning |
+|---|---|
+| `EVAL_AI_BASE_URL` (secret) | OpenAI-compatible endpoint, e.g. the LiteLLM gateway (`https://…/v1`) |
+| `EVAL_AI_API_KEY` (secret) | Key for that endpoint. Use a dedicated key with a small budget. |
+| `EVAL_MODELS` (variable, optional) | Space-separated models or aliases, default `docuelevate-metadata` |
+
+One run of 20 cases costs a few cents per model with small models.
+
 ## Dataset format
 
 A dataset is a JSON array, an object with a `cases` array, or a JSON Lines file (`.jsonl`). Each case has:
