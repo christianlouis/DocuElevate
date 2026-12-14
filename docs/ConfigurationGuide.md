@@ -1335,6 +1335,7 @@ TESSERACT_LANGUAGE=eng+deu
 | `PAPERLESS_CUSTOM_FIELD_ABSENDER`   | (Optional, Legacy) Name of the custom field in Paperless-ngx to store the sender ("absender") information. If set, the extracted sender will be automatically set as a custom field after document upload. Example: `Absender` or `Sender` |
 | `PAPERLESS_CUSTOM_FIELDS_MAPPING`   | (Optional, Recommended) JSON mapping of extracted metadata fields to Paperless custom field names. This allows you to map multiple fields at once. Format: `{"metadata_field": "CustomFieldName", ...}`. See examples below. |
 | `PAPERLESS_POLL_TIMEOUT`            | (Optional) Seconds to wait for Paperless-ngx to finish consuming an uploaded document before the upload counts as failed. The checks start every 3 seconds and back off to every 30 seconds. Range 30–800. Default: `300` |
+| `PAPERLESS_UPLOAD_TIMEOUT_MAX`      | (Optional) Upper limit in seconds for sending one document to Paperless-ngx. The read timeout is 60 s plus 2 s per MB of the file, at least `HTTP_REQUEST_TIMEOUT` and at most this value. If the upload times out, DocuElevate first checks (by checksum) whether Paperless received the document before retrying, so a retry does not create a duplicate. Range 60–3600. Default: `900` |
 
 #### Custom Fields Mapping Examples
 

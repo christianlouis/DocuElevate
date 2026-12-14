@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import hashlib
 import json
 import logging
 import os
@@ -21,6 +22,13 @@ POLL_MAX_ATTEMPTS = 200
 POLL_INTERVAL_SEC = 3
 POLL_MAX_INTERVAL_SEC = 30
 DEFAULT_POLL_TIMEOUT_SEC = 300
+# Upload timeouts: the connect phase is short, the read phase (sending the
+# body and waiting for Paperless to answer) scales with the file size.
+UPLOAD_CONNECT_TIMEOUT_SEC = 15.0
+UPLOAD_READ_BASE_SEC = 60.0
+# Assume a slow link of about 0.5 MB/s so large scans get enough time.
+UPLOAD_READ_SEC_PER_MB = 2.0
+DEFAULT_UPLOAD_TIMEOUT_MAX_SEC = 900
 # Sentinel value used to indicate missing/unknown metadata that should not be set as custom fields
 METADATA_UNKNOWN_PLACEHOLDER = "Unknown"
 
@@ -104,6 +112,81 @@ def paperless_poll_delays(timeout: object = None) -> list[float]:
         if waited >= 30:
             delay = min(delay * 1.5, float(POLL_MAX_INTERVAL_SEC))
     return delays
+
+
+def _setting_number(name: str, default: float) -> float:
+    """Read a numeric setting, falling back to *default* when it is missing or not a number."""
+    value = getattr(settings, name, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return float(default)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return float(default)
+    return number if number > 0 else float(default)
+
+
+def paperless_upload_timeout(file_size: int | None) -> tuple[float, float]:
+    """Return the ``(connect, read)`` timeout for posting a document to Paperless-ngx.
+
+    The read timeout covers sending the body and waiting for Paperless to
+    answer, so it grows with the file size: ``60 s + 2 s per MB``. It is never
+    shorter than ``settings.http_request_timeout`` and never longer than
+    ``settings.paperless_upload_timeout_max``.
+    """
+    ceiling = _setting_number("paperless_upload_timeout_max", DEFAULT_UPLOAD_TIMEOUT_MAX_SEC)
+    floor = min(_setting_number("http_request_timeout", 120), ceiling)
+    size_mb = max(file_size or 0, 0) / (1024 * 1024)
+    read = UPLOAD_READ_BASE_SEC + size_mb * UPLOAD_READ_SEC_PER_MB
+    return UPLOAD_CONNECT_TIMEOUT_SEC, min(max(read, floor), ceiling)
+
+
+def file_md5(file_path: str) -> str:
+    """Return the MD5 hex digest Paperless-ngx stores as a document's ``checksum``."""
+    digest = hashlib.md5(usedforsecurity=False)
+    with open(file_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def find_document_by_checksum(host: str, headers: dict[str, str], checksum: str, timeout: float = 30) -> int | None:
+    """Return the id of the Paperless document whose original has *checksum*, or ``None``."""
+    resp = requests.get(
+        f"{host.rstrip('/')}/api/documents/",
+        headers=headers,
+        params={"checksum__iexact": checksum, "fields": "id"},
+        timeout=timeout,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    results = data.get("results", []) if isinstance(data, dict) else data
+    for item in results or []:
+        if isinstance(item, dict) and item.get("id") is not None:
+            return int(item["id"])
+    return None
+
+
+def wait_for_document_by_checksum(
+    host: str, headers: dict[str, str], checksum: str, delays: list[float] | None = None
+) -> int | None:
+    """After an upload timed out, wait until Paperless shows a document with *checksum*.
+
+    Paperless may have received the whole file and still be consuming it when
+    our read timeout fired. Retrying blindly would upload it a second time, so
+    first look for the document for the usual poll budget. Returns the document
+    id, or ``None`` when it never appears (then a retry is safe).
+    """
+    for delay in paperless_poll_delays() if delays is None else delays:
+        try:
+            doc_id = find_document_by_checksum(host, headers, checksum)
+        except (requests.exceptions.RequestException, ValueError) as exc:
+            logger.warning("Paperless checksum lookup failed: %s", type(exc).__name__)
+            doc_id = None
+        if doc_id is not None:
+            return doc_id
+        time.sleep(delay)
+    return None
 
 
 def poll_task_for_document_id(task_id: str) -> Optional[int]:
@@ -284,6 +367,12 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
     logger.info(f"[{task_id}] Posting document to Paperless")
     log_task_progress(task_id, "post_document", "in_progress", "Posting to Paperless API", file_id=file_id)
     post_url = _paperless_api_url("/api/documents/post_document/")
+    try:
+        file_size: int | None = os.path.getsize(file_path)
+    except OSError:
+        file_size = None
+    upload_timeout = paperless_upload_timeout(file_size)
+    timed_out_doc_id: int | None = None
     with open(file_path, "rb") as f:
         files = {
             "document": (filename, f, "application/pdf"),
@@ -292,10 +381,25 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
 
         try:
             logger.debug("Posting document to Paperless: file=%s", filename)
-            resp = requests.post(
-                post_url, headers=_get_headers(), files=files, data=data, timeout=settings.http_request_timeout
-            )
+            resp = requests.post(post_url, headers=_get_headers(), files=files, data=data, timeout=upload_timeout)
             resp.raise_for_status()
+        except requests.exceptions.ReadTimeout as exc:
+            # Paperless may still have accepted the file. Look for it before
+            # letting Celery retry, so a retry does not create a duplicate.
+            logger.warning(
+                "[%s] Paperless upload read timeout after %.0f s; checking whether it arrived",
+                task_id,
+                upload_timeout[1],
+            )
+            timed_out_doc_id = wait_for_document_by_checksum(
+                settings.paperless_host, _get_headers(), file_md5(file_path)
+            )
+            if timed_out_doc_id is None:
+                error_msg = (
+                    f"Paperless upload timed out after {upload_timeout[1]:.0f} s and the document did not appear"
+                )
+                log_task_progress(task_id, "upload_to_paperless", "failure", error_msg, file_id=file_id)
+                raise exc
         except requests.exceptions.RequestException as exc:
             error_msg = f"Failed to upload to Paperless: {exc}"
             response_text = getattr(exc.response, "text", "<no response>")
@@ -318,14 +422,21 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
             )
             raise
 
-        raw_task_id = resp.text.strip().strip('"').strip("'")
-        logger.info(f"[{task_id}] Received Paperless task ID: {raw_task_id}")
-        log_task_progress(task_id, "post_document", "success", f"Task ID: {raw_task_id}", file_id=file_id)
+        if timed_out_doc_id is None:
+            raw_task_id = resp.text.strip().strip('"').strip("'")
+            logger.info(f"[{task_id}] Received Paperless task ID: {raw_task_id}")
+            log_task_progress(task_id, "post_document", "success", f"Task ID: {raw_task_id}", file_id=file_id)
+        else:
+            raw_task_id = ""
+            logger.info(f"[{task_id}] Paperless accepted the document despite the timeout => ID={timed_out_doc_id}")
 
-    # Poll tasks until success/fail => get doc_id
-    logger.info(f"[{task_id}] Polling for document ID")
-    log_task_progress(task_id, "poll_task", "in_progress", "Waiting for Paperless processing", file_id=file_id)
-    doc_id = poll_task_for_document_id(raw_task_id)
+    if timed_out_doc_id is not None:
+        doc_id: int | None = timed_out_doc_id
+    else:
+        # Poll tasks until success/fail => get doc_id
+        logger.info(f"[{task_id}] Polling for document ID")
+        log_task_progress(task_id, "poll_task", "in_progress", "Waiting for Paperless processing", file_id=file_id)
+        doc_id = poll_task_for_document_id(raw_task_id)
     if doc_id is None:
         logger.info(f"[{task_id}] Paperless reported duplicate for {file_path}; skipping upload")
         log_task_progress(

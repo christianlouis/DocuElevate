@@ -544,7 +544,14 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     import requests as _requests
 
-    from app.tasks.upload_to_paperless import _is_duplicate_error, normalize_metadata_value, paperless_poll_delays
+    from app.tasks.upload_to_paperless import (
+        _is_duplicate_error,
+        file_md5,
+        normalize_metadata_value,
+        paperless_poll_delays,
+        paperless_upload_timeout,
+        wait_for_document_by_checksum,
+    )
 
     host = (cfg.get("host") or "").rstrip("/")
     api_token = creds.get("api_token") or ""
@@ -575,23 +582,39 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
             )
             metadata = {}
 
-    with open(file_path, "rb") as fh:
-        resp = _requests.post(
-            post_url,
-            headers=headers,
-            files={"document": (filename, fh, "application/pdf")},
-            data={"title": filename},
-            timeout=120,
+    try:
+        file_size: int | None = os.path.getsize(file_path)
+    except OSError:
+        file_size = None
+    upload_timeout = paperless_upload_timeout(file_size)
+    doc_id = None
+    raw_task_id = ""
+    try:
+        with open(file_path, "rb") as fh:
+            resp = _requests.post(
+                post_url,
+                headers=headers,
+                files={"document": (filename, fh, "application/pdf")},
+                data={"title": filename},
+                timeout=upload_timeout,
+            )
+        resp.raise_for_status()
+        raw_task_id = resp.text.strip().strip('"').strip("'")
+    except _requests.exceptions.ReadTimeout:
+        # Paperless may still have accepted the file. Only let the task retry
+        # when the document does not show up, so a retry cannot duplicate it.
+        logger.warning(
+            "[%s] Paperless upload read timeout after %.0f s; checking whether it arrived", task_id, upload_timeout[1]
         )
-    resp.raise_for_status()
-    raw_task_id = resp.text.strip().strip('"').strip("'")
+        doc_id = wait_for_document_by_checksum(host, headers, file_md5(file_path))
+        if doc_id is None:
+            raise
 
     # Poll for completion with back-off (settings.paperless_poll_timeout, default
     # 300 s). A timeout is a failed upload, never a successful personal
     # destination delivery.
     task_url = f"{host}/api/tasks/"
-    doc_id = None
-    poll_delays = paperless_poll_delays()
+    poll_delays = paperless_poll_delays() if doc_id is None else []
     for delay in poll_delays:
         time.sleep(delay)
         try:

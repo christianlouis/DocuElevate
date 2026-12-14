@@ -3174,6 +3174,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paperless_upload_timeout_max": {
+        "category": "Storage Providers",
+        "description": (
+            "Upper limit in seconds for sending one document to Paperless-ngx (60-3600). The read timeout "
+            "is 60 s plus 2 s per MB, at least HTTP_REQUEST_TIMEOUT. Default: 900."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Meilisearch / Search
     "meilisearch_url": {
         "category": "Core",

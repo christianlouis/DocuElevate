@@ -265,6 +265,15 @@ class Settings(BaseSettings):
             "counts as failed. The wait starts with short checks and backs off to one check every 30 seconds."
         ),
     )
+    paperless_upload_timeout_max: int = Field(
+        default=900,
+        ge=60,
+        le=3600,
+        description=(
+            "Upper limit in seconds for sending one document to Paperless-ngx. The actual read timeout is "
+            "60 s plus 2 s per MB of the file, at least HTTP_REQUEST_TIMEOUT and at most this value."
+        ),
+    )
 
     # Evernote destination settings
     evernote_enabled: bool = Field(
