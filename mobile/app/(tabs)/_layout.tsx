@@ -45,7 +45,7 @@ export default function TabLayout() {
           title: t("tabs.upload"),
           tabBarLabel: t("tabs.upload"),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cloud-upload-outline" size={size} color={color} />
+            <Ionicons name="cloud-upload-outline" size={size} color={color as string} />
           ),
           headerTitle: "DocuElevate",
         }}
@@ -56,7 +56,7 @@ export default function TabLayout() {
           title: t("tabs.files"),
           tabBarLabel: t("tabs.files"),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text-outline" size={size} color={color} />
+            <Ionicons name="document-text-outline" size={size} color={color as string} />
           ),
           headerTitle: t("files.title"),
         }}
@@ -67,7 +67,7 @@ export default function TabLayout() {
           title: t("tabs.profile"),
           tabBarLabel: t("tabs.profile"),
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-circle-outline" size={size} color={color} />
+            <Ionicons name="person-circle-outline" size={size} color={color as string} />
           ),
           headerTitle: t("tabs.profile"),
         }}

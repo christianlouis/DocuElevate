@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#1e40af"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -82,6 +77,17 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#1e40af",
+          "ios": {
+            "enableFullScreenImage_legacy": true
+          }
+        }
+      ],
       "./plugins/withShareExtension",
       "react-native-document-scanner-plugin",
       [

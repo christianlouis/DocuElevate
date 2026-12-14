@@ -12,7 +12,7 @@
         "NODE_NO_WARNINGS": "1"
       },
       "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.2"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     },
     "simulator-test": {
@@ -24,7 +24,7 @@
       },
       "ios": {
         "simulator": true,
-        "image": "macos-sequoia-15.6-xcode-26.2"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     },
     "preview": {
@@ -35,7 +35,7 @@
       },
       "ios": {
         "simulator": false,
-        "image": "macos-sequoia-15.6-xcode-26.2"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     },
     "production": {
@@ -45,7 +45,7 @@
         "NODE_NO_WARNINGS": "1"
       },
       "ios": {
-        "image": "macos-sequoia-15.6-xcode-26.2"
+        "image": "macos-tahoe-26.6-xcode-27.1"
       }
     }
   },

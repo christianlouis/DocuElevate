@@ -58,6 +58,8 @@ export function usePushNotifications(isAuthenticated: boolean) {
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
         name: "DocuElevate",
+        // eslint-plugin-import cannot see enums re-exported through `export *` in SDK 58's build output.
+        // eslint-disable-next-line import/namespace
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
         lightColor: "#1e40af",

@@ -40,7 +40,7 @@ function extensionSettings(settings, appleTeamId, extension = EXTENSIONS[0]) {
     CODE_SIGN_ENTITLEMENTS: `${name}/${name}.entitlements`,
     CURRENT_PROJECT_VERSION: "7",
     INFOPLIST_FILE: `${name}/${name}-Info.plist`,
-    IPHONEOS_DEPLOYMENT_TARGET: "15.1",
+    IPHONEOS_DEPLOYMENT_TARGET: "16.4",
     MARKETING_VERSION: "1.0.0",
     PRODUCT_BUNDLE_IDENTIFIER: extension.bundleId,
     SKIP_INSTALL: "YES",
