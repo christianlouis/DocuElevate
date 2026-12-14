@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.208.2 (2026-12-14)
+
+### Bug Fixes
+
+- **mobile**: Upload files natively instead of through expo/fetch
+  ([#1387](https://github.com/christianlouis/DocuElevate/pull/1387),
+  [`398424c`](https://github.com/christianlouis/DocuElevate/commit/398424c74aef1392bd781da5ee620cd03d4b9085))
+
+
 ## v0.208.1 (2026-12-14)
 
 ### Bug Fixes
