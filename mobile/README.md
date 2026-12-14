@@ -105,7 +105,15 @@ The quickest way is the setup script on your Mac (needs `gh` and a logged-in `ea
 cd mobile && ./scripts/setup-ios-ci-secrets.sh
 ```
 
-It downloads the distribution certificate EAS has been using, picks up the newest `AuthKey_*.p8` from `~/Downloads`, asks for the Issuer ID, and stores all five secrets with `gh secret set`. To set them by hand instead, add them under *Settings → Secrets and variables → Actions → New repository secret*:
+On Windows, use the PowerShell version (it installs Git, Node.js and the GitHub CLI with winget if they are missing and needs no checkout):
+
+```powershell
+$f = "$env:TEMP\setup-ios-ci-secrets.ps1"
+irm https://raw.githubusercontent.com/christianlouis/DocuElevate/main/mobile/scripts/setup-ios-ci-secrets.ps1 -OutFile $f
+powershell -ExecutionPolicy Bypass -File $f
+```
+
+Both scripts download the distribution certificate EAS has been using, pick up the newest `AuthKey_*.p8` from your Downloads folder, ask for the Issuer ID, and store all five secrets with `gh secret set`. To set them by hand instead, add them under *Settings → Secrets and variables → Actions → New repository secret*:
 
 | Secret | Content |
 |---|---|
