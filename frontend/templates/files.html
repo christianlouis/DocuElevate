@@ -958,16 +958,19 @@
 
     function _pmLoadPreview(body, fileId, mime, filename, version) {
       const previewUrl = `/api/files/${fileId}/preview?version=${version}`;
-      if (mime && mime.startsWith('image/')) {
+      if (version === 'processed') {
+        // The processed version is always a PDF, whatever the original type was
+        // (HTML, text and images are converted). Rendering it with the original
+        // MIME type showed raw PDF bytes for text/* files.
+        _pmRenderPdf(body, previewUrl, function() {
+          _pmLoadPreview(body, fileId, mime, filename, 'original');
+        });
+      } else if (mime && mime.startsWith('image/')) {
         _pmRenderImage(body, previewUrl, filename);
       } else if (mime && mime.startsWith('text/')) {
-        _pmRenderText(body, previewUrl, function() {
-          if (version === 'processed') _pmLoadPreview(body, fileId, mime, filename, 'original');
-        });
+        _pmRenderText(body, previewUrl);
       } else {
-        _pmRenderPdf(body, previewUrl, function() {
-          if (version === 'processed') _pmLoadPreview(body, fileId, mime, filename, 'original');
-        });
+        _pmRenderPdf(body, previewUrl);
       }
     }
 

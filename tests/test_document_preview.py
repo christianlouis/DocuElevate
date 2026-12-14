@@ -203,6 +203,73 @@ class TestFileViewTextPreview:
         assert "line-number" in html
 
 
+@pytest.mark.unit
+class TestFileViewProcessedPreviewIsPdf:
+    """The processed version is always a PDF, so it must use the PDF viewer.
+
+    Regression: HTML (and other text/*) uploads are converted to PDF. The detail
+    page previewed the processed file but chose the viewer from the original
+    MIME type, so it loaded the PDF into the text viewer and showed raw PDF code.
+    """
+
+    def test_html_with_processed_pdf_uses_pdf_viewer(self, client: TestClient, db_session, tmp_path, monkeypatch):
+        """An HTML upload with a processed PDF should render via pdf.js, not the text viewer."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "workdir", str(tmp_path))
+        html_file = tmp_path / "mail.html"
+        html_file.write_text("<html><body>Rechnung</body></html>")
+        pdf = tmp_path / "mail.pdf"
+        pdf.write_bytes(b"%PDF-1.4 test")
+        rec = _create_file_record(
+            db_session,
+            filename="mail.html",
+            mime_type="text/html",
+            file_path=str(html_file),
+            processed_path=str(pdf),
+        )
+
+        html = client.get(f"/files/{rec.id}/detail").text
+
+        assert f"pdfInit('/api/files/{rec.id}/preview?version=processed')" in html
+        assert 'id="pdf-viewer"' in html
+        assert 'id="text-viewer"' not in html
+        assert "loadTextPreview('/api/files/" not in html
+
+    def test_html_without_processed_pdf_uses_text_viewer(self, client: TestClient, db_session, tmp_path, monkeypatch):
+        """Without a processed PDF, the original HTML is shown as text."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "workdir", str(tmp_path))
+        html_file = tmp_path / "page.html"
+        html_file.write_text("<html><body>Hallo</body></html>")
+        rec = _create_file_record(db_session, filename="page.html", mime_type="text/html", file_path=str(html_file))
+
+        html = client.get(f"/files/{rec.id}/detail").text
+
+        assert 'id="text-viewer"' in html
+        assert f"loadTextPreview('/api/files/{rec.id}/preview?version=original')" in html
+        assert "pdfInit('/api/files/" not in html
+
+    def test_image_with_processed_pdf_uses_pdf_viewer(self, client: TestClient, db_session, tmp_path, monkeypatch):
+        """An image whose processed version exists should not be loaded into an <img> tag."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "workdir", str(tmp_path))
+        img = tmp_path / "scan.jpg"
+        img.write_bytes(b"\xff\xd8\xff\xe0")
+        pdf = tmp_path / "scan.pdf"
+        pdf.write_bytes(b"%PDF-1.4 test")
+        rec = _create_file_record(
+            db_session, filename="scan.jpg", mime_type="image/jpeg", file_path=str(img), processed_path=str(pdf)
+        )
+
+        html = client.get(f"/files/{rec.id}/detail").text
+
+        assert f"pdfInit('/api/files/{rec.id}/preview?version=processed')" in html
+        assert 'id="preview-img"' not in html
+
+
 # ===========================================================================
 # file_view.html – Preview icon adapts to MIME type
 # ===========================================================================
@@ -294,6 +361,20 @@ class TestFilesPreviewModal:
         html = client.get("/files").text
         assert "closePreviewModal" in html
         assert "Escape" in html
+
+    def test_preview_modal_renders_processed_version_as_pdf(self, client: TestClient, db_session, tmp_path):
+        """The modal must render the processed version as PDF regardless of the original MIME type."""
+        pdf = tmp_path / "modal.pdf"
+        pdf.write_bytes(b"%PDF-1.4")
+        _create_file_record(db_session, file_path=str(pdf))
+
+        html = client.get("/files").text
+        start = html.index("function _pmLoadPreview")
+        body = html[start : html.index("function closePreviewModal")]
+        assert "if (version === 'processed')" in body
+        processed_branch = body[body.index("if (version === 'processed')") :]
+        # First renderer in the processed branch must be the PDF renderer
+        assert processed_branch.index("_pmRenderPdf") < processed_branch.index("_pmRenderText")
 
     def test_preview_modal_footer_links(self, client: TestClient, db_session, tmp_path):
         """Preview modal JS should include download and full-view links."""
