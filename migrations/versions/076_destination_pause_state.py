@@ -8,12 +8,31 @@ down_revision = "075_file_destination_links"
 branch_labels = None
 depends_on = None
 
+_TABLE = "user_integrations"
+
+
+def _columns() -> set[str] | None:
+    inspector = sa.inspect(op.get_bind())
+    if not inspector.has_table(_TABLE):
+        return None
+    return {column["name"] for column in inspector.get_columns(_TABLE)}
+
 
 def upgrade() -> None:
-    op.add_column("user_integrations", sa.Column("paused_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("user_integrations", sa.Column("paused_reason", sa.String(20), nullable=True))
+    columns = _columns()
+    if columns is None:
+        return
+    if "paused_at" not in columns:
+        op.add_column(_TABLE, sa.Column("paused_at", sa.DateTime(timezone=True), nullable=True))
+    if "paused_reason" not in columns:
+        op.add_column(_TABLE, sa.Column("paused_reason", sa.String(20), nullable=True))
 
 
 def downgrade() -> None:
-    op.drop_column("user_integrations", "paused_reason")
-    op.drop_column("user_integrations", "paused_at")
+    columns = _columns()
+    if columns is None:
+        return
+    if "paused_reason" in columns:
+        op.drop_column(_TABLE, "paused_reason")
+    if "paused_at" in columns:
+        op.drop_column(_TABLE, "paused_at")
