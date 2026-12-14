@@ -424,6 +424,34 @@ remaining capacity is still unsafe, the dump is skipped before writing data and
 the dashboard shows an actionable diagnostic. For production, mount
 `BACKUP_DIR` on a dedicated volume and configure a remote destination.
 
+### Restore verification
+
+A backup only counts once it has been restored. Every new archive is checked for
+size, SHA-256 checksum, a complete gzip stream and the dump markers of its backend
+before retention may treat it as a recovery point. With
+`BACKUP_RESTORE_VERIFICATION_ENABLED=true` DocuElevate also restores archives:
+
+- **SQLite:** each new archive is replayed into a temporary file right after the dump.
+- **PostgreSQL:** the `verify_backup_restore` task runs every Sunday at 05:15 UTC on the
+  backup queue. It restores the newest archive into a temporary database
+  `docuelevate_restore_verify_<random>` on the server in
+  `BACKUP_RESTORE_VERIFICATION_POSTGRES_URL`, inside one transaction with
+  `ON_ERROR_STOP`, skipping owner and privilege statements (like
+  `pg_restore --no-owner --no-privileges`). It then checks that tables and an Alembic
+  revision exist and drops the database again, also when the restore fails.
+- **MySQL / MariaDB:** structural validation only.
+
+The verification server must be a separate PostgreSQL instance (for example a small
+throw-away pod or managed instance) with the same or a newer major version than the
+live database, a user with `CREATEDB`, and enough disk for one restored copy. The
+task refuses to run when its host and port match `DATABASE_URL`. A restore never
+targets the live database.
+
+Results (`passed`, `failed` when the dump does not restore, `error` when the check
+itself could not run) are stored on the archive and shown on the backup dashboard and
+in `GET /api/backup/storage` (`last_verification`). To check a specific archive on
+demand: `celery -A app.celery_worker call app.tasks.backup_tasks.verify_backup_restore --kwargs '{"record_id": 123}'`.
+
 ### PostgreSQL – manual backup/restore
 
 **Manual backup using DocuElevate's archive format (for use with the UI restore):**

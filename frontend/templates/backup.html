@@ -79,7 +79,7 @@
   <section class="mb-6 rounded-lg border {% if backup_restore_verification_healthy %}border-gray-200{% else %}border-red-200{% endif %} bg-white p-4 text-sm" aria-labelledby="backup-verification-heading">
     <h2 id="backup-verification-heading" class="font-semibold text-gray-900">Restore verification</h2>
     <p class="mt-1 text-gray-600">
-      {% if backup_restore_verification_enabled %}Enabled for isolated SQLite restore checks.{% else %}Disabled by default.{% endif %}
+      {% if backup_restore_verification_enabled %}Enabled: SQLite archives after each backup, PostgreSQL archives weekly on an isolated verification server.{% else %}Disabled by default.{% endif %}
     </p>
     {% if last_backup_verification %}
     <p class="mt-1 text-gray-600">

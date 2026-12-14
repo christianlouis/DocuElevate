@@ -1191,7 +1191,7 @@ class BackupRecord(Base):
 
     # Optional isolated restore verification result for this archive
     verification_at = Column(DateTime(timezone=True), nullable=True)
-    verification_status = Column(String(20), nullable=True)  # passed | failed | skipped | unsupported
+    verification_status = Column(String(20), nullable=True)  # passed | failed | error | skipped | unsupported
     verification_detail = Column(Text, nullable=True)
 
     # Storage destination where a remote copy was uploaded (e.g. "s3", "dropbox", "email")

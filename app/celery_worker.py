@@ -12,7 +12,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.imap_pipeline import download_imap_batch, publish_candidate_batches  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
-from app.tasks.backup_tasks import cleanup_old_backups, create_backup  # noqa: F401
+from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401
     backfill_missing_metadata,
     cleanup_temp_files,
@@ -205,6 +205,20 @@ celery.conf.beat_schedule = {
             "options": {"expires": 3600},
         }
         if settings.backup_enabled
+        else None
+    ),
+    # Weekly isolated PostgreSQL restore verification – Sunday 05:15 UTC, after
+    # the weekly backup.  Restores the newest archive into a throw-away
+    # database on BACKUP_RESTORE_VERIFICATION_POSTGRES_URL and drops it again.
+    "backup-restore-verify": (
+        {
+            "task": "app.tasks.backup_tasks.verify_backup_restore",
+            "schedule": crontab(hour="5", minute="15", day_of_week="0"),
+            "options": {"expires": 6 * 3600},
+        }
+        if settings.backup_enabled
+        and settings.backup_restore_verification_enabled
+        and settings.backup_restore_verification_postgres_url
         else None
     ),
 }

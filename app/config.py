@@ -1275,9 +1275,23 @@ class Settings(BaseSettings):
     backup_restore_verification_enabled: bool = Field(
         default=False,
         description=(
-            "Run an isolated restore verification for new SQLite backups. "
-            "Disabled by default; PostgreSQL/MySQL verification remains unsupported until an explicit isolated target exists."
+            "Run isolated restore verification: new SQLite backups are replayed into a temporary file, and "
+            "PostgreSQL backups are restored on a schedule into a throw-away database on "
+            "backup_restore_verification_postgres_url. MySQL verification is not supported. Disabled by default."
         ),
+    )
+    backup_restore_verification_postgres_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "PostgreSQL server used only for restore verification, e.g. postgresql://verify:pass@scratch-db:5432/postgres. "
+            "The user needs CREATEDB. Each run creates and drops a temporary database there. "
+            "Must not be the live database server; verification refuses to run against it."
+        ),
+    )
+    backup_restore_verification_timeout_seconds: int = Field(
+        default=7200,
+        ge=60,
+        description="Maximum duration of one isolated PostgreSQL restore verification in seconds. Default: 7200.",
     )
     backup_dir: Optional[str] = Field(
         default=None,
