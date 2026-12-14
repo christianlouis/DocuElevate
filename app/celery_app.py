@@ -93,6 +93,8 @@ celery.conf.task_routes = {
     # remains document_processor for standalone deployments.
     "app.tasks.backup_tasks.create_backup": {"queue": settings.celery_backup_queue},
     "app.tasks.backup_tasks.cleanup_old_backups": {"queue": settings.celery_backup_queue},
+    # Split dry run (#1355): light PDF text reads, kept with document work.
+    "scan_split_candidates": {"queue": "document_processor"},
     "app.tasks.*": {"queue": "document_processor"},
 }
 

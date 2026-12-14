@@ -1,0 +1,156 @@
+"""Dry run for splitting multi-letter scans (#1355).
+
+``scan_split_candidates`` walks the stored PDFs in id order, proposes a split
+for each with :mod:`app.utils.document_boundaries`, and stores the proposal in
+``document_split_proposals``. It never changes a ``FileRecord``, a share or a
+destination. It works in batches and queues the next batch itself, so a run
+over a large corpus can be stopped and resumed from the last file id.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+
+from celery.exceptions import SoftTimeLimitExceeded
+
+from app.celery_app import celery
+from app.database import SessionLocal
+from app.models import DocumentSplitProposal, FileRecord
+from app.utils.document_boundaries import DETECTOR_VERSION, extract_page_texts, propose_split
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_BATCH_SIZE = 100
+MAX_BATCH_SIZE = 500
+
+STATUS_SINGLE = "single"
+STATUS_PROPOSED = "proposed"
+STATUS_NEEDS_REVIEW = "needs_review"
+STATUS_SKIPPED = "skipped"
+STATUS_ERROR = "error"
+
+
+def _is_pdf(record: FileRecord) -> bool:
+    mime = (record.mime_type or "").lower()
+    if mime:
+        return mime == "application/pdf"
+    name = record.original_filename or record.local_filename or ""
+    return name.lower().endswith(".pdf")
+
+
+def source_pdf_path(record: FileRecord) -> str | None:
+    """Return the first existing PDF for *record* that is likely to carry a text layer."""
+    for path in (record.processed_file_path, record.local_filename, record.original_file_path):
+        if path and path.lower().endswith(".pdf") and os.path.exists(path):
+            return path
+    return None
+
+
+def analyse_file(record: FileRecord) -> dict:
+    """Propose a split for one file and return the row values to store.
+
+    Does not touch the database; the caller stores the result.
+    """
+    path = source_pdf_path(record)
+    if not path:
+        return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
+    try:
+        texts = extract_page_texts(path)
+    except ValueError as exc:
+        return {"status": STATUS_SKIPPED, "detail": str(exc)}
+    except Exception as exc:  # noqa: BLE001 - a broken PDF must not stop the run
+        logger.warning("Split dry run could not read file_id=%s: %s", record.id, type(exc).__name__)
+        return {"status": STATUS_ERROR, "detail": type(exc).__name__}
+
+    if len(texts) < 2:
+        return {"status": STATUS_SINGLE, "page_count": len(texts), "part_count": 1, "confidence": 1.0}
+    if not any(t.strip() for t in texts):
+        return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_layer"}
+
+    proposal = propose_split(texts)
+    if proposal.needs_review:
+        status = STATUS_NEEDS_REVIEW
+    elif proposal.is_split:
+        status = STATUS_PROPOSED
+    else:
+        status = STATUS_SINGLE
+    return {
+        "status": status,
+        "page_count": proposal.page_count,
+        "part_count": proposal.part_count,
+        "confidence": round(proposal.confidence, 3),
+        "parts": json.dumps(proposal.to_dict()),
+    }
+
+
+def store_proposal(db, file_id: int, values: dict) -> DocumentSplitProposal:
+    """Insert or replace the proposal row for *file_id*."""
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+    if row is None:
+        row = DocumentSplitProposal(file_id=file_id)
+        db.add(row)
+    row.status = values["status"]
+    row.page_count = values.get("page_count")
+    row.part_count = values.get("part_count")
+    row.confidence = values.get("confidence")
+    row.parts = values.get("parts")
+    row.detail = values.get("detail")
+    row.detector_version = DETECTOR_VERSION
+    return row
+
+
+@celery.task(name="scan_split_candidates", soft_time_limit=540, time_limit=600)
+def scan_split_candidates(
+    after_id: int = 0,
+    batch_size: int = DEFAULT_BATCH_SIZE,
+    owner_id: str | None = None,
+    force: bool = False,
+    chain: bool = True,
+) -> dict:
+    """Analyse the next batch of PDFs after *after_id* and queue the following batch.
+
+    Args:
+        after_id: Only files with a larger id are analysed (resume point).
+        batch_size: Files per batch (capped at ``MAX_BATCH_SIZE``).
+        owner_id: Limit the run to one owner's files.
+        force: Recompute proposals that are already stored for this detector version.
+        chain: Queue the next batch when this one is full.
+    """
+    batch_size = max(1, min(int(batch_size), MAX_BATCH_SIZE))
+    counts: dict[str, int] = {}
+    last_id = after_id
+    with SessionLocal() as db:
+        query = db.query(FileRecord).filter(FileRecord.id > after_id, FileRecord.is_duplicate.is_(False))
+        if owner_id:
+            query = query.filter(FileRecord.owner_id == owner_id)
+        records = query.order_by(FileRecord.id).limit(batch_size).all()
+        done: set[int] = set()
+        if not force and records:
+            done = {
+                fid
+                for (fid,) in db.query(DocumentSplitProposal.file_id).filter(
+                    DocumentSplitProposal.file_id.in_([r.id for r in records]),
+                    DocumentSplitProposal.detector_version == DETECTOR_VERSION,
+                )
+            }
+        timed_out = False
+        try:
+            for record in records:
+                if record.id not in done and _is_pdf(record):
+                    values = analyse_file(record)
+                    store_proposal(db, record.id, values)
+                    db.commit()
+                    counts[values["status"]] = counts.get(values["status"], 0) + 1
+                last_id = record.id
+        except SoftTimeLimitExceeded:
+            db.rollback()
+            timed_out = True
+            logger.warning("Split dry run hit its time limit after file_id=%s; resuming from there", last_id)
+
+    more = timed_out or len(records) == batch_size
+    if chain and more:
+        scan_split_candidates.delay(after_id=last_id, batch_size=batch_size, owner_id=owner_id, force=force, chain=True)
+    logger.info("Split dry run batch done: after_id=%s last_id=%s counts=%s more=%s", after_id, last_id, counts, more)
+    return {"after_id": after_id, "last_id": last_id, "counts": counts, "more": more}
