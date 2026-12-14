@@ -38,6 +38,7 @@ from app.utils.automation_hooks import SAMPLE_PAYLOADS, get_event_owner_id
 from app.utils.filename_utils import sanitize_filename
 from app.utils.network import is_private_ip
 from app.utils.webhook import VALID_EVENTS
+from app.utils.workdir_capacity import ensure_intake_capacity
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/automation", tags=["automation"])
@@ -342,6 +343,7 @@ def action_upload(
         except QuotaExceeded as exc:
             raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)) from exc
     workdir = settings.workdir or tempfile.gettempdir()
+    ensure_intake_capacity(workdir)
     upload_dir = os.path.join(workdir, "uploads")
     os.makedirs(upload_dir, exist_ok=True)
 

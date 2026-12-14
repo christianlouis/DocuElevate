@@ -21,6 +21,7 @@ from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
 from app.utils.filename_utils import sanitize_filename
 from app.utils.network import is_private_ip
 from app.utils.user_scope import get_document_upload_owner_id
+from app.utils.workdir_capacity import ensure_intake_capacity
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -156,6 +157,7 @@ async def process_url(
     """
     upload_owner_id = get_document_upload_owner_id(request)
     url = str(url_request.url)
+    ensure_intake_capacity()
 
     # Validate URL safety (SSRF protection)
     validate_url_safety(url)

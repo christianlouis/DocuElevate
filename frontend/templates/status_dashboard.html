@@ -28,6 +28,13 @@
       {% if container_info.runtime_info %}
       <p><strong>{{ _("status.container_started") }}:</strong> {{ container_info.runtime_info }}</p>
       {% endif %}
+      {% if workdir_capacity %}
+      <p>
+        <strong>{{ _("status.workdir_free") }}:</strong>
+        {% if workdir_capacity.free_bytes is not none %}{{ (workdir_capacity.free_bytes / 1073741824) | round(1) }} GB{% else %}?{% endif %}
+        {% if workdir_capacity.status != 'ok' %}<span class="text-red-700 font-semibold">({{ _("status.intake_paused") }})</span>{% endif %}
+      </p>
+      {% endif %}
     </div>
   </div>
 

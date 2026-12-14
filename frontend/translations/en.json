@@ -2266,6 +2266,8 @@
   "status.error_testing_notifications": "Error testing notifications: ",
   "status.extracted_tags": "Extracted Tags",
   "status.git_commit": "Git Commit",
+  "status.workdir_free": "Free space in work directory",
+  "status.intake_paused": "new intake paused, not enough free space",
   "status.inactive": "Inactive",
   "status.json_parse_issue": "JSON parse issue: ",
   "status.last_check": "Last Check",
