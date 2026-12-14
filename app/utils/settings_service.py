@@ -3298,6 +3298,29 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    # Unreadable PDF repair
+    "pdf_repair_enabled": {
+        "category": "Processing",
+        "description": (
+            "Give a PDF that cannot be parsed one local repair attempt (qpdf, then Ghostscript) "
+            "before it is marked as invalid. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "pdf_rasterize_fallback_enabled": {
+        "category": "Processing",
+        "description": (
+            "If the repair fails, render the still readable pages to images and continue with OCR. "
+            "Rescues badly damaged scans but costs an OCR run per page. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Deduplication
     "enable_deduplication": {
         "category": "Processing",

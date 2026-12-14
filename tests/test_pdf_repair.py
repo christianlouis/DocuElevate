@@ -1,0 +1,163 @@
+"""Tests for the one-shot repair of unreadable PDFs (#1349)."""
+
+from unittest.mock import patch
+
+import pikepdf
+import pytest
+
+from app.tasks.process_document import process_document
+from app.utils import pdf_repair
+from app.utils.pdf_repair import is_readable_pdf, repair_pdf
+
+
+def _write_valid_pdf(path) -> None:
+    pdf = pikepdf.new()
+    pdf.add_blank_page()
+    pdf.save(str(path))
+
+
+@pytest.mark.unit
+class TestIsReadablePdf:
+    def test_valid_pdf(self, tmp_path):
+        path = tmp_path / "ok.pdf"
+        _write_valid_pdf(path)
+        assert is_readable_pdf(str(path)) is True
+
+    def test_garbage_and_empty(self, tmp_path):
+        garbage = tmp_path / "garbage.pdf"
+        garbage.write_bytes(b"not a pdf at all")
+        empty = tmp_path / "empty.pdf"
+        empty.write_bytes(b"")
+        assert is_readable_pdf(str(garbage)) is False
+        assert is_readable_pdf(str(empty)) is False
+        assert is_readable_pdf(str(tmp_path / "missing.pdf")) is False
+
+
+@pytest.mark.unit
+class TestRepairPdf:
+    def test_pikepdf_recovers_damaged_xref(self, tmp_path):
+        """A PDF whose cross-reference table points to the wrong offsets is rebuilt by qpdf."""
+        source = tmp_path / "src.pdf"
+        _write_valid_pdf(source)
+        data = source.read_bytes()
+        start = data.rindex(b"startxref")
+        damaged = data[:start] + b"startxref\n999999\n%%EOF\n"
+        path = tmp_path / "damaged.pdf"
+        path.write_bytes(damaged)
+
+        assert repair_pdf(str(path)) == "pikepdf"
+        assert is_readable_pdf(str(path))
+        assert path.read_bytes() != damaged
+
+    @patch.object(pdf_repair, "_repair_with_ghostscript", return_value=False)
+    def test_unrepairable_file_is_left_untouched(self, _gs, tmp_path):
+        path = tmp_path / "broken.pdf"
+        path.write_bytes(b"%PDF-1.4\n garbage without objects")
+        assert repair_pdf(str(path)) is None
+        assert path.read_bytes() == b"%PDF-1.4\n garbage without objects"
+        # No temporary files are left next to the document.
+        assert [p.name for p in tmp_path.iterdir()] == ["broken.pdf"]
+
+    @patch.object(pdf_repair, "settings")
+    def test_disabled_does_nothing(self, mock_settings, tmp_path):
+        mock_settings.pdf_repair_enabled = False
+        path = tmp_path / "broken.pdf"
+        path.write_bytes(b"%PDF-1.4\n garbage")
+        with patch.object(pdf_repair, "_repair_with_pikepdf") as pike:
+            assert repair_pdf(str(path)) is None
+        pike.assert_not_called()
+
+    @patch.object(pdf_repair, "_repair_with_ghostscript", return_value=False)
+    @patch.object(pdf_repair, "_repair_with_pikepdf", return_value=False)
+    @patch.object(pdf_repair, "settings")
+    def test_rasterize_fallback_only_when_enabled(self, mock_settings, _pike, _gs, tmp_path):
+        mock_settings.pdf_repair_enabled = True
+        path = tmp_path / "broken.pdf"
+        path.write_bytes(b"%PDF-1.4\n garbage")
+
+        def fake_rasterize(src, dst, timeout, work_dir):
+            _write_valid_pdf(dst)
+            return True
+
+        with patch.object(pdf_repair, "_rasterize", side_effect=fake_rasterize) as rasterize:
+            mock_settings.pdf_rasterize_fallback_enabled = False
+            assert repair_pdf(str(path)) is None
+            rasterize.assert_not_called()
+
+            mock_settings.pdf_rasterize_fallback_enabled = True
+            assert repair_pdf(str(path)) == "rasterize"
+            assert is_readable_pdf(str(path))
+
+    def test_rasterize_without_rendered_pages_fails(self, tmp_path):
+        work_dir = tmp_path / "pages"
+        work_dir.mkdir()
+        with patch.object(pdf_repair, "_run", return_value=False):
+            assert pdf_repair._rasterize("in.pdf", str(tmp_path / "out.pdf"), 5, str(work_dir)) is False
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_continues_after_successful_repair(db_session, tmp_path):
+    """An unparseable PDF that the repair fixes is processed instead of marked invalid."""
+    test_pdf = tmp_path / "test.pdf"
+    test_pdf.write_bytes(b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n")
+
+    def fake_repair(path):
+        _write_valid_pdf(path)
+        return "ghostscript"
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress") as mock_log,
+        patch("app.tasks.process_document.repair_pdf", side_effect=fake_repair) as mock_repair,
+        patch.object(process_document, "retry"),
+        patch("app.tasks.process_document.mark_bulk_terminal_failure") as mark_terminal,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="provided.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+    assert result.get("status") != "Invalid PDF"
+    mock_repair.assert_called_once()
+    mark_terminal.assert_not_called()
+    repair_calls = [c for c in mock_log.call_args_list if c.args[1] == "repair_pdf"]
+    assert [c.args[2] for c in repair_calls] == ["in_progress", "success"]
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_process_document_marks_invalid_after_failed_repair(db_session, tmp_path):
+    """A PDF that stays unreadable after one repair attempt ends as invalid, without a retry."""
+    test_pdf = tmp_path / "test.pdf"
+    test_pdf.write_bytes(b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n")
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.repair_pdf", return_value=None) as mock_repair,
+        patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.process_document.mark_bulk_terminal_failure"),
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="provided.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+    assert result["status"] == "Invalid PDF"
+    mock_repair.assert_called_once()
+    mock_retry.assert_not_called()

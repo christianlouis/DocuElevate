@@ -1366,6 +1366,22 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Unreadable PDFs (#1349): one repair attempt before the file is marked invalid
+    pdf_repair_enabled: bool = Field(
+        default=True,
+        description=(
+            "Give a PDF that cannot be parsed one local repair attempt (qpdf, then Ghostscript) "
+            "before it is marked as invalid. Default: True."
+        ),
+    )
+    pdf_rasterize_fallback_enabled: bool = Field(
+        default=False,
+        description=(
+            "If the repair fails, render the still readable pages to images and continue with OCR. "
+            "Rescues badly damaged scans but costs an OCR run per page. Default: False."
+        ),
+    )
+
     # Deduplication settings - prevents processing of duplicate files
     enable_deduplication: bool = Field(
         default=True,
