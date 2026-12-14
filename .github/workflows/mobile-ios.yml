@@ -28,13 +28,31 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    name: Decide whether to build
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        # "[skip ios]" (or the old "[skip eas]") in the commit TITLE skips the
+        # build. Only the first line counts: squash merges paste the PR text
+        # into the body, which may mention the marker.
+        run: |
+          title="${MESSAGE%%$'\n'*}"
+          if [ "$EVENT" != "workflow_dispatch" ] && { [[ "$title" == *"[skip ios]"* ]] || [[ "$title" == *"[skip eas]"* ]]; }; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
   testflight:
     name: Build and upload to TestFlight
-    # "[skip ios]" (or the old "[skip eas]") in the head commit skips the build.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (!contains(github.event.head_commit.message, '[skip ios]') &&
-       !contains(github.event.head_commit.message, '[skip eas]'))
+    needs: gate
+    if: needs.gate.outputs.build == 'true'
     runs-on: xcode-27
     timeout-minutes: 75
     env:
