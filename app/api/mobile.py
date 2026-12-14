@@ -108,7 +108,8 @@ class DeviceResponse(BaseModel):
     platform: str
     push_token_preview: str
     is_active: bool
-    created_at: datetime
+    # Rows from before the column had a database default have no value.
+    created_at: datetime | None
     last_seen_at: datetime | None
 
 
@@ -228,6 +229,8 @@ async def register_device(
     if existing:
         existing.is_active = True
         existing.last_seen_at = now
+        if existing.created_at is None:
+            existing.created_at = now
         if body.device_name:
             existing.device_name = body.device_name
         try:
@@ -245,6 +248,7 @@ async def register_device(
         platform=platform,
         push_token=body.push_token,
         is_active=True,
+        created_at=now,
         last_seen_at=now,
     )
     try:

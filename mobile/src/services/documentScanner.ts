@@ -22,6 +22,17 @@ export class ScannerUnavailableError extends Error {
 /** Long side of an A4 page in PDF points; pages are scaled to roughly A4. */
 const A4_LONG_SIDE_PT = 842;
 
+/**
+ * Long side of a scanned page in pixels before it goes into the PDF.  About
+ * 200 dpi on A4: sharp enough for OCR, but a page is a few hundred KB instead
+ * of the 3–5 MB a full-resolution camera image takes.  Large scans failed to
+ * upload on slow connections (December 2026).
+ */
+export const MAX_PAGE_LONG_SIDE_PX = 2200;
+
+/** JPEG quality for the shrunk pages (0–1). */
+export const PAGE_JPEG_QUALITY = 0.6;
+
 interface ScannerModule {
   scanDocument(options: { croppedImageQuality?: number; responseType?: string }): Promise<{
     scannedImages?: string[];
@@ -54,6 +65,73 @@ export function scanFilename(date: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   return `Scan ${day} ${pad(date.getHours())}-${pad(date.getMinutes())}.pdf`;
+}
+
+/** Target size for a page image, keeping its aspect ratio; null when it is small enough. */
+export function shrinkSize(width: number, height: number): { width: number; height: number } | null {
+  const longSide = Math.max(width, height);
+  if (longSide <= MAX_PAGE_LONG_SIDE_PX) return null;
+  const scale = MAX_PAGE_LONG_SIDE_PX / longSide;
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+interface ImageRefLike {
+  width: number;
+  height: number;
+  saveAsync(options: { compress?: number; format?: string }): Promise<{ uri: string }>;
+  release?: () => void;
+}
+
+interface ManipulatorModule {
+  ImageManipulator: {
+    manipulate(uri: string): {
+      resize(size: { width?: number | null; height?: number | null }): unknown;
+      renderAsync(): Promise<ImageRefLike>;
+      release?: () => void;
+    };
+  };
+  SaveFormat: { JPEG: string };
+}
+
+/**
+ * Downscale and recompress one page image.  Returns the original URI when the
+ * image manipulator is not available or fails, so a scan never gets lost over
+ * this optimisation.
+ */
+export async function shrinkPage(uri: string): Promise<string> {
+  let manipulator: ManipulatorModule;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    manipulator = require("expo-image-manipulator") as ManipulatorModule;
+  } catch {
+    return uri;
+  }
+  const refs: { release?: () => void }[] = [];
+  try {
+    const context = manipulator.ImageManipulator.manipulate(uri);
+    refs.push(context);
+    let image = await context.renderAsync();
+    refs.push(image);
+    const size = shrinkSize(image.width, image.height);
+    if (size) {
+      context.resize(size);
+      image = await context.renderAsync();
+      refs.push(image);
+    }
+    const saved = await image.saveAsync({ compress: PAGE_JPEG_QUALITY, format: manipulator.SaveFormat.JPEG });
+    return saved.uri;
+  } catch (error) {
+    console.warn("[scan] could not shrink page, using the original", error);
+    return uri;
+  } finally {
+    for (const ref of refs) {
+      try {
+        ref.release?.();
+      } catch {
+        // already released
+      }
+    }
+  }
 }
 
 /** Scale an image so its long side is about one A4 page, keeping its aspect ratio. */
@@ -105,8 +183,17 @@ export async function scanDocumentToPdf(): Promise<{ uri: string; filename: stri
   if (result.status === "cancel" || pages.length === 0) return null;
 
   const filename = scanFilename();
-  const uri = await imagesToPdf(pages, filename);
-  // The page images are no longer needed once they are in the PDF.
-  await Promise.all(pages.map((page) => FileSystem.deleteAsync(page, { idempotent: true }).catch(() => undefined)));
+  const shrunk: string[] = [];
+  for (const page of pages) shrunk.push(await shrinkPage(page));
+  let uri: string;
+  try {
+    uri = await imagesToPdf(shrunk, filename);
+  } finally {
+    // The page images are no longer needed once they are in the PDF.
+    const temporary = new Set([...pages, ...shrunk]);
+    await Promise.all(
+      [...temporary].map((file) => FileSystem.deleteAsync(file, { idempotent: true }).catch(() => undefined))
+    );
+  }
   return { uri, filename };
 }

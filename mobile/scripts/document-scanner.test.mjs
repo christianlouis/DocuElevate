@@ -17,7 +17,7 @@ const js = ts.transpileModule(source, {
 }).outputText;
 
 /** Load documentScanner.ts with an in-memory file system and a fake scanner. */
-function load({ scanner, files = new Map() } = {}) {
+function load({ scanner, files = new Map(), manipulator } = {}) {
   const deleted = [];
   const fileSystem = {
     cacheDirectory: "file:///cache/",
@@ -32,6 +32,10 @@ function load({ scanner, files = new Map() } = {}) {
   const fakeRequire = (name) => {
     if (name === "pdf-lib") return require("pdf-lib");
     if (name === "expo-file-system/legacy") return fileSystem;
+    if (name === "expo-image-manipulator") {
+      if (!manipulator) throw new Error("Cannot find native module 'ExpoImageManipulator'");
+      return manipulator;
+    }
     if (name === "react-native-document-scanner-plugin") {
       if (!scanner) throw new Error("TurboModuleRegistry.getEnforcing(...): 'DocumentScanner' could not be found");
       return { default: scanner };
@@ -63,6 +67,67 @@ test("scanned pages become one PDF with one page each, and the page images are r
   assert.deepEqual(deleted.sort(), ["file:///tmp/page1.jpg", "file:///tmp/page2.jpg"]);
 });
 
+/** Fake expo-image-manipulator: records resizes and "saves" a copy of the page. */
+function fakeManipulator(files, { width = 3024, height = 4032, fail = false } = {}) {
+  const calls = [];
+  let saved = 0;
+  return {
+    calls,
+    SaveFormat: { JPEG: "jpeg" },
+    ImageManipulator: {
+      manipulate(uri) {
+        let size = { width, height };
+        return {
+          resize(target) {
+            calls.push({ uri, resize: target });
+            size = target;
+            return this;
+          },
+          async renderAsync() {
+            if (fail) throw new Error("render failed");
+            return {
+              ...size,
+              async saveAsync(options) {
+                calls.push({ uri, save: options });
+                const out = `file:///cache/shrunk${++saved}.jpg`;
+                files.set(out, files.get(uri));
+                return { uri: out };
+              },
+              release() {},
+            };
+          },
+          release() {},
+        };
+      },
+    },
+  };
+}
+
+test("scanned pages are downscaled and recompressed before they go into the PDF", async () => {
+  const files = new Map([["file:///tmp/page1.jpg", JPEG_BASE64]]);
+  const manipulator = fakeManipulator(files);
+  const scanner = { scanDocument: async () => ({ status: "success", scannedImages: ["/tmp/page1.jpg"] }) };
+  const { api, deleted } = load({ scanner, files, manipulator });
+
+  const scan = await api.scanDocumentToPdf();
+  assert.ok(scan);
+  assert.deepEqual(manipulator.calls[0], { uri: "file:///tmp/page1.jpg", resize: { width: 1650, height: 2200 } });
+  assert.equal(manipulator.calls[1].save.compress, api.PAGE_JPEG_QUALITY);
+  assert.equal(manipulator.calls[1].save.format, "jpeg");
+  // Both the original page and the shrunk copy are cleaned up.
+  assert.deepEqual(deleted.sort(), ["file:///cache/shrunk1.jpg", "file:///tmp/page1.jpg"]);
+});
+
+test("a small page is only recompressed, and a failing manipulator keeps the original page", async () => {
+  const files = new Map([["file:///tmp/page1.jpg", JPEG_BASE64]]);
+  const small = fakeManipulator(files, { width: 1000, height: 1400 });
+  assert.equal(await load({ files, manipulator: small }).api.shrinkPage("file:///tmp/page1.jpg"), "file:///cache/shrunk1.jpg");
+  assert.equal(small.calls.filter((c) => c.resize).length, 0);
+
+  const broken = fakeManipulator(files, { fail: true });
+  assert.equal(await load({ files, manipulator: broken }).api.shrinkPage("file:///tmp/page1.jpg"), "file:///tmp/page1.jpg");
+});
+
 test("a cancelled scan uploads nothing", async () => {
   const { api } = load({ scanner: { scanDocument: async () => ({ status: "cancel" }) } });
   assert.equal(await api.scanDocumentToPdf(), null);
@@ -79,4 +144,6 @@ test("helpers", () => {
   assert.equal(api.toFileUri("file:///var/a.jpg"), "file:///var/a.jpg");
   assert.equal(api.scanFilename(new Date(2026, 11, 3, 9, 5)), "Scan 2026-12-03 09-05.pdf");
   assert.deepEqual(api.pageSize(1000, 500), { width: 842, height: 421 });
+  assert.equal(api.shrinkSize(2000, 1500), null);
+  assert.deepEqual(api.shrinkSize(4032, 3024), { width: 2200, height: 1650 });
 });

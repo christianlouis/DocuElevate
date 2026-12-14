@@ -15,7 +15,28 @@ export { ApiError };
 /** True when the error means the device could not reach the server at all. */
 export function isNetworkError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  return err.name === "TypeError" && /network request failed|failed to fetch|load failed/i.test(err.message);
+  if (err.name === "AbortError") return true;
+  return (
+    err.name === "TypeError" &&
+    /network request failed|network request timed out|failed to fetch|load failed|timed out/i.test(err.message)
+  );
+}
+
+/** True when the request took too long (slow uplink, large upload). */
+export function isTimeoutError(err: unknown): boolean {
+  return err instanceof Error && /timed out|timeout/i.test(err.message);
+}
+
+/**
+ * Short technical reason for an error, shown in small print under a generic
+ * message.  The app has no crash reporting, so this is how a screenshot from
+ * a user tells us what actually went wrong ("HTTP 413", "TypeError: …").
+ */
+export function errorDetail(err: unknown): string | undefined {
+  if (err instanceof ApiError) return `HTTP ${err.status}`;
+  if (err instanceof Error) return `${err.name}: ${err.message}`.slice(0, 160);
+  if (typeof err === "string") return err.slice(0, 160);
+  return undefined;
 }
 
 /**
@@ -26,9 +47,11 @@ export function isNetworkError(err: unknown): boolean {
  * Everything else maps to a short localized message, or to `fallbackKey`.
  */
 export function userMessage(err: unknown, fallbackKey = "errors.generic"): string {
+  if (isTimeoutError(err)) return t("errors.timeout");
   if (isNetworkError(err)) return t("errors.network");
   if (err instanceof ApiError) {
     if (err.status === 401) return t("errors.session_expired");
+    if (err.status === 413) return t("errors.too_large");
     if (err.status >= 500) return t("errors.server");
     if (err.message && !/^HTTP \d+$/.test(err.message)) return err.message;
   }

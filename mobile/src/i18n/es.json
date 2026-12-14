@@ -135,7 +135,9 @@
     "network": "Sin conexión con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.",
     "server": "El servidor tiene problemas en este momento. Inténtalo de nuevo en un momento.",
     "session_expired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
-    "generic": "Algo salió mal. Inténtalo de nuevo."
+    "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "timeout": "La subida tardó demasiado. Comprueba tu conexión e inténtalo de nuevo.",
+    "too_large": "El archivo es demasiado grande para el servidor."
   },
   "qr": {
     "permission_msg": "DocuElevate necesita acceso a la cámara para escanear el código QR de inicio de sesión.",

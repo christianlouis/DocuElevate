@@ -201,7 +201,9 @@
     "network": "No connection to the server. Check your internet connection and try again.",
     "server": "The server is having trouble right now. Please try again in a moment.",
     "session_expired": "Your session has expired. Please sign in again.",
-    "generic": "Something went wrong. Please try again."
+    "generic": "Something went wrong. Please try again.",
+    "timeout": "The upload took too long. Check your connection and try again.",
+    "too_large": "The file is too large for the server."
   },
   "qr": {
     "permission_msg": "DocuElevate needs camera access to scan the login QR code.",

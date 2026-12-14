@@ -135,7 +135,9 @@
     "network": "Pas de connexion au serveur. Vérifiez votre connexion internet et réessayez.",
     "server": "Le serveur rencontre un problème. Veuillez réessayer dans un instant.",
     "session_expired": "Votre session a expiré. Veuillez vous reconnecter.",
-    "generic": "Une erreur s'est produite. Veuillez réessayer."
+    "generic": "Une erreur s'est produite. Veuillez réessayer.",
+    "timeout": "L'envoi a pris trop de temps. Vérifiez votre connexion et réessayez.",
+    "too_large": "Le fichier est trop volumineux pour le serveur."
   },
   "qr": {
     "permission_msg": "DocuElevate a besoin de l'appareil photo pour scanner le QR code de connexion.",

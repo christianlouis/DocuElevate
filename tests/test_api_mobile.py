@@ -231,6 +231,27 @@ class TestRegisterDevice:
         finally:
             _cleanup(app)
 
+    def test_register_existing_device_without_created_at(self, mob_engine, mob_session):
+        """A device row with no created_at (older rows in prod) is refreshed instead of failing with 500."""
+        from app.main import app
+
+        mob_session.add(MobileDevice(owner_id=_OWNER, platform="ios", push_token=_EXPO_TOKEN, is_active=False))
+        mob_session.commit()
+        mob_session.query(MobileDevice).update({MobileDevice.created_at: None})
+        mob_session.commit()
+
+        client = _make_client(mob_engine)
+        try:
+            resp = client.post(
+                "/api/mobile/register-device",
+                json={"push_token": _EXPO_TOKEN, "platform": "ios"},
+            )
+            assert resp.status_code == 201
+            assert resp.json()["created_at"] is not None
+            assert resp.json()["is_active"] is True
+        finally:
+            _cleanup(app)
+
     def test_register_invalid_platform(self, mob_engine):
         """An invalid platform value is rejected with 422."""
         from app.main import app

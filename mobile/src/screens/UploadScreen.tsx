@@ -30,7 +30,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
 import { ScannerUnavailableError, scanDocumentToPdf, scanFilename } from "../services/documentScanner";
-import { userMessage } from "../utils/errors";
+import { errorDetail, userMessage } from "../utils/errors";
 import { normalizeFileUri } from "../utils/normalizeUri";
 import api from "../services/api";
 import { useLocale, t } from "../i18n";
@@ -43,6 +43,8 @@ interface UploadItem {
   filename: string;
   status: "pending" | "uploading" | "done" | "error";
   error?: string;
+  /** Technical reason in small print, so a screenshot shows what failed. */
+  errorDetail?: string;
   taskId?: string;
   /** Sanitised filename returned by the server – used to search for the record. */
   originalFilename?: string;
@@ -161,9 +163,11 @@ export default function UploadScreen() {
     } catch (err: unknown) {
       // Allow retrying this URI on failure.
       uploadedUrisRef.current.delete(normUri);
+      console.warn("[uploadFile] upload failed", err);
       const msg = userMessage(err, "upload.failed");
+      const detail = errorDetail(err);
       setUploads((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: "error", error: msg } : item))
+        prev.map((item) => (item.id === id ? { ...item, status: "error", error: msg, errorDetail: detail } : item))
       );
     }
   }, [ensureLocalUri]);
@@ -175,7 +179,7 @@ export default function UploadScreen() {
     setUploads((prev) =>
       prev.map((u) =>
         u.id === item.id
-          ? { ...u, status: "uploading" as const, error: undefined, serverStatus: undefined, fileId: undefined, taskId: undefined, originalFilename: undefined }
+          ? { ...u, status: "uploading" as const, error: undefined, errorDetail: undefined, serverStatus: undefined, fileId: undefined, taskId: undefined, originalFilename: undefined }
           : u
       )
     );
@@ -207,9 +211,11 @@ export default function UploadScreen() {
         );
       }
     } catch (err: unknown) {
+      console.warn("[retryUpload] upload failed", err);
       const msg = userMessage(err, "upload.failed");
+      const detail = errorDetail(err);
       setUploads((prev) =>
-        prev.map((u) => (u.id === item.id ? { ...u, status: "error", error: msg } : u))
+        prev.map((u) => (u.id === item.id ? { ...u, status: "error", error: msg, errorDetail: detail } : u))
       );
     }
   }, [ensureLocalUri]);
@@ -517,6 +523,11 @@ function UploadRow({
         {item.status === "error" && (
           <View>
             <Text style={rowStyles.statusError}>{item.error}</Text>
+            {!!item.errorDetail && (
+              <Text style={rowStyles.errorDetail} selectable>
+                {item.errorDetail}
+              </Text>
+            )}
             {canRetry && (
               <Text style={rowStyles.retryHint}>{t("upload.tap_retry")}</Text>
             )}
@@ -603,5 +614,6 @@ const rowStyles = StyleSheet.create({
   statusDone: { fontSize: 12, color: "#059669" },
   statusQueued: { fontSize: 12, color: "#6b7280" },
   statusError: { fontSize: 12, color: "#dc2626" },
+  errorDetail: { fontSize: 11, color: "#9ca3af", marginTop: 2 },
   retryHint: { fontSize: 12, color: "#1e40af", fontWeight: "600", marginTop: 4 },
 });

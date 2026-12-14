@@ -135,7 +135,9 @@
     "network": "Nessuna connessione al server. Controlla la connessione internet e riprova.",
     "server": "Il server ha un problema in questo momento. Riprova tra poco.",
     "session_expired": "La sessione è scaduta. Accedi di nuovo.",
-    "generic": "Qualcosa è andato storto. Riprova."
+    "generic": "Qualcosa è andato storto. Riprova.",
+    "timeout": "Il caricamento ha richiesto troppo tempo. Controlla la connessione e riprova.",
+    "too_large": "Il file è troppo grande per il server."
   },
   "qr": {
     "permission_msg": "DocuElevate ha bisogno della fotocamera per scansionare il codice QR di accesso.",
