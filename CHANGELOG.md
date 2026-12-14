@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.212.1 (2026-12-14)
+
+### Bug Fixes
+
+- **preview**: Show processed PDF with the PDF viewer for HTML files
+  ([#1396](https://github.com/christianlouis/DocuElevate/pull/1396),
+  [`fbad9d2`](https://github.com/christianlouis/DocuElevate/commit/fbad9d2e070b1711a63d6070d59f80e3ed1bc106))
+
+
 ## v0.212.0 (2026-12-14)
 
 ### Features
