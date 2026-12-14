@@ -176,6 +176,17 @@ You can view the current status of your service credentials in the system dashbo
 2. Check the Service Status section
 3. Each service will show its current status (Valid, Invalid, or Not Configured)
 
+## Paused Destinations
+
+When one of your personal destinations is full, rejects its credentials or cannot be reached, DocuElevate pauses deliveries to it instead of letting every document fail:
+
+- Documents for that destination wait in the state *pending* and do not use up their retries. Other destinations keep receiving documents.
+- You get **one** notification when the destination pauses and **one** when it works again.
+- Every 10 minutes DocuElevate sends the oldest waiting document as a test. When that works, the destination resumes and all waiting documents are sent automatically, without duplicates.
+- The integrations page shows the paused state. After you fix the destination (free space, new credentials), run its connection test: a passing test resumes it right away.
+
+Errors that only affect one document (for example a rejected file name) do not pause a destination; they fail that document as before.
+
 ## Service-Specific Setup Instructions
 
 ### Discord Notifications

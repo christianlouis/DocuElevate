@@ -66,6 +66,7 @@ from app.models import DestinationDeliveryPart, FileRecord, IntegrationDirection
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.tasks.upload_to_evernote import upload_to_evernote_integration
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
+from app.utils import destination_health
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
@@ -1318,6 +1319,67 @@ _UPLOAD_HANDLERS[IntegrationType.EVERNOTE] = upload_to_evernote_integration
 # ---------------------------------------------------------------------------
 
 
+def _defer_delivery(
+    task_id: str, file_id: int | None, integration_id: int, itype: str, int_name: str, reason: str
+) -> dict[str, Any]:
+    """Keep a delivery waiting for a paused destination instead of failing it."""
+    log_task_progress(
+        task_id,
+        f"upload_to_user_integration_{integration_id}",
+        "pending",
+        f"Waiting: {itype} '{int_name}' is paused ({reason}); will be sent when it works again",
+        file_id=file_id,
+    )
+    with SessionLocal() as db:
+        destination_health.mark_delivery_deferred(db, file_id, integration_id, reason)
+    return {"status": "Deferred", "reason": reason, "integration_id": integration_id}
+
+
+def _resume_after_probe(integration_id: int, itype: str, int_name: str) -> None:
+    """A probe delivery worked: resume the destination and queue its waiting deliveries."""
+    with SessionLocal() as db:
+        if not destination_health.resume_destination(db, integration_id):
+            return
+        waiting = destination_health.deferred_deliveries(db, integration_id)
+    logger.info(
+        "Destination %d (%s '%s') works again; queueing %d deliveries", integration_id, itype, int_name, len(waiting)
+    )
+    destination_health.notify_resumed(int_name, itype, len(waiting))
+    for waiting_file_id, path in waiting:
+        upload_to_user_integration.delay(path, integration_id, waiting_file_id)
+
+
+@celery.task
+def probe_paused_destinations() -> dict[str, Any]:
+    """Try one waiting delivery per paused destination; success resumes it (#1346)."""
+    probed = 0
+    resumed = 0
+    with SessionLocal() as db:
+        paused = (
+            db.query(UserIntegration.id)
+            .filter(
+                UserIntegration.paused_at.is_not(None),
+                UserIntegration.is_active.is_(True),
+                UserIntegration.direction == IntegrationDirection.DESTINATION,
+            )
+            .all()
+        )
+        plan: list[tuple[int, tuple[int, str] | None]] = []
+        for (integration_id,) in paused:
+            waiting = destination_health.deferred_deliveries(db, integration_id, limit=1)
+            plan.append((integration_id, waiting[0] if waiting else None))
+        for integration_id, first in plan:
+            if first is None:
+                # Nothing is waiting: resume, the next real delivery checks the destination.
+                if destination_health.resume_destination(db, integration_id):
+                    resumed += 1
+                continue
+            file_id, path = first
+            upload_to_user_integration.delay(path, integration_id, file_id, probe=True)
+            probed += 1
+    return {"probed": probed, "resumed_without_waiting": resumed}
+
+
 @celery.task(
     base=UploadTaskWithRetry,
     bind=True,
@@ -1328,7 +1390,9 @@ _UPLOAD_HANDLERS[IntegrationType.EVERNOTE] = upload_to_evernote_integration
         DestinationDeliveryUncertain,
     ),
 )
-def upload_to_user_integration(self, file_path: str, integration_id: int, file_id: int | None = None) -> dict[str, Any]:
+def upload_to_user_integration(
+    self, file_path: str, integration_id: int, file_id: int | None = None, probe: bool = False
+) -> dict[str, Any]:
     """Upload *file_path* to the destination described by the given UserIntegration record.
 
     This task is dispatched once per active DESTINATION UserIntegration that
@@ -1339,9 +1403,12 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
         file_path: Absolute path to the processed document file.
         integration_id: Primary key of the ``UserIntegration`` record.
         file_id: Optional ``FileRecord.id`` used for progress logging.
+        probe: Send even though the destination is paused; on success the
+            destination resumes and its waiting deliveries are queued (#1346).
 
     Returns:
-        A dict with at least ``{"status": "Completed", ...}`` on success.
+        A dict with at least ``{"status": "Completed", ...}`` on success, or
+        ``{"status": "Deferred", ...}`` while the destination is paused.
 
     Raises:
         FileNotFoundError: When *file_path* does not exist.
@@ -1395,6 +1462,7 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
         itype = integration.integration_type
         int_name = integration.name
         owner_id = integration.owner_id
+        paused_reason = integration.paused_reason if isinstance(integration.paused_at, datetime) else None
         file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first() if file_id is not None else None
         if file_id is not None and file_record is None:
             raise ValueError(f"FileRecord {file_id} not found")
@@ -1449,6 +1517,9 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
         owner_id,
     )
 
+    if paused_reason and not probe:
+        return _defer_delivery(task_id, file_id, integration_id, itype, int_name, paused_reason)
+
     notion_page_created = False
     try:
         if itype == IntegrationType.VECTOR_DATABASE:
@@ -1502,6 +1573,8 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
             progress_message,
             file_id=file_id,
         )
+        if paused_reason:
+            _resume_after_probe(integration_id, itype, int_name)
         return result
 
     except Exception as exc:
@@ -1530,6 +1603,26 @@ def upload_to_user_integration(self, file_path: str, integration_id: int, file_i
         creation_outcome_uncertain = itype == IntegrationType.NOTION and (
             notion_page_created or isinstance(exc, NotionPageCreationUncertain)
         )
+        pause_reason = None if creation_outcome_uncertain else destination_health.classify_destination_error(exc)
+        if pause_reason:
+            # The destination itself cannot accept documents: pause it once and
+            # let this document wait instead of burning its retries.
+            try:
+                with SessionLocal() as db:
+                    newly_paused = destination_health.pause_destination(db, integration_id, pause_reason, public_error)
+                if newly_paused:
+                    logger.warning(
+                        "[%s] Paused destination %d (%s '%s'): %s",
+                        task_id,
+                        integration_id,
+                        itype,
+                        int_name,
+                        pause_reason,
+                    )
+                    destination_health.notify_paused(int_name, itype, pause_reason)
+                return _defer_delivery(task_id, file_id, integration_id, itype, int_name, pause_reason)
+            except Exception as pause_exc:  # noqa: BLE001 - fall back to the normal failure path
+                logger.warning("[%s] Could not pause destination %d: %s", task_id, integration_id, pause_exc)
         try:
             log_task_progress(
                 task_id,

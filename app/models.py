@@ -1366,6 +1366,11 @@ class UserIntegration(Base):
     # Last error message if the most recent operation failed (NULL = last op succeeded)
     last_error = Column(Text, nullable=True)
 
+    # Destination health (#1346): set while a destination is full, unauthorized or
+    # unreachable. Deliveries wait instead of failing until a probe succeeds.
+    paused_at = Column(DateTime(timezone=True), nullable=True)
+    paused_reason = Column(String(20), nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

@@ -1208,6 +1208,7 @@
   "integrations.paperless_settings": "Paperless NGX Settings",
   "integrations.password_label": "Password",
   "integrations.paused": "Paused",
+  "integrations.destination_paused": "Deliveries paused: this destination is full, rejected its credentials or cannot be reached. Documents wait and are sent automatically once it works again. Run the connection test after fixing it.",
   "integrations.plan_label": "Plan:",
   "integrations.port_label": "Port",
   "integrations.quota_not_available": "(not available)",
