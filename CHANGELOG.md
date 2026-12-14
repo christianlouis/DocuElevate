@@ -18,6 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#1385](https://github.com/christianlouis/DocuElevate/pull/1385),
   [`e5b32b9`](https://github.com/christianlouis/DocuElevate/commit/e5b32b9001f50ee293f4d68d0de0619f50ed8f5a))
 
+- **mobile**: Only the commit title can skip the iOS build [skip ios]
+  ([#1389](https://github.com/christianlouis/DocuElevate/pull/1389),
+  [`fd62d9e`](https://github.com/christianlouis/DocuElevate/commit/fd62d9ee1350477461970385609a2fda03a49c89))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`396441d`](https://github.com/christianlouis/DocuElevate/commit/396441d117462a80d9d2c04b4a4572b141081751))
+
+
+## Unreleased
+
+### Continuous Integration
+
+- **mobile**: Build iOS on GitHub Actions with fastlane instead of EAS
+  ([#1385](https://github.com/christianlouis/DocuElevate/pull/1385),
+  [`e5b32b9`](https://github.com/christianlouis/DocuElevate/commit/e5b32b9001f50ee293f4d68d0de0619f50ed8f5a))
+
 
 ## v0.208.2 (2026-12-14)
 
