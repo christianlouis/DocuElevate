@@ -394,8 +394,9 @@
     <!-- RIGHT: Document preview -->
     <div>
       <div class="doc-card" style="padding:1rem;">
-        {% set preview_mime = file.mime_type or 'application/pdf' %}
         {% set preview_version = 'processed' if processed_file_exists else 'original' %}
+        {#- The processed file is always a PDF, even when the original was HTML, text or an image. -#}
+        {% set preview_mime = 'application/pdf' if processed_file_exists else (file.mime_type or 'application/pdf') %}
         {% set has_preview = processed_file_exists or original_file_exists %}
 
         {% if preview_mime.startswith('image/') %}
@@ -1012,7 +1013,7 @@
   document.addEventListener('DOMContentLoaded', function() {
     {% if (processed_file_exists or original_file_exists) and file %}
       {% set pv = 'processed' if processed_file_exists else 'original' %}
-      {% set pm = file.mime_type or 'application/pdf' %}
+      {% set pm = 'application/pdf' if processed_file_exists else (file.mime_type or 'application/pdf') %}
       {% if pm.startswith('text/') %}
         loadTextPreview('/api/files/{{ file.id }}/preview?version={{ pv }}');
       {% elif not pm.startswith('image/') %}
