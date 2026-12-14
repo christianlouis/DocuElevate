@@ -2421,5 +2421,6 @@
   "integrations.size_limit_hint": "Gilt für die gesamte E-Mail samt kodiertem Anhang. Der Mailserver kann eine kleinere Grenze vorgeben. Leer lassen, um seine gemeldete Grenze zu verwenden.",
   "integrations.size_source_overrides": "Abweichende Regeln für einzelne Quellen",
   "integrations.size_inherit": "Einstellung der Senke verwenden",
-  "integrations.notion_attach_pdf": "PDF anhängen (innerhalb der Größenbegrenzung des Notion-Arbeitsplatzes)"
+  "integrations.notion_attach_pdf": "PDF anhängen (innerhalb der Größenbegrenzung des Notion-Arbeitsplatzes)",
+  "integrations.destination_paused": "Zustellung pausiert: Dieses Ziel ist voll, lehnt die Zugangsdaten ab oder ist nicht erreichbar. Dokumente warten und werden automatisch gesendet, sobald es wieder funktioniert. Führe nach der Behebung den Verbindungstest aus."
 }

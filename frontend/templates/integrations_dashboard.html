@@ -211,6 +211,12 @@
                       x-text="intg.is_active ? '{{ _('common.active') }}' : '{{ _('integrations.paused') }}'"
                     ></span>
                   </p>
+                  <template x-if="intg.paused_reason">
+                    <p class="mt-1.5 text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 break-words">
+                      <i class="fas fa-pause-circle" aria-hidden="true"></i>
+                      {{ _("integrations.destination_paused") }}
+                    </p>
+                  </template>
                   <template x-if="intg.last_error">
                     <p class="mt-1.5 text-xs text-red-600 bg-red-50 rounded px-2 py-1 break-words" x-text="displayIntegrationError(intg)"></p>
                   </template>
@@ -309,6 +315,12 @@
                       x-text="intg.is_active ? '{{ _('common.active') }}' : '{{ _('integrations.paused') }}'"
                     ></span>
                   </p>
+                  <template x-if="intg.paused_reason">
+                    <p class="mt-1.5 text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 break-words">
+                      <i class="fas fa-pause-circle" aria-hidden="true"></i>
+                      {{ _("integrations.destination_paused") }}
+                    </p>
+                  </template>
                   <template x-if="intg.last_error">
                     <p class="mt-1.5 text-xs text-red-600 bg-red-50 rounded px-2 py-1 break-words" x-text="displayIntegrationError(intg)"></p>
                   </template>

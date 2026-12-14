@@ -120,6 +120,12 @@ celery.conf.beat_schedule = {
         if settings.uptime_kuma_url
         else None
     ),
+    # Destination health (#1346): retry one waiting delivery per paused destination
+    "probe-paused-destinations": {
+        "task": "app.tasks.upload_to_user_integration.probe_paused_destinations",
+        "schedule": crontab(minute="*/10"),
+        "options": {"expires": 540},
+    },
     # Check credentials every 5 minutes
     "check-credentials-regularly": {
         "task": "app.tasks.check_credentials.check_credentials",

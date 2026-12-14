@@ -20,6 +20,7 @@ Exceeding the quota returns HTTP 403 with an actionable error message.
 
 import json
 import logging
+from datetime import datetime as datetime_type
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -340,6 +341,8 @@ def _to_response(integration: UserIntegration) -> dict[str, Any]:
         "is_active": integration.is_active,
         "last_used_at": integration.last_used_at.isoformat() if integration.last_used_at else None,
         "last_error": integration.last_error,
+        "paused_at": integration.paused_at.isoformat() if getattr(integration, "paused_at", None) else None,
+        "paused_reason": getattr(integration, "paused_reason", None),
         "created_at": integration.created_at.isoformat() if integration.created_at else None,
         "updated_at": integration.updated_at.isoformat() if integration.updated_at else None,
     }
@@ -872,11 +875,17 @@ def test_saved_integration(
 
     result = tester(config, _decode_credentials(integration.credentials))
     integration.last_error = None if result.get("success") else result.get("message")
+    was_paused = isinstance(getattr(integration, "paused_at", None), datetime_type)
     if result.get("success"):
         from datetime import datetime, timezone
 
         integration.last_used_at = datetime.now(timezone.utc)
     db.commit()
+    if result.get("success") and was_paused:
+        # A passing connection test is proof enough: resume and send what waited (#1346).
+        from app.tasks.upload_to_user_integration import _resume_after_probe
+
+        _resume_after_probe(integration.id, integration.integration_type, integration.name)
     return result
 
 
