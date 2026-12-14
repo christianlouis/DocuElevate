@@ -21,6 +21,7 @@ from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
 from app.utils.filename_utils import sanitize_filename
 from app.utils.user_scope import get_current_owner_id
+from app.utils.workdir_capacity import ensure_intake_capacity
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/intake", tags=["document-intake"])
@@ -112,6 +113,7 @@ async def intake_document(
 ) -> dict[str, Any]:
     """Store a document atomically and queue the normal ingestion pipeline."""
     principal_id, owner_id = _authenticate_intake(request, x_docuelevate_intake_secret)
+    ensure_intake_capacity()
     if owner_id:
         try:
             assert_account_active(db, owner_id)

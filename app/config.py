@@ -167,6 +167,14 @@ class Settings(BaseSettings):
     # Azure OpenAI API version (used when ai_provider="azure")
     azure_openai_api_version: str = "2024-02-01"
     workdir: str = "/workdir"
+    workdir_min_free_mb: int = Field(
+        default=5120,
+        ge=0,
+        description=(
+            "Minimum free space (MB) on the work directory. Below it, new intake (uploads, watch folders, "
+            "IMAP) pauses until space is available; already accepted documents keep processing."
+        ),
+    )
     debug: bool = False  # Default to False
 
     # Logging level for the application.  Accepts standard Python level names:

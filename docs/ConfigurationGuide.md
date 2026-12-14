@@ -27,6 +27,7 @@ Configuration is primarily done through environment variables specified in a `.e
 | `UPLOAD_DESTINATION_CONCURRENCY` | Maximum simultaneous uploads per concrete destination across workers; production compose default is 3, zero disables the gate. | `0` |
 | `UPLOAD_DESTINATION_LEASE_SECONDS` | Crash-recovery Redis lease TTL; it is kept above the upload hard time limit. | `1200` |
 | `WORKDIR`              | Working directory for the application.                  | `/workdir`                     |
+| `WORKDIR_MIN_FREE_MB`  | Minimum free space on the work directory. Below it, new intake pauses: uploads answer `503` with `Retry-After`, watch folders skip the cycle and IMAP defers downloads. Documents already accepted keep processing. One notification is sent when intake pauses and one when it resumes. Free space is shown on `/status` and in `/api/diagnostic/healthz/ready`. | `5120` |
 | `GOTENBERG_URL`        | Gotenberg PDF processing URL.                           | `http://gotenberg:3000`        |
 | `MEILISEARCH_DELETION_MODE` | Operator-only deletion contract: `managed` (default, fail-closed cleanup) or `never_used` (only with an explicit no-data attestation). | `managed` |
 

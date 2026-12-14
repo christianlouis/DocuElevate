@@ -10,6 +10,7 @@ from fastapi import Request, status
 from fastapi.responses import RedirectResponse
 
 from app.utils.config_validator import get_provider_status
+from app.utils.workdir_capacity import workdir_capacity
 from app.views.base import APIRouter, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
@@ -103,6 +104,7 @@ async def status_dashboard(request: Request):
             "debug_enabled": getattr(settings, "debug", False),
             "last_check": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "container_info": container_info,
+            "workdir_capacity": workdir_capacity().as_dict(),
             "settings": {"notification_urls": notification_urls},
         },
     )

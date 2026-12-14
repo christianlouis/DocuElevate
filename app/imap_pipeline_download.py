@@ -14,7 +14,6 @@ import hashlib
 import imaplib
 import json
 import logging
-import shutil
 import threading
 import time
 from dataclasses import dataclass
@@ -430,10 +429,9 @@ def _mailbox_key(owner_id: str | None, host: str, port: int, username: str, fold
 
 
 def _free_space_ok() -> bool:
-    try:
-        return shutil.disk_usage(settings.workdir).free >= MIN_WORKDIR_FREE_BYTES
-    except OSError:
-        return False
+    from app.utils.workdir_capacity import intake_allowed
+
+    return intake_allowed()
 
 
 def _claim_rows(db, account_ref: str, lane: str, ids: list[int], token: str) -> list[ImapMessageLedger]:

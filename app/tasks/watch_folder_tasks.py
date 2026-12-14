@@ -26,6 +26,7 @@ from app.config import settings
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS
+from app.utils.workdir_capacity import intake_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -2357,6 +2358,12 @@ def scan_all_watch_folders() -> dict:
     9. WebDAV ingest folder (if enabled)
     10. Per-user WATCH_FOLDER integrations from the database
     """
+    if not intake_allowed():
+        # Already accepted documents keep processing; new ones wait in their
+        # source folders until the work directory has room again.
+        logger.warning("Work directory is low on free space — skipping this watch folder cycle.")
+        return {"status": "skipped", "reason": "workdir_low_space"}
+
     lock_token = _acquire_lock(WATCH_FOLDER_LOCK_KEY)
     if not lock_token:
         logger.info("Watch folder scan already running — skipping this cycle.")

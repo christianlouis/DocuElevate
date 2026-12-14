@@ -43,6 +43,7 @@ from app.utils.user_scope import (
     get_document_upload_owner_id,
     get_file_role,
 )
+from app.utils.workdir_capacity import ensure_intake_capacity
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -1940,6 +1941,7 @@ async def ui_upload(
     _rate_ok: None = Depends(require_upload_rate_limit),
 ):
     """Endpoint to accept a user-uploaded file and enqueue it for processing."""
+    ensure_intake_capacity()
     workdir = settings.workdir
 
     # Early size check: reject before reading the body if Content-Length is known

@@ -54,6 +54,8 @@ os.environ["AZURE_REGION"] = "test"
 os.environ["AZURE_ENDPOINT"] = "https://test.cognitiveservices.azure.com/"
 os.environ["GOTENBERG_URL"] = "http://localhost:3000"
 os.environ["WORKDIR"] = "/tmp"
+# Do not let the runner's free disk space decide whether upload tests pass.
+os.environ["WORKDIR_MIN_FREE_MB"] = "0"
 os.environ["AUTH_ENABLED"] = "False"
 os.environ["ADMIN_PASSWORD"] = "test_admin_password_for_completed_setup"
 os.environ["SESSION_SECRET"] = "test_secret_key_for_testing_must_be_at_least_32_characters_long"

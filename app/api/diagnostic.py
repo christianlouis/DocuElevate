@@ -15,6 +15,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import engine
 from app.utils.upload_health import SCHEDULER_KEY, freshness
+from app.utils.workdir_capacity import workdir_capacity
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -79,6 +80,10 @@ async def readiness_probe() -> JSONResponse:
     except Exception as exc:
         logger.warning("Readiness probe: Redis check failed: %s", exc)
         checks["redis"] = {"status": "error", "detail": str(exc)}
+
+    # Low work-directory space pauses intake but does not make the pod unready:
+    # accepted documents must keep processing so the backlog can drain.
+    checks["workdir"] = {key: str(value) for key, value in workdir_capacity().as_dict().items()}
 
     http_status = 503 if not db_ok else 200
     overall = "ready" if db_ok else "not_ready"

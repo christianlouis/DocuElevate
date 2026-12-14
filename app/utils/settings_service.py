@@ -144,6 +144,17 @@ SETTING_METADATA = {
         "required": True,
         "restart_required": True,
     },
+    "workdir_min_free_mb": {
+        "category": "Core",
+        "description": (
+            "Minimum free space (MB) on the work directory. Below it, new uploads, watch folders and IMAP "
+            "intake pause until space is available. Default: 5120."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "external_hostname": {
         "category": "Core",
         "description": "External hostname for the application (e.g., docuelevate.example.com)",
