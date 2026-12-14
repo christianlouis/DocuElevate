@@ -268,3 +268,145 @@ class TestSplitApi:
     def test_unknown_file_is_404(self, client):
         assert client.get("/api/files/999999/split-proposal").status_code == 404
         assert client.post("/api/files/999999/split-proposal").status_code == 404
+
+
+@pytest.mark.unit
+class TestEdgeCases:
+    def test_short_separator_page_with_text(self):
+        signals = page_signals(0, "Trennblatt\nBitte hier trennen. Barcode 12345 für den Scanner.")
+        assert signals.separator and not signals.blank
+
+    def test_page_only_number_and_invalid_page_of(self):
+        assert page_signals(0, f"{BODY}\n- Seite 4 -\n").page_no == 4
+        signals = page_signals(0, f"{BODY}\nSeite 5 von 3")
+        assert signals.page_no is None
+
+    def test_page_number_without_predecessor_is_continuation(self):
+        a = f"Vermerk\n{BODY}"
+        b = "Anlage mit Verbrauchswerten. " * 10 + "\nSeite 3 von 4"
+        proposal = propose_split([a, b])
+        assert proposal.part_count == 1
+        assert "page_number_not_first" in proposal.boundaries[0].reasons
+
+    def test_letterhead_change_reason(self):
+        a = f"Stadtwerke Hamburg Energie\nKundenservice Abteilung\n{BODY}"
+        b = (
+            "Techniker Krankenkasse Versicherung\nGeschäftsstelle Nord\n22305 Hamburg\n\n"
+            "Sehr geehrter Herr Mustermann,\n" + "Ihr Beitragsbescheid für das Jahr. " * 10
+        )
+        proposal = propose_split([a, b])
+        assert proposal.part_count == 2
+        assert "letterhead_changes" in proposal.boundaries[0].reasons
+
+    def test_only_blank_pages(self):
+        proposal = propose_split(["", " "])
+        assert proposal.parts == []
+        assert proposal.confidence == 1.0
+
+    def test_extract_page_texts_missing_file(self, tmp_path):
+        with pytest.raises(FileNotFoundError):
+            extract_page_texts(str(tmp_path / "missing.pdf"))
+
+    def test_extract_page_texts_survives_unreadable_page(self, tmp_path):
+        path = tmp_path / "two.pdf"
+        _make_pdf(path, ["eins", "zwei"])
+        with patch("pypdf._page.PageObject.extract_text", side_effect=[RuntimeError("bad"), "zwei"]):
+            assert extract_page_texts(str(path)) == ["", "zwei"]
+
+
+@pytest.mark.unit
+class TestAnalyseFile:
+    def _rec(self, tmp_path, **kwargs):
+        return FileRecord(id=1, filehash="h", local_filename=str(tmp_path / "x.pdf"), file_size=1, **kwargs)
+
+    def test_too_many_pages_is_skipped(self, tmp_path):
+        from app.tasks.document_split import analyse_file
+
+        record = self._rec(tmp_path)
+        (tmp_path / "x.pdf").write_bytes(b"%PDF")
+        with patch("app.tasks.document_split.extract_page_texts", side_effect=ValueError("too_many_pages:400")):
+            assert analyse_file(record) == {"status": "skipped", "detail": "too_many_pages:400"}
+
+    def test_broken_pdf_is_error(self, tmp_path):
+        from app.tasks.document_split import analyse_file
+
+        record = self._rec(tmp_path)
+        (tmp_path / "x.pdf").write_bytes(b"not a pdf")
+        result = analyse_file(record)
+        assert result["status"] == "error"
+
+    def test_single_page_and_no_text_layer(self, tmp_path):
+        from app.tasks.document_split import analyse_file
+
+        record = self._rec(tmp_path)
+        (tmp_path / "x.pdf").write_bytes(b"%PDF")
+        with patch("app.tasks.document_split.extract_page_texts", return_value=["one page"]):
+            assert analyse_file(record)["status"] == "single"
+        with patch("app.tasks.document_split.extract_page_texts", return_value=["", " "]):
+            assert analyse_file(record)["detail"] == "no_text_layer"
+
+    def test_ambiguous_scan_needs_review(self, tmp_path):
+        from app.tasks.document_split import analyse_file
+
+        record = self._rec(tmp_path)
+        (tmp_path / "x.pdf").write_bytes(b"%PDF")
+        pages = [f"Vermerk\n{BODY}", "10115 Berlin\n03.11.2026\nKundennummer 12\n" + "Anlage mit Werten. " * 8]
+        with patch("app.tasks.document_split.extract_page_texts", return_value=pages):
+            assert analyse_file(record)["status"] == "needs_review"
+
+    def test_is_pdf_by_name_and_source_path(self, tmp_path):
+        from app.tasks.document_split import _is_pdf, source_pdf_path
+
+        record = FileRecord(filehash="h", local_filename="scan.PDF", file_size=1)
+        assert _is_pdf(record)
+        record.original_filename = "photo.jpg"
+        assert not _is_pdf(record)
+        processed = tmp_path / "p.pdf"
+        processed.write_bytes(b"%PDF")
+        record.processed_file_path = str(processed)
+        assert source_pdf_path(record) == str(processed)
+
+
+@pytest.mark.unit
+class TestDryRunTaskEdges:
+    def test_owner_filter_force_and_timeout(self, db_session, tmp_path, task_session):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from app.tasks.document_split import scan_split_candidates
+
+        mine = _record(db_session, tmp_path, "mine", _three_letters(), owner_id="alice")
+        _record(db_session, tmp_path, "theirs", _three_letters(), owner_id="bob")
+        db_session.add(DocumentSplitProposal(file_id=mine.id, status="single", detector_version=1))
+        db_session.commit()
+
+        with patch("app.tasks.document_split.analyse_file", return_value={"status": "proposed"}) as analyse:
+            result = scan_split_candidates.apply(kwargs={"owner_id": "alice", "force": True, "chain": False}).get()
+        assert analyse.call_count == 1 and analyse.call_args.args[0].id == mine.id
+        assert result["counts"] == {"proposed": 1}
+
+        with (
+            patch("app.tasks.document_split.analyse_file", side_effect=SoftTimeLimitExceeded()),
+            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+        ):
+            result = scan_split_candidates.apply(kwargs={"force": True}).get()
+        assert result["more"] is True
+        assert delay.call_args.kwargs["after_id"] == 0
+
+
+@pytest.mark.unit
+class TestSplitApiEdges:
+    def test_report_filter_and_bad_json(self, client, db_session, tmp_path, as_admin):
+        a = _record(db_session, tmp_path, "a", None)
+        db_session.add(DocumentSplitProposal(file_id=a.id, status="error", parts="{bad", detector_version=1))
+        db_session.commit()
+
+        data = client.get("/api/admin/document-splits/report?status=error").json()
+
+        assert data["total"] == 1
+        assert data["items"][0]["proposal"] is None
+
+    def test_get_without_proposal_is_404(self, client, db_session, tmp_path):
+        record = _record(db_session, tmp_path, "fresh", None)
+        response = client.get(f"/api/files/{record.id}/split-proposal")
+        assert response.status_code == 404
+        assert response.json()["detail"] == "No split proposal yet"
