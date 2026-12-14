@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.208.0 (2026-12-14)
+
+### Features
+
+- **mobile**: Build iOS app with Xcode 27 on Expo SDK 58
+  ([#1384](https://github.com/christianlouis/DocuElevate/pull/1384),
+  [`c85fe4f`](https://github.com/christianlouis/DocuElevate/commit/c85fe4fdc9f87caf1108e7640b65885301e80a68))
+
+
 ## v0.207.0 (2026-12-13)
 
 ### Features
