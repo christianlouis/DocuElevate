@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.213.0 (2026-12-14)
+
+### Features
+
+- **backup**: Verify PostgreSQL backups by restoring into an isolated scratch database
+  ([#1398](https://github.com/christianlouis/DocuElevate/pull/1398),
+  [`52432e0`](https://github.com/christianlouis/DocuElevate/commit/52432e09b89234027658a60ef3b4880d57235b99))
+
+
 ## v0.212.1 (2026-12-14)
 
 ### Bug Fixes
