@@ -19,3 +19,8 @@ yarn-error.*
 .idea/
 .DS_Store
 Thumbs.db
+
+# fastlane output
+/build/
+fastlane/report.xml
+fastlane/README.md

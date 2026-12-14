@@ -39,7 +39,7 @@ Scan the QR code with **Expo Go** on your iOS or Android device, or press `w` in
 
 ## Building
 
-DocuElevate uses **EAS Build** for production binaries.
+Production builds run on GitHub Actions with fastlane (see [CI/CD](#cicd)). EAS Build still works for a manual build, but costs money on Expo's paid plans:
 
 ```bash
 # Install EAS CLI
@@ -81,22 +81,45 @@ eas build --platform all
 
 ## CI/CD
 
-An EAS Cloud Workflow (`mobile/.eas/workflows/create-builds.yml`) runs automatically when changes inside `mobile/` are pushed to `main`:
+iOS builds run on **GitHub Actions** (`.github/workflows/mobile-ios.yml`), not on Expo's paid cloud. The repository is public, so GitHub's standard macOS runners cost nothing.
 
-1. **Path filtering** — only commits that modify files under `mobile/` trigger a build; backend-only changes are skipped.
-2. **Parallel builds** — iOS and Android production builds run at the same time on EAS Build.
-3. **Auto-submit to Apple** — after the iOS build succeeds, the workflow submits the binary to App Store Connect (TestFlight) using the credentials in `eas.json` → `submit.production.ios`.
+On every push to `main` that changes `mobile/` (or by hand under *Actions → Mobile iOS build → Run workflow*), the workflow:
 
-> An [App Store Connect API Key](https://docs.expo.dev/app-signing/app-credentials/#app-store-connect-api-key) must be configured in EAS (`eas credentials`) for non-interactive submission.
+1. installs the dependencies with `npm ci` on a macOS runner with Xcode 27.1,
+2. runs `fastlane ios release` (`mobile/fastlane/Fastfile`), which
+   - asks App Store Connect for the newest build number and uses the next one,
+   - runs `expo prebuild` (`app.config.js` passes the build number to the app and both extensions),
+   - imports the distribution certificate into a temporary keychain,
+   - fetches an App Store provisioning profile for the app and the two extensions (and creates one if none is valid),
+   - builds the IPA and uploads it to TestFlight.
+
+Put `[skip ios]` in the commit message to skip a build. The older `[skip eas]` still works.
+
+Android is not built in CI at the moment.
+
+### Secrets
+
+Set these once under *Settings → Secrets and variables → Actions → New repository secret*:
+
+| Secret | Content |
+|---|---|
+| `ASC_KEY_ID` | Key ID of an App Store Connect API key (role *App Manager*) |
+| `ASC_ISSUER_ID` | Issuer ID shown above the key list in App Store Connect → Users and Access → Integrations |
+| `ASC_KEY_P8_BASE64` | The key's `.p8` file, base64-encoded: `base64 -i AuthKey_XXXX.p8 \| pbcopy` |
+| `IOS_DIST_CERT_P12_BASE64` | Apple Distribution certificate with private key as `.p12`, base64-encoded |
+| `IOS_DIST_CERT_PASSWORD` | Password of that `.p12` |
+
+The certificate that EAS has been using can be downloaded with `npx eas-cli credentials -p ios` → *production* → *credentials.json: Download credentials from EAS to credentials.json*. The `.p12` and its password end up in `credentials.json` and `credentials/ios/`. Delete those local files after you have stored the secrets. The `.p8` key can only be downloaded once from Apple; if you no longer have it, create a new key.
+
+### Building on your own Mac
+
+With Xcode 27 and fastlane installed (`brew install fastlane`), set the five variables above in your shell and run `fastlane ios release` in `mobile/`.
 
 ### Version management
 
-Build numbers (`ios.buildNumber` / `android.versionCode`) are managed **remotely** by EAS — see `eas.json`:
+The build number comes from App Store Connect (newest TestFlight build + 1), so nothing is committed back to the repository. `ios.buildNumber` in `app.json` only applies to local builds without fastlane. The marketing version is `version` in `app.json`.
 
-- `"appVersionSource": "remote"` — EAS tracks the current build number on its servers, so each CI build automatically receives a unique, incrementing number without committing changes back to the repo.
-- `"autoIncrement": true` (production profile) — EAS bumps the build number before every production build.
-
-The values in `app.json` are used as the **initial seed** when the remote version is first created; after that they are informational only. Use `eas build:version:get` / `eas build:version:set` to inspect or override the remote version.
+`eas.json` is kept so that a manual `eas build` still works if it is ever needed again.
 
 ## Configuration
 

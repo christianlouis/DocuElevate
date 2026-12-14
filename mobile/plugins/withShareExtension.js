@@ -33,15 +33,18 @@ function keychainGroups(existing = []) {
   return [DEFAULT_GROUP, ...existing.filter((group) => group !== DEFAULT_GROUP && group !== SHARED_GROUP), SHARED_GROUP];
 }
 
-function extensionSettings(settings, appleTeamId, extension = EXTENSIONS[0]) {
+// Extensions must carry the host app's version and build number, otherwise
+// App Store Connect warns (ITMS-90473) and TestFlight shows a mismatch.
+function extensionSettings(settings, appleTeamId, extension = EXTENSIONS[0], versions = {}) {
   const { name } = extension;
+  const { version = "1.0.0", buildNumber = "7" } = versions;
   Object.assign(settings, {
     APPLICATION_EXTENSION_API_ONLY: "YES",
     CODE_SIGN_ENTITLEMENTS: `${name}/${name}.entitlements`,
-    CURRENT_PROJECT_VERSION: "7",
+    CURRENT_PROJECT_VERSION: String(buildNumber),
     INFOPLIST_FILE: `${name}/${name}-Info.plist`,
     IPHONEOS_DEPLOYMENT_TARGET: "16.4",
-    MARKETING_VERSION: "1.0.0",
+    MARKETING_VERSION: String(version),
     PRODUCT_BUNDLE_IDENTIFIER: extension.bundleId,
     SKIP_INSTALL: "YES",
     SWIFT_VERSION: "5.0",
@@ -83,7 +86,12 @@ function withShareExtension(config) {
     for (const buildConfig of Object.values(project.pbxXCBuildConfigurationSection())) {
       const settings = buildConfig?.buildSettings;
       const extension = settings && EXTENSIONS.find(({ bundleId }) => settings.PRODUCT_BUNDLE_IDENTIFIER === `"${bundleId}"` || settings.PRODUCT_BUNDLE_IDENTIFIER === bundleId);
-      if (extension) extensionSettings(settings, config.ios?.appleTeamId, extension);
+      if (extension) {
+        extensionSettings(settings, config.ios?.appleTeamId, extension, {
+          version: config.version,
+          buildNumber: config.ios?.buildNumber,
+        });
+      }
     }
     return mod;
   });

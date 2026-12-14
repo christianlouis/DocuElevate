@@ -1,0 +1,78 @@
+name: Mobile iOS build
+
+# Builds the iOS app on GitHub's macOS runners and uploads it to TestFlight.
+# Replaces the Expo (EAS) cloud build, which cost money per build. Standard
+# GitHub-hosted runners are free for public repositories.
+#
+# Secrets (Settings > Secrets and variables > Actions), see mobile/README.md:
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64,
+#   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD
+#
+# Only push to main and manual runs use the secrets; pull requests from forks
+# never trigger this workflow.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - mobile/**
+      - .github/workflows/mobile-ios.yml
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ios
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: Build and upload to TestFlight
+    # "[skip ios]" (or the old "[skip eas]") in the head commit skips the build.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!contains(github.event.head_commit.message, '[skip ios]') &&
+       !contains(github.event.head_commit.message, '[skip eas]'))
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      NODE_NO_WARNINGS: "1"
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+      IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 27.1
+        run: sudo xcode-select -s /Applications/Xcode_27.1.app
+
+      - name: Check that signing secrets are set
+        run: |
+          missing=0
+          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 IOS_DIST_CERT_P12_BASE64 IOS_DIST_CERT_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret ${name} is not set (see mobile/README.md)"
+              missing=1
+            fi
+          done
+          exit "${missing}"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies from lockfile
+        working-directory: mobile
+        run: npm ci --engine-strict
+
+      - name: Build, sign and upload with fastlane
+        working-directory: mobile
+        run: fastlane ios release
+

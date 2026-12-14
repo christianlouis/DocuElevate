@@ -39,6 +39,14 @@ test("extension target settings are complete and stable on repeated prebuilds", 
   });
 });
 
+test("extension targets carry the host app's version and build number", () => {
+  const settings = {};
+  extensionSettings(settings, "975U2ZESBM", EXTENSIONS[1], { version: "1.2.3", buildNumber: "51" });
+  assert.equal(settings.CURRENT_PROJECT_VERSION, "51");
+  assert.equal(settings.MARKETING_VERSION, "1.2.3");
+  assert.equal(settings.PRODUCT_BUNDLE_IDENTIFIER, "org.docuelevate.mobile.action");
+});
+
 test("extension debug and release settings inherit the configured Apple team", () => {
   const debug = {}, release = {};
   extensionSettings(debug, "975U2ZESBM");

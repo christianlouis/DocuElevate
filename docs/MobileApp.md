@@ -43,33 +43,22 @@ Scan the QR code with **Expo Go** on your device.  On iOS you can also use the C
 
 ## Building for Production
 
-DocuElevate uses **Expo Application Services (EAS)** to produce App Store / Play Store binaries.
+Production iOS builds run on **GitHub Actions** with **fastlane** (`.github/workflows/mobile-ios.yml`, `mobile/fastlane/Fastfile`). The repository is public, so GitHub's standard macOS runners are free; Expo's paid cloud build (EAS) is no longer needed. The Expo SDK itself stays: it is open source and free.
 
-```bash
-# Install EAS CLI globally
-npm install -g eas-cli
+> **Note:** The mobile app uses Expo SDK 58 with React Native 0.88 and requires iOS 16.4 or later. The workflow runs on the `xcode-27` runner with Xcode 27.1, so builds use the iOS 27 SDK that App Store Connect requires from April 2027. Apps built with the iOS 27 SDK must use the UIKit scene life cycle; Expo SDK 58 generates `SceneDelegate.swift` during prebuild, so keep custom native code out of `AppDelegate.swift`.
 
-# Authenticate with Expo
-eas login
-
-# Build for iOS (requires Apple Developer account)
-eas build --platform ios
-
-# Build for Android
-eas build --platform android
-```
-
-> **Note:** The mobile app uses Expo SDK 58 with React Native 0.88 and requires iOS 16.4 or later. EAS profiles use the Xcode 27.1 image (`macos-tahoe-26.6-xcode-27.1`), so builds use the iOS 27 SDK that App Store Connect requires from April 2027. Apps built with the iOS 27 SDK must use the UIKit scene life cycle; Expo SDK 58 generates `SceneDelegate.swift` during prebuild, so keep custom native code out of `AppDelegate.swift`.
-
-See the [EAS Build documentation](https://docs.expo.dev/build/introduction/) for full setup instructions.
+To build on your own Mac instead, install Xcode 27 and fastlane, set the secrets listed below as environment variables, and run `fastlane ios release` in `mobile/`. `eas build` still works for a one-off build but is billed by Expo.
 
 ## Automated CI/CD
 
-An **EAS Cloud Workflow** (`mobile/.eas/workflows/create-builds.yml`) automates production builds and iOS submission:
+The **Mobile iOS build** workflow builds and uploads the app to TestFlight:
 
-- **Path filtering:** The workflow only triggers on pushes to `main` that include changes inside the `mobile/` directory.  Backend-only or documentation-only changes do not trigger a mobile build.
-- **Build:** Both iOS and Android production builds run in parallel on EAS Build.
-- **Auto-submit (iOS):** After a successful iOS build, the workflow automatically submits the binary to **App Store Connect** using the credentials configured in `eas.json` (`submit.production.ios`).  The build then appears in **TestFlight** for internal testing and can be promoted to the App Store from App Store Connect.
+- **Trigger:** pushes to `main` that change `mobile/`, or a manual run under *Actions*. `[skip ios]` (or the older `[skip eas]`) in the commit message skips it.
+- **Build:** `fastlane ios release` runs `expo prebuild`, signs the app and both extensions with an App Store profile per bundle ID (fetched or created through the App Store Connect API), and builds the IPA.
+- **Upload:** the IPA goes to **App Store Connect**, appears in **TestFlight** and can be promoted to the App Store from there.
+- **Android** is not built in CI at the moment.
+
+The workflow needs five repository secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (App Store Connect API key, role App Manager) and `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD` (Apple Distribution certificate). `mobile/README.md` explains how to get them, including how to download the certificate EAS used so far.
 
 GitHub validates dependency updates with the pinned `.nvmrc` Node version, `npm ci --ignore-scripts --engine-strict`, Expo package and prebuild configuration checks, lint, type checking, the mobile auth/share tests, and Metro exports for iOS and Android. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
 
@@ -77,25 +66,9 @@ Expo SDK 58's mobile lockfile keeps the Expo and React Native native modules on 
 
 Metro is resolved by the Expo SDK rather than a repository-wide version override, so its package family stays aligned with Expo's supported release.
 
-> **Prerequisite:** An App Store Connect API Key must be configured in EAS for non-interactive submission.  See [Troubleshooting → "Session expired"](#session-expired-local-session-during-ios-build) below for setup instructions.
-
 ### Version Management
 
-Build numbers (iOS `buildNumber` / Android `versionCode`) are managed **remotely** by EAS.  The `eas.json` configuration uses:
-
-```json
-{
-  "cli": { "appVersionSource": "remote" },
-  "build": { "production": { "autoIncrement": true } }
-}
-```
-
-- **`appVersionSource: "remote"`** — EAS stores the current build number on its servers instead of reading it from `app.json`.  This ensures every CI build gets a unique, ever-increasing number without needing to commit version bumps back to the repository.
-- **`autoIncrement: true`** — EAS automatically increments the build number before each production build.
-
-The `ios.buildNumber` and `android.versionCode` values in `app.json` serve as the **initial seed** when the remote version is first created; after that they are informational only.  Do not rely on them for the actual version submitted to the stores.
-
-> **Tip:** To check or manually set the remote version, use `eas build:version:get` and `eas build:version:set`.
+The build number is the newest TestFlight build number plus one, read from App Store Connect at build time. `mobile/app.config.js` passes it to the app (`CFBundleVersion`), and the share plugin copies it into both extensions, so all three bundles always match. Nothing is committed back to the repository. The marketing version is `version` in `app.json`; `ios.buildNumber` there only applies to local builds without fastlane.
 
 ## Authentication
 
