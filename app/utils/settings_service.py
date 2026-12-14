@@ -2989,13 +2989,33 @@ SETTING_METADATA = {
     "backup_restore_verification_enabled": {
         "category": "Backup",
         "description": (
-            "Verify new SQLite backups by restoring them into an isolated temporary database. "
-            "Disabled by default; PostgreSQL/MySQL verification is unsupported without an isolated target."
+            "Verify backups by restoring them into an isolated temporary database: SQLite right after each "
+            "backup, PostgreSQL weekly on the verification server below. MySQL is not supported. "
+            "Disabled by default."
         ),
         "type": "boolean",
         "sensitive": False,
         "required": False,
-        "restart_required": False,
+        "restart_required": True,
+    },
+    "backup_restore_verification_postgres_url": {
+        "category": "Backup",
+        "description": (
+            "Separate PostgreSQL server for restore verification (user needs CREATEDB). Each run creates and "
+            "drops a temporary database there. Must not be the live database server."
+        ),
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": True,
+    },
+    "backup_restore_verification_timeout_seconds": {
+        "category": "Backup",
+        "description": "Maximum duration of one PostgreSQL restore verification in seconds. Default: 7200.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
     },
     "backup_dir": {
         "category": "Backup",

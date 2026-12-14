@@ -22,6 +22,15 @@ Supported database backends
 - **SQLite**    – dumped via Python's built-in ``sqlite3.iterdump()``; archive extension ``.db.gz``
 - **PostgreSQL** – dumped via ``pg_dump --format=plain``; archive extension ``.pgsql.gz``
 - **MySQL / MariaDB** – dumped via ``mysqldump --single-transaction``; archive extension ``.mysql.gz``
+
+Restore verification
+--------------------
+When ``backup_restore_verification_enabled`` is on, SQLite archives are
+replayed into a temporary file right after the dump.  PostgreSQL archives are
+replayed by the scheduled ``verify_backup_restore`` task into a temporary
+database on the separate server named by
+``backup_restore_verification_postgres_url``; that database is dropped again
+afterwards.  No verification ever restores into the live database.
 """
 
 import gzip
@@ -36,6 +45,8 @@ import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
+
+from sqlalchemy.orm import Session
 
 from app.celery_app import celery
 from app.config import settings
@@ -253,6 +264,210 @@ def _verify_sqlite_archive(archive_path: Path) -> tuple[str, str | None]:
     except (OSError, EOFError, UnicodeError, gzip.BadGzipFile, sqlite3.Error, zlib.error) as exc:
         return "failed", f"Isolated SQLite restore verification failed: {exc}"
     return "passed", "Isolated SQLite restore verification passed."
+
+
+# Statements that only carry ownership or privileges.  They reference roles of
+# the source cluster that do not exist on the disposable verification server, so
+# they are skipped like ``pg_restore --no-owner --no-privileges`` would.
+_PG_OWNERSHIP_PREFIXES: tuple[bytes, ...] = (b"GRANT ", b"REVOKE ", b"ALTER DEFAULT PRIVILEGES ")
+_PG_DEFAULT_PORT = 5432
+
+
+def _pg_endpoint(url: object) -> tuple[str, int]:
+    """Return a normalised ``(host, port)`` pair for a SQLAlchemy PostgreSQL URL."""
+    host = (getattr(url, "host", None) or "localhost").strip().lower()
+    port = getattr(url, "port", None) or _PG_DEFAULT_PORT
+    return host, int(port)
+
+
+def _restore_verification_postgres_url() -> str | None:
+    """Return the configured isolated PostgreSQL verification server URL, if any."""
+    raw = getattr(settings, "backup_restore_verification_postgres_url", None)
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
+    return None
+
+
+def _restore_verification_timeout() -> int:
+    """Return the restore timeout in seconds (at least one minute)."""
+    return max(60, _configured_non_negative_int("backup_restore_verification_timeout_seconds", 7200))
+
+
+def _psql_command(url: object, database: str, *extra: str) -> tuple[list[str], dict[str, str]]:
+    """Build a ``psql`` command for *database* on the server in *url*.
+
+    The password is passed through ``PGPASSWORD`` so it never appears on the
+    process command line.  ``-X`` ignores any ``.psqlrc`` on the worker.
+    """
+    env = os.environ.copy()
+    password = getattr(url, "password", None)
+    if password:
+        env["PGPASSWORD"] = str(password)
+    cmd: list[str] = ["psql", "-X", "--no-password", "-v", "ON_ERROR_STOP=1"]
+    host = getattr(url, "host", None)
+    if host:
+        cmd.extend(["-h", str(host)])
+    port = getattr(url, "port", None)
+    if port:
+        cmd.extend(["-p", str(port)])
+    username = getattr(url, "username", None)
+    if username:
+        cmd.extend(["-U", str(username)])
+    cmd.extend(["-d", database, *extra])
+    return cmd, env
+
+
+def _run_psql(url: object, database: str, sql: str, timeout: int = 300) -> str:
+    """Run one SQL command with ``psql`` and return its unaligned output.
+
+    Raises:
+        RuntimeError: When ``psql`` exits with a non-zero code.
+    """
+    cmd, env = _psql_command(url, database, "-q", "-t", "-A", "-c", sql)
+    # Arguments come from the admin-configured verification URL and from a
+    # generated database name; shell=False prevents any shell interpretation.
+    proc = subprocess.run(cmd, capture_output=True, env=env, timeout=timeout, check=False)  # noqa: S603
+    if proc.returncode != 0:
+        raise RuntimeError(f"psql exited with code {proc.returncode}: {proc.stderr.decode(errors='replace').strip()}")
+    return proc.stdout.decode(errors="replace").strip()
+
+
+def _iter_restorable_pg_lines(archive_path: Path):
+    """Yield the lines of a plain ``pg_dump`` archive without ownership/privilege statements.
+
+    Lines inside ``COPY ... FROM stdin;`` data blocks are passed through
+    unchanged, so row data is never altered.
+    """
+    in_copy = False
+    with gzip.open(archive_path, "rb") as archive:
+        for line in archive:
+            if in_copy:
+                if line.rstrip(b"\r\n") == b"\\.":
+                    in_copy = False
+                yield line
+                continue
+            if line.startswith(b"COPY ") and line.rstrip().endswith(b"FROM stdin;"):
+                in_copy = True
+                yield line
+                continue
+            if line.startswith(_PG_OWNERSHIP_PREFIXES):
+                continue
+            if line.startswith(b"ALTER ") and b" OWNER TO " in line and line.rstrip().endswith(b";"):
+                continue
+            yield line
+
+
+def _verify_postgresql_archive(archive_path: Path, target_url: str) -> tuple[str, str]:
+    """Restore a ``.pgsql.gz`` archive into a throw-away database on an isolated server.
+
+    A uniquely named database is created on the server in *target_url*, the
+    dump is replayed in a single transaction with ``ON_ERROR_STOP``, a sanity
+    query checks that tables and the Alembic revision exist, and the database
+    is dropped again in every case.  The live database is never touched: the
+    call refuses to run when the verification server is the live server.
+
+    Returns:
+        ``(status, detail)`` where status is ``passed``, ``failed`` (the dump
+        did not restore) or ``error`` (the verification itself could not run).
+    """
+    import secrets
+
+    from sqlalchemy.engine.url import make_url
+
+    try:
+        target = make_url(target_url)
+        live = make_url(settings.database_url)
+    except Exception:  # noqa: BLE001 - invalid URLs must not leak their content
+        return "error", "Isolated PostgreSQL restore verification is misconfigured: invalid server URL."
+    if target.get_backend_name() != "postgresql":
+        return "error", "Isolated PostgreSQL restore verification requires a postgresql:// server URL."
+    if _pg_endpoint(target) == _pg_endpoint(live):
+        return (
+            "error",
+            "Isolated PostgreSQL restore verification refused: the verification server is the live database server.",
+        )
+
+    maintenance_db = target.database or "postgres"
+    scratch_db = f"docuelevate_restore_verify_{secrets.token_hex(6)}"
+    timeout = _restore_verification_timeout()
+    started = time.monotonic()
+    try:
+        _run_psql(target, maintenance_db, f'CREATE DATABASE "{scratch_db}"')
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return "error", f"Isolated PostgreSQL restore verification could not create a scratch database: {exc}"[:2000]
+
+    status, detail = "failed", "Isolated PostgreSQL restore verification failed."
+    try:
+        status, detail = _replay_postgresql_dump(archive_path, target, scratch_db, started + timeout)
+        if status == "passed":
+            summary = _run_psql(
+                target,
+                scratch_db,
+                "SELECT (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public')::text"
+                " || '|' || coalesce((SELECT string_agg(version_num, ',') FROM alembic_version), '')",
+            )
+            table_count, _, revision = summary.partition("|")
+            if not table_count.isdigit() or int(table_count) == 0 or not revision:
+                status, detail = "failed", "Isolated PostgreSQL restore produced no tables or no Alembic revision."
+            else:
+                elapsed = int(time.monotonic() - started)
+                detail = (
+                    f"Isolated PostgreSQL restore verification passed: {table_count} tables, "
+                    f"revision {revision}, {elapsed}s."
+                )
+    except (OSError, RuntimeError, subprocess.SubprocessError, EOFError, gzip.BadGzipFile, zlib.error) as exc:
+        status, detail = "failed", f"Isolated PostgreSQL restore verification failed: {exc}"
+    finally:
+        try:
+            _run_psql(target, maintenance_db, f'DROP DATABASE IF EXISTS "{scratch_db}" WITH (FORCE)')
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            logger.error("Could not drop restore verification database %s: %s", scratch_db, exc)
+            detail = f"{detail} Cleanup of scratch database {scratch_db} failed."
+    return status, detail[:2000]
+
+
+def _replay_postgresql_dump(archive_path: Path, target: object, database: str, deadline: float) -> tuple[str, str]:
+    """Stream a plain dump into ``psql`` for *database* and return ``(status, detail)``."""
+    cmd, env = _psql_command(target, database, "-q", "--single-transaction")
+    with tempfile.TemporaryFile() as stderr_file:
+        proc = subprocess.Popen(  # noqa: S603
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=stderr_file,
+            env=env,
+        )
+        stdin = proc.stdin
+        if stdin is None:  # pragma: no cover – guaranteed by stdin=PIPE
+            proc.kill()
+            raise RuntimeError("psql produced no stdin pipe")
+        timed_out = False
+        try:
+            for line in _iter_restorable_pg_lines(archive_path):
+                if time.monotonic() >= deadline:
+                    timed_out = True
+                    break
+                stdin.write(line)
+        except BrokenPipeError:
+            pass  # psql stopped early (ON_ERROR_STOP); its exit code and stderr explain why
+        finally:
+            try:
+                stdin.close()
+            except BrokenPipeError:
+                pass
+        try:
+            proc.wait(timeout=max(1.0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        if timed_out:
+            proc.kill()
+            proc.wait()
+            return "error", "Isolated PostgreSQL restore verification timed out."
+        stderr_file.seek(0)
+        stderr_text = stderr_file.read(4000).decode(errors="replace").strip()
+    if proc.returncode != 0:
+        return "failed", f"Isolated PostgreSQL restore verification failed: {stderr_text or proc.returncode}"
+    return "passed", "Isolated PostgreSQL restore replay completed."
 
 
 def _validate_records_outside_transaction(
@@ -1181,11 +1396,17 @@ def create_backup(self, backup_type: str = "hourly") -> dict:
     elif backend == "sqlite":
         candidate.verification_at = datetime.now(timezone.utc)
         candidate.verification_status, candidate.verification_detail = _verify_sqlite_archive(archive_path)
+    elif backend == "postgresql" and _restore_verification_postgres_url():
+        # A full PostgreSQL restore can take as long as the dump, so it runs in
+        # the scheduled ``verify_backup_restore`` task instead of here.  The
+        # status stays empty until that task records a result.
+        candidate.verification_status = None
+        candidate.verification_detail = None
     else:
         candidate.verification_status = "unsupported"
         candidate.verification_detail = (
-            f"Isolated restore verification is not available for the {backend} backend; "
-            "backup was structurally validated."
+            f"Isolated restore verification is not available for the {backend} backend without "
+            "an isolated verification server; backup was structurally validated."
         )
 
     if candidate.verification_status == "failed":
@@ -1239,3 +1460,91 @@ def cleanup_old_backups() -> dict:
             _prune_remote_backups(btype, db)
         storage = _apply_storage_budget(db, _backup_dir())
     return {"status": "ok", "storage": storage}
+
+
+def _select_restore_candidate(db: Session, record_id: int | None) -> SimpleNamespace | None:
+    """Return a detached snapshot of the archive to verify, or ``None``.
+
+    Without *record_id* the newest successful local archive of the current
+    backend is chosen.  The read transaction is ended before returning so the
+    long-running file work below never holds a database connection idle.
+    """
+    query = db.query(BackupRecord).filter(BackupRecord.status == "ok", BackupRecord.local_path.isnot(None))
+    if record_id is not None:
+        query = query.filter(BackupRecord.id == record_id)
+    else:
+        query = query.filter(BackupRecord.filename.like(f"%{_archive_ext_for_backend(_db_backend())}"))
+    rec = query.order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).first()
+    snapshot = (
+        SimpleNamespace(id=rec.id, local_path=rec.local_path, checksum=rec.checksum, filename=rec.filename)
+        if rec is not None
+        else None
+    )
+    db.commit()
+    return snapshot
+
+
+@celery.task(
+    name="app.tasks.backup_tasks.verify_backup_restore",
+    soft_time_limit=max(60, int(getattr(settings, "backup_restore_verification_timeout_seconds", 7200) or 7200)) + 300,
+    time_limit=max(60, int(getattr(settings, "backup_restore_verification_timeout_seconds", 7200) or 7200)) + 600,
+)
+def verify_backup_restore(record_id: int | None = None) -> dict:
+    """Restore a local backup archive into an isolated, disposable database.
+
+    The archive's size, checksum, and gzip stream are validated first.  A
+    PostgreSQL archive is then replayed into a temporary database on the
+    server named by ``BACKUP_RESTORE_VERIFICATION_POSTGRES_URL`` and dropped
+    afterwards; a SQLite archive is replayed into a temporary file.  The
+    result is stored on the archive's ``BackupRecord`` so the backup dashboard
+    and ``/api/backup/storage`` show when the last restore was proven.
+
+    Args:
+        record_id: Archive to verify.  Defaults to the newest successful archive.
+
+    Returns:
+        A dict with ``status`` and, when an archive was checked, ``filename``,
+        ``verification_status`` and ``verification_detail``.
+    """
+    if getattr(settings, "backup_restore_verification_enabled", False) is not True:
+        return {"status": "disabled"}
+
+    with SessionLocal() as db:
+        snapshot = _select_restore_candidate(db, record_id)
+    if snapshot is None:
+        return {"status": "no_backup"}
+
+    filename = str(snapshot.filename).lower()
+    valid, structural_detail = _validate_local_archive(snapshot)  # type: ignore[arg-type]
+    if not valid:
+        status, detail = "failed", structural_detail or "Backup archive failed integrity validation."
+    elif filename.endswith(".pgsql.gz"):
+        target_url = _restore_verification_postgres_url()
+        if target_url is None:
+            return {"status": "not_configured"}
+        status, detail = _verify_postgresql_archive(Path(snapshot.local_path), target_url)
+    elif filename.endswith(".db.gz"):
+        status, detail = _verify_sqlite_archive(Path(snapshot.local_path))
+        detail = detail or ""
+    else:
+        return {"status": "unsupported", "filename": snapshot.filename}
+
+    with SessionLocal() as db:
+        rec = db.query(BackupRecord).filter(BackupRecord.id == snapshot.id).first()
+        if rec is not None:
+            rec.verification_at = datetime.now(timezone.utc)
+            rec.verification_status = status
+            rec.verification_detail = detail[:2000]
+            if not valid:
+                # Same treatment as retention: a corrupt archive is no recovery point.
+                _mark_invalid_archive(rec, detail)
+            db.commit()
+
+    log = logger.info if status == "passed" else logger.error
+    log("Restore verification of %s: %s (%s)", snapshot.filename, status, detail)
+    return {
+        "status": "ok",
+        "filename": snapshot.filename,
+        "verification_status": status,
+        "verification_detail": detail,
+    }
