@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.211.0 (2026-12-14)
+
+### Features
+
+- **destinations**: Pause a full, unauthorized or unreachable destination
+  ([#1393](https://github.com/christianlouis/DocuElevate/pull/1393),
+  [`94b9b47`](https://github.com/christianlouis/DocuElevate/commit/94b9b4743de9062dae3c7fcafb0f354678083844))
+
+
 ## v0.210.0 (2026-12-14)
 
 ### Features
