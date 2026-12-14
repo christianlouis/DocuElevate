@@ -10,6 +10,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.209.0 (2026-12-14)
+
+### Bug Fixes
+
+- **paperless**: Size-aware upload timeout and duplicate check after timeout
+  ([#1388](https://github.com/christianlouis/DocuElevate/pull/1388),
+  [`e3016d7`](https://github.com/christianlouis/DocuElevate/commit/e3016d7113a8d48f417dc873c73eebc042517d48))
+
+### Continuous Integration
+
+- **mobile**: Build iOS on GitHub Actions with fastlane instead of EAS
+  ([#1385](https://github.com/christianlouis/DocuElevate/pull/1385),
+  [`e5b32b9`](https://github.com/christianlouis/DocuElevate/commit/e5b32b9001f50ee293f4d68d0de0619f50ed8f5a))
+
+- **mobile**: Only the commit title can skip the iOS build [skip ios]
+  ([#1389](https://github.com/christianlouis/DocuElevate/pull/1389),
+  [`fd62d9e`](https://github.com/christianlouis/DocuElevate/commit/fd62d9ee1350477461970385609a2fda03a49c89))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`d072b85`](https://github.com/christianlouis/DocuElevate/commit/d072b85e56d55cda74a160e3ef4028f095ca5ea9))
+
+- **changelog**: Update changelog [skip ci]
+  ([`396441d`](https://github.com/christianlouis/DocuElevate/commit/396441d117462a80d9d2c04b4a4572b141081751))
+
+### Features
+
+- **files**: Bulk redelivery of failed destination uploads without reprocessing
+  ([#1392](https://github.com/christianlouis/DocuElevate/pull/1392),
+  [`a60734a`](https://github.com/christianlouis/DocuElevate/commit/a60734a685859899ee0596ef879ec56127b6be4f))
+
+- **intake**: Pause every intake path when the work directory is low on space
+  ([#1391](https://github.com/christianlouis/DocuElevate/pull/1391),
+  [`521eef8`](https://github.com/christianlouis/DocuElevate/commit/521eef83dce9f022fd1d35aec2666ab9ef4f5970))
+
+
 ## Unreleased
 
 ### Continuous Integration
