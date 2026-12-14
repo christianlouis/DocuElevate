@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.212.0 (2026-12-14)
+
+### Features
+
+- Propose splits for multi-letter scans (dry run, no changes)
+  ([#1395](https://github.com/christianlouis/DocuElevate/pull/1395),
+  [`01e6593`](https://github.com/christianlouis/DocuElevate/commit/01e659303328956dcc6114ebd779a3ad5f806989))
+
+
 ## v0.211.0 (2026-12-14)
 
 ### Features
