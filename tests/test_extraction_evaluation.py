@@ -1,6 +1,28 @@
-"""Tests for extraction quality metrics."""
+"""Tests for the extraction evaluation harness and the shared metadata prompt helpers."""
 
-from app.utils.extraction_evaluation import evaluate_examples
+import json
+
+import pytest
+
+from app.utils.extraction_evaluation import (
+    DEFAULT_DATASET,
+    evaluate_examples,
+    extract_for_case,
+    field_matches,
+    load_dataset,
+    main,
+    render_markdown,
+    run_model,
+)
+from app.utils.metadata_prompt import (
+    build_metadata_prompt,
+    filename_date,
+    has_placeholder_date,
+    normalize_metadata,
+    strip_placeholder_date,
+)
+
+pytestmark = pytest.mark.unit
 
 
 def test_evaluation_reports_field_and_complete_example_metrics():
@@ -21,3 +43,232 @@ def test_evaluation_reports_field_and_complete_example_metrics():
 
     assert report["field_exact_match"] == 0.75
     assert report["complete_example_rate"] == 0.5
+    assert report["field_accuracy"] == {"sender": 1.0, "type": 0.5}
+    assert report["details"][1]["mismatches"] == {"type": {"expected": "Contract", "actual": "Invoice"}}
+
+
+# --- placeholder dates -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("filename", "expected"),
+    [
+        ("0000-00-00_Vereinsnachrichten", "Vereinsnachrichten"),
+        ("YYYY-MM-DD_Werbung_Sofas", "Werbung_Sofas"),
+        ("XXXX-XX-XX_Notiz", "Notiz"),
+        ("2026-13-45_Rechnung", "Rechnung"),
+        ("0001-01-01_Brief", "Brief"),
+        ("2026-11-03_Rechnung_Stadtwerke", "2026-11-03_Rechnung_Stadtwerke"),
+        ("Rechnung_Stadtwerke", "Rechnung_Stadtwerke"),
+        ("0000-00-00", ""),
+    ],
+)
+def test_strip_placeholder_date(filename, expected):
+    assert strip_placeholder_date(filename) == expected
+
+
+def test_filename_date_and_placeholder_detection():
+    assert filename_date("2026-02-28_Brief") == "2026-02-28"
+    assert filename_date("2026-02-30_Brief") is None
+    assert filename_date("Brief_2026-02-28") is None
+    assert filename_date(None) is None
+    assert has_placeholder_date("0000-00-00_Brief")
+    assert not has_placeholder_date("2026-02-28_Brief")
+    assert not has_placeholder_date("Brief")
+    assert not has_placeholder_date(None)
+
+
+def test_normalize_metadata_only_touches_string_filenames():
+    assert normalize_metadata({"filename": "0000-00-00_Notiz"})["filename"] == "Notiz"
+    assert normalize_metadata({"filename": None}) == {"filename": None}
+    assert normalize_metadata({"title": "x"}) == {"title": "x"}
+
+
+def test_prompt_forbids_placeholder_dates():
+    prompt = build_metadata_prompt("Hallo")
+    assert "0000-00-00" in prompt
+    assert "without any date prefix" in prompt
+    assert prompt.rstrip().endswith("Return only valid JSON with no additional commentary.")
+
+
+# --- field comparison --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "expected", "actual", "ok"),
+    [
+        ("correspondent", "Stadtwerke Musterstadt", "Stadtwerke Musterstadt GmbH", True),
+        ("correspondent", "Bäckerei Korn", "BÄCKEREI KORN", True),
+        ("correspondent", "Musterbank", "Finanzamt", False),
+        ("correspondent", ["Ordnungsamt", "Stadt Musterstadt"], "Stadt Musterstadt", True),
+        ("reference_number", "SW-2026-104577", "SW 2026 104577", True),
+        ("reference_number", "SW-2026-104577", "SW-2026-104578", False),
+        ("reference_number", None, "Unknown", True),
+        ("reference_number", None, "", True),
+        ("reference_number", None, "R-1", False),
+        ("language", "de", "DE", True),
+        ("kommunikationsart", "Rechnung", None, False),
+        ("date", None, None, True),
+        ("date", "2026-11-03", "2026-11-03", True),
+    ],
+)
+def test_field_matches(field, expected, actual, ok):
+    assert field_matches(field, expected, actual) is ok
+
+
+def test_date_is_derived_from_filename_and_placeholders_are_counted():
+    report = evaluate_examples(
+        [
+            {"id": "a", "expected": {"date": "2026-11-03"}, "actual": {"filename": "2026-11-03_Rechnung"}},
+            {"id": "b", "expected": {"date": None}, "actual": {"filename": "0000-00-00_Notiz"}},
+            {
+                "id": "c",
+                "expected": {"date": None},
+                "actual": {"filename": "Notiz"},
+                "raw_filename": "0000-00-00_Notiz",
+            },
+            {"id": "d", "expected": {"date": None}, "actual": None},
+        ]
+    )
+    assert [row["complete"] for row in report["details"]] == [True, True, True, False]
+    assert report["placeholder_date_count"] == 2
+    assert report["json_failure_rate"] == 0.25
+
+
+def test_confidence_calibration_error():
+    report = evaluate_examples(
+        [
+            {"id": "a", "expected": {"x": "1"}, "actual": {"x": "1", "confidence_score": 90}},
+            {"id": "b", "expected": {"x": "1"}, "actual": {"x": "2", "confidence_score": 0.8}},
+            {"id": "c", "expected": {"x": "1"}, "actual": {"x": "1", "confidence_score": "high"}},
+        ]
+    )
+    assert report["confidence_calibration_error"] == pytest.approx((0.1 + 0.8) / 2)
+
+
+# --- live runs with a fake provider ------------------------------------------------------------------
+
+
+def _fake_chat(answers):
+    calls = []
+
+    def chat(messages, model):
+        calls.append((model, messages))
+        answer = answers[len(calls) - 1] if isinstance(answers, list) else answers
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    chat.calls = calls
+    return chat
+
+
+def test_extract_for_case_reasks_once_and_normalizes():
+    chat = _fake_chat(["not json", '{"filename": "0000-00-00_Notiz", "language": "de"}'])
+    metadata, raw = extract_for_case(chat, "m", "text")
+    assert metadata == {"filename": "Notiz", "language": "de"}
+    assert raw == "0000-00-00_Notiz"
+    assert len(chat.calls) == 2
+    assert chat.calls[1][1][-1]["role"] == "user"
+
+
+def test_extract_for_case_gives_up_after_two_invalid_answers():
+    chat = _fake_chat(["nope", "still nope"])
+    assert extract_for_case(chat, "m", "text") == (None, None)
+
+
+def test_run_model_records_errors_without_stopping():
+    cases = [
+        {"id": "a", "text": "x", "expected": {"language": "de"}},
+        {"id": "b", "text": "y", "expected": {"language": "de"}},
+    ]
+    chat = _fake_chat([RuntimeError("boom"), '{"language": "de"}'])
+    results = run_model(chat, "m", cases)
+    assert results[0]["actual"] is None and "boom" in results[0]["error"]
+    assert results[1]["actual"] == {"language": "de"}
+    report = evaluate_examples(results)
+    assert report["field_exact_match"] == 0.5
+    assert "latency_s" in report
+
+
+def test_bundled_dataset_is_valid():
+    cases = load_dataset(DEFAULT_DATASET)
+    assert len(cases) >= 20
+    ids = [case["id"] for case in cases]
+    assert len(ids) == len(set(ids))
+    for case in cases:
+        assert case["text"].strip()
+        assert case["expected"]
+    assert sum(1 for case in cases if case["expected"].get("date", "") is None) >= 3
+
+
+def test_load_dataset_supports_jsonl(tmp_path):
+    path = tmp_path / "cases.jsonl"
+    path.write_text('{"id": "a", "expected": {}}\n\n{"id": "b", "expected": {}}\n', encoding="utf-8")
+    assert [case["id"] for case in load_dataset(path)] == ["a", "b"]
+
+
+def test_load_dataset_rejects_non_list(tmp_path):
+    path = tmp_path / "bad.json"
+    path.write_text('{"foo": 1}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_dataset(path)
+
+
+def test_cli_scores_stored_results(tmp_path, capsys):
+    dataset = tmp_path / "d.json"
+    dataset.write_text(json.dumps([{"id": "a", "expected": {"x": "1"}, "actual": {"x": "1"}}]), encoding="utf-8")
+    assert main([str(dataset)]) == 0
+    assert json.loads(capsys.readouterr().out)["field_exact_match"] == 1.0
+
+
+def test_cli_runs_models_and_writes_reports(tmp_path):
+    dataset = tmp_path / "d.json"
+    dataset.write_text(
+        json.dumps([{"id": "a", "text": "Rechnung", "expected": {"date": None, "language": "de"}}]),
+        encoding="utf-8",
+    )
+    answers = {
+        "good": '{"filename": "Rechnung", "language": "de", "confidence_score": 95}',
+        "bad": '{"filename": "0000-00-00_Rechnung", "language": "en"}',
+    }
+
+    def chat(messages, model):
+        return answers[model]
+
+    output, markdown, saved = tmp_path / "r.json", tmp_path / "r.md", tmp_path / "s.json"
+    code = main(
+        [
+            str(dataset),
+            "--model",
+            "good",
+            "--model",
+            "bad",
+            "--output",
+            str(output),
+            "--markdown",
+            str(markdown),
+            "--save-results",
+            str(saved),
+            "--fail-under",
+            "0.9",
+        ],
+        chat=chat,
+    )
+    assert code == 1  # "bad" is below 90 %
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["models"]["good"]["field_exact_match"] == 1.0
+    assert report["models"]["bad"]["placeholder_date_count"] == 1
+    # The placeholder is stripped before scoring, so the date field itself is still right for "bad".
+    assert report["models"]["bad"]["field_accuracy"] == {"date": 1.0, "language": 0.0}
+    text = markdown.read_text(encoding="utf-8")
+    assert "| Metric | good | bad |" in text
+    assert "Mismatches: bad" in text
+    assert json.loads(saved.read_text(encoding="utf-8"))["bad"][0]["raw_filename"] == "0000-00-00_Rechnung"
+
+
+def test_render_markdown_without_mismatches():
+    report = evaluate_examples([{"id": "a", "expected": {"x": "1"}, "actual": {"x": "1"}}])
+    text = render_markdown({"m": report}, "d.json")
+    assert "Mismatches" not in text
+    assert "| `x` | 100% |" in text
