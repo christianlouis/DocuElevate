@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.210.0 (2026-12-14)
+
+### Features
+
+- **processing**: Repair unreadable PDFs once before marking them invalid
+  ([#1390](https://github.com/christianlouis/DocuElevate/pull/1390),
+  [`3e7a734`](https://github.com/christianlouis/DocuElevate/commit/3e7a734dc4b4db23ab3b1fd83a4012c21d91290e))
+
+
 ## v0.209.0 (2026-12-14)
 
 ### Bug Fixes
