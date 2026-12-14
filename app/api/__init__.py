@@ -20,6 +20,7 @@ from app.api.comments import router as comments_router
 from app.api.compliance import router as compliance_router
 from app.api.database import router as database_router
 from app.api.diagnostic import router as diagnostic_router
+from app.api.document_splits import router as document_splits_router
 from app.api.dropbox import router as dropbox_router
 from app.api.dropbox_imports import router as dropbox_imports_router
 from app.api.duplicates import router as duplicates_router
@@ -115,6 +116,7 @@ router.include_router(intake_router)
 router.include_router(bulk_upload_router)
 router.include_router(notifications_router)
 router.include_router(scheduled_jobs_router)
+router.include_router(document_splits_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)
 router.include_router(mobile_router)

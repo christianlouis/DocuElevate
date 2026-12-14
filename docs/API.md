@@ -919,6 +919,30 @@ Send failed destination uploads again without running OCR, AI extraction or embe
 
 ---
 
+### Split proposals for multi-letter scans
+
+A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. These endpoints only **propose** a split: they never change a file, a share or a destination. Applying a split comes in a later release.
+
+Detection reads the text layer of each page and uses deterministic signals: separator sheets ("Trennblatt"), page numbering that restarts ("Seite 1 von 3") or continues, the start of a letter (salutation, subject line, address block, date) and the closing of the previous one ("Mit freundlichen Grüßen"), and a change of letterhead. Blank pages, such as the empty back side of a duplex scan, are left out of every part and never count as a boundary on their own. Pages where the signals disagree are marked `ambiguous`, and the proposal gets `needs_review`. Page numbers in proposals are zero-based.
+
+**POST** `/api/files/{file_id}/split-proposal`
+
+Analyse one file now and store its proposal. Returns `status` (`single`, `proposed`, `needs_review`, `skipped` or `error`), `part_count`, `confidence` and `proposal` with `parts` (page ranges, reason, confidence) and `boundaries`. **GET** on the same path returns the stored proposal.
+
+**POST** `/api/admin/document-splits/dry-run` (admin)
+
+Queue the dry run over stored PDFs. It runs in batches in id order and queues the next batch itself, so it can be resumed with `after_id`. Files already analysed by the current detector version are skipped unless `force` is true.
+
+```json
+{"after_id": 0, "batch_size": 100, "owner_id": null, "force": false}
+```
+
+**GET** `/api/admin/document-splits/report?status=proposed&limit=50&offset=0` (admin)
+
+Counts per status, the number of files that would be split (`files_to_split`), the number of documents they would become (`parts_total`), the last analysed file id, and a page of files. The list goes through the owner filter, so other users' private documents are counted but not listed.
+
+---
+
 **POST** `/api/files/bulk-download`
 
 Download multiple files as a single ZIP archive. For each file, the processed version is preferred; falls back to the original. Files not found on disk are silently skipped.

@@ -268,6 +268,30 @@ class FileDestinationLink(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class DocumentSplitProposal(Base):
+    """A proposed split of a multi-letter scan into separate documents (#1355).
+
+    One row per file, written by the split dry run. ``parts`` holds the JSON
+    proposal from :mod:`app.utils.document_boundaries` (page ranges, reasons,
+    confidence). Writing a proposal never changes the file itself.
+    ``status`` is one of ``single``, ``proposed``, ``needs_review``,
+    ``skipped`` or ``error``.
+    """
+
+    __tablename__ = "document_split_proposals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    status = Column(String(20), nullable=False, index=True)
+    page_count = Column(Integer, nullable=True)
+    part_count = Column(Integer, nullable=True)
+    confidence = Column(Float, nullable=True)
+    detector_version = Column(Integer, nullable=False)
+    parts = Column(Text, nullable=True)
+    detail = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class DestinationDeliveryPart(Base):
     """Idempotent ledger for size-policy delivery parts."""
 
