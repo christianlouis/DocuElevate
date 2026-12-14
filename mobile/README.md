@@ -102,14 +102,14 @@ Android is not built in CI at the moment.
 The quickest way is the setup script on your Mac (needs `gh` and a logged-in `eas-cli`):
 
 ```bash
-cd mobile && ./scripts/setup-ios-ci-secrets.sh
+cd mobile && ./scripts/setup-ios-ci-signing.sh
 ```
 
 On Windows, use the PowerShell version (it installs Git, Node.js and the GitHub CLI with winget if they are missing and needs no checkout):
 
 ```powershell
-$f = "$env:TEMP\setup-ios-ci-secrets.ps1"
-irm https://raw.githubusercontent.com/christianlouis/DocuElevate/main/mobile/scripts/setup-ios-ci-secrets.ps1 -OutFile $f
+$f = "$env:TEMP\setup-ios-ci-signing.ps1"
+irm https://raw.githubusercontent.com/christianlouis/DocuElevate/main/mobile/scripts/setup-ios-ci-signing.ps1 -OutFile $f
 powershell -ExecutionPolicy Bypass -File $f
 ```
 
