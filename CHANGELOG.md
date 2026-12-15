@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.218.0 (2026-12-15)
+
+### Features
+
+- **admin**: Admin area with sidebar, and own numbers on the home page
+  ([#1418](https://github.com/christianlouis/DocuElevate/pull/1418),
+  [`ea4e31d`](https://github.com/christianlouis/DocuElevate/commit/ea4e31d248b6c35a6965e1bbcd89bda69b7e9f7e))
+
+
 ## v0.217.0 (2026-12-15)
 
 ### Features
