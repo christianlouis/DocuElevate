@@ -25,7 +25,9 @@ Install "DocuElevate – Send PDFs" from the Chrome Web Store (link from your ad
 
 ### Connect to your server
 1. In DocuElevate, open **API tokens** (`/api-tokens`) and create a token.
-2. Click the extension icon, enter the DocuElevate address and the token, and click **Save and test**.
+2. Click the extension icon, enter the DocuElevate address and the token, and click **Save and test**. Chrome asks to allow access to that server.
+
+The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list.
 
 ## How it talks to DocuElevate
 

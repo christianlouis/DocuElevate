@@ -141,5 +141,23 @@
   },
   "errorBadUrl": {
     "message": "Gib eine gültige Adresse ein, die mit https:// beginnt."
+  },
+  "errorNoAccess": {
+    "message": "Kein Zugriff auf diese Seite. Öffne das PDF in einem Tab und klick auf das DocuElevate-Symbol oder drück Alt+Shift+D."
+  },
+  "errorServerAccess": {
+    "message": "Die Erweiterung darf deinen DocuElevate-Server noch nicht erreichen. Öffne die Einstellungen und klick auf Speichern und testen."
+  },
+  "errorServerUnreachable": {
+    "message": "Der DocuElevate-Server ist nicht erreichbar."
+  },
+  "grantAccess": {
+    "message": "Zugriff auf diese Seiten erlauben"
+  },
+  "autoNeedsAccess": {
+    "message": "Chrome muss den Zugriff auf diese Seiten noch erlauben, bevor PDFs automatisch gesendet werden."
+  },
+  "saveList": {
+    "message": "Liste speichern"
   }
 }
