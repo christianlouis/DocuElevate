@@ -41,6 +41,24 @@ class TribeAISettingsUpdate(BaseModel):
     )
 
 
+class TribeAIKeyUpdate(BaseModel):
+    """Body for PUT /api/tribes/{tribe_id}/ai-key (#1431)."""
+
+    provider: Literal["openai", "anthropic", "instance"]
+    model: str | None = Field(
+        default=None,
+        max_length=200,
+        pattern=r"^[A-Za-z0-9._:/@-]+$",
+        description="openai/anthropic: one of the offered models. instance: optional model or alias override.",
+    )
+    api_key: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=512,
+        description="The API key. May be omitted to change only the model of an already stored key.",
+    )
+
+
 class MembershipRoleUpdate(BaseModel):
     role: Literal["member", "routing_manager", "admin"]
 
@@ -398,3 +416,142 @@ def update_tribe_ai_settings(
     row.updated_by = actor_id
     db.commit()
     return _tribe_ai_settings_payload(db, tribe_id)
+
+
+# ---------------------------------------------------------------------------
+# AI key per Tribe (#1431)
+# ---------------------------------------------------------------------------
+
+
+def _is_instance_admin(request: Request) -> bool:
+    from app.auth import get_admin_user
+
+    return get_admin_user(request) is not None
+
+
+def _tribe_ai_key_payload(db: Session, tribe_id: str, *, can_edit_own: bool, can_edit_instance: bool) -> dict[str, Any]:
+    from app.utils.user_ai import BYOK_PROVIDERS, TRIBE_KEY_PROVIDERS, byok_enabled, key_hint, model_choices
+
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    provider = row.ai_key_provider if row is not None else None
+    hint = None
+    if row is not None and row.ai_key_encrypted:
+        from app.utils.encryption import decrypt_value
+
+        plain = decrypt_value(row.ai_key_encrypted)
+        hint = key_hint(plain) if plain and not plain.startswith("enc:") else "…"
+    return {
+        "tribe_id": tribe_id,
+        "configured": bool(provider and row is not None and row.ai_key_encrypted),
+        "provider": provider,
+        "provider_label": TRIBE_KEY_PROVIDERS.get(provider or "", None),
+        "model": row.ai_key_model if row is not None else None,
+        "key_hint": hint,
+        "can_edit": can_edit_own or can_edit_instance,
+        "can_set_instance_key": can_edit_instance,
+        "choices": [
+            {"provider": p, "label": BYOK_PROVIDERS[p], "models": models}
+            for p, models in (model_choices().items() if byok_enabled() else [])
+        ],
+    }
+
+
+def _key_access(request: Request, db: Session, tribe_id: str) -> tuple[str, bool, bool]:
+    """Return ``(actor, is_tribe_admin, is_instance_admin)``; 404 when the actor may not see the Tribe."""
+    actor_id = _current_user_id(request)
+    if db.get(Tribe, tribe_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tribe not found")
+    membership = _membership(db, tribe_id, actor_id)
+    instance_admin = _is_instance_admin(request)
+    if membership is None and not instance_admin:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tribe not found")
+    return actor_id, membership is not None and membership.role == "admin", instance_admin
+
+
+def _own_key_allowed(db: Session, tribe_id: str, actor_id: str, tribe_admin: bool) -> bool:
+    tribe = db.get(Tribe, tribe_id)
+    personal = tribe is not None and tribe_id == personal_tribe_id(actor_id, tribe.tenant_id)
+    return tribe_admin and not personal
+
+
+@router.get("/{tribe_id}/ai-key")
+def get_tribe_ai_key(request: Request, tribe_id: str, db: DbSession) -> dict[str, Any]:
+    """Show which AI key the Tribe uses (never the key itself, only a short hint)."""
+    actor_id, tribe_admin, instance_admin = _key_access(request, db, tribe_id)
+    return _tribe_ai_key_payload(
+        db,
+        tribe_id,
+        can_edit_own=_own_key_allowed(db, tribe_id, actor_id, tribe_admin),
+        can_edit_instance=instance_admin,
+    )
+
+
+@router.put("/{tribe_id}/ai-key")
+def update_tribe_ai_key(request: Request, tribe_id: str, body: TribeAIKeyUpdate, db: DbSession) -> dict[str, Any]:
+    """Store the Tribe's AI key.
+
+    ``openai``/``anthropic``: a Tribe admin stores the Tribe's own provider key and
+    picks an offered model (not for personal Tribes: accounts use their profile).
+    ``instance``: an instance admin stores a separate key for the instance's AI
+    endpoint (e.g. a LiteLLM key routing to another provider account) and may set
+    a model or alias for the Tribe.
+    """
+    from app.utils.encryption import encrypt_value
+    from app.utils.user_ai import byok_enabled, validate_choice
+
+    actor_id, tribe_admin, instance_admin = _key_access(request, db, tribe_id)
+    own_allowed = _own_key_allowed(db, tribe_id, actor_id, tribe_admin)
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+
+    if body.provider == "instance":
+        if not instance_admin:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only instance admins can set this key")
+    else:
+        if not own_allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tribe administrator access is required")
+        if row is not None and row.ai_key_provider == "instance" and not instance_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="This Tribe's AI key is managed by the instance admin"
+            )
+        if not byok_enabled():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Own AI keys are not enabled here.")
+        try:
+            validate_choice(body.provider, body.model or "")
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    has_key = row is not None and bool(row.ai_key_encrypted) and row.ai_key_provider == body.provider
+    if body.api_key is None and not has_key:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="An API key is required")
+    if row is None:
+        row = TribeSettings(tribe_id=tribe_id)
+        db.add(row)
+    if body.api_key is not None:
+        row.ai_key_encrypted = encrypt_value(body.api_key.strip())
+    row.ai_key_provider = body.provider
+    row.ai_key_model = body.model or None
+    row.ai_key_set_by = actor_id
+    row.updated_by = actor_id
+    db.commit()
+    return _tribe_ai_key_payload(db, tribe_id, can_edit_own=own_allowed, can_edit_instance=instance_admin)
+
+
+@router.delete("/{tribe_id}/ai-key")
+def delete_tribe_ai_key(request: Request, tribe_id: str, db: DbSession) -> dict[str, Any]:
+    """Remove the Tribe's AI key; members use the instance key again (or their own)."""
+    actor_id, tribe_admin, instance_admin = _key_access(request, db, tribe_id)
+    own_allowed = _own_key_allowed(db, tribe_id, actor_id, tribe_admin)
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    if row is not None and row.ai_key_provider:
+        allowed = instance_admin if row.ai_key_provider == "instance" else (own_allowed or instance_admin)
+        if not allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to remove this key")
+        row.ai_key_provider = None
+        row.ai_key_model = None
+        row.ai_key_encrypted = None
+        row.ai_key_set_by = actor_id
+        row.updated_by = actor_id
+        db.commit()
+    elif not (own_allowed or instance_admin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tribe administrator access is required")
+    return _tribe_ai_key_payload(db, tribe_id, can_edit_own=own_allowed, can_edit_instance=instance_admin)

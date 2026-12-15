@@ -201,20 +201,24 @@ def list_data_processors() -> list[dict[str, Any]]:
 
 
 def own_key_entry(owner_id: str | None, db: Any = None) -> dict[str, Any] | None:
-    """Return an entry for the account's own AI provider account, when it stored its own key."""
-    from app.utils.user_ai import BYOK_PROVIDERS, user_ai_config
+    """Return an entry for the account's own (or its Tribe's) AI provider account, when one is stored.
+
+    A Tribe key for the instance's own AI endpoint adds no new processor, so it returns ``None``.
+    """
+    from app.utils.user_ai import BYOK_PROVIDERS, effective_ai_config
 
     try:
-        config = user_ai_config(owner_id, db=db)
+        config = effective_ai_config(owner_id, db=db)
     except Exception:  # noqa: BLE001 - display only
         return None
-    if config is None:
+    if config is None or config["provider"] not in BYOK_PROVIDERS:
         return None
     key = config["provider"]
+    tribe_key = config.get("source") == "tribe"
     entry = _entry(key, "processors.purpose_ai", "processors.data_ai", ai=True)
     entry["name"] = f"{BYOK_PROVIDERS.get(key, key)} ({config['model']})"
-    entry["note"] = "processors.note_own_key"
-    entry["source"] = "own_key"
+    entry["note"] = "processors.note_tribe_key" if tribe_key else "processors.note_own_key"
+    entry["source"] = "tribe_key" if tribe_key else "own_key"
     return entry
 
 

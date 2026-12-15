@@ -146,3 +146,9 @@
 - **Vulnerability.** Not a fix but new controls: a Tribe admin can set the AI default for members and the AI rule for the Tribe's shared sources, and a source can be bound to a Tribe.
 - **Learning.** Binding a source to a Tribe changes whose consent governs its documents. Letting any member (or anyone who guesses a Tribe ID) do that would let them override other people's AI choices, and settings must never leak across Tribes.
 - **Prevention.** Only an admin of the Tribe can bind a source to it (checked on save); settings endpoints require membership (404 for others) and admin rights to change. `ai_enabled_file_condition` mirrors `ai_enabled_for_file` exactly (parity test over all combinations), and lookups fail closed.
+
+## 2026-12-15 - [AI key per Tribe]
+
+- **Vulnerability.** Not a fix but a new stored credential: a Tribe can hold an AI key that its members' AI calls use.
+- **Learning.** A key for the instance's own AI endpoint can point at any route the gateway offers, so a Tribe admin must not be able to set it; keys must never leak across Tribes or back to the browser.
+- **Prevention.** `instance` keys only by instance admins (Tribe admins can neither overwrite nor remove them); provider keys only by Tribe admins, only for offered providers/models, fixed public endpoints. A file's Tribe key is only used when the owner is a member of that Tribe. Keys are encrypted, responses carry a hint only, and an undecryptable key raises instead of falling back.

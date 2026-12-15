@@ -532,56 +532,65 @@ def get_ai_provider() -> AIProvider:
         ValueError: If required credentials for the selected provider are absent.
     """
     from app.utils.ai_consent import current_ai_owner
-    from app.utils.user_ai import build_user_provider, user_ai_config
+    from app.utils.user_ai import build_user_provider, effective_ai_config
 
-    own = user_ai_config(current_ai_owner())
+    own = effective_ai_config(current_ai_owner())
     if own is not None:
-        logger.debug("Using the account's own AI key (%s)", own["provider"])
+        logger.debug("Using an %s AI key (%s)", own.get("source", "own"), own["provider"])
         return build_user_provider(own)
+    return instance_provider()
 
+
+def instance_provider(api_key: str | None = None) -> AIProvider:
+    """Create the instance's configured AI provider, optionally with another key (a Tribe's key).
+
+    Args:
+        api_key: Replaces the instance's API key for the provider, e.g. a separate
+            LiteLLM key for one Tribe. ``None`` keeps the configured key.
+    """
     provider = settings.ai_provider.lower()
     logger.debug(f"Creating AI provider: {provider}")
 
     if provider == "openai":
         return OpenAIProvider(
-            api_key=settings.openai_api_key,
+            api_key=api_key or settings.openai_api_key,
             base_url=settings.openai_base_url,
         )
     elif provider == "azure":
         return AzureOpenAIProvider(
-            api_key=settings.openai_api_key,
+            api_key=api_key or settings.openai_api_key,
             azure_endpoint=settings.openai_base_url,
             api_version=settings.azure_openai_api_version,
         )
     elif provider == "anthropic":
-        if not settings.anthropic_api_key:
+        if not (api_key or settings.anthropic_api_key):
             raise ValueError("ANTHROPIC_API_KEY must be set when AI_PROVIDER='anthropic'")
-        return AnthropicProvider(api_key=settings.anthropic_api_key)
+        return AnthropicProvider(api_key=api_key or settings.anthropic_api_key)
     elif provider == "gemini":
-        if not settings.gemini_api_key:
+        if not (api_key or settings.gemini_api_key):
             raise ValueError("GEMINI_API_KEY must be set when AI_PROVIDER='gemini'")
-        return GeminiProvider(api_key=settings.gemini_api_key)
+        return GeminiProvider(api_key=api_key or settings.gemini_api_key)
     elif provider == "ollama":
         return OllamaProvider(base_url=settings.ollama_base_url)
     elif provider == "openrouter":
-        if not settings.openrouter_api_key:
+        if not (api_key or settings.openrouter_api_key):
             raise ValueError("OPENROUTER_API_KEY must be set when AI_PROVIDER='openrouter'")
         return OpenRouterProvider(
-            api_key=settings.openrouter_api_key,
+            api_key=api_key or settings.openrouter_api_key,
             base_url=settings.openrouter_base_url,
         )
     elif provider == "portkey":
-        if not settings.portkey_api_key:
+        if not (api_key or settings.portkey_api_key):
             raise ValueError("PORTKEY_API_KEY must be set when AI_PROVIDER='portkey'")
         return PortkeyProvider(
-            api_key=settings.portkey_api_key,
+            api_key=api_key or settings.portkey_api_key,
             virtual_key=settings.portkey_virtual_key,
             config=settings.portkey_config,
             base_url=settings.portkey_base_url,
         )
     elif provider == "litellm":
         return LiteLLMProvider(
-            api_key=settings.openai_api_key or None,
+            api_key=api_key or settings.openai_api_key or None,
             api_base=settings.openai_base_url if settings.openai_base_url != "https://api.openai.com/v1" else None,
         )
     else:
