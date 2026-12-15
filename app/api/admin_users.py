@@ -67,6 +67,10 @@ class UserProfileUpsert(BaseModel):
         description="When True the user is on a complimentary (uncharged) plan — they keep all tier "
         "quota benefits but are never billed via Stripe.",
     )
+    ai_processing_enabled: bool | None = Field(
+        default=None,
+        description="AI processing for this account; null = instance default. Left unchanged when omitted.",
+    )
 
 
 class PaymentIssueBody(BaseModel):
@@ -89,6 +93,7 @@ class UserProfileResponse(BaseModel):
     subscription_period_start: str | None
     allow_overage: bool
     is_complimentary: bool
+    ai_processing_enabled: bool | None = None
     created_at: str | None
     updated_at: str | None
 
@@ -177,6 +182,7 @@ def _profile_to_dict(profile: UserProfile) -> dict[str, Any]:
         else None,
         "allow_overage": bool(profile.allow_overage),
         "is_complimentary": bool(profile.is_complimentary),
+        "ai_processing_enabled": profile.ai_processing_enabled,
         "created_at": profile.created_at.isoformat() if profile.created_at else None,
         "updated_at": profile.updated_at.isoformat() if profile.updated_at else None,
     }
@@ -562,6 +568,8 @@ def upsert_user_profile(
     profile.subscription_period_start = body.subscription_period_start
     profile.allow_overage = body.allow_overage
     profile.is_complimentary = body.is_complimentary
+    if "ai_processing_enabled" in body.model_fields_set:
+        profile.ai_processing_enabled = body.ai_processing_enabled
     tier_changed = False
     new_tier: str | None = None
     if body.subscription_tier is not None:

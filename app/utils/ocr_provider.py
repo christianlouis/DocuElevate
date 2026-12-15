@@ -363,6 +363,10 @@ class AzureOCRProvider(OCRProvider):
     name = "azure"
 
     def process(self, file_path: str) -> OCRResult:
+        from app.utils.ai_consent import ensure_ai_allowed
+
+        ensure_ai_allowed("Cloud OCR")
+
         from azure.ai.documentintelligence import DocumentIntelligenceClient
         from azure.ai.documentintelligence.models import AnalyzeOutputOption
         from azure.core.credentials import AzureKeyCredential
@@ -608,6 +612,10 @@ class MistralOCRProvider(OCRProvider):
     )
 
     def process(self, file_path: str) -> OCRResult:
+        from app.utils.ai_consent import ensure_ai_allowed
+
+        ensure_ai_allowed("Cloud OCR")
+
         import base64
         import mimetypes
 
@@ -737,6 +745,10 @@ class GoogleDocAIOCRProvider(OCRProvider):
     name = "google_docai"
 
     def process(self, file_path: str) -> OCRResult:
+        from app.utils.ai_consent import ensure_ai_allowed
+
+        ensure_ai_allowed("Cloud OCR")
+
         try:
             from google.cloud import documentai
             from google.oauth2 import service_account
@@ -804,6 +816,10 @@ class AWSTextractOCRProvider(OCRProvider):
     name = "aws_textract"
 
     def process(self, file_path: str) -> OCRResult:
+        from app.utils.ai_consent import ensure_ai_allowed
+
+        ensure_ai_allowed("Cloud OCR")
+
         try:
             import boto3
         except ImportError as exc:
@@ -883,6 +899,15 @@ def get_ocr_providers(language: Optional[str] = None) -> List[OCRProvider]:
     raw = getattr(settings, "ocr_providers", None) or "tesseract"
     provider_names = [name.strip().lower() for name in raw.split(",") if name.strip()]
 
+    from app.utils.ai_consent import CLOUD_OCR_PROVIDERS, ai_blocked
+
+    if ai_blocked():
+        # The account has AI processing turned off: only local engines may see its pages.
+        local_names = [name for name in provider_names if name not in CLOUD_OCR_PROVIDERS]
+        if local_names != provider_names:
+            logger.info("AI processing is off for this account; using local OCR only.")
+        provider_names = local_names
+
     # Normalise "auto" to None so providers fall back to global settings
     effective_language = language if language and language != "auto" else None
 
@@ -936,6 +961,11 @@ def merge_ocr_results(results: List[OCRResult], filename: str) -> Tuple[str, Opt
     searchable_pdf_path = next((r.searchable_pdf_path for r in results if r.searchable_pdf_path), None)
     # Best rotation data comes from the first provider that detected any
     rotation_data = next((r.rotation_data for r in results if r.rotation_data), {})
+
+    from app.utils.ai_consent import ai_blocked
+
+    if strategy == "ai_merge" and ai_blocked():
+        strategy = "longest"
 
     if strategy == "primary":
         # Simply return the first result's text

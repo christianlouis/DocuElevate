@@ -141,6 +141,15 @@ def _try_repair_pdf(task_id: str, file_id: int, pdf_path: str) -> bool:
     return True
 
 
+def _pdf_page_count(pdf_path: str) -> int:
+    """Return the page count of *pdf_path*, or 0 when it cannot be read."""
+    try:
+        with open(pdf_path, "rb") as fh:
+            return len(open_pdf_reader(fh).pages)
+    except Exception:  # noqa: BLE001 - the normal pipeline reports unreadable PDFs
+        return 0
+
+
 def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[str, object]:
     """Stop processing safely and persist an actionable encrypted-PDF state."""
     with SessionLocal() as db:
@@ -523,6 +532,8 @@ def process_document(
     owner_id: str = None,
     index_only: bool = False,
     source_integration_id: int | None = None,
+    split_parent_id: int | None = None,
+    split_checked: bool = False,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -538,6 +549,9 @@ def process_document(
                   created FileRecord is associated with this user.
         index_only: Persist embedded text and queue Qdrant indexing without LLM
                     metadata or distribution. Intended for explicit corpus true-up.
+        split_parent_id: Set when this file was cut out of a stack scan; links it to
+                    that scan and skips the split check.
+        split_checked: Skip the split check (the scan was already checked).
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -567,6 +581,7 @@ def process_document(
         index_only = False
 
     task_id = self.request.id
+    is_new_file = file_id is None
     mark_bulk_processing(file_id)
     logger.info(f"[{task_id}] Starting document processing: {original_local_file}")
     log_task_progress(
@@ -735,6 +750,7 @@ def process_document(
                 tenant_id=tenant_id,
                 tribe_id=tribe_id,
                 source_integration_id=source_integration_id,
+                split_parent_id=split_parent_id,
             )
             db.add(new_record)
             db.commit()
@@ -871,6 +887,27 @@ def process_document(
         file_id = new_record.id
 
     is_pdf = mime_type == "application/pdf" or os.path.splitext(new_local_path)[1].lower() == ".pdf"
+
+    if (
+        is_pdf
+        and is_new_file
+        and not index_only
+        and not split_checked
+        and split_parent_id is None
+        and getattr(settings, "split_on_ingest_enabled", False)
+        and _pdf_page_count(new_local_path) >= 2
+    ):
+        from app.tasks.split_on_ingest import split_incoming_document
+
+        log_task_progress(
+            task_id,
+            "process_document",
+            "success",
+            "Queued for the check for several documents",
+            file_id=file_id,
+        )
+        split_incoming_document.delay(file_id, owner_id=owner_id, source_integration_id=source_integration_id)
+        return {"file": new_local_path, "status": "Queued for split check", "file_id": file_id}
 
     # 2. Check for embedded text (outside the DB session to avoid long open transactions)
     # Skip local text extraction if force_cloud_ocr is True
