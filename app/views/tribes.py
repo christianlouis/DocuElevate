@@ -7,7 +7,7 @@ from app.views.base import APIRouter, require_login, templates
 router = APIRouter()
 
 
-@router.get("/tribes", include_in_schema=False)
+@router.get("/account/teams", include_in_schema=False)
 @require_login
 async def tribes_page(request: Request):
     """Render the tenant-safe Tribe management page."""

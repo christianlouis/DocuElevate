@@ -1,0 +1,11 @@
+{% extends "account/_layout.html" %}
+{% block title %}DocuElevate – {{ _('account.delete_heading') }}{% endblock %}
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-2xl">
+  {{ ui.page_header(_("account.delete_heading"), icon="fas fa-user-xmark") }}
+  {% call ui.card(attrs={"x-data": "accountDeletion"}) %}
+    {% include "account/_delete_form.html" %}
+  {% endcall %}
+</div>
+{% endblock %}

@@ -1,7 +1,7 @@
 """View route for the user self-service profile settings page.
 
 Route:
-  GET /profile  — renders the profile settings HTML page (requires login)
+  GET /account/profile  — renders the profile section of the account area (requires login)
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/profile", include_in_schema=False)
+@router.get("/account/profile", include_in_schema=False)
 @require_login
 async def profile_page(request: Request, db: Session = Depends(get_db)):
     """Serve the user profile settings page."""

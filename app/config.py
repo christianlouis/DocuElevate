@@ -1471,6 +1471,24 @@ class Settings(BaseSettings):
             "scans stay in one piece. Default: False."
         ),
     )
+    split_on_ingest_min_confidence: float = Field(
+        default=0.6,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Minimum confidence for splitting a new scan automatically. Below it the scan stays in one "
+            "piece and its proposal is kept for review. Default: 0.6."
+        ),
+    )
+    split_on_ingest_ai_votes: int = Field(
+        default=2,
+        ge=1,
+        le=5,
+        description=(
+            "How often the AI model is asked before a new scan is split on ingest. A split is only applied "
+            "when all answers agree; otherwise the scan stays whole for review. Default: 2."
+        ),
+    )
     split_ai_model: str | None = Field(
         default=None,
         description="Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",

@@ -2,7 +2,7 @@
 
 Routes:
   GET /pricing          — public marketing pricing page
-  GET /subscription     — authenticated user's current plan & usage
+  GET /account/plan     — authenticated user's current plan & usage (account area)
 """
 
 import logging
@@ -38,7 +38,7 @@ async def pricing_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
-@router.get("/subscription", include_in_schema=False)
+@router.get("/account/plan", include_in_schema=False)
 @require_login
 async def my_subscription_page(request: Request, db: Session = Depends(get_db)):
     """Authenticated user's subscription status and usage page."""

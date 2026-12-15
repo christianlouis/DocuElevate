@@ -13,6 +13,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.utils.config_validator import get_provider_status, validate_storage_configs
 from app.utils.user_scope import get_current_owner_id
+from app.views.account_nav import billing_configured as is_billing_configured
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 
 router = APIRouter()
@@ -122,7 +123,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
 
     # Plan and limits are shown only where billing is configured; an instance
     # without billing has nothing to upgrade to.
-    billing_configured = bool(settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
+    billing_configured = is_billing_configured()
     user_usage = None
     user_tier = None
     can_upgrade = False
@@ -203,10 +204,19 @@ async def serve_support(request: Request):
 
 @router.get("/account/delete", include_in_schema=False)
 async def serve_account_deletion(request: Request):
-    """Serve the public deletion entry point with a session-bound CSRF token."""
+    """Serve the deletion entry point with a session-bound CSRF token.
+
+    The page stays public because store listings link to it.  A signed-in user
+    sees it as the last section of the account area; a visitor sees the
+    standalone page with a link to sign in.  Either way the deletion itself is
+    authorised by ``DELETE /api/account``, not by this page.
+    """
+    from app.auth import get_current_user
+
+    signed_in = bool(get_current_user(request))
     return templates.TemplateResponse(
-        "account_delete.html",
-        {"request": request, "csrf_token": getattr(request.state, "csrf_token", "")},
+        "account/delete.html" if signed_in else "account_delete.html",
+        {"request": request, "csrf_token": getattr(request.state, "csrf_token", ""), "signed_in": signed_in},
     )
 
 

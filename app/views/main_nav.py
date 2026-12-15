@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 from jinja2 import Environment
 
+from app.views.account_nav import ACCOUNT_HOME_PATH, billing_configured
+
 # ``GET /setup`` is the first-run configuration wizard (app/views/wizard.py), so the hub lives below it.
 SETUP_HOME_PATH = "/setup/overview"
 UPLOAD_PATH = "/upload"
@@ -65,21 +67,23 @@ PUBLIC_NAV: tuple[NavItem, ...] = (
     NavItem("about", "/about", "fas fa-info-circle"),
 )
 
-# Account menu: everything else a user configures is listed on the setup hub.
+# Account menu: personal settings live in the account area (app/views/account_nav.py);
+# everything else a user configures is listed on the setup hub.
 ACCOUNT_NAV: tuple[NavItem, ...] = (
-    NavItem("account", "/profile", "fas fa-user-circle"),
+    NavItem("account", ACCOUNT_HOME_PATH, "fas fa-user-circle"),
     NavItem("sign_out", "/logout", "fas fa-sign-out-alt"),
 )
 
-# One-time setup pages, grouped by the question they answer.
+# One-time setup pages, grouped by the question they answer.  Some cards lead into
+# the account area (``/account/...``); those pages belong to the account, not to "Setup".
 SETUP_NAV: tuple[SetupGroup, ...] = (
     SetupGroup(
         "sources",
         (
             NavItem("sources", "/integrations", "fas fa-plug"),
             NavItem("imap", "/imap-accounts", "fas fa-envelope-open-text"),
-            NavItem("devices", "/devices", "fas fa-mobile-alt"),
-            NavItem("api_tokens", "/api-tokens", "fas fa-key"),
+            NavItem("devices", "/account/devices", "fas fa-mobile-alt"),
+            NavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
         ),
     ),
     SetupGroup(
@@ -87,21 +91,21 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
         (
             # Sources and destinations are managed on the same page.
             NavItem("destinations", "/integrations", "fas fa-cloud-arrow-up"),
-            NavItem("shared_links", "/shared-links", "fas fa-share-alt"),
+            NavItem("shared_links", "/account/shared-links", "fas fa-share-alt"),
         ),
     ),
     SetupGroup(
         "processing",
         (
             NavItem("pipelines", "/pipelines", "fas fa-project-diagram"),
-            NavItem("privacy_rules", "/privacy-rules", "fas fa-user-shield"),
+            NavItem("privacy_rules", "/account/privacy", "fas fa-user-shield"),
         ),
     ),
     SetupGroup(
         "people",
         (
-            NavItem("tribes", "/tribes", "fas fa-people-roof"),
-            NavItem("subscription", "/subscription", "fas fa-layer-group"),
+            NavItem("tribes", "/account/teams", "fas fa-people-roof"),
+            NavItem("subscription", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
         ),
     ),
 )
@@ -122,8 +126,13 @@ def _visible(items: tuple[NavItem, ...]) -> list[NavItem]:
 
 
 def _setup_paths() -> set[str]:
-    """Return the paths of all visible setup pages."""
-    return {item.path for group in SETUP_NAV for item in _visible(group.items)}
+    """Return the paths of all visible setup pages outside the account area."""
+    return {
+        item.path
+        for group in SETUP_NAV
+        for item in _visible(group.items)
+        if not _is_active(NavItem("", ACCOUNT_HOME_PATH, ""), item.path)
+    }
 
 
 def build_main_nav(current_path: str = "", public: bool = False) -> list[dict]:

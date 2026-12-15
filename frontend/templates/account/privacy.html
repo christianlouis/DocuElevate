@@ -1,0 +1,560 @@
+{% extends "account/_layout.html" %}
+
+{% block title %}{{ _("account.privacy_page_title") }}{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-5xl">
+  {{ ui.page_header(_("account.privacy_heading"), subtitle=_("account.privacy_subtitle"), icon="fas fa-user-shield") }}
+
+  <!-- ── AI processing card ─────────────────────────────────────────────── -->
+  <section
+    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-8"
+    aria-labelledby="ai-heading"
+    x-data="aiProcessingSwitch()"
+    x-init="init()"
+  >
+    <h2 id="ai-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-4">
+      <i class="fas fa-robot text-gray-400 mr-2" aria-hidden="true"></i>{{ _("profile.ai_heading") }}
+    </h2>
+    <label for="ai-toggle" class="flex items-start gap-3 cursor-pointer" style="min-height:44px;">
+      <input
+        id="ai-toggle"
+        type="checkbox"
+        x-model="form.ai_processing_enabled"
+        @change="save()"
+        :disabled="saving"
+        class="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+        aria-describedby="ai-hint"
+      />
+      <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ _("profile.ai_toggle_label") }}</span>
+    </label>
+    <p id="ai-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+      {{ _("profile.ai_toggle_hint") }}
+    </p>
+    <p class="mt-2 text-xs text-amber-700 dark:text-amber-400" x-show="!form.ai_processing_enabled">
+      {{ _("profile.ai_off_effects") }}
+    </p>
+    <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
+       x-text="statusText"></p>
+    <p class="mt-2 text-xs">
+      <a href="/data-processors" class="text-blue-600 dark:text-blue-400 underline">{{ _("profile.ai_processors_link") }}</a>
+    </p>
+
+    <!-- Own AI key (optional, collapsed by default) -->
+    <details
+      id="ai-key"
+      class="mt-4 border-t border-gray-200 dark:border-gray-700 pt-4"
+      x-data="aiKeySettings()"
+      x-show="state.enabled"
+      x-cloak
+    >
+      <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300" style="min-height:44px;">
+        {{ _("profile.ai_key_summary") }}
+        <span class="ml-2 text-xs text-green-700 dark:text-green-400" x-show="state.configured"
+              x-text="msgs.active + ' ' + (state.provider_label || '') + ' · ' + (state.model || '')"></span>
+      </summary>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("profile.ai_key_hint") }}</p>
+      <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label for="ai-key-provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ _("profile.ai_key_provider") }}
+          </label>
+          <select id="ai-key-provider" x-model="provider" @change="model = (modelsFor(provider)[0] || '')"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                  style="min-height:44px;">
+            <template x-for="c in state.choices" :key="c.provider">
+              <option :value="c.provider" x-text="c.label"></option>
+            </template>
+          </select>
+        </div>
+        <div>
+          <label for="ai-key-model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ _("profile.ai_key_model") }}
+          </label>
+          <select id="ai-key-model" x-model="model"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                  style="min-height:44px;">
+            <template x-for="m in modelsFor(provider)" :key="m">
+              <option :value="m" x-text="m"></option>
+            </template>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="ai-key-input" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ _("profile.ai_key_label") }}
+          </label>
+          <input id="ai-key-input" type="password" autocomplete="off" x-model="apiKey"
+                 :placeholder="state.configured && state.provider === provider ? (msgs.stored + ' ' + state.key_hint) : ''"
+                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                 style="min-height:44px;" />
+        </div>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" @click="save()" :disabled="busy"
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md disabled:opacity-50"
+                style="min-height:44px;">{{ _("profile.ai_key_save") }}</button>
+        <button type="button" @click="test()" :disabled="busy || !state.configured" x-show="state.configured"
+                class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm rounded-md text-gray-700 dark:text-gray-200"
+                style="min-height:44px;">{{ _("profile.ai_key_test") }}</button>
+        <button type="button" @click="remove()" :disabled="busy" x-show="state.configured"
+                class="px-4 py-2 border border-red-300 text-red-700 text-sm rounded-md"
+                style="min-height:44px;">{{ _("profile.ai_key_remove") }}</button>
+      </div>
+      <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
+         x-text="statusText"></p>
+    </details>
+
+    <!-- Own cloud OCR credentials (optional, collapsed by default) -->
+    <details
+      id="ocr-key"
+      class="mt-4 border-t border-gray-200 dark:border-gray-700 pt-4"
+      x-data="ocrKeySettings()"
+      x-show="state.enabled"
+      x-cloak
+    >
+      <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300" style="min-height:44px;">
+        {{ _("profile.ocr_key_summary") }}
+        <span class="ml-2 text-xs text-green-700 dark:text-green-400" x-show="state.configured"
+              x-text="msgs.active + ' ' + labelFor(state.provider)"></span>
+      </summary>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("profile.ocr_key_hint") }}</p>
+      <div class="mt-3 space-y-3">
+        <div>
+          <label for="ocr-key-provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {{ _("profile.ai_key_provider") }}
+          </label>
+          <select id="ocr-key-provider" x-model="provider"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                  style="min-height:44px;">
+            <template x-for="p in state.providers" :key="p.provider">
+              <option :value="p.provider" x-text="p.label"></option>
+            </template>
+          </select>
+        </div>
+        <template x-for="f in fieldsFor(provider)" :key="provider + f.name">
+          <div>
+            <label :for="'ocr-field-' + f.name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                   x-text="msgs.fields[f.name] || f.name"></label>
+            <textarea x-show="f.name === 'google_docai_credentials_json'" :id="'ocr-field-' + f.name" rows="3"
+                      x-model="values[f.name]" autocomplete="off"
+                      :placeholder="storedHint(f)"
+                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"></textarea>
+            <input x-show="f.name !== 'google_docai_credentials_json'" :id="'ocr-field-' + f.name"
+                   :type="f.secret ? 'password' : 'text'" autocomplete="off" x-model="values[f.name]"
+                   :placeholder="storedHint(f)"
+                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
+                   style="min-height:44px;" />
+          </div>
+        </template>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" @click="save()" :disabled="busy"
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md disabled:opacity-50"
+                style="min-height:44px;">{{ _("profile.ai_key_save") }}</button>
+        <button type="button" @click="remove()" :disabled="busy" x-show="state.configured"
+                class="px-4 py-2 border border-red-300 text-red-700 text-sm rounded-md"
+                style="min-height:44px;">{{ _("profile.ai_key_remove") }}</button>
+      </div>
+      <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
+         x-text="statusText"></p>
+    </details>
+  </section>
+
+<section x-data="privacyRules()" x-init="loadRules()" aria-labelledby="privacy-rules-heading">
+  <h2 id="privacy-rules-heading" class="text-lg font-semibold text-gray-900 dark:text-white">
+    <i class="fas fa-user-lock text-gray-400 mr-2" aria-hidden="true"></i>{{ _("privacy_rules.heading") }}
+  </h2>
+  <p class="mt-1 mb-4 text-sm text-gray-500 max-w-3xl">{{ _("privacy_rules.subtitle") }}</p>
+
+  <aside class="mb-6 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 p-4 text-sm text-blue-900 dark:text-blue-100">
+    <div class="flex gap-3">
+      <i class="fas fa-circle-info mt-0.5" aria-hidden="true"></i>
+      <div>
+        <p class="font-semibold">{{ _("privacy_rules.boundary_title") }}</p>
+        <p class="mt-1">{{ _("privacy_rules.boundary_body") }}</p>
+      </div>
+    </div>
+  </aside>
+
+  <section class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6" aria-labelledby="new-rule-heading">
+    <h3 id="new-rule-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-4">{{ _("privacy_rules.new_heading") }}</h3>
+    <form @submit.prevent="createRule()" class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label for="privacy-rule-name" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("privacy_rules.name") }}</label>
+          <input id="privacy-rule-name" x-model.trim="draft.name" required maxlength="255"
+                 class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-indigo-500"
+                 placeholder="{{ _('privacy_rules.name_placeholder') }}">
+        </div>
+        <div>
+          <label for="privacy-rule-type" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("privacy_rules.match_in") }}</label>
+          <select id="privacy-rule-type" x-model="draft.rule_type"
+                  class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-indigo-500">
+            <option value="content_keyword">{{ _("privacy_rules.type_content") }}</option>
+            <option value="filename_pattern">{{ _("privacy_rules.type_filename") }}</option>
+            <option value="metadata_match">{{ _("privacy_rules.type_metadata") }}</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="privacy-rule-description" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("privacy_rules.description") }}</label>
+        <input id="privacy-rule-description" x-model.trim="draft.description" maxlength="2000"
+               class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-indigo-500"
+               placeholder="{{ _('privacy_rules.description_placeholder') }}">
+      </div>
+      <div>
+        <label for="privacy-rule-pattern" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("privacy_rules.pattern") }}</label>
+        <input id="privacy-rule-pattern" x-model.trim="draft.pattern" required maxlength="1000"
+               class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-indigo-500"
+               :placeholder="patternPlaceholder()">
+        <p class="mt-1 text-xs text-gray-500 dark:text-gray-400" x-text="patternHelp()"></p>
+      </div>
+      <p x-show="error" x-text="error" class="text-sm text-red-600 dark:text-red-400" role="alert"></p>
+      <div class="flex justify-end">
+        <button type="submit" :disabled="saving || !draft.name || !draft.pattern"
+                class="inline-flex min-h-10 items-center rounded-md bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 focus:ring-2 focus:ring-indigo-500">
+          <i class="fas fa-lock mr-2" aria-hidden="true"></i>
+          <span x-text="saving ? '{{ _('privacy_rules.saving') }}' : '{{ _('privacy_rules.save') }}'"></span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="space-y-4" aria-labelledby="rules-heading">
+    <h3 id="rules-heading" class="text-base font-semibold text-gray-900 dark:text-white">{{ _("privacy_rules.existing_heading") }}</h3>
+    <p x-show="loading" class="text-sm text-gray-500"><i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>{{ _("common.loading") }}</p>
+    <div x-show="!loading && rules.length === 0" class="bg-white dark:bg-gray-800 shadow rounded-lg p-8 text-center text-gray-500 dark:text-gray-400">
+      <i class="fas fa-shield-halved text-3xl mb-3" aria-hidden="true"></i>
+      <p>{{ _("privacy_rules.empty") }}</p>
+    </div>
+
+    <template x-for="rule in rules" :key="rule.id">
+      <article class="bg-white dark:bg-gray-800 shadow rounded-lg p-5">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h4 class="font-semibold text-gray-900 dark:text-white" x-text="rule.name"></h4>
+              <span class="rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200">{{ _("privacy_rules.active") }}</span>
+            </div>
+            <p x-show="rule.description" x-text="rule.description" class="mt-1 text-sm text-gray-600 dark:text-gray-300"></p>
+            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400"><code x-text="rule.pattern"></code></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" @click="preview(rule)" :disabled="busyRule === rule.id"
+                    class="min-h-10 rounded-md border border-indigo-300 px-3 py-2 text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-50">
+              <i class="fas fa-eye mr-1" aria-hidden="true"></i>{{ _("privacy_rules.preview") }}
+            </button>
+            <button type="button" @click="removeRule(rule)" :disabled="busyRule === rule.id"
+                    class="min-h-10 rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50">
+              <i class="fas fa-trash mr-1" aria-hidden="true"></i>{{ _("common.delete") }}
+            </button>
+          </div>
+        </div>
+
+        <div x-show="previewRuleId === rule.id" class="mt-5 border-t border-gray-200 dark:border-gray-700 pt-4">
+          <p class="font-medium text-gray-900 dark:text-white">
+            <span x-text="previewData ? previewData.match_count : 0"></span> {{ _("privacy_rules.matches") }}
+          </p>
+          <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("privacy_rules.preview_help") }}</p>
+          <ul x-show="previewData && previewData.matches.length" class="mt-3 max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700">
+            <template x-for="item in (previewData ? previewData.matches : [])" :key="item.file_id">
+              <li class="py-2 text-sm flex justify-between gap-3">
+                <span class="truncate" x-text="item.title || item.filename || ('#' + item.file_id)"></span>
+                <span x-show="item.manual_override" class="shrink-0 text-xs text-amber-700 dark:text-amber-300">{{ _("privacy_rules.manual_wins") }}</span>
+              </li>
+            </template>
+          </ul>
+          <div class="mt-4 flex justify-end">
+            <button type="button" @click="applyExisting(rule)" :disabled="busyRule === rule.id || !previewData || previewData.match_count === 0"
+                    class="min-h-10 rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 focus:ring-2 focus:ring-red-500">
+              <i class="fas fa-user-lock mr-2" aria-hidden="true"></i>{{ _("privacy_rules.apply_existing") }}
+            </button>
+          </div>
+        </div>
+      </article>
+    </template>
+  </section>
+</section>
+</div>
+
+<script>
+function aiProcessingSwitch() {
+  return {
+    form: { ai_processing_enabled: true },
+    saving: false,
+    statusText: '',
+    statusError: false,
+    msgs: {
+      saved: {{ _("account.ai_switch_saved")|tojson }},
+      failed: {{ _("account.ai_switch_failed")|tojson }},
+    },
+    async init() {
+      try {
+        const res = await fetch('/api/profile');
+        if (!res.ok) return;
+        const data = await res.json();
+        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
+      } catch (_e) { /* ignore */ }
+    },
+    _csrf() {
+      return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
+    },
+    async save() {
+      this.saving = true;
+      this.statusText = '';
+      const wanted = this.form.ai_processing_enabled;
+      try {
+        const token = this._csrf();
+        const res = await fetch('/api/profile', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
+          body: JSON.stringify({ ai_processing_enabled: wanted }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : this.msgs.failed);
+        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
+        this.statusError = false;
+        this.statusText = this.msgs.saved;
+      } catch (e) {
+        this.form.ai_processing_enabled = !wanted;
+        this.statusError = true;
+        this.statusText = e.message || this.msgs.failed;
+      } finally {
+        this.saving = false;
+      }
+    },
+  };
+}
+
+function ocrKeySettings() {
+  return {
+    state: { enabled: false, configured: false, providers: [], values: {} },
+    msgs: {
+      active: {{ _("profile.ai_key_active")|tojson }},
+      stored: {{ _("profile.ai_key_stored")|tojson }},
+      error: {{ _("profile.ai_key_error")|tojson }},
+      saved: {{ _("profile.ocr_key_saved")|tojson }},
+      removed: {{ _("profile.ocr_key_removed")|tojson }},
+      fields: {
+        azure_endpoint: {{ _("profile.ocr_field_azure_endpoint")|tojson }},
+        azure_ai_key: {{ _("profile.ocr_field_azure_ai_key")|tojson }},
+        mistral_api_key: {{ _("profile.ocr_field_mistral_api_key")|tojson }},
+        google_docai_project_id: {{ _("profile.ocr_field_google_docai_project_id")|tojson }},
+        google_docai_processor_id: {{ _("profile.ocr_field_google_docai_processor_id")|tojson }},
+        google_docai_location: {{ _("profile.ocr_field_google_docai_location")|tojson }},
+        google_docai_credentials_json: {{ _("profile.ocr_field_google_docai_credentials_json")|tojson }},
+        aws_region: {{ _("profile.ocr_field_aws_region")|tojson }},
+        aws_access_key_id: {{ _("profile.ocr_field_aws_access_key_id")|tojson }},
+        aws_secret_access_key: {{ _("profile.ocr_field_aws_secret_access_key")|tojson }},
+      },
+    },
+    provider: '',
+    values: {},
+    busy: false,
+    statusText: '',
+    statusError: false,
+    async init() {
+      try {
+        const res = await fetch('/api/profile/ocr-key');
+        if (res.ok) this._apply(await res.json());
+      } catch (_e) { /* ignore */ }
+    },
+    _apply(data) {
+      this.state = data;
+      this.provider = data.provider || ((data.providers || [])[0] || {}).provider || '';
+      const values = {};
+      for (const f of this.fieldsFor(this.provider)) {
+        values[f.name] = f.secret ? '' : ((data.values || {})[f.name] || '');
+      }
+      this.values = values;
+    },
+    labelFor(provider) {
+      const p = (this.state.providers || []).find(x => x.provider === provider);
+      return p ? p.label : '';
+    },
+    fieldsFor(provider) {
+      const p = (this.state.providers || []).find(x => x.provider === provider);
+      return p ? p.fields : [];
+    },
+    storedHint(f) {
+      if (!f.secret || !this.state.configured || this.state.provider !== this.provider) return '';
+      return this.msgs.stored + ' ' + ((this.state.values || {})[f.name] || '');
+    },
+    _csrf() {
+      return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
+    },
+    async _call(method, body) {
+      this.busy = true;
+      this.statusText = '';
+      try {
+        const token = this._csrf();
+        const res = await fetch('/api/profile/ocr-key', {
+          method,
+          headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.statusError = true;
+          this.statusText = typeof data.detail === 'string' ? data.detail : this.msgs.error;
+          return null;
+        }
+        this.statusError = false;
+        return data;
+      } catch (_e) {
+        this.statusError = true;
+        this.statusText = this.msgs.error;
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+    async save() {
+      const data = await this._call('PUT', { provider: this.provider, values: this.values });
+      if (data) { this._apply(data); this.statusText = this.msgs.saved; }
+    },
+    async remove() {
+      const data = await this._call('DELETE');
+      if (data) { this._apply(data); this.statusText = this.msgs.removed; }
+    },
+  };
+}
+
+function aiKeySettings() {
+  return {
+    state: { enabled: false, configured: false, choices: [] },
+    msgs: {
+      active: {{ _("profile.ai_key_active")|tojson }},
+      stored: {{ _("profile.ai_key_stored")|tojson }},
+      error: {{ _("profile.ai_key_error")|tojson }},
+      saved: {{ _("profile.ai_key_saved")|tojson }},
+      removed: {{ _("profile.ai_key_removed")|tojson }},
+      test_ok: {{ _("profile.ai_key_test_ok")|tojson }},
+    },
+    provider: '',
+    model: '',
+    apiKey: '',
+    busy: false,
+    statusText: '',
+    statusError: false,
+    async init() {
+      try {
+        const res = await fetch('/api/profile/ai-key');
+        if (res.ok) this._apply(await res.json());
+      } catch (_e) { /* ignore */ }
+      // A deep link to #ai-key opens the block once it is visible.
+      if (location.hash === '#ai-key' && this.state.enabled) {
+        this.$nextTick(() => { this.$el.open = true; this.$el.scrollIntoView({ block: 'start' }); });
+      }
+    },
+    _apply(data) {
+      const label = (data.choices || []).find(c => c.provider === data.provider);
+      this.state = { ...data, provider_label: label ? label.label : '' };
+      this.provider = data.provider || ((data.choices || [])[0] || {}).provider || '';
+      this.model = data.model || (this.modelsFor(this.provider)[0] || '');
+      this.apiKey = '';
+    },
+    modelsFor(provider) {
+      const c = (this.state.choices || []).find(x => x.provider === provider);
+      return c ? c.models : [];
+    },
+    _csrf() {
+      return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
+    },
+    async _call(method, url, body) {
+      this.busy = true;
+      this.statusText = '';
+      try {
+        const token = this._csrf();
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          this.statusError = true;
+          this.statusText = typeof data.detail === 'string' ? data.detail : this.msgs.error;
+          return null;
+        }
+        this.statusError = false;
+        return data;
+      } catch (_e) {
+        this.statusError = true;
+        this.statusText = this.msgs.error;
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+    async save() {
+      const body = { provider: this.provider, model: this.model };
+      if (this.apiKey) body.api_key = this.apiKey;
+      const data = await this._call('PUT', '/api/profile/ai-key', body);
+      if (data) { this._apply(data); this.statusText = this.msgs.saved; }
+    },
+    async remove() {
+      const data = await this._call('DELETE', '/api/profile/ai-key');
+      if (data) { this._apply(data); this.statusText = this.msgs.removed; }
+    },
+    async test() {
+      const data = await this._call('POST', '/api/profile/ai-key/test');
+      if (data) this.statusText = this.msgs.test_ok;
+    },
+  };
+}
+
+function privacyRules() {
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    rules: [], loading: false, saving: false, busyRule: null, error: '', previewRuleId: null, previewData: null,
+    draft: {name: '', description: '', rule_type: 'content_keyword', pattern: ''},
+    patternPlaceholder() {
+      if (this.draft.rule_type === 'filename_pattern') return {{ _("privacy_rules.filename_placeholder") | tojson }};
+      if (this.draft.rule_type === 'metadata_match') return {{ _("privacy_rules.metadata_placeholder") | tojson }};
+      return {{ _("privacy_rules.keyword_placeholder") | tojson }};
+    },
+    patternHelp() {
+      if (this.draft.rule_type === 'filename_pattern') return {{ _("privacy_rules.filename_help") | tojson }};
+      if (this.draft.rule_type === 'metadata_match') return {{ _("privacy_rules.metadata_help") | tojson }};
+      return {{ _("privacy_rules.keyword_help") | tojson }};
+    },
+    headers(json = false) { return {'X-CSRF-Token': csrf, ...(json ? {'Content-Type': 'application/json'} : {})}; },
+    async loadRules() {
+      this.loading = true;
+      try { const r = await fetch('/api/privacy-rules/', {headers: this.headers()}); if (!r.ok) throw new Error(); this.rules = await r.json(); }
+      catch (_) { this.error = {{ _("privacy_rules.load_failed") | tojson }}; }
+      finally { this.loading = false; }
+    },
+    async createRule() {
+      this.saving = true; this.error = '';
+      try {
+        const r = await fetch('/api/privacy-rules/', {method: 'POST', headers: this.headers(true), body: JSON.stringify(this.draft)});
+        if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || {{ _("privacy_rules.save_failed") | tojson }}); }
+        this.draft = {name: '', description: '', rule_type: 'content_keyword', pattern: ''}; await this.loadRules();
+      } catch (e) { this.error = e.message; } finally { this.saving = false; }
+    },
+    async preview(rule) {
+      this.busyRule = rule.id; this.previewRuleId = rule.id; this.previewData = null;
+      try { const r = await fetch(`/api/privacy-rules/${rule.id}/preview`, {method: 'POST', headers: this.headers()}); if (!r.ok) throw new Error(); this.previewData = await r.json(); }
+      catch (_) { this.error = {{ _("privacy_rules.preview_failed") | tojson }}; } finally { this.busyRule = null; }
+    },
+    async applyExisting(rule) {
+      if (!window.confirm({{ _("privacy_rules.apply_confirm") | tojson }})) return;
+      this.busyRule = rule.id;
+      try {
+        const r = await fetch(`/api/privacy-rules/${rule.id}/apply`, {method: 'POST', headers: this.headers()}); if (!r.ok) throw new Error();
+        const result = await r.json(); window.alert({{ _("privacy_rules.applied_prefix") | tojson }} + ' ' + result.changed_count); await this.preview(rule);
+      } catch (_) { this.error = {{ _("privacy_rules.apply_failed") | tojson }}; this.busyRule = null; }
+    },
+    async removeRule(rule) {
+      if (!window.confirm({{ _("privacy_rules.delete_confirm") | tojson }})) return;
+      this.busyRule = rule.id;
+      try { const r = await fetch(`/api/privacy-rules/${rule.id}`, {method: 'DELETE', headers: this.headers()}); if (!r.ok) throw new Error(); await this.loadRules(); }
+      catch (_) { this.error = {{ _("privacy_rules.delete_failed") | tojson }}; } finally { this.busyRule = null; }
+    }
+  };
+}
+</script>
+{% endblock %}

@@ -112,7 +112,7 @@ way to authenticate scripts, CI/CD pipelines, and webhook integrations.
 
 **Creating a token:**
 
-1. Log in to DocuElevate and navigate to **Setup → API tokens** (or open `/api-tokens` directly).
+1. Log in to DocuElevate and navigate to **Account → API tokens** (or open `/account/api-tokens` directly).
 2. Enter a descriptive name (e.g. "CI Pipeline", "Scanner Integration") and click **Create Token**.
 3. Copy the token immediately — it is shown only once.
 
@@ -949,7 +949,7 @@ Counts per status, the number of files that would be split (`files_to_split`), t
 
 #### Splitting new stack scans on ingest
 
-With `SPLIT_ON_INGEST_ENABLED` (off by default), every newly ingested PDF with two or more pages is checked before OCR, metadata extraction and delivery. When the check returns `proposed`, DocuElevate writes one PDF per document (`<name>_part01of03.pdf`, …) and processes each as a new file with `split_parent_id` set to the scan. The scan keeps its immutable original, its proposal gets the status `applied`, and its remaining steps are marked skipped, so it is never delivered. In every other case (`single`, `needs_review`, `skipped`, `error`, or a failure while writing the parts) the scan continues through the normal pipeline in one piece. Files that already exist are never split automatically, and reprocessing a file does not trigger the check.
+With `SPLIT_ON_INGEST_ENABLED` (off by default), every newly ingested PDF with two or more pages is checked before OCR, metadata extraction and delivery. When the check returns `proposed` with a confidence of at least `SPLIT_ON_INGEST_MIN_CONFIDENCE` (default 0.6) on which the AI agreed in every vote (`SPLIT_ON_INGEST_AI_VOTES`, default 2), DocuElevate writes one PDF per document (`<name>_part01of03.pdf`, …) and processes each as a new file with `split_parent_id` set to the scan. The scan keeps its immutable original, its proposal gets the status `applied`, and its remaining steps are marked skipped, so it is never delivered. A proposal below that confidence is kept as `needs_review` (detail `below_ingest_threshold:…`). In every other case (`single`, `needs_review`, `skipped`, `error`, or a failure while writing the parts) the scan continues through the normal pipeline in one piece. Files that already exist are never split automatically, and reprocessing a file does not trigger the check. The proposal row doubles as an outbox: it is `checking` during the check and `applying` while the parts are handed on, and becomes `applied` only after every part is queued. The task acks late and retries when the broker refuses a message; the beat task `resume_stalled_splits` (every 15 minutes, only when the switch is on) restarts scans left in `checking` or `applying` for more than 20 minutes and deletes the part files under `workdir/tmp/split-<file_id>` once every part has its own immutable original. Resuming never queues a part that already has a file record.
 
 ---
 
@@ -1979,7 +1979,11 @@ Errors follow standard HTTP status codes with descriptive messages:
 
 Get comprehensive queue and processing statistics, including Redis queue lengths, Celery worker inspection data, and database-level processing summaries.
 
-**Authentication:** Required
+**Authentication:** Admin
+
+A queue that could not be read is `null`, never `0`, so a broker outage does not look like an empty queue.
+`queue_state` is `ok` (every queue read), `partial` (some queues unreadable; `total_queued` is then a lower bound)
+or `unreachable` (nothing could be read; `total_queued` is `null`).
 
 **Response (200 OK):**
 ```json
@@ -1987,9 +1991,11 @@ Get comprehensive queue and processing statistics, including Redis queue lengths
   "queues": {
     "document_processor": 12,
     "default": 0,
-    "celery": 0
+    "celery": null
   },
   "total_queued": 12,
+  "queue_state": "partial",
+  "unreadable_queues": ["celery"],
   "celery": {
     "active": [
       {"id": "abc123", "name": "process_document", "args": "[42]", "started": 1700000000}
@@ -2018,9 +2024,12 @@ Lightweight endpoint returning the total number of queued + in-progress items. D
 **Authentication:** Required
 
 **Response (200 OK):**
+`queue_state` (`ok`, `partial`, `unreachable`) says whether the Redis part of the count is complete.
+
 ```json
 {
-  "total_pending": 15
+  "total_pending": 15,
+  "queue_state": "ok"
 }
 ```
 

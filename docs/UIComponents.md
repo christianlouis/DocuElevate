@@ -2,7 +2,7 @@
 
 Shared Jinja macros for the web UI live in `frontend/templates/components/ui.html`.
 Use them for new pages and when you touch an existing page, so that headers, cards and buttons look the same everywhere.
-The admin area (`admin/_layout.html`, `admin/overview.html`) is the first user.
+The admin area (`admin/_layout.html`, `admin/overview.html`) and the account area (`account/_layout.html`) use them.
 
 ```jinja
 {% import "components/ui.html" as ui %}
@@ -139,7 +139,7 @@ The text is `message` or the `{% call %}` body. `role` is `alert` for `warning` 
 
 ## Footer
 
-The footer in `base.html` holds the copyright line, the legal links (Privacy, Imprint, Terms, Cookies, License, Attributions), Support and the version. Account deletion is reached from the profile page and from the support page. Do not add feature links to the footer; they belong in the navigation.
+The footer in `base.html` holds the copyright line, the legal links (Privacy, Imprint, Terms, Cookies, License, Attributions), Support and the version. Account deletion is reached from the account area (`/account/delete`) and from the support page. Do not add feature links to the footer; they belong in the navigation.
 
 ## Tests
 

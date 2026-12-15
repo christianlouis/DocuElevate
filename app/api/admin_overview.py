@@ -46,18 +46,11 @@ def _iso(value: datetime | None) -> str | None:
 
 def _health(db: Session) -> dict[str, Any]:
     """Workers, queue depth, free work-directory space, last backup and build."""
-    import redis
-
-    from app.api.queue import _get_celery_inspect_stats, _get_redis_queue_length, _queue_names_for_monitoring
+    from app.api.queue import _get_celery_inspect_stats, read_queue_depths
     from app.utils.workdir_capacity import workdir_capacity
 
-    queued: int | None = None
-    try:
-        client = redis.Redis.from_url(settings.effective_celery_broker_url, decode_responses=True)
-        queued = sum(_get_redis_queue_length(client, name) for name in _queue_names_for_monitoring())
-        client.close()
-    except Exception as exc:  # noqa: BLE001 - Redis being down is a state to report, not an error to raise
-        logger.warning("Admin overview could not read queue lengths: %s", type(exc).__name__)
+    # None means "could not be read", never 0: an unreachable broker is not an empty queue.
+    depths = read_queue_depths()
 
     celery_stats = _get_celery_inspect_stats()
     last_backup = (
@@ -66,7 +59,9 @@ def _health(db: Session) -> dict[str, Any]:
     return {
         "workers_online": celery_stats.get("workers_online", 0),
         "active_tasks": len(celery_stats.get("active", [])),
-        "queued_tasks": queued,
+        "queued_tasks": depths["total"],
+        "queue_state": depths["state"],
+        "queues_unreadable": len(depths["unreadable"]),
         "workdir": workdir_capacity().as_dict(),
         "last_backup_at": _iso(last_backup.created_at) if last_backup else None,
         "last_backup_verification": last_backup.verification_status if last_backup else None,

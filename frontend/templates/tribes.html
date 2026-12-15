@@ -1,16 +1,11 @@
-{% extends "base.html" %}
+{% extends "account/_layout.html" %}
 
 {% block title %}{{ _("tribes.page_title") }}{% endblock %}
 
-{% block content %}
-<div x-data="tribeJourney()" x-init="init()" class="container mx-auto max-w-6xl px-4 py-8">
-  <header class="mb-7">
-    <h1 class="flex items-center gap-2 text-2xl font-bold text-gray-900 dark:text-white">
-      <i class="fas fa-people-roof text-indigo-500" aria-hidden="true"></i>
-      {{ _("tribes.heading") }}
-    </h1>
-    <p class="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-300">{{ _("tribes.subtitle") }}</p>
-  </header>
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div x-data="tribeJourney()" x-init="init()" class="max-w-6xl">
+  {{ ui.page_header(_("tribes.heading"), subtitle=_("tribes.subtitle"), icon="fas fa-people-roof") }}
 
   <aside class="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-100">
     <div class="flex gap-3">
@@ -246,7 +241,7 @@ function tribeJourney() {
       this.busy = true; this.error = ''; tribe.inviteLink = '';
       try {
         const invitation = await this.request(`/api/tribes/${encodeURIComponent(tribe.tribe_id)}/invitations`, {method: 'POST', body: JSON.stringify(tribe.draft)});
-        tribe.inviteLink = `${window.location.origin}/tribes#invite=${encodeURIComponent(invitation.token)}`;
+        tribe.inviteLink = `${window.location.origin}/account/teams#invite=${encodeURIComponent(invitation.token)}`;
         tribe.draft = {invitee_id: '', role: 'member'};
         this.notice = this.i18n.inviteSuccess;
         tribe.invitations = await this.request(`/api/tribes/${encodeURIComponent(tribe.tribe_id)}/invitations`);

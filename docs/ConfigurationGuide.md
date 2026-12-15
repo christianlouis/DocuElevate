@@ -1330,10 +1330,12 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
 | `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
+| `SPLIT_ON_INGEST_MIN_CONFIDENCE`  | Minimum confidence (0–1) for splitting a new scan automatically. Below it the scan stays in one piece and its proposal is kept as `needs_review`. | `0.6`       |
+| `SPLIT_ON_INGEST_AI_VOTES`        | How often (1–5) the AI is asked before a new scan is split on ingest. The split is applied only when all answers agree; otherwise the scan stays whole as `needs_review` (detail `ai_disagree`). | `2`         |
 
 ### AI processing per account
 
-Each account can turn AI processing off on its profile page (`/profile`). Admins can set it per user in the user management API (`PUT /api/admin/users/{user_id}`). An account that has not chosen follows `AI_PROCESSING_DEFAULT_ENABLED`.
+Each account can turn AI processing off under **Account → Privacy and AI** (`/account/privacy`). Admins can set it per user in the user management API (`PUT /api/admin/users/{user_id}`). An account that has not chosen follows `AI_PROCESSING_DEFAULT_ENABLED`.
 
 When AI processing is off for an account, none of its document text or page images go to an AI or cloud OCR provider:
 
@@ -1361,7 +1363,7 @@ A source can be bound to a Tribe under *Advanced options → Who is this source 
 
 ### Own AI key per account (bring your own key)
 
-On `/profile`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.
+On `/account/privacy`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.
 
 Only providers with a fixed public endpoint are offered, so users cannot point the workers at other hosts. Embeddings for semantic search still use the instance's embedding model, so all vectors share one space.
 
