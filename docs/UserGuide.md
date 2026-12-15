@@ -61,7 +61,9 @@ If you can't remember your username:
 ### Main Interface
 
 The main menu has three entries:
-- **Start**: Dashboard and overview
+- **Start**: what needs you (your failed documents, documents not filed everywhere, documents waiting for your
+  review, destinations to reconnect), your most recent documents with status and where they were filed, your own
+  numbers, and a setup checklist for new accounts that disappears once it is complete or you hide it
 - **Documents**: For viewing, searching and managing processed documents
 - **Setup**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import, mobile devices, API tokens,
@@ -74,7 +76,7 @@ On the right of the header you find:
 - **Admin** (administrators only): opens the admin area at `/admin`
 
 On small screens the same entries are behind the menu button; **Upload** stays visible.
-The dedicated full-text search page is still available at `/search` and from the quick actions on the start page.
+The dedicated full-text search page is still available at `/search`.
 
 ### Other Ways to Use DocuElevate
 

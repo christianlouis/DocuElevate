@@ -3,12 +3,12 @@ General routes for the application homepage and basic pages.
 """
 
 import hashlib
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Query, Session
 
 from app.utils.config_validator import get_provider_status, validate_storage_configs
@@ -60,72 +60,83 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
 
     from app.auth import get_admin_user
     from app.config import settings
-    from app.models import FileRecord
-    from app.utils.user_scope import apply_owner_filter
+    from app.models import FileRecord, UserProfile
+    from app.utils.start_page import build_start_page, empty_start_page, own_files
 
     today = datetime.now(timezone.utc).date()
 
     # Admin status goes through get_current_user() so a revoked session cannot
     # keep seeing instance-wide numbers.
     is_admin = get_admin_user(request) is not None
-    user = request.session.get("user") or {}
+    owner_id = get_current_owner_id(request)
     day_start = datetime.combine(today, time.min, tzinfo=timezone.utc)
-    day_end = day_start + timedelta(days=1)
     month_start = day_start.replace(day=1)
-    if month_start.month == 12:
-        month_end = month_start.replace(year=month_start.year + 1, month=1)
-    else:
-        month_end = month_start.replace(month=month_start.month + 1)
 
     def _file_counts(base: Query) -> dict[str, int]:
-        """Count files in *base* in total, with OCR text, today and this month."""
+        """Count the files of *base* in total, today and this month with one query."""
+        total, files_today, files_month = base.with_entities(
+            func.count(FileRecord.id),
+            func.sum(case((FileRecord.created_at >= day_start, 1), else_=0)),
+            func.sum(case((FileRecord.created_at >= month_start, 1), else_=0)),
+        ).one()
         return {
-            "processed_files": base.scalar() or 0,
-            "files_today": base.filter(FileRecord.created_at >= day_start, FileRecord.created_at < day_end).scalar()
-            or 0,
-            "files_month": base.filter(FileRecord.created_at >= month_start, FileRecord.created_at < month_end).scalar()
-            or 0,
-            "files_with_ocr": base.filter(FileRecord.ocr_text.isnot(None)).scalar() or 0,
+            "processed_files": int(total or 0),
+            "files_today": int(files_today or 0),
+            "files_month": int(files_month or 0),
         }
 
-    empty_counts = {"processed_files": 0, "files_today": 0, "files_month": 0, "files_with_ocr": 0}
+    empty_counts = {"processed_files": 0, "files_today": 0, "files_month": 0}
     platform_stats: dict[str, int] | None = None
+    start_page = empty_start_page()
+    profile: UserProfile | None = None
     try:
-        # The statistics every signed-in user sees cover only their own
-        # documents.  In single-user mode the filters are no-ops.
-        own_query = apply_owner_filter(db.query(func.count(FileRecord.id)), request)
-        if settings.multi_user_enabled:
-            own_query = own_query.filter(FileRecord.owner_id == get_current_owner_id(request))
-        own_counts = _file_counts(own_query)
+        # Everything a signed-in user sees covers only their own documents.
+        # In single-user mode the owner filters are no-ops.
+        own_counts = _file_counts(own_files(db.query(FileRecord.id), request, owner_id))
+        if owner_id:
+            profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+        start_page = build_start_page(
+            db,
+            request,
+            owner_id,
+            profile,
+            document_count=own_counts["processed_files"],
+            system_destinations=configured_storage_targets,
+        )
 
-        # Instance-wide numbers are for administrators only.
-        if is_admin or not settings.multi_user_enabled:
-            platform_stats = _file_counts(db.query(func.count(FileRecord.id)))
-            platform_stats["unique_users"] = (
-                db.query(func.count(func.distinct(FileRecord.owner_id)))
+        # Instance-wide numbers are for administrators only, and only as one
+        # line that leads to the admin overview.
+        if is_admin and settings.multi_user_enabled:
+            platform_stats = {
+                "processed_files": db.query(func.count(FileRecord.id)).scalar() or 0,
+                "unique_users": db.query(func.count(func.distinct(FileRecord.owner_id)))
                 .filter(FileRecord.owner_id.isnot(None))
                 .scalar()
-                or 0
-            )
+                or 0,
+            }
     except Exception as e:
-        logger.error(f"Error computing dashboard stats: {e}")
+        logger.error(f"Error computing start page data: {e}")
         own_counts = dict(empty_counts)
-        platform_stats = {**empty_counts, "unique_users": 0} if is_admin else None
+        start_page = empty_start_page()
+        platform_stats = None
 
-    # Per-user usage for the subscription widget (multi-user only)
+    # Plan and limits are shown only where billing is configured; an instance
+    # without billing has nothing to upgrade to.
+    billing_configured = bool(settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
     user_usage = None
     user_tier = None
-    if settings.multi_user_enabled:
-        owner_id: str = user.get("username") or user.get("email") or user.get("sub") or ""
-        if owner_id:
-            try:
-                from app.utils.subscription import get_tier, get_user_tier_id, get_user_usage
+    can_upgrade = False
+    if billing_configured and owner_id:
+        try:
+            from app.utils.subscription import TIER_ORDER, get_tier, get_user_usage
 
-                tier_id = get_user_tier_id(db, owner_id)
-                user_tier = get_tier(tier_id)
-                user_usage = get_user_usage(db, owner_id)
-            except Exception as e:
-                logger.error(f"Error fetching subscription info: {e}")
+            user_tier = get_tier((profile.subscription_tier if profile else None) or "free", db)
+            user_usage = get_user_usage(db, owner_id)
+            can_upgrade = user_tier.get("id") != TIER_ORDER[-1]
+        except Exception as e:
+            logger.error(f"Error fetching subscription info: {e}")
+            user_tier = None
+            user_usage = None
 
     stats = {
         **own_counts,
@@ -139,8 +150,13 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "request": request,
             "stats": stats,
             "platform_stats": platform_stats,
+            "attention": start_page["attention"],
+            "recent_documents": start_page["recent"],
+            "checklist": start_page["checklist"],
+            "billing_configured": billing_configured,
             "user_usage": user_usage,
             "user_tier": user_tier,
+            "can_upgrade": can_upgrade,
             "multi_user_enabled": settings.multi_user_enabled,
             "is_admin": is_admin,
             "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
