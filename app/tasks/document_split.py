@@ -46,9 +46,18 @@ def _is_pdf(record: FileRecord) -> bool:
 def source_pdf_path(record: FileRecord) -> str | None:
     """Return the first existing PDF for *record* that is likely to carry a text layer."""
     for path in (record.processed_file_path, record.local_filename, record.original_file_path):
-        if path and path.lower().endswith(".pdf") and os.path.exists(path):
+        if path and os.path.exists(path) and (path.lower().endswith(".pdf") or _starts_like_pdf(path)):
             return path
     return None
+
+
+def _starts_like_pdf(path: str) -> bool:
+    """True when *path* is a PDF without a .pdf name (e.g. an IMAP staging file)."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(5) == b"%PDF-"
+    except OSError:
+        return False
 
 
 def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows_ai: bool | None = None) -> dict:
