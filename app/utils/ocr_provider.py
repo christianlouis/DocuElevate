@@ -332,6 +332,16 @@ class OCRProvider(ABC):
     #: :data:`_PROVIDER_MAP` and in the ``OCR_PROVIDERS`` setting.
     name: str = "unknown"
 
+    #: Credentials of an account's own provider account (bring your own key). When set, the
+    #: provider reads its credentials only from here and never falls back to the instance's.
+    _overrides: Optional[Dict[str, Any]] = None
+
+    def _setting(self, name: str) -> Any:
+        """Return a credential or option, from the account's own credentials when it has them."""
+        if self._overrides is not None:
+            return self._overrides.get(name)
+        return getattr(settings, name, None)
+
     @abstractmethod
     def process(self, file_path: str) -> OCRResult:
         """Run OCR on *file_path* and return an :class:`OCRResult`.
@@ -357,7 +367,7 @@ class AzureOCRProvider(OCRProvider):
     """OCR via Azure Document Intelligence (the existing provider).
 
     Credentials are read from ``settings.azure_ai_key`` and
-    ``settings.azure_endpoint``.
+    ``settings.azure_endpoint`` (or from the account's own credentials).
     """
 
     name = "azure"
@@ -371,14 +381,14 @@ class AzureOCRProvider(OCRProvider):
         from azure.ai.documentintelligence.models import AnalyzeOutputOption
         from azure.core.credentials import AzureKeyCredential
 
-        if not settings.azure_ai_key:
+        if not self._setting("azure_ai_key"):
             raise ValueError("AZURE_AI_KEY must be set when using the Azure OCR provider.")
-        if not settings.azure_endpoint:
+        if not self._setting("azure_endpoint"):
             raise ValueError("AZURE_ENDPOINT must be set when using the Azure OCR provider.")
 
         client = DocumentIntelligenceClient(
-            endpoint=settings.azure_endpoint,
-            credential=AzureKeyCredential(settings.azure_ai_key),
+            endpoint=self._setting("azure_endpoint"),
+            credential=AzureKeyCredential(self._setting("azure_ai_key")),
             **({"retry_total": 0} if getattr(settings, "provider_limits_enabled", False) else {}),
         )
 
@@ -392,7 +402,7 @@ class AzureOCRProvider(OCRProvider):
             lease = acquire(
                 "azure_ocr",
                 "prebuilt-read",
-                credential=settings.azure_ai_key,
+                credential=self._setting("azure_ai_key"),
                 pages=max(1, page_count),
             )
             with open(file_path, "rb") as f:
@@ -429,7 +439,7 @@ class AzureOCRProvider(OCRProvider):
                 record_cooldown(
                     "azure_ocr",
                     "prebuilt-read",
-                    credential=settings.azure_ai_key,
+                    credential=self._setting("azure_ai_key"),
                     retry_after=retry_after,
                 )
                 raise ProviderRateLimited("Azure OCR upstream rate limit", retry_after) from exc
@@ -624,11 +634,11 @@ class MistralOCRProvider(OCRProvider):
         except ImportError as exc:
             raise RuntimeError("requests package is required for the Mistral OCR provider.") from exc
 
-        api_key = getattr(settings, "mistral_api_key", None)
+        api_key = self._setting("mistral_api_key")
         if not api_key:
             raise ValueError("MISTRAL_API_KEY must be set when using the Mistral OCR provider.")
 
-        model = getattr(settings, "mistral_ocr_model", None) or "mistral-ocr-latest"
+        model = self._setting("mistral_ocr_model") or "mistral-ocr-latest"
         base_url = "https://api.mistral.ai/v1"
         auth_headers: Dict[str, str] = {"Authorization": f"Bearer {api_key}"}
 
@@ -760,9 +770,9 @@ class GoogleDocAIOCRProvider(OCRProvider):
 
         import json
 
-        project_id = getattr(settings, "google_docai_project_id", None)
-        processor_id = getattr(settings, "google_docai_processor_id", None)
-        location = getattr(settings, "google_docai_location", None) or "us"
+        project_id = self._setting("google_docai_project_id")
+        processor_id = self._setting("google_docai_processor_id")
+        location = self._setting("google_docai_location") or "us"
 
         if not project_id or not processor_id:
             raise ValueError(
@@ -771,8 +781,8 @@ class GoogleDocAIOCRProvider(OCRProvider):
             )
 
         # Credentials: prefer dedicated docai key, then fall back to gdrive SA key
-        creds_json = getattr(settings, "google_docai_credentials_json", None) or getattr(
-            settings, "google_drive_credentials_json", None
+        creds_json = self._setting("google_docai_credentials_json") or (
+            None if self._overrides is not None else getattr(settings, "google_drive_credentials_json", None)
         )
 
         creds = None
@@ -825,9 +835,9 @@ class AWSTextractOCRProvider(OCRProvider):
         except ImportError as exc:
             raise RuntimeError("boto3 is required for the AWS Textract OCR provider.") from exc
 
-        aws_access_key_id = getattr(settings, "aws_access_key_id", None)
-        aws_secret_access_key = getattr(settings, "aws_secret_access_key", None)
-        region = getattr(settings, "aws_region", None) or "us-east-1"
+        aws_access_key_id = self._setting("aws_access_key_id")
+        aws_secret_access_key = self._setting("aws_secret_access_key")
+        region = self._setting("aws_region") or "us-east-1"
 
         if not aws_access_key_id or not aws_secret_access_key:
             raise ValueError(
@@ -899,7 +909,19 @@ def get_ocr_providers(language: Optional[str] = None) -> List[OCRProvider]:
     raw = getattr(settings, "ocr_providers", None) or "tesseract"
     provider_names = [name.strip().lower() for name in raw.split(",") if name.strip()]
 
-    from app.utils.ai_consent import CLOUD_OCR_PROVIDERS, ai_blocked
+    from app.utils.ai_consent import CLOUD_OCR_PROVIDERS, ai_blocked, current_ai_owner
+
+    if not ai_blocked():
+        # The account brought its own cloud OCR credentials: use only that provider, with them.
+        from app.utils.user_ai import user_ocr_config
+
+        own = user_ocr_config(current_ai_owner())
+        if own is not None:
+            own_name, own_values = own
+            own_provider = _PROVIDER_MAP[own_name]()
+            own_provider._overrides = dict(own_values)
+            logger.info("Using the account's own OCR credentials (%s)", own_name)
+            return [own_provider]
 
     if ai_blocked():
         # The account has AI processing turned off: only local engines may see its pages.
