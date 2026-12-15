@@ -1,5 +1,6 @@
 """Tests for skipping and cleaning up machine-generated junk attachments."""
 
+import datetime
 import os
 from email.message import EmailMessage
 from unittest.mock import MagicMock, patch
@@ -98,7 +99,13 @@ def test_dry_run_apply_revert_and_purge(db_session, tmp_path):
     db_session.add_all(
         [
             FileProcessingStep(file_id=junk, step_name="ocr", status="success"),
-            ProcessingLog(file_id=junk, step_name="ocr", status="success", message="ok"),
+            ProcessingLog(
+                file_id=junk,
+                step_name="ocr",
+                status="success",
+                message="ok",
+                timestamp=datetime.datetime(2026, 11, 1, tzinfo=datetime.timezone.utc),
+            ),
             ProcessingLog(file_id=real, step_name="ocr", status="success"),
             InAppNotification(owner_id="owner-1", event_type="document.processed", title="t", file_id=junk2),
             DocumentComment(file_id=commented, user_id="owner-1", body="keep"),
@@ -202,3 +209,21 @@ def test_drop_from_search_and_reindex(db_session):
     with patch("app.utils.meilisearch_client.index_documents") as index:
         junk_cleanup._reindex(db_session, [record_id])
     assert index.call_args.args[0][0][2] == {}
+
+
+def test_recently_active_documents_are_skipped(db_session):
+    from app.utils.junk_cleanup import find_candidates
+
+    busy = _file(db_session, "u2d-desc-busy.txt")
+    stepping = _file(db_session, "u2d-desc-step.txt")
+    idle = _file(db_session, "u2d-desc-idle.txt")
+    db_session.add_all(
+        [
+            ProcessingLog(file_id=busy, step_name="ocr", status="in_progress"),
+            FileProcessingStep(file_id=stepping, step_name="ocr", status="in_progress"),
+        ]
+    )
+    db_session.commit()
+    ids, skipped = find_candidates(db_session, ("u2d-desc-*.txt",))
+    assert ids == [idle]
+    assert skipped["processing_active"] == 2

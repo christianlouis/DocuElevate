@@ -146,7 +146,7 @@ def test_dropbox_handler_find_remove_restore():
     launch.is_async_job_id.return_value = False
     launch.is_complete.return_value = True
     launch.get_complete.return_value.entries = [MagicMock(is_success=MagicMock(return_value=True))]
-    dbx.files_delete_batch_v2.return_value = launch
+    dbx.files_delete_batch.return_value = launch
     handler = dc.DropboxHandler({"folder": "In"}, {})
     with patch.object(dc.DropboxHandler, "_client", return_value=dbx):
         found = handler.find(exp)

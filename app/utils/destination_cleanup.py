@@ -185,7 +185,7 @@ class DropboxHandler(Handler):
         done = []
         for start in range(0, len(items), 1000):
             chunk = items[start : start + 1000]
-            launch = dbx.files_delete_batch_v2([dropbox.files.DeleteArg(i["path"]) for i in chunk])
+            launch = dbx.files_delete_batch([dropbox.files.DeleteArg(i["path"]) for i in chunk])
             status = launch
             if launch.is_async_job_id():
                 job = launch.get_async_job_id()

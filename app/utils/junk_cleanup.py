@@ -109,7 +109,35 @@ def find_candidates(
             engaged.update(rows)
     if engaged:
         skipped["shared_or_commented"] = len(engaged)
-    return [file_id for file_id in matched if file_id not in engaged], skipped
+    busy = _busy_ids(db, [file_id for file_id in matched if file_id not in engaged])
+    if busy:
+        skipped["processing_active"] = len(busy)
+    return [file_id for file_id in matched if file_id not in engaged and file_id not in busy], skipped
+
+
+#: A document whose processing log moved within this window is treated as still being processed.
+ACTIVE_WINDOW = dt.timedelta(minutes=30)
+
+
+def _busy_ids(db: Session, ids: list[int]) -> set[int]:
+    """Return documents with a step in progress or recent processing activity; they are left alone."""
+    existing = set(inspect(db.connection()).get_table_names())
+    busy: set[int] = set()
+    since = dt.datetime.now(dt.timezone.utc) - ACTIVE_WINDOW
+    for chunk in _chunks(ids, 500):
+        if "file_processing_steps" in existing:
+            steps = _table(db, "file_processing_steps")
+            busy.update(
+                db.execute(
+                    select(steps.c.file_id).where(steps.c.file_id.in_(chunk), steps.c.status == "in_progress")
+                ).scalars()
+            )
+        if "processing_logs" in existing:
+            logs = _table(db, "processing_logs")
+            busy.update(
+                db.execute(select(logs.c.file_id).where(logs.c.file_id.in_(chunk), logs.c.timestamp >= since)).scalars()
+            )
+    return busy
 
 
 def _jsonable(value: Any) -> Any:
@@ -220,6 +248,10 @@ def apply(db: Session, ids: list[int], backup_root: str, batch_size: int = 200) 
             for path, target in moves:
                 backup.write(json.dumps({"table": "_moved_file", "row": {"from": path, "to": target}}) + "\n")
             backup.flush()
+            # The rows must be on disk before they are deleted from the database.
+            backup.buffer.flush()  # gzip sync flush: everything written so far is decodable
+            backup.buffer.fileobj.flush()
+            os.fsync(backup.buffer.fileobj.fileno())
 
             try:
                 if duplicate_refs:
