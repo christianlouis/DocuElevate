@@ -11,7 +11,10 @@ with one click, or automatically for the sites you choose.
   sites on your list or from all sites. An exclusion list ("Never from these sites") always wins,
   also with "all sites". PDFs opened from your DocuElevate server (any port, any subdomain) are never
   sent back, and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
-  duplicate check). With "Also send PDFs I download", PDFs a site only offers as a download are
+  duplicate check). A tab counts as a PDF when its URL ends in `.pdf`, its HEAD response says
+  `application/pdf`, or, when the server refuses HEAD or answers vaguely, its first 8 bytes are `%PDF-`.
+  The same URL is skipped for 10 minutes after a send (reloads); later it is fetched again and
+  decided by content, so a link like `/statement/current` with a new document is sent again. With "Also send PDFs I download", PDFs a site only offers as a download are
   sent too (the extension asks once for the `downloads` permission and fetches the file again from
   its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
 - **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays

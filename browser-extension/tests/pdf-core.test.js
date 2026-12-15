@@ -140,3 +140,11 @@ test('shouldAutoSendDownload checks URL and referrer, own server and exclusions'
     assert.equal(Pdf.shouldAutoSendDownload(item('https://any.example/x', ''), { ...base, autoAllDomains: true }).send, true);
     assert.equal(Pdf.baseName('C:\\Users\\c\\Downloads\\Rechnung 12.pdf'), 'Rechnung 12.pdf');
 });
+
+test('sentRecently only skips the same URL within the time window', () => {
+    const now = 1_000_000_000;
+    const list = [{ url: 'https://bank.example/current', hash: 'a', at: now - 60_000 }];
+    assert.equal(Pdf.sentRecently(list, 'https://bank.example/current', now), true);
+    assert.equal(Pdf.sentRecently(list, 'https://bank.example/current', now + 11 * 60_000), false);
+    assert.equal(Pdf.sentRecently(list, 'https://bank.example/other', now), false);
+});

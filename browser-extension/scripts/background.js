@@ -102,7 +102,7 @@ async function sendPdf(url, options = {}) {
     inFlight.add(url);
     try {
         const { sent = [] } = await chrome.storage.local.get('sent');
-        if (options.auto && Pdf.findSent(sent, { url })) return { status: 'skipped', filename: '' };
+        if (options.auto && Pdf.sentRecently(sent, url, Date.now())) return { status: 'skipped', filename: '' };
 
         let download;
         try {
@@ -226,12 +226,49 @@ async function sendUrl(url, filename) {
 // Automatic mode: watch for PDFs opened in a tab
 // ---------------------------------------------------------------------------
 
-/** True when a URL serves a PDF: ".pdf" path or a PDF Content-Type on a HEAD request. Needs host access. */
+// Results of the PDF check per URL for this service-worker lifetime, so reloads cost no requests.
+const pdfProbeCache = new Map();
+const PROBE_CACHE_MAX = 200;
+
+/**
+ * True when a URL serves a PDF. Needs host access. Order: ".pdf" path (no request); HEAD and its
+ * Content-Type; if HEAD is refused (405/501 and the like) or the type is not telling
+ * (octet-stream, missing), a GET for the first bytes only (Range) and a check for "%PDF-".
+ * HTML, text and images are decided by HEAD alone.
+ */
 async function urlServesPdf(url) {
     if (Pdf.urlLooksLikePdf(url)) return true;
+    if (pdfProbeCache.has(url)) return pdfProbeCache.get(url);
+    const result = await probePdf(url);
+    if (pdfProbeCache.size >= PROBE_CACHE_MAX) pdfProbeCache.delete(pdfProbeCache.keys().next().value);
+    pdfProbeCache.set(url, result);
+    return result;
+}
+
+async function probePdf(url) {
     try {
         const head = await fetch(url, { method: 'HEAD', credentials: 'include' });
-        return head.ok && Pdf.isPdfContentType(head.headers.get('content-type'));
+        const type = String(head.headers.get('content-type') || '').toLowerCase();
+        if (head.ok && Pdf.isPdfContentType(type)) return true;
+        if (head.ok && /^(text\/|image\/|video\/|audio\/|application\/(json|xhtml|javascript))/.test(type)) return false;
+    } catch (e) {
+        // Fall through to the GET probe: some servers drop HEAD entirely.
+    }
+    try {
+        const controller = new AbortController();
+        const response = await fetch(url, {
+            credentials: 'include', headers: { Range: 'bytes=0-7' }, signal: controller.signal,
+        });
+        if (!response.ok) return false;
+        if (Pdf.isPdfContentType(response.headers.get('content-type'))) {
+            controller.abort();
+            return true;
+        }
+        const reader = response.body && response.body.getReader();
+        if (!reader) return false;
+        const { value } = await reader.read();
+        controller.abort();
+        return Pdf.hasPdfMagic(value || new Uint8Array());
     } catch (e) {
         return false;
     }
