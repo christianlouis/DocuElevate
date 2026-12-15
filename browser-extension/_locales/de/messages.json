@@ -99,7 +99,7 @@
     "message": "Diese Seite hinzufügen"
   },
   "autoNote": {
-    "message": "PDFs aus DocuElevate selbst und schon gesendete PDFs werden übersprungen."
+    "message": "PDFs von deinem DocuElevate-Server und schon gesendete PDFs werden immer übersprungen."
   },
   "saved": {
     "message": "Gespeichert"
@@ -159,5 +159,49 @@
   },
   "saveList": {
     "message": "Liste speichern"
+  },
+  "autoExcludedLabel": {
+    "message": "Nie von diesen Seiten (gilt auch bei „alle Seiten“)"
+  },
+  "excludeThisSite": {
+    "message": "Diese Seite ausschließen"
+  },
+  "historyTitle": {
+    "message": "Zuletzt gesendet"
+  },
+  "historyEmpty": {
+    "message": "Noch nichts gesendet."
+  },
+  "historyClear": {
+    "message": "Verlauf löschen"
+  },
+  "historySent": {
+    "message": "gesendet"
+  },
+  "historyDuplicate": {
+    "message": "schon in DocuElevate"
+  },
+  "historyUrl": {
+    "message": "Link gesendet"
+  },
+  "historyError": {
+    "message": "fehlgeschlagen"
+  },
+  "historyAuto": {
+    "message": "automatisch"
+  },
+  "autoDownloadsToggle": {
+    "message": "Auch heruntergeladene PDFs senden"
+  },
+  "errorDownloadNoAccess": {
+    "message": "Kein Zugriff auf $HOST$, von dort kam der Download. Füg die Seite zur Liste hinzu oder wähl „Von allen Seiten“.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorDownloadNotRefetchable": {
+    "message": "Diesen Download hat die Seite selbst erzeugt, er lässt sich nicht erneut laden. Lad die Datei bitte über die Upload-Seite von DocuElevate hoch."
   }
 }

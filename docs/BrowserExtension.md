@@ -8,9 +8,17 @@ with one click, or automatically for the sites you choose.
 - **Send the PDF in this tab** from the toolbar popup, with `Alt+Shift+D`, or by right-click.
   The extension downloads the PDF with your browser's own login, so PDFs behind a login work.
 - **Automatic sending** (off by default): every PDF you open is sent, either only from the
-  sites on your list or from all sites. PDFs opened from DocuElevate itself are never sent back,
-  and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
-  duplicate check).
+  sites on your list or from all sites. An exclusion list ("Never from these sites") always wins,
+  also with "all sites". PDFs opened from your DocuElevate server (any port, any subdomain) are never
+  sent back, and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
+  duplicate check). A tab counts as a PDF when its URL ends in `.pdf`, its HEAD response says
+  `application/pdf`, or, when the server refuses HEAD or answers vaguely, its first 8 bytes are `%PDF-`.
+  Duplicates are decided by content only (SHA-256), so a link like `/statement/current` that
+  serves a new document is sent again, and a reload of the same document is not. With "Also send PDFs I download", PDFs a site only offers as a download are
+  sent too (the extension asks once for the `downloads` permission and fetches the file again from
+  its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
+- **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays
+  in the browser and can be cleared.
 - **Send a URL** by right-click, for public links the server can download itself.
 - English and German interface.
 
@@ -27,7 +35,7 @@ Install "DocuElevate – Send PDFs" from the Chrome Web Store (link from your ad
 1. In DocuElevate, open **API tokens** (`/api-tokens`) and create a token.
 2. Click the extension icon, enter the DocuElevate address and the token, and click **Save and test**. Chrome asks to allow access to that server.
 
-The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list.
+The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list, and for `downloads` if downloaded PDFs should be sent too.
 
 ## How it talks to DocuElevate
 
@@ -49,7 +57,7 @@ and the [extension privacy policy](https://github.com/christianlouis/DocuElevate
 
 1. Bump `version` in `browser-extension/manifest.json`.
 2. Run `./browser-extension/build.sh` and upload the zip from `browser-extension/dist/`.
-3. Paste the texts and privacy answers from `browser-extension/store/STORE_LISTING.md`
+3. Paste the texts and privacy answers from `browser-extension/CHROMEWEBSTORE.md`
    and upload the screenshots from `browser-extension/store/`.
 
 ## Limitations

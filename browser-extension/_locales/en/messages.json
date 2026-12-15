@@ -99,7 +99,7 @@
     "message": "Add this site"
   },
   "autoNote": {
-    "message": "PDFs from DocuElevate itself and PDFs you already sent are skipped."
+    "message": "PDFs from your DocuElevate server and PDFs you already sent are always skipped."
   },
   "saved": {
     "message": "Saved"
@@ -159,5 +159,49 @@
   },
   "saveList": {
     "message": "Save list"
+  },
+  "autoExcludedLabel": {
+    "message": "Never from these sites (also applies to \"all sites\")"
+  },
+  "excludeThisSite": {
+    "message": "Exclude this site"
+  },
+  "historyTitle": {
+    "message": "Recently sent"
+  },
+  "historyEmpty": {
+    "message": "Nothing sent yet."
+  },
+  "historyClear": {
+    "message": "Clear history"
+  },
+  "historySent": {
+    "message": "sent"
+  },
+  "historyDuplicate": {
+    "message": "already in DocuElevate"
+  },
+  "historyUrl": {
+    "message": "link sent"
+  },
+  "historyError": {
+    "message": "failed"
+  },
+  "historyAuto": {
+    "message": "automatic"
+  },
+  "autoDownloadsToggle": {
+    "message": "Also send PDFs I download"
+  },
+  "errorDownloadNoAccess": {
+    "message": "No access to $HOST$, where the download came from. Add this site to the list or choose \"From all sites\".",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorDownloadNotRefetchable": {
+    "message": "This download was created by the page itself and cannot be fetched again. Send the file from DocuElevate's upload page instead."
   }
 }

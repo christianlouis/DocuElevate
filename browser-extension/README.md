@@ -12,9 +12,15 @@ or let the extension send PDFs automatically for the sites you choose.
 - **Send PDFs automatically (off by default)**: when switched on, every PDF you open is sent,
   either only from the sites in your list (default) or from all sites.
   - Chrome asks once for access to the sites you list (or to all sites).
-  - PDFs opened from DocuElevate itself are never sent back.
+  - An exclusion list ("Never from these sites") always wins, also with "all sites".
+  - PDFs opened from your DocuElevate server (any port, any subdomain) are never sent back.
+  - "Also send PDFs I download" covers PDFs that a site only offers as a download. Chrome asks
+    once for the "downloads" permission. A download counts when its own address or the page it
+    came from is allowed. The extension fetches it again from that address; downloads a page
+    builds itself (blob:/data:) cannot be fetched and show up as failed in the history.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
+- **History**: the popup lists the last 50 sends with file name, web address, time and result.
 - **Send a URL**: right-click → *Send URL to DocuElevate*. The server downloads the link
   (`/api/process-url`), which only works for public links.
 
@@ -47,7 +53,7 @@ node --test browser-extension/tests/pdf-core.test.js   # unit tests for the pure
 domain filter, duplicate memory, filenames). `scripts/background.js` is the service worker,
 `popup/` is the toolbar popup. Never put untrusted text into `innerHTML`.
 
-Store texts, privacy answers and screenshots live in [`store/`](store/).
+Store texts, permission justifications and privacy answers are in [`CHROMEWEBSTORE.md`](CHROMEWEBSTORE.md); screenshots and the privacy policy are in [`store/`](store/). Keep `CHROMEWEBSTORE.md` in sync when you change `manifest.json`.
 See [PERMISSIONS.md](PERMISSIONS.md) for why each permission is needed.
 
 ## Firefox

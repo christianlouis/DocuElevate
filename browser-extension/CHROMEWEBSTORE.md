@@ -1,6 +1,8 @@
-# Chrome Web Store listing – DocuElevate
+# CHROMEWEBSTORE.md – DocuElevate
 
-Everything to paste into the Chrome Web Store Developer Dashboard.
+Everything the Chrome Web Store Developer Dashboard asks for. Keep it in sync with `manifest.json`:
+every permission in the manifest needs a justification below.
+
 Upload package: run `./browser-extension/build.sh` and upload `browser-extension/dist/docuelevate-extension-<version>.zip`.
 The short description (manifest `description`, max 132 characters) comes from `_locales/*/messages.json`.
 
@@ -17,7 +19,7 @@ DocuElevate is a self-hosted document pipeline: it runs OCR, extracts metadata w
 
 • One click: open a PDF, click the DocuElevate icon, done. Or press Alt+Shift+D, or right-click → "Send PDF to DocuElevate".
 • Works behind logins: the PDF is downloaded with your own browser session, so statements from your bank, insurance or utility portal work too.
-• Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites.
+• Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites except those on your exclusion list. Optionally also PDFs you download.
 • No duplicates: PDFs you already sent are skipped, and PDFs opened from DocuElevate itself are never sent back.
 • Private by design: the extension talks only to the DocuElevate server you enter. No analytics, no tracking, no third parties.
 
@@ -31,14 +33,14 @@ DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Met
 
 • Ein Klick: PDF öffnen, auf das DocuElevate-Symbol klicken, fertig. Oder Alt+Shift+D drücken, oder Rechtsklick → „PDF an DocuElevate senden“.
 • Funktioniert hinter Logins: Das PDF wird mit deiner eigenen Browser-Anmeldung geladen, also klappt es auch mit Auszügen aus dem Bank-, Versicherungs- oder Stadtwerke-Portal.
-• Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten.
+• Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten außer denen auf deiner Ausschlussliste. Auf Wunsch auch PDFs, die du herunterlädst.
 • Keine Duplikate: Schon gesendete PDFs werden übersprungen, und PDFs aus DocuElevate selbst werden nie zurückgeschickt.
 • Datensparsam: Die Erweiterung spricht nur mit dem DocuElevate-Server, den du einträgst. Keine Analyse, kein Tracking, keine Dritten.
 
 Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/DocuElevate) und einen API-Token von dessen Seite „API-Tokens“.
 
 ### Graphics
-- Icon 128×128: `icons/icon128.png`
+- Icon 128×128: `icons/icon128.png` (copy: `store/icon-128x128.png`)
 - Screenshots 1280×800: `store/screenshot-1-send-*.png`, `store/screenshot-2-auto-*.png`, `store/screenshot-3-setup-*.png` (upload the `-de` set for German, `-en` for English)
 - Small promo tile 440×280: `store/promo-tile-440x280.png`
 - Marquee 1400×560 (optional): `store/marquee-1400x560.png`
@@ -55,11 +57,11 @@ Send PDF files from the browser to the user's own DocuElevate document-processin
 
 **Permission justifications:**
 - `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab to upload it. No install-time host access is requested.
-- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings and fingerprints of already sent PDFs to avoid duplicates.
+- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) fingerprints of already sent PDFs to avoid duplicates, and a local history of the last 50 sends shown in the popup.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
-- `webRequest`: Only for sites the user explicitly granted for automatic sending: reads the Content-Type response header of tab navigations to detect a PDF. Observe-only; nothing is blocked or modified.
 - Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
+- Optional `downloads`: requested only when the user turns on "Also send PDFs I download". Used to notice finished downloads, read their address, referrer, MIME type and file name, and decide whether it is a PDF from a site the user allowed. The file is then fetched again from its address and uploaded to the user's own server. Downloads are never changed, opened or deleted.
 
 **Remote code:** No, I am not using remote code.
 

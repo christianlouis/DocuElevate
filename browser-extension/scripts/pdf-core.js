@@ -5,6 +5,7 @@
     'use strict';
 
     const MAX_REMEMBERED = 500;
+    const MAX_HISTORY = 50;
 
     /** True when a Content-Type header value names a PDF. */
     function isPdfContentType(value) {
@@ -80,14 +81,51 @@
             return { send: false, reason: 'scheme' };
         }
         // Never re-upload PDFs that are opened from DocuElevate itself.
+        // Same host on any port, and any subdomain of it, counts as the server (no feedback loop).
         try {
-            if (target.host === new URL(cfg.serverUrl).host) return { send: false, reason: 'own-server' };
+            const server = new URL(cfg.serverUrl).hostname.toLowerCase();
+            const host = target.hostname.toLowerCase();
+            if (host === server || host.endsWith('.' + server)) return { send: false, reason: 'own-server' };
         } catch (e) {
             return { send: false, reason: 'not-configured' };
         }
+        if (hostMatchesDomains(target.hostname, cfg.autoExcludedDomains)) return { send: false, reason: 'excluded' };
         if (cfg.autoAllDomains) return { send: true, reason: 'all-domains' };
         if (hostMatchesDomains(target.hostname, cfg.autoDomains)) return { send: true, reason: 'domain' };
         return { send: false, reason: 'domain-not-listed' };
+    }
+
+    /** Base name of a downloaded file's local path (Windows or POSIX separators). */
+    function baseName(path) {
+        return String(path || '').split(/[\\/]/).pop() || '';
+    }
+
+    /** True when a chrome.downloads item looks like a PDF (MIME type, file name or URL). */
+    function downloadIsPdf(item) {
+        if (!item) return false;
+        if (isPdfContentType(item.mime)) return true;
+        if (baseName(item.filename).toLowerCase().endsWith('.pdf')) return true;
+        return urlLooksLikePdf(item.finalUrl || item.url);
+    }
+
+    /**
+     * Decide whether a finished download should be sent automatically. The download URL and the
+     * page it came from (referrer) are both checked: either one on the own server or the exclusion
+     * list blocks it; either one allowed by the site rules sends it. Downloads that only existed in
+     * the page (blob:, data:) cannot be fetched again.
+     */
+    function shouldAutoSendDownload(item, config) {
+        const cfg = config || {};
+        if (!cfg.autoDownloads) return { send: false, reason: 'downloads-off' };
+        if (!downloadIsPdf(item)) return { send: false, reason: 'not-pdf' };
+        const url = item.finalUrl || item.url || '';
+        const candidates = [url, item.referrer].filter(Boolean);
+        const decisions = candidates.map((u) => shouldAutoSend(u, cfg));
+        const blocking = decisions.find((d) => d.reason === 'own-server' || d.reason === 'excluded');
+        if (blocking) return { send: false, reason: blocking.reason };
+        if (!decisions.some((d) => d.send)) return { send: false, reason: decisions[0] ? decisions[0].reason : 'bad-url' };
+        if (!/^https?:/i.test(url)) return { send: false, reason: 'not-refetchable' };
+        return { send: true, reason: 'download' };
     }
 
     /** Best-effort filename for a PDF from Content-Disposition, URL or tab title. */
@@ -136,6 +174,11 @@
         return [entry].concat(rest).slice(0, MAX_REMEMBERED);
     }
 
+    /** Newest-first upload history for the popup, capped at MAX_HISTORY entries. */
+    function addHistory(list, entry) {
+        return [entry].concat(list || []).slice(0, MAX_HISTORY);
+    }
+
     /** Chrome match pattern that covers one URL's host, e.g. "https://bank.example/*". '' if invalid. */
     function originPattern(url) {
         try {
@@ -171,8 +214,13 @@
         sha256Hex,
         findSent,
         rememberSent,
+        addHistory,
+        MAX_HISTORY,
         originPattern,
         autoPatterns,
+        baseName,
+        downloadIsPdf,
+        shouldAutoSendDownload,
     };
 
     if (typeof module !== 'undefined' && module.exports) {

@@ -56,6 +56,14 @@ test('auto mode respects the domain list and the all-domains switch', () => {
 test('auto mode never re-sends PDFs from the DocuElevate server or non-http URLs', () => {
     const own = { ...config, autoAllDomains: true };
     assert.equal(Pdf.shouldAutoSend('https://docs.example.com/api/files/1/download', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://docs.example.com:8443/x.pdf', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://cdn.docs.example.com/x.pdf', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://example.com/x.pdf', own).send, true);
+    // Even when the server's domain is on the auto list.
+    assert.equal(
+        Pdf.shouldAutoSend('https://docs.example.com/x.pdf', { ...config, autoDomains: ['example.com'] }).reason,
+        'own-server',
+    );
     assert.equal(Pdf.shouldAutoSend('file:///C:/scan.pdf', own).reason, 'scheme');
     assert.equal(Pdf.shouldAutoSend('blob:https://bank.example/123', own).reason, 'scheme');
 });
@@ -95,4 +103,40 @@ test('builds host permission patterns', () => {
     assert.deepEqual(Pdf.autoPatterns({ autoDomains: ['bank.example'] }), ['*://bank.example/*', '*://*.bank.example/*']);
     assert.deepEqual(Pdf.autoPatterns({ autoAllDomains: true, autoDomains: ['x.example'] }), ['https://*/*', 'http://*/*']);
     assert.deepEqual(Pdf.autoPatterns({}), []);
+});
+
+test('the exclusion list wins over the allow list and over all sites', () => {
+    const all = { ...config, autoAllDomains: true, autoExcludedDomains: ['shop.example'] };
+    assert.equal(Pdf.shouldAutoSend('https://www.shop.example/a.pdf', all).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSend('https://other.example/a.pdf', all).send, true);
+    const listed = { ...config, autoDomains: ['bank.example'], autoExcludedDomains: ['ads.bank.example'] };
+    assert.equal(Pdf.shouldAutoSend('https://ads.bank.example/a.pdf', listed).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSend('https://bank.example/a.pdf', listed).send, true);
+});
+
+test('addHistory keeps newest first and caps the list', () => {
+    let list = [];
+    for (let i = 0; i < Pdf.MAX_HISTORY + 5; i++) list = Pdf.addHistory(list, { url: `https://a.example/${i}.pdf` });
+    assert.equal(list.length, Pdf.MAX_HISTORY);
+    assert.equal(list[0].url, `https://a.example/${Pdf.MAX_HISTORY + 4}.pdf`);
+});
+
+test('shouldAutoSendDownload checks URL and referrer, own server and exclusions', () => {
+    const base = {
+        autoSend: true, autoDownloads: true, serverUrl: 'https://docs.example.org', apiToken: 'de_x',
+        autoDomains: ['bank.example'], autoExcludedDomains: ['spam.example'],
+    };
+    const item = (url, referrer, extra = {}) => ({ url, finalUrl: url, referrer, mime: 'application/pdf', filename: 'C:\\Users\\c\\Downloads\\a.pdf', ...extra });
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/dl?id=1', ''), base).send, true);
+    // Listed page, file served from a CDN on another host.
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://cdn.other.example/x', 'https://bank.example/postbox'), base).send, true);
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://cdn.other.example/x', 'https://news.example/'), base).reason, 'domain-not-listed');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://docs.example.org/api/files/1/download', ''), base).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://docs.example.org/files'), base).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://spam.example/'), base).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://bank.example/uuid', 'https://bank.example/'), base).reason, 'not-refetchable');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', '', { mime: 'text/csv', filename: 'a.csv' }), base).reason, 'not-pdf');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', ''), { ...base, autoDownloads: false }).reason, 'downloads-off');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://any.example/x', ''), { ...base, autoAllDomains: true }).send, true);
+    assert.equal(Pdf.baseName('C:\\Users\\c\\Downloads\\Rechnung 12.pdf'), 'Rechnung 12.pdf');
 });

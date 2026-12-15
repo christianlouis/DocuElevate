@@ -8,7 +8,7 @@
 importScripts('pdf-core.js');
 
 const Pdf = self.DocuElevatePdf;
-const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains'];
+const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads'];
 const inFlight = new Set();
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,7 @@ async function loadConfig() {
         if (synced.serverUrl) local.serverUrl = synced.serverUrl;
     }
     local.autoDomains = Array.isArray(local.autoDomains) ? local.autoDomains : [];
+    local.autoExcludedDomains = Array.isArray(local.autoExcludedDomains) ? local.autoExcludedDomains : [];
     return local;
 }
 
@@ -101,13 +102,17 @@ async function sendPdf(url, options = {}) {
     inFlight.add(url);
     try {
         const { sent = [] } = await chrome.storage.local.get('sent');
-        if (options.auto && Pdf.findSent(sent, { url })) return { status: 'skipped', filename: '' };
 
         let download;
         try {
             download = await fetch(url, { credentials: 'include' });
         } catch (e) {
             // No host access: the tab was not activated by a click/shortcut and the site was never allowed.
+            if (options.download) {
+                let host = url;
+                try { host = new URL(url).hostname; } catch (err) { /* keep url */ }
+                throw new Error(chrome.i18n.getMessage('errorDownloadNoAccess', [host]));
+            }
             throw new Error(chrome.i18n.getMessage('errorNoAccess'));
         }
         if (!download.ok) {
@@ -120,11 +125,10 @@ async function sendPdf(url, options = {}) {
         }
 
         const hash = await Pdf.sha256Hex(buffer);
-        const filename = Pdf.pdfFilename(
-            download.url || url,
-            download.headers.get('content-disposition'),
-            options.title,
-        );
+        // For downloads, the server's name wins; the local name (maybe "x (1).pdf") is the fallback.
+        const disposition = download.headers.get('content-disposition')
+            || (options.filename ? `attachment; filename="${options.filename.replace(/"/g, '')}"` : null);
+        const filename = Pdf.pdfFilename(download.url || url, disposition, options.title);
         if (options.auto && Pdf.findSent(sent, { hash })) {
             await remember({ url, hash, filename });
             return { status: 'skipped', filename };
@@ -154,9 +158,25 @@ async function remember(entry) {
 }
 
 /** Send a PDF and show a notification with the outcome. */
+// Serialise history writes so parallel sends do not overwrite each other.
+let historyQueue = Promise.resolve();
+
+/** Add one entry to the local upload history shown in the popup. Never stored anywhere else. */
+function logHistory(entry) {
+    historyQueue = historyQueue.then(async () => {
+        const { history = [] } = await chrome.storage.local.get('history');
+        await chrome.storage.local.set({ history: Pdf.addHistory(history, { at: Date.now(), ...entry }) });
+    }).catch(() => {});
+    return historyQueue;
+}
+
 async function sendPdfAndNotify(url, options = {}) {
+    const auto = Boolean(options.auto);
     try {
         const result = await sendPdf(url, options);
+        if (result.status !== 'skipped') {
+            await logHistory({ url, filename: result.filename, status: result.status, auto });
+        }
         if (result.status === 'sent') {
             notify(options.auto ? 'notifyAutoSentTitle' : 'notifySentTitle', result.filename);
         } else if (result.status === 'duplicate' && !options.auto) {
@@ -164,7 +184,20 @@ async function sendPdfAndNotify(url, options = {}) {
         }
         return result;
     } catch (error) {
+        await logHistory({ url, filename: '', status: 'error', error: error.message, auto });
         notify('notifyErrorTitle', error.message);
+        throw error;
+    }
+}
+
+/** Ask the server to download a URL itself, and log the result. */
+async function sendUrlAndLog(url, filename) {
+    try {
+        const result = await sendUrl(url, filename);
+        await logHistory({ url, filename: filename || '', status: 'url', auto: false });
+        return result;
+    } catch (error) {
+        await logHistory({ url, filename: filename || '', status: 'error', error: error.message, auto: false });
         throw error;
     }
 }
@@ -192,24 +225,99 @@ async function sendUrl(url, filename) {
 // Automatic mode: watch for PDFs opened in a tab
 // ---------------------------------------------------------------------------
 
-chrome.webRequest.onHeadersReceived.addListener(
-    (details) => {
-        if (details.method !== 'GET' || details.statusCode !== 200 || details.tabId < 0) return;
-        const header = (details.responseHeaders || []).find((h) => h.name.toLowerCase() === 'content-type');
-        if (!header || !Pdf.isPdfContentType(header.value)) return;
+// Results of the PDF check per URL, so reloads cost no requests. A "PDF" answer is kept for the
+// service-worker lifetime; a "not a PDF" answer only for NEGATIVE_PROBE_MS, since a URL can start
+// serving a PDF later.
+const pdfProbeCache = new Map();
+const PROBE_CACHE_MAX = 200;
+const NEGATIVE_PROBE_MS = 2 * 60 * 1000;
 
-        // Remember which tabs show a PDF so the popup can offer the button.
-        chrome.storage.session.set({ [`pdfTab:${details.tabId}`]: details.url }).catch(() => {});
+/**
+ * True when a URL serves a PDF. Needs host access. Order: ".pdf" path (no request); HEAD and its
+ * Content-Type; if HEAD is refused (405/501 and the like) or the type is not telling
+ * (octet-stream, missing), a GET for the first bytes only (Range) and a check for "%PDF-".
+ * HTML, text and images are decided by HEAD alone.
+ */
+async function urlServesPdf(url) {
+    if (Pdf.urlLooksLikePdf(url)) return true;
+    const cached = pdfProbeCache.get(url);
+    if (cached && (cached.pdf || Date.now() - cached.at < NEGATIVE_PROBE_MS)) return cached.pdf;
+    const result = await probePdf(url);
+    pdfProbeCache.delete(url);
+    if (pdfProbeCache.size >= PROBE_CACHE_MAX) pdfProbeCache.delete(pdfProbeCache.keys().next().value);
+    pdfProbeCache.set(url, { pdf: result, at: Date.now() });
+    return result;
+}
 
-        loadConfig().then((config) => {
-            const decision = Pdf.shouldAutoSend(details.url, config);
-            if (!decision.send) return;
-            sendPdfAndNotify(details.url, { auto: true }).catch(() => {});
+async function probePdf(url) {
+    try {
+        const head = await fetch(url, { method: 'HEAD', credentials: 'include' });
+        const type = String(head.headers.get('content-type') || '').toLowerCase();
+        if (head.ok && Pdf.isPdfContentType(type)) return true;
+        if (head.ok && /^(text\/|image\/|video\/|audio\/|application\/(json|xhtml|javascript))/.test(type)) return false;
+    } catch (e) {
+        // Fall through to the GET probe: some servers drop HEAD entirely.
+    }
+    try {
+        const controller = new AbortController();
+        const response = await fetch(url, {
+            credentials: 'include', headers: { Range: 'bytes=0-7' }, signal: controller.signal,
         });
-    },
-    { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
-    ['responseHeaders'],
-);
+        if (!response.ok) return false;
+        if (Pdf.isPdfContentType(response.headers.get('content-type'))) {
+            controller.abort();
+            return true;
+        }
+        const reader = response.body && response.body.getReader();
+        if (!reader) return false;
+        const { value } = await reader.read();
+        controller.abort();
+        return Pdf.hasPdfMagic(value || new Uint8Array());
+    } catch (e) {
+        return false;
+    }
+}
+
+// Tab URLs are only visible here for sites the user granted, i.e. the automatic-mode sites.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status !== 'complete' || !tab || !tab.url) return;
+    const url = tab.url;
+    loadConfig().then(async (config) => {
+        if (!Pdf.shouldAutoSend(url, config).send) return;
+        if (!(await urlServesPdf(url))) return;
+        chrome.storage.session.set({ [`pdfTab:${tabId}`]: url }).catch(() => {});
+        await sendPdfAndNotify(url, { auto: true, title: tab.title });
+    }).catch(() => {});
+});
+
+// Downloads: needs the optional "downloads" permission, which the user grants in the popup.
+let watchingDownloads = false;
+
+function watchDownloads() {
+    if (watchingDownloads || !chrome.downloads || !chrome.downloads.onChanged) return;
+    watchingDownloads = true;
+    chrome.downloads.onChanged.addListener((delta) => {
+        if (!delta.state || delta.state.current !== 'complete') return;
+        chrome.downloads.search({ id: delta.id }).then(async ([item]) => {
+            if (!item) return;
+            const config = await loadConfig();
+            const decision = Pdf.shouldAutoSendDownload(item, config);
+            const name = Pdf.baseName(item.filename);
+            if (decision.reason === 'not-refetchable') {
+                await logHistory({
+                    url: item.referrer || '', filename: name, status: 'error', auto: true,
+                    error: chrome.i18n.getMessage('errorDownloadNotRefetchable'),
+                });
+                return;
+            }
+            if (!decision.send) return;
+            await sendPdfAndNotify(item.finalUrl || item.url, { auto: true, download: true, filename: name });
+        }).catch(() => {});
+    });
+}
+
+watchDownloads();
+chrome.permissions.onAdded.addListener(() => watchDownloads());
 
 chrome.tabs.onRemoved.addListener((tabId) => {
     chrome.storage.session.remove(`pdfTab:${tabId}`).catch(() => {});
@@ -221,16 +329,9 @@ async function pdfUrlForTab(tab) {
     const key = `pdfTab:${tab.id}`;
     const stored = await chrome.storage.session.get(key);
     if (stored[key] && stored[key] === tab.url) return tab.url;
-    if (Pdf.urlLooksLikePdf(tab.url)) return tab.url;
     if (!/^https?:/.test(tab.url)) return '';
     // Opening the popup grants activeTab, so a HEAD request to the tab's own URL is allowed.
-    try {
-        const head = await fetch(tab.url, { method: 'HEAD', credentials: 'include' });
-        if (head.ok && Pdf.isPdfContentType(head.headers.get('content-type'))) return tab.url;
-    } catch (e) {
-        // no access or HEAD not supported
-    }
-    return '';
+    return (await urlServesPdf(tab.url)) ? tab.url : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -261,7 +362,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         sendPdfAndNotify(target, { title: info.linkUrl ? '' : tab && tab.title }).catch(() => {});
     } else if (info.menuItemId === 'send-url') {
         try {
-            await sendUrl(target);
+            await sendUrlAndLog(target);
             notify('notifySentTitle', target);
         } catch (error) {
             notify('notifyErrorTitle', error.message);
@@ -289,7 +390,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             case 'SEND_PDF':
                 return sendPdfAndNotify(message.url, { title: message.title });
             case 'SEND_URL':
-                return sendUrl(message.url, message.filename);
+                return sendUrlAndLog(message.url, message.filename);
             case 'TEST_CONNECTION': {
                 const config = await loadConfig();
                 const response = await serverFetch(apiUrl(config, '/api/mobile/whoami'), {
