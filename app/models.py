@@ -17,6 +17,9 @@ from sqlalchemy import (
     text,
     true,
 )
+from sqlalchemy import (
+    false as sa_false,
+)
 
 from app.database import Base
 
@@ -148,6 +151,10 @@ class FileRecord(Base):
         nullable=True,
         index=True,
     )
+    # Set when the source that kept this file away from AI is deleted: deleting the
+    # source nulls ``source_integration_id`` (SET NULL), so its AI block must be
+    # kept on the file itself. A locked file never goes to AI or cloud OCR.
+    ai_source_locked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
 
     # Every document is bound to one Tribe inside one tenant before it can be
     # exposed.  Server defaults keep direct/offline record creation safe by

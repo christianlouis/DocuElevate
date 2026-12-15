@@ -218,7 +218,12 @@ def ai_enabled_for_file(file_id: int | None, db: Any = None) -> bool:
         row = _session_call(
             db,
             lambda s: (
-                s.query(FileRecord.owner_id, FileRecord.source_integration_id, FileRecord.tribe_id)
+                s.query(
+                    FileRecord.owner_id,
+                    FileRecord.source_integration_id,
+                    FileRecord.tribe_id,
+                    FileRecord.ai_source_locked,
+                )
                 .filter(FileRecord.id == file_id)
                 .first()
             ),
@@ -226,8 +231,38 @@ def ai_enabled_for_file(file_id: int | None, db: Any = None) -> bool:
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("Could not read the owner of file_id=%s, treating AI as off: %s", file_id, type(exc).__name__)
         return False
-    owner_id, source_id, tribe_id = row if row is not None else (None, None, None)
+    owner_id, source_id, tribe_id, locked = row if row is not None else (None, None, None, False)
+    if locked:
+        return False
     return ai_allowed_for(owner_id, source_id, tribe_id, db=db)
+
+
+def lock_files_of_source(source_integration_id: int, db: Any) -> int:
+    """Before a source is deleted: keep its AI block on its files.
+
+    Deleting a source sets ``source_integration_id`` of its files to NULL, which
+    would let queued or retried work fall back to the owner's choice. When the
+    source keeps documents away from AI (its own switch, or its Tribe's policy),
+    its files are marked ``ai_source_locked`` in the same transaction. Fails
+    closed: when the decision cannot be read, the files are locked.
+
+    Returns the number of files that were locked. Does not commit.
+    """
+    from app.models import FileRecord
+
+    try:
+        decision = source_decision(source_integration_id, db=db)
+    except Exception:  # noqa: BLE001 - fail closed (source_decision already fails closed)
+        decision = False
+    if decision is not False:
+        return 0
+    count = (
+        db.query(FileRecord)
+        .filter(FileRecord.source_integration_id == source_integration_id, FileRecord.ai_source_locked.is_(False))
+        .update({FileRecord.ai_source_locked: True}, synchronize_session=False)
+    )
+    logger.info("Kept the AI block of source %s on %d file(s) before deleting it", source_integration_id, count)
+    return int(count or 0)
 
 
 def ai_enabled_file_condition(db: Any = None) -> Any:
@@ -272,7 +307,7 @@ def ai_enabled_file_condition(db: Any = None) -> Any:
             or_(FileRecord.source_integration_id.is_(None), not_(FileRecord.source_integration_id.in_(blocked))),
             conditions,
         )
-    return conditions
+    return and_(FileRecord.ai_source_locked.is_not(True), conditions)
 
 
 def require_ai_for_request(request: Any, db: Any = None) -> None:

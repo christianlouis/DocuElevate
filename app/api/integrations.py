@@ -603,6 +603,10 @@ def delete_integration(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
 
     try:
+        # Keep a source's AI block on its files: the delete nulls their source reference.
+        from app.utils.ai_consent import lock_files_of_source
+
+        lock_files_of_source(integration.id, db)
         db.delete(integration)
         db.commit()
     except Exception:

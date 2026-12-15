@@ -1348,6 +1348,8 @@ Every Celery task that receives a `file_id` or `owner_id` also checks the switch
 
 **Tribes.** AI is opt-out at every level. An account without its own choice follows its Tribe's default, then `AI_PROCESSING_DEFAULT_ENABLED`. Tribe admins set the default and the rule for shared sources with `PUT /api/tribes/{tribe_id}/ai-settings` (`ai_default_enabled`: true, false or null; `tribe_source_ai_policy`: `default_on` or `all_consent`). Members can read the settings; other Tribes cannot see them.
 
+When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
+
 A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins.
 
 ### Own AI key per account (bring your own key)

@@ -61,7 +61,9 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
     path = source_pdf_path(record)
     if not path:
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
-    if owner_allows_ai is None:
+    if getattr(record, "ai_source_locked", False):
+        owner_allows_ai = False
+    elif owner_allows_ai is None:
         owner_allows_ai = ai_allowed_for(
             record.owner_id, getattr(record, "source_integration_id", None), getattr(record, "tribe_id", None)
         )
