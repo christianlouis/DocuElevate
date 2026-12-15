@@ -198,6 +198,16 @@ def store_proposal(db, file_id: int, values: dict) -> DocumentSplitProposal:
     return row
 
 
+def _store_time_limit_skip(file_id: int) -> None:
+    """Store a ``skipped`` proposal for a file whose analysis ran past the task's time limit."""
+    try:
+        with SessionLocal() as db:
+            store_proposal(db, file_id, {"status": STATUS_SKIPPED, "detail": "time_limit"})
+            db.commit()
+    except Exception:  # noqa: BLE001 - never break the chain over the bookkeeping row
+        logger.warning("Could not record time-limit skip for file_id=%s", file_id, exc_info=True)
+
+
 @celery.task(name="scan_split_candidates", soft_time_limit=540, time_limit=600)
 def scan_split_candidates(
     after_id: int = 0,
@@ -232,7 +242,12 @@ def scan_split_candidates(
                     DocumentSplitProposal.detector_version == DETECTOR_VERSION,
                 )
             }
+        # Detach the loaded rows and end the read transaction: analysing a large scan can take minutes,
+        # and an open transaction would be killed by Postgres' idle-in-transaction timeout.
+        db.expunge_all()
+        db.commit()
         timed_out = False
+        current_id: int | None = None
         owner_ai: dict[tuple[str | None, int | None, str | None], bool] = {}
         try:
             for record in records:
@@ -244,15 +259,27 @@ def scan_split_candidates(
                     )
                     if key not in owner_ai:
                         owner_ai[key] = ai_allowed_for(key[0], key[1], key[2], db=db)
+                        db.commit()
+                    current_id = record.id
                     values = analyse_file(record, owner_allows_ai=owner_ai[key])
+                    current_id = None
                     store_proposal(db, record.id, values)
                     db.commit()
                     counts[values["status"]] = counts.get(values["status"], 0) + 1
                 last_id = record.id
         except SoftTimeLimitExceeded:
-            db.rollback()
             timed_out = True
+            try:
+                db.rollback()
+            except Exception:  # noqa: BLE001 - the connection may already be gone
+                logger.warning("Split dry run could not roll back after its time limit", exc_info=True)
             logger.warning("Split dry run hit its time limit after file_id=%s; resuming from there", last_id)
+    if timed_out and current_id is not None and last_id == after_id:
+        # A single file used the whole time budget. Record it as skipped so the chain moves on
+        # instead of retrying the same file forever.
+        _store_time_limit_skip(current_id)
+        counts[STATUS_SKIPPED] = counts.get(STATUS_SKIPPED, 0) + 1
+        last_id = current_id
 
     more = timed_out or len(records) == batch_size
     if chain and more:
