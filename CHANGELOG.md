@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.214.0 (2026-12-15)
+
+### Features
+
+- **extraction**: Evaluation harness, invented-date fix and metadata backfill
+  ([#1397](https://github.com/christianlouis/DocuElevate/pull/1397),
+  [`209a586`](https://github.com/christianlouis/DocuElevate/commit/209a586f517a141e00107e78e978280005692f8b))
+
+- **split**: Page OCR and AI boundary decision for multi-document scans (#1355)
+  ([#1400](https://github.com/christianlouis/DocuElevate/pull/1400),
+  [`9c7b03f`](https://github.com/christianlouis/DocuElevate/commit/9c7b03f921478b554a2cac0999e7988d8ebddda4))
+
+
 ## v0.213.0 (2026-12-14)
 
 ### Features
