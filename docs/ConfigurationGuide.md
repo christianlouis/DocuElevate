@@ -1330,6 +1330,8 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
 | `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
+| `SPLIT_ON_INGEST_MIN_CONFIDENCE`  | Minimum confidence (0–1) for splitting a new scan automatically. Below it the scan stays in one piece and its proposal is kept as `needs_review`. | `0.6`       |
+| `SPLIT_ON_INGEST_AI_VOTES`        | How often (1–5) the AI is asked before a new scan is split on ingest. The split is applied only when all answers agree; otherwise the scan stays whole as `needs_review` (detail `ai_disagree`). | `2`         |
 
 ### AI processing per account
 
