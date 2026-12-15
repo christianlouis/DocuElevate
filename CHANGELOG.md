@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.224.0 (2026-12-15)
+
+### Features
+
+- **ui**: One search field and collapsible filters on the documents page (#1411)
+  ([#1430](https://github.com/christianlouis/DocuElevate/pull/1430),
+  [`b624937`](https://github.com/christianlouis/DocuElevate/commit/b624937c12550fab0eb2d3511a0e84ec7834c235))
+
+
 ## v0.223.0 (2026-12-15)
 
 ### Features
