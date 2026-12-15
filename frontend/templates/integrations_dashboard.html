@@ -85,7 +85,7 @@
         </template>
       </div>
       <template x-if="quota.max_sources !== null && quota.src_count >= quota.max_sources && quota.max_sources >= 0">
-        <a href="/subscription" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
+        <a href="/account/plan" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
           <i class="fas fa-arrow-up mr-1" aria-hidden="true"></i> {{ _("integrations.upgrade_plan") }}
         </a>
       </template>
@@ -131,7 +131,7 @@
         </template>
       </div>
       <template x-if="quota.max_destinations !== null && quota.dest_count >= quota.max_destinations">
-        <a href="/subscription" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
+        <a href="/account/plan" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
           <i class="fas fa-arrow-up mr-1" aria-hidden="true"></i> {{ _("integrations.upgrade_plan") }}
         </a>
       </template>
@@ -1027,7 +1027,7 @@
               </h4>
               <ol class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-decimal list-inside">
                 <li>
-                  {% set api_tokens_link %}<a href="/api-tokens" class="text-indigo-600 hover:underline font-medium">{{ _("nav.api_tokens") }}</a>{% endset %}
+                  {% set api_tokens_link %}<a href="/account/api-tokens" class="text-indigo-600 hover:underline font-medium">{{ _("nav.api_tokens") }}</a>{% endset %}
                   {{ _("integrations.webhook_step1", api_tokens_link=api_tokens_link) | safe }}
                 </li>
                 <li>{{ _("integrations.webhook_upload_with_token") }}</li>

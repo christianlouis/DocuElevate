@@ -186,15 +186,15 @@ class TestMobileTokenFiltering:
 
 @pytest.mark.unit
 class TestDevicesPageView:
-    """Tests for GET /devices page rendering."""
+    """Tests for GET /account/devices page rendering."""
 
     def test_devices_page_renders(self, dev_engine):
-        """GET /devices should return 200 with the devices template."""
+        """GET /account/devices should return 200 with the devices template."""
         from app.views.devices import router as _  # noqa: F401  – ensures route is registered
 
         client = _make_client(dev_engine)
         try:
-            res = client.get("/devices")
+            res = client.get("/account/devices")
             assert res.status_code == 200
             assert "devices.heading" in res.text or "Mobile Devices" in res.text
         finally:

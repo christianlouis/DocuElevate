@@ -347,7 +347,7 @@
           {{ ui.badge(user_tier.name, tone="info") }}
         </div>
         <div class="flex flex-wrap items-center gap-4 text-sm">
-          <a href="/subscription" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_details") }}</a>
+          <a href="/account/plan" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_details") }}</a>
           {% if can_upgrade %}
           <a id="start-upgrade" href="/pricing" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_upgrade") }}</a>
           {% endif %}

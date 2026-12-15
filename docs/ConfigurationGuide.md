@@ -1333,7 +1333,7 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 
 ### AI processing per account
 
-Each account can turn AI processing off on its profile page (`/profile`). Admins can set it per user in the user management API (`PUT /api/admin/users/{user_id}`). An account that has not chosen follows `AI_PROCESSING_DEFAULT_ENABLED`.
+Each account can turn AI processing off under **Account → Privacy and AI** (`/account/privacy`). Admins can set it per user in the user management API (`PUT /api/admin/users/{user_id}`). An account that has not chosen follows `AI_PROCESSING_DEFAULT_ENABLED`.
 
 When AI processing is off for an account, none of its document text or page images go to an AI or cloud OCR provider:
 
@@ -1346,7 +1346,7 @@ Every Celery task that receives a `file_id` or `owner_id` also checks the switch
 
 ### Own AI key per account (bring your own key)
 
-On `/profile`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.
+On `/account/privacy`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.
 
 Only providers with a fixed public endpoint are offered, so users cannot point the workers at other hosts. Embeddings for semantic search still use the instance's embedding model, so all vectors share one space.
 

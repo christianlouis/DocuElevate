@@ -2,7 +2,7 @@
 
 Covers:
   GET /pricing          — public marketing pricing page
-  GET /subscription     — authenticated user's current plan & usage
+  GET /account/plan     — authenticated user's current plan & usage
 """
 
 from unittest.mock import MagicMock, patch
@@ -39,23 +39,23 @@ class TestPricingView:
 
 @pytest.mark.integration
 class TestSubscriptionView:
-    """Integration tests for the /subscription route."""
+    """Integration tests for the /account/plan route."""
 
     def test_subscription_page_accessible_when_auth_disabled(self, client):
-        """GET /subscription should return 200 when AUTH_ENABLED=False (test default)."""
-        response = client.get("/subscription", follow_redirects=False)
+        """GET /account/plan should return 200 when AUTH_ENABLED=False (test default)."""
+        response = client.get("/account/plan", follow_redirects=False)
         # AUTH_ENABLED=False in tests so require_login is a no-op
         assert response.status_code == 200
 
     def test_subscription_page_returns_html(self, client):
-        """GET /subscription should return HTML content."""
-        response = client.get("/subscription")
+        """GET /account/plan should return HTML content."""
+        response = client.get("/account/plan")
         assert response.status_code == 200
         assert b"<html" in response.content.lower() or b"<!doctype" in response.content.lower()
 
     def test_subscription_page_contains_subscription_content(self, client):
-        """GET /subscription should include subscription-related content."""
-        response = client.get("/subscription")
+        """GET /account/plan should include subscription-related content."""
+        response = client.get("/account/plan")
         assert response.status_code == 200
         content = response.text
         # Page should mention subscription or plan

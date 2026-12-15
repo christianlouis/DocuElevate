@@ -1,0 +1,117 @@
+"""Single source of truth for the account area navigation.
+
+Every personal settings page is listed here once.  The sidebar of the account
+layout (``frontend/templates/account/_layout.html``) is rendered from this
+registry, and :data:`MOVED_ACCOUNT_PAGES` lists the former addresses that now
+redirect into the account area.
+
+Translation keys: ``account.nav.<key>`` (label) and ``account.group.<key>``
+(group heading; the group ``main`` has none).
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from app.config import settings
+
+ACCOUNT_HOME_PATH = "/account"
+
+
+def billing_configured() -> bool:
+    """Return whether this instance sells plans (multi-user mode with a Stripe key).
+
+    The start page uses the same rule to decide whether it shows plan and usage.
+    """
+    return bool(settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
+
+
+@dataclass(frozen=True)
+class AccountNavItem:
+    """One section of the account area.
+
+    Attributes:
+        key: Stable identifier; also the suffix of the translation key ``account.nav.<key>``.
+        path: URL of the section.
+        icon: Font Awesome classes for the icon.
+        enabled: Optional switch; the entry is hidden while it returns ``False``.
+    """
+
+    key: str
+    path: str
+    icon: str
+    enabled: Callable[[], bool] | None = None
+
+
+@dataclass(frozen=True)
+class AccountNavGroup:
+    """A group of account sections (translation key ``account.group.<key>``)."""
+
+    key: str
+    items: tuple[AccountNavItem, ...]
+
+
+ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
+    AccountNavGroup(
+        "main",
+        (
+            AccountNavItem("profile", "/account/profile", "fas fa-user-circle"),
+            AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
+            AccountNavItem("teams", "/account/teams", "fas fa-people-roof"),
+            AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
+            AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
+            AccountNavItem("shared_links", "/account/shared-links", "fas fa-share-alt"),
+            AccountNavItem("plan", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
+        ),
+    ),
+    AccountNavGroup(
+        "danger",
+        (AccountNavItem("delete", "/account/delete", "fas fa-user-xmark"),),
+    ),
+)
+
+# Former addresses of the account sections.  Each answers with a permanent redirect.
+MOVED_ACCOUNT_PAGES: dict[str, str] = {
+    "/profile": "/account/profile",
+    "/privacy-rules": "/account/privacy",
+    "/tribes": "/account/teams",
+    "/devices": "/account/devices",
+    "/api-tokens": "/account/api-tokens",
+    "/shared-links": "/account/shared-links",
+    "/subscription": "/account/plan",
+}
+
+
+def _is_active(item_path: str, current_path: str) -> bool:
+    """Return whether *current_path* is the page at *item_path* or one below it."""
+    item = item_path.rstrip("/")
+    current = current_path.rstrip("/")
+    return current == item or current.startswith(item + "/")
+
+
+def build_account_area_nav(current_path: str = "") -> list[dict]:
+    """Return the visible account sections for the sidebar.
+
+    Args:
+        current_path: Path of the current request, used to mark the active entry.
+
+    Returns:
+        A list of groups, each ``{"key", "items"}``; every item is
+        ``{"key", "path", "icon", "external", "active"}``.  Entries whose switch
+        is off and groups without any visible entry are left out.
+    """
+    groups: list[dict] = []
+    for group in ACCOUNT_AREA_NAV:
+        items = [
+            {
+                "key": item.key,
+                "path": item.path,
+                "icon": item.icon,
+                "external": False,
+                "active": _is_active(item.path, current_path),
+            }
+            for item in group.items
+            if item.enabled is None or item.enabled()
+        ]
+        if items:
+            groups.append({"key": group.key, "items": items})
+    return groups

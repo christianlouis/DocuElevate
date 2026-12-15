@@ -1,23 +1,21 @@
-{% extends "base.html" %}
+{% extends "account/_layout.html" %}
 {% block title %}{{ _("profile.page_title") }}{% endblock %}
 
-{% block content %}
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<script>
+/* The AI switches moved to "Privacy and AI"; keep old deep links such as /profile#ai-key working. */
+if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
+  location.replace('/account/privacy' + location.hash);
+}
+</script>
 <div
-  class="container mx-auto px-4 py-8 max-w-3xl"
+  class="max-w-3xl"
   x-data="profileSettings()"
   x-init="init()"
 >
 
-  <!-- ── Header ─────────────────────────────────────────────────────────── -->
-  <header class="mb-8">
-    <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-      <i class="fas fa-user-circle text-blue-500" aria-hidden="true"></i>
-      {{ _("profile.heading") }}
-    </h1>
-    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-      {{ _("profile.subtitle") }}
-    </p>
-  </header>
+  {{ ui.page_header(_("profile.heading"), subtitle=_("profile.subtitle"), icon="fas fa-user-circle") }}
 
   <!-- ── Status banner ──────────────────────────────────────────────────── -->
   <div
@@ -256,153 +254,16 @@
     </div>
   </section>
 
-  <!-- ── AI processing card ─────────────────────────────────────────────── -->
-  <section
-    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
-    aria-labelledby="ai-heading"
-  >
-    <h2 id="ai-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-4">
+  <!-- ── Pointer to the AI switches (moved to "Privacy and AI") ──────────── -->
+  {% call ui.card(attrs={"aria-labelledby": "ai-pointer-heading"}, extra_class="mb-6") %}
+    <h2 id="ai-pointer-heading" class="text-base font-semibold text-gray-900 mb-2">
       <i class="fas fa-robot text-gray-400 mr-2" aria-hidden="true"></i>{{ _("profile.ai_heading") }}
     </h2>
-    <label for="ai-toggle" class="flex items-start gap-3 cursor-pointer" style="min-height:44px;">
-      <input
-        id="ai-toggle"
-        type="checkbox"
-        x-model="form.ai_processing_enabled"
-        class="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-        aria-describedby="ai-hint"
-      />
-      <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ _("profile.ai_toggle_label") }}</span>
-    </label>
-    <p id="ai-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-      {{ _("profile.ai_toggle_hint") }}
+    <p class="text-sm text-gray-700">
+      {{ _("account.profile_ai_moved") }}
+      <a href="/account/privacy#ai-heading" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("account.profile_ai_moved_link") }}</a>
     </p>
-    <p class="mt-2 text-xs text-amber-700 dark:text-amber-400" x-show="!form.ai_processing_enabled">
-      {{ _("profile.ai_off_effects") }}
-    </p>
-    <p class="mt-2 text-xs">
-      <a href="/data-processors" class="text-blue-600 dark:text-blue-400 underline">{{ _("profile.ai_processors_link") }}</a>
-    </p>
-
-    <!-- Own AI key (optional, collapsed by default) -->
-    <details
-      id="ai-key"
-      class="mt-4 border-t border-gray-200 dark:border-gray-700 pt-4"
-      x-data="aiKeySettings()"
-      x-show="state.enabled"
-      x-cloak
-    >
-      <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300" style="min-height:44px;">
-        {{ _("profile.ai_key_summary") }}
-        <span class="ml-2 text-xs text-green-700 dark:text-green-400" x-show="state.configured"
-              x-text="msgs.active + ' ' + (state.provider_label || '') + ' · ' + (state.model || '')"></span>
-      </summary>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("profile.ai_key_hint") }}</p>
-      <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label for="ai-key-provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ _("profile.ai_key_provider") }}
-          </label>
-          <select id="ai-key-provider" x-model="provider" @change="model = (modelsFor(provider)[0] || '')"
-                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
-                  style="min-height:44px;">
-            <template x-for="c in state.choices" :key="c.provider">
-              <option :value="c.provider" x-text="c.label"></option>
-            </template>
-          </select>
-        </div>
-        <div>
-          <label for="ai-key-model" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ _("profile.ai_key_model") }}
-          </label>
-          <select id="ai-key-model" x-model="model"
-                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
-                  style="min-height:44px;">
-            <template x-for="m in modelsFor(provider)" :key="m">
-              <option :value="m" x-text="m"></option>
-            </template>
-          </select>
-        </div>
-        <div class="sm:col-span-2">
-          <label for="ai-key-input" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ _("profile.ai_key_label") }}
-          </label>
-          <input id="ai-key-input" type="password" autocomplete="off" x-model="apiKey"
-                 :placeholder="state.configured && state.provider === provider ? (msgs.stored + ' ' + state.key_hint) : ''"
-                 class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
-                 style="min-height:44px;" />
-        </div>
-      </div>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <button type="button" @click="save()" :disabled="busy"
-                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md disabled:opacity-50"
-                style="min-height:44px;">{{ _("profile.ai_key_save") }}</button>
-        <button type="button" @click="test()" :disabled="busy || !state.configured" x-show="state.configured"
-                class="px-4 py-2 border border-gray-300 dark:border-gray-600 text-sm rounded-md text-gray-700 dark:text-gray-200"
-                style="min-height:44px;">{{ _("profile.ai_key_test") }}</button>
-        <button type="button" @click="remove()" :disabled="busy" x-show="state.configured"
-                class="px-4 py-2 border border-red-300 text-red-700 text-sm rounded-md"
-                style="min-height:44px;">{{ _("profile.ai_key_remove") }}</button>
-      </div>
-      <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
-         x-text="statusText"></p>
-    </details>
-
-    <!-- Own cloud OCR credentials (optional, collapsed by default) -->
-    <details
-      id="ocr-key"
-      class="mt-4 border-t border-gray-200 dark:border-gray-700 pt-4"
-      x-data="ocrKeySettings()"
-      x-show="state.enabled"
-      x-cloak
-    >
-      <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300" style="min-height:44px;">
-        {{ _("profile.ocr_key_summary") }}
-        <span class="ml-2 text-xs text-green-700 dark:text-green-400" x-show="state.configured"
-              x-text="msgs.active + ' ' + labelFor(state.provider)"></span>
-      </summary>
-      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("profile.ocr_key_hint") }}</p>
-      <div class="mt-3 space-y-3">
-        <div>
-          <label for="ocr-key-provider" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            {{ _("profile.ai_key_provider") }}
-          </label>
-          <select id="ocr-key-provider" x-model="provider"
-                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
-                  style="min-height:44px;">
-            <template x-for="p in state.providers" :key="p.provider">
-              <option :value="p.provider" x-text="p.label"></option>
-            </template>
-          </select>
-        </div>
-        <template x-for="f in fieldsFor(provider)" :key="provider + f.name">
-          <div>
-            <label :for="'ocr-field-' + f.name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
-                   x-text="msgs.fields[f.name] || f.name"></label>
-            <textarea x-show="f.name === 'google_docai_credentials_json'" :id="'ocr-field-' + f.name" rows="3"
-                      x-model="values[f.name]" autocomplete="off"
-                      :placeholder="storedHint(f)"
-                      class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"></textarea>
-            <input x-show="f.name !== 'google_docai_credentials_json'" :id="'ocr-field-' + f.name"
-                   :type="f.secret ? 'password' : 'text'" autocomplete="off" x-model="values[f.name]"
-                   :placeholder="storedHint(f)"
-                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700 dark:text-white"
-                   style="min-height:44px;" />
-          </div>
-        </template>
-      </div>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <button type="button" @click="save()" :disabled="busy"
-                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-md disabled:opacity-50"
-                style="min-height:44px;">{{ _("profile.ai_key_save") }}</button>
-        <button type="button" @click="remove()" :disabled="busy" x-show="state.configured"
-                class="px-4 py-2 border border-red-300 text-red-700 text-sm rounded-md"
-                style="min-height:44px;">{{ _("profile.ai_key_remove") }}</button>
-      </div>
-      <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
-         x-text="statusText"></p>
-    </details>
-  </section>
+  {% endcall %}
 
   <!-- Save button -->
   <div class="flex justify-end">
@@ -419,10 +280,6 @@
     </button>
   </div>
 
-  <section class="bg-red-50 border border-red-200 rounded-lg p-6 mt-6">
-    <a href="/account/delete" class="text-red-700 underline">{{ _('account.delete_heading') }}</a>
-    <p class="mt-2 text-sm">{{ _('account.delete_warning') }}</p>
-  </section>
 
   <!-- ── Password change card (local accounts only) ─────────────────────── -->
   <template x-if="isLocalUser">
@@ -693,180 +550,6 @@ function sessionManager() {
 }
 
 /* ── Profile Settings Alpine component ─────────────────────────────────── */
-function ocrKeySettings() {
-  return {
-    state: { enabled: false, configured: false, providers: [], values: {} },
-    msgs: {
-      active: {{ _("profile.ai_key_active")|tojson }},
-      stored: {{ _("profile.ai_key_stored")|tojson }},
-      error: {{ _("profile.ai_key_error")|tojson }},
-      saved: {{ _("profile.ocr_key_saved")|tojson }},
-      removed: {{ _("profile.ocr_key_removed")|tojson }},
-      fields: {
-        azure_endpoint: {{ _("profile.ocr_field_azure_endpoint")|tojson }},
-        azure_ai_key: {{ _("profile.ocr_field_azure_ai_key")|tojson }},
-        mistral_api_key: {{ _("profile.ocr_field_mistral_api_key")|tojson }},
-        google_docai_project_id: {{ _("profile.ocr_field_google_docai_project_id")|tojson }},
-        google_docai_processor_id: {{ _("profile.ocr_field_google_docai_processor_id")|tojson }},
-        google_docai_location: {{ _("profile.ocr_field_google_docai_location")|tojson }},
-        google_docai_credentials_json: {{ _("profile.ocr_field_google_docai_credentials_json")|tojson }},
-        aws_region: {{ _("profile.ocr_field_aws_region")|tojson }},
-        aws_access_key_id: {{ _("profile.ocr_field_aws_access_key_id")|tojson }},
-        aws_secret_access_key: {{ _("profile.ocr_field_aws_secret_access_key")|tojson }},
-      },
-    },
-    provider: '',
-    values: {},
-    busy: false,
-    statusText: '',
-    statusError: false,
-    async init() {
-      try {
-        const res = await fetch('/api/profile/ocr-key');
-        if (res.ok) this._apply(await res.json());
-      } catch (_e) { /* ignore */ }
-    },
-    _apply(data) {
-      this.state = data;
-      this.provider = data.provider || ((data.providers || [])[0] || {}).provider || '';
-      const values = {};
-      for (const f of this.fieldsFor(this.provider)) {
-        values[f.name] = f.secret ? '' : ((data.values || {})[f.name] || '');
-      }
-      this.values = values;
-    },
-    labelFor(provider) {
-      const p = (this.state.providers || []).find(x => x.provider === provider);
-      return p ? p.label : '';
-    },
-    fieldsFor(provider) {
-      const p = (this.state.providers || []).find(x => x.provider === provider);
-      return p ? p.fields : [];
-    },
-    storedHint(f) {
-      if (!f.secret || !this.state.configured || this.state.provider !== this.provider) return '';
-      return this.msgs.stored + ' ' + ((this.state.values || {})[f.name] || '');
-    },
-    _csrf() {
-      return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
-    },
-    async _call(method, body) {
-      this.busy = true;
-      this.statusText = '';
-      try {
-        const token = this._csrf();
-        const res = await fetch('/api/profile/ocr-key', {
-          method,
-          headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          this.statusError = true;
-          this.statusText = typeof data.detail === 'string' ? data.detail : this.msgs.error;
-          return null;
-        }
-        this.statusError = false;
-        return data;
-      } catch (_e) {
-        this.statusError = true;
-        this.statusText = this.msgs.error;
-        return null;
-      } finally {
-        this.busy = false;
-      }
-    },
-    async save() {
-      const data = await this._call('PUT', { provider: this.provider, values: this.values });
-      if (data) { this._apply(data); this.statusText = this.msgs.saved; }
-    },
-    async remove() {
-      const data = await this._call('DELETE');
-      if (data) { this._apply(data); this.statusText = this.msgs.removed; }
-    },
-  };
-}
-
-function aiKeySettings() {
-  return {
-    state: { enabled: false, configured: false, choices: [] },
-    msgs: {
-      active: {{ _("profile.ai_key_active")|tojson }},
-      stored: {{ _("profile.ai_key_stored")|tojson }},
-      error: {{ _("profile.ai_key_error")|tojson }},
-      saved: {{ _("profile.ai_key_saved")|tojson }},
-      removed: {{ _("profile.ai_key_removed")|tojson }},
-      test_ok: {{ _("profile.ai_key_test_ok")|tojson }},
-    },
-    provider: '',
-    model: '',
-    apiKey: '',
-    busy: false,
-    statusText: '',
-    statusError: false,
-    async init() {
-      try {
-        const res = await fetch('/api/profile/ai-key');
-        if (res.ok) this._apply(await res.json());
-      } catch (_e) { /* ignore */ }
-    },
-    _apply(data) {
-      const label = (data.choices || []).find(c => c.provider === data.provider);
-      this.state = { ...data, provider_label: label ? label.label : '' };
-      this.provider = data.provider || ((data.choices || [])[0] || {}).provider || '';
-      this.model = data.model || (this.modelsFor(this.provider)[0] || '');
-      this.apiKey = '';
-    },
-    modelsFor(provider) {
-      const c = (this.state.choices || []).find(x => x.provider === provider);
-      return c ? c.models : [];
-    },
-    _csrf() {
-      return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
-    },
-    async _call(method, url, body) {
-      this.busy = true;
-      this.statusText = '';
-      try {
-        const token = this._csrf();
-        const res = await fetch(url, {
-          method,
-          headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
-          body: body ? JSON.stringify(body) : undefined,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          this.statusError = true;
-          this.statusText = typeof data.detail === 'string' ? data.detail : this.msgs.error;
-          return null;
-        }
-        this.statusError = false;
-        return data;
-      } catch (_e) {
-        this.statusError = true;
-        this.statusText = this.msgs.error;
-        return null;
-      } finally {
-        this.busy = false;
-      }
-    },
-    async save() {
-      const body = { provider: this.provider, model: this.model };
-      if (this.apiKey) body.api_key = this.apiKey;
-      const data = await this._call('PUT', '/api/profile/ai-key', body);
-      if (data) { this._apply(data); this.statusText = this.msgs.saved; }
-    },
-    async remove() {
-      const data = await this._call('DELETE', '/api/profile/ai-key');
-      if (data) { this._apply(data); this.statusText = this.msgs.removed; }
-    },
-    async test() {
-      const data = await this._call('POST', '/api/profile/ai-key/test');
-      if (data) this.statusText = this.msgs.test_ok;
-    },
-  };
-}
-
 function profileSettings() {
   return {
     // ── State ──────────────────────────────────────────────────────────────
@@ -884,7 +567,6 @@ function profileSettings() {
       preferred_language: '',
       preferred_theme: 'system',
       default_document_language: '',
-      ai_processing_enabled: true,
     },
 
     pwForm: {
@@ -909,7 +591,6 @@ function profileSettings() {
         this.form.preferred_language = data.preferred_language || '';
         this.form.preferred_theme    = data.preferred_theme  || 'system';
         this.form.default_document_language = data.default_document_language || '';
-        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
         this._initialLanguage = this.form.preferred_language;
       } catch (_e) {
         // Silently ignore — user might not be logged in (rare for this page)

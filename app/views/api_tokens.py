@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/api-tokens")
+@router.get("/account/api-tokens", include_in_schema=False)
 @require_login
 async def api_tokens_page(request: Request):
     """Render the API Tokens management page."""

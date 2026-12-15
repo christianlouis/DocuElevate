@@ -29,15 +29,15 @@ _TRANSLATIONS = _ROOT / "frontend" / "translations"
 _SESSION_SECRET = "test_secret_key_for_testing_must_be_at_least_32_characters_long"
 
 # Pages that used to sit in the main menu or the account menu and are now reached through the setup hub.
+# Personal settings live in the account area (/account/...); the hub links there.
 _MOVED_TO_SETUP = (
     "/pipelines",
     "/integrations",
-    "/privacy-rules",
-    "/tribes",
-    "/subscription",
-    "/api-tokens",
-    "/devices",
-    "/shared-links",
+    "/account/privacy",
+    "/account/teams",
+    "/account/api-tokens",
+    "/account/devices",
+    "/account/shared-links",
 )
 
 
@@ -73,7 +73,7 @@ def test_main_menu_has_exactly_start_documents_setup():
 @pytest.mark.unit
 def test_account_menu_has_exactly_account_and_sign_out():
     assert [(item["key"], item["path"]) for item in build_account_nav()] == [
-        ("account", "/profile"),
+        ("account", "/account"),
         ("sign_out", "/logout"),
     ]
 
@@ -137,6 +137,9 @@ def test_current_entry_is_marked():
     # Pages the hub links to belong to "Setup".
     assert active("/pipelines") == ["setup"]
     assert active("/integrations") == ["setup"]
+    # Account sections the hub also links to belong to the account area, not to "Setup".
+    assert active("/account/devices") == []
+    assert active("/account/privacy") == []
     # "Start" is only the home page, and a shared prefix is not a match.
     assert active("/upload") == []
     assert active("/files-other") == []
@@ -203,7 +206,7 @@ def test_account_menu_is_rendered_by_the_template(client):
     assert "Uma <User>" not in header
     assert "user@example.com" in header
     hrefs = _hrefs(header)
-    assert hrefs.count("/profile") == 2
+    assert hrefs.count("/account") == 2
     assert hrefs.count("/logout") == 2
     assert "/login" not in hrefs
     # A regular user gets no admin link.

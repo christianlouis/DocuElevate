@@ -592,7 +592,7 @@ class TestProfileEndpoints:
         assert response.status_code == 401
 
     def test_profile_page_accessible(self, prof_client):
-        """GET /profile page renders successfully (auth disabled in tests)."""
-        response = prof_client.get("/profile", follow_redirects=False)
+        """GET /account/profile page renders successfully (auth disabled in tests)."""
+        response = prof_client.get("/account/profile", follow_redirects=False)
         # AUTH_ENABLED=False in tests so no redirect; page should render
         assert response.status_code in (200, 302)

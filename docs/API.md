@@ -112,7 +112,7 @@ way to authenticate scripts, CI/CD pipelines, and webhook integrations.
 
 **Creating a token:**
 
-1. Log in to DocuElevate and navigate to **Setup → API tokens** (or open `/api-tokens` directly).
+1. Log in to DocuElevate and navigate to **Account → API tokens** (or open `/account/api-tokens` directly).
 2. Enter a descriptive name (e.g. "CI Pipeline", "Scanner Integration") and click **Create Token**.
 3. Copy the token immediately — it is shown only once.
 

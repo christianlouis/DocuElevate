@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/devices", include_in_schema=False)
+@router.get("/account/devices", include_in_schema=False)
 @require_login
 async def devices_page(request: Request):
     """Render the Devices management page."""
