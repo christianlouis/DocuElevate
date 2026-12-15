@@ -160,7 +160,7 @@
   </div>
 
   <!-- Platform stats row (admin only) -->
-  {% if is_admin %}
+  {% if is_admin and platform_stats %}
   <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-widest mb-3">{{ _("index.platform_overview") }}</h2>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
     <div class="bg-white rounded-xl shadow p-5 flex items-center gap-3">
@@ -168,7 +168,7 @@
         <i class="fas fa-file-alt text-blue-600" aria-hidden="true"></i>
       </div>
       <div>
-        <p class="text-2xl font-extrabold text-blue-600">{{ stats.processed_files | default(0) }}</p>
+        <p class="text-2xl font-extrabold text-blue-600">{{ platform_stats.processed_files | default(0) }}</p>
         <p class="text-gray-500 text-xs">{{ _("index.stat_total_files") }}</p>
       </div>
     </div>
@@ -177,7 +177,7 @@
         <i class="fas fa-calendar-day text-green-600" aria-hidden="true"></i>
       </div>
       <div>
-        <p class="text-2xl font-extrabold text-green-600">{{ stats.files_today | default(0) }}</p>
+        <p class="text-2xl font-extrabold text-green-600">{{ platform_stats.files_today | default(0) }}</p>
         <p class="text-gray-500 text-xs">{{ _("index.stat_files_today") }}</p>
       </div>
     </div>
@@ -186,7 +186,7 @@
         <i class="fas fa-calendar-alt text-indigo-600" aria-hidden="true"></i>
       </div>
       <div>
-        <p class="text-2xl font-extrabold text-indigo-600">{{ stats.files_month | default(0) }}</p>
+        <p class="text-2xl font-extrabold text-indigo-600">{{ platform_stats.files_month | default(0) }}</p>
         <p class="text-gray-500 text-xs">{{ _("index.stat_files_month") }}</p>
       </div>
     </div>
@@ -195,7 +195,7 @@
         <i class="fas fa-users text-purple-600" aria-hidden="true"></i>
       </div>
       <div>
-        <p class="text-2xl font-extrabold text-purple-600">{{ stats.unique_users | default(0) }}</p>
+        <p class="text-2xl font-extrabold text-purple-600">{{ platform_stats.unique_users | default(0) }}</p>
         <p class="text-gray-500 text-xs">{{ _("index.stat_active_users") }}</p>
       </div>
     </div>
