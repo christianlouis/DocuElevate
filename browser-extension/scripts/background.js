@@ -49,6 +49,27 @@ async function errorFromResponse(response) {
     return new Error(detail || `HTTP ${response.status}`);
 }
 
+/** fetch() to the DocuElevate server with a readable error when its host access is missing. */
+async function serverFetch(url, init) {
+    try {
+        return await fetch(url, init);
+    } catch (e) {
+        const granted = await chrome.permissions.contains({ origins: [Pdf.originPattern(url)] }).catch(() => false);
+        throw new Error(chrome.i18n.getMessage(granted ? 'errorServerUnreachable' : 'errorServerAccess'));
+    }
+}
+
+/** Ask for access to one site. Must run as the first await of a user-gesture handler. */
+async function requestOrigin(url) {
+    const pattern = Pdf.originPattern(url);
+    if (!pattern) return false;
+    try {
+        return await chrome.permissions.request({ origins: [pattern] });
+    } catch (e) {
+        return false;
+    }
+}
+
 function notify(titleKey, message) {
     chrome.notifications.create({
         type: 'basic',
@@ -82,7 +103,13 @@ async function sendPdf(url, options = {}) {
         const { sent = [] } = await chrome.storage.local.get('sent');
         if (options.auto && Pdf.findSent(sent, { url })) return { status: 'skipped', filename: '' };
 
-        const download = await fetch(url, { credentials: 'include' });
+        let download;
+        try {
+            download = await fetch(url, { credentials: 'include' });
+        } catch (e) {
+            // No host access: the tab was not activated by a click/shortcut and the site was never allowed.
+            throw new Error(chrome.i18n.getMessage('errorNoAccess'));
+        }
         if (!download.ok) {
             throw new Error(chrome.i18n.getMessage('errorDownload', [String(download.status)]));
         }
@@ -105,7 +132,7 @@ async function sendPdf(url, options = {}) {
 
         const form = new FormData();
         form.append('file', new Blob([buffer], { type: 'application/pdf' }), filename);
-        const response = await fetch(apiUrl(config, '/api/ui-upload'), {
+        const response = await serverFetch(apiUrl(config, '/api/ui-upload'), {
             method: 'POST',
             headers: authHeaders(config),
             body: form,
@@ -151,7 +178,7 @@ async function sendUrl(url, filename) {
     if (!config.serverUrl || !config.apiToken) {
         throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
     }
-    const response = await fetch(apiUrl(config, '/api/process-url'), {
+    const response = await serverFetch(apiUrl(config, '/api/process-url'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders(config) },
         body: JSON.stringify({ url, filename: filename || null }),
@@ -194,7 +221,16 @@ async function pdfUrlForTab(tab) {
     const key = `pdfTab:${tab.id}`;
     const stored = await chrome.storage.session.get(key);
     if (stored[key] && stored[key] === tab.url) return tab.url;
-    return Pdf.urlLooksLikePdf(tab.url) ? tab.url : '';
+    if (Pdf.urlLooksLikePdf(tab.url)) return tab.url;
+    if (!/^https?:/.test(tab.url)) return '';
+    // Opening the popup grants activeTab, so a HEAD request to the tab's own URL is allowed.
+    try {
+        const head = await fetch(tab.url, { method: 'HEAD', credentials: 'include' });
+        if (head.ok && Pdf.isPdfContentType(head.headers.get('content-type'))) return tab.url;
+    } catch (e) {
+        // no access or HEAD not supported
+    }
+    return '';
 }
 
 // ---------------------------------------------------------------------------
@@ -219,6 +255,9 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     const target = info.linkUrl || info.pageUrl;
     if (info.menuItemId === 'send-pdf') {
+        // activeTab covers the page itself; a link to another site needs that site's permission.
+        const sameOrigin = tab && tab.url && Pdf.originPattern(tab.url) === Pdf.originPattern(target);
+        if (info.linkUrl && !sameOrigin) await requestOrigin(target);
         sendPdfAndNotify(target, { title: info.linkUrl ? '' : tab && tab.title }).catch(() => {});
     } else if (info.menuItemId === 'send-url') {
         try {
@@ -253,7 +292,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 return sendUrl(message.url, message.filename);
             case 'TEST_CONNECTION': {
                 const config = await loadConfig();
-                const response = await fetch(apiUrl(config, '/api/mobile/whoami'), {
+                const response = await serverFetch(apiUrl(config, '/api/mobile/whoami'), {
                     headers: authHeaders(config),
                     credentials: 'omit',
                 });

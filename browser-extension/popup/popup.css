@@ -66,3 +66,7 @@ fieldset > * + * { margin-top: 8px; }
 #status.info { background: #dbeafe; color: #1e40af; }
 
 .loading { opacity: 0.7; cursor: progress; }
+
+.row { display: flex; gap: 8px; }
+.row .btn { flex: 1; }
+.warn { display: block; font-size: 12px; color: #92400e; margin-bottom: 6px; }

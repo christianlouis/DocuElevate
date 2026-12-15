@@ -1928,6 +1928,7 @@
   "processors.data_stripe": "Name, e-mail address, billing details and payment data you enter at checkout.",
   "processors.note_via_gateway": "Reached through the AI gateway, based on the configured model names.",
   "processors.note_own_key": "Your own account with this provider, with the key you stored. The AI calls for your documents go there. Semantic search still uses this service's embedding model.",
+  "processors.note_tribe_key": "Your Tribe's account with this provider, set up by your Tribe admin. The AI calls for your documents go there. Semantic search still uses this service's embedding model.",
   "processors.note_own_ocr_key": "Your own account with this OCR service, with the credentials you stored. Your scans are read there instead of with this service's cloud OCR.",
   "privacy_rules.active": "Active",
   "privacy_rules.applied_prefix": "Documents changed:",
@@ -2882,5 +2883,8 @@
   "profile.design_label": "Design",
   "profile.scheme_default": "Default",
   "profile.appearance_saved": "Saved",
-  "profile.appearance_save_failed": "Could not save. Your previous choice is back."
+  "profile.appearance_save_failed": "Could not save. Your previous choice is back.",
+  "index.load_failed": "We could not load your tasks. This says nothing about your documents.",
+  "index.load_retry": "Try again",
+  "index.load_failed_short": "Recent documents could not be loaded."
 }

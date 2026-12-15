@@ -1378,6 +1378,13 @@ Every Celery task that receives a `file_id` or `owner_id` also checks the switch
 
 **Tribes.** AI is opt-out at every level. An account without its own choice follows its Tribe's default, then `AI_PROCESSING_DEFAULT_ENABLED`. Tribe admins set the default and the rule for shared sources with `PUT /api/tribes/{tribe_id}/ai-settings` (`ai_default_enabled`: true, false or null; `tribe_source_ai_policy`: `default_on` or `all_consent`). Members can read the settings; other Tribes cannot see them.
 
+**AI key per Tribe.** A Tribe can have its own AI key, which members without their own key use instead of the instance key (order: own key, then the Tribe's key, then the instance). Two kinds exist, set with `PUT /api/tribes/{tribe_id}/ai-key`:
+
+- `openai` or `anthropic`: the Tribe's own provider account with a model from `AI_BYOK_MODEL_CHOICES`. Tribe admins set it (not on personal Tribes; accounts use their profile for that). Needs `AI_BYOK_ENABLED`.
+- `instance`: a separate key for the instance's own AI endpoint, with an optional model or alias (for example a LiteLLM key and alias that route one Tribe to another provider account or another data-sharing setting). Only instance admins can set or remove it.
+
+When an account belongs to several Tribes with a key, the file's Tribe wins, then the personal Tribe, then the Tribe joined first. The key is stored encrypted and only a short hint is returned. Embeddings keep using the instance model. `/data-processors` lists a Tribe's own provider account.
+
 When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
 
 A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins.

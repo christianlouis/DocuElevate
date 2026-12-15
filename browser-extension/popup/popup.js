@@ -28,11 +28,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     currentPdfUrl = (reply && reply.success && reply.data.pdfUrl) || '';
     renderPdfCard();
 
-    if (config.serverUrl && config.apiToken) {
+    const serverOk = config.serverUrl
+        && await chrome.permissions.contains({ origins: [Pdf.originPattern(config.serverUrl)] });
+    if (config.serverUrl && config.apiToken && serverOk) {
         show('main');
     } else {
         show('setup');
+        if (config.serverUrl && config.apiToken) setStatus(t('errorServerAccess'), 'error');
     }
+    await updateAccessHint();
 });
 
 function show(view) {
@@ -97,24 +101,31 @@ $('open-token-page').addEventListener('click', () => {
     else setStatus(t('errorBadUrl'), 'error');
 });
 
-$('save-config').addEventListener('click', () => runButton($('save-config'), async () => {
+$('save-config').addEventListener('click', () => {
     const serverUrl = $('server-url').value.trim().replace(/\/+$/, '');
-    let parsed;
-    try {
-        parsed = new URL(serverUrl);
-    } catch (e) {
-        parsed = null;
-    }
-    if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+    const pattern = Pdf.originPattern(serverUrl);
+    if (!pattern) {
         setStatus(t('errorBadUrl'), 'error');
         return;
     }
+    // permissions.request must be called directly in the click, before any await.
+    const granted = chrome.permissions.request({ origins: [pattern] });
+    runButton($('save-config'), async () => {
+        if (!(await granted)) {
+            setStatus(t('errorServerAccess'), 'error');
+            return;
+        }
+        await saveServer(serverUrl);
+    });
+});
+
+async function saveServer(serverUrl) {
     await chrome.storage.local.set({ serverUrl, apiToken: $('api-token').value.trim() });
     setStatus(t('testing'), 'info');
     const me = await ask({ type: 'TEST_CONNECTION' });
     setStatus(t('connectedAs', [me.display_name || me.email || me.owner_id || '?']), 'success');
     show('main');
-}));
+}
 
 // --- Sending ----------------------------------------------------------------
 
@@ -139,26 +150,51 @@ function updateAutoOptions() {
     const listed = $('auto-listed').checked;
     $('auto-domains').disabled = !listed;
     $('add-site').disabled = !listed;
+    $('save-list').disabled = !listed;
 }
 
-async function saveAuto() {
-    const domains = Pdf.parseDomainList($('auto-domains').value);
-    await chrome.storage.local.set({
+function currentAutoConfig() {
+    return {
         autoSend: $('auto-send').checked,
         autoAllDomains: $('auto-all').checked,
-        autoDomains: domains,
-    });
-    updateAutoOptions();
-    setStatus(t('saved'), 'success');
+        autoDomains: Pdf.parseDomainList($('auto-domains').value),
+    };
 }
 
-['auto-send', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('change', saveAuto));
-$('auto-domains').addEventListener('change', async () => {
-    $('auto-domains').value = Pdf.parseDomainList($('auto-domains').value).join('\n');
-    await saveAuto();
-});
+/** Show the "allow access" button when automatic mode lacks host access for its sites. */
+async function updateAccessHint() {
+    const cfg = currentAutoConfig();
+    const patterns = Pdf.autoPatterns(cfg);
+    const missing = cfg.autoSend && patterns.length > 0
+        && !(await chrome.permissions.contains({ origins: patterns }));
+    $('auto-access').classList.toggle('hidden', !missing);
+}
 
-$('add-site').addEventListener('click', async () => {
+/**
+ * Save the automatic-mode settings. When called from a click, ask Chrome for access to the
+ * chosen sites first: permissions.request must run before any await.
+ */
+function saveAuto(fromClick) {
+    const cfg = currentAutoConfig();
+    $('auto-domains').value = cfg.autoDomains.join('\n');
+    const patterns = Pdf.autoPatterns(cfg);
+    const request = fromClick && cfg.autoSend && patterns.length
+        ? chrome.permissions.request({ origins: patterns }).catch(() => false)
+        : Promise.resolve(true);
+    return request.then(async () => {
+        await chrome.storage.local.set(cfg);
+        updateAutoOptions();
+        await updateAccessHint();
+        setStatus(t('saved'), 'success');
+    });
+}
+
+['auto-send', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('click', () => saveAuto(true)));
+$('auto-domains').addEventListener('change', () => saveAuto(false));
+$('save-list').addEventListener('click', () => saveAuto(true));
+$('grant-auto').addEventListener('click', () => saveAuto(true));
+
+$('add-site').addEventListener('click', () => {
     let host = '';
     try {
         host = new URL(currentTab.url).hostname;
@@ -170,5 +206,5 @@ $('add-site').addEventListener('click', async () => {
     const domains = Pdf.parseDomainList($('auto-domains').value);
     if (!domains.includes(domain)) domains.push(domain);
     $('auto-domains').value = domains.join('\n');
-    await saveAuto();
+    saveAuto(true);
 });

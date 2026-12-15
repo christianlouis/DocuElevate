@@ -2739,5 +2739,8 @@
   "profile.design_label": "Design",
   "profile.scheme_default": "Standard",
   "profile.appearance_saved": "Gespeichert",
-  "profile.appearance_save_failed": "Speichern ging nicht. Deine vorherige Wahl gilt wieder."
+  "profile.appearance_save_failed": "Speichern ging nicht. Deine vorherige Wahl gilt wieder.",
+  "index.load_failed": "Wir konnten deine Aufgaben nicht laden. Über deine Dokumente sagt das nichts aus.",
+  "index.load_retry": "Erneut versuchen",
+  "index.load_failed_short": "Die letzten Dokumente konnten nicht geladen werden."
 }

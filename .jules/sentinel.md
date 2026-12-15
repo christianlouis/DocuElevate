@@ -152,3 +152,9 @@
 - **Vulnerability.** The per-source AI switch (#1428) was read from the live source config. `files.source_integration_id` is `ON DELETE SET NULL`, so deleting a source turned its files into "no source" files, and queued work or retries could send them to AI or cloud OCR if the owner allowed AI. Found by an external review on 2026-12-15; no data flow observed.
 - **Learning.** A restriction that lives on a referenced row disappears with that row. Decisions that keep data away from third parties must survive deletes of what they were derived from.
 - **Prevention.** `files.ai_source_locked` (migration 083). Before a source is deleted, `lock_files_of_source` marks its files when the source blocks AI (own switch or Tribe policy), in the same transaction, failing closed when the decision cannot be read. Locked files are blocked in `ai_enabled_for_file`, `ai_enabled_file_condition` and the split check. Test: queue, delete source (real FK), fresh session, retry: no AI or OCR call.
+
+## 2026-12-15 - [AI key per Tribe]
+
+- **Vulnerability.** Not a fix but a new stored credential: a Tribe can hold an AI key that its members' AI calls use.
+- **Learning.** A key for the instance's own AI endpoint can point at any route the gateway offers, so a Tribe admin must not be able to set it; keys must never leak across Tribes or back to the browser.
+- **Prevention.** `instance` keys only by instance admins (Tribe admins can neither overwrite nor remove them); provider keys only by Tribe admins, only for offered providers/models, fixed public endpoints. A file's Tribe key is only used when the owner is a member of that Tribe. Keys are encrypted, responses carry a hint only, and an undecryptable key raises instead of falling back.

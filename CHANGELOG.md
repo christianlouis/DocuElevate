@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.232.0 (2026-12-15)
+
+### Features
+
+- **tribes**: AI key per Tribe (#1431)
+  ([#1435](https://github.com/christianlouis/DocuElevate/pull/1435),
+  [`8285446`](https://github.com/christianlouis/DocuElevate/commit/8285446f2994e1281b09047a8ab77954ba21cc9b))
+
+
+## v0.231.0 (2026-12-15)
+
+### Features
+
+- **browser-extension**: Store-ready permissions (activeTab) and listing fixes
+  ([#1440](https://github.com/christianlouis/DocuElevate/pull/1440),
+  [`caa5f26`](https://github.com/christianlouis/DocuElevate/commit/caa5f263281610b251b9dd3c7eae04235576f181))
+
+
 ## v0.230.0 (2026-12-15)
 
 ### Features

@@ -226,3 +226,17 @@ def test_checklist_state_rejects_unknown_actions(client, db_session):
     with _signed_in(ALICE):
         response = client.post("/api/onboarding/start-checklist", json={"action": "reset"})
     assert response.status_code == 422
+
+
+@pytest.mark.integration
+def test_load_error_is_not_shown_as_nothing_waiting(client, db_session):
+    """A failed read must show an error with a retry link, not success and zero counts."""
+    with patch("app.utils.start_page.build_start_page", side_effect=RuntimeError("db down")):
+        html = _home(client, ALICE)
+
+    assert "We could not load your tasks." in html
+    assert "Try again" in html
+    assert "Nothing is waiting for you." not in html
+    assert "No documents yet" not in html
+    assert "Recent documents could not be loaded." in html
+    assert "–" in html
