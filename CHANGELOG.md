@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.220.0 (2026-12-15)
+
+### Features
+
+- **admin**: Overview with health, items needing attention, throughput and accounts
+  ([#1420](https://github.com/christianlouis/DocuElevate/pull/1420),
+  [`7ec9df5`](https://github.com/christianlouis/DocuElevate/commit/7ec9df5deeedf315d0238da648bd35426f4becca))
+
+
 ## v0.219.0 (2026-12-15)
 
 ### Features
