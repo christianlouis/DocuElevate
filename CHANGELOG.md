@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.217.0 (2026-12-15)
+
+### Features
+
+- **privacy**: Show users which data processors receive their data
+  ([#1419](https://github.com/christianlouis/DocuElevate/pull/1419),
+  [`3837f1c`](https://github.com/christianlouis/DocuElevate/commit/3837f1cc56291b56d8da468f1b2cae50969f6c0a))
+
+
 ## v0.216.0 (2026-12-15)
 
 ### Features
