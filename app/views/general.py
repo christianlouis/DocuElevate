@@ -160,6 +160,23 @@ async def serve_privacy(request: Request):
     return templates.TemplateResponse("privacy.html", {"request": request, "policy_revision": "November 1, 2026"})
 
 
+@router.get("/data-processors", include_in_schema=False)
+async def serve_data_processors(request: Request, db: Session = Depends(get_db)):
+    """Show which external services receive user data on this instance, and for what."""
+    from app.utils.ai_consent import ai_enabled_for_owner
+    from app.utils.data_processors import processors_for_display
+    from app.utils.i18n import detect_language, translate
+
+    owner_id = get_current_owner_id(request)
+    owner_ai = ai_enabled_for_owner(owner_id, db=db) if owner_id else None
+    locale = detect_language(request)
+    processors = processors_for_display(lambda key: translate(key, locale), owner_ai)
+    return templates.TemplateResponse(
+        "data_processors.html",
+        {"request": request, "processors": processors, "owner_ai_enabled": owner_ai, "signed_in": bool(owner_id)},
+    )
+
+
 @router.get("/support", include_in_schema=False)
 async def serve_support(request: Request):
     """Serve public support and provider-review information."""
