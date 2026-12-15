@@ -165,5 +165,29 @@
   },
   "excludeThisSite": {
     "message": "Diese Seite ausschließen"
+  },
+  "historyTitle": {
+    "message": "Zuletzt gesendet"
+  },
+  "historyEmpty": {
+    "message": "Noch nichts gesendet."
+  },
+  "historyClear": {
+    "message": "Verlauf löschen"
+  },
+  "historySent": {
+    "message": "gesendet"
+  },
+  "historyDuplicate": {
+    "message": "schon in DocuElevate"
+  },
+  "historyUrl": {
+    "message": "Link gesendet"
+  },
+  "historyError": {
+    "message": "fehlgeschlagen"
+  },
+  "historyAuto": {
+    "message": "automatisch"
   }
 }

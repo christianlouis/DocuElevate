@@ -57,7 +57,7 @@ Send PDF files from the browser to the user's own DocuElevate document-processin
 
 **Permission justifications:**
 - `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab to upload it. No install-time host access is requested.
-- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) and fingerprints of already sent PDFs to avoid duplicates.
+- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) fingerprints of already sent PDFs to avoid duplicates, and a local history of the last 50 sends shown in the popup.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
 - Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.

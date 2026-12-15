@@ -155,9 +155,25 @@ async function remember(entry) {
 }
 
 /** Send a PDF and show a notification with the outcome. */
+// Serialise history writes so parallel sends do not overwrite each other.
+let historyQueue = Promise.resolve();
+
+/** Add one entry to the local upload history shown in the popup. Never stored anywhere else. */
+function logHistory(entry) {
+    historyQueue = historyQueue.then(async () => {
+        const { history = [] } = await chrome.storage.local.get('history');
+        await chrome.storage.local.set({ history: Pdf.addHistory(history, { at: Date.now(), ...entry }) });
+    }).catch(() => {});
+    return historyQueue;
+}
+
 async function sendPdfAndNotify(url, options = {}) {
+    const auto = Boolean(options.auto);
     try {
         const result = await sendPdf(url, options);
+        if (result.status !== 'skipped') {
+            await logHistory({ url, filename: result.filename, status: result.status, auto });
+        }
         if (result.status === 'sent') {
             notify(options.auto ? 'notifyAutoSentTitle' : 'notifySentTitle', result.filename);
         } else if (result.status === 'duplicate' && !options.auto) {
@@ -165,7 +181,20 @@ async function sendPdfAndNotify(url, options = {}) {
         }
         return result;
     } catch (error) {
+        await logHistory({ url, filename: '', status: 'error', error: error.message, auto });
         notify('notifyErrorTitle', error.message);
+        throw error;
+    }
+}
+
+/** Ask the server to download a URL itself, and log the result. */
+async function sendUrlAndLog(url, filename) {
+    try {
+        const result = await sendUrl(url, filename);
+        await logHistory({ url, filename: filename || '', status: 'url', auto: false });
+        return result;
+    } catch (error) {
+        await logHistory({ url, filename: filename || '', status: 'error', error: error.message, auto: false });
         throw error;
     }
 }
@@ -259,7 +288,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         sendPdfAndNotify(target, { title: info.linkUrl ? '' : tab && tab.title }).catch(() => {});
     } else if (info.menuItemId === 'send-url') {
         try {
-            await sendUrl(target);
+            await sendUrlAndLog(target);
             notify('notifySentTitle', target);
         } catch (error) {
             notify('notifyErrorTitle', error.message);
@@ -287,7 +316,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             case 'SEND_PDF':
                 return sendPdfAndNotify(message.url, { title: message.title });
             case 'SEND_URL':
-                return sendUrl(message.url, message.filename);
+                return sendUrlAndLog(message.url, message.filename);
             case 'TEST_CONNECTION': {
                 const config = await loadConfig();
                 const response = await serverFetch(apiUrl(config, '/api/mobile/whoami'), {

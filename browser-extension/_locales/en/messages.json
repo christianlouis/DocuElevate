@@ -165,5 +165,29 @@
   },
   "excludeThisSite": {
     "message": "Exclude this site"
+  },
+  "historyTitle": {
+    "message": "Recently sent"
+  },
+  "historyEmpty": {
+    "message": "Nothing sent yet."
+  },
+  "historyClear": {
+    "message": "Clear history"
+  },
+  "historySent": {
+    "message": "sent"
+  },
+  "historyDuplicate": {
+    "message": "already in DocuElevate"
+  },
+  "historyUrl": {
+    "message": "link sent"
+  },
+  "historyError": {
+    "message": "failed"
+  },
+  "historyAuto": {
+    "message": "automatic"
   }
 }

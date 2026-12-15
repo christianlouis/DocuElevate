@@ -113,3 +113,10 @@ test('the exclusion list wins over the allow list and over all sites', () => {
     assert.equal(Pdf.shouldAutoSend('https://ads.bank.example/a.pdf', listed).reason, 'excluded');
     assert.equal(Pdf.shouldAutoSend('https://bank.example/a.pdf', listed).send, true);
 });
+
+test('addHistory keeps newest first and caps the list', () => {
+    let list = [];
+    for (let i = 0; i < Pdf.MAX_HISTORY + 5; i++) list = Pdf.addHistory(list, { url: `https://a.example/${i}.pdf` });
+    assert.equal(list.length, Pdf.MAX_HISTORY);
+    assert.equal(list[0].url, `https://a.example/${Pdf.MAX_HISTORY + 4}.pdf`);
+});

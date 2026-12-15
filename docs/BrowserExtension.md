@@ -12,6 +12,8 @@ with one click, or automatically for the sites you choose.
   also with "all sites". PDFs opened from your DocuElevate server (any port, any subdomain) are never
   sent back, and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
   duplicate check).
+- **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays
+  in the browser and can be cleared.
 - **Send a URL** by right-click, for public links the server can download itself.
 - English and German interface.
 

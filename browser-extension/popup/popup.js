@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (config.serverUrl && config.apiToken) setStatus(t('errorServerAccess'), 'error');
     }
     await updateAccessHint();
+    await renderHistory();
 });
 
 function show(view) {
@@ -112,19 +113,22 @@ $('save-config').addEventListener('click', () => {
         setStatus(t('errorBadUrl'), 'error');
         return;
     }
+    // Store the settings first: on some systems Chrome closes the popup while its permission
+    // dialog is open, and the user would otherwise have to type everything again.
+    const stored = chrome.storage.local.set({ serverUrl, apiToken: $('api-token').value.trim() });
     // permissions.request must be called directly in the click, before any await.
     const granted = chrome.permissions.request({ origins: [pattern] });
     runButton($('save-config'), async () => {
+        await stored;
         if (!(await granted)) {
             setStatus(t('errorServerAccess'), 'error');
             return;
         }
-        await saveServer(serverUrl);
+        await testServer();
     });
 });
 
-async function saveServer(serverUrl) {
-    await chrome.storage.local.set({ serverUrl, apiToken: $('api-token').value.trim() });
+async function testServer() {
     setStatus(t('testing'), 'info');
     const me = await ask({ type: 'TEST_CONNECTION' });
     setStatus(t('connectedAs', [me.display_name || me.email || me.owner_id || '?']), 'success');
@@ -184,11 +188,12 @@ function saveAuto(fromClick) {
     $('auto-domains').value = cfg.autoDomains.join('\n');
     $('auto-excluded').value = cfg.autoExcludedDomains.join('\n');
     const patterns = Pdf.autoPatterns(cfg);
+    // Save before asking for access: Chrome may close the popup while its dialog is open.
+    const stored = chrome.storage.local.set(cfg);
     const request = fromClick && cfg.autoSend && patterns.length
         ? chrome.permissions.request({ origins: patterns }).catch(() => false)
         : Promise.resolve(true);
-    return request.then(async () => {
-        await chrome.storage.local.set(cfg);
+    return Promise.all([stored, request]).then(async () => {
         updateAutoOptions();
         await updateAccessHint();
         setStatus(t('saved'), 'success');
@@ -228,4 +233,61 @@ $('exclude-site').addEventListener('click', () => {
     if (!domain) return;
     addToList('auto-excluded', domain);
     saveAuto(false);
+});
+
+// --- History ----------------------------------------------------------------
+
+const HISTORY_STATUS = {
+    sent: 'historySent', duplicate: 'historyDuplicate', url: 'historyUrl', error: 'historyError',
+};
+
+/** Show the local upload history (newest first). Uses textContent only. */
+async function renderHistory() {
+    const { history = [] } = await chrome.storage.local.get('history');
+    const list = $('history-list');
+    list.replaceChildren();
+    $('history-empty').classList.toggle('hidden', history.length > 0);
+    $('clear-history').classList.toggle('hidden', history.length === 0);
+    const timeFormat = new Intl.DateTimeFormat(chrome.i18n.getUILanguage(), {
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    });
+    history.forEach((entry) => {
+        const item = document.createElement('li');
+        item.className = `history-item ${entry.status}`;
+        const name = document.createElement('div');
+        name.className = 'history-name';
+        name.textContent = entry.filename || Pdf.pdfFilename(entry.url || '', null, '') || entry.url || '?';
+        const meta = document.createElement('div');
+        meta.className = 'history-meta';
+        const parts = [timeFormat.format(new Date(entry.at)), t(HISTORY_STATUS[entry.status] || 'historyError')];
+        if (entry.auto) parts.push(t('historyAuto'));
+        meta.textContent = parts.join(' · ');
+        item.append(name, meta);
+        if (entry.error) {
+            const err = document.createElement('div');
+            err.className = 'history-error';
+            err.textContent = entry.error;
+            item.append(err);
+        }
+        if (/^https?:\/\//.test(entry.url || '')) {
+            const link = document.createElement('a');
+            link.className = 'history-url';
+            link.href = entry.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = entry.url;
+            link.title = entry.url;
+            item.append(link);
+        }
+        list.append(item);
+    });
+}
+
+$('clear-history').addEventListener('click', async () => {
+    await chrome.storage.local.remove('history');
+    await renderHistory();
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.history) renderHistory();
 });

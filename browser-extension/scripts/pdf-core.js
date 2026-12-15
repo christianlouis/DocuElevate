@@ -5,6 +5,7 @@
     'use strict';
 
     const MAX_REMEMBERED = 500;
+    const MAX_HISTORY = 50;
 
     /** True when a Content-Type header value names a PDF. */
     function isPdfContentType(value) {
@@ -140,6 +141,11 @@
         return [entry].concat(rest).slice(0, MAX_REMEMBERED);
     }
 
+    /** Newest-first upload history for the popup, capped at MAX_HISTORY entries. */
+    function addHistory(list, entry) {
+        return [entry].concat(list || []).slice(0, MAX_HISTORY);
+    }
+
     /** Chrome match pattern that covers one URL's host, e.g. "https://bank.example/*". '' if invalid. */
     function originPattern(url) {
         try {
@@ -175,6 +181,8 @@
         sha256Hex,
         findSent,
         rememberSent,
+        addHistory,
+        MAX_HISTORY,
         originPattern,
         autoPatterns,
     };
