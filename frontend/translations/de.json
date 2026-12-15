@@ -2718,5 +2718,8 @@
   "integrations.scope_hint": "Eine Tribe-Quelle ist ein gemeinsamer Eingang, zum Beispiel ein Familien-Scanner. Für ihre Dokumente gilt die KI-Regel des Tribes statt deiner eigenen Einstellung.",
   "admin.overview.queue_partial": "Einige Warteschlangen nicht lesbar",
   "queue.state_unreachable": "Redis nicht erreichbar: Länge unbekannt",
-  "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten"
+  "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten",
+  "index.load_failed": "Wir konnten deine Aufgaben nicht laden. Über deine Dokumente sagt das nichts aus.",
+  "index.load_retry": "Erneut versuchen",
+  "index.load_failed_short": "Die letzten Dokumente konnten nicht geladen werden."
 }

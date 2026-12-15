@@ -208,7 +208,13 @@
     <h2 id="start-attention-title" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
       {{ _("index.attention_title") }}
     </h2>
-    {% if attention.total == 0 %}
+    {% if start_page_error %}
+    {% call ui.alert(_("index.load_failed"), tone="danger") %}
+      <a href="/" class="mt-2 inline-flex items-center gap-1 font-medium underline">
+        <i class="fas fa-rotate-right" aria-hidden="true"></i>{{ _("index.load_retry") }}
+      </a>
+    {% endcall %}
+    {% elif attention.total == 0 %}
     {{ ui.alert(_("index.attention_none"), tone="success") }}
     {% else %}
     {% if attention.failed or attention.delivery_incomplete or attention.paused_destinations %}
@@ -281,7 +287,9 @@
       <a href="/files" class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("index.recent_all") }}</a>
       {% endif %}
     </div>
-    {% if recent_documents %}
+    {% if start_page_error %}
+    <p class="text-sm text-gray-500">{{ _("index.load_failed_short") }}</p>
+    {% elif recent_documents %}
     {% set status_tones = {
       "completed": "success", "processing": "info", "pending": "neutral",
       "failed": "danger", "delivery_incomplete": "warning", "duplicate": "neutral",
@@ -328,9 +336,10 @@
       {{ _("index.numbers_title") }}
     </h2>
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      {{ ui.stat_tile(_("index.numbers_today"), format_number_l10n(stats.files_today | default(0)), icon="fas fa-calendar-day", tone="info") }}
-      {{ ui.stat_tile(_("index.numbers_month"), format_number_l10n(stats.files_month | default(0)), icon="fas fa-calendar-days", tone="info") }}
-      {{ ui.stat_tile(_("index.numbers_total"), format_number_l10n(stats.processed_files | default(0)), icon="fas fa-file-lines", tone="neutral") }}
+      {% set unknown = "–" %}
+      {{ ui.stat_tile(_("index.numbers_today"), unknown if start_page_error else format_number_l10n(stats.files_today | default(0)), icon="fas fa-calendar-day", tone="info") }}
+      {{ ui.stat_tile(_("index.numbers_month"), unknown if start_page_error else format_number_l10n(stats.files_month | default(0)), icon="fas fa-calendar-days", tone="info") }}
+      {{ ui.stat_tile(_("index.numbers_total"), unknown if start_page_error else format_number_l10n(stats.processed_files | default(0)), icon="fas fa-file-lines", tone="neutral") }}
     </div>
 
     {# Plan usage and upgrade hints exist only where billing is configured. #}

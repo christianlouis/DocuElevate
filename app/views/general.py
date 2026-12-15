@@ -89,6 +89,9 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     empty_counts = {"processed_files": 0, "files_today": 0, "files_month": 0}
     platform_stats: dict[str, int] | None = None
     start_page = empty_start_page()
+    # True when the start page data could not be read. The template then shows an
+    # error with a retry link instead of "nothing waiting" and zero counts.
+    start_page_error = False
     profile: UserProfile | None = None
     try:
         # Everything a signed-in user sees covers only their own documents.
@@ -120,6 +123,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         own_counts = dict(empty_counts)
         start_page = empty_start_page()
         platform_stats = None
+        start_page_error = True
 
     # Plan and limits are shown only where billing is configured; an instance
     # without billing has nothing to upgrade to.
@@ -154,6 +158,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "attention": start_page["attention"],
             "recent_documents": start_page["recent"],
             "checklist": start_page["checklist"],
+            "start_page_error": start_page_error,
             "billing_configured": billing_configured,
             "user_usage": user_usage,
             "user_tier": user_tier,

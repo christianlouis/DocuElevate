@@ -2861,5 +2861,8 @@
   "integrations.scope_hint": "A Tribe source is a shared intake, for example a family scanner. The Tribe's AI rule applies to its documents instead of your own setting.",
   "admin.overview.queue_partial": "Some queues not readable",
   "queue.state_unreachable": "Redis not reachable: queue length unknown",
-  "queue.state_partial": "Some queues could not be read: at least this many waiting"
+  "queue.state_partial": "Some queues could not be read: at least this many waiting",
+  "index.load_failed": "We could not load your tasks. This says nothing about your documents.",
+  "index.load_retry": "Try again",
+  "index.load_failed_short": "Recent documents could not be loaded."
 }
