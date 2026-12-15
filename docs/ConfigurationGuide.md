@@ -535,6 +535,15 @@ row to a gzip backup first, moves the files to a quarantine folder next to it, a
 search. Documents under legal hold, or that someone shared, commented on or annotated, are skipped. Copies already
 delivered to storage destinations are not removed.
 
+To remove the copies that were already delivered to storage destinations, run
+`python -m app.utils.destination_cleanup` with the same `--group`/`--integration-id` options **before**
+`junk_cleanup --apply` (it reads the delivered names from the document records). It is a dry run by default and
+reports per destination how many copies it found and how a removal is undone. `--apply` removes them the
+reversible way (Dropbox delete with revision restore, Google Drive/Notion trash, OneDrive recycle bin, Paperless
+trash, S3 delete markers on versioned buckets, otherwise a move into a `_junk-cleanup/` folder for WebDAV,
+Nextcloud, SFTP and S3) and writes a manifest; `--restore MANIFEST` undoes it. Only exact delivered names that no
+other document of the owner uses are matched. E-mail destinations cannot be cleaned up and are only reported.
+
 ### Authentication
 
 Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP=true`, and working SMTP delivery. Check `/api/auth/capabilities` on the deployed server before enabling the signup entry point. Registration no longer activates accounts when SMTP is absent. Configure a public HTTPS base URL so verification links return to the correct installation, and test actual message delivery, verification, reset and resend before inviting users. Policy version changes must be deployed together with the corresponding legal pages. See [signup review readiness](SignupReviewReadiness.md).
