@@ -52,6 +52,20 @@ def refine_text_with_gpt(self, filename: str, raw_text: str, file_id: int | None
 def _refine(self, filename: str, raw_text: str, file_id: int | None):
     """Call the AI provider and queue metadata extraction."""
     task_id = self.request.id
+    from app.utils.ai_consent import ai_enabled_for_file
+
+    if not ai_enabled_for_file(file_id):
+        # Pass the raw OCR text on; metadata extraction skips the AI call for this account too.
+        from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
+
+        logger.info(f"[{task_id}] AI processing is off for this account; skipping text refinement for {filename}")
+        log_task_progress(task_id, "refine_text_with_gpt", "skipped", "AI processing is turned off for this account")
+        if file_id is None:
+            extract_metadata_with_gpt.delay(filename, raw_text)
+        else:
+            extract_metadata_with_gpt.delay(filename, raw_text, file_id=file_id)
+        return {"filename": filename, "cleaned_text": raw_text, "skipped": "ai_disabled_for_account"}
+
     logger.info(f"[{task_id}] Starting OCR text refinement for: {filename}")
     log_task_progress(task_id, "refine_text_with_gpt", "in_progress", f"Refining OCR text for {filename}")
 

@@ -88,3 +88,9 @@
 - **Vulnerability.** Expo SDK 54's CLI required `tar` 7.x, while the remaining advisories require removing `tar` rather than forcing incompatible tar 8 APIs into the SDK 54 CLI.
 - **Learning.** SDK 55 removes `tar` and introduces Zod through Expo CLI. The Expo CLI 55.0.37 override uses patched Zod 4.6.7. The published CLI's plugin metadata, output and MCP command schemas pass validation with this version.
 - **Prevention.** Keep Expo, React Native, native modules, Metro, Node and the EAS Xcode image on the SDK's supported versions. Audit the regenerated lockfile for both remaining and newly introduced advisories. Declare the SDK-matched Babel preset directly because the app's Babel configuration resolves it by name.
+
+## 2026-12-15 - [Per-account switch for AI processing]
+
+- **Vulnerability.** Document text of every account went to the AI provider (metadata, translation, AI checks, embeddings), and admin batch runs such as the split dry run could send page text of several accounts to an external model without any per-account choice.
+- **Learning.** AI calls are spread over many tasks and helpers. An explicit check at each call site misses new ones, and a global flag cannot express one account's choice.
+- **Prevention.** `UserProfile.ai_processing_enabled` (NULL = `AI_PROCESSING_DEFAULT_ENABLED`). Tasks skip AI steps for accounts with AI off, and a Celery `task_prerun` guard blocks every AI chat call, embedding call and cloud OCR call in tasks whose `file_id`/`owner_id` belongs to such an account. Lookups fail closed. Batch jobs over several owners (split dry run, embedding backfill, knowledge research) check each file's owner. New AI call sites must go through `get_ai_provider()`, `generate_embeddings()` or call `ensure_ai_allowed()`.
