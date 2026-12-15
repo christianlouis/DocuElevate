@@ -164,7 +164,7 @@ def test_write_failure_falls_back_to_one_piece(db_session, scan, task_env):
     ):
         result = _run(scan.id)
 
-    assert result["check"] == "write_failed"
+    assert result["check"] == "needs_review"
     delay.assert_called_once()
     assert delay.call_args.kwargs["split_checked"] is True
     db_session.expire_all()
@@ -270,3 +270,153 @@ def test_low_confidence_proposal_stays_whole_for_review(db_session, scan, task_e
     assert row.status == "needs_review"
     assert row.detail == "below_ingest_threshold:ai"
     assert json.loads(row.parts)["parts"]
+
+
+# --- durability ------------------------------------------------------------
+
+
+def _row(db_session, file_id):
+    db_session.expire_all()
+    return db_session.query(DocumentSplitProposal).filter_by(file_id=file_id).one()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_applied_only_after_every_part_is_queued(db_session, scan, task_env, tmp_path):
+    delay = task_env
+    delay.side_effect = [None, ConnectionError("broker down")]
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 2), (3, 4)])),
+        pytest.raises(ConnectionError),
+    ):
+        _run(scan.id)
+
+    row = _row(db_session, scan.id)
+    assert row.status == "applying"
+    queued = [p["queued"] for p in json.loads(row.parts)["ingest"]["parts"]]
+    assert queued == [True, False, False]
+    step = db_session.query(FileProcessingStep).filter_by(file_id=scan.id).one()
+    assert step.status == "pending"
+
+    # The retry resumes without checking again and queues only the missing parts.
+    delay.reset_mock()
+    delay.side_effect = None
+    with patch("app.tasks.split_on_ingest.analyse_pdf") as analyse:
+        from app.tasks.split_on_ingest import split_incoming_document
+
+        result = split_incoming_document.run(scan.id)
+    analyse.assert_not_called()
+    assert result == {"status": "applied", "file_id": scan.id, "parts": 3}
+    assert delay.call_count == 2
+    assert all(call.kwargs["owner_id"] == "owner-1" for call in delay.call_args_list)
+    assert _row(db_session, scan.id).status == "applied"
+
+    # A third run changes nothing.
+    delay.reset_mock()
+    assert _run(scan.id)["status"] == "applied"
+    delay.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_resume_skips_parts_that_already_have_a_record(db_session, scan, task_env):
+    delay = task_env
+    delay.side_effect = ConnectionError("broker down")
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 4)])),
+        pytest.raises(ConnectionError),
+    ):
+        _run(scan.id)
+    first = json.loads(_row(db_session, scan.id).parts)["ingest"]["parts"][0]
+    # The broker took the message before the failure: its child record exists.
+    db_session.add(
+        FileRecord(
+            filehash="child", original_filename=first["name"], local_filename="x", file_size=1, split_parent_id=scan.id
+        )
+    )
+    db_session.commit()
+
+    delay.reset_mock()
+    delay.side_effect = None
+    assert _run(scan.id)["status"] == "applied"
+    assert delay.call_count == 1
+    assert delay.call_args.args[1] != first["name"]
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_one_piece_hand_off_failure_keeps_the_outbox_marker(db_session, scan, task_env):
+    delay = task_env
+    delay.side_effect = ConnectionError("broker down")
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value={"status": "single", "page_count": 5}),
+        pytest.raises(ConnectionError),
+    ):
+        _run(scan.id)
+    row = _row(db_session, scan.id)
+    assert row.status == "checking"
+    assert json.loads(row.parts)["ingest"]["owner_id"] == "owner-1"
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_sweep_resumes_stalled_scans_and_removes_used_parts(db_session, scan, task_env, tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    from app.tasks.split_on_ingest import resume_stalled_splits
+
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 4)])):
+        _run(scan.id)
+    row = _row(db_session, scan.id)
+    ingest = json.loads(row.parts)["ingest"]
+    assert row.status == "applied"
+    for part in ingest["parts"]:
+        original = tmp_path / f"orig-{part['name']}"
+        original.write_bytes(b"%PDF")
+        db_session.add(
+            FileRecord(
+                filehash=part["name"],
+                original_filename=part["name"],
+                original_file_path=str(original),
+                local_filename=str(original),
+                file_size=1,
+                split_parent_id=scan.id,
+            )
+        )
+    stalled = FileRecord(filehash="stalled", original_filename="s.pdf", local_filename="s", file_size=1)
+    fresh = FileRecord(filehash="fresh", original_filename="f.pdf", local_filename="f", file_size=1)
+    db_session.add_all([stalled, fresh])
+    db_session.commit()
+    old = datetime.now(timezone.utc) - timedelta(hours=1)
+    db_session.add_all(
+        [
+            DocumentSplitProposal(file_id=stalled.id, status="checking", detector_version=2, updated_at=old),
+            DocumentSplitProposal(file_id=fresh.id, status="applying", detector_version=2),
+        ]
+    )
+    db_session.commit()
+
+    with patch("app.tasks.split_on_ingest.split_incoming_document.delay") as resume:
+        result = resume_stalled_splits.run()
+
+    assert result == {"resumed": 1, "cleaned": 1}
+    resume.assert_called_once_with(stalled.id)
+    import os
+
+    assert not os.path.exists(ingest["dir"])
+    assert json.loads(_row(db_session, scan.id).parts)["ingest"]["cleaned"] is True
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_sweep_keeps_parts_until_every_child_has_its_original(db_session, scan, task_env):
+    from app.tasks.split_on_ingest import resume_stalled_splits
+
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 4)])):
+        _run(scan.id)
+    ingest = json.loads(_row(db_session, scan.id).parts)["ingest"]
+    with patch("app.tasks.split_on_ingest.split_incoming_document.delay"):
+        assert resume_stalled_splits.run()["cleaned"] == 0
+    import os
+
+    assert all(os.path.exists(p["path"]) for p in ingest["parts"])
