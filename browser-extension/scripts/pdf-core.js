@@ -95,6 +95,39 @@
         return { send: false, reason: 'domain-not-listed' };
     }
 
+    /** Base name of a downloaded file's local path (Windows or POSIX separators). */
+    function baseName(path) {
+        return String(path || '').split(/[\\/]/).pop() || '';
+    }
+
+    /** True when a chrome.downloads item looks like a PDF (MIME type, file name or URL). */
+    function downloadIsPdf(item) {
+        if (!item) return false;
+        if (isPdfContentType(item.mime)) return true;
+        if (baseName(item.filename).toLowerCase().endsWith('.pdf')) return true;
+        return urlLooksLikePdf(item.finalUrl || item.url);
+    }
+
+    /**
+     * Decide whether a finished download should be sent automatically. The download URL and the
+     * page it came from (referrer) are both checked: either one on the own server or the exclusion
+     * list blocks it; either one allowed by the site rules sends it. Downloads that only existed in
+     * the page (blob:, data:) cannot be fetched again.
+     */
+    function shouldAutoSendDownload(item, config) {
+        const cfg = config || {};
+        if (!cfg.autoDownloads) return { send: false, reason: 'downloads-off' };
+        if (!downloadIsPdf(item)) return { send: false, reason: 'not-pdf' };
+        const url = item.finalUrl || item.url || '';
+        const candidates = [url, item.referrer].filter(Boolean);
+        const decisions = candidates.map((u) => shouldAutoSend(u, cfg));
+        const blocking = decisions.find((d) => d.reason === 'own-server' || d.reason === 'excluded');
+        if (blocking) return { send: false, reason: blocking.reason };
+        if (!decisions.some((d) => d.send)) return { send: false, reason: decisions[0] ? decisions[0].reason : 'bad-url' };
+        if (!/^https?:/i.test(url)) return { send: false, reason: 'not-refetchable' };
+        return { send: true, reason: 'download' };
+    }
+
     /** Best-effort filename for a PDF from Content-Disposition, URL or tab title. */
     function pdfFilename(url, contentDisposition, title) {
         let name = '';
@@ -185,6 +218,9 @@
         MAX_HISTORY,
         originPattern,
         autoPatterns,
+        baseName,
+        downloadIsPdf,
+        shouldAutoSendDownload,
     };
 
     if (typeof module !== 'undefined' && module.exports) {

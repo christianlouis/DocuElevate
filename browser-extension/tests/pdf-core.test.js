@@ -120,3 +120,23 @@ test('addHistory keeps newest first and caps the list', () => {
     assert.equal(list.length, Pdf.MAX_HISTORY);
     assert.equal(list[0].url, `https://a.example/${Pdf.MAX_HISTORY + 4}.pdf`);
 });
+
+test('shouldAutoSendDownload checks URL and referrer, own server and exclusions', () => {
+    const base = {
+        autoSend: true, autoDownloads: true, serverUrl: 'https://docs.example.org', apiToken: 'de_x',
+        autoDomains: ['bank.example'], autoExcludedDomains: ['spam.example'],
+    };
+    const item = (url, referrer, extra = {}) => ({ url, finalUrl: url, referrer, mime: 'application/pdf', filename: 'C:\\Users\\c\\Downloads\\a.pdf', ...extra });
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/dl?id=1', ''), base).send, true);
+    // Listed page, file served from a CDN on another host.
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://cdn.other.example/x', 'https://bank.example/postbox'), base).send, true);
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://cdn.other.example/x', 'https://news.example/'), base).reason, 'domain-not-listed');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://docs.example.org/api/files/1/download', ''), base).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://docs.example.org/files'), base).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', 'https://spam.example/'), base).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSendDownload(item('blob:https://bank.example/uuid', 'https://bank.example/'), base).reason, 'not-refetchable');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', '', { mime: 'text/csv', filename: 'a.csv' }), base).reason, 'not-pdf');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://bank.example/x', ''), { ...base, autoDownloads: false }).reason, 'downloads-off');
+    assert.equal(Pdf.shouldAutoSendDownload(item('https://any.example/x', ''), { ...base, autoAllDomains: true }).send, true);
+    assert.equal(Pdf.baseName('C:\\Users\\c\\Downloads\\Rechnung 12.pdf'), 'Rechnung 12.pdf');
+});

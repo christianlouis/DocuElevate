@@ -8,7 +8,7 @@
 importScripts('pdf-core.js');
 
 const Pdf = self.DocuElevatePdf;
-const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains'];
+const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads'];
 const inFlight = new Set();
 
 // ---------------------------------------------------------------------------
@@ -109,6 +109,11 @@ async function sendPdf(url, options = {}) {
             download = await fetch(url, { credentials: 'include' });
         } catch (e) {
             // No host access: the tab was not activated by a click/shortcut and the site was never allowed.
+            if (options.download) {
+                let host = url;
+                try { host = new URL(url).hostname; } catch (err) { /* keep url */ }
+                throw new Error(chrome.i18n.getMessage('errorDownloadNoAccess', [host]));
+            }
             throw new Error(chrome.i18n.getMessage('errorNoAccess'));
         }
         if (!download.ok) {
@@ -121,11 +126,10 @@ async function sendPdf(url, options = {}) {
         }
 
         const hash = await Pdf.sha256Hex(buffer);
-        const filename = Pdf.pdfFilename(
-            download.url || url,
-            download.headers.get('content-disposition'),
-            options.title,
-        );
+        // For downloads, the server's name wins; the local name (maybe "x (1).pdf") is the fallback.
+        const disposition = download.headers.get('content-disposition')
+            || (options.filename ? `attachment; filename="${options.filename.replace(/"/g, '')}"` : null);
+        const filename = Pdf.pdfFilename(download.url || url, disposition, options.title);
         if (options.auto && Pdf.findSent(sent, { hash })) {
             await remember({ url, hash, filename });
             return { status: 'skipped', filename };
@@ -244,6 +248,35 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         await sendPdfAndNotify(url, { auto: true, title: tab.title });
     }).catch(() => {});
 });
+
+// Downloads: needs the optional "downloads" permission, which the user grants in the popup.
+let watchingDownloads = false;
+
+function watchDownloads() {
+    if (watchingDownloads || !chrome.downloads || !chrome.downloads.onChanged) return;
+    watchingDownloads = true;
+    chrome.downloads.onChanged.addListener((delta) => {
+        if (!delta.state || delta.state.current !== 'complete') return;
+        chrome.downloads.search({ id: delta.id }).then(async ([item]) => {
+            if (!item) return;
+            const config = await loadConfig();
+            const decision = Pdf.shouldAutoSendDownload(item, config);
+            const name = Pdf.baseName(item.filename);
+            if (decision.reason === 'not-refetchable') {
+                await logHistory({
+                    url: item.referrer || '', filename: name, status: 'error', auto: true,
+                    error: chrome.i18n.getMessage('errorDownloadNotRefetchable'),
+                });
+                return;
+            }
+            if (!decision.send) return;
+            await sendPdfAndNotify(item.finalUrl || item.url, { auto: true, download: true, filename: name });
+        }).catch(() => {});
+    });
+}
+
+watchDownloads();
+chrome.permissions.onAdded.addListener(() => watchDownloads());
 
 chrome.tabs.onRemoved.addListener((tabId) => {
     chrome.storage.session.remove(`pdfTab:${tabId}`).catch(() => {});

@@ -14,9 +14,13 @@ or let the extension send PDFs automatically for the sites you choose.
   - Chrome asks once for access to the sites you list (or to all sites).
   - An exclusion list ("Never from these sites") always wins, also with "all sites".
   - PDFs opened from your DocuElevate server (any port, any subdomain) are never sent back.
-- **History**: the popup lists the last 50 sends with file name, web address, time and result.
+  - "Also send PDFs I download" covers PDFs that a site only offers as a download. Chrome asks
+    once for the "downloads" permission. A download counts when its own address or the page it
+    came from is allowed. The extension fetches it again from that address; downloads a page
+    builds itself (blob:/data:) cannot be fetched and show up as failed in the history.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
+- **History**: the popup lists the last 50 sends with file name, web address, time and result.
 - **Send a URL**: right-click → *Send URL to DocuElevate*. The server downloads the link
   (`/api/process-url`), which only works for public links.
 

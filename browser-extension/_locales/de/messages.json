@@ -189,5 +189,19 @@
   },
   "historyAuto": {
     "message": "automatisch"
+  },
+  "autoDownloadsToggle": {
+    "message": "Auch heruntergeladene PDFs senden"
+  },
+  "errorDownloadNoAccess": {
+    "message": "Kein Zugriff auf $HOST$, von dort kam der Download. Füg die Seite zur Liste hinzu oder wähl „Von allen Seiten“.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorDownloadNotRefetchable": {
+    "message": "Diesen Download hat die Seite selbst erzeugt, er lässt sich nicht erneut laden. Lad die Datei bitte über die Upload-Seite von DocuElevate hoch."
   }
 }

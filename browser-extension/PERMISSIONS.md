@@ -10,6 +10,7 @@ The extension asks for no host access at install time. It gets access to a site 
 | `notifications` | install | Shows whether a PDF was sent, was already in DocuElevate, or failed. |
 | Your DocuElevate server (optional host permission) | when you click **Save and test** | To upload PDFs to the server you entered. |
 | Sites for automatic sending (optional host permission) | when you turn on automatic sending, add a site or allow "all sites" | Only the domains you list (and their subdomains), or all sites if you choose that. When a tab on such a site finishes loading, the extension checks (URL or a HEAD request) whether it is a PDF. |
+| `downloads` (optional) | when you turn on "Also send PDFs I download" | Notices finished downloads and reads their address, the page they came from, MIME type and file name. A PDF from an allowed site is fetched again from its address and uploaded. Downloads are never changed or deleted. |
 | One other site (optional host permission) | when you right-click a PDF link that points to another site | To download that one PDF. |
 
 No content scripts are injected and no remote code is loaded. Data goes only to the

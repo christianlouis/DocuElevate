@@ -20,6 +20,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('server-url').value = config.serverUrl || '';
     $('api-token').value = config.apiToken || '';
     $('auto-send').checked = Boolean(config.autoSend);
+    $('auto-downloads').checked = Boolean(config.autoDownloads);
     $(config.autoAllDomains ? 'auto-all' : 'auto-listed').checked = true;
     $('auto-domains').value = (config.autoDomains || []).join('\n');
     $('auto-excluded').value = (config.autoExcludedDomains || []).join('\n');
@@ -66,7 +67,7 @@ function setStatus(message, type) {
 
 async function loadConfig() {
     const local = await chrome.storage.local.get([
-        'serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains',
+        'serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads',
     ]);
     if (!local.serverUrl) {
         const synced = await chrome.storage.sync.get(['serverUrl']);
@@ -167,15 +168,23 @@ function currentAutoConfig() {
         autoAllDomains: $('auto-all').checked,
         autoDomains: Pdf.parseDomainList($('auto-domains').value),
         autoExcludedDomains: Pdf.parseDomainList($('auto-excluded').value),
+        autoDownloads: $('auto-downloads').checked,
     };
+}
+
+/** Everything automatic mode needs: site access, plus "downloads" when downloaded PDFs are sent too. */
+function autoAccess(cfg) {
+    const access = { origins: Pdf.autoPatterns(cfg) };
+    if (cfg.autoDownloads) access.permissions = ['downloads'];
+    return access;
 }
 
 /** Show the "allow access" button when automatic mode lacks host access for its sites. */
 async function updateAccessHint() {
     const cfg = currentAutoConfig();
-    const patterns = Pdf.autoPatterns(cfg);
-    const missing = cfg.autoSend && patterns.length > 0
-        && !(await chrome.permissions.contains({ origins: patterns }));
+    const access = autoAccess(cfg);
+    const needed = access.origins.length > 0 || Boolean(access.permissions);
+    const missing = cfg.autoSend && needed && !(await chrome.permissions.contains(access));
     $('auto-access').classList.toggle('hidden', !missing);
 }
 
@@ -187,11 +196,12 @@ function saveAuto(fromClick) {
     const cfg = currentAutoConfig();
     $('auto-domains').value = cfg.autoDomains.join('\n');
     $('auto-excluded').value = cfg.autoExcludedDomains.join('\n');
-    const patterns = Pdf.autoPatterns(cfg);
+    const access = autoAccess(cfg);
+    const needed = access.origins.length > 0 || Boolean(access.permissions);
     // Save before asking for access: Chrome may close the popup while its dialog is open.
     const stored = chrome.storage.local.set(cfg);
-    const request = fromClick && cfg.autoSend && patterns.length
-        ? chrome.permissions.request({ origins: patterns }).catch(() => false)
+    const request = fromClick && cfg.autoSend && needed
+        ? chrome.permissions.request(access).catch(() => false)
         : Promise.resolve(true);
     return Promise.all([stored, request]).then(async () => {
         updateAutoOptions();
@@ -200,7 +210,7 @@ function saveAuto(fromClick) {
     });
 }
 
-['auto-send', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('click', () => saveAuto(true)));
+['auto-send', 'auto-downloads', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('click', () => saveAuto(true)));
 $('auto-domains').addEventListener('change', () => saveAuto(false));
 $('auto-excluded').addEventListener('change', () => saveAuto(false));
 $('save-excluded').addEventListener('click', () => saveAuto(false));

@@ -189,5 +189,19 @@
   },
   "historyAuto": {
     "message": "automatic"
+  },
+  "autoDownloadsToggle": {
+    "message": "Also send PDFs I download"
+  },
+  "errorDownloadNoAccess": {
+    "message": "No access to $HOST$, where the download came from. Add this site to the list or choose \"From all sites\".",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorDownloadNotRefetchable": {
+    "message": "This download was created by the page itself and cannot be fetched again. Send the file from DocuElevate's upload page instead."
   }
 }
