@@ -1,0 +1,45 @@
+# Privacy policy – DocuElevate browser extension
+
+*Last updated: 15 December 2026*
+
+## English
+
+The DocuElevate browser extension sends PDF files from your browser to **a DocuElevate server that you configure yourself**.
+
+**What the extension handles**
+- **PDF files you send** (by clicking, by shortcut, by right-click, or automatically for the sites you chose). They are downloaded with your browser session and uploaded only to your configured DocuElevate server.
+- **Your DocuElevate address and API token.** Stored only in your browser's local extension storage on this computer. They are not synced and not sent anywhere except to your DocuElevate server as the `Authorization` header.
+- **The web address of PDFs you sent and a SHA-256 fingerprint of their content** (last 500), stored locally so the same PDF is not sent twice.
+- **Whether the current tab shows a PDF** (read from the page's `Content-Type`), kept in memory for the browser session.
+
+**What it does not do**
+- It does not send data to the extension's developer or to any third party. There is no analytics, tracking or advertising.
+- It does not read the content of normal web pages and does not inject scripts into pages.
+- It does not sell or transfer data, and does not use it for anything other than sending your PDFs to your DocuElevate server.
+
+What happens to documents on your DocuElevate server is governed by that server's operator and privacy policy.
+
+**Deleting data**: remove the extension, or clear its data under `chrome://extensions` → DocuElevate → Details → Site settings / clear storage.
+
+**Contact**: open an issue at https://github.com/christianlouis/DocuElevate/issues
+
+## Deutsch
+
+Die DocuElevate-Browser-Erweiterung sendet PDF-Dateien aus deinem Browser an **einen DocuElevate-Server, den du selbst einträgst**.
+
+**Was die Erweiterung verarbeitet**
+- **PDFs, die du sendest** (per Klick, Tastenkürzel, Rechtsklick oder automatisch für die Seiten, die du ausgewählt hast). Sie werden mit deiner Browser-Anmeldung geladen und nur an deinen DocuElevate-Server hochgeladen.
+- **Deine DocuElevate-Adresse und dein API-Token.** Nur lokal im Speicher der Erweiterung auf diesem Computer. Sie werden nicht synchronisiert und nur als `Authorization`-Header an deinen DocuElevate-Server geschickt.
+- **Die Adresse gesendeter PDFs und ein SHA-256-Fingerabdruck ihres Inhalts** (die letzten 500), lokal gespeichert, damit dasselbe PDF nicht doppelt gesendet wird.
+- **Ob der aktuelle Tab ein PDF zeigt** (aus dem `Content-Type` der Seite), nur für die laufende Browser-Sitzung.
+
+**Was sie nicht tut**
+- Sie sendet keine Daten an den Entwickler oder an Dritte. Keine Analyse, kein Tracking, keine Werbung.
+- Sie liest keine Inhalte normaler Webseiten und fügt keine Skripte in Seiten ein.
+- Sie verkauft oder überträgt keine Daten und nutzt sie nur, um deine PDFs an deinen DocuElevate-Server zu senden.
+
+Was mit Dokumenten auf deinem DocuElevate-Server passiert, regelt dessen Betreiber und dessen Datenschutzerklärung.
+
+**Daten löschen**: Erweiterung entfernen oder ihre Daten unter `chrome://extensions` löschen.
+
+**Kontakt**: Issue unter https://github.com/christianlouis/DocuElevate/issues

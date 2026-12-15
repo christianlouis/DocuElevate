@@ -1,0 +1,159 @@
+// Pure helpers for sending PDFs to DocuElevate.
+// Loaded by the service worker via importScripts() and by Node tests via require().
+
+(function (root) {
+    'use strict';
+
+    const MAX_REMEMBERED = 500;
+
+    /** True when a Content-Type header value names a PDF. */
+    function isPdfContentType(value) {
+        if (!value) return false;
+        const type = String(value).split(';')[0].trim().toLowerCase();
+        return type === 'application/pdf' || type === 'application/x-pdf';
+    }
+
+    /** True when the first bytes of a buffer are the PDF magic "%PDF-". */
+    function hasPdfMagic(bytes) {
+        if (!bytes || bytes.length < 5) return false;
+        // PDF readers accept the header within the first 1024 bytes.
+        const limit = Math.min(bytes.length - 4, 1024);
+        for (let i = 0; i < limit; i++) {
+            if (bytes[i] === 0x25 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x44 &&
+                bytes[i + 3] === 0x46 && bytes[i + 4] === 0x2d) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True when a URL path looks like a PDF file. */
+    function urlLooksLikePdf(url) {
+        try {
+            return new URL(url).pathname.toLowerCase().endsWith('.pdf');
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /** Normalise a user-typed domain ("https://Bank.de/x" -> "bank.de"). Returns '' if invalid. */
+    function normalizeDomain(value) {
+        let v = String(value || '').trim().toLowerCase();
+        if (!v) return '';
+        v = v.replace(/^[a-z]+:\/\//, '').split('/')[0].split(':')[0];
+        v = v.replace(/^\*\./, '').replace(/^\.+|\.+$/g, '');
+        return /^[a-z0-9.-]+$/.test(v) ? v : '';
+    }
+
+    /** Parse a textarea (one domain per line, commas allowed) into a unique list. */
+    function parseDomainList(text) {
+        const out = [];
+        String(text || '').split(/[\s,]+/).forEach((part) => {
+            const d = normalizeDomain(part);
+            if (d && !out.includes(d)) out.push(d);
+        });
+        return out;
+    }
+
+    /** True when host equals a listed domain or is a subdomain of one. */
+    function hostMatchesDomains(host, domains) {
+        const h = String(host || '').toLowerCase();
+        if (!h) return false;
+        return (domains || []).some((d) => h === d || h.endsWith('.' + d));
+    }
+
+    /**
+     * Decide whether an observed PDF navigation should be uploaded automatically.
+     * Returns { send: boolean, reason: string }.
+     */
+    function shouldAutoSend(url, config) {
+        const cfg = config || {};
+        if (!cfg.autoSend) return { send: false, reason: 'auto-off' };
+        if (!cfg.serverUrl || !cfg.apiToken) return { send: false, reason: 'not-configured' };
+        let target;
+        try {
+            target = new URL(url);
+        } catch (e) {
+            return { send: false, reason: 'bad-url' };
+        }
+        if (target.protocol !== 'https:' && target.protocol !== 'http:') {
+            return { send: false, reason: 'scheme' };
+        }
+        // Never re-upload PDFs that are opened from DocuElevate itself.
+        try {
+            if (target.host === new URL(cfg.serverUrl).host) return { send: false, reason: 'own-server' };
+        } catch (e) {
+            return { send: false, reason: 'not-configured' };
+        }
+        if (cfg.autoAllDomains) return { send: true, reason: 'all-domains' };
+        if (hostMatchesDomains(target.hostname, cfg.autoDomains)) return { send: true, reason: 'domain' };
+        return { send: false, reason: 'domain-not-listed' };
+    }
+
+    /** Best-effort filename for a PDF from Content-Disposition, URL or tab title. */
+    function pdfFilename(url, contentDisposition, title) {
+        let name = '';
+        if (contentDisposition) {
+            const star = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(contentDisposition);
+            const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(contentDisposition);
+            try {
+                if (star) name = decodeURIComponent(star[1].trim().replace(/^"|"$/g, ''));
+            } catch (e) {
+                name = '';
+            }
+            if (!name && plain) name = plain[1].trim();
+        }
+        if (!name) {
+            try {
+                const last = new URL(url).pathname.split('/').filter(Boolean).pop() || '';
+                name = decodeURIComponent(last);
+            } catch (e) {
+                name = '';
+            }
+        }
+        if (!name && title) name = String(title);
+        name = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 150);
+        if (!name) name = 'document';
+        if (!name.toLowerCase().endsWith('.pdf')) name += '.pdf';
+        return name;
+    }
+
+    /** Hex SHA-256 of an ArrayBuffer / Uint8Array using Web Crypto. */
+    async function sha256Hex(data, cryptoImpl) {
+        const c = cryptoImpl || (typeof crypto !== 'undefined' ? crypto : null);
+        const digest = await c.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    /** Look up a URL or hash in the remembered-sends list. */
+    function findSent(list, { url, hash }) {
+        return (list || []).find((e) => (hash && e.hash === hash) || (url && e.url === url)) || null;
+    }
+
+    /** Return a new list with the entry added at the front, capped in size. */
+    function rememberSent(list, entry) {
+        const rest = (list || []).filter((e) => e.hash !== entry.hash);
+        return [entry].concat(rest).slice(0, MAX_REMEMBERED);
+    }
+
+    const api = {
+        MAX_REMEMBERED,
+        isPdfContentType,
+        hasPdfMagic,
+        urlLooksLikePdf,
+        normalizeDomain,
+        parseDomainList,
+        hostMatchesDomains,
+        shouldAutoSend,
+        pdfFilename,
+        sha256Hex,
+        findSent,
+        rememberSent,
+    };
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = api;
+    } else {
+        root.DocuElevatePdf = api;
+    }
+})(typeof self !== 'undefined' ? self : this);
