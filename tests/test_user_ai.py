@@ -44,7 +44,7 @@ class TestChoices:
             user_ai.validate_choice("ollama", "x")
 
     def test_key_hint_never_shows_the_key(self):
-        assert user_ai.key_hint("sk-abcdefghijkl1234") == "…1234"
+        assert user_ai.key_hint("fake-key-abcd-1234") == "…1234"
         assert user_ai.key_hint("short") == "…"
 
 
@@ -56,17 +56,17 @@ class TestApi:
 
         model = user_ai.model_choices()["anthropic"][0]
         state = await put_ai_key(
-            AIKeyUpdate(provider="anthropic", model=model, api_key="sk-ant-secret-9876"), _req("hans"), db_session
+            AIKeyUpdate(provider="anthropic", model=model, api_key="fake-key-9876"), _req("hans"), db_session
         )
         assert state["configured"] and state["key_hint"] == "…9876"
-        assert "sk-ant-secret" not in json.dumps(state)
+        assert "fake-key" not in json.dumps(state)
 
         stored = db_session.query(UserProfile).filter_by(user_id="hans").one()
         assert stored.ai_byok_api_key.startswith("enc:")
         assert "secret" not in stored.ai_byok_api_key
 
         config = user_ai.user_ai_config("hans", db=db_session)
-        assert config == {"provider": "anthropic", "model": model, "api_key": "sk-ant-secret-9876"}
+        assert config == {"provider": "anthropic", "model": model, "api_key": "fake-key-9876"}
 
         # Changing only the model keeps the key.
         other = user_ai.model_choices()["anthropic"][-1]
@@ -92,7 +92,7 @@ class TestApi:
         with patch("app.utils.encryption._get_cipher_suite", return_value=None):
             with pytest.raises(HTTPException) as exc:
                 await put_ai_key(
-                    AIKeyUpdate(provider="openai", model=user_ai.model_choices()["openai"][0], api_key="sk-12345678"),
+                    AIKeyUpdate(provider="openai", model=user_ai.model_choices()["openai"][0], api_key="fake-key-5678"),
                     _req("ines"),
                     db_session,
                 )
@@ -104,7 +104,7 @@ class TestApi:
 
         with pytest.raises(HTTPException) as exc:
             await put_ai_key(
-                AIKeyUpdate(provider="openai", model="gpt-x", api_key="sk-12345678"), _req("jo"), db_session
+                AIKeyUpdate(provider="openai", model="gpt-x", api_key="fake-key-5678"), _req("jo"), db_session
             )
         assert exc.value.status_code == 422
 
@@ -114,14 +114,14 @@ class TestProviderSelection:
     def test_owner_scope_uses_own_key_and_model(self):
         from app.utils.ai_provider import get_ai_provider
 
-        config = {"provider": "openai", "model": "gpt-own", "api_key": "sk-own-key-1234"}
+        config = {"provider": "openai", "model": "gpt-own", "api_key": "fake-own-key-1234"}
         with patch("app.utils.user_ai.user_ai_config", return_value=config), patch("openai.OpenAI") as client_cls:
             client = client_cls.return_value
             client.chat.completions.create.return_value.choices = [MagicMock(message=MagicMock(content="hi"))]
             with ai_owner_scope("kim"):
                 provider = get_ai_provider()
                 provider.chat_completion([{"role": "user", "content": "x"}], model="instance-model")
-        assert client_cls.call_args.kwargs["api_key"] == "sk-own-key-1234"
+        assert client_cls.call_args.kwargs["api_key"] == "fake-own-key-1234"
         assert client_cls.call_args.kwargs["base_url"] == "https://api.openai.com/v1"
         assert client.chat.completions.create.call_args.kwargs["model"] == "gpt-own"
 

@@ -195,6 +195,9 @@ class FileRecord(Base):
     # If this is a duplicate, record the ID of the original file for reference
     duplicate_of_id = Column(Integer, ForeignKey(_FILES_ID_FK), nullable=True)
 
+    # Set on a document that was cut out of a stack scan: the id of that scan (#1355)
+    split_parent_id = Column(Integer, nullable=True, index=True)
+
     # Full OCR/extracted text for full-text search and RAG
     ocr_text = Column(Text, nullable=True)
 
@@ -876,10 +879,10 @@ class UserProfile(Base):
     # NULL means "use the global DEFAULT_DOCUMENT_LANGUAGE setting".
     default_document_language = Column(String(10), nullable=True)
 
-    # Per-account AI switch (migration 078). NULL = instance default (AI_PROCESSING_DEFAULT_ENABLED).
+    # Per-account AI switch (migration 079). NULL = instance default (AI_PROCESSING_DEFAULT_ENABLED).
     # False = no document text or page image of this account goes to an AI or cloud OCR provider.
     ai_processing_enabled = Column(Boolean, nullable=True)
-    # Bring your own AI key (migration 079): provider ("openai" | "anthropic"), chosen model and the
+    # Bring your own AI key (migration 080): provider ("openai" | "anthropic"), chosen model and the
     # API key encrypted with app.utils.encryption. All three set = the account's AI calls use them.
     ai_byok_provider = Column(String(20), nullable=True)
     ai_byok_model = Column(String(100), nullable=True)
