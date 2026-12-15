@@ -7,12 +7,13 @@ import json
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from typing import Optional
+from urllib.parse import urlencode
 
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.utils.cache import cache_get, cache_set
-from app.utils.file_queries import apply_destination_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
@@ -61,6 +62,49 @@ def _resolve_owner_context(request: Request, file_record, db: Session) -> dict:
     }
 
 
+# Filters of the documents list, in the order of their chips.
+_FILTER_KEYS = ("status", "mime_type", "date_from", "date_to", "storage_provider", "tags", "ocr_quality")
+
+
+def _active_filter_chips(params: dict[str, str]) -> list[dict[str, str]]:
+    """Describe each active filter with the URL that removes it.
+
+    ``params`` holds every non-default query parameter of the current list
+    (search, filters, sorting, page size). The removal URL keeps all of them
+    except the filter itself and starts again on the first page.
+    """
+    chips = []
+    for key in _FILTER_KEYS:
+        value = params.get(key)
+        if not value:
+            continue
+        rest = {k: v for k, v in params.items() if k != key}
+        chips.append({"key": key, "value": value, "remove_url": "/files" + (f"?{urlencode(rest)}" if rest else "")})
+    return chips
+
+
+def _failure_reasons(db: Session, file_ids: list[int]) -> dict[int, dict[str, str]]:
+    """Return the failed processing step and its error message for each given file."""
+    if not file_ids:
+        return {}
+    from app.models import FileProcessingStep
+
+    rows = (
+        db.query(FileProcessingStep.file_id, FileProcessingStep.step_name, FileProcessingStep.error_message)
+        .filter(
+            FileProcessingStep.file_id.in_(file_ids),
+            FileProcessingStep.status == "failure",
+            ~FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
+        )
+        .order_by(FileProcessingStep.updated_at.desc())
+        .all()
+    )
+    reasons: dict[int, dict[str, str]] = {}
+    for file_id, step_name, error_message in rows:
+        reasons.setdefault(file_id, {"step": step_name, "error": error_message or ""})
+    return reasons
+
+
 @router.get("/files")
 @require_login
 def files_page(
@@ -93,9 +137,8 @@ def files_page(
         # Start with base query
         query = apply_owner_filter(db.query(FileRecord), request)
 
-        # Apply search filter
-        if search:
-            query = query.filter(FileRecord.original_filename.ilike(f"%{search}%"))
+        # One search field: file name, plus full text when the search index is available
+        query = apply_search_filter(query, db, request, search)
 
         # Apply MIME type filter
         if mime_type:
@@ -178,7 +221,33 @@ def files_page(
             file_status = statuses.get(file.id, {})
             file.processing_status = file_status.get("status", "pending")
             file.failed_destinations = [d for d in file_status.get("destinations", []) if d.get("status") == "failure"]
+            file.failure_reason = None
             files_with_status.append(file)
+
+        # Why a document needs attention (shown next to the status)
+        failed_ids = [f.id for f in files_with_status if f.processing_status == "failed"]
+        failure_reasons = _failure_reasons(db, failed_ids)
+        for file in files_with_status:
+            file.failure_reason = failure_reasons.get(file.id)
+
+        # Non-default query parameters, used for the filter chips
+        current_params = {
+            key: value
+            for key, value in (
+                ("search", (search or "").strip()),
+                ("status", status),
+                ("mime_type", mime_type),
+                ("date_from", date_from),
+                ("date_to", date_to),
+                ("storage_provider", storage_provider),
+                ("tags", tags),
+                ("ocr_quality", ocr_quality),
+                ("sort_by", sort_by if sort_by != "created_at" else ""),
+                ("sort_order", sort_order if sort_order != "desc" else ""),
+                ("per_page", str(per_page) if per_page != 25 else ""),
+            )
+            if value
+        }
 
         # Calculate pagination info
         total_pages = (total_items + per_page - 1) // per_page
@@ -216,6 +285,8 @@ def files_page(
                 "ocr_quality": ocr_quality or "",
                 "ocr_quality_threshold": settings.text_quality_threshold,
                 "mime_types": mime_types,
+                "active_filters": _active_filter_chips(current_params),
+                "fulltext_enabled": settings.enable_search,
                 "upload_concurrency": settings.upload_concurrency,
                 "upload_queue_owner": hashlib.sha256(
                     (get_current_owner_id(request) or "single-user").encode(), usedforsecurity=False

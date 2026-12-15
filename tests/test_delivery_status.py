@@ -208,9 +208,41 @@ class TestStatusFromDatabase:
         response = client.get("/files", params={"status": "delivery_incomplete"})
 
         assert response.status_code == 200
-        assert "status-delivery_incomplete" in response.text
+        assert 'data-status="delivery_incomplete"' in response.text
+        assert "Needs attention" in response.text
         assert "Not delivered to: Notion" in response.text
         assert "processing_failed.pdf" not in response.text
+
+    def test_files_page_status_in_plain_words_with_reason(self, client, db_session, files):
+        """Filed / needs attention / duplicate, each with a reason a screen reader can reach."""
+        import re
+
+        failed = files["processing_failed"]
+        db_session.query(FileProcessingStep).filter(FileProcessingStep.file_id == failed.id).update(
+            {"error_message": "<b>OCR</b> engine timed out"}
+        )
+        db_session.commit()
+
+        response = client.get("/files")
+
+        assert response.status_code == 200
+        text = response.text
+        for status in ("completed", "delivery_incomplete", "failed", "duplicate"):
+            assert f'data-status="{status}"' in text
+        assert "Filed" in text
+        assert "Processed and filed." in text
+        assert "Already exists, so it was not processed again." in text
+        # The reason names the failed step and its error, escaped.
+        assert "Processing failed. Failed step: extract text (&lt;b&gt;OCR&lt;/b&gt; engine timed out)" in text
+        assert "<b>OCR</b>" not in text
+        # Described by a tooltip element, and focusable when it needs attention.
+        cell = re.search(rf'<span class="doc-status[^>]*aria-describedby="t-status-reason-{failed.id}"[^>]*>', text)
+        assert cell and 'tabindex="0"' in cell.group(0)
+        assert f'id="t-status-reason-{failed.id}" role="tooltip"' in text
+        filed = re.search(
+            rf'<span class="doc-status[^>]*aria-describedby="t-status-reason-{files["delivered"].id}"[^>]*>', text
+        )
+        assert filed and "tabindex" not in filed.group(0)
 
     def test_file_pages_say_delivery_incomplete(self, client, db_session, files):
         file_id = files["one_failed"].id
