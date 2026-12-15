@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.234.0 (2026-12-15)
+
+### Features
+
+- Tribe management page, operator page for shared Tribes and invitation mails
+  ([#1461](https://github.com/christianlouis/DocuElevate/pull/1461),
+  [`524ab66`](https://github.com/christianlouis/DocuElevate/commit/524ab6643f1954d616c1f4c026737a4850c862d0))
+
+
 ## v0.233.0 (2026-12-15)
 
 ### Features
