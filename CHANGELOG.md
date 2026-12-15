@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.233.0 (2026-12-15)
+
+### Features
+
+- **ui**: Themes Calm, Paper, Precision and Classic, saved per account
+  ([#1441](https://github.com/christianlouis/DocuElevate/pull/1441),
+  [`d98a302`](https://github.com/christianlouis/DocuElevate/commit/d98a3022c2935692dd79d885d20464a7218363ba))
+
+
 ## v0.232.1 (2026-12-15)
 
 ### Bug Fixes
