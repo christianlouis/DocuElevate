@@ -42,6 +42,7 @@
           <div class="ml-4">
             <p class="text-sm font-medium text-gray-500">{{ _("queue.queued_tasks") }}</p>
             <p id="totalQueued" class="text-2xl font-bold text-gray-900">0</p>
+            <p id="queueStateNote" class="hidden text-xs text-red-600" role="status"></p>
           </div>
         </div>
       </div>
@@ -190,6 +191,8 @@
 <script>
 (function () {
   const REFRESH_SECONDS = 10;
+  const QUEUE_UNREACHABLE = {{ _("queue.state_unreachable") | tojson }};
+  const QUEUE_PARTIAL = {{ _("queue.state_partial") | tojson }};
   document.getElementById('refreshInterval').textContent = REFRESH_SECONDS;
   let timer = null;
 
@@ -209,7 +212,7 @@
       <tr class="border-b border-gray-100">
         <td class="py-2 font-mono text-gray-700">${escapeHtml(name)}</td>
         <td class="py-2 text-right">
-          <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${count > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-500'}">${count}</span>
+          <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${count === null ? 'bg-red-100 text-red-800' : (count > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-500')}">${count === null ? '?' : escapeHtml(String(count))}</span>
         </td>
       </tr>
     `).join('');
@@ -284,7 +287,21 @@
       document.getElementById('queueContent').classList.remove('hidden');
 
       // Summary cards
-      document.getElementById('totalQueued').textContent = data.total_queued || 0;
+      const queueState = data.queue_state || 'ok';
+      const totalEl = document.getElementById('totalQueued');
+      if (queueState === 'unreachable' || data.total_queued === null) {
+        totalEl.textContent = '?';
+      } else if (queueState === 'partial') {
+        totalEl.textContent = '≥ ' + data.total_queued;
+      } else {
+        totalEl.textContent = data.total_queued;
+      }
+      const stateEl = document.getElementById('queueStateNote');
+      if (stateEl) {
+        stateEl.textContent = queueState === 'unreachable' ? QUEUE_UNREACHABLE
+          : (queueState === 'partial' ? QUEUE_PARTIAL : '');
+        stateEl.classList.toggle('hidden', queueState === 'ok');
+      }
       document.getElementById('activeTasks').textContent = (data.celery && data.celery.active) ? data.celery.active.length : 0;
       document.getElementById('filesProcessing').textContent = (data.db_summary && data.db_summary.processing) || 0;
       document.getElementById('workersOnline').textContent = (data.celery && data.celery.workers_online) || 0;

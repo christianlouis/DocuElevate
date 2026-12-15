@@ -28,10 +28,12 @@
       </a>
       <a href="/admin/queue" class="rounded-lg bg-white shadow p-4 hover:shadow-md transition">
         <p class="text-xs text-gray-500">{{ _("admin.overview.queue") }}</p>
-        <p class="mt-1 text-2xl font-bold text-gray-900" x-text="!health ? '–' : (health.queued_tasks === null ? '?' : health.queued_tasks)">–</p>
+        <p class="mt-1 text-2xl font-bold" :class="health && health.queue_state !== 'ok' ? 'text-red-600' : 'text-gray-900'"
+           x-text="!health ? '–' : (health.queued_tasks === null ? '?' : (health.queue_state === 'partial' ? '≥ ' + health.queued_tasks : health.queued_tasks))">–</p>
         <p class="mt-1 text-xs text-gray-500" x-show="health">
-          <span x-show="health && health.queued_tasks === null" class="text-red-600">{{ _("admin.overview.queue_unreachable") }}</span>
-          <span x-show="health && health.queued_tasks !== null"><span x-text="health ? health.active_tasks : 0"></span> {{ _("admin.overview.running") }}</span>
+          <span x-show="health && health.queue_state === 'unreachable'" class="text-red-600">{{ _("admin.overview.queue_unreachable") }}</span>
+          <span x-show="health && health.queue_state === 'partial'" class="text-amber-600">{{ _("admin.overview.queue_partial") }}</span>
+          <span x-show="health && health.queue_state === 'ok'"><span x-text="health ? health.active_tasks : 0"></span> {{ _("admin.overview.running") }}</span>
         </p>
       </a>
       <a href="/admin/status" class="rounded-lg bg-white shadow p-4 hover:shadow-md transition">

@@ -1979,7 +1979,11 @@ Errors follow standard HTTP status codes with descriptive messages:
 
 Get comprehensive queue and processing statistics, including Redis queue lengths, Celery worker inspection data, and database-level processing summaries.
 
-**Authentication:** Required
+**Authentication:** Admin
+
+A queue that could not be read is `null`, never `0`, so a broker outage does not look like an empty queue.
+`queue_state` is `ok` (every queue read), `partial` (some queues unreadable; `total_queued` is then a lower bound)
+or `unreachable` (nothing could be read; `total_queued` is `null`).
 
 **Response (200 OK):**
 ```json
@@ -1987,9 +1991,11 @@ Get comprehensive queue and processing statistics, including Redis queue lengths
   "queues": {
     "document_processor": 12,
     "default": 0,
-    "celery": 0
+    "celery": null
   },
   "total_queued": 12,
+  "queue_state": "partial",
+  "unreadable_queues": ["celery"],
   "celery": {
     "active": [
       {"id": "abc123", "name": "process_document", "args": "[42]", "started": 1700000000}
@@ -2018,9 +2024,12 @@ Lightweight endpoint returning the total number of queued + in-progress items. D
 **Authentication:** Required
 
 **Response (200 OK):**
+`queue_state` (`ok`, `partial`, `unreachable`) says whether the Redis part of the count is complete.
+
 ```json
 {
-  "total_pending": 15
+  "total_pending": 15,
+  "queue_state": "ok"
 }
 ```
 
