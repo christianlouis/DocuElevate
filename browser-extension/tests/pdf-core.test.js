@@ -56,6 +56,14 @@ test('auto mode respects the domain list and the all-domains switch', () => {
 test('auto mode never re-sends PDFs from the DocuElevate server or non-http URLs', () => {
     const own = { ...config, autoAllDomains: true };
     assert.equal(Pdf.shouldAutoSend('https://docs.example.com/api/files/1/download', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://docs.example.com:8443/x.pdf', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://cdn.docs.example.com/x.pdf', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('https://example.com/x.pdf', own).send, true);
+    // Even when the server's domain is on the auto list.
+    assert.equal(
+        Pdf.shouldAutoSend('https://docs.example.com/x.pdf', { ...config, autoDomains: ['example.com'] }).reason,
+        'own-server',
+    );
     assert.equal(Pdf.shouldAutoSend('file:///C:/scan.pdf', own).reason, 'scheme');
     assert.equal(Pdf.shouldAutoSend('blob:https://bank.example/123', own).reason, 'scheme');
 });

@@ -80,8 +80,11 @@
             return { send: false, reason: 'scheme' };
         }
         // Never re-upload PDFs that are opened from DocuElevate itself.
+        // Same host on any port, and any subdomain of it, counts as the server (no feedback loop).
         try {
-            if (target.host === new URL(cfg.serverUrl).host) return { send: false, reason: 'own-server' };
+            const server = new URL(cfg.serverUrl).hostname.toLowerCase();
+            const host = target.hostname.toLowerCase();
+            if (host === server || host.endsWith('.' + server)) return { send: false, reason: 'own-server' };
         } catch (e) {
             return { send: false, reason: 'not-configured' };
         }
