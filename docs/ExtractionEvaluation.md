@@ -122,3 +122,10 @@ Good cases cover a failure that happened in production: the gold values describe
 - Some models (seen with `gpt-6-luna`) write `0000-00-00` as the date when a document has none. The prompt now
   forbids placeholders, and `normalize_metadata()` removes a placeholder or impossible date from the filename
   before it is stored, so such documents are filed under their title alone.
+
+## Correcting stored metadata
+
+`python -m app.utils.metadata_date_backfill` applies the same date rule to documents that were processed before
+the fix. It is a dry run by default and prints counts and example file ids. `--apply` removes the date from
+`ai_metadata.filename` and keeps the old value in `filename_before_date_check`; `--revert` restores it. Only
+the database changes: files already delivered to storage destinations keep their names.
