@@ -11,25 +11,29 @@ from fastapi.responses import RedirectResponse
 
 from app.utils.config_validator import get_provider_status
 from app.utils.workdir_capacity import workdir_capacity
-from app.views.base import APIRouter, require_login, settings, templates
+from app.views.base import APIRouter, redirect_to_moved_page, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _require_admin(request: Request):
-    """Return the session user if they are an admin, else return None."""
-    from app.auth import get_current_user
+def _require_admin(request: Request) -> dict | None:
+    """Return the current user if they are an admin, else return None."""
+    from app.auth import get_admin_user
 
-    user = get_current_user(request)
-    if not user or not user.get("is_admin"):
-        user_email = user.get("email", "anonymous") if user else "anonymous"
-        logger.warning(f"Non-admin user {user_email} attempted to access /status")
-        return None
+    user = get_admin_user(request)
+    if user is None:
+        logger.warning("Non-admin user attempted to access /admin/status")
     return user
 
 
-@router.get("/status")
+@router.get("/status", include_in_schema=False)
+async def status_dashboard_moved(request: Request) -> RedirectResponse:
+    """Redirect the former address of the status dashboard to ``/admin/status``."""
+    return redirect_to_moved_page(request, "/admin/status")
+
+
+@router.get("/admin/status")
 @require_login
 async def status_dashboard(request: Request):
     """

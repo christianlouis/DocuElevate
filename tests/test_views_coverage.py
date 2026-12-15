@@ -50,7 +50,7 @@ class TestStatusViewDetails:
 
     def test_status_dashboard_has_providers(self, client):
         """Test status dashboard shows provider information."""
-        response = client.get("/status")
+        response = client.get("/admin/status")
         assert response.status_code == 200
         # The response should contain some HTML content
         assert len(response.content) > 0
@@ -62,5 +62,5 @@ class TestSettingsViewWithAdmin:
 
     def test_settings_page_with_no_session(self, client):
         """Test settings page without admin session."""
-        response = client.get("/settings", follow_redirects=False)
+        response = client.get("/admin/settings", follow_redirects=False)
         assert response.status_code in (200, 302, 303)

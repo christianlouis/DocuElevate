@@ -70,8 +70,10 @@ def test_tribe_copy_is_complete_in_english_and_german():
 
 
 @pytest.mark.unit
-def test_account_menu_links_to_family_and_teams_on_desktop_and_mobile():
-    script = (_ROOT / "frontend/static/js/common.js").read_text(encoding="utf-8")
+def test_family_and_teams_is_reachable_from_the_setup_hub(client):
+    """The page left the account menu; the setup hub links to it instead."""
+    from app.views.main_nav import SETUP_HOME_PATH
 
-    assert script.count("'/tribes'") == 2
-    assert "window.__i18n.tribes" in script
+    response = client.get(SETUP_HOME_PATH)
+    assert response.status_code == 200
+    assert 'href="/tribes"' in response.text

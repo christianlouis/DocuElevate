@@ -5,20 +5,18 @@ import logging
 from fastapi import HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 
+from app.auth import get_admin_user
 from app.views.base import APIRouter, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _require_admin(request: Request):
-    """Return the session user if they are an admin, else None."""
-    from app.auth import get_current_user
-
-    user = get_current_user(request)
-    if not user or not user.get("is_admin"):
+def _require_admin(request: Request) -> dict | None:
+    """Return the current user if they are an admin, else ``None`` (the caller redirects)."""
+    user = get_admin_user(request)
+    if user is None:
         logger.warning("Non-admin user attempted to access /admin/compliance")
-        return None
     return user
 
 

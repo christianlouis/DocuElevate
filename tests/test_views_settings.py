@@ -102,7 +102,7 @@ class TestSettingsView:
 
     def test_settings_page_redirects_without_admin(self, client):
         """Test settings page redirects non-admin users."""
-        response = client.get("/settings", follow_redirects=False)
+        response = client.get("/admin/settings", follow_redirects=False)
         # Should redirect since no user in session
         assert response.status_code in (200, 302, 303)
 
@@ -115,7 +115,7 @@ class TestSettingsView:
         mock_categories.return_value = {"General": ["workdir"]}
 
         # Without admin session, will redirect
-        response = client.get("/settings", follow_redirects=False)
+        response = client.get("/admin/settings", follow_redirects=False)
         assert response.status_code in (200, 302, 303)
 
 

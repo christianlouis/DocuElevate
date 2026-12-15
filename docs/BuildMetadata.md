@@ -2,7 +2,7 @@
 
 ## Overview
 
-DocuElevate automatically generates and embeds build metadata (version, build date, Git commit SHA) into the application at build time. This metadata is displayed in the `/status` endpoint and helps track which version of the application is running in production.
+DocuElevate automatically generates and embeds build metadata (version, build date, Git commit SHA) into the application at build time. This metadata is displayed in the `/admin/status` endpoint and helps track which version of the application is running in production.
 
 ## What is Automated
 
@@ -115,7 +115,7 @@ runtime_info = settings.runtime_info  # Full multi-line string
 
 ### In Templates
 
-The `/status` endpoint uses these properties to display metadata:
+The `/admin/status` endpoint uses these properties to display metadata:
 
 ```python
 # app/views/status.py
@@ -314,7 +314,7 @@ docker build --no-cache -t docuelevate .
 │ - /app/GIT_SHA                                              │
 │ - /app/RUNTIME_INFO                                         │
 │                                                              │
-│ Displays in /status endpoint                                │
+│ Displays in /admin/status endpoint                          │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -330,4 +330,4 @@ Potential improvements to the build metadata system:
 
 - [Deployment Guide](./DeploymentGuide.md) - How to deploy DocuElevate
 - [Configuration Guide](./ConfigurationGuide.md) - All configuration options
-- [API Documentation](./API.md) - API endpoints including `/status`
+- [API Documentation](./API.md) - API endpoints including `/admin/status`

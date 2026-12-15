@@ -602,7 +602,7 @@ class TestLoginMobileRedirect:
             await login(mock_request)
 
         context = mock_tpl.TemplateResponse.call_args.kwargs["context"]
-        assert context["message"] == "Sie wurden erfolgreich abgemeldet"
+        assert context["message"] == "Du wurdest erfolgreich abgemeldet"
 
     @pytest.mark.asyncio
     async def test_login_localizes_allowlisted_message_key(self):
@@ -621,7 +621,7 @@ class TestLoginMobileRedirect:
             await login(mock_request)
 
         context = mock_tpl.TemplateResponse.call_args.kwargs["context"]
-        assert context["message"] == "Das Konto wurde erfolgreich erstellt. Sie können sich jetzt anmelden."
+        assert context["message"] == "Das Konto wurde erfolgreich erstellt. Du kannst dich jetzt anmelden."
 
 
 # ---------------------------------------------------------------------------

@@ -108,10 +108,10 @@ class TestSetupWizardUndoSkip:
     def test_undo_skip_redirects_to_wizard(self, client):
         """Test that undo-skip redirects to /setup?step=1."""
         response = client.post("/setup/undo-skip", follow_redirects=False)
-        # The redirect should go to /setup?step=1 or /settings on error
+        # The redirect should go to /setup?step=1 or /admin/settings on error
         assert response.status_code in (303, 302)
         location = response.headers.get("location", "")
-        assert "/setup" in location or "/settings" in location
+        assert "/setup" in location or "/admin/settings" in location
 
     @patch("app.utils.settings_service.delete_setting_from_db")
     def test_undo_skip_calls_delete(self, mock_delete, client):

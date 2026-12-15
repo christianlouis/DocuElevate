@@ -125,8 +125,35 @@
     {% endif %}
 
     <!-- Global Nav -->
+    {# The entries come from app/views/main_nav.py. The desktop and the mobile menu render the same lists,
+       so a new entry is added there once and never in this template. #}
+    {% set current_path = request.url.path if request else '' %}
+    {% set public_nav = multi_user_enabled and not is_logged_in %}
+    {% set nav_items = main_nav(current_path, public=public_nav) %}
+    {% set account_items = account_nav() %}
+    {% set show_admin_link = not public_nav and nav_user and nav_user.is_admin %}
+    {% set admin_active = current_path == '/admin' or current_path.startswith('/admin/') %}
+    {% set account_name = (nav_user.name or _("nav.account")) if nav_user else '' %}
+
+    {% macro nav_link(path, label, icon, active, mobile=false, icon_class='text-gray-400') %}
+    <a href="{{ path }}"
+       class="{% if mobile %}block px-3 py-3 text-base{% else %}px-3 py-2 text-sm whitespace-nowrap{% endif %} rounded-md font-medium {% if active %}bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300{% else %}text-gray-700 hover:text-gray-900 hover:bg-gray-100{% endif %}"
+       {% if active %}aria-current="page"{% endif %}>
+      <i class="{{ icon }} {% if mobile %}fa-fw mr-2{% else %}mr-1{% endif %} {% if active %}text-blue-500{% else %}{{ icon_class }}{% endif %}" aria-hidden="true"></i>{{ label }}
+    </a>
+    {% endmacro %}
+
+    {% macro user_avatar() %}
+    {# common.js replaces the initial with the profile picture once it has loaded. #}
+    <span data-user-avatar
+          class="relative inline-flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-sm font-semibold text-blue-700"
+          aria-hidden="true">{{ account_name[:1] | upper }}</span>
+    {% endmacro %}
+
     <nav class="bg-white shadow relative" aria-label="{{ _('nav.main_navigation') }}">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between h-16 items-center">
+      <div x-data="{ mobileMenuOpen: false }"
+           @keydown.escape="if (mobileMenuOpen) { mobileMenuOpen = false; $refs.mobileMenuButton.focus(); }"
+           class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex h-16 items-center gap-3">
 
         <!-- Brand + Icon -->
         <div class="flex-shrink-0">
@@ -143,77 +170,39 @@
           </a>
         </div>
 
-        <!-- ── Navigation: uses x-data for mobile menu + dropdowns ─────────── -->
-        <div x-data="{ mobileMenuOpen: false, adminMenuOpen: false }">
+        <!-- ── DESKTOP (lg and wider): main menu ─────────────────────────────────────────── -->
+        <div class="hidden lg:flex items-center space-x-1 lg:ml-4">
+          {% for item in nav_items %}
+          {{ nav_link(item.path, _("nav." ~ item.key), item.icon, item.active) }}
+          {% endfor %}
+          {% if show_admin_link %}
+          {# Shown to administrators only; the admin pages are listed in app/views/admin_nav.py. #}
+          {{ nav_link("/admin", _("nav.admin"), "fas fa-shield-alt", admin_active, icon_class="text-indigo-600") }}
+          {% endif %}
+        </div>
 
-          <!-- ── DESKTOP navigation ──────────────────────────────────────────── -->
-          <div class="hidden md:flex space-x-1 items-center">
+        <div class="ml-auto flex items-center gap-1">
 
-            {% if multi_user_enabled and not is_logged_in %}
-            {# ── Public / marketing nav (multi-user, visitor not signed in) ── #}
+          {% if not public_nav %}
+          <!-- Upload – the primary action, on every page and every screen size -->
+          <a href="{{ upload_path }}"
+             id="navUploadButton"
+             class="inline-flex items-center whitespace-nowrap rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 lg:mr-2"
+             {% if current_path == upload_path %}aria-current="page"{% endif %}>
+            <i class="fas fa-upload mr-2" aria-hidden="true"></i>{{ _("nav.upload") }}
+          </a>
+          {% endif %}
 
-            <a href="/pricing"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/pricing' %}aria-current="page"{% endif %}>
-              {{ _("nav.pricing") }}
-            </a>
-            <a href="/about"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/about' %}aria-current="page"{% endif %}>
-              {{ _("nav.about") }}
-            </a>
-
-            {% else %}
-            {# ── App nav (logged-in or single-user / auth-disabled mode) ────── #}
-
-            <a href="/"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/' %}aria-current="page"{% endif %}>
-              <i class="fas fa-home mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.dashboard") }}
-            </a>
-            <a href="/upload"
-               class="px-3 py-2 rounded-md text-sm font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-               {% if request and request.url.path == '/upload' %}aria-current="page"{% endif %}>
-              <i class="fas fa-upload mr-1" aria-hidden="true"></i>{{ _("nav.upload") }}
-            </a>
-            <a href="/files"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/files' %}aria-current="page"{% endif %}>
-              <i class="fas fa-folder-open mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.files") }}
-            </a>
-            <a href="/search"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/search' %}aria-current="page"{% endif %}>
-              <i class="fas fa-search mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.search") }}
-            </a>
-            <a href="/pipelines"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/pipelines' %}aria-current="page"{% endif %}>
-              <i class="fas fa-project-diagram mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.pipelines") }}
-            </a>
-            <a href="/integrations"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path == '/integrations' %}aria-current="page"{% endif %}>
-              <i class="fas fa-plug mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.integrations") }}
-            </a>
-
-            <!-- Admin area link – shown only for admin users via JS; the pages are listed in app/views/admin_nav.py -->
-            <a id="adminMenuContainer"
-               href="/admin"
-               class="hidden px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
-               {% if request and request.url.path.startswith('/admin') %}aria-current="page"{% endif %}>
-              <i class="fas fa-shield-alt mr-1 text-indigo-600" aria-hidden="true"></i>{{ _("nav.admin") }}
-            </a>
-
-            {% endif %}{# end multi_user_enabled / is_logged_in check #}
+          <!-- ── DESKTOP: icons and account ───────────────────────────────── -->
+          <div class="hidden lg:flex items-center gap-1">
 
             <!-- Help – always visible, for every visitor regardless of auth state -->
             <a href="/help"
-               class="px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
+               class="p-1.5 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
                aria-label="{{ _('nav.help_center') }}"
                title="{{ _('nav.help_center') }}"
-               {% if request and request.url.path == '/help' %}aria-current="page"{% endif %}>
-              <i class="fas fa-circle-question mr-1 text-gray-400" aria-hidden="true"></i>{{ _("nav.help") }}
+               {% if current_path == '/help' %}aria-current="page"{% endif %}>
+              <i class="fas fa-circle-question" aria-hidden="true"></i>
             </a>
 
             <!-- Bell notification icon -->
@@ -222,7 +211,7 @@
                class="relative p-1.5 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
                aria-label="{{ _('nav.notifications') }}"
                title="{{ _('nav.notifications') }}"
-               {% if request and request.url.path == '/notifications' %}aria-current="page"{% endif %}>
+               {% if current_path == '/notifications' %}aria-current="page"{% endif %}>
               <i class="fas fa-bell" aria-hidden="true"></i>
               <span id="notificationBadge"
                     class="hidden absolute -top-1 -right-1 h-4 w-4 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold"
@@ -333,17 +322,81 @@
               <i class="fas fa-moon"></i>
             </button>
 
-            <!-- Dynamic Auth Section (populated by common.js) -->
-            <div id="authSection"></div>
+            <!-- Account menu, or the sign-in links for visitors -->
+            <div id="authSection">
+              {% if nav_user %}
+              <div x-data="{ accountOpen: false }"
+                   class="relative"
+                   @click.outside="accountOpen = false"
+                   @keydown.escape.stop="if (accountOpen) { accountOpen = false; $refs.accountMenuButton.focus(); }">
+                <button
+                  x-ref="accountMenuButton"
+                  id="accountMenuButton"
+                  @click="accountOpen = !accountOpen"
+                  type="button"
+                  class="flex items-center gap-2 px-2 py-1 rounded-md text-gray-700 hover:text-gray-900 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+                  aria-label="{{ _('nav.account_menu_for', name=account_name) }}"
+                  aria-haspopup="true"
+                  aria-controls="accountMenu"
+                  aria-expanded="false"
+                  :aria-expanded="accountOpen"
+                >
+                  {{ user_avatar() }}
+                  <span class="hidden xl:inline text-sm font-medium max-w-[120px] truncate">{{ account_name }}</span>
+                  <i class="fas fa-chevron-down text-xs text-gray-400" aria-hidden="true"></i>
+                </button>
+                <div
+                  id="accountMenu"
+                  x-show="accountOpen"
+                  style="display: none;"
+                  x-transition:enter="transition ease-out duration-100 transform"
+                  x-transition:enter-start="opacity-0 scale-95"
+                  x-transition:enter-end="opacity-100 scale-100"
+                  x-transition:leave="transition ease-in duration-75 transform"
+                  x-transition:leave-start="opacity-100 scale-100"
+                  x-transition:leave-end="opacity-0 scale-95"
+                  class="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-lg ring-1 ring-black ring-opacity-5 z-50"
+                  role="menu"
+                  aria-label="{{ _('nav.account_menu') }}"
+                >
+                  <div class="px-4 py-3 border-b border-gray-100" role="none">
+                    <p class="text-sm font-semibold text-gray-800 truncate">{{ account_name }}</p>
+                    {% if nav_user.email %}<p class="text-xs text-gray-500 truncate">{{ nav_user.email }}</p>{% endif %}
+                  </div>
+                  <div class="py-1" role="none">
+                    {% for item in account_items %}
+                    <a href="{{ item.path }}"
+                       role="menuitem"
+                       class="flex items-center px-4 py-2 text-sm hover:bg-gray-50 {% if item.key == 'sign_out' %}text-red-600{% else %}text-gray-700{% endif %}">
+                      <i class="{{ item.icon }} w-4 mr-2 {% if item.key == 'sign_out' %}text-red-400{% else %}text-blue-400{% endif %}" aria-hidden="true"></i>{{ _("nav." ~ item.key) }}
+                    </a>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+              {% elif auth_enabled %}
+              <div class="flex items-center gap-2 ml-1">
+                <a href="/login"
+                   class="px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 border border-gray-300">{{ _("nav.login") }}</a>
+                {% if multi_user_enabled %}
+                <a href="{{ '/signup' if allow_signup else '/pricing' }}"
+                   class="px-3 py-1.5 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ _("nav.signup") if allow_signup else _("nav.get_started") }}</a>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
           </div>
 
-          <!-- ── Mobile menu button ──────────────────────────────────────────── -->
+          <!-- ── Mobile menu button ─────────────────────────────────────────── -->
           <button
+            x-ref="mobileMenuButton"
             @click="mobileMenuOpen = !mobileMenuOpen"
             type="button"
-            class="md:hidden inline-flex items-center justify-center p-3 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500"
+            class="lg:hidden inline-flex items-center justify-center p-3 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500"
             style="min-height:44px;min-width:44px;"
             aria-label="{{ _('nav.toggle_nav') }}"
+            aria-controls="mobileMenu"
+            aria-expanded="false"
             :aria-expanded="mobileMenuOpen"
           >
             <span class="sr-only">{{ _("nav.open_main_menu") }}</span>
@@ -351,105 +404,77 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
+        </div>
 
-          <!-- ── MOBILE menu ─────────────────────────────────────────────────── -->
-          <div
-            x-show="mobileMenuOpen"
-            x-transition:enter="transition ease-out duration-100 transform"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
-            x-transition:leave="transition ease-in duration-75 transform"
-            x-transition:leave-start="opacity-100 scale-100"
-            x-transition:leave-end="opacity-0 scale-95"
-            class="md:hidden absolute top-16 inset-x-0 bg-white shadow-md z-50"
-          >
-            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+        <!-- ── MOBILE menu ─────────────────────────────────────────────────── -->
+        <div
+          id="mobileMenu"
+          x-show="mobileMenuOpen"
+          style="display: none;"
+          x-transition:enter="transition ease-out duration-100 transform"
+          x-transition:enter-start="opacity-0 scale-95"
+          x-transition:enter-end="opacity-100 scale-100"
+          x-transition:leave="transition ease-in duration-75 transform"
+          x-transition:leave-start="opacity-100 scale-100"
+          x-transition:leave-end="opacity-0 scale-95"
+          class="lg:hidden absolute top-16 inset-x-0 bg-white shadow-md z-50"
+        >
+          <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+            {% for item in nav_items %}
+            {{ nav_link(item.path, _("nav." ~ item.key), item.icon, item.active, mobile=true) }}
+            {% endfor %}
+            {% if show_admin_link %}
+            {{ nav_link("/admin", _("nav.admin"), "fas fa-shield-alt", admin_active, mobile=true, icon_class="text-indigo-600") }}
+            {% endif %}
 
-              {% if multi_user_enabled and not is_logged_in %}
-              {# ── Public / marketing links ────────────────────────────────── #}
-              <a href="/pricing"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/pricing' %}aria-current="page"{% endif %}>
-                <i class="fas fa-tag mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.pricing") }}
-              </a>
-              <a href="/about"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/about' %}aria-current="page"{% endif %}>
-                <i class="fas fa-info-circle mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.about") }}
-              </a>
-
-              {% else %}
-              {# ── App links (logged-in or single-user) ────────────────────── #}
-              <a href="/"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/' %}aria-current="page"{% endif %}>
-                <i class="fas fa-home mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.dashboard") }}
-              </a>
-              <a href="/upload"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50"
-                 {% if request and request.url.path == '/upload' %}aria-current="page"{% endif %}>
-                <i class="fas fa-upload mr-2" aria-hidden="true"></i>{{ _("nav.upload") }}
-              </a>
-              <a href="/files"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/files' %}aria-current="page"{% endif %}>
-                <i class="fas fa-folder-open mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.files") }}
-              </a>
-              <a href="/search"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/search' %}aria-current="page"{% endif %}>
-                <i class="fas fa-search mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.search") }}
-              </a>
-              <a href="/pipelines"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/pipelines' %}aria-current="page"{% endif %}>
-                <i class="fas fa-project-diagram mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.pipelines") }}
-              </a>
-              <a href="/integrations"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/integrations' %}aria-current="page"{% endif %}>
-                <i class="fas fa-plug mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.integrations") }}
-              </a>
-              <a href="/notifications"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 {% if request and request.url.path == '/notifications' %}aria-current="page"{% endif %}>
-                <i class="fas fa-bell mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.notifications") }}
-              </a>
-
-              <!-- Admin area link in mobile menu – shown only for admin users via JS -->
-              <a id="mobileAdminSection"
-                 href="/admin"
-                 class="hidden block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50 border-t border-gray-200 mt-1"
-                 {% if request and request.url.path.startswith('/admin') %}aria-current="page"{% endif %}>
-                <i class="fas fa-shield-alt mr-2 text-indigo-600" aria-hidden="true"></i>{{ _("nav.admin") }}
-              </a>
-
-              {% endif %}{# end multi_user_enabled / is_logged_in check #}
-
+            <div class="border-t border-gray-100 pt-1 mt-1 space-y-1">
+              {% if not public_nav %}
+              {{ nav_link("/notifications", _("nav.notifications"), "fas fa-bell", current_path == "/notifications", mobile=true) }}
+              {% endif %}
               <!-- Help – always visible, for every visitor regardless of auth state -->
-              <a href="/help"
-                 class="block px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
-                 aria-label="{{ _('nav.help_center') }}"
-                 {% if request and request.url.path == '/help' %}aria-current="page"{% endif %}>
-                <i class="fas fa-circle-question mr-2 text-gray-400" aria-hidden="true"></i>{{ _("nav.help") }}
-              </a>
+              {{ nav_link("/help", _("nav.help"), "fas fa-circle-question", current_path == "/help", mobile=true) }}
 
               <!-- Dark mode toggle (mobile) -->
               <button
                 onclick="toggleDarkMode()"
                 type="button"
-                class="flex items-center w-full px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-50"
+                class="flex items-center w-full px-3 py-3 rounded-md text-base font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100"
                 id="darkModeToggleMobile"
                 aria-label="{{ _('nav.toggle_dark_mode') }}"
               >
                 <i class="fas fa-moon mr-2" id="darkModeIconMobile" aria-hidden="true"></i>
                 <span id="darkModeTextMobile">{{ _("nav.dark_mode") }}</span>
               </button>
+            </div>
 
-              <!-- Mobile Auth / Account section (populated by common.js) -->
-              <div id="mobileAuthSection" class="border-t border-gray-100 pt-1 mt-1">
-                <!-- Will be populated by JS -->
+            <!-- Account, or the sign-in links for visitors -->
+            <div id="mobileAuthSection" class="border-t border-gray-100 pt-1 mt-1 space-y-1">
+              {% if nav_user %}
+              <div class="flex items-center gap-3 px-3 py-3">
+                {{ user_avatar() }}
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-gray-800 truncate">{{ account_name }}</p>
+                  {% if nav_user.email %}<p class="text-xs text-gray-500 truncate">{{ nav_user.email }}</p>{% endif %}
+                </div>
               </div>
+              {% for item in account_items %}
+              <a href="{{ item.path }}"
+                 class="flex items-center px-3 py-3 rounded-md text-base font-medium {% if item.key == 'sign_out' %}text-red-600 hover:text-red-800 hover:bg-red-50{% else %}text-gray-700 hover:text-gray-900 hover:bg-gray-100{% endif %}">
+                <i class="{{ item.icon }} fa-fw mr-2 {% if item.key != 'sign_out' %}text-blue-400{% endif %}" aria-hidden="true"></i>{{ _("nav." ~ item.key) }}
+              </a>
+              {% endfor %}
+              {% elif auth_enabled %}
+              <a href="/login"
+                 class="block px-3 py-3 rounded-md text-base font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50">
+                <i class="fas fa-sign-in-alt mr-2" aria-hidden="true"></i>{{ _("nav.login") }}
+              </a>
+              {% if multi_user_enabled %}
+              <a href="{{ '/signup' if allow_signup else '/pricing' }}"
+                 class="block px-3 py-3 rounded-md text-base font-medium text-white bg-blue-600 hover:text-white hover:bg-blue-700">
+                <i class="fas fa-arrow-right mr-2" aria-hidden="true"></i>{{ _("nav.signup") if allow_signup else _("nav.get_started") }}
+              </a>
+              {% endif %}
+              {% endif %}
             </div>
           </div>
         </div>
@@ -461,21 +486,23 @@
       {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
+    <!-- Footer: copyright, legal links, support and version only -->
     <footer class="bg-white shadow" role="contentinfo">
-      <div class="max-w-7xl mx-auto px-4 py-4 text-center text-gray-600">
-        {{ _("footer.copyright", year="2025") }} -
-        <nav aria-label="{{ _('footer.navigation') }}" class="inline">
-        <a href="/privacy" class="text-blue-500 hover:underline">{{ _("footer.privacy") }}</a> -
-        <a href="/imprint" class="text-blue-500 hover:underline">{{ _("footer.imprint") }}</a> -
-        <a href="/terms" class="text-blue-500 hover:underline">{{ _("footer.terms") }}</a> -
-        <a href="/support" class="text-blue-500 hover:underline">Support</a> -
-        <a href="/account/delete" class="text-blue-500 hover:underline">Delete account</a> -
-        <a href="/cookies" class="text-blue-500 hover:underline">{{ _("footer.cookies") }}</a> -
-        <a href="/license" class="text-blue-500 hover:underline">{{ _("footer.license") }}</a> -
-        <a href="/attribution" class="text-blue-500 hover:underline">{{ _("footer.attributions") }}</a>
-        </nav> -
-        <span class="text-xs">Version {{ app_version|default(version, true) }}{% if release_name %} "{{ release_name }}"{% endif %}</span>
+      <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col items-center gap-2 text-sm text-gray-600 sm:flex-row sm:flex-wrap sm:justify-between">
+        <span>{{ _("footer.copyright", year="2025") }}</span>
+        <nav aria-label="{{ _('footer.navigation') }}">
+          <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <li><a href="/privacy" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.privacy") }}</a></li>
+            <li><a href="/imprint" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.imprint") }}</a></li>
+            <li><a href="/terms" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.terms") }}</a></li>
+            <li><a href="/cookies" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.cookies") }}</a></li>
+            <li><a href="/license" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.license") }}</a></li>
+            <li><a href="/attribution" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.attributions") }}</a></li>
+            <li><a href="/support" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.support") }}</a></li>
+          </ul>
+        </nav>
+        {% set footer_version = app_version|default(version, true) ~ (' "' ~ release_name ~ '"' if release_name else '') %}
+        <span class="text-xs text-gray-500">{{ _("footer.version", version=footer_version) }}</span>
       </div>
     </footer>
 

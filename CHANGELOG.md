@@ -10,6 +10,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.222.0 (2026-12-15)
+
+### Features
+
+- **ui**: Shared Jinja components and slim footer (#1413)
+  ([#1427](https://github.com/christianlouis/DocuElevate/pull/1427),
+  [`0e3d83d`](https://github.com/christianlouis/DocuElevate/commit/0e3d83d6d52c369f6af4d6a4bad3173a34cc094b))
+
+
+## v0.221.1 (2026-12-15)
+
+### Bug Fixes
+
+- **i18n**: Informal address throughout the German UI
+  ([#1425](https://github.com/christianlouis/DocuElevate/pull/1425),
+  [`46682fa`](https://github.com/christianlouis/DocuElevate/commit/46682fafa8dd99191171c3ceba5b302b4a30c5a3))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`d698906`](https://github.com/christianlouis/DocuElevate/commit/d698906660e419d2557ea5f63dbf3addbd5ad926))
+
+### Refactoring
+
+- **admin**: Move settings and system status under /admin
+  ([#1424](https://github.com/christianlouis/DocuElevate/pull/1424),
+  [`844b781`](https://github.com/christianlouis/DocuElevate/commit/844b781fa9bc6869f7f49eca2951867dc662ae08))
+
+
+## Unreleased
+
+### Refactoring
+
+- **admin**: Move settings and system status under /admin
+  ([#1424](https://github.com/christianlouis/DocuElevate/pull/1424),
+  [`844b781`](https://github.com/christianlouis/DocuElevate/commit/844b781fa9bc6869f7f49eca2951867dc662ae08))
+
+
+## v0.221.0 (2026-12-15)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`c501605`](https://github.com/christianlouis/DocuElevate/commit/c501605ac617f5e69a431071d9ffad0d8c35f500))
+
+### Features
+
+- **ui**: Slim main navigation and setup hub (#1408)
+  ([#1426](https://github.com/christianlouis/DocuElevate/pull/1426),
+  [`4658337`](https://github.com/christianlouis/DocuElevate/commit/4658337fb24f7d8ab1aacf2f2f8c8650f81d2310))
+
+### Refactoring
+
+- **admin**: Existing admin pages in the admin layout, plan pages for admins only
+  ([#1423](https://github.com/christianlouis/DocuElevate/pull/1423),
+  [`9771eb9`](https://github.com/christianlouis/DocuElevate/commit/9771eb956beff7dac12505860dff530c35a0263b))
+
+
+## Unreleased
+
+### Refactoring
+
+- **admin**: Existing admin pages in the admin layout, plan pages for admins only
+  ([#1423](https://github.com/christianlouis/DocuElevate/pull/1423),
+  [`9771eb9`](https://github.com/christianlouis/DocuElevate/commit/9771eb956beff7dac12505860dff530c35a0263b))
+
+
+## v0.220.0 (2026-12-15)
+
+### Features
+
+- **admin**: Overview with health, items needing attention, throughput and accounts
+  ([#1420](https://github.com/christianlouis/DocuElevate/pull/1420),
+  [`7ec9df5`](https://github.com/christianlouis/DocuElevate/commit/7ec9df5deeedf315d0238da648bd35426f4becca))
+
+
+## v0.219.0 (2026-12-15)
+
+### Features
+
+- **ai**: Let accounts bring their own AI key and pick a model
+  ([#1421](https://github.com/christianlouis/DocuElevate/pull/1421),
+  [`9b67c7b`](https://github.com/christianlouis/DocuElevate/commit/9b67c7b2d776448c21dc70a6acf2d691b6ae1a95))
+
+
 ## v0.218.0 (2026-12-15)
 
 ### Features

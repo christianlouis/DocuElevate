@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 
 {% block title %}Stripe Setup Wizard — DocuElevate Admin{% endblock %}
 
-{% block content %}
-<main id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+{% block admin_content %}
+<div class="max-w-4xl"
   x-data="stripeWizard()"
   x-init="init()">
 
@@ -337,7 +337,7 @@ stripe trigger customer.subscription.deleted</code></pre>
     </section>
 
   </div><!-- /!loading -->
-</main>
+</div>
 
 <script>
 function stripeWizard() {
