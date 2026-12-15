@@ -1885,8 +1885,9 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 4. Clicking the 🌙 / ☀️ toggle in the navbar saves the new preference to `localStorage` immediately.
 
 **Themes:** `UI_THEME` sets colours, fonts and corner radius for the whole interface. Each theme has a light and a
-dark variant, so it combines with `UI_DEFAULT_COLOR_SCHEME`. A user's own choice is stored in `localStorage`
-(`uiTheme`) and wins over the server default. Fonts are served from `/static/fonts`, so no request goes to
+dark variant, so it combines with `UI_DEFAULT_COLOR_SCHEME`. Signed-in users pick design and colour mode under
+Account > Profile > Appearance; both are saved to their profile (`preferred_design`, `preferred_theme`) and win
+over the server defaults. Visitors and single-user setups without login keep their choice in `localStorage`. Fonts are served from `/static/fonts`, so no request goes to
 Google Fonts and the default Content-Security-Policy keeps working. To add a theme, see the comment at the top
 of `frontend/themes.css`.
 

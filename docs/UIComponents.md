@@ -155,4 +155,4 @@ hex colours in new templates, or the page will not follow the theme. Status colo
 are not remapped.
 
 The server default comes from `UI_THEME`. Users can pick another theme under Account > Profile > Appearance;
-the choice is kept in `localStorage` (`uiTheme`). Fonts are self-hosted in `frontend/static/fonts/`.
+signed in, the choice is saved to their profile (`preferred_design`), otherwise in `localStorage` (`uiTheme`). Fonts are self-hosted in `frontend/static/fonts/`.
