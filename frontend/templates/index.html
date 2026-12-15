@@ -2,7 +2,7 @@
 {% block title %}{% if multi_user_enabled and not is_logged_in %}{{ _("index.page_title_public") }}{% else %}{{ _("index.page_title_dashboard") }}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="{% if multi_user_enabled and not is_logged_in %}bg-gray-50 min-h-screen{% else %}container mx-auto px-4 py-8{% endif %}">
+<div class="{% if multi_user_enabled and not is_logged_in %}bg-gray-50 min-h-screen{% else %}container mx-auto max-w-6xl px-4 py-8{% endif %}">
 
 {% if multi_user_enabled and not is_logged_in %}
 {# ══════════════════════════════════════════════════════════════════════════ #}
@@ -134,454 +134,254 @@
     </div>
   </div>
 
-{% elif multi_user_enabled %}
-{# ══════════════════════════════════════════════════════════════════════════ #}
-{# MULTI-USER / SAAS DASHBOARD (logged-in user)                             #}
-{# ══════════════════════════════════════════════════════════════════════════ #}
-
-  <!-- Hero -->
-  <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl shadow-lg text-white p-8 mb-8">
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-bold mb-1">DocuElevate</h1>
-        <p class="text-blue-100 text-sm">{{ _("index.dashboard_subtitle_teams") }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <a href="/upload"
-           class="bg-white text-blue-700 hover:bg-blue-50 font-semibold py-2 px-5 rounded-lg transition duration-200 flex items-center shadow-sm">
-          <i class="fas fa-upload mr-2" aria-hidden="true"></i> {{ _("index.button_upload") }}
-        </a>
-        <a href="/files"
-           class="bg-transparent border border-white text-white hover:bg-white hover:text-blue-700 font-semibold py-2 px-5 rounded-lg transition duration-200 flex items-center">
-          <i class="fas fa-list mr-2" aria-hidden="true"></i> {{ _("index.button_browse_files") }}
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- Platform stats row (admin only) -->
-  {% if is_admin and platform_stats %}
-  <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-widest mb-3">{{ _("index.platform_overview") }}</h2>
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-    <div class="bg-white rounded-xl shadow p-5 flex items-center gap-3">
-      <div class="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-file-alt text-blue-600" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-2xl font-extrabold text-blue-600">{{ platform_stats.processed_files | default(0) }}</p>
-        <p class="text-gray-500 text-xs">{{ _("index.stat_total_files") }}</p>
-      </div>
-    </div>
-    <div class="bg-white rounded-xl shadow p-5 flex items-center gap-3">
-      <div class="h-10 w-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-calendar-day text-green-600" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-2xl font-extrabold text-green-600">{{ platform_stats.files_today | default(0) }}</p>
-        <p class="text-gray-500 text-xs">{{ _("index.stat_files_today") }}</p>
-      </div>
-    </div>
-    <div class="bg-white rounded-xl shadow p-5 flex items-center gap-3">
-      <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-calendar-alt text-indigo-600" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-2xl font-extrabold text-indigo-600">{{ platform_stats.files_month | default(0) }}</p>
-        <p class="text-gray-500 text-xs">{{ _("index.stat_files_month") }}</p>
-      </div>
-    </div>
-    <div class="bg-white rounded-xl shadow p-5 flex items-center gap-3">
-      <div class="h-10 w-10 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-users text-purple-600" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-2xl font-extrabold text-purple-600">{{ platform_stats.unique_users | default(0) }}</p>
-        <p class="text-gray-500 text-xs">{{ _("index.stat_active_users") }}</p>
-      </div>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- My usage / subscription widget -->
-  {% if user_tier and user_usage %}
-  <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-widest mb-3">{{ _("index.usage_my_usage") }}</h2>
-  <div class="bg-white rounded-xl shadow p-6 mb-8">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-      <div class="flex items-center gap-3">
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold
-          {% if user_tier.id == 'free' %}bg-gray-100 text-gray-600
-          {% elif user_tier.id == 'starter' %}bg-blue-100 text-blue-700
-          {% elif user_tier.id == 'professional' %}bg-indigo-100 text-indigo-700
-          {% else %}bg-purple-100 text-purple-700{% endif %}">
-          <i class="fas
-            {% if user_tier.id == 'free' %}fa-seedling
-            {% elif user_tier.id == 'starter' %}fa-rocket
-            {% elif user_tier.id == 'professional' %}fa-star
-            {% else %}fa-building{% endif %}
-            mr-1" aria-hidden="true"></i>
-          {{ user_tier.name }} {{ _("index.tier_plan") }}
-        </span>
-        {% if user_tier.id != 'business' %}
-        <a href="/pricing" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium">
-          {{ _("index.tier_upgrade") }} <i class="fas fa-arrow-up-right-from-square ml-0.5 text-xs" aria-hidden="true"></i>
-        </a>
-        {% endif %}
-      </div>
-      <a href="/subscription" class="text-xs text-gray-500 hover:text-gray-700">
-        {{ _("index.tier_view_details") }} →
-      </a>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <!-- Lifetime -->
-      <div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="text-gray-500">{{ _("index.usage_lifetime") }}</span>
-          <span class="font-semibold text-gray-700">
-            {{ user_usage.lifetime }}{% if user_tier.lifetime_file_limit > 0 %} / {{ user_tier.lifetime_file_limit }}{% endif %}
-          </span>
-        </div>
-        {% if user_tier.lifetime_file_limit > 0 %}
-        {% set pct = ([((user_usage.lifetime / user_tier.lifetime_file_limit) * 100) | int, 100] | min) %}
-        <div class="w-full bg-gray-100 rounded-full h-2" role="progressbar" aria-valuemin="0"
-             aria-valuenow="{{ user_usage.lifetime }}" aria-valuemax="{{ user_tier.lifetime_file_limit }}">
-          <div class="h-2 rounded-full {% if pct >= 90 %}bg-red-500{% elif pct >= 70 %}bg-yellow-500{% else %}bg-green-500{% endif %}"
-               style="width: {{ pct }}%"></div>
-        </div>
-        {% else %}
-        <div class="text-xs text-green-600">{{ _("index.usage_unlimited") }}</div>
-        {% endif %}
-      </div>
-      <!-- Today -->
-      <div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="text-gray-500">{{ _("index.usage_today") }}</span>
-          <span class="font-semibold text-gray-700">
-            {{ user_usage.today }}{% if user_tier.daily_upload_limit > 0 %} / {{ user_tier.daily_upload_limit }}{% endif %}
-          </span>
-        </div>
-        {% if user_tier.daily_upload_limit > 0 %}
-        {% set pct = ([((user_usage.today / user_tier.daily_upload_limit) * 100) | int, 100] | min) %}
-        <div class="w-full bg-gray-100 rounded-full h-2" role="progressbar" aria-valuemin="0"
-             aria-valuenow="{{ user_usage.today }}" aria-valuemax="{{ user_tier.daily_upload_limit }}">
-          <div class="h-2 rounded-full {% if pct >= 90 %}bg-red-500{% elif pct >= 70 %}bg-yellow-500{% else %}bg-blue-500{% endif %}"
-               style="width: {{ pct }}%"></div>
-        </div>
-        {% else %}
-        <div class="text-xs text-green-600">{{ _("index.usage_unlimited") }}</div>
-        {% endif %}
-      </div>
-      <!-- This month -->
-      <div>
-        <div class="flex justify-between text-xs mb-1">
-          <span class="text-gray-500">{{ _("index.usage_month") }}</span>
-          <span class="font-semibold text-gray-700">
-            {{ user_usage.month }}{% if user_tier.monthly_upload_limit > 0 %} / {{ user_tier.monthly_upload_limit }}{% endif %}
-          </span>
-        </div>
-        {% if user_tier.monthly_upload_limit > 0 %}
-        {% set pct = ([((user_usage.month / user_tier.monthly_upload_limit) * 100) | int, 100] | min) %}
-        <div class="w-full bg-gray-100 rounded-full h-2" role="progressbar" aria-valuemin="0"
-             aria-valuenow="{{ user_usage.month }}" aria-valuemax="{{ user_tier.monthly_upload_limit }}">
-          <div class="h-2 rounded-full {% if pct >= 90 %}bg-red-500{% elif pct >= 70 %}bg-yellow-500{% else %}bg-indigo-500{% endif %}"
-               style="width: {{ pct }}%"></div>
-        </div>
-        {% else %}
-        <div class="text-xs text-green-600">{{ _("index.usage_unlimited") }}</div>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Widget grid (multi-user) -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-    <!-- Quick Actions -->
-    <div class="bg-white rounded-xl shadow p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <i class="fas fa-bolt text-yellow-500" aria-hidden="true"></i> {{ _("index.quick_actions") }}
-      </h2>
-      <ul class="space-y-2">
-        <li>
-          <a href="/upload" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-200">
-              <i class="fas fa-upload text-blue-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_upload") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_upload_desc") }}</p>
-            </div>
-          </a>
-        </li>
-        <li>
-          <a href="/files" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-200">
-              <i class="fas fa-list text-indigo-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_documents") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_documents_desc") }}</p>
-            </div>
-          </a>
-        </li>
-        <li>
-          <a href="/subscription" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0 group-hover:bg-purple-200">
-              <i class="fas fa-layer-group text-purple-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_subscription") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_subscription_desc") }}</p>
-            </div>
-          </a>
-        </li>
-        <li>
-          <a href="/search" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 group-hover:bg-green-200">
-              <i class="fas fa-search text-green-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_search") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_search_desc") }}</p>
-            </div>
-          </a>
-        </li>
-      </ul>
-    </div>
-
-    <!-- Processing stats -->
-    <div class="bg-white rounded-xl shadow p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <i class="fas fa-chart-bar text-blue-500" aria-hidden="true"></i> {{ _("index.processing_stats") }}
-      </h2>
-      <ul class="space-y-3 text-sm">
-        <li class="flex items-center justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-600 flex items-center gap-2">
-            <i class="fas fa-file-alt text-blue-400 w-4" aria-hidden="true"></i> {{ _("index.stat_total_processed") }}
-          </span>
-          <span class="font-bold text-gray-900">{{ stats.processed_files | default(0) }}</span>
-        </li>
-        <li class="flex items-center justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-600 flex items-center gap-2">
-            <i class="fas fa-eye text-indigo-400 w-4" aria-hidden="true"></i> {{ _("index.stat_files_ocr") }}
-          </span>
-          <span class="font-bold text-gray-900">{{ stats.files_with_ocr | default(0) }}</span>
-        </li>
-        <li class="flex items-center justify-between py-2 border-b border-gray-100">
-          <span class="text-gray-600 flex items-center gap-2">
-            <i class="fas fa-calendar-day text-green-400 w-4" aria-hidden="true"></i> {{ _("index.stat_today") }}
-          </span>
-          <span class="font-bold text-gray-900">{{ stats.files_today | default(0) }}</span>
-        </li>
-        <li class="flex items-center justify-between py-2">
-          <span class="text-gray-600 flex items-center gap-2">
-            <i class="fas fa-calendar-alt text-orange-400 w-4" aria-hidden="true"></i> {{ _("index.stat_this_month") }}
-          </span>
-          <span class="font-bold text-gray-900">{{ stats.files_month | default(0) }}</span>
-        </li>
-      </ul>
-    </div>
-
-    <!-- Upgrade CTA or Integrations -->
-    {% if user_tier and user_tier.id != 'business' %}
-    <div class="bg-gradient-to-br from-indigo-600 to-purple-700 rounded-xl shadow p-6 text-white flex flex-col justify-between">
-      <div>
-        <h2 class="text-lg font-semibold mb-2 flex items-center gap-2">
-          <i class="fas fa-arrow-up-right-dots" aria-hidden="true"></i> {{ _("index.upgrade_plan") }}
-        </h2>
-        <p class="text-indigo-100 text-sm mb-4">
-          {{ _("index.upgrade_description") }}
-        </p>
-        <ul class="space-y-1.5 text-sm text-indigo-100">
-          <li class="flex items-center gap-2"><i class="fas fa-check-circle text-indigo-300" aria-hidden="true"></i> {{ _("index.upgrade_daily_limits") }}</li>
-          <li class="flex items-center gap-2"><i class="fas fa-check-circle text-indigo-300" aria-hidden="true"></i> {{ _("index.upgrade_destinations") }}</li>
-          <li class="flex items-center gap-2"><i class="fas fa-check-circle text-indigo-300" aria-hidden="true"></i> {{ _("index.upgrade_ocr_pages") }}</li>
-        </ul>
-      </div>
-      <a href="/pricing"
-         class="mt-6 inline-flex items-center justify-center bg-white text-indigo-700 font-semibold px-5 py-2.5 rounded-lg hover:bg-indigo-50 transition shadow">
-        {{ _("index.upgrade_view_pricing") }} <i class="fas fa-arrow-right ml-2 text-xs" aria-hidden="true"></i>
-      </a>
-    </div>
-    {% else %}
-    <div class="bg-white rounded-xl shadow p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <i class="fas fa-plug text-green-500" aria-hidden="true"></i> {{ _("index.integrations_title") }}
-      </h2>
-      <div class="space-y-3 text-sm text-gray-600">
-        <div class="flex items-center justify-between">
-          <span>{{ _("index.integrations_active") }}</span>
-          <span class="font-bold text-green-600">{{ stats.active_integrations | default(0) }}</span>
-        </div>
-        <div class="flex items-center justify-between">
-          <span>{{ _("index.integrations_storage") }}</span>
-          <span class="font-bold text-indigo-600">{{ stats.storage_targets | default(0) }}</span>
-        </div>
-      </div>
-      <a href="/admin/status" class="mt-4 inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800">
-        {{ _("index.integrations_view_status") }} <i class="fas fa-arrow-right ml-1" aria-hidden="true"></i>
-      </a>
-    </div>
-    {% endif %}
-  </div>
-
 {% else %}
 {# ══════════════════════════════════════════════════════════════════════════ #}
-{# SINGLE-USER DASHBOARD (original layout, preserved as-is)                #}
+{# START PAGE of a signed-in user (#1410): what needs them, what arrived,    #}
+{# and the setup steps that are still open. Own documents only.             #}
 {# ══════════════════════════════════════════════════════════════════════════ #}
+{% import "components/ui.html" as ui %}
 
-  <!-- Hero / Quick Actions -->
-  <div class="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl shadow-lg text-white p-8 mb-8">
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 class="text-3xl font-bold mb-1">{{ _("index.single_user_heading") }}</h1>
-        <p class="text-blue-100 text-sm">{{ _("index.dashboard_subtitle") }}</p>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <a href="/upload" class="bg-white text-blue-700 hover:bg-blue-50 font-semibold py-2 px-5 rounded-lg transition duration-200 flex items-center shadow-sm">
-          <i class="fas fa-upload mr-2" aria-hidden="true"></i> {{ _("index.button_upload") }}
-        </a>
-        <a href="/files" class="bg-transparent border border-white text-white hover:bg-white hover:text-blue-700 font-semibold py-2 px-5 rounded-lg transition duration-200 flex items-center">
-          <i class="fas fa-list mr-2" aria-hidden="true"></i> {{ _("index.button_browse_files") }}
-        </a>
-      </div>
-    </div>
-  </div>
+  {# Upload and the document list are in the main menu on every page, so the header needs no buttons. #}
+  {{ ui.page_header(_("index.start_heading"), subtitle=_("index.start_subtitle")) }}
 
-  <!-- Stats Row -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-    <div class="bg-white rounded-xl shadow p-6 flex items-center gap-4">
-      <div class="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-file-alt text-blue-600 text-xl" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-3xl font-bold text-blue-600">{{ stats.processed_files | default(0) }}</p>
-        <p class="text-gray-500 text-sm">{{ _("index.stat_documents_processed") }}</p>
-      </div>
-    </div>
-    <div class="bg-white rounded-xl shadow p-6 flex items-center gap-4">
-      <div class="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-plug text-green-600 text-xl" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-3xl font-bold text-green-600">{{ stats.active_integrations | default(0) }}</p>
-        <p class="text-gray-500 text-sm">{{ _("index.stat_active_integrations") }}</p>
-      </div>
-    </div>
-    <div class="bg-white rounded-xl shadow p-6 flex items-center gap-4">
-      <div class="h-12 w-12 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
-        <i class="fas fa-database text-indigo-600 text-xl" aria-hidden="true"></i>
-      </div>
-      <div>
-        <p class="text-3xl font-bold text-indigo-600">{{ stats.storage_targets | default(0) }}</p>
-        <p class="text-gray-500 text-sm">{{ _("index.stat_storage_targets") }}</p>
-      </div>
-    </div>
-  </div>
+  {# Administrators get one line about the whole instance; the numbers live on /admin. #}
+  {% if is_admin and platform_stats %}
+  <p id="start-instance" class="-mt-2 mb-6 text-sm text-gray-500">
+    <i class="fas fa-shield-halved mr-1" aria-hidden="true"></i>
+    {{ _("index.start_instance_line", documents=format_number_l10n(platform_stats.processed_files), accounts=format_number_l10n(platform_stats.unique_users)) }}
+    <a href="/admin" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.start_instance_link") }}</a>
+  </p>
+  {% endif %}
 
-  <!-- Widget Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+  {# ── Setup checklist for a new account ─────────────────────────────────── #}
+  {% if checklist.show %}
+  {% set others_done = checklist.done_count == checklist.total - 1 and not checklist.steps[-1].done %}
+  {% call ui.card(padding="md", extra_class="mb-8", attrs={
+      "id": "start-checklist",
+      "aria-labelledby": "start-checklist-title",
+      "x-data": "startChecklist(" ~ ("true" if checklist.server_state else "false") ~ ", " ~ ("true" if others_done else "false") ~ ")",
+      "x-show": "!hidden",
+  }) %}
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="start-checklist-title" class="text-lg font-semibold text-gray-900">{{ _("index.checklist_title") }}</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          {{ _("index.checklist_progress", done=checklist.done_count, total=checklist.total) }}
+        </p>
+      </div>
+      {{ ui.button(_("index.checklist_dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss()"}) }}
+    </div>
+    <ol class="divide-y divide-gray-100">
+      {% for step in checklist.steps %}
+      <li class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
+        <div class="flex min-w-0 flex-1 items-start gap-3">
+          {% if step.done %}
+          <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:text-green-300">
+            <i class="fas fa-check" aria-hidden="true"></i>
+          </span>
+          {% else %}
+          <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-600"
+                aria-hidden="true">{{ loop.index }}</span>
+          {% endif %}
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-gray-900">{{ _("index.checklist_" ~ step.key) }}</p>
+            <p class="text-sm text-gray-500">{{ _("index.checklist_" ~ step.key ~ "_desc") }}</p>
+          </div>
+        </div>
+        <div class="flex-shrink-0 pl-11 sm:pl-0">
+          {% if step.done %}
+          {{ ui.badge(_("index.checklist_done"), tone="success") }}
+          {% elif step.key == "result" %}
+          {{ ui.button(_("index.checklist_result_action"), variant="secondary", size="sm", href=step.href, attrs={"@click": "resultOpened()"}) }}
+          {% else %}
+          {{ ui.button(_("index.checklist_" ~ step.key ~ "_action"), variant="secondary", size="sm", href=step.href) }}
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  {% endcall %}
+  {% endif %}
 
-    <!-- Quick Actions Widget -->
-    <div class="bg-white rounded-xl shadow p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <i class="fas fa-bolt text-yellow-500" aria-hidden="true"></i> {{ _("index.quick_actions") }}
-      </h2>
-      <ul class="space-y-2">
-        <li>
-          <a href="/upload" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 group-hover:bg-blue-200">
-              <i class="fas fa-upload text-blue-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_upload") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_upload_desc") }}</p>
-            </div>
-          </a>
+  {# ── Needs me ──────────────────────────────────────────────────────────── #}
+  <section class="mb-8" aria-labelledby="start-attention-title">
+    <h2 id="start-attention-title" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+      {{ _("index.attention_title") }}
+    </h2>
+    {% if attention.total == 0 %}
+    {{ ui.alert(_("index.attention_none"), tone="success") }}
+    {% else %}
+    {% if attention.failed or attention.delivery_incomplete or attention.paused_destinations %}
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {% if attention.failed %}
+      {{ ui.stat_tile(_("index.attention_failed"), format_number_l10n(attention.failed), icon="fas fa-circle-xmark",
+                      tone="danger", hint=_("index.attention_failed_hint"), href="/files?status=failed") }}
+      {% endif %}
+      {% if attention.delivery_incomplete %}
+      {{ ui.stat_tile(_("index.attention_undelivered"), format_number_l10n(attention.delivery_incomplete), icon="fas fa-truck",
+                      tone="warning", hint=_("index.attention_undelivered_hint"), href="/files?status=delivery_incomplete") }}
+      {% endif %}
+      {% if attention.paused_destinations %}
+      {% set paused_names = [] %}
+      {% for dest in attention.paused_destinations %}
+        {% set _ignored = paused_names.append(dest.name ~ " (" ~ _("index.attention_paused_" ~ dest.reason) ~ ")") %}
+      {% endfor %}
+      {{ ui.stat_tile(_("index.attention_paused"), attention.paused_destinations | length, icon="fas fa-plug-circle-exclamation",
+                      tone="warning", hint=paused_names | join(", "), href="/integrations") }}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if attention.review_count %}
+    {% call ui.card(padding="none", tag="div", extra_class="mt-4", attrs={"id": "start-review"}) %}
+      <div class="flex items-center gap-3 px-4 pt-4">
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:text-blue-300">
+          <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+        </span>
+        <div class="min-w-0">
+          <h3 class="text-sm font-semibold text-gray-900">
+            {{ _("index.attention_review", count=format_number_l10n(attention.review_count)) }}
+          </h3>
+          <p class="text-xs text-gray-500">{{ _("index.attention_review_hint") }}</p>
+        </div>
+      </div>
+      <ul class="mt-2 divide-y divide-gray-100">
+        {% for item in attention.review_items %}
+        <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center" x-data="startReviewItem({{ item.id }})" x-show="!done">
+          <div class="min-w-0 flex-1">
+            <a href="/files/{{ item.file_id }}/detail"
+               class="block truncate text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{{ item.name }}</a>
+            {% if item.confidence is not none %}
+            <p class="text-xs text-gray-500">{{ _("index.attention_review_confidence", score=item.confidence) }}</p>
+            {% endif %}
+            <p class="text-xs text-red-800" role="alert" x-show="failed" style="display: none">{{ _("index.attention_review_error") }}</p>
+          </div>
+          {{ ui.button(_("index.attention_review_done"), variant="secondary", size="sm", icon="fas fa-check",
+                       attrs={"@click": "resolve()", ":disabled": "busy"}) }}
         </li>
-        <li>
-          <a href="/files" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0 group-hover:bg-indigo-200">
-              <i class="fas fa-list text-indigo-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_view_files") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_view_files_desc") }}</p>
-            </div>
-          </a>
-        </li>
-        <li>
-          <a href="/admin/status" class="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 transition group">
-            <span class="h-8 w-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 group-hover:bg-green-200">
-              <i class="fas fa-heartbeat text-green-600 text-sm" aria-hidden="true"></i>
-            </span>
-            <div>
-              <p class="text-sm font-medium text-gray-800">{{ _("index.quick_system_status") }}</p>
-              <p class="text-xs text-gray-400">{{ _("index.quick_system_status_desc") }}</p>
-            </div>
-          </a>
-        </li>
+        {% endfor %}
       </ul>
-    </div>
+      {% if attention.review_count > attention.review_items | length %}
+      <p class="px-4 pb-4 pt-1 text-xs text-gray-500">
+        {{ _("index.attention_review_more", count=format_number_l10n(attention.review_count - attention.review_items | length)) }}
+      </p>
+      {% endif %}
+    {% endcall %}
+    {% endif %}
+    {% endif %}
+  </section>
 
-    <!-- Capabilities Widget -->
-    <div class="bg-white rounded-xl shadow p-6">
-      <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-        <i class="fas fa-cubes text-blue-500" aria-hidden="true"></i> {{ _("index.capabilities_title") }}
+  {# ── Recently received ─────────────────────────────────────────────────── #}
+  <section class="mb-8" aria-labelledby="start-recent-title">
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 id="start-recent-title" class="text-sm font-semibold uppercase tracking-wider text-gray-500">
+        {{ _("index.recent_title") }}
       </h2>
-      <ul class="space-y-3 text-sm text-gray-600">
-        <li class="flex items-start gap-2">
-          <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0" aria-hidden="true"></i>
-          <span>{{ _("index.capabilities_ocr") }}</span>
+      {% if recent_documents %}
+      <a href="/files" class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("index.recent_all") }}</a>
+      {% endif %}
+    </div>
+    {% if recent_documents %}
+    {% set status_tones = {
+      "completed": "success", "processing": "info", "pending": "neutral",
+      "failed": "danger", "delivery_incomplete": "warning", "duplicate": "neutral",
+    } %}
+    {% call ui.card(padding="none", tag="div", attrs={"id": "start-recent"}) %}
+      <ul class="divide-y divide-gray-100">
+        {% for doc in recent_documents %}
+        <li class="flex items-start gap-3 px-4 py-3">
+          <span class="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:text-indigo-300">
+            <i class="fas fa-file-lines" aria-hidden="true"></i>
+          </span>
+          <div class="min-w-0 flex-1 sm:flex sm:items-start sm:gap-3">
+            <div class="min-w-0 flex-1">
+              <a href="/files/{{ doc.id }}"
+                 class="block truncate text-sm font-medium text-gray-900 hover:text-blue-600 hover:underline">{{ doc.name }}</a>
+              <p class="text-xs text-gray-500">
+                {{ format_date_l10n(doc.created_at, short=True) }}
+                {% if doc.filed_at or doc.filed_elsewhere %}
+                {% set places = doc.filed_at + ([_("index.recent_filed_other")] if doc.filed_elsewhere else []) %}
+                · {{ _("index.recent_filed_in", places=places | join(", ")) }}
+                {% elif doc.status == "completed" %}
+                · {{ _("index.recent_not_filed") }}
+                {% endif %}
+              </p>
+            </div>
+            <div class="mt-1 flex-shrink-0 sm:mt-0">
+              {{ ui.badge(_("index.doc_status_" ~ doc.status), tone=status_tones.get(doc.status, "neutral")) }}
+            </div>
+          </div>
         </li>
-        <li class="flex items-start gap-2">
-          <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0" aria-hidden="true"></i>
-          <span>{{ _("index.capabilities_cloud") }}</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0" aria-hidden="true"></i>
-          <span>{{ _("index.capabilities_paperless") }}</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0" aria-hidden="true"></i>
-          <span>{{ _("index.capabilities_ingestion") }}</span>
-        </li>
-        <li class="flex items-start gap-2">
-          <i class="fas fa-check-circle text-green-500 mt-0.5 flex-shrink-0" aria-hidden="true"></i>
-          <span>{{ _("index.capabilities_workflows") }}</span>
-        </li>
+        {% endfor %}
       </ul>
+    {% endcall %}
+    {% else %}
+    {% call ui.empty_state(_("index.recent_empty_title"), description=_("index.recent_empty_hint"), icon="fas fa-inbox") %}
+      {{ ui.button(_("index.recent_empty_action"), variant="secondary", href=upload_path, icon="fas fa-upload") }}
+    {% endcall %}
+    {% endif %}
+  </section>
+
+  {# ── Own numbers ───────────────────────────────────────────────────────── #}
+  <section class="mb-8" aria-labelledby="start-numbers-title">
+    <h2 id="start-numbers-title" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+      {{ _("index.numbers_title") }}
+    </h2>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {{ ui.stat_tile(_("index.numbers_today"), format_number_l10n(stats.files_today | default(0)), icon="fas fa-calendar-day", tone="info") }}
+      {{ ui.stat_tile(_("index.numbers_month"), format_number_l10n(stats.files_month | default(0)), icon="fas fa-calendar-days", tone="info") }}
+      {{ ui.stat_tile(_("index.numbers_total"), format_number_l10n(stats.processed_files | default(0)), icon="fas fa-file-lines", tone="neutral") }}
     </div>
 
-    <!-- Getting Started / Help Widget -->
-    <div class="bg-white rounded-xl shadow p-6 flex flex-col justify-between">
-      <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-          <i class="fas fa-compass text-indigo-500" aria-hidden="true"></i> {{ _("index.getting_started") }}
-        </h2>
-        <ol class="space-y-3 text-sm text-gray-600 list-none">
-          <li class="flex items-start gap-2">
-            <span class="h-5 w-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center flex-shrink-0 font-bold mt-0.5">1</span>
-            {{ _("index.getting_started_1_pre") }}<a href="/admin/status" class="text-blue-600 hover:underline">{{ _("index.quick_system_status") }}</a>
-          </li>
-          <li class="flex items-start gap-2">
-            <span class="h-5 w-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center flex-shrink-0 font-bold mt-0.5">2</span>
-            <a href="/upload" class="text-blue-600 hover:underline">{{ _("index.button_upload") }}</a>{{ _("index.getting_started_2_post") }}
-          </li>
-          <li class="flex items-start gap-2">
-            <span class="h-5 w-5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center flex-shrink-0 font-bold mt-0.5">3</span>
-            {{ _("index.getting_started_3_pre") }}<a href="/files" class="text-blue-600 hover:underline">{{ _("index.link_files") }}</a>
-          </li>
-        </ol>
+    {# Plan usage and upgrade hints exist only where billing is configured. #}
+    {% if billing_configured and user_tier and user_usage %}
+    {% set meters = [
+      ("index.usage_month", user_usage.month, user_tier.monthly_upload_limit),
+      ("index.usage_today", user_usage.today, user_tier.daily_upload_limit),
+      ("index.usage_lifetime", user_usage.lifetime, user_tier.lifetime_file_limit),
+    ] %}
+    {% call ui.card(padding="md", tag="div", extra_class="mt-4", attrs={"id": "start-plan"}) %}
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-semibold text-gray-900">{{ _("index.plan_title") }}</h3>
+          {{ ui.badge(user_tier.name, tone="info") }}
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-sm">
+          <a href="/subscription" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_details") }}</a>
+          {% if can_upgrade %}
+          <a id="start-upgrade" href="/pricing" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_upgrade") }}</a>
+          {% endif %}
+        </div>
       </div>
-      <a href="/about" class="mt-6 inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 font-medium">
-        {{ _("index.getting_started_learn") }} <i class="fas fa-arrow-right ml-1 text-xs" aria-hidden="true"></i>
-      </a>
-    </div>
-  </div>
+      <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {% for label_key, used, limit in meters %}
+        {% if limit and limit > 0 %}
+        {% set pct = [((used / limit) * 100) | int, 100] | min %}
+        <div>
+          <dt class="text-xs text-gray-500">{{ _(label_key) }}</dt>
+          <dd class="mt-1 text-sm font-semibold text-gray-900">
+            {{ _("index.plan_used_of", used=format_number_l10n(used), limit=format_number_l10n(limit)) }}
+          </dd>
+          <div class="mt-2 h-2 w-full rounded-full bg-gray-100" role="progressbar" aria-label="{{ _(label_key) }}"
+               aria-valuemin="0" aria-valuenow="{{ used }}" aria-valuemax="{{ limit }}">
+            <div class="h-2 rounded-full {% if pct >= 90 %}bg-red-600{% elif pct >= 70 %}bg-yellow-500{% else %}bg-blue-600{% endif %}"
+                 style="width: {{ pct }}%"></div>
+          </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </dl>
+    {% endcall %}
+    {% endif %}
+  </section>
 
-{% endif %}{# end multi_user_enabled #}
+{% endif %}{# end public landing / start page #}
 
 </div>
 {% endblock %}
 
+{% block scripts %}
+{% if not (multi_user_enabled and not is_logged_in) %}
+<script src="/static/js/start-page.js"></script>
+{% endif %}
+{% endblock %}

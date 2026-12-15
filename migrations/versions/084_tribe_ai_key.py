@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "083_tribe_ai_key"
-down_revision = "082_tribe_ai_settings"
+revision = "084_tribe_ai_key"
+down_revision = "083_file_ai_source_lock"
 branch_labels = None
 depends_on = None
 

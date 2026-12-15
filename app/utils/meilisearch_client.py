@@ -81,8 +81,14 @@ def _escape_filter_value(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def get_meilisearch_client() -> Any | None:
-    """Return a configured Meilisearch client, or None if unavailable/disabled."""
+def get_meilisearch_client(timeout: int | None = None) -> Any | None:
+    """Return a configured Meilisearch client, or None if unavailable/disabled.
+
+    Args:
+        timeout: Optional request timeout in seconds. Without it the client waits
+            as long as the server takes, which is fine for workers but not for a
+            page that must still render when Meilisearch does not answer.
+    """
     try:
         import meilisearch
 
@@ -94,6 +100,8 @@ def get_meilisearch_client() -> Any | None:
         kwargs: dict[str, Any] = {"url": settings.meilisearch_url}
         if settings.meilisearch_api_key:
             kwargs["api_key"] = settings.meilisearch_api_key
+        if timeout is not None:
+            kwargs["timeout"] = timeout
 
         client = meilisearch.Client(**kwargs)
         return client
@@ -276,6 +284,7 @@ def search_documents(
     matching_strategy: str | None = None,
     page: int = 1,
     per_page: int = 20,
+    timeout: int | None = None,
 ) -> dict:
     """Search documents in Meilisearch.
 
@@ -298,6 +307,7 @@ def search_documents(
             Meilisearch's fallback behavior.
         page: 1-based page number.
         per_page: Results per page (max 100).
+        timeout: Optional request timeout in seconds for this search.
 
     Returns:
         Dict with keys: results, total, page, pages, query.
@@ -313,7 +323,7 @@ def search_documents(
         "sort_order": sort_order,
     }
 
-    client = get_meilisearch_client()
+    client = get_meilisearch_client() if timeout is None else get_meilisearch_client(timeout=timeout)
     if client is None:
         return empty
 
