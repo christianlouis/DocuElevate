@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter
 
 from app.api.account import router as account_router
+from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_users import router as admin_users_router
 from app.api.api_tokens import router as api_tokens_router
 from app.api.audit_logs import router as audit_logs_router
@@ -65,6 +66,7 @@ from app.api.url_upload import router as url_upload_router
 
 # Import all the individual routers
 from app.api.user import router as user_router
+from app.api.user_ai import router as user_ai_router
 from app.api.webhooks import router as webhooks_router
 
 # Set up logging
@@ -94,6 +96,7 @@ router.include_router(settings_router)
 router.include_router(url_upload_router)
 router.include_router(search_router)
 router.include_router(queue_router)
+router.include_router(admin_overview_router)
 router.include_router(review_queue_router)
 router.include_router(saved_searches_router)
 router.include_router(similarity_router)
@@ -107,6 +110,7 @@ router.include_router(plans_router)
 router.include_router(onboarding_router)
 router.include_router(billing_router)
 router.include_router(pipelines_router)
+router.include_router(user_ai_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(privacy_rules_router)

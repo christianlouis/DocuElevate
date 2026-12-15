@@ -29,7 +29,7 @@ router = APIRouter()
 async def system_reset_page(request: Request, db: Session = Depends(get_db)) -> Response:
     """Render the system reset administration page."""
     if not settings.enable_factory_reset:
-        return RedirectResponse(url="/settings", status_code=302)
+        return RedirectResponse(url="/admin/settings", status_code=302)
 
     return templates.TemplateResponse(
         "system_reset.html",

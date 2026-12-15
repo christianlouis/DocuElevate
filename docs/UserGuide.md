@@ -55,17 +55,26 @@ If you can't remember your username:
 > **Tip:** You can always sign in with your email address directly — you don't need to look up your username.
 
 
-- Click the "Logout" button in the top navigation bar to end your session
+- Open the account menu (your name or avatar in the top right) and click **Sign Out** to end your session
 - For security, sessions automatically expire after a period of inactivity
 
 ### Main Interface
 
-DocuElevate features a simple navigation system with the following main sections:
-- **Home**: Dashboard and overview
-- **Upload**: For adding new documents to the system
-- **Files**: For viewing and managing processed documents
-- **Search**: Dedicated full-text search across all document content
-- **About**: Information about DocuElevate
+The main menu has three entries:
+- **Start**: Dashboard and overview
+- **Documents**: For viewing, searching and managing processed documents
+- **Setup**: Everything you set up once, grouped on one page (`/setup/overview`):
+  sources and storage destinations (Integrations), email import, mobile devices, API tokens,
+  shared links, pipelines, privacy rules, Family & Teams and your subscription
+
+On the right of the header you find:
+- **Upload**: the button for adding new documents, available on every page
+- Icons for **Help**, **Notifications**, the **language** and **dark mode**
+- The **account menu** with **Account** (your profile) and **Sign Out**
+- **Admin** (administrators only): opens the admin area at `/admin`
+
+On small screens the same entries are behind the menu button; **Upload** stays visible.
+The dedicated full-text search page is still available at `/search` and from the quick actions on the start page.
 
 ### Other Ways to Use DocuElevate
 
@@ -126,7 +135,7 @@ In addition to the system-wide IMAP mailboxes configured by the administrator vi
 
 **To add a personal IMAP account:**
 
-1. Navigate to **Email Ingestion** in the top navigation bar.
+1. Click **Setup** in the main menu and open **Email import** (`/imap-accounts`).
 2. Click **Add Account**.
 3. Fill in:
    - **Label** — a friendly name for this account (e.g. "Work Gmail", "Scanner inbox")
@@ -162,7 +171,7 @@ delivery. To search and retrieve documents from an assistant, use the
 
 The **Integrations** page (`/integrations`) provides a unified view of all your configured ingestion sources and storage destinations. Instead of managing each integration type separately, you can create, edit, test, and delete any integration from a single dashboard.
 
-**Opening the dashboard:** Click **Integrations** in the top navigation bar.
+**Opening the dashboard:** Click **Setup** in the main menu, then **Sources** or **Storage destinations**. Both open the Integrations page.
 
 **Quota indicators** at the top of the page show your current usage:
 - **Mailbox Sources** — how many IMAP ingestion accounts you have vs. your plan limit
@@ -229,7 +238,7 @@ To set up webhook ingestion:
 
 1. Go to **Integrations** and add a new **Source → Webhook** integration.
    The integration form shows copy-ready code snippets.
-2. Go to **API Tokens** (in your user menu) and create a personal API token.
+2. Go to **Setup → API tokens** and create a personal API token.
 3. Use the token to upload documents:
 
 ```bash
@@ -294,7 +303,7 @@ recipient sees a clear "Link Unavailable" message.
 
 ### Managing Your Shared Links
 
-The **Shared Links** management page (`/shared-links`) shows all links you have
+The **Shared Links** management page (`/shared-links`, under **Setup → Shared links**) shows all links you have
 created with their current status:
 
 | Status | Meaning |
@@ -608,7 +617,7 @@ Other step entries, ordering, and enabled flags determine the saved status/retry
 
 ### Managing your pipelines
 
-1. Navigate to **Pipelines** in the top navigation bar.
+1. Click **Setup** in the main menu and open **Pipelines**.
 2. Click **New Pipeline** to create a profile, give it a name and optional description.
 3. Expand the profile card and add an OCR setting when you need per-profile OCR behavior.
 4. Mark a profile as **Default** so new documents use it automatically.

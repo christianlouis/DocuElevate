@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 
 {% block title %}{{ _("webhooks.page_title") }}{% endblock %}
 
-{% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" x-data="webhooksDashboard()" x-init="init()">
+{% block admin_content %}
+<div x-data="webhooksDashboard()" x-init="init()">
   <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
     <div>
       <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ _("webhooks.heading") }}</h1>

@@ -2,6 +2,7 @@
    Child templates extend this file and fill the "admin_content" block.
    The sidebar is rendered from app/views/admin_nav.py. #}
 {% extends "base.html" %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
 {% block content %}
 {% import "components/ui.html" as ui %}
 {% set current_path = request.url.path if request else "" %}

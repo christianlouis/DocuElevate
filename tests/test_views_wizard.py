@@ -246,7 +246,7 @@ class TestWizardUndoSkip:
         response = client.post("/setup/undo-skip", follow_redirects=False)
 
         assert response.status_code == 303
-        assert response.headers["location"] == "/settings"
+        assert response.headers["location"] == "/admin/settings"
 
 
 @pytest.mark.integration

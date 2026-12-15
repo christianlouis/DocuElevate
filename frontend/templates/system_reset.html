@@ -1,7 +1,8 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}{{ _("system_reset.page_title") }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
+{{ super() }}
 <style>
   .reset-card { transition: box-shadow 0.2s ease; }
   .reset-card:hover { box-shadow: 0 4px 20px rgba(0,0,0,.08); }
@@ -9,8 +10,8 @@
 </style>
 {% endblock %}
 
-{% block content %}
-<div class="container mx-auto px-4 py-8" x-data="systemResetApp()">
+{% block admin_content %}
+<div x-data="systemResetApp()">
 
   <!-- Header -->
   <div class="mb-6">
