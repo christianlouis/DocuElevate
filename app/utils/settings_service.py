@@ -3408,6 +3408,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "split_on_ingest_enabled": {
+        "category": "Processing",
+        "description": (
+            "Split a new PDF that holds several documents into one file per document before metadata "
+            "extraction and delivery. Uses the same check as the dry run (rules, page OCR, AI). Unclear "
+            "scans stay in one piece. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_ai_model": {
         "category": "Processing",
         "description": "Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",

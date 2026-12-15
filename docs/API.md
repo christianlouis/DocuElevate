@@ -921,7 +921,7 @@ Send failed destination uploads again without running OCR, AI extraction or embe
 
 ### Split proposals for multi-letter scans
 
-A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. These endpoints only **propose** a split: they never change a file, a share or a destination. Applying a split comes in a later release.
+A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. These endpoints only **propose** a split: they never change a file, a share or a destination. Splitting is only applied to new uploads, when `SPLIT_ON_INGEST_ENABLED` is on (see below).
 
 How a proposal is made:
 
@@ -946,6 +946,10 @@ Queue the dry run over stored PDFs. It runs in batches in id order and queues th
 **GET** `/api/admin/document-splits/report?status=proposed&limit=50&offset=0` (admin)
 
 Counts per status, the number of files that would be split (`files_to_split`), the number of documents they would become (`parts_total`), the last analysed file id, and a page of files. The list goes through the owner filter, so other users' private documents are counted but not listed.
+
+#### Splitting new stack scans on ingest
+
+With `SPLIT_ON_INGEST_ENABLED` (off by default), every newly ingested PDF with two or more pages is checked before OCR, metadata extraction and delivery. When the check returns `proposed`, DocuElevate writes one PDF per document (`<name>_part01of03.pdf`, …) and processes each as a new file with `split_parent_id` set to the scan. The scan keeps its immutable original, its proposal gets the status `applied`, and its remaining steps are marked skipped, so it is never delivered. In every other case (`single`, `needs_review`, `skipped`, `error`, or a failure while writing the parts) the scan continues through the normal pipeline in one piece. Files that already exist are never split automatically, and reprocessing a file does not trigger the check.
 
 ---
 
