@@ -243,4 +243,4 @@ async def setup_wizard_undo_skip(request: Request, db: Session = Depends(get_db)
         return RedirectResponse(url="/setup?step=1", status_code=303)
     except Exception as e:
         logger.error(f"Error undoing setup wizard skip: {e}")
-        return RedirectResponse(url="/settings", status_code=303)
+        return RedirectResponse(url="/admin/settings", status_code=303)

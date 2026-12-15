@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 
 {% block title %}{{ _("admin_plans.page_title") }}{% endblock %}
 
-{% block content %}
-<main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+{% block admin_content %}
+<div
   x-data="planDesigner()"
   x-init="init()">
 
@@ -463,7 +463,7 @@
     </div>
   </div>
 
-</main>
+</div>
 
 <script>
   window.__i18nAdminPlans = {

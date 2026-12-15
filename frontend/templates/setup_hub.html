@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ _("setup_hub.page_title") }}{% endblock %}
+{% block content %}
+{# The cards come from SETUP_NAV in app/views/main_nav.py. #}
+<div class="container mx-auto max-w-6xl px-4 py-8">
+  <header class="mb-8">
+    <h1 class="flex items-center gap-2 text-2xl font-bold text-gray-900 dark:text-white">
+      <i class="fas fa-sliders text-blue-500" aria-hidden="true"></i>
+      {{ _("setup_hub.heading") }}
+    </h1>
+    <p class="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-300">{{ _("setup_hub.intro") }}</p>
+  </header>
+
+  {% for group in setup_nav() %}
+  <section class="mb-8" aria-labelledby="setup-group-{{ group.key }}">
+    <h2 id="setup-group-{{ group.key }}" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+      {{ _("setup_hub.group." ~ group.key) }}
+    </h2>
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {% for item in group["items"] %}
+      <a href="{{ item.path }}"
+         class="flex items-start gap-3 rounded-lg bg-white p-4 shadow transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+          <i class="{{ item.icon }}" aria-hidden="true"></i>
+        </span>
+        <span class="min-w-0">
+          <span class="block text-sm font-semibold text-gray-900">{{ _("setup_hub.nav." ~ item.key) }}</span>
+          <span class="block text-sm text-gray-500">{{ _("setup_hub.desc." ~ item.key) }}</span>
+        </span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

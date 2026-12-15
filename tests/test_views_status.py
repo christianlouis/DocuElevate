@@ -69,7 +69,7 @@ class TestStatusViews:
 
     def test_status_dashboard(self, client):
         """Test status dashboard page returns 200 (auth disabled in tests)."""
-        response = client.get("/status")
+        response = client.get("/admin/status")
         assert response.status_code == 200
 
 
@@ -492,5 +492,5 @@ class TestStatusEndpointsRequireAuth:
     def test_status_dashboard_requires_login(self, client):
         """Test status dashboard requires authentication."""
         # Should return 200 or redirect to login
-        response = client.get("/status", follow_redirects=False)
+        response = client.get("/admin/status", follow_redirects=False)
         assert response.status_code in [200, 302, 401]

@@ -1,8 +1,8 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}Compliance Templates - DocuElevate{% endblock %}
 
-{% block content %}
-<div class="container mx-auto px-4 py-6" x-data="complianceApp()">
+{% block admin_content %}
+<div x-data="complianceApp()">
   <!-- Header -->
   <div class="mb-6">
     <div class="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">

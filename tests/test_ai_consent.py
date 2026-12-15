@@ -168,7 +168,10 @@ class TestCeleryGuard:
 
     def test_prerun_and_postrun_set_and_reset(self):
         task = _task(lambda file_id: None)
-        with patch.object(ai_consent, "blocked_for_task", return_value=True):
+        with (
+            patch.object(ai_consent, "task_owner", return_value=(True, "off@example.com")),
+            patch.object(ai_consent, "ai_enabled_for_owner", return_value=False),
+        ):
             ai_consent._on_task_prerun(task_id="t1", task=task, args=(5,), kwargs={})
         assert ai_blocked()
         ai_consent._on_task_postrun(task_id="t1")
@@ -176,7 +179,7 @@ class TestCeleryGuard:
 
     def test_prerun_fails_closed(self):
         task = _task(lambda file_id: None)
-        with patch.object(ai_consent, "blocked_for_task", side_effect=RuntimeError("boom")):
+        with patch.object(ai_consent, "task_owner", side_effect=RuntimeError("boom")):
             ai_consent._on_task_prerun(task_id="t2", task=task, args=(5,), kwargs={})
         assert ai_blocked()
         ai_consent._on_task_postrun(task_id="t2")

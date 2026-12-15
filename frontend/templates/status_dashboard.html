@@ -1,12 +1,12 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}{{ _("status.page_title") }}{% endblock %}
 
 {% block head %}
 <!-- Font Awesome is loaded in base.html -->
 {% endblock %}
 
-{% block content %}
-<div class="container mx-auto px-4 py-8">
+{% block admin_content %}
+<div>
   <div class="mb-8">
     <h1 class="text-3xl font-bold mb-2">{{ _("status.page_title") }}</h1>
     <p class="text-gray-600">
@@ -81,7 +81,7 @@
               </div>
             {% endif %}
 
-            <div class="mt-4 flex items-center justify-between">
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 {% if provider.configured %}
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-sm font-medium bg-green-100 text-green-800">
@@ -101,7 +101,7 @@
               </div>
 
               <!-- Action buttons -->
-              <div class="flex space-x-2">
+              <div class="flex flex-wrap justify-end gap-2">
                 {% if provider.configured and provider.details %}
                   <button type="button"
                     class="view-details-btn inline-flex items-center px-2.5 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
@@ -232,7 +232,7 @@
     </p>
 
     <div class="mt-4">
-      <a href="/settings" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+      <a href="/admin/settings" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
         {{ _("status.view_config") }}
       </a>
     </div>
