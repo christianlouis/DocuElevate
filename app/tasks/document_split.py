@@ -53,21 +53,28 @@ def source_pdf_path(record: FileRecord) -> str | None:
 def analyse_file(record: FileRecord, *, use_ai: bool | None = None) -> dict:
     """Propose a split for one file and return the row values to store.
 
-    Scans without a text layer are read page by page with OCR first (when
-    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
-    are unsure about a page, the AI model decides the boundaries (when
-    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). Does not touch the database; the
-    caller stores the result.
+    Does not touch the database; the caller stores the result.
     """
     path = source_pdf_path(record)
     if not path:
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
+    return analyse_pdf(path, use_ai=use_ai, file_id=record.id)
+
+
+def analyse_pdf(path: str, *, use_ai: bool | None = None, file_id: int | None = None) -> dict:
+    """Propose a split for the PDF at *path* and return the row values to store.
+
+    Scans without a text layer are read page by page with OCR first (when
+    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
+    are unsure about a page, the AI model decides the boundaries (when
+    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*).
+    """
     try:
         texts = extract_page_texts(path)
     except ValueError as exc:
         return {"status": STATUS_SKIPPED, "detail": str(exc)}
     except Exception as exc:  # noqa: BLE001 - a broken PDF must not stop the run
-        logger.warning("Split dry run could not read file_id=%s: %s", record.id, type(exc).__name__)
+        logger.warning("Split check could not read file_id=%s: %s", file_id, type(exc).__name__)
         return {"status": STATUS_ERROR, "detail": type(exc).__name__}
 
     if len(texts) < 2:
@@ -92,7 +99,7 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None) -> dict:
         try:
             result = ai_split(texts, rule_parts)
         except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
-            logger.warning("AI split review failed for file_id=%s: %s", record.id, type(exc).__name__)
+            logger.warning("AI split review failed for file_id=%s: %s", file_id, type(exc).__name__)
             values["status"] = STATUS_NEEDS_REVIEW
             values["detail"] = f"ai_failed:{type(exc).__name__}"
             return values

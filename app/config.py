@@ -1428,6 +1428,14 @@ class Settings(BaseSettings):
             "one document or is unsure about a page. Default: False."
         ),
     )
+    split_on_ingest_enabled: bool = Field(
+        default=False,
+        description=(
+            "Split a new PDF that holds several documents into one file per document before metadata "
+            "extraction and delivery. Uses the same check as the dry run (rules, page OCR, AI). Unclear "
+            "scans stay in one piece. Default: False."
+        ),
+    )
     split_ai_model: str | None = Field(
         default=None,
         description="Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",
