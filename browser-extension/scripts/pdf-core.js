@@ -88,6 +88,7 @@
         } catch (e) {
             return { send: false, reason: 'not-configured' };
         }
+        if (hostMatchesDomains(target.hostname, cfg.autoExcludedDomains)) return { send: false, reason: 'excluded' };
         if (cfg.autoAllDomains) return { send: true, reason: 'all-domains' };
         if (hostMatchesDomains(target.hostname, cfg.autoDomains)) return { send: true, reason: 'domain' };
         return { send: false, reason: 'domain-not-listed' };

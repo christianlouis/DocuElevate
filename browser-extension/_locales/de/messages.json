@@ -99,7 +99,7 @@
     "message": "Diese Seite hinzufügen"
   },
   "autoNote": {
-    "message": "PDFs aus DocuElevate selbst und schon gesendete PDFs werden übersprungen."
+    "message": "PDFs von deinem DocuElevate-Server und schon gesendete PDFs werden immer übersprungen."
   },
   "saved": {
     "message": "Gespeichert"
@@ -159,5 +159,11 @@
   },
   "saveList": {
     "message": "Liste speichern"
+  },
+  "autoExcludedLabel": {
+    "message": "Nie von diesen Seiten (gilt auch bei „alle Seiten“)"
+  },
+  "excludeThisSite": {
+    "message": "Diese Seite ausschließen"
   }
 }

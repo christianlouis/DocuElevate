@@ -12,7 +12,8 @@ or let the extension send PDFs automatically for the sites you choose.
 - **Send PDFs automatically (off by default)**: when switched on, every PDF you open is sent,
   either only from the sites in your list (default) or from all sites.
   - Chrome asks once for access to the sites you list (or to all sites).
-  - PDFs opened from DocuElevate itself are never sent back.
+  - An exclusion list ("Never from these sites") always wins, also with "all sites".
+  - PDFs opened from your DocuElevate server (any port, any subdomain) are never sent back.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
 - **Send a URL**: right-click → *Send URL to DocuElevate*. The server downloads the link

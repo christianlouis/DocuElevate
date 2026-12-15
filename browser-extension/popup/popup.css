@@ -70,3 +70,4 @@ fieldset > * + * { margin-top: 8px; }
 .row { display: flex; gap: 8px; }
 .row .btn { flex: 1; }
 .warn { display: block; font-size: 12px; color: #92400e; margin-bottom: 6px; }
+.sublabel { margin-top: 10px; font-weight: 500; }

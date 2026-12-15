@@ -8,8 +8,9 @@ with one click, or automatically for the sites you choose.
 - **Send the PDF in this tab** from the toolbar popup, with `Alt+Shift+D`, or by right-click.
   The extension downloads the PDF with your browser's own login, so PDFs behind a login work.
 - **Automatic sending** (off by default): every PDF you open is sent, either only from the
-  sites on your list or from all sites. PDFs opened from DocuElevate itself are never sent back,
-  and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
+  sites on your list or from all sites. An exclusion list ("Never from these sites") always wins,
+  also with "all sites". PDFs opened from your DocuElevate server (any port, any subdomain) are never
+  sent back, and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
   duplicate check).
 - **Send a URL** by right-click, for public links the server can download itself.
 - English and German interface.

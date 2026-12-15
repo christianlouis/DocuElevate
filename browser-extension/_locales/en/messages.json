@@ -99,7 +99,7 @@
     "message": "Add this site"
   },
   "autoNote": {
-    "message": "PDFs from DocuElevate itself and PDFs you already sent are skipped."
+    "message": "PDFs from your DocuElevate server and PDFs you already sent are always skipped."
   },
   "saved": {
     "message": "Saved"
@@ -159,5 +159,11 @@
   },
   "saveList": {
     "message": "Save list"
+  },
+  "autoExcludedLabel": {
+    "message": "Never from these sites (also applies to \"all sites\")"
+  },
+  "excludeThisSite": {
+    "message": "Exclude this site"
   }
 }

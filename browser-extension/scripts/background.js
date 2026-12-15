@@ -8,7 +8,7 @@
 importScripts('pdf-core.js');
 
 const Pdf = self.DocuElevatePdf;
-const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains'];
+const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains'];
 const inFlight = new Set();
 
 // ---------------------------------------------------------------------------
@@ -24,6 +24,7 @@ async function loadConfig() {
         if (synced.serverUrl) local.serverUrl = synced.serverUrl;
     }
     local.autoDomains = Array.isArray(local.autoDomains) ? local.autoDomains : [];
+    local.autoExcludedDomains = Array.isArray(local.autoExcludedDomains) ? local.autoExcludedDomains : [];
     return local;
 }
 

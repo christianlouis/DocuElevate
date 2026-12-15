@@ -104,3 +104,12 @@ test('builds host permission patterns', () => {
     assert.deepEqual(Pdf.autoPatterns({ autoAllDomains: true, autoDomains: ['x.example'] }), ['https://*/*', 'http://*/*']);
     assert.deepEqual(Pdf.autoPatterns({}), []);
 });
+
+test('the exclusion list wins over the allow list and over all sites', () => {
+    const all = { ...config, autoAllDomains: true, autoExcludedDomains: ['shop.example'] };
+    assert.equal(Pdf.shouldAutoSend('https://www.shop.example/a.pdf', all).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSend('https://other.example/a.pdf', all).send, true);
+    const listed = { ...config, autoDomains: ['bank.example'], autoExcludedDomains: ['ads.bank.example'] };
+    assert.equal(Pdf.shouldAutoSend('https://ads.bank.example/a.pdf', listed).reason, 'excluded');
+    assert.equal(Pdf.shouldAutoSend('https://bank.example/a.pdf', listed).send, true);
+});

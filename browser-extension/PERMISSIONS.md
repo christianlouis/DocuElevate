@@ -5,7 +5,7 @@ The extension asks for no host access at install time. It gets access to a site 
 | Permission | When | Why |
 |---|---|---|
 | `activeTab` | install | When you click the toolbar icon, press `Alt+Shift+D` or use the right-click menu, Chrome lets the extension read the PDF in **that tab only**, until you navigate away. |
-| `storage` | install | Server address, API token (local only, never synced), automatic-mode settings, fingerprints of PDFs already sent. |
+| `storage` | install | Server address, API token (local only, never synced), automatic-mode settings (allowed and excluded sites), fingerprints of PDFs already sent. |
 | `contextMenus` | install | Right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate". |
 | `notifications` | install | Shows whether a PDF was sent, was already in DocuElevate, or failed. |
 | Your DocuElevate server (optional host permission) | when you click **Save and test** | To upload PDFs to the server you entered. |

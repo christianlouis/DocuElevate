@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         el.textContent = t(el.dataset.i18n);
     });
     $('auto-domains').placeholder = t('autoDomainsPlaceholder');
+    $('auto-excluded').placeholder = t('autoDomainsPlaceholder');
 
     const config = await loadConfig();
     $('server-url').value = config.serverUrl || '';
@@ -21,6 +22,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('auto-send').checked = Boolean(config.autoSend);
     $(config.autoAllDomains ? 'auto-all' : 'auto-listed').checked = true;
     $('auto-domains').value = (config.autoDomains || []).join('\n');
+    $('auto-excluded').value = (config.autoExcludedDomains || []).join('\n');
     updateAutoOptions();
 
     [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -62,7 +64,9 @@ function setStatus(message, type) {
 }
 
 async function loadConfig() {
-    const local = await chrome.storage.local.get(['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains']);
+    const local = await chrome.storage.local.get([
+        'serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains',
+    ]);
     if (!local.serverUrl) {
         const synced = await chrome.storage.sync.get(['serverUrl']);
         if (synced.serverUrl) local.serverUrl = synced.serverUrl;
@@ -158,6 +162,7 @@ function currentAutoConfig() {
         autoSend: $('auto-send').checked,
         autoAllDomains: $('auto-all').checked,
         autoDomains: Pdf.parseDomainList($('auto-domains').value),
+        autoExcludedDomains: Pdf.parseDomainList($('auto-excluded').value),
     };
 }
 
@@ -177,6 +182,7 @@ async function updateAccessHint() {
 function saveAuto(fromClick) {
     const cfg = currentAutoConfig();
     $('auto-domains').value = cfg.autoDomains.join('\n');
+    $('auto-excluded').value = cfg.autoExcludedDomains.join('\n');
     const patterns = Pdf.autoPatterns(cfg);
     const request = fromClick && cfg.autoSend && patterns.length
         ? chrome.permissions.request({ origins: patterns }).catch(() => false)
@@ -191,20 +197,35 @@ function saveAuto(fromClick) {
 
 ['auto-send', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('click', () => saveAuto(true)));
 $('auto-domains').addEventListener('change', () => saveAuto(false));
+$('auto-excluded').addEventListener('change', () => saveAuto(false));
+$('save-excluded').addEventListener('click', () => saveAuto(false));
 $('save-list').addEventListener('click', () => saveAuto(true));
 $('grant-auto').addEventListener('click', () => saveAuto(true));
 
-$('add-site').addEventListener('click', () => {
-    let host = '';
+function currentTabDomain() {
     try {
-        host = new URL(currentTab.url).hostname;
+        return Pdf.normalizeDomain(new URL(currentTab.url).hostname.replace(/^www\./, ''));
     } catch (e) {
-        host = '';
+        return '';
     }
-    const domain = Pdf.normalizeDomain(host.replace(/^www\./, ''));
-    if (!domain) return;
-    const domains = Pdf.parseDomainList($('auto-domains').value);
+}
+
+function addToList(textareaId, domain) {
+    const domains = Pdf.parseDomainList($(textareaId).value);
     if (!domains.includes(domain)) domains.push(domain);
-    $('auto-domains').value = domains.join('\n');
+    $(textareaId).value = domains.join('\n');
+}
+
+$('add-site').addEventListener('click', () => {
+    const domain = currentTabDomain();
+    if (!domain) return;
+    addToList('auto-domains', domain);
     saveAuto(true);
+});
+
+$('exclude-site').addEventListener('click', () => {
+    const domain = currentTabDomain();
+    if (!domain) return;
+    addToList('auto-excluded', domain);
+    saveAuto(false);
 });

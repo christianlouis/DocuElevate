@@ -19,7 +19,7 @@ DocuElevate is a self-hosted document pipeline: it runs OCR, extracts metadata w
 
 • One click: open a PDF, click the DocuElevate icon, done. Or press Alt+Shift+D, or right-click → "Send PDF to DocuElevate".
 • Works behind logins: the PDF is downloaded with your own browser session, so statements from your bank, insurance or utility portal work too.
-• Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites.
+• Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites except those on your exclusion list.
 • No duplicates: PDFs you already sent are skipped, and PDFs opened from DocuElevate itself are never sent back.
 • Private by design: the extension talks only to the DocuElevate server you enter. No analytics, no tracking, no third parties.
 
@@ -33,7 +33,7 @@ DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Met
 
 • Ein Klick: PDF öffnen, auf das DocuElevate-Symbol klicken, fertig. Oder Alt+Shift+D drücken, oder Rechtsklick → „PDF an DocuElevate senden“.
 • Funktioniert hinter Logins: Das PDF wird mit deiner eigenen Browser-Anmeldung geladen, also klappt es auch mit Auszügen aus dem Bank-, Versicherungs- oder Stadtwerke-Portal.
-• Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten.
+• Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten außer denen auf deiner Ausschlussliste.
 • Keine Duplikate: Schon gesendete PDFs werden übersprungen, und PDFs aus DocuElevate selbst werden nie zurückgeschickt.
 • Datensparsam: Die Erweiterung spricht nur mit dem DocuElevate-Server, den du einträgst. Keine Analyse, kein Tracking, keine Dritten.
 
@@ -57,7 +57,7 @@ Send PDF files from the browser to the user's own DocuElevate document-processin
 
 **Permission justifications:**
 - `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab to upload it. No install-time host access is requested.
-- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings and fingerprints of already sent PDFs to avoid duplicates.
+- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) and fingerprints of already sent PDFs to avoid duplicates.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
 - Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
