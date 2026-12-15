@@ -11,6 +11,7 @@ The key is stored encrypted and never returned; responses only carry a short hin
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Annotated, Any
 
@@ -167,3 +168,107 @@ async def test_ai_key(request: Request, db: DbSession) -> dict[str, Any]:
             detail=f"The provider rejected the request ({type(exc).__name__}). Check the key and the model.",
         ) from exc
     return {"ok": True, "provider": config["provider"], "model": config["model"], "reply": reply[:40]}
+
+
+# ---------------------------------------------------------------------------
+# Own cloud OCR credentials
+# ---------------------------------------------------------------------------
+
+ocr_router = APIRouter(prefix="/profile/ocr-key", tags=["profile"])
+
+
+class OCRKeyUpdate(BaseModel):
+    """Body for PUT /api/profile/ocr-key. Empty secret fields keep the stored value."""
+
+    provider: str = Field(..., max_length=20)
+    values: dict[str, str] = Field(default_factory=dict)
+
+
+def _ocr_state(profile: UserProfile) -> dict[str, Any]:
+    from app.utils.encryption import decrypt_value
+    from app.utils.user_ai import OCR_BYOK_FIELDS, ocr_byok_enabled, public_ocr_values
+
+    shown: dict[str, str] = {}
+    if profile.ocr_byok_provider and profile.ocr_byok_config:
+        plain = decrypt_value(profile.ocr_byok_config)  # type: ignore[arg-type]
+        if plain and not plain.startswith("enc:"):
+            shown = public_ocr_values(str(profile.ocr_byok_provider), json.loads(plain))
+    return {
+        "enabled": ocr_byok_enabled(),
+        "configured": bool(profile.ocr_byok_provider and profile.ocr_byok_config),
+        "provider": profile.ocr_byok_provider,
+        "values": shown,
+        "providers": [
+            {
+                "provider": name,
+                "label": spec["label"],
+                "fields": [{"name": field, "secret": meta["secret"]} for field, meta in spec["fields"].items()],
+            }
+            for name, spec in OCR_BYOK_FIELDS.items()
+        ],
+    }
+
+
+@ocr_router.get("")
+@require_login
+async def get_ocr_key(request: Request, db: DbSession) -> dict[str, Any]:
+    """Return the account's own OCR provider choice (secret values only as hints)."""
+    return _ocr_state(_get_or_create_profile(db, _get_user_id(request)))
+
+
+@ocr_router.put("")
+@require_login
+async def put_ocr_key(body: OCRKeyUpdate, request: Request, db: DbSession) -> dict[str, Any]:
+    """Store the account's own cloud OCR credentials."""
+    from app.utils.encryption import decrypt_value, encrypt_value
+    from app.utils.user_ai import OCR_BYOK_FIELDS, ocr_byok_enabled, validate_ocr_config
+
+    if not ocr_byok_enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Own keys are not enabled here.")
+    profile = _get_or_create_profile(db, _get_user_id(request))
+    provider = body.provider.strip().lower()
+    values = {k: v for k, v in body.values.items() if isinstance(v, str)}
+    # Keep stored secrets the user left empty (same provider only).
+    if provider == profile.ocr_byok_provider and profile.ocr_byok_config and provider in OCR_BYOK_FIELDS:
+        stored_plain = decrypt_value(profile.ocr_byok_config)  # type: ignore[arg-type]
+        stored = json.loads(stored_plain) if stored_plain and not stored_plain.startswith("enc:") else {}
+        for field, meta in OCR_BYOK_FIELDS[provider]["fields"].items():
+            if meta["secret"] and not values.get(field, "").strip() and stored.get(field):
+                values[field] = stored[field]
+    try:
+        clean = validate_ocr_config(provider, values)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    encrypted = encrypt_value(json.dumps(clean))
+    if not encrypted or not encrypted.startswith("enc:"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Keys cannot be stored safely on this instance (encryption is not configured).",
+        )
+    profile.ocr_byok_provider = provider  # type: ignore[assignment]
+    profile.ocr_byok_config = encrypted  # type: ignore[assignment]
+    try:
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        raise
+    logger.info("An account stored its own OCR credentials (provider=%s)", provider)
+    return _ocr_state(profile)
+
+
+@ocr_router.delete("")
+@require_login
+async def delete_ocr_key(request: Request, db: DbSession) -> dict[str, Any]:
+    """Remove the account's own OCR credentials; the instance's OCR is used again."""
+    profile = _get_or_create_profile(db, _get_user_id(request))
+    profile.ocr_byok_provider = None  # type: ignore[assignment]
+    profile.ocr_byok_config = None  # type: ignore[assignment]
+    try:
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        raise
+    logger.info("An account removed its own OCR credentials")
+    return _ocr_state(profile)
