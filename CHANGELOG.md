@@ -10,6 +10,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.230.0 (2026-12-15)
+
+### Features
+
+- **imap**: Skip junk attachments and add reversible junk cleanup
+  ([#1402](https://github.com/christianlouis/DocuElevate/pull/1402),
+  [`0e61090`](https://github.com/christianlouis/DocuElevate/commit/0e61090f8d529daf7fb5e8bdc58a96b38c1c175f))
+
+
+## v0.229.0 (2026-12-15)
+
+### Features
+
+- **tribes**: Tribe AI settings and Tribe sources (#1431)
+  ([#1432](https://github.com/christianlouis/DocuElevate/pull/1432),
+  [`2850e86`](https://github.com/christianlouis/DocuElevate/commit/2850e861e15812d42dd62fb7d716b8001919688e))
+
+
+## v0.228.0 (2026-12-15)
+
+### Bug Fixes
+
+- **queue**: Report unreadable Redis queues as unknown instead of 0
+  ([#1437](https://github.com/christianlouis/DocuElevate/pull/1437),
+  [`332b314`](https://github.com/christianlouis/DocuElevate/commit/332b314eb6bc011d0c0bd881f4080ab5088db7e2))
+
+### Continuous Integration
+
+- Keep post-release builds green when another release lands meanwhile
+  ([#1439](https://github.com/christianlouis/DocuElevate/pull/1439),
+  [`22b31b3`](https://github.com/christianlouis/DocuElevate/commit/22b31b39936b9acfd311c72377d2469945cfeb3c))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`4455737`](https://github.com/christianlouis/DocuElevate/commit/4455737508721abf672627fccca62aba1161125a))
+
+### Features
+
+- **browser-extension**: Send open PDFs to DocuElevate, optionally automatically
+  ([#1436](https://github.com/christianlouis/DocuElevate/pull/1436),
+  [`0b7d3e6`](https://github.com/christianlouis/DocuElevate/commit/0b7d3e61366120438b6866c02dc0a46be629f46a))
+
+- **ui**: Account area with sidebar under /account (#1409)
+  ([#1433](https://github.com/christianlouis/DocuElevate/pull/1433),
+  [`4e65c10`](https://github.com/christianlouis/DocuElevate/commit/4e65c102b74c64065e944cc744adb9433b35f047))
+
+
 ## Unreleased
 
 ### Continuous Integration

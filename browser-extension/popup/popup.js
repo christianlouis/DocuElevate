@@ -1,370 +1,174 @@
-// Popup script for DocuElevate browser extension
+// Popup for the DocuElevate browser extension.
+// All text is set with textContent; nothing from pages or the server goes into innerHTML.
 
-// DOM elements
-const configSection = document.getElementById('config-section');
-const modeSection = document.getElementById('mode-section');
-const sendSection = document.getElementById('send-section');
-const clipSection = document.getElementById('clip-section');
-const statusSection = document.getElementById('status-section');
-const statusMessage = document.getElementById('status-message');
+const Pdf = window.DocuElevatePdf;
+const t = (key, subs) => chrome.i18n.getMessage(key, subs) || key;
+const $ = (id) => document.getElementById(id);
 
-const serverUrlInput = document.getElementById('server-url');
-const sessionCookieInput = document.getElementById('session-cookie');
-const filenameInput = document.getElementById('filename');
-const clipFilenameInput = document.getElementById('clip-filename');
-const currentUrlDisplay = document.getElementById('current-url');
-const pageTitleDisplay = document.getElementById('page-title');
+let currentTab = null;
+let currentPdfUrl = '';
 
-const saveConfigBtn = document.getElementById('save-config');
-const sendFileBtn = document.getElementById('send-file');
-const showConfigBtn = document.getElementById('show-config');
-const showConfigFromClipBtn = document.getElementById('show-config-from-clip');
-const modeUrlBtn = document.getElementById('mode-url');
-const modeClipBtn = document.getElementById('mode-clip');
-const clipFullPageBtn = document.getElementById('clip-full-page');
-const clipSelectionBtn = document.getElementById('clip-selection');
-
-let currentMode = 'url'; // 'url' or 'clip'
-
-// Load configuration and current tab URL on popup open
 document.addEventListener('DOMContentLoaded', async () => {
-    // Load saved configuration
+    document.documentElement.lang = chrome.i18n.getUILanguage();
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+        el.textContent = t(el.dataset.i18n);
+    });
+    $('auto-domains').placeholder = t('autoDomainsPlaceholder');
+
     const config = await loadConfig();
+    $('server-url').value = config.serverUrl || '';
+    $('api-token').value = config.apiToken || '';
+    $('auto-send').checked = Boolean(config.autoSend);
+    $(config.autoAllDomains ? 'auto-all' : 'auto-listed').checked = true;
+    $('auto-domains').value = (config.autoDomains || []).join('\n');
+    updateAutoOptions();
 
-    if (config.serverUrl) {
-        serverUrlInput.value = config.serverUrl;
-    }
+    [currentTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const reply = await chrome.runtime.sendMessage({ type: 'GET_TAB_PDF', tab: currentTab });
+    currentPdfUrl = (reply && reply.success && reply.data.pdfUrl) || '';
+    renderPdfCard();
 
-    if (config.sessionCookie) {
-        sessionCookieInput.value = config.sessionCookie;
-    }
-
-    // Get current tab info
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    const currentUrl = tabs[0]?.url || '';
-    const pageTitle = tabs[0]?.title || '';
-    currentUrlDisplay.textContent = currentUrl;
-    pageTitleDisplay.textContent = pageTitle;
-
-    // Show appropriate section
-    if (config.serverUrl) {
-        showModeSection();
-        showUrlMode();
+    if (config.serverUrl && config.apiToken) {
+        show('main');
     } else {
-        showConfigSection();
+        show('setup');
     }
 });
 
-// Save configuration
-saveConfigBtn.addEventListener('click', async () => {
-    const serverUrl = serverUrlInput.value.trim();
+function show(view) {
+    $('setup-section').classList.toggle('hidden', view !== 'setup');
+    $('main-section').classList.toggle('hidden', view !== 'main');
+    $('toggle-settings').textContent = view === 'setup' ? t('back') : t('settings');
+}
 
-    if (!serverUrl) {
-        showStatus('Please enter a server URL', 'error');
-        return;
+function renderPdfCard() {
+    const hasPdf = Boolean(currentPdfUrl);
+    $('pdf-name').textContent = hasPdf ? Pdf.pdfFilename(currentPdfUrl, null, currentTab && currentTab.title) : '';
+    $('pdf-name').classList.toggle('hidden', !hasPdf);
+    $('no-pdf').classList.toggle('hidden', hasPdf);
+    $('send-pdf').disabled = !hasPdf;
+    const canSendUrl = Boolean(currentTab && /^https?:/.test(currentTab.url || ''));
+    $('send-url').classList.toggle('hidden', hasPdf || !canSendUrl);
+}
+
+function setStatus(message, type) {
+    const el = $('status');
+    el.textContent = message;
+    el.className = type || 'info';
+}
+
+async function loadConfig() {
+    const local = await chrome.storage.local.get(['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains']);
+    if (!local.serverUrl) {
+        const synced = await chrome.storage.sync.get(['serverUrl']);
+        if (synced.serverUrl) local.serverUrl = synced.serverUrl;
     }
+    return local;
+}
 
-    // Validate URL format
-    try {
-        new URL(serverUrl);
-    } catch (e) {
-        showStatus('Invalid server URL format', 'error');
-        return;
-    }
-
-    const config = {
-        serverUrl: serverUrl,
-        sessionCookie: sessionCookieInput.value.trim()
-    };
-
-    await saveConfig(config);
-    showStatus('Configuration saved successfully!', 'success');
-
-    setTimeout(() => {
-        showModeSection();
-        showUrlMode();
-    }, 1000);
-});
-
-// Mode selection
-modeUrlBtn.addEventListener('click', () => {
-    showUrlMode();
-});
-
-modeClipBtn.addEventListener('click', () => {
-    showClipMode();
-});
-
-// Send file URL to DocuElevate
-sendFileBtn.addEventListener('click', async () => {
-    const config = await loadConfig();
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    const currentUrl = tabs[0]?.url || '';
-
-    if (!currentUrl) {
-        showStatus('No URL found in current tab', 'error');
-        return;
-    }
-
-    // Disable button and show loading
-    sendFileBtn.disabled = true;
-    sendFileBtn.classList.add('loading');
-    showStatus('Sending URL to DocuElevate...', 'info');
-
-    try {
-        const payload = {
-            url: currentUrl,
-            filename: filenameInput.value.trim() || null
-        };
-
-        const headers = {
-            'Content-Type': 'application/json'
-        };
-
-        // Add session cookie if provided
-        if (config.sessionCookie) {
-            headers['Cookie'] = config.sessionCookie;
-        }
-
-        const response = await fetch(`${config.serverUrl}/api/process-url`, {
-            method: 'POST',
-            headers: headers,
-            body: JSON.stringify(payload),
-            credentials: 'include'
-        });
-
-        if (response.ok) {
-            const result = await response.json();
-            showStatus(
-                `✓ URL sent successfully! Task ID: ${result.task_id}\nFilename: ${result.filename}`,
-                'success'
-            );
-        } else {
-            // Try to parse JSON error, fall back to status text
-            let errorMessage = 'Failed to send URL';
-            try {
-                const result = await response.json();
-                errorMessage = result.detail || errorMessage;
-            } catch (jsonError) {
-                // Server returned non-JSON error response
-                errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-            }
-            showStatus(`Error: ${errorMessage}`, 'error');
-        }
-    } catch (error) {
-        showStatus(
-            `Error: ${error.message || 'Failed to connect to DocuElevate server'}`,
-            'error'
-        );
-    } finally {
-        sendFileBtn.disabled = false;
-        sendFileBtn.classList.remove('loading');
-    }
-});
-
-// Clip full page
-clipFullPageBtn.addEventListener('click', async () => {
-    await handleClipPage('full');
-});
-
-// Clip selection
-clipSelectionBtn.addEventListener('click', async () => {
-    await handleClipPage('selection');
-});
-
-// Handle clipping page
-async function handleClipPage(mode) {
-    const config = await loadConfig();
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-    const tab = tabs[0];
-
-    if (!tab) {
-        showStatus('No active tab found', 'error');
-        return;
-    }
-
-    // Disable buttons and show loading
-    const button = mode === 'full' ? clipFullPageBtn : clipSelectionBtn;
+async function runButton(button, work) {
     button.disabled = true;
     button.classList.add('loading');
-    showStatus(`Clipping ${mode === 'full' ? 'full page' : 'selection'}...`, 'info');
-
     try {
-        // Capture page content using content script
-        let captureFunc;
-        if (mode === 'full') {
-            captureFunc = () => {
-                const styles = Array.from(document.styleSheets)
-                    .map(sheet => {
-                        try {
-                            return Array.from(sheet.cssRules)
-                                .map(rule => rule.cssText)
-                                .join('\n');
-                        } catch (e) {
-                            return '';
-                        }
-                    })
-                    .join('\n');
-                
-                return {
-                    html: `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>${document.title}</title>
-    <style>${styles}</style>
-</head>
-<body>
-    ${document.body.innerHTML}
-</body>
-</html>`,
-                    title: document.title,
-                    url: window.location.href
-                };
-            };
-        } else {
-            captureFunc = () => {
-                const selection = window.getSelection();
-                
-                if (!selection || selection.rangeCount === 0) {
-                    throw new Error('No content selected');
-                }
-                
-                const range = selection.getRangeAt(0);
-                const container = document.createElement('div');
-                container.appendChild(range.cloneContents());
-                
-                return {
-                    html: `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>${document.title} - Selection</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-    </style>
-</head>
-<body>
-    <h1>${document.title}</h1>
-    <p><small>Source: ${window.location.href}</small></p>
-    <hr>
-    ${container.innerHTML}
-</body>
-</html>`,
-                    title: document.title + ' - Selection',
-                    url: window.location.href
-                };
-            };
-        }
-
-        const [result] = await chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            func: captureFunc
-        });
-
-        if (!result || !result.result) {
-            throw new Error('Failed to capture page content');
-        }
-
-        const pageData = result.result;
-
-        // Send message to background script to convert and upload
-        const response = await chrome.runtime.sendMessage({
-            type: 'CLIP_PAGE',
-            data: {
-                html: pageData.html,
-                title: pageData.title,
-                filename: clipFilenameInput.value.trim() || pageData.title,
-                serverUrl: config.serverUrl,
-                sessionCookie: config.sessionCookie
-            }
-        });
-
-        if (response.success) {
-            showStatus(
-                `✓ Page clipped successfully! Task ID: ${response.data.task_id}`,
-                'success'
-            );
-        } else {
-            throw new Error(response.error || 'Failed to clip page');
-        }
+        await work();
     } catch (error) {
-        showStatus(
-            `Error: ${error.message || 'Failed to clip page'}`,
-            'error'
-        );
+        setStatus(error.message, 'error');
     } finally {
         button.disabled = false;
         button.classList.remove('loading');
     }
 }
 
-// Show configuration section
-showConfigBtn.addEventListener('click', () => {
-    showConfigSection();
+async function ask(message) {
+    const reply = await chrome.runtime.sendMessage(message);
+    if (!reply || !reply.success) throw new Error((reply && reply.error) || 'Error');
+    return reply.data;
+}
+
+// --- Settings ---------------------------------------------------------------
+
+$('toggle-settings').addEventListener('click', () => {
+    show($('setup-section').classList.contains('hidden') ? 'setup' : 'main');
 });
 
-showConfigFromClipBtn.addEventListener('click', () => {
-    showConfigSection();
+$('open-token-page').addEventListener('click', () => {
+    const base = $('server-url').value.trim().replace(/\/+$/, '');
+    if (/^https?:\/\//.test(base)) chrome.tabs.create({ url: `${base}/api-tokens` });
+    else setStatus(t('errorBadUrl'), 'error');
 });
 
-// Utility functions
-function showConfigSection() {
-    configSection.classList.remove('hidden');
-    modeSection.classList.add('hidden');
-    sendSection.classList.add('hidden');
-    clipSection.classList.add('hidden');
-    statusSection.classList.add('hidden');
+$('save-config').addEventListener('click', () => runButton($('save-config'), async () => {
+    const serverUrl = $('server-url').value.trim().replace(/\/+$/, '');
+    let parsed;
+    try {
+        parsed = new URL(serverUrl);
+    } catch (e) {
+        parsed = null;
+    }
+    if (!parsed || !/^https?:$/.test(parsed.protocol)) {
+        setStatus(t('errorBadUrl'), 'error');
+        return;
+    }
+    await chrome.storage.local.set({ serverUrl, apiToken: $('api-token').value.trim() });
+    setStatus(t('testing'), 'info');
+    const me = await ask({ type: 'TEST_CONNECTION' });
+    setStatus(t('connectedAs', [me.display_name || me.email || me.owner_id || '?']), 'success');
+    show('main');
+}));
+
+// --- Sending ----------------------------------------------------------------
+
+$('send-pdf').addEventListener('click', () => runButton($('send-pdf'), async () => {
+    setStatus(t('sending'), 'info');
+    const result = await ask({ type: 'SEND_PDF', url: currentPdfUrl, title: currentTab && currentTab.title });
+    const key = result.status === 'duplicate' ? 'duplicateOk' : 'sentOk';
+    setStatus(t(key, [result.filename]), 'success');
+}));
+
+$('send-url').addEventListener('click', () => runButton($('send-url'), async () => {
+    setStatus(t('sending'), 'info');
+    await ask({ type: 'SEND_URL', url: currentTab.url });
+    setStatus(t('urlSentOk'), 'success');
+}));
+
+// --- Automatic mode -----------------------------------------------------------
+
+function updateAutoOptions() {
+    const on = $('auto-send').checked;
+    $('auto-options').classList.toggle('hidden', !on);
+    const listed = $('auto-listed').checked;
+    $('auto-domains').disabled = !listed;
+    $('add-site').disabled = !listed;
 }
 
-function showModeSection() {
-    configSection.classList.add('hidden');
-    modeSection.classList.remove('hidden');
-    statusSection.classList.add('hidden');
-}
-
-function showUrlMode() {
-    currentMode = 'url';
-    modeUrlBtn.classList.add('active');
-    modeClipBtn.classList.remove('active');
-    sendSection.classList.remove('hidden');
-    clipSection.classList.add('hidden');
-    statusSection.classList.add('hidden');
-}
-
-function showClipMode() {
-    currentMode = 'clip';
-    modeClipBtn.classList.add('active');
-    modeUrlBtn.classList.remove('active');
-    clipSection.classList.remove('hidden');
-    sendSection.classList.add('hidden');
-    statusSection.classList.add('hidden');
-}
-
-function showStatus(message, type) {
-    statusMessage.textContent = message;
-    statusMessage.className = type;
-    statusSection.classList.remove('hidden');
-}
-
-async function loadConfig() {
-    return new Promise((resolve) => {
-        chrome.storage.sync.get(['serverUrl', 'sessionCookie'], (result) => {
-            resolve(result);
-        });
+async function saveAuto() {
+    const domains = Pdf.parseDomainList($('auto-domains').value);
+    await chrome.storage.local.set({
+        autoSend: $('auto-send').checked,
+        autoAllDomains: $('auto-all').checked,
+        autoDomains: domains,
     });
+    updateAutoOptions();
+    setStatus(t('saved'), 'success');
 }
 
-async function saveConfig(config) {
-    return new Promise((resolve) => {
-        chrome.storage.sync.set(config, () => {
-            resolve();
-        });
-    });
-}
+['auto-send', 'auto-listed', 'auto-all'].forEach((id) => $(id).addEventListener('change', saveAuto));
+$('auto-domains').addEventListener('change', async () => {
+    $('auto-domains').value = Pdf.parseDomainList($('auto-domains').value).join('\n');
+    await saveAuto();
+});
+
+$('add-site').addEventListener('click', async () => {
+    let host = '';
+    try {
+        host = new URL(currentTab.url).hostname;
+    } catch (e) {
+        host = '';
+    }
+    const domain = Pdf.normalizeDomain(host.replace(/^www\./, ''));
+    if (!domain) return;
+    const domains = Pdf.parseDomainList($('auto-domains').value);
+    if (!domains.includes(domain)) domains.push(domain);
+    $('auto-domains').value = domains.join('\n');
+    await saveAuto();
+});

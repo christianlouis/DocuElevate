@@ -2518,6 +2518,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "imap_attachment_exclude_patterns": {
+        "category": "IMAP",
+        "description": (
+            "Comma-separated filename patterns (globs, case-insensitive) of IMAP attachments to skip even when "
+            "their type is allowed, e.g. u2d-desc-*.txt (Sophos update notes). Empty ingests every allowed attachment."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "imap_pipeline_enabled": {
         "category": "IMAP",
         "description": "Enable the durable lane-separated IMAP scan and download pipeline",
