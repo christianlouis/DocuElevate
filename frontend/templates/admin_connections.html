@@ -1,9 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 
 {% block title %}{{ _("connections.title") }} - {{ _("app.name") }}{% endblock %}
 
-{% block content %}
-<main id="main-content" class="max-w-4xl mx-auto px-4 py-8">
+{% block admin_content %}
+<main id="main-content" class="max-w-4xl">
   <div class="mb-8">
     <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ _("connections.title") }}</h1>
     <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("connections.description") }}</p>

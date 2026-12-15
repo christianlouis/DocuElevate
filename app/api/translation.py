@@ -16,9 +16,9 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
-from app.utils.ai_consent import ai_enabled_for_owner, require_ai_for_request
+from app.utils.ai_consent import ai_enabled_for_owner, ai_owner_scope, require_ai_for_request
 from app.utils.ai_provider import get_ai_provider
-from app.utils.user_scope import apply_owner_filter
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,8 @@ def translate_on_the_fly(
     text_to_translate = source_text[:_MAX_TRANSLATION_INPUT]
 
     try:
-        provider = get_ai_provider()
+        with ai_owner_scope(get_current_owner_id(request)):
+            provider = get_ai_provider()
         model = settings.ai_model or settings.openai_model
         translated = provider.chat_completion(
             messages=[
