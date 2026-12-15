@@ -1328,6 +1328,7 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `SPLIT_PAGE_OCR_ENABLED`          | When a PDF has no text layer, read each page with Tesseract before looking for document boundaries (multi-document scans). | `true`      |
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
+| `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
 
 ### Azure Document Intelligence (Legacy)
 

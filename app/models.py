@@ -195,6 +195,9 @@ class FileRecord(Base):
     # If this is a duplicate, record the ID of the original file for reference
     duplicate_of_id = Column(Integer, ForeignKey(_FILES_ID_FK), nullable=True)
 
+    # Set on a document that was cut out of a stack scan: the id of that scan (#1355)
+    split_parent_id = Column(Integer, nullable=True, index=True)
+
     # Full OCR/extracted text for full-text search and RAG
     ocr_text = Column(Text, nullable=True)
 
