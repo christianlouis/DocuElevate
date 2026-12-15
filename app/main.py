@@ -439,6 +439,20 @@ _error_templates.env.globals["min"] = min
 _error_templates.env.globals["max"] = max
 _error_templates.env.globals["supported_languages"] = _SUPPORTED_LANGUAGES
 _error_templates.env.globals["suggested_languages"] = _get_suggested_languages("en", "")
+# The header of base.html renders its menus from app/views/main_nav.py.
+from app.views.main_nav import build_nav_user as _build_nav_user  # noqa: E402
+from app.views.main_nav import register_nav_globals as _register_nav_globals  # noqa: E402
+
+_register_nav_globals(_error_templates.env)
+
+
+def _error_page_context(request: Request) -> dict:
+    """Return what the header of an error page needs to show the account menu or the sign-in link."""
+    # The handler for status 500 can run outside the session middleware, so the session may be missing.
+    scope = getattr(request, "scope", None)
+    session = scope.get("session") if isinstance(scope, dict) else None
+    session_user = session.get("user") if isinstance(session, dict) else None
+    return {"nav_user": _build_nav_user(session_user), "auth_enabled": settings.auth_enabled}
 
 
 @app.exception_handler(HTTPException)
@@ -455,13 +469,16 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     # For frontend routes, return appropriate HTML templates
     # Handle 404 errors with a custom template
     if exc.status_code == 404:
-        return _error_templates.TemplateResponse(request, "404.html", status_code=status.HTTP_404_NOT_FOUND)
+        return _error_templates.TemplateResponse(
+            request, "404.html", context=_error_page_context(request), status_code=status.HTTP_404_NOT_FOUND
+        )
 
     # For other HTTP errors, we could create specific templates or use a generic one
     # For now, return a simple error page
     return _error_templates.TemplateResponse(
         request,
         "404.html",  # Reuse 404 template for other errors, or create a generic error template
+        context=_error_page_context(request),
         status_code=exc.status_code,
     )
 
@@ -483,7 +500,7 @@ async def custom_500_handler(request: Request, exc: Exception):
     return _error_templates.TemplateResponse(
         request,
         "500.html",
-        context={"exc": exc},
+        context={"exc": exc, **_error_page_context(request)},
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
     )
 
