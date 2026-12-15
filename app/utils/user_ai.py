@@ -82,7 +82,6 @@ def user_ai_config(owner_id: str | None, db: Any = None) -> dict[str, str] | Non
     if not owner_id or not byok_enabled():
         return None
     from app.models import UserProfile
-    from app.utils.encryption import decrypt_value
 
     def _load(session: Any) -> Any:
         return (
@@ -103,19 +102,105 @@ def user_ai_config(owner_id: str | None, db: Any = None) -> dict[str, str] | Non
     provider, model, stored_key = row
     if provider not in model_choices():
         return None
+    return {"provider": provider, "model": model, "api_key": _decrypt_key(stored_key, "an account")}
+
+
+#: Key kinds a Tribe can hold: an own provider account, or a separate key for the instance's AI endpoint.
+TRIBE_KEY_PROVIDERS: dict[str, str] = {**BYOK_PROVIDERS, "instance": "Instance AI endpoint"}
+
+
+def _decrypt_key(stored_key: str, what: str) -> str:
+    from app.utils.encryption import decrypt_value
+
     api_key = decrypt_value(stored_key)
     if not api_key or api_key.startswith("enc:"):
-        logger.warning("Stored AI key of an account could not be decrypted; using no AI for it")
-        raise RuntimeError("The account's own AI key could not be decrypted")
-    return {"provider": provider, "model": model, "api_key": api_key}
+        logger.warning("Stored AI key of %s could not be decrypted; using no AI for it", what)
+        raise RuntimeError(f"The AI key of {what} could not be decrypted")
+    return api_key
+
+
+def _tribe_key_usable(provider: str | None, model: str | None) -> bool:
+    if provider == "instance":
+        return True
+    return bool(provider in model_choices() and model and byok_enabled())
+
+
+def tribe_ai_config(owner_id: str | None, db: Any = None, tribe_id: str | None = None) -> dict[str, str] | None:
+    """Return the AI key of a Tribe the account belongs to, else ``None``.
+
+    With *tribe_id* (the file's Tribe), that Tribe's key is used when it has one
+    and the account is a member. Otherwise the account's Tribes are tried, its
+    personal Tribe first, then the others in the order the account joined them.
+    """
+    if not owner_id:
+        return None
+    from app.models import TribeMembership, TribeSettings
+    from app.utils.tribe_scope import personal_tribe_id
+
+    def _load(session: Any) -> list[Any]:
+        rows = (
+            session.query(
+                TribeMembership.tribe_id,
+                TribeMembership.tenant_id,
+                TribeSettings.ai_key_provider,
+                TribeSettings.ai_key_model,
+                TribeSettings.ai_key_encrypted,
+            )
+            .join(TribeSettings, TribeSettings.tribe_id == TribeMembership.tribe_id)
+            .filter(TribeMembership.user_id == owner_id, TribeSettings.ai_key_provider.isnot(None))
+            .order_by(TribeMembership.id)
+            .all()
+        )
+        return list(rows)
+
+    if db is not None:
+        rows = _load(db)
+    else:
+        from app.database import SessionLocal
+
+        with SessionLocal() as own_db:
+            rows = _load(own_db)
+    rows = [r for r in rows if r[4] and _tribe_key_usable(r[2], r[3])]
+    if not rows:
+        return None
+
+    def _rank(row: Any) -> int:
+        if tribe_id and row[0] == tribe_id:
+            return 0
+        if row[0] == personal_tribe_id(owner_id, row[1]):
+            return 1
+        return 2
+
+    chosen = sorted(rows, key=_rank)[0]  # sorted() is stable, so join order breaks ties
+    return {
+        "provider": chosen[2],
+        "model": chosen[3] or "",
+        "api_key": _decrypt_key(chosen[4], "a Tribe"),
+        "tribe_id": chosen[0],
+        "source": "tribe",
+    }
+
+
+def effective_ai_config(owner_id: str | None, db: Any = None, tribe_id: str | None = None) -> dict[str, str] | None:
+    """Return the AI key to use for an account: its own key, else its Tribe's key, else ``None`` (instance)."""
+    own = user_ai_config(owner_id, db=db)
+    if own is not None:
+        return own
+    return tribe_ai_config(owner_id, db=db, tribe_id=tribe_id)
 
 
 def build_user_provider(config: dict[str, str]) -> Any:
-    """Create the AI provider for an account's own key; every call uses the account's model."""
-    from app.utils.ai_provider import AnthropicProvider, OpenAIProvider
+    """Create the AI provider for an own or Tribe key; every call uses the chosen model."""
+    from app.utils.ai_provider import AnthropicProvider, OpenAIProvider, instance_provider
 
     provider_name = config["provider"]
     provider: Any
+    if provider_name == "instance":
+        provider = instance_provider(api_key=config["api_key"])
+        if config.get("model"):
+            provider._forced_model = config["model"]
+        provider._byok = True
+        return provider
     if provider_name == "openai":
         provider = OpenAIProvider(api_key=config["api_key"], base_url="https://api.openai.com/v1")
     elif provider_name == "anthropic":

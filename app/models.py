@@ -110,6 +110,13 @@ class TribeSettings(Base):
     the instance default is on. ``tribe_source_ai_policy`` decides AI for files
     from the Tribe's shared sources: ``default_on`` (AI unless someone objected)
     or ``all_consent`` (AI only when every member allows it).
+
+    ``ai_key_*`` holds an AI key for the whole Tribe (#1431, step 3). Members
+    without their own key use it instead of the instance key. ``ai_key_provider``
+    is ``openai`` or ``anthropic`` (set by a Tribe admin, model from the offered
+    list) or ``instance`` (set by an instance admin: the instance's own AI
+    endpoint with a separate key and optional model, e.g. a LiteLLM key that
+    routes to a different provider account). The key is stored encrypted.
     """
 
     __tablename__ = "tribe_settings"
@@ -117,6 +124,10 @@ class TribeSettings(Base):
     tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), primary_key=True)
     ai_default_enabled = Column(Boolean, nullable=True)
     tribe_source_ai_policy = Column(String(20), nullable=False, default="default_on", server_default="default_on")
+    ai_key_provider = Column(String(20), nullable=True)
+    ai_key_model = Column(String(200), nullable=True)
+    ai_key_encrypted = Column(Text, nullable=True)
+    ai_key_set_by = Column(String, nullable=True)
     updated_by = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
