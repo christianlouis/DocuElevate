@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.226.0 (2026-12-15)
+
+### Features
+
+- **privacy**: Per-source switch to keep a source's documents away from AI
+  ([#1428](https://github.com/christianlouis/DocuElevate/pull/1428),
+  [`832fc76`](https://github.com/christianlouis/DocuElevate/commit/832fc76fefd5ce60d16d1d3b623f5b29854049ea))
+
+
 ## v0.225.0 (2026-12-15)
 
 ### Features
