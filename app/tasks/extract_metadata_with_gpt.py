@@ -195,8 +195,9 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             )
             return {}
 
-        # Drop placeholder dates such as "0000-00-00" that some models write when a document has no date.
-        normalize_metadata(metadata)
+        # Drop placeholder dates such as "0000-00-00", and dates whose year the text does not contain
+        # (models write a default such as 2023-10-01 when a document has no date).
+        normalize_metadata(metadata, cleaned_text)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores

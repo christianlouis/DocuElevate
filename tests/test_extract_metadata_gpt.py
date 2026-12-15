@@ -321,10 +321,25 @@ class TestExtractMetadataWithGpt:
 
         extract_metadata_with_gpt.request.id = "test-task-id"
 
-        result = extract_metadata_with_gpt.__wrapped__("test.pdf", "Sample text", 404)
+        result = extract_metadata_with_gpt.__wrapped__("test.pdf", "Invoice date: 15.01.2024", 404)
 
         # Valid filename should be preserved
         assert result["metadata"]["filename"] == "2024-01-15_Invoice_Amazon.pdf"
+
+    @patch("app.tasks.extract_metadata_with_gpt.embed_metadata_into_pdf")
+    @patch("app.tasks.extract_metadata_with_gpt.log_task_progress")
+    @patch("app.tasks.extract_metadata_with_gpt.get_ai_provider")
+    def test_drops_date_the_text_does_not_contain(self, mock_get_provider, mock_log_progress, mock_embed_task):
+        """A default date the model invented (year not in the text) is removed from the filename."""
+        mock_provider = MagicMock()
+        mock_provider.chat_completion.return_value = json.dumps({"filename": "2023-10-01_Widerrufsformular"})
+        mock_get_provider.return_value = mock_provider
+
+        extract_metadata_with_gpt.request.id = "test-task-id"
+
+        result = extract_metadata_with_gpt.__wrapped__("test.pdf", "Muster-Widerrufsformular ohne Datum", 404)
+
+        assert result["metadata"]["filename"] == "Widerrufsformular"
 
     @patch("app.tasks.extract_metadata_with_gpt.embed_metadata_into_pdf")
     @patch("app.tasks.extract_metadata_with_gpt.log_task_progress")

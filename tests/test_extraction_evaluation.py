@@ -272,3 +272,43 @@ def test_render_markdown_without_mismatches():
     text = render_markdown({"m": report}, "d.json")
     assert "Mismatches" not in text
     assert "| `x` | 100% |" in text
+
+
+# --- dates the text does not support ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("iso_date", "text", "supported"),
+    [
+        ("2026-11-03", "Rechnungsdatum: 03.11.2026", True),
+        ("2023-10-01", "Muster-Widerrufsformular ohne Datum", False),
+        ("2015-10-31", "Datum 31-10-15", True),
+        ("2015-10-31", "Datum 31.10.15", True),
+        ("2006-03-08", "Anhang 06-03-08_Bekanntmachung.doc", True),
+        ("2023-12-25", "Frohe Weihnachten! Kundennummer 202301", False),
+        ("2015-10-31", "Seite 15 von 20", False),
+    ],
+)
+def test_date_supported_by_text(iso_date, text, supported):
+    from app.utils.metadata_prompt import date_supported_by_text
+
+    assert date_supported_by_text(iso_date, text) is supported
+
+
+def test_normalize_metadata_drops_invented_date_only_with_text():
+    metadata = {"filename": "2023-10-01_Widerrufsformular"}
+    assert normalize_metadata(dict(metadata))["filename"] == "2023-10-01_Widerrufsformular"
+    assert normalize_metadata(dict(metadata), "   ")["filename"] == "2023-10-01_Widerrufsformular"
+    assert normalize_metadata(dict(metadata), "Widerrufsformular ohne Datum")["filename"] == "Widerrufsformular"
+    kept = normalize_metadata({"filename": "2026-11-03_Rechnung"}, "Datum 03.11.2026")
+    assert kept["filename"] == "2026-11-03_Rechnung"
+
+
+def test_invented_dates_are_counted_and_stripped_in_runs():
+    cases = [{"id": "a", "text": "AGB ohne Datum", "expected": {"date": None}}]
+    chat = _fake_chat('{"filename": "2023-10-01_AGB"}')
+    results = run_model(chat, "m", cases)
+    assert results[0]["actual"]["filename"] == "AGB"
+    report = evaluate_examples(results)
+    assert report["invented_date_count"] == 1
+    assert report["field_exact_match"] == 1.0

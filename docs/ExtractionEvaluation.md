@@ -95,6 +95,7 @@ Rules for gold values:
 | `field_accuracy` | The same per field. Shows *where* a model or prompt change helps or hurts. |
 | `complete_example_rate` | Share of cases where every field is right. |
 | `json_failure_rate` | Share of cases where no valid JSON came back, even after one re-ask. |
+| `invented_date_count` | Cases where the model wrote a real-looking date whose year does not occur in the text (an invented default). Production removes these too. |
 | `placeholder_date_count` | Cases where the model wrote a fake date such as `0000-00-00`. Production removes these, so they no longer hurt the `date` field, but a rising count shows a model drifting. |
 | `confidence_calibration_error` | Mean gap between the model's `confidence_score` and its real per-case accuracy. Lower is better. A high value means the confidence-review threshold cannot be trusted for that model. |
 | `latency_s` | Mean and maximum seconds per case, including a re-ask. |
@@ -114,6 +115,10 @@ Good cases cover a failure that happened in production: the gold values describe
 
 ## Known model quirks
 
+- When a document has no date, models tend to write a default date instead. In production (Dec 2026) about
+  12,000 documents had October 2023 dates (mostly `2023-10-01`, the training cut-off of the model that wrote
+  them) although "2023" appears nowhere in their text. `normalize_metadata()` now removes a date whose year is
+  not in the text, either as four digits or as the two-digit year of a numeric date (`31.10.15`).
 - Some models (seen with `gpt-6-luna`) write `0000-00-00` as the date when a document has none. The prompt now
   forbids placeholders, and `normalize_metadata()` removes a placeholder or impossible date from the filename
   before it is stored, so such documents are filed under their title alone.

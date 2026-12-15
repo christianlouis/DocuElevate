@@ -66,8 +66,9 @@ def build_metadata_prompt(text: str) -> str:
         "(such as report date, invoice date, or letter date) over line-item, due, completion, "
         "or historical dates. Infer ambiguous numeric date order from unambiguous dates elsewhere "
         "in the same document.\n"
-        "- **Missing Date**: Never invent a date and never use placeholders such as 0000-00-00 or "
-        "YYYY-MM-DD. If no document date is present, leave the date out of the filename.\n"
+        "- **Missing Date**: Never invent a date, never use today's date or a default date such as the first "
+        "of a month, and never use placeholders such as 0000-00-00 or YYYY-MM-DD. If the text does not "
+        "state a date with a year, leave the date out of the filename.\n"
         "- **Document Parties**: Extract sender and recipient only from document-level authorship or "
         "addressing. Do not use a report title, scope, or arbitrary person from a table as a party.\n"
         "- **Output Language**: Maintain the document's original language.\n\n"
@@ -157,13 +158,50 @@ def strip_placeholder_date(filename: str) -> str:
     return stripped[match.end() :].lstrip("_-. ")
 
 
-def normalize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+def date_supported_by_text(iso_date: str, text: str) -> bool:
+    """Return True when the year of ``iso_date`` (``YYYY-MM-DD``) is evidenced in the document text.
+
+    The year counts as evidenced when it appears as a four-digit number, or as the two-digit year of a numeric
+    date such as ``31.10.15``, ``31-10-15`` or ``15-10-31``. Models without a real date in the text tend to
+    write a default instead (seen in production: thousands of documents dated 2023-10-01, the training cut-off
+    of the model that wrote them), and such a date has no year anywhere in the text.
+    """
+    year = iso_date[:4]
+    if re.search(rf"(?<!\d){year}(?!\d)", text):
+        return True
+    yy = re.escape(year[2:])
+    numeric_date = rf"(?<!\d)\d{{1,2}}[./-]\d{{1,2}}[./-]{yy}(?!\d)|(?<!\d){yy}[./-]\d{{1,2}}[./-]\d{{1,2}}(?!\d)"
+    return re.search(numeric_date, text) is not None
+
+
+def strip_unsupported_date(filename: str, text: str) -> str:
+    """Remove a real-looking date prefix whose year does not occur in the document text.
+
+    A filename without a date prefix, or with a date the text supports, is returned unchanged.
+    """
+    stripped = filename.strip()
+    iso_date = filename_date(stripped)
+    if iso_date is None or date_supported_by_text(iso_date, text):
+        return filename
+    match = _LEADING_DATE_RE.match(stripped)
+    if match is None:  # pragma: no cover - filename_date() already matched
+        return filename
+    return stripped[match.end() :].lstrip("_-. ")
+
+
+def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     """Clean known model quirks from extracted metadata in place and return it.
 
-    Currently this drops placeholder dates such as ``0000-00-00`` from the suggested filename, so that a
-    document without a date is filed under its title instead of under a fake date.
+    * Placeholder or impossible dates such as ``0000-00-00`` are removed from the suggested filename.
+    * When the document ``text`` is given, a date whose year the text does not contain is removed too,
+      because the model invented it.
+
+    A document without a trustworthy date is then filed under its title alone instead of under a fake date.
     """
     suggested = metadata.get("filename")
     if isinstance(suggested, str) and suggested:
-        metadata["filename"] = strip_placeholder_date(suggested)
+        cleaned = strip_placeholder_date(suggested)
+        if text and text.strip():
+            cleaned = strip_unsupported_date(cleaned, text)
+        metadata["filename"] = cleaned
     return metadata

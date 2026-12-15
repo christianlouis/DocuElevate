@@ -287,6 +287,43 @@
         "language": "de",
         "reference_number": null
       }
+    },
+    {
+      "id": "terms-no-date",
+      "note": "Undated terms and conditions. Production models wrote 2023-10-01 for thousands of such documents.",
+      "text": "Muster-Widerrufsformular\n\n(Wenn du den Vertrag widerrufen willst, dann fülle bitte dieses Formular aus und sende es zurück.)\n\nAn: Versandhaus Nordlicht GmbH, Hafenweg 12, 20000 Beispielstadt\n\nHiermit widerrufe(n) ich/wir den von mir/uns abgeschlossenen Vertrag über den Kauf der folgenden Waren:\n______________________________\nBestellt am ____________ / erhalten am ____________\nName des/der Verbraucher(s): ______________________\nUnterschrift (nur bei Mitteilung auf Papier)",
+      "expected": {
+        "date": null,
+        "correspondent": "Versandhaus Nordlicht",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "order-two-digit-year",
+      "note": "Only a two-digit year (31-10-15); the date is real and must be kept.",
+      "text": "Vitalkost Europe GmbH\nBestellbestätigung   Kundennr. 51375-SC   Datum 31-10-15\n\nLieferadresse: E. Beispiel, Lindenweg 7, 12345 Musterstadt\n\nArt.-Nr.  Bezeichnung                 Menge   Preis\n4711      Obst & Gemüse Kapseln         2     59,90 EUR\n4712      Beeren Kapseln                1     59,90 EUR\nGesamt                                        179,70 EUR",
+      "expected": {
+        "date": "2015-10-31",
+        "correspondent": "Vitalkost",
+        "language": "de"
+      }
+    },
+    {
+      "id": "insurer-settlement-letter",
+      "note": "Business letter to a customer; should not fall into Sonstiges.",
+      "text": "Beispiel Versicherung AG · Schaden-Team · Tel. 0221 0000-307\n\nFrau Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nKöln, 18.03.2026\nSchadennummer: SN-26-118204\nVersicherte Immobilie: Lindenweg 7, 12345 Musterstadt\n\nLeistungszusage zur Schadenbehebung\n\nSehr geehrte Frau Beispiel,\n\nfür den gemeldeten Leitungswasserschaden vom 02.03.2026 sagen wir Ihnen die Übernahme der Kosten\nfür die Trocknung und die Reparatur des Fußbodens zu. Bitte reichen Sie uns die Rechnung des\nFachbetriebs ein, sobald die Arbeiten abgeschlossen sind.\n\nMit freundlichen Grüßen\nIhr Schaden-Team",
+      "expected": {
+        "date": "2026-03-18",
+        "correspondent": "Beispiel Versicherung",
+        "kommunikationsart": "Gewerbliche_Korrespondenz",
+        "kommunikationskategorie": [
+          "Geschaeftliche_Kommunikation",
+          "Finanz_und_Vertragsdokumente"
+        ],
+        "language": "de",
+        "reference_number": "SN-26-118204"
+      }
     }
   ]
 }

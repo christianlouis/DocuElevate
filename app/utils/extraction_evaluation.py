@@ -28,6 +28,7 @@ from app.utils.metadata_prompt import (
     AI_JSON_MAX_ATTEMPTS,
     AI_JSON_REPAIR_PROMPT,
     build_metadata_messages,
+    date_supported_by_text,
     filename_date,
     has_placeholder_date,
     normalize_metadata,
@@ -124,6 +125,7 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
     complete_examples = 0
     json_failures = 0
     placeholder_dates = 0
+    invented_dates = 0
     per_field: dict[str, list[int]] = {}
     calibration_gaps: list[float] = []
     rows: list[dict[str, Any]] = []
@@ -137,6 +139,9 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
         raw_filename = example.get("raw_filename", actual.get("filename"))
         if has_placeholder_date(raw_filename):
             placeholder_dates += 1
+        raw_date = filename_date(raw_filename)
+        if raw_date and example.get("text") and not date_supported_by_text(raw_date, example["text"]):
+            invented_dates += 1
         matches = {
             key: not failed and field_matches(key, value, actual_field_value(key, actual))
             for key, value in expected.items()
@@ -173,6 +178,7 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
         "field_accuracy": {key: hits / total for key, (hits, total) in sorted(per_field.items())},
         "json_failure_rate": json_failures / count if count else 0.0,
         "placeholder_date_count": placeholder_dates,
+        "invented_date_count": invented_dates,
         "confidence_calibration_error": statistics.fmean(calibration_gaps) if calibration_gaps else None,
         "details": rows,
     }
@@ -217,7 +223,7 @@ def extract_for_case(chat: ChatFn, model: str, text: str) -> tuple[dict[str, Any
     if metadata is None:
         return None, None
     raw_filename = metadata.get("filename") if isinstance(metadata.get("filename"), str) else None
-    return normalize_metadata(metadata), raw_filename
+    return normalize_metadata(metadata, text), raw_filename
 
 
 def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -236,6 +242,7 @@ def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list
             "expected": case.get("expected", {}),
             "actual": actual,
             "raw_filename": raw_filename,
+            "text": case["text"],
             "latency_s": round(time.perf_counter() - started, 3),
         }
         if error:
@@ -281,6 +288,9 @@ def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
         "| No valid JSON | " + " | ".join(pct(r["json_failure_rate"]) for r in reports.values()) + " |",
         "| Placeholder dates (e.g. 0000-00-00) | "
         + " | ".join(str(r["placeholder_date_count"]) for r in reports.values())
+        + " |",
+        "| Invented dates (year not in text) | "
+        + " | ".join(str(r.get("invented_date_count", 0)) for r in reports.values())
         + " |",
         "| Confidence calibration error | "
         + " | ".join(pct(r["confidence_calibration_error"]) for r in reports.values())
