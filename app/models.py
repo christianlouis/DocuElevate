@@ -887,7 +887,7 @@ class UserProfile(Base):
     ai_byok_provider = Column(String(20), nullable=True)
     ai_byok_model = Column(String(100), nullable=True)
     ai_byok_api_key = Column(Text, nullable=True)
-    # Own cloud OCR credentials (migration 080): provider name and its settings as encrypted JSON.
+    # Own cloud OCR credentials (migration 081): provider name and its settings as encrypted JSON.
     ocr_byok_provider = Column(String(20), nullable=True)
     ocr_byok_config = Column(Text, nullable=True)
 
