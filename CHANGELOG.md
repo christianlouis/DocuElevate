@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.235.0 (2026-12-15)
+
+### Features
+
+- **browser-extension**: Exclusion list, history, downloads, robust PDF detection (v1.5.2)
+  ([#1444](https://github.com/christianlouis/DocuElevate/pull/1444),
+  [`752ee8c`](https://github.com/christianlouis/DocuElevate/commit/752ee8c3ef12cc2c277732fbf894b9a81e918087))
+
+
 ## v0.234.0 (2026-12-15)
 
 ### Features
