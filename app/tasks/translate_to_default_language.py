@@ -149,6 +149,18 @@ def translate_to_default_language(
         )
         return {"status": "skipped", "reason": "auto_translate_disabled"}
 
+    from app.utils.ai_consent import ai_enabled_for_file, ai_enabled_for_owner
+
+    if not (ai_enabled_for_owner(owner_id) if owner_id else ai_enabled_for_file(file_id)):
+        log_task_progress(
+            task_id,
+            "translate_to_default_language",
+            "skipped",
+            "AI processing is turned off for this account",
+            file_id=file_id,
+        )
+        return {"status": "skipped", "reason": "ai_disabled_for_account"}
+
     target_language = _resolve_default_language(owner_id)
 
     # Nothing to do when the document is already in the target language.

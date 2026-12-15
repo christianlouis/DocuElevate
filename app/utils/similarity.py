@@ -139,6 +139,9 @@ def generate_embeddings(texts: list[str], model: str | None = None) -> list[list
     """Generate embeddings for a batch while preserving input order."""
     if not texts:
         return []
+    from app.utils.ai_consent import ensure_ai_allowed
+
+    ensure_ai_allowed("Embedding")
     model = model or settings.embedding_model
     truncated = [_truncate_text_for_embedding(text, model, settings.embedding_max_tokens) for text in texts]
     client = _get_embedding_client()

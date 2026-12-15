@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_gravatar_url, require_login
 from app.database import get_db
 from app.models import LocalUser, UserProfile
+from app.utils.ai_consent import default_ai_enabled
 from app.utils.i18n import SUPPORTED_LANGUAGE_CODES
 
 logger = logging.getLogger(__name__)
@@ -81,6 +82,13 @@ def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
     return profile
 
 
+def _effective_ai(profile: UserProfile) -> bool:
+    """Return the account's AI switch, falling back to the instance default."""
+    if profile.ai_processing_enabled is None:
+        return default_ai_enabled()
+    return bool(profile.ai_processing_enabled)
+
+
 # ---------------------------------------------------------------------------
 # Pydantic schemas
 # ---------------------------------------------------------------------------
@@ -100,6 +108,10 @@ class ProfileResponse(BaseModel):
     """Gravatar URL or ``data:`` URI for a custom uploaded avatar."""
     is_local_user: bool
     """True when the account was created via local email/password sign-up."""
+    ai_processing_enabled: bool
+    """Effective AI switch for this account (own choice, or the instance default)."""
+    ai_processing_choice: bool | None = None
+    """The account's own choice; ``None`` means it follows the instance default."""
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -112,6 +124,10 @@ class ProfileUpdateRequest(BaseModel):
     default_document_language: str | None = Field(
         default=None,
         description="ISO 639-1 code for the default document translation target language, e.g. 'en', 'de'",
+    )
+    ai_processing_enabled: bool | None = Field(
+        default=None,
+        description="Turn AI processing for this account on or off. Omit to leave it unchanged.",
     )
 
 
@@ -153,6 +169,8 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,
+        ai_processing_enabled=_effective_ai(profile),
+        ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
     )
 
 
@@ -213,6 +231,10 @@ async def update_profile(
             )
         profile.default_document_language = doc_lang or None  # type: ignore[assignment]
 
+    if body.ai_processing_enabled is not None and body.ai_processing_enabled != profile.ai_processing_enabled:
+        profile.ai_processing_enabled = body.ai_processing_enabled  # type: ignore[assignment]
+        logger.info("Account changed its AI processing switch to %s", body.ai_processing_enabled)
+
     if body.display_name is not None:
         profile.display_name = body.display_name.strip() or None  # type: ignore[assignment]
 
@@ -240,6 +262,8 @@ async def update_profile(
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,
+        ai_processing_enabled=_effective_ai(profile),
+        ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
     )
 
 

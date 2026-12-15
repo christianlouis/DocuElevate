@@ -1326,8 +1326,22 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, then Ghostscript) before marking an unparseable PDF as invalid.                                                          | `true`      |
 | `PDF_RASTERIZE_FALLBACK_ENABLED`  | If the repair fails, render the pages that are still readable to images (Poppler, 200 dpi, at most 200 pages) and continue with OCR. Costs an OCR run per page. | `false`     |
 | `SPLIT_PAGE_OCR_ENABLED`          | When a PDF has no text layer, read each page with Tesseract before looking for document boundaries (multi-document scans). | `true`      |
+| `AI_PROCESSING_DEFAULT_ENABLED`   | AI processing for accounts that have not chosen in their profile. Each account can turn AI off; then no text or page image of its documents goes to an AI or cloud OCR provider (see [AI processing per account](#ai-processing-per-account)). | `true`      |
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
+
+### AI processing per account
+
+Each account can turn AI processing off on its profile page (`/profile`). Admins can set it per user in the user management API (`PUT /api/admin/users/{user_id}`). An account that has not chosen follows `AI_PROCESSING_DEFAULT_ENABLED`.
+
+When AI processing is off for an account, none of its document text or page images go to an AI or cloud OCR provider:
+
+- Metadata extraction, OCR text refinement, translation and the AI text-quality checks are skipped. The document is still processed and delivered, with the original file name and without AI metadata.
+- OCR runs only with local engines (Tesseract, EasyOCR). Azure, Mistral, Google Document AI and AWS Textract are left out, and several OCR results are merged without AI (`longest`).
+- The AI check for multi-document scans is skipped; the rule-based proposal is kept (`detail = ai_disabled_for_account`).
+- No embeddings are computed, so the account's documents are not added to the vector index. Knowledge search, document chat and on-the-fly translation answer with HTTP 403 for that account, and documents of such an account that are shared with others are left out of their chat and research answers.
+
+Every Celery task that receives a `file_id` or `owner_id` also checks the switch before it starts. Any AI call such a task makes for an account with AI off is refused, even where the task has no explicit check of its own. If the setting cannot be read, AI is treated as off.
 
 ### Azure Document Intelligence (Legacy)
 

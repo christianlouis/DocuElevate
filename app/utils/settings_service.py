@@ -3375,6 +3375,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "ai_processing_default_enabled": {
+        "category": "Processing",
+        "description": (
+            "AI processing for accounts that have not chosen themselves. When an account turns AI off, "
+            "no text or page image of its documents goes to an AI or cloud OCR provider. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_ai_review_enabled": {
         "category": "Processing",
         "description": (

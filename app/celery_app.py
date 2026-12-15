@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 # Celery replaces/configures loggers during worker startup, so apply the
 # safeguard both now and after Celery has installed its handlers.
 restrict_sensitive_provider_logging()
+
+# Apply the per-account AI switch to every task that names a file or an owner.
+from app.utils.ai_consent import install_celery_guard  # noqa: E402
+
+install_celery_guard()
 after_setup_logger.connect(restrict_sensitive_provider_logging)
 after_setup_task_logger.connect(restrict_sensitive_provider_logging)
 

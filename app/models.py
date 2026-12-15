@@ -876,6 +876,10 @@ class UserProfile(Base):
     # NULL means "use the global DEFAULT_DOCUMENT_LANGUAGE setting".
     default_document_language = Column(String(10), nullable=True)
 
+    # Per-account AI switch (migration 078). NULL = instance default (AI_PROCESSING_DEFAULT_ENABLED).
+    # False = no document text or page image of this account goes to an AI or cloud OCR provider.
+    ai_processing_enabled = Column(Boolean, nullable=True)
+
     # UI colour scheme preference: "light" | "dark" | "system" (NULL = "system")
     preferred_theme = Column(String(10), nullable=True)
 

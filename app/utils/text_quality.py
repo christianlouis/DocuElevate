@@ -239,7 +239,19 @@ def check_text_quality(text: str, text_source: TextSource) -> TextQualityResult:
             feedback="Digitally-created PDF – text quality assumed correct; no AI check performed.",
         )
 
-    # 2. Trivial case: empty or whitespace-only text.
+    # 2. The account has AI processing turned off: keep the text, send nothing out.
+    from app.utils.ai_consent import ai_blocked
+
+    if ai_blocked() and text.strip():
+        logger.info("[text_quality] Skipping AI quality check: AI processing is off for this account.")
+        return TextQualityResult(
+            is_good_quality=True,
+            quality_score=50,
+            text_source=text_source,
+            feedback="AI processing is turned off for this account; no AI check performed.",
+        )
+
+    # 3. Trivial case: empty or whitespace-only text.
     stripped = text.strip()
     if not stripped:
         logger.info("[text_quality] Text is empty; marking as poor quality.")
