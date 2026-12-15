@@ -463,6 +463,7 @@ Monitor historical and new-mail scan rates, candidates waiting for download, act
 | `IMAP1_POLL_INTERVAL_MINUTES` | Frequency in minutes to poll for new mail.                  | `5`               |
 | `IMAP_READONLY_MODE`          | When `true`, fetches and processes attachments but does **not** modify the mailbox (no starring, labeling, deleting, or flag changes). Use for pre-production instances sharing a mailbox with production. Default: `false`. | `false` |
 | `IMAP_ATTACHMENT_FILTER`      | System-wide fallback for which attachment types are ingested when no ingestion profile is assigned to a mailbox. `documents_only` (default) ingests PDFs and office files only — images are skipped. `all` ingests every supported file type including images. Individual IMAP accounts can override this using ingestion profiles. | `documents_only` |
+| `IMAP_ATTACHMENT_EXCLUDE_PATTERNS` | Comma-separated filename patterns (globs, case-insensitive) of attachments to skip even when their file type is allowed. The default skips Sophos UTM update notes (`u2d-desc-*.txt`) and mail-server spam reports. Add e.g. `warning*.txt` to skip "attachment removed" notes. Set to an empty value to ingest every allowed attachment. To remove such files that were already imported, see [Junk cleanup](#junk-attachment-cleanup). | `u2d-desc-*.txt,SpamAssassinReport.txt,mailscanner-information.txt` |
 
 #### IMAP Ingestion Profiles
 
@@ -515,6 +516,33 @@ Credentials are encrypted at rest using Fernet encryption.
 
 - Individual connection failures are handled gracefully and recorded on the integration's `last_error` field without interrupting the polling of other integrations.
 - The polling loop runs every minute and processes all active IMAP sources (system-level and per-user) in sequence.
+
+#### Junk attachment cleanup
+
+`IMAP_ATTACHMENT_EXCLUDE_PATTERNS` only affects new mail. To remove junk attachments that were already imported,
+run the maintenance command inside an API or worker container. It is a dry run unless you pass `--apply`:
+
+```bash
+python -m app.utils.junk_cleanup --group sophos-up2date                 # dry run: counts and examples
+python -m app.utils.junk_cleanup --group sophos-up2date --apply         # back up, then remove
+python -m app.utils.junk_cleanup --revert /workdir/junk-cleanup/<run>/rows.jsonl.gz
+python -m app.utils.junk_cleanup --purge  /workdir/junk-cleanup/<run>/rows.jsonl.gz   # delete quarantined files
+```
+
+Groups: `sophos-up2date` (`u2d-desc-*.txt`) and `mail-system` (SpamAssassin reports, "attachment removed" warnings,
+delivery status notes). `--integration-id N` limits the run to one source. `--apply` writes every affected database
+row to a gzip backup first, moves the files to a quarantine folder next to it, and removes the documents from
+search. Documents under legal hold, or that someone shared, commented on or annotated, are skipped. Copies already
+delivered to storage destinations are not removed.
+
+To remove the copies that were already delivered to storage destinations, run
+`python -m app.utils.destination_cleanup` with the same `--group`/`--integration-id` options **before**
+`junk_cleanup --apply` (it reads the delivered names from the document records). It is a dry run by default and
+reports per destination how many copies it found and how a removal is undone. `--apply` removes them the
+reversible way (Dropbox delete with revision restore, Google Drive/Notion trash, OneDrive recycle bin, Paperless
+trash, S3 delete markers on versioned buckets, otherwise a move into a `_junk-cleanup/` folder for WebDAV,
+Nextcloud, SFTP and S3) and writes a manifest; `--restore MANIFEST` undoes it. Only exact delivered names that no
+other document of the owner uses are matched. E-mail destinations cannot be cleaned up and are only reported.
 
 ### Authentication
 
