@@ -1,6 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale | default('en') }}">
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('calm') }}">
     <head>
+    <script>
+      (function () {
+        var t = localStorage.getItem('uiTheme');
+        if (t && /^(calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{{ _("app.name") }} - {{ _("auth.signup_title") }}</title>

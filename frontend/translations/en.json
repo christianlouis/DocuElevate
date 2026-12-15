@@ -2858,5 +2858,17 @@
   "integrations.ai_off_badge": "No AI",
   "admin.overview.queue_partial": "Some queues not readable",
   "queue.state_unreachable": "Redis not reachable: queue length unknown",
-  "queue.state_partial": "Some queues could not be read: at least this many waiting"
+  "queue.state_partial": "Some queues could not be read: at least this many waiting",
+  "profile.appearance_heading": "Appearance",
+  "profile.appearance_hint": "Pick how DocuElevate looks. The choice is saved in this browser and applies right away.",
+  "profile.theme_default": "Default",
+  "profile.theme_default_hint": "Whatever your administrator set",
+  "profile.theme_calm": "Calm",
+  "profile.theme_calm_hint": "Petrol, quiet, generous",
+  "profile.theme_paper": "Paper",
+  "profile.theme_paper_hint": "Warm colours, serif headings",
+  "profile.theme_precision": "Precision",
+  "profile.theme_precision_hint": "Cool, compact, technical",
+  "profile.theme_classic": "Classic",
+  "profile.theme_classic_hint": "The previous look"
 }

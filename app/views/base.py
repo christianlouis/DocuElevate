@@ -103,11 +103,28 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
         db.close()
 
 
+UI_THEMES: tuple[str, ...] = ("calm", "paper", "precision", "classic")
+"""Theme names the stylesheet knows (frontend/themes.css). Keep in sync with settings_service options."""
+
+DEFAULT_UI_THEME = "calm"
+
+
+def resolve_ui_theme(value: object) -> str:
+    """Return a known theme name for *value*, falling back to the default theme.
+
+    The value ends up in an HTML attribute, so anything outside the allow-list is dropped.
+    """
+    name = str(value or "").strip().lower()
+    return name if name in UI_THEMES else DEFAULT_UI_THEME
+
+
 def _inject_global_context(ctx: dict) -> None:
     """Inject shared global variables into every template context dict."""
     ctx.setdefault("version", settings.version)
     ctx.setdefault("release_name", getattr(settings, "release_name", None))
     ctx.setdefault("ui_default_color_scheme", getattr(settings, "ui_default_color_scheme", "system"))
+    ctx.setdefault("ui_theme", resolve_ui_theme(getattr(settings, "ui_theme", DEFAULT_UI_THEME)))
+    ctx.setdefault("ui_themes", UI_THEMES)
     ctx.setdefault("multi_user_enabled", getattr(settings, "multi_user_enabled", False))
     ctx.setdefault("auth_enabled", getattr(settings, "auth_enabled", True))
     ctx.setdefault(

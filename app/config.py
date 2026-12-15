@@ -1823,6 +1823,16 @@ class Settings(BaseSettings):
         ),
     )
 
+    ui_theme: str = Field(
+        default="calm",
+        description=(
+            "Default look of the web interface. "
+            "Options: 'calm' (petrol, quiet), 'paper' (warm, serif headings), "
+            "'precision' (cool, compact), 'classic' (the look before themes). "
+            "Individual users can pick another theme under Account > Profile; their choice is kept in the browser."
+        ),
+    )
+
     # Per-user upload rate limiting (health-aware, Redis-backed sliding window)
     upload_rate_limit_per_user: int = Field(
         default=20,

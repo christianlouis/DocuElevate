@@ -121,6 +121,39 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fun
 });
 
 // ---------------------------------------------------------------------------
+// UI theme
+// Stored in localStorage under 'uiTheme'. Absence means "use the server
+// default" (data-theme-default on <html>, from the UI_THEME setting).
+// ---------------------------------------------------------------------------
+
+var UI_THEMES = ['calm', 'paper', 'precision', 'classic'];
+
+/**
+ * Apply a theme and remember it in this browser.
+ * Pass an empty string to go back to the server default.
+ * @param {string} name - one of UI_THEMES, or '' for the default
+ * @returns {string} the theme now in effect
+ */
+function setUiTheme(name) {
+  var root = document.documentElement;
+  var fallback = root.getAttribute('data-theme-default') || 'calm';
+  if (name && UI_THEMES.indexOf(name) !== -1) {
+    localStorage.setItem('uiTheme', name);
+    root.setAttribute('data-theme', name);
+    return name;
+  }
+  localStorage.removeItem('uiTheme');
+  root.setAttribute('data-theme', fallback);
+  return fallback;
+}
+
+/** The theme the user picked in this browser, or '' when they follow the default. */
+function getStoredUiTheme() {
+  var stored = localStorage.getItem('uiTheme') || '';
+  return UI_THEMES.indexOf(stored) !== -1 ? stored : '';
+}
+
+// ---------------------------------------------------------------------------
 // Account avatar
 // ---------------------------------------------------------------------------
 // The account menu itself is rendered by the server (base.html, from

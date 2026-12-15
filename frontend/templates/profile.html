@@ -99,6 +99,43 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
     </div>
   </section>
 
+  <!-- ── Appearance card (theme, kept in this browser) ─────────────────── -->
+  <section
+    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
+    aria-labelledby="appearance-heading"
+    x-data="{ theme: (typeof getStoredUiTheme === 'function') ? getStoredUiTheme() : '' }"
+  >
+    <h2 id="appearance-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-1">
+      <i class="fas fa-palette text-gray-400 mr-2" aria-hidden="true"></i>{{ _("profile.appearance_heading") }}
+    </h2>
+    <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ _("profile.appearance_hint") }}</p>
+    <fieldset>
+      <legend class="sr-only">{{ _("profile.appearance_heading") }}</legend>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        {% set theme_options = [
+          ("", _("profile.theme_default"), _("profile.theme_default_hint"), ["#ffffff", "#e5e7eb", "#6b7280"]),
+          ("calm", _("profile.theme_calm"), _("profile.theme_calm_hint"), ["#f5f8f8", "#006b63", "#162f32"]),
+          ("paper", _("profile.theme_paper"), _("profile.theme_paper_hint"), ["#faf7f1", "#924327", "#302920"]),
+          ("precision", _("profile.theme_precision"), _("profile.theme_precision_hint"), ["#f4f6fc", "#3648b6", "#172139"]),
+          ("classic", _("profile.theme_classic"), _("profile.theme_classic_hint"), ["#f9fafb", "#2563eb", "#111827"]),
+        ] %}
+        {% for value, label, hint, swatches in theme_options %}
+        <label class="relative flex cursor-pointer flex-col gap-2 rounded-lg border p-3 text-sm transition"
+               :class="theme === '{{ value }}' ? 'border-blue-600 ring-2 ring-blue-600' : 'border-gray-200 dark:border-gray-600 hover:border-gray-300'">
+          <input type="radio" name="ui-theme" value="{{ value }}" class="sr-only"
+                 :checked="theme === '{{ value }}'"
+                 @change="setUiTheme('{{ value }}'); theme = '{{ value }}'" />
+          <span class="flex gap-1" aria-hidden="true">
+            {% for color in swatches %}<span class="h-4 w-4 rounded-full border border-black/10" style="background-color: {{ color }}"></span>{% endfor %}
+          </span>
+          <span class="font-medium text-gray-900 dark:text-white">{{ label }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ hint }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  </section>
+
   <!-- ── General info card ──────────────────────────────────────────────── -->
   <section
     class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"

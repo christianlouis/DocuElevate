@@ -1,0 +1,240 @@
+/* frontend/themes.css
+ * UI themes. Imported by input.css and compiled into static/styles.css.
+ *
+ * How it works: Tailwind v4 utilities read their colours, fonts and radii
+ * from CSS variables (bg-blue-600 -> var(--color-blue-600)). A theme sets
+ * these variables on <html data-theme="...">, so every existing template
+ * changes look without touching its classes.
+ *
+ * - blue-* and indigo-* become the theme's accent scale (they are the two
+ *   "primary" colours used across the templates).
+ * - gray-* becomes the theme's tinted neutral scale.
+ * - --dk-* variables feed the dark-mode overrides in input.css.
+ *
+ * "classic" sets nothing and keeps the old look.
+ * Status colours (green, red, yellow/amber, orange) are left alone on purpose:
+ * they carry meaning and must stay recognisable in every theme.
+ *
+ * Add a theme: copy a block, change the values, add its name to
+ * UI_THEMES in app/views/base.py and the options in settings_service.py.
+ */
+
+/* ── Self-hosted fonts (see static/fonts/README.md) ───────────────────────── */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 1000;
+  src: url("/static/fonts/dm-sans-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/static/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url("/static/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url("/static/fonts/source-serif-4-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("/static/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+
+/* ── Calm: petrol, quiet, generous ────────────────────────────────────────── */
+html[data-theme="calm"] {
+  --color-blue-50: #eef7f6;
+  --color-blue-100: #d3edea;
+  --color-blue-200: #a8dad4;
+  --color-blue-300: #74c2b9;
+  --color-blue-400: #3fa79c;
+  --color-blue-500: #1a8c81;
+  --color-blue-600: #006b63;
+  --color-blue-700: #005852;
+  --color-blue-800: #054742;
+  --color-blue-900: #083b37;
+  --color-blue-950: #04231f;
+  --color-indigo-50: #eef7f6;
+  --color-indigo-100: #d3edea;
+  --color-indigo-200: #a8dad4;
+  --color-indigo-300: #74c2b9;
+  --color-indigo-400: #3fa79c;
+  --color-indigo-500: #1a8c81;
+  --color-indigo-600: #006b63;
+  --color-indigo-700: #005852;
+  --color-indigo-800: #054742;
+  --color-indigo-900: #083b37;
+  --color-indigo-950: #04231f;
+  --color-gray-50: #f5f8f8;
+  --color-gray-100: #ebf0f0;
+  --color-gray-200: #dce4e4;
+  --color-gray-300: #c3cfcf;
+  --color-gray-400: #8fa2a3;
+  --color-gray-500: #5e7577;
+  --color-gray-600: #486164;
+  --color-gray-700: #344b4e;
+  --color-gray-800: #22383a;
+  --color-gray-900: #162f32;
+  --color-gray-950: #0d1c1d;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
+  --dk-bg: #0d1c1d;
+  --dk-surface: #142829;
+  --dk-surface-2: #1e3537;
+  --dk-surface-3: #2a4446;
+  --dk-text-strong: #f3fbfa;
+  --dk-text: #e7f5f3;
+  --dk-text-soft: #c7dbd9;
+  --dk-muted: #a1bab8;
+  --dk-muted-2: #7d9896;
+  --dk-accent: #5ee1cf;
+  --dk-primary-tint: #12403c;
+  --dk-primary-text: #a6efe4;
+}
+
+/* ── Paper: warm, personal, serif headings ────────────────────────────────── */
+html[data-theme="paper"] {
+  --color-blue-50: #fbf1ec;
+  --color-blue-100: #f6dfd3;
+  --color-blue-200: #edbfa8;
+  --color-blue-300: #e09878;
+  --color-blue-400: #cc7150;
+  --color-blue-500: #b45836;
+  --color-blue-600: #924327;
+  --color-blue-700: #7a3820;
+  --color-blue-800: #622d1b;
+  --color-blue-900: #4e2417;
+  --color-blue-950: #2c130b;
+  --color-indigo-50: #fbf1ec;
+  --color-indigo-100: #f6dfd3;
+  --color-indigo-200: #edbfa8;
+  --color-indigo-300: #e09878;
+  --color-indigo-400: #cc7150;
+  --color-indigo-500: #b45836;
+  --color-indigo-600: #924327;
+  --color-indigo-700: #7a3820;
+  --color-indigo-800: #622d1b;
+  --color-indigo-900: #4e2417;
+  --color-indigo-950: #2c130b;
+  --color-gray-50: #faf7f1;
+  --color-gray-100: #f3eee5;
+  --color-gray-200: #e7dfd3;
+  --color-gray-300: #d4c8b8;
+  --color-gray-400: #a99c8c;
+  --color-gray-500: #7a6e62;
+  --color-gray-600: #695e54;
+  --color-gray-700: #50473f;
+  --color-gray-800: #3b342d;
+  --color-gray-900: #302920;
+  --color-gray-950: #211d19;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4", ui-serif, Georgia, serif;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --dk-bg: #211d19;
+  --dk-surface: #2f2923;
+  --dk-surface-2: #3b342d;
+  --dk-surface-3: #4a4139;
+  --dk-text-strong: #fff8ee;
+  --dk-text: #faf1e5;
+  --dk-text-soft: #e3d6c7;
+  --dk-muted: #ccbeb0;
+  --dk-muted-2: #a8998a;
+  --dk-accent: #ffb694;
+  --dk-primary-tint: #4a2a1c;
+  --dk-primary-text: #ffcdb5;
+}
+html[data-theme="paper"] h1,
+html[data-theme="paper"] h2,
+html[data-theme="paper"] .font-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* ── Precision: cool, compact, technical ──────────────────────────────────── */
+html[data-theme="precision"] {
+  --color-blue-50: #eef1fd;
+  --color-blue-100: #dde3fb;
+  --color-blue-200: #bcc7f6;
+  --color-blue-300: #94a4ee;
+  --color-blue-400: #6c7fe1;
+  --color-blue-500: #4d61ce;
+  --color-blue-600: #3648b6;
+  --color-blue-700: #2c3a94;
+  --color-blue-800: #252f76;
+  --color-blue-900: #1f275e;
+  --color-blue-950: #131838;
+  --color-indigo-50: #eef1fd;
+  --color-indigo-100: #dde3fb;
+  --color-indigo-200: #bcc7f6;
+  --color-indigo-300: #94a4ee;
+  --color-indigo-400: #6c7fe1;
+  --color-indigo-500: #4d61ce;
+  --color-indigo-600: #3648b6;
+  --color-indigo-700: #2c3a94;
+  --color-indigo-800: #252f76;
+  --color-indigo-900: #1f275e;
+  --color-indigo-950: #131838;
+  --color-gray-50: #f4f6fc;
+  --color-gray-100: #e9edf7;
+  --color-gray-200: #d8deec;
+  --color-gray-300: #bcc4d9;
+  --color-gray-400: #8c97b3;
+  --color-gray-500: #5f6a88;
+  --color-gray-600: #505c79;
+  --color-gray-700: #3b4560;
+  --color-gray-800: #283149;
+  --color-gray-900: #172139;
+  --color-gray-950: #101423;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --dk-bg: #101423;
+  --dk-surface: #1a2135;
+  --dk-surface-2: #242c44;
+  --dk-surface-3: #313a55;
+  --dk-text-strong: #f6f8ff;
+  --dk-text: #eff2ff;
+  --dk-text-soft: #d3daef;
+  --dk-muted: #afbad5;
+  --dk-muted-2: #8893b0;
+  --dk-accent: #acbcff;
+  --dk-primary-tint: #232c5a;
+  --dk-primary-text: #c4cfff;
+}
+
+/* Every theme: body text uses the theme font (Tailwind's preflight sets it on
+   html, but some templates set font-family inline). */
+html[data-theme="calm"] body,
+html[data-theme="paper"] body,
+html[data-theme="precision"] body {
+  font-family: var(--font-sans);
+}
+
+/* Dark mode: accent-coloured text and links use the light accent of the theme
+   so they stay readable on dark surfaces. */
+html.dark[data-theme="calm"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700),
+html.dark[data-theme="paper"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700),
+html.dark[data-theme="precision"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700) {
+  color: var(--dk-accent);
+}

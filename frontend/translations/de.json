@@ -2715,5 +2715,17 @@
   "integrations.ai_off_badge": "Ohne KI",
   "admin.overview.queue_partial": "Einige Warteschlangen nicht lesbar",
   "queue.state_unreachable": "Redis nicht erreichbar: Länge unbekannt",
-  "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten"
+  "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten",
+  "profile.appearance_heading": "Darstellung",
+  "profile.appearance_hint": "Wähle, wie DocuElevate aussieht. Die Wahl gilt sofort und wird in diesem Browser gespeichert.",
+  "profile.theme_default": "Standard",
+  "profile.theme_default_hint": "Was dein Admin eingestellt hat",
+  "profile.theme_calm": "Ruhig",
+  "profile.theme_calm_hint": "Petrol, ruhig, großzügig",
+  "profile.theme_paper": "Papier",
+  "profile.theme_paper_hint": "Warme Farben, Überschriften mit Serifen",
+  "profile.theme_precision": "Präzise",
+  "profile.theme_precision_hint": "Kühl, kompakt, technisch",
+  "profile.theme_classic": "Klassisch",
+  "profile.theme_classic_hint": "Das bisherige Aussehen"
 }

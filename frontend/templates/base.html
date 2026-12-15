@@ -1,5 +1,8 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale | default('en') }}" data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}">
+<html lang="{{ current_locale | default('en') }}"
+      data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}"
+      data-theme="{{ ui_theme | default('calm') }}"
+      data-theme-default="{{ ui_theme | default('calm') }}">
   <head>
     <meta charset="UTF-8" />
     <title>{% block title %}DocuElevate{% endblock %}</title>
@@ -11,6 +14,10 @@
         var serverDefault = document.documentElement.getAttribute('data-color-scheme-default') || 'system';
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
         var scheme = stored || serverDefault;
+        var storedTheme = localStorage.getItem('uiTheme');
+        if (storedTheme && /^(calm|paper|precision|classic)$/.test(storedTheme)) {
+          document.documentElement.setAttribute('data-theme', storedTheme);
+        }
         if (scheme === 'dark' || (scheme === 'system' && prefersDark)) {
           document.documentElement.classList.add('dark');
         }
