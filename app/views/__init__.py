@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from app.views.account import router as account_router  # Account area entry and moved pages
 from app.views.admin import router as admin_router
+from app.views.admin_tribes import router as admin_tribes_router
 from app.views.admin_users import router as admin_users_router
 from app.views.api_tokens import router as api_tokens_router
 from app.views.audit_logs import router as audit_logs_router
@@ -41,6 +42,7 @@ from app.views.shared_links import router as shared_links_router
 from app.views.status import router as status_router
 from app.views.subscriptions import router as subscriptions_router  # Pricing + subscription pages
 from app.views.system_reset import router as system_reset_router  # System reset / factory reset
+from app.views.tribe_manage import router as tribe_manage_router
 from app.views.tribes import router as tribes_router
 from app.views.webhooks import router as webhooks_router
 from app.views.wizard import router as wizard_router
@@ -51,6 +53,8 @@ router.include_router(wizard_router)  # Wizard first (for /setup)
 router.include_router(db_wizard_router)  # Database wizard
 router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management
+router.include_router(admin_tribes_router)  # Admin shared Tribes
+router.include_router(tribe_manage_router)  # Management page for Tribe admins
 router.include_router(api_tokens_router)  # API token management
 router.include_router(shared_links_router)  # Shared links management
 router.include_router(share_router)  # Public share landing pages (no auth)

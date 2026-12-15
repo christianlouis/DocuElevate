@@ -78,9 +78,13 @@
                 <span class="ml-2">{{ _("tribes.one_tenant_only") }}</span>
               </p>
             </div>
+            <div class="flex gap-2">
+            <a x-show="tribe.role === 'admin' && !tribe.personal" :href="'/tribe/' + encodeURIComponent(tribe.tribe_id)"
+               class="min-h-10 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ _("tribe_manage.open") }}</a>
             <button type="button" @click="toggle(tribe)" class="min-h-10 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
               <span x-text="tribe.expanded ? i18n.hideDetails : i18n.manage"></span>
             </button>
+            </div>
           </header>
 
           <div x-show="tribe.expanded" x-cloak class="space-y-6 p-5">

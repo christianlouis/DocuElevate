@@ -1,0 +1,77 @@
+"""Management page for a shared Tribe (family or team), for its admins (#1431).
+
+The instance admin works under ``/admin``. Whoever runs a family or a team gets
+this page instead: members and roles, invitations, the AI default, the AI rule
+for shared sources and the Tribe's AI key. Each Tribe admin only sees Tribes
+they administer, so separation between Tribes holds here as everywhere else.
+"""
+
+import logging
+
+from fastapi import Depends, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Session
+
+from app.models import Tribe, TribeMembership
+from app.utils.tribe_scope import personal_tribe_id
+from app.utils.user_scope import get_current_owner_id
+from app.views.base import APIRouter, get_db, require_login, settings, templates
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+# Address of the management area; one place so a later rename only touches this line.
+TRIBE_MANAGE_PATH = "/tribe"
+
+
+def managed_tribes(db: Session, owner_id: str) -> list[dict]:
+    """Return the shared Tribes *owner_id* administers (personal Tribes are left out)."""
+    rows = (
+        db.query(TribeMembership, Tribe)
+        .join(Tribe, Tribe.id == TribeMembership.tribe_id)
+        .filter(TribeMembership.user_id == owner_id, TribeMembership.role == "admin")
+        .order_by(Tribe.name.asc())
+        .all()
+    )
+    return [
+        {"id": tribe.id, "name": tribe.name}
+        for _membership, tribe in rows
+        if tribe.id != personal_tribe_id(owner_id, tribe.tenant_id)
+    ]
+
+
+@router.get(TRIBE_MANAGE_PATH)
+@require_login
+async def tribe_manage_home(request: Request, db: Session = Depends(get_db)):
+    """Open the only managed Tribe directly, or list them when there are several or none."""
+    owner_id = get_current_owner_id(request)
+    tribes = managed_tribes(db, owner_id) if owner_id else []
+    if len(tribes) == 1:
+        return RedirectResponse(url=f"{TRIBE_MANAGE_PATH}/{tribes[0]['id']}", status_code=302)
+    return templates.TemplateResponse(
+        "tribe/index.html",
+        {"request": request, "app_version": settings.version, "tribes": tribes, "base_path": TRIBE_MANAGE_PATH},
+    )
+
+
+@router.get(TRIBE_MANAGE_PATH + "/{tribe_id}")
+@require_login
+async def tribe_manage_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
+    """Management page of one Tribe; only its admins get it, everyone else goes back to the list."""
+    owner_id = get_current_owner_id(request)
+    tribes = managed_tribes(db, owner_id) if owner_id else []
+    current = next((t for t in tribes if t["id"] == tribe_id), None)
+    if current is None:
+        logger.info("Refused Tribe management page for a non-admin")
+        return RedirectResponse(url=TRIBE_MANAGE_PATH, status_code=302)
+    return templates.TemplateResponse(
+        "tribe/manage.html",
+        {
+            "request": request,
+            "app_version": settings.version,
+            "tribe": current,
+            "tribes": tribes,
+            "base_path": TRIBE_MANAGE_PATH,
+            "byok_enabled": bool(getattr(settings, "ai_byok_enabled", False)),
+        },
+    )

@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}{{ tribe.name }} · {{ _("tribe_manage.page_title") }}{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="tribeManage()" x-init="load()">
+  <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div>
+      <p class="text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.heading") }}</p>
+      <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ tribe.name }}</h1>
+    </div>
+    {% if tribes|length > 1 %}
+    <div>
+      <label for="tribe-switch" class="block text-xs text-gray-500">{{ _("tribe_manage.switch") }}</label>
+      <select id="tribe-switch" class="mt-1 rounded-md border-gray-300 text-sm shadow-sm"
+              @change="window.location.href = {{ base_path | tojson }} + '/' + encodeURIComponent($event.target.value)">
+        {% for other in tribes %}
+        <option value="{{ other.id }}" {% if other.id == tribe.id %}selected{% endif %}>{{ other.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+
+  <aside class="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-100">
+    <p class="font-semibold">{{ _("tribe_manage.what_title") }}</p>
+    <p class="mt-1">{{ _("tribe_manage.what_body") }}</p>
+  </aside>
+
+  <div x-show="notice" x-cloak class="mb-4 rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"
+       :class="noticeError ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'">
+    <span x-text="notice"></span>
+  </div>
+
+  <nav aria-label="{{ _('tribe_manage.sections') }}" class="mb-6 flex flex-wrap gap-2 text-sm">
+    <a href="#members" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.members") }}</a>
+    <a href="#invite" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.invite") }}</a>
+    <a href="#ai" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.ai") }}</a>
+    <a href="#ai-key" class="rounded-full bg-white px-3 py-1 shadow hover:bg-gray-50 dark:bg-gray-800">{{ _("tribe_manage.ai_key") }}</a>
+  </nav>
+
+  {# ── Members ───────────────────────────────────────────────────────── #}
+  <section id="members" aria-labelledby="members-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="members-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.members") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.members_intro") }}</p>
+    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+      <template x-for="member in members" :key="member.membership_id">
+        <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <span class="text-sm text-gray-900 dark:text-white" x-text="member.user_id"></span>
+          <div class="flex items-center gap-2">
+            <label class="sr-only" :for="'role-' + member.membership_id">{{ _("tribe_manage.role") }}</label>
+            <select :id="'role-' + member.membership_id" x-model="member.role" @change="changeRole(member)" :disabled="busy"
+                    class="rounded-md border-gray-300 text-sm shadow-sm">
+              <option value="member">{{ _("tribe_manage.role_member") }}</option>
+              <option value="routing_manager">{{ _("tribe_manage.role_routing_manager") }}</option>
+              <option value="admin">{{ _("tribe_manage.role_admin") }}</option>
+            </select>
+            <button type="button" @click="removeMember(member)" :disabled="busy"
+                    class="text-sm text-red-600 hover:text-red-800 disabled:opacity-50">{{ _("tribe_manage.remove") }}</button>
+          </div>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  {# ── Invitations ───────────────────────────────────────────────────── #}
+  <section id="invite" aria-labelledby="invite-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="invite-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.invite") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.invite_intro") }}</p>
+    <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="invite()">
+      <div class="min-w-[14rem] flex-1">
+        <label for="invitee" class="block text-xs text-gray-500">{{ _("tribe_manage.invitee") }}</label>
+        <input id="invitee" type="text" required maxlength="320" x-model="draft.invitee_id" autocomplete="off"
+               class="mt-1 w-full rounded-md border-gray-300 text-sm shadow-sm">
+      </div>
+      <div>
+        <label for="invite-role" class="block text-xs text-gray-500">{{ _("tribe_manage.role") }}</label>
+        <select id="invite-role" x-model="draft.role" class="mt-1 rounded-md border-gray-300 text-sm shadow-sm">
+          <option value="member">{{ _("tribe_manage.role_member") }}</option>
+          <option value="routing_manager">{{ _("tribe_manage.role_routing_manager") }}</option>
+          <option value="admin">{{ _("tribe_manage.role_admin") }}</option>
+        </select>
+      </div>
+      <button type="submit" :disabled="busy"
+              class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        {{ _("tribe_manage.create_invite") }}
+      </button>
+    </form>
+    <div x-show="inviteLink" x-cloak class="mt-4 rounded-md border border-green-200 bg-green-50 p-3">
+      <p class="text-sm font-semibold text-green-900">{{ _("tribe_manage.link_once_title") }}</p>
+      <p class="mt-1 text-xs text-green-800">{{ _("tribe_manage.link_once_help") }}</p>
+      <div class="mt-2 flex gap-2">
+        <input type="text" readonly :value="inviteLink" aria-label="{{ _('tribe_manage.link_label') }}"
+               class="flex-1 rounded-md border-gray-300 text-xs">
+        <button type="button" @click="copyLink()" class="rounded-md border border-green-300 bg-white px-3 py-1 text-sm">
+          {{ _("tribe_manage.copy") }}
+        </button>
+      </div>
+    </div>
+    <h3 class="mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500" x-show="invitations.length">{{ _("tribe_manage.sent") }}</h3>
+    <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-700">
+      <template x-for="invitation in invitations" :key="invitation.id">
+        <li class="flex items-center justify-between py-2 text-sm">
+          <span>
+            <span class="text-gray-900 dark:text-white" x-text="invitation.invitee_id"></span>
+            <span class="ml-2 text-xs text-gray-500" x-text="invitationStatus(invitation)"></span>
+          </span>
+          <button type="button" x-show="!invitation.accepted_at && !invitation.revoked_at && !invitation.expired"
+                  @click="revoke(invitation)" :disabled="busy" class="text-xs text-red-600 hover:text-red-800">
+            {{ _("tribe_manage.revoke") }}
+          </button>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  {# ── AI settings ───────────────────────────────────────────────────── #}
+  <section id="ai" aria-labelledby="ai-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="ai-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.ai") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.ai_intro") }}</p>
+    <form class="mt-4 space-y-4" @submit.prevent="saveSettings()">
+      <div>
+        <label for="ai-default" class="block text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("tribe_manage.ai_default") }}</label>
+        <select id="ai-default" x-model="aiDefault" class="mt-1 rounded-md border-gray-300 text-sm shadow-sm">
+          <option value="inherit">{{ _("tribe_manage.ai_default_inherit") }}</option>
+          <option value="on">{{ _("tribe_manage.ai_default_on") }}</option>
+          <option value="off">{{ _("tribe_manage.ai_default_off") }}</option>
+        </select>
+        <p class="mt-1 text-xs text-gray-500">{{ _("tribe_manage.ai_default_help") }}</p>
+      </div>
+      <fieldset>
+        <legend class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("tribe_manage.ai_policy") }}</legend>
+        <label class="mt-2 flex items-start gap-2 text-sm">
+          <input type="radio" name="ai-policy" value="default_on" x-model="aiPolicy" class="mt-1">
+          <span>{{ _("tribe_manage.policy_default_on") }}</span>
+        </label>
+        <label class="mt-2 flex items-start gap-2 text-sm">
+          <input type="radio" name="ai-policy" value="all_consent" x-model="aiPolicy" class="mt-1">
+          <span>{{ _("tribe_manage.policy_all_consent") }}</span>
+        </label>
+      </fieldset>
+      <button type="submit" :disabled="busy"
+              class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        {{ _("tribe_manage.save") }}
+      </button>
+    </form>
+  </section>
+
+  {# ── AI key ────────────────────────────────────────────────────────── #}
+  <section id="ai-key" aria-labelledby="ai-key-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="ai-key-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.ai_key") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("tribe_manage.ai_key_intro") }}</p>
+    <p class="mt-3 text-sm text-gray-900 dark:text-white" x-show="key">
+      <span x-show="key && !key.configured">{{ _("tribe_manage.key_none") }}</span>
+      <span x-show="key && key.configured && key.provider === 'instance'">{{ _("tribe_manage.key_operator") }}</span>
+      <span x-show="key && key.configured && key.provider !== 'instance'">
+        <span x-text="key ? key.provider_label : ''"></span>
+        <span x-text="key && key.model ? '· ' + key.model : ''"></span>
+        <span class="text-gray-500" x-text="key && key.key_hint ? '(' + key.key_hint + ')' : ''"></span>
+      </span>
+    </p>
+    <template x-if="key && key.configured && key.provider === 'instance' && !key.can_set_instance_key">
+      <p class="mt-2 text-xs text-gray-500">{{ _("tribe_manage.key_operator_help") }}</p>
+    </template>
+    <template x-if="key && key.can_edit && !(key.provider === 'instance' && !key.can_set_instance_key) && key.choices.length">
+      <form class="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end" @submit.prevent="saveKey()">
+        <div>
+          <label for="key-provider" class="block text-xs text-gray-500">{{ _("tribe_manage.provider") }}</label>
+          <select id="key-provider" x-model="keyForm.provider" @change="keyForm.model = modelsFor(keyForm.provider)[0] || ''"
+                  class="mt-1 w-full rounded-md border-gray-300 text-sm shadow-sm">
+            <template x-for="choice in key.choices" :key="choice.provider">
+              <option :value="choice.provider" x-text="choice.label"></option>
+            </template>
+          </select>
+        </div>
+        <div>
+          <label for="key-model" class="block text-xs text-gray-500">{{ _("tribe_manage.model") }}</label>
+          <select id="key-model" x-model="keyForm.model" class="mt-1 w-full rounded-md border-gray-300 text-sm shadow-sm">
+            <template x-for="model in modelsFor(keyForm.provider)" :key="model">
+              <option :value="model" x-text="model"></option>
+            </template>
+          </select>
+        </div>
+        <div>
+          <label for="key-value" class="block text-xs text-gray-500">{{ _("tribe_manage.key_value") }}</label>
+          <input id="key-value" type="password" autocomplete="new-password" minlength="8" maxlength="512" x-model="keyForm.api_key"
+                 class="mt-1 w-full rounded-md border-gray-300 text-sm shadow-sm">
+        </div>
+        <div class="flex gap-2 sm:col-span-3">
+          <button type="submit" :disabled="busy"
+                  class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+            {{ _("tribe_manage.save") }}
+          </button>
+          <button type="button" x-show="key.configured" @click="removeKey()" :disabled="busy"
+                  class="rounded-md border border-red-200 bg-white px-4 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
+            {{ _("tribe_manage.key_remove") }}
+          </button>
+        </div>
+      </form>
+    </template>
+    <template x-if="key && key.can_edit && !(key.provider === 'instance' && !key.can_set_instance_key) && !key.choices.length">
+      <p class="mt-2 text-xs text-gray-500">{{ _("tribe_manage.key_not_offered") }}</p>
+    </template>
+  </section>
+</div>
+
+<script>
+function tribeManage() {
+  const tribeId = {{ tribe.id | tojson }};
+  const api = '/api/tribes/' + encodeURIComponent(tribeId);
+  const i18n = {{ {
+    "saved": _("tribe_manage.saved"),
+    "failed": _("tribe_manage.failed"),
+    "copied": _("tribe_manage.copied"),
+    "confirmRemove": _("tribe_manage.confirm_remove"),
+    "confirmRole": _("tribe_manage.confirm_role"),
+    "confirmRevoke": _("tribe_manage.confirm_revoke"),
+    "confirmKeyRemove": _("tribe_manage.confirm_key_remove"),
+    "accepted": _("tribe_manage.status_accepted"),
+    "revoked": _("tribe_manage.status_revoked"),
+    "expired": _("tribe_manage.status_expired"),
+    "pending": _("tribe_manage.status_pending"),
+  } | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+  return {
+    members: [], invitations: [], key: null, busy: false, notice: '', noticeError: false,
+    draft: { invitee_id: '', role: 'member' }, inviteLink: '',
+    aiDefault: 'inherit', aiPolicy: 'default_on',
+    keyForm: { provider: '', model: '', api_key: '' },
+
+    say(text, isError) { this.notice = text; this.noticeError = !!isError; },
+
+    async request(url, options) {
+      const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+      opts.headers = { 'X-CSRF-Token': csrf() };
+      if (opts.body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.body);
+      }
+      const response = await fetch(url, opts);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === 'string' ? data.detail : String(response.status));
+      }
+      return response.status === 204 ? null : response.json();
+    },
+
+    async load() {
+      try {
+        const [members, invitations, settings, key] = await Promise.all([
+          this.request(api + '/members'),
+          this.request(api + '/invitations'),
+          this.request(api + '/ai-settings'),
+          this.request(api + '/ai-key'),
+        ]);
+        this.members = members;
+        this.invitations = invitations;
+        this.aiDefault = settings.ai_default_enabled === null ? 'inherit' : (settings.ai_default_enabled ? 'on' : 'off');
+        this.aiPolicy = settings.tribe_source_ai_policy || 'default_on';
+        this.key = key;
+        const first = (key.choices[0] || {}).provider || '';
+        const provider = key.provider && key.provider !== 'instance' ? key.provider : first;
+        this.keyForm = { provider, model: key.model && key.provider === provider ? key.model : (this.modelsFor(provider)[0] || ''), api_key: '' };
+      } catch (e) {
+        this.say(i18n.failed + ' ' + e.message, true);
+      }
+    },
+
+    modelsFor(provider) {
+      const choice = (this.key && this.key.choices || []).find(c => c.provider === provider);
+      return choice ? choice.models : [];
+    },
+
+    async run(action, successText) {
+      this.busy = true;
+      try {
+        await action();
+        this.say(successText || i18n.saved, false);
+        await this.load();
+      } catch (e) {
+        this.say(i18n.failed + ' ' + e.message, true);
+        await this.load();
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    changeRole(member) {
+      if (!window.confirm(i18n.confirmRole)) { this.load(); return; }
+      return this.run(() => this.request(api + '/members/' + member.membership_id, { method: 'PATCH', body: { role: member.role } }));
+    },
+
+    removeMember(member) {
+      if (!window.confirm(i18n.confirmRemove)) return;
+      return this.run(() => this.request(api + '/members/' + member.membership_id, { method: 'DELETE' }));
+    },
+
+    invite() {
+      return this.run(async () => {
+        const invitation = await this.request(api + '/invitations', { method: 'POST', body: this.draft });
+        this.inviteLink = window.location.origin + '/account/teams#invite=' + encodeURIComponent(invitation.token);
+        this.draft = { invitee_id: '', role: 'member' };
+      });
+    },
+
+    async copyLink() {
+      try { await navigator.clipboard.writeText(this.inviteLink); this.say(i18n.copied, false); }
+      catch (e) { this.say(i18n.failed, true); }
+    },
+
+    revoke(invitation) {
+      if (!window.confirm(i18n.confirmRevoke)) return;
+      return this.run(() => this.request(api + '/invitations/' + invitation.id + '/revoke', { method: 'POST' }));
+    },
+
+    invitationStatus(invitation) {
+      if (invitation.accepted_at) return i18n.accepted;
+      if (invitation.revoked_at) return i18n.revoked;
+      if (invitation.expired) return i18n.expired;
+      return i18n.pending;
+    },
+
+    saveSettings() {
+      const body = {
+        ai_default_enabled: this.aiDefault === 'inherit' ? null : this.aiDefault === 'on',
+        tribe_source_ai_policy: this.aiPolicy,
+      };
+      return this.run(() => this.request(api + '/ai-settings', { method: 'PUT', body }));
+    },
+
+    saveKey() {
+      const body = { provider: this.keyForm.provider, model: this.keyForm.model || null };
+      if (this.keyForm.api_key) body.api_key = this.keyForm.api_key;
+      return this.run(() => this.request(api + '/ai-key', { method: 'PUT', body }));
+    },
+
+    removeKey() {
+      if (!window.confirm(i18n.confirmKeyRemove)) return;
+      return this.run(() => this.request(api + '/ai-key', { method: 'DELETE' }));
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -56,6 +56,12 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
         (
             AdminNavItem("users", "/admin/users", "fas fa-users"),
             AdminNavItem(
+                "tribes",
+                "/admin/tribes",
+                "fas fa-people-roof",
+                enabled=lambda: bool(settings.multi_user_enabled),
+            ),
+            AdminNavItem(
                 "plans",
                 "/admin/plans",
                 "fas fa-layer-group",

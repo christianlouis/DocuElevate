@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ _("tribe_manage.page_title") }}{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-4xl px-4 py-6">
+  {{ ui.page_header(_("tribe_manage.heading"), subtitle=_("tribe_manage.index_intro"), icon="fas fa-people-roof") }}
+  {% if tribes %}
+  <ul class="space-y-3">
+    {% for tribe in tribes %}
+    <li>
+      <a href="{{ base_path }}/{{ tribe.id }}" class="flex items-center justify-between rounded-lg bg-white p-4 shadow hover:shadow-md dark:bg-gray-800">
+        <span class="font-medium text-gray-900 dark:text-white">{{ tribe.name }}</span>
+        <i class="fas fa-chevron-right text-gray-400" aria-hidden="true"></i>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {{ ui.empty_state(_("tribe_manage.none_title"), description=_("tribe_manage.none_body"), icon="fas fa-people-roof") }}
+  <p class="mt-4 text-center text-sm"><a href="/account/teams" class="text-indigo-600 hover:text-indigo-800">{{ _("tribe_manage.to_account_teams") }}</a></p>
+  {% endif %}
+</div>
+{% endblock %}
