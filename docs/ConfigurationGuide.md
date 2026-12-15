@@ -1344,6 +1344,23 @@ When AI processing is off for an account, none of its document text or page imag
 
 Every Celery task that receives a `file_id` or `owner_id` also checks the switch before it starts. Any AI call such a task makes for an account with AI off is refused, even where the task has no explicit check of its own. If the setting cannot be read, AI is treated as off.
 
+### Data processors page
+
+`/data-processors` (and `GET /api/data-processors` for apps) tells users which external services receive their data, what for and which data. The list is built from the configuration: the AI provider (for an OpenAI-compatible gateway such as LiteLLM, the vendors are read from the model names, e.g. `claude-…` → Anthropic, `gpt-…` → OpenAI), cloud OCR engines, Sentry and Stripe. For a signed-in user with AI off, AI services are marked "not used for your documents".
+
+Add what the configuration cannot show (hosting, an inbound mail service, vendors behind a model alias, backup storage) with `DATA_PROCESSORS_EXTRA`. An entry with the same name as a detected one replaces it.
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `DATA_PROCESSORS_EXTRA` | JSON list of extra services. Fields: `name` (required), `purpose`, `data`, `location`, `url` (https only), `note`, `ai` (true = only used while AI processing is on). | *(empty)* |
+
+```bash
+DATA_PROCESSORS_EXTRA='[
+  {"name": "Hetzner Online", "purpose": "Hosting of the servers and backups", "data": "All stored documents and account data", "location": "Germany/Finland (EU)", "url": "https://www.hetzner.com/legal/privacy-policy"},
+  {"name": "Postmark (ActiveCampaign)", "purpose": "Receives scans sent by e-mail", "data": "E-mails with attached documents", "location": "USA", "url": "https://postmarkapp.com/privacy-policy"}
+]'
+```
+
 ### Azure Document Intelligence (Legacy)
 
 > **Note:** This section documents the standalone Azure Document Intelligence credentials. When using `OCR_PROVIDERS=azure` these same credentials are used automatically.
