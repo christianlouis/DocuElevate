@@ -1,15 +1,24 @@
 """Tests for the admin area: navigation registry and the /admin landing page."""
 
+import base64
 import json
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from itsdangerous import TimestampSigner
 
 from app.config import settings
 from app.views.admin_nav import ADMIN_NAV, build_admin_nav
 
 _TRANSLATIONS = Path(__file__).resolve().parent.parent / "frontend" / "translations"
+_SESSION_SECRET = "test_secret_key_for_testing_must_be_at_least_32_characters_long"
+
+
+def _session_cookie(user: dict) -> str:
+    """Return a signed session cookie for *user*."""
+    data = base64.b64encode(json.dumps({"user": user}).encode()).decode("utf-8")
+    return TimestampSigner(_SESSION_SECRET).sign(data).decode("utf-8")
 
 
 @pytest.mark.unit
@@ -92,8 +101,17 @@ def test_admin_home_lists_every_visible_page(client):
 
 @pytest.mark.unit
 def test_main_menu_links_to_admin_area_instead_of_listing_pages(client):
-    """The main menu carries one admin link; the page list lives in the admin area."""
+    """The main menu carries one admin link for administrators; the page list lives in the admin area."""
+    client.cookies.set("session", _session_cookie({"id": "admin", "email": "admin@example.com", "is_admin": True}))
     response = client.get("/upload")
     assert response.status_code == 200
-    assert 'id="adminMenuContainer"' in response.text
+    assert 'href="/admin"' in response.text
     assert 'href="/admin/scheduled-jobs"' not in response.text
+
+
+@pytest.mark.unit
+def test_main_menu_hides_admin_link_from_other_users(client):
+    client.cookies.set("session", _session_cookie({"id": "u1", "email": "user@example.com", "is_admin": False}))
+    response = client.get("/upload")
+    assert response.status_code == 200
+    assert 'href="/admin"' not in response.text

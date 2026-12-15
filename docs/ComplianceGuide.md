@@ -16,8 +16,8 @@ The compliance templates feature provides:
 The compliance dashboard is available to **admin users only**.
 
 1. Log in as an administrator
-2. Click **Admin** in the navigation bar
-3. Select **Compliance** from the dropdown menu
+2. Click **Admin** in the main menu
+3. Select **Compliance** in the sidebar of the admin area
 
 Or navigate directly to: `/admin/compliance`
 
