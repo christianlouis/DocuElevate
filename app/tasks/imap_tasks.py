@@ -32,6 +32,7 @@ from app.utils.allowed_types import (
 )
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
 from app.utils.imap_bodystructure import bodystructure_proves_no_named_attachment, metadata_uid_and_structure
+from app.utils.junk_attachments import is_excluded_attachment
 from app.utils.network import is_private_ip
 
 # Database session for per-user IMAP accounts (imported lazily to avoid circular imports)
@@ -1424,6 +1425,10 @@ def fetch_attachments_and_enqueue(
                 mime_type,
                 file_ext,
             )
+            continue
+
+        if is_excluded_attachment(filename):
+            logger.info("Skipping attachment %s — matches IMAP_ATTACHMENT_EXCLUDE_PATTERNS", filename)
             continue
 
         # Attachment names are untrusted.  Keep the original name for the

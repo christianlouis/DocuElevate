@@ -1109,6 +1109,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    imap_attachment_exclude_patterns: str = Field(
+        default="u2d-desc-*.txt,SpamAssassinReport.txt,mailscanner-information.txt",
+        description=(
+            "Comma-separated filename patterns (globs, case-insensitive) of IMAP attachments to skip even when "
+            "their file type is allowed. Default skips Sophos UTM update notes and mail-server spam reports. "
+            "Set to an empty string to ingest every allowed attachment."
+        ),
+    )
+
     # Batch processing settings
     processall_throttle_threshold: int = Field(
         default=20,
