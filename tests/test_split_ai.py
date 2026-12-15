@@ -201,6 +201,31 @@ class TestAnalyseFileWithAi:
         stored = json.loads(values["parts"])
         assert stored["decided_by"] == "ai" and "rules" in stored
 
+    @pytest.mark.parametrize(
+        ("second", "status", "detail"),
+        [
+            ([_doc(1, 1), _doc(2, 2)], "proposed", "ai"),
+            ([_doc(1, 2)], "needs_review", "ai_disagree"),
+            (None, "needs_review", "ai_disagree"),
+        ],
+    )
+    def test_ai_votes_must_agree(self, tmp_path, second, status, detail):
+        from app.tasks.document_split import analyse_pdf
+
+        first = parse_response(_answer([_doc(1, 1), _doc(2, 2)]), 2)
+        answers = [first, parse_response(_answer(second), 2) if second else ValueError("bad")]
+        (tmp_path / "x.pdf").write_bytes(b"%PDF")
+        with (
+            patch("app.tasks.document_split.extract_page_texts", return_value=self._pages()),
+            patch("app.tasks.document_split.ai_split", side_effect=answers) as ai,
+        ):
+            values = analyse_pdf(str(tmp_path / "x.pdf"), use_ai=True, owner_allows_ai=True, ai_votes=2)
+        assert ai.call_count == 2
+        assert values["status"] == status
+        assert values["detail"] == detail
+        if second:
+            assert len(json.loads(values["parts"])["votes"]) == 2
+
     def test_ai_failure_keeps_rules_and_asks_for_review(self, tmp_path):
         from app.tasks.document_split import analyse_file
 

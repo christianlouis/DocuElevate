@@ -3443,6 +3443,28 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "split_on_ingest_min_confidence": {
+        "category": "Processing",
+        "description": (
+            "Minimum confidence for splitting a new scan automatically. Below it the scan stays in one "
+            "piece and its proposal is kept for review. Default: 0.6."
+        ),
+        "type": "float",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "split_on_ingest_ai_votes": {
+        "category": "Processing",
+        "description": (
+            "How often the AI model is asked before a new scan is split on ingest. A split is only applied "
+            "when all answers agree; otherwise the scan stays whole for review. Default: 2."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_ai_model": {
         "category": "Processing",
         "description": "Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",

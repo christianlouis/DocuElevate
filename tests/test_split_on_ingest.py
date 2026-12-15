@@ -63,6 +63,8 @@ def task_env(db_session, tmp_path):
         patch("app.tasks.process_document.process_document.delay") as delay,
     ):
         mock_settings.workdir = str(tmp_path)
+        mock_settings.split_on_ingest_min_confidence = 0.8
+        mock_settings.split_on_ingest_ai_votes = 2
         yield delay
 
 
@@ -93,8 +95,10 @@ def test_write_parts_writes_one_pdf_per_range(tmp_path):
 @pytest.mark.requires_db
 def test_split_applied_queues_each_part(db_session, scan, task_env):
     delay = task_env
-    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 2), (3, 4)])):
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 2), (3, 4)])) as analyse:
         result = _run(scan.id)
+
+    assert analyse.call_args.kwargs["ai_votes"] == 2
 
     assert result == {"status": "applied", "file_id": scan.id, "parts": 3}
     assert delay.call_count == 3
@@ -248,3 +252,21 @@ def test_reprocessing_skips_split_check(db_session, tmp_path):
     )
     assert again.get("status") != "Queued for split check"
     split_delay.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_low_confidence_proposal_stays_whole_for_review(db_session, scan, task_env):
+    delay = task_env
+    values = {**_proposed([(0, 1), (2, 4)]), "confidence": 0.7}
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values):
+        result = _run(scan.id)
+
+    assert result["status"] == "single"
+    delay.assert_called_once()
+    assert delay.call_args.kwargs["split_checked"] is True
+    db_session.expire_all()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one()
+    assert row.status == "needs_review"
+    assert row.detail == "below_ingest_threshold:ai"
+    assert json.loads(row.parts)["parts"]

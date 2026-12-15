@@ -3,7 +3,7 @@
 ``process_document`` hands a new multi-page PDF to :func:`split_incoming_document`
 when ``SPLIT_ON_INGEST_ENABLED`` is on. The task runs the same check as the dry
 run (rules, page OCR, AI). When it finds several documents with enough
-confidence, it writes one PDF per document and queues each as a new upload
+confidence (``SPLIT_ON_INGEST_MIN_CONFIDENCE``), it writes one PDF per document and queues each as a new upload
 linked to the scan by ``split_parent_id``. The scan itself keeps its immutable
 original but gets no metadata and no delivery. In every other case (one
 document, unclear, error) the scan continues through the normal pipeline in one
@@ -24,7 +24,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FileProcessingStep, FileRecord
-from app.tasks.document_split import STATUS_PROPOSED, analyse_pdf, store_proposal
+from app.tasks.document_split import STATUS_NEEDS_REVIEW, STATUS_PROPOSED, analyse_pdf, store_proposal
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
 
@@ -113,7 +113,7 @@ def split_incoming_document(
 
     log_task_progress(task_id, "split_document", "in_progress", "Checking for several documents", file_id=file_id)
     try:
-        values = analyse_pdf(path, file_id=file_id)
+        values = analyse_pdf(path, file_id=file_id, ai_votes=int(getattr(settings, "split_on_ingest_ai_votes", 2)))
     except SoftTimeLimitExceeded:
         values = {"status": "error", "detail": "time_limit"}
     except Exception as exc:  # noqa: BLE001 - never lose the scan because the check failed
@@ -121,6 +121,11 @@ def split_incoming_document(
         values = {"status": "error", "detail": type(exc).__name__}
 
     parts = _parts_from_values(values) if values.get("status") == STATUS_PROPOSED else []
+    min_confidence = float(getattr(settings, "split_on_ingest_min_confidence", 0.6))
+    if len(parts) >= 2 and float(values.get("confidence") or 0.0) < min_confidence:
+        # Too unsure to cut the scan on its own: keep it whole and leave the proposal for review.
+        values = {**values, "status": STATUS_NEEDS_REVIEW, "detail": f"below_ingest_threshold:{values.get('detail')}"}
+        parts = []
     if len(parts) < 2:
         with SessionLocal() as db:
             store_proposal(db, file_id, values)

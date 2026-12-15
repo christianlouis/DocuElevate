@@ -67,14 +67,20 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
 
 
 def analyse_pdf(
-    path: str, *, use_ai: bool | None = None, file_id: int | None = None, owner_allows_ai: bool | None = None
+    path: str,
+    *,
+    use_ai: bool | None = None,
+    file_id: int | None = None,
+    owner_allows_ai: bool | None = None,
+    ai_votes: int = 1,
 ) -> dict:
     """Propose a split for the PDF at *path* and return the row values to store.
 
     Scans without a text layer are read page by page with OCR first (when
     ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
     are unsure about a page, the AI model decides the boundaries (when
-    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*).
+    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). With *ai_votes* > 1 the model is
+    asked that many times; when the answers disagree, the file goes to review.
     """
     try:
         texts = extract_page_texts(path)
@@ -115,9 +121,22 @@ def analyse_pdf(
             values["status"] = STATUS_NEEDS_REVIEW
             values["detail"] = f"ai_failed:{type(exc).__name__}"
             return values
+        agree = True
+        votes = [result.parts]
+        for _ in range(max(ai_votes, 1) - 1):
+            try:
+                again = ai_split(texts, rule_parts)
+            except Exception as exc:  # noqa: BLE001 - an unusable second answer counts as disagreement
+                logger.warning("AI split vote failed for file_id=%s: %s", file_id, type(exc).__name__)
+                agree = False
+                break
+            votes.append(again.parts)
+            agree = agree and again.parts == result.parts
         decided = result.to_dict()
         decided["rules"] = proposal.to_dict()
-        if result.confidence < AI_REVIEW_BELOW:
+        if len(votes) > 1:
+            decided["votes"] = [[{"start_page": a, "end_page": b} for a, b in parts] for parts in votes]
+        if result.confidence < AI_REVIEW_BELOW or not agree:
             status = STATUS_NEEDS_REVIEW
         elif len(result.parts) > 1:
             status = STATUS_PROPOSED
@@ -129,7 +148,7 @@ def analyse_pdf(
             "part_count": len(result.parts),
             "confidence": round(result.confidence, 3),
             "parts": json.dumps(decided),
-            "detail": "ai_page_ocr" if ocr_used else "ai",
+            "detail": ("ai_page_ocr" if ocr_used else "ai") + ("" if agree else "_disagree"),
         }
     return values
 
