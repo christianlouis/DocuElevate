@@ -7,71 +7,64 @@
     <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <img src="../icons/icon48.png" alt="DocuElevate" class="logo">
+    <main class="container">
+        <header class="header">
+            <img src="../icons/icon48.png" alt="" class="logo">
             <h1>DocuElevate</h1>
-        </div>
+            <button id="toggle-settings" class="link-btn" type="button" data-i18n="settings"></button>
+        </header>
 
-        <div id="config-section" class="section">
-            <h2>Configuration</h2>
+        <section id="setup-section" class="section hidden" aria-labelledby="setup-title">
+            <h2 id="setup-title" data-i18n="setupTitle"></h2>
             <div class="form-group">
-                <label for="server-url">DocuElevate Server URL:</label>
-                <input type="url" id="server-url" placeholder="https://docuelevate.example.com" required>
-            </div>
-            <div class="form-group">
-                <label for="session-cookie">Session Cookie (optional):</label>
-                <input type="text" id="session-cookie" placeholder="session=your_session_value">
-                <small>Required if authentication is enabled</small>
-            </div>
-            <button id="save-config" class="btn btn-primary">Save Configuration</button>
-        </div>
-
-        <div id="mode-section" class="section hidden">
-            <h2>Select Mode</h2>
-            <div class="mode-buttons">
-                <button id="mode-url" class="btn btn-mode active">Send URL</button>
-                <button id="mode-clip" class="btn btn-mode">Clip Page</button>
-            </div>
-        </div>
-
-        <div id="send-section" class="section hidden">
-            <h2>Send URL to DocuElevate</h2>
-            <div class="info-box">
-                <p><strong>Current URL:</strong></p>
-                <p id="current-url" class="url-display"></p>
+                <label for="server-url" data-i18n="serverUrlLabel"></label>
+                <input type="url" id="server-url" placeholder="https://docuelevate.example.com" autocomplete="url">
             </div>
             <div class="form-group">
-                <label for="filename">Filename (optional):</label>
-                <input type="text" id="filename" placeholder="Leave blank to use URL filename">
+                <label for="api-token" data-i18n="apiTokenLabel"></label>
+                <input type="password" id="api-token" placeholder="de_…" autocomplete="off">
+                <small data-i18n="apiTokenHint"></small>
+                <button id="open-token-page" class="link-btn" type="button" data-i18n="openTokenPage"></button>
             </div>
-            <button id="send-file" class="btn btn-primary">Send to DocuElevate</button>
-            <button id="show-config" class="btn btn-secondary">Change Settings</button>
-        </div>
+            <button id="save-config" class="btn btn-primary" type="button" data-i18n="saveAndTest"></button>
+        </section>
 
-        <div id="clip-section" class="section hidden">
-            <h2>Clip Web Page</h2>
-            <div class="info-box">
-                <p><strong>Page Title:</strong></p>
-                <p id="page-title" class="url-display"></p>
+        <section id="main-section" class="section hidden">
+            <div class="card">
+                <h2 data-i18n="pdfTitle"></h2>
+                <p id="pdf-name" class="url-display"></p>
+                <p id="no-pdf" class="muted hidden" data-i18n="noPdf"></p>
+                <button id="send-pdf" class="btn btn-primary" type="button" data-i18n="sendPdf"></button>
+                <button id="send-url" class="btn btn-secondary" type="button" data-i18n="sendUrl"></button>
+                <small class="muted" data-i18n="shortcutHint"></small>
             </div>
-            <div class="form-group">
-                <label for="clip-filename">Filename (optional):</label>
-                <input type="text" id="clip-filename" placeholder="Leave blank to use page title">
-                <small>Will be saved as PDF</small>
-            </div>
-            <div class="clip-buttons">
-                <button id="clip-full-page" class="btn btn-primary">Clip Full Page</button>
-                <button id="clip-selection" class="btn btn-primary">Clip Selection</button>
-            </div>
-            <button id="show-config-from-clip" class="btn btn-secondary">Change Settings</button>
-        </div>
 
-        <div id="status-section" class="section hidden">
-            <div id="status-message"></div>
-        </div>
-    </div>
+            <div class="card">
+                <h2 data-i18n="autoTitle"></h2>
+                <label class="check">
+                    <input type="checkbox" id="auto-send">
+                    <span data-i18n="autoToggle"></span>
+                </label>
+                <fieldset id="auto-options" class="hidden">
+                    <label class="check">
+                        <input type="radio" name="auto-scope" id="auto-listed" value="listed">
+                        <span data-i18n="autoOnlyListed"></span>
+                    </label>
+                    <textarea id="auto-domains" rows="3" aria-labelledby="auto-listed"></textarea>
+                    <button id="add-site" class="btn btn-secondary" type="button" data-i18n="addThisSite"></button>
+                    <label class="check">
+                        <input type="radio" name="auto-scope" id="auto-all" value="all">
+                        <span data-i18n="autoAll"></span>
+                    </label>
+                    <small class="muted" data-i18n="autoNote"></small>
+                </fieldset>
+            </div>
+        </section>
 
+        <div id="status" role="status" aria-live="polite" class="hidden"></div>
+    </main>
+
+    <script src="../scripts/pdf-core.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

@@ -1,0 +1,145 @@
+{
+  "extName": {
+    "message": "DocuElevate – PDFs senden"
+  },
+  "extDescription": {
+    "message": "Sende das PDF, das du im Browser offen hast, mit einem Klick an deinen DocuElevate-Server, oder automatisch für Seiten, die du auswählst."
+  },
+  "commandSendPdf": {
+    "message": "PDF in diesem Tab an DocuElevate senden"
+  },
+  "menuSendPdf": {
+    "message": "PDF an DocuElevate senden"
+  },
+  "menuSendUrl": {
+    "message": "URL an DocuElevate senden (Server lädt sie)"
+  },
+  "setupTitle": {
+    "message": "Mit DocuElevate verbinden"
+  },
+  "serverUrlLabel": {
+    "message": "DocuElevate-Adresse"
+  },
+  "apiTokenLabel": {
+    "message": "API-Token"
+  },
+  "apiTokenHint": {
+    "message": "Erstelle in DocuElevate unter API-Tokens einen Token und füge ihn hier ein. Er bleibt auf diesem Computer."
+  },
+  "openTokenPage": {
+    "message": "API-Tokens-Seite öffnen"
+  },
+  "saveAndTest": {
+    "message": "Speichern und testen"
+  },
+  "testing": {
+    "message": "Verbindung wird geprüft …"
+  },
+  "connectedAs": {
+    "message": "Verbunden als $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "pdfTitle": {
+    "message": "PDF in diesem Tab"
+  },
+  "noPdf": {
+    "message": "Dieser Tab zeigt kein PDF."
+  },
+  "sendPdf": {
+    "message": "PDF an DocuElevate senden"
+  },
+  "sendUrl": {
+    "message": "Stattdessen Seiten-URL senden"
+  },
+  "sending": {
+    "message": "Wird gesendet …"
+  },
+  "sentOk": {
+    "message": "Gesendet: $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "duplicateOk": {
+    "message": "Schon in DocuElevate: $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "urlSentOk": {
+    "message": "URL gesendet. DocuElevate lädt sie jetzt."
+  },
+  "shortcutHint": {
+    "message": "Tastenkürzel: Alt+Shift+D"
+  },
+  "autoTitle": {
+    "message": "Automatisch senden"
+  },
+  "autoToggle": {
+    "message": "PDFs, die ich öffne, automatisch senden"
+  },
+  "autoOnlyListed": {
+    "message": "Nur von diesen Seiten"
+  },
+  "autoAll": {
+    "message": "Von allen Seiten"
+  },
+  "autoDomainsPlaceholder": {
+    "message": "eine Domain pro Zeile, z. B. bank.example"
+  },
+  "addThisSite": {
+    "message": "Diese Seite hinzufügen"
+  },
+  "autoNote": {
+    "message": "PDFs aus DocuElevate selbst und schon gesendete PDFs werden übersprungen."
+  },
+  "saved": {
+    "message": "Gespeichert"
+  },
+  "settings": {
+    "message": "Einstellungen"
+  },
+  "back": {
+    "message": "Zurück"
+  },
+  "notifySentTitle": {
+    "message": "An DocuElevate gesendet"
+  },
+  "notifyAutoSentTitle": {
+    "message": "Automatisch an DocuElevate gesendet"
+  },
+  "notifyDuplicateTitle": {
+    "message": "Schon in DocuElevate"
+  },
+  "notifyErrorTitle": {
+    "message": "DocuElevate: Senden fehlgeschlagen"
+  },
+  "errorNotConfigured": {
+    "message": "Trag zuerst die DocuElevate-Adresse und einen API-Token ein."
+  },
+  "errorAuth": {
+    "message": "DocuElevate hat den API-Token abgelehnt. Prüf ihn in den Einstellungen."
+  },
+  "errorDownload": {
+    "message": "Das PDF konnte nicht geladen werden (HTTP $CODE$).",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "errorNotPdf": {
+    "message": "Diese Datei ist kein PDF."
+  },
+  "errorBadUrl": {
+    "message": "Gib eine gültige Adresse ein, die mit https:// beginnt."
+  }
+}

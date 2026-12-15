@@ -1,364 +1,271 @@
-// Background service worker for DocuElevate browser extension
+// Background service worker for the DocuElevate browser extension.
+//
+// Features:
+// - Send the PDF in the current tab (popup button, keyboard shortcut, context menu)
+// - Optionally send every PDF you open automatically (opt-in, domain filter, duplicate guard)
+// - Send a link or page URL so the DocuElevate server downloads it
 
-// Listen for installation
-chrome.runtime.onInstalled.addListener((details) => {
-    if (details.reason === 'install') {
-        console.log('DocuElevate extension installed');
-        // Note: We don't open the popup automatically to avoid poor UX
-        // User can click the extension icon to configure
-    } else if (details.reason === 'update') {
-        console.log('DocuElevate extension updated');
+importScripts('pdf-core.js');
+
+const Pdf = self.DocuElevatePdf;
+const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains'];
+const inFlight = new Set();
+
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
+
+/** Load settings. The API token stays in local storage and is never synced. */
+async function loadConfig() {
+    const local = await chrome.storage.local.get(CONFIG_KEYS);
+    if (!local.serverUrl) {
+        // Version 1.1 kept the server URL in sync storage.
+        const synced = await chrome.storage.sync.get(['serverUrl']);
+        if (synced.serverUrl) local.serverUrl = synced.serverUrl;
     }
-
-    // Create context menu items
-    chrome.contextMenus.create({
-        id: 'send-to-docuelevate',
-        title: 'Send URL to DocuElevate',
-        contexts: ['link', 'page']
-    });
-    
-    chrome.contextMenus.create({
-        id: 'clip-page-to-docuelevate',
-        title: 'Clip Full Page to DocuElevate',
-        contexts: ['page']
-    });
-    
-    chrome.contextMenus.create({
-        id: 'clip-selection-to-docuelevate',
-        title: 'Clip Selection to DocuElevate',
-        contexts: ['selection']
-    });
-});
-
-// Listen for messages from content script or popup
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message.type === 'SEND_URL') {
-        handleSendUrl(message.data)
-            .then(result => sendResponse({ success: true, data: result }))
-            .catch(error => sendResponse({ success: false, error: error.message }));
-        return true; // Keep channel open for async response
-    }
-    
-    if (message.type === 'CLIP_PAGE') {
-        handleClipPage(message.data)
-            .then(result => sendResponse({ success: true, data: result }))
-            .catch(error => sendResponse({ success: false, error: error.message }));
-        return true;
-    }
-});
-
-// Handle sending URL to DocuElevate
-async function handleSendUrl(data) {
-    const { url, filename, serverUrl, sessionCookie } = data;
-
-    if (!url || !serverUrl) {
-        throw new Error('URL and server URL are required');
-    }
-
-    const headers = {
-        'Content-Type': 'application/json'
-    };
-
-    if (sessionCookie) {
-        headers['Cookie'] = sessionCookie;
-    }
-
-    const payload = {
-        url: url,
-        filename: filename || null
-    };
-
-    const response = await fetch(`${serverUrl}/api/process-url`, {
-        method: 'POST',
-        headers: headers,
-        body: JSON.stringify(payload),
-        credentials: 'include'
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        throw new Error(errorData.detail || `HTTP ${response.status}`);
-    }
-
-    return await response.json();
+    local.autoDomains = Array.isArray(local.autoDomains) ? local.autoDomains : [];
+    return local;
 }
 
-// Handle clipping page content to DocuElevate
-async function handleClipPage(data) {
-    const { html, title, filename, serverUrl, sessionCookie } = data;
+function apiUrl(config, path) {
+    return config.serverUrl.replace(/\/+$/, '') + path;
+}
 
-    if (!html || !serverUrl) {
-        throw new Error('HTML content and server URL are required');
-    }
+function authHeaders(config) {
+    return config.apiToken ? { Authorization: `Bearer ${config.apiToken}` } : {};
+}
 
-    // Convert HTML to PDF using browser's print API
-    let pdfData;
+async function errorFromResponse(response) {
+    let detail = '';
     try {
-        pdfData = await convertHtmlToPdf(html);
-    } catch (error) {
-        throw new Error(`Failed to convert to PDF: ${error.message}`);
+        const body = await response.json();
+        detail = typeof body.detail === 'string' ? body.detail : '';
+    } catch (e) {
+        detail = '';
     }
-
-    const headers = {};
-    if (sessionCookie) {
-        headers['Cookie'] = sessionCookie;
+    if (response.status === 401 || response.status === 403) {
+        return new Error(chrome.i18n.getMessage('errorAuth'));
     }
-
-    // Determine filename
-    const safeFilename = filename || title || 'web-clip';
-    const pdfFilename = safeFilename.endsWith('.pdf') ? safeFilename : `${safeFilename}.pdf`;
-
-    // Create form data with PDF
-    const formData = new FormData();
-    const blob = new Blob([pdfData], { type: 'application/pdf' });
-    formData.append('file', blob, pdfFilename);
-
-    const response = await fetch(`${serverUrl}/api/files/upload`, {
-        method: 'POST',
-        headers: headers,
-        body: formData,
-        credentials: 'include'
-    });
-
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ detail: 'Unknown error' }));
-        throw new Error(errorData.detail || `HTTP ${response.status}`);
-    }
-
-    return await response.json();
+    return new Error(detail || `HTTP ${response.status}`);
 }
+
+function notify(titleKey, message) {
+    chrome.notifications.create({
+        type: 'basic',
+        iconUrl: 'icons/icon128.png',
+        title: chrome.i18n.getMessage(titleKey),
+        message: String(message).slice(0, 250),
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Sending PDFs
+// ---------------------------------------------------------------------------
 
 /**
- * Convert HTML to PDF using Chrome's printing API
- * @param {string} html - HTML content to convert
- * @returns {Promise<Uint8Array>} PDF data
+ * Download a PDF with the browser's own cookies (so PDFs behind a login work)
+ * and upload the bytes to DocuElevate.
+ *
+ * @param {string} url      The PDF URL
+ * @param {object} options  { title, auto }
+ * @returns {Promise<{status: string, filename: string}>}
+ *          status is "sent", "duplicate" (server already has it) or "skipped" (sent before)
  */
-async function convertHtmlToPdf(html) {
-    // Create a data URL with the HTML content
-    const dataUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
-    
-    // Create a new tab with the HTML
-    const tab = await chrome.tabs.create({ url: dataUrl, active: false });
-    
+async function sendPdf(url, options = {}) {
+    const config = await loadConfig();
+    if (!config.serverUrl || !config.apiToken) {
+        throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
+    }
+    if (inFlight.has(url)) return { status: 'skipped', filename: '' };
+    inFlight.add(url);
     try {
-        // Wait for the page to load
-        await new Promise(resolve => {
-            const listener = (tabId, changeInfo) => {
-                if (tabId === tab.id && changeInfo.status === 'complete') {
-                    chrome.tabs.onUpdated.removeListener(listener);
-                    resolve();
-                }
-            };
-            chrome.tabs.onUpdated.addListener(listener);
+        const { sent = [] } = await chrome.storage.local.get('sent');
+        if (options.auto && Pdf.findSent(sent, { url })) return { status: 'skipped', filename: '' };
+
+        const download = await fetch(url, { credentials: 'include' });
+        if (!download.ok) {
+            throw new Error(chrome.i18n.getMessage('errorDownload', [String(download.status)]));
+        }
+        const buffer = await download.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        if (!Pdf.hasPdfMagic(bytes)) {
+            throw new Error(chrome.i18n.getMessage('errorNotPdf'));
+        }
+
+        const hash = await Pdf.sha256Hex(buffer);
+        const filename = Pdf.pdfFilename(
+            download.url || url,
+            download.headers.get('content-disposition'),
+            options.title,
+        );
+        if (options.auto && Pdf.findSent(sent, { hash })) {
+            await remember({ url, hash, filename });
+            return { status: 'skipped', filename };
+        }
+
+        const form = new FormData();
+        form.append('file', new Blob([buffer], { type: 'application/pdf' }), filename);
+        const response = await fetch(apiUrl(config, '/api/ui-upload'), {
+            method: 'POST',
+            headers: authHeaders(config),
+            body: form,
+            credentials: 'omit',
         });
-        
-        // Wait for page to fully render before PDF conversion
-        // This delay ensures JavaScript execution, dynamic content rendering,
-        // and CSS transitions have completed. May need adjustment for complex pages.
-        await new Promise(resolve => setTimeout(resolve, 500));
-        
-        // Use Chrome's print to PDF API
-        const pdfData = await chrome.tabs.printToPDF(tab.id, {
-            paperFormat: 'A4',
-            landscape: false,
-            marginTop: 0.4,
-            marginBottom: 0.4,
-            marginLeft: 0.4,
-            marginRight: 0.4,
-            printBackground: true,
-            preferCSSPageSize: false
-        });
-        
-        return new Uint8Array(pdfData);
+        if (!response.ok) throw await errorFromResponse(response);
+        const result = await response.json().catch(() => ({}));
+
+        await remember({ url, hash, filename });
+        return { status: result.status === 'duplicate' ? 'duplicate' : 'sent', filename };
     } finally {
-        // Close the temporary tab
-        await chrome.tabs.remove(tab.id);
+        inFlight.delete(url);
     }
 }
 
-// Handle context menu clicks
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-    // Load configuration
-    const config = await new Promise((resolve) => {
-        chrome.storage.sync.get(['serverUrl', 'sessionCookie'], resolve);
+async function remember(entry) {
+    const { sent = [] } = await chrome.storage.local.get('sent');
+    await chrome.storage.local.set({ sent: Pdf.rememberSent(sent, { ...entry, at: Date.now() }) });
+}
+
+/** Send a PDF and show a notification with the outcome. */
+async function sendPdfAndNotify(url, options = {}) {
+    try {
+        const result = await sendPdf(url, options);
+        if (result.status === 'sent') {
+            notify(options.auto ? 'notifyAutoSentTitle' : 'notifySentTitle', result.filename);
+        } else if (result.status === 'duplicate' && !options.auto) {
+            notify('notifyDuplicateTitle', result.filename);
+        }
+        return result;
+    } catch (error) {
+        notify('notifyErrorTitle', error.message);
+        throw error;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sending a URL (server downloads it)
+// ---------------------------------------------------------------------------
+
+async function sendUrl(url, filename) {
+    const config = await loadConfig();
+    if (!config.serverUrl || !config.apiToken) {
+        throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
+    }
+    const response = await fetch(apiUrl(config, '/api/process-url'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders(config) },
+        body: JSON.stringify({ url, filename: filename || null }),
+        credentials: 'omit',
     });
+    if (!response.ok) throw await errorFromResponse(response);
+    return response.json();
+}
 
-    if (!config.serverUrl) {
-        // Open popup to configure
-        chrome.action.openPopup();
-        return;
-    }
+// ---------------------------------------------------------------------------
+// Automatic mode: watch for PDFs opened in a tab
+// ---------------------------------------------------------------------------
 
-    if (info.menuItemId === 'send-to-docuelevate') {
-        // Get the URL to send (link URL or page URL)
-        const targetUrl = info.linkUrl || info.pageUrl;
+chrome.webRequest.onHeadersReceived.addListener(
+    (details) => {
+        if (details.method !== 'GET' || details.statusCode !== 200 || details.tabId < 0) return;
+        const header = (details.responseHeaders || []).find((h) => h.name.toLowerCase() === 'content-type');
+        if (!header || !Pdf.isPdfContentType(header.value)) return;
 
-        // Send the URL
+        // Remember which tabs show a PDF so the popup can offer the button.
+        chrome.storage.session.set({ [`pdfTab:${details.tabId}`]: details.url }).catch(() => {});
+
+        loadConfig().then((config) => {
+            const decision = Pdf.shouldAutoSend(details.url, config);
+            if (!decision.send) return;
+            sendPdfAndNotify(details.url, { auto: true }).catch(() => {});
+        });
+    },
+    { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
+    ['responseHeaders'],
+);
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+    chrome.storage.session.remove(`pdfTab:${tabId}`).catch(() => {});
+});
+
+/** Return the PDF URL shown in a tab, or '' if the tab does not show a PDF. */
+async function pdfUrlForTab(tab) {
+    if (!tab || !tab.url) return '';
+    const key = `pdfTab:${tab.id}`;
+    const stored = await chrome.storage.session.get(key);
+    if (stored[key] && stored[key] === tab.url) return tab.url;
+    return Pdf.urlLooksLikePdf(tab.url) ? tab.url : '';
+}
+
+// ---------------------------------------------------------------------------
+// Context menu, keyboard shortcut and popup messages
+// ---------------------------------------------------------------------------
+
+chrome.runtime.onInstalled.addListener(() => {
+    chrome.contextMenus.removeAll(() => {
+        chrome.contextMenus.create({
+            id: 'send-pdf',
+            title: chrome.i18n.getMessage('menuSendPdf'),
+            contexts: ['page', 'link'],
+        });
+        chrome.contextMenus.create({
+            id: 'send-url',
+            title: chrome.i18n.getMessage('menuSendUrl'),
+            contexts: ['page', 'link'],
+        });
+    });
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+    const target = info.linkUrl || info.pageUrl;
+    if (info.menuItemId === 'send-pdf') {
+        sendPdfAndNotify(target, { title: info.linkUrl ? '' : tab && tab.title }).catch(() => {});
+    } else if (info.menuItemId === 'send-url') {
         try {
-            const result = await handleSendUrl({
-                url: targetUrl,
-                serverUrl: config.serverUrl,
-                sessionCookie: config.sessionCookie
-            });
-
-            // Show success notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate',
-                message: `URL sent successfully! Task ID: ${result.task_id}`
-            });
+            await sendUrl(target);
+            notify('notifySentTitle', target);
         } catch (error) {
-            // Show error notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate Error',
-                message: `Failed to send URL: ${error.message}`
-            });
-        }
-    } else if (info.menuItemId === 'clip-page-to-docuelevate') {
-        // Capture full page
-        try {
-            const [result] = await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                func: () => {
-                    // This function runs in the page context
-                    const captureFullPage = () => {
-                        const styles = Array.from(document.styleSheets)
-                            .map(sheet => {
-                                try {
-                                    return Array.from(sheet.cssRules)
-                                        .map(rule => rule.cssText)
-                                        .join('\n');
-                                } catch (e) {
-                                    return '';
-                                }
-                            })
-                            .join('\n');
-                        
-                        return {
-                            html: `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>${document.title}</title>
-    <style>${styles}</style>
-</head>
-<body>
-    ${document.body.innerHTML}
-</body>
-</html>`,
-                            title: document.title,
-                            url: window.location.href
-                        };
-                    };
-                    return captureFullPage();
-                }
-            });
-            
-            const pageData = result.result;
-            
-            // Send to DocuElevate
-            const uploadResult = await handleClipPage({
-                html: pageData.html,
-                title: pageData.title,
-                filename: `${pageData.title}.pdf`,
-                serverUrl: config.serverUrl,
-                sessionCookie: config.sessionCookie
-            });
-
-            // Show success notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate',
-                message: `Page clipped successfully! Task ID: ${uploadResult.task_id}`
-            });
-        } catch (error) {
-            // Show error notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate Error',
-                message: `Failed to clip page: ${error.message}`
-            });
-        }
-    } else if (info.menuItemId === 'clip-selection-to-docuelevate') {
-        // Capture selection
-        try {
-            const [result] = await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                func: () => {
-                    // This function runs in the page context
-                    const captureSelection = () => {
-                        const selection = window.getSelection();
-                        
-                        if (!selection || selection.rangeCount === 0) {
-                            throw new Error('No content selected');
-                        }
-                        
-                        const range = selection.getRangeAt(0);
-                        const container = document.createElement('div');
-                        container.appendChild(range.cloneContents());
-                        
-                        return {
-                            html: `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>${document.title} - Selection</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-    </style>
-</head>
-<body>
-    <h1>${document.title}</h1>
-    <p><small>Source: ${window.location.href}</small></p>
-    <hr>
-    ${container.innerHTML}
-</body>
-</html>`,
-                            title: document.title + ' - Selection',
-                            url: window.location.href
-                        };
-                    };
-                    return captureSelection();
-                }
-            });
-            
-            const selectionData = result.result;
-            
-            // Send to DocuElevate
-            const uploadResult = await handleClipPage({
-                html: selectionData.html,
-                title: selectionData.title,
-                filename: `${selectionData.title}.pdf`,
-                serverUrl: config.serverUrl,
-                sessionCookie: config.sessionCookie
-            });
-
-            // Show success notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate',
-                message: `Selection clipped successfully! Task ID: ${uploadResult.task_id}`
-            });
-        } catch (error) {
-            // Show error notification
-            chrome.notifications.create({
-                type: 'basic',
-                iconUrl: 'icons/icon48.png',
-                title: 'DocuElevate Error',
-                message: `Failed to clip selection: ${error.message}`
-            });
+            notify('notifyErrorTitle', error.message);
         }
     }
+});
+
+chrome.commands.onCommand.addListener(async (command) => {
+    if (command !== 'send-current-pdf') return;
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url) return;
+    sendPdfAndNotify(tab.url, { title: tab.title }).catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    // Only accept messages from this extension's own pages (popup), never from web content.
+    if (sender.id !== chrome.runtime.id || !String(sender.url || '').startsWith(chrome.runtime.getURL(''))) {
+        return false;
+    }
+
+    const run = async () => {
+        switch (message.type) {
+            case 'GET_TAB_PDF':
+                return { pdfUrl: await pdfUrlForTab(message.tab) };
+            case 'SEND_PDF':
+                return sendPdfAndNotify(message.url, { title: message.title });
+            case 'SEND_URL':
+                return sendUrl(message.url, message.filename);
+            case 'TEST_CONNECTION': {
+                const config = await loadConfig();
+                const response = await fetch(apiUrl(config, '/api/mobile/whoami'), {
+                    headers: authHeaders(config),
+                    credentials: 'omit',
+                });
+                if (!response.ok) throw await errorFromResponse(response);
+                return response.json().catch(() => ({}));
+            }
+            default:
+                throw new Error('Unknown message');
+        }
+    };
+    run()
+        .then((data) => sendResponse({ success: true, data }))
+        .catch((error) => sendResponse({ success: false, error: error.message }));
+    return true;
 });

@@ -71,7 +71,7 @@ Documents enter DocuElevate through multiple channels:
 | Channel | Description |
 |---------|-------------|
 | **Web Upload** | Drag-and-drop interface with real-time progress (up to 1 GB per file) |
-| **Browser Extension** | Clip web pages or send files from Chrome, Firefox, or Edge |
+| **Browser Extension** | Send PDFs from Chrome or Edge by click or automatically |
 | **Mobile App** | Capture documents with the device camera or upload from the photo library |
 | **CLI** | Batch uploads and scripted workflows via the `docuelevate` command-line tool |
 | **REST API** | Programmatic uploads with full API-token authentication |
@@ -126,7 +126,7 @@ Processed documents are distributed to any combination of configured destination
 
 ### Multi-Channel Ingestion
 - **Web UI** — drag-and-drop upload with real-time progress
-- **Browser extension** — clip web pages or send files from Chrome, Firefox, Edge ([guide](docs/BrowserExtension.md))
+- **Browser extension** — send PDFs from Chrome or Edge, by click or automatically ([guide](docs/BrowserExtension.md))
 - **Mobile app** — iOS and Android with camera capture, push notifications, and SSO ([guide](docs/MobileApp.md))
 - **CLI tool** — batch uploads, downloads, search, and API-token management ([guide](docs/CLIGuide.md))
 - **REST API & GraphQL** — REST write operations plus query-only GraphQL access, with Swagger documentation at `/docs`
