@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.219.0 (2026-12-15)
+
+### Features
+
+- **ai**: Let accounts bring their own AI key and pick a model
+  ([#1421](https://github.com/christianlouis/DocuElevate/pull/1421),
+  [`9b67c7b`](https://github.com/christianlouis/DocuElevate/commit/9b67c7b2d776448c21dc70a6acf2d691b6ae1a95))
+
+
 ## v0.218.0 (2026-12-15)
 
 ### Features

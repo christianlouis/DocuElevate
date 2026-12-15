@@ -1422,6 +1422,23 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Bring your own AI key
+    ai_byok_enabled: bool = Field(
+        default=True,
+        description=(
+            "Let accounts use their own AI provider key (OpenAI or Anthropic) and pick a model from "
+            "AI_BYOK_MODEL_CHOICES. Their AI calls then go to that provider instead of the instance provider. "
+            "Default: True."
+        ),
+    )
+    ai_byok_model_choices: str | None = Field(
+        default=None,
+        description=(
+            "JSON object of the models accounts may pick for their own key, per provider, e.g. "
+            '{"openai": ["gpt-6-luna"], "anthropic": ["claude-haiku-5-5"]}. Empty uses the built-in list.'
+        ),
+    )
+
     # Per-account AI switch
     ai_processing_default_enabled: bool = Field(
         default=True,
