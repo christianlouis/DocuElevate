@@ -296,10 +296,41 @@ def _validate_destination_size_config(
         raise HTTPException(status_code=400, detail="optimize_pdf must be boolean")
 
 
-def _validate_ai_processing_config(config: dict[str, Any] | None) -> None:
-    """Validate the per-source AI switch (``"ai_processing": false`` = never send to AI)."""
-    if config and "ai_processing" in config and not isinstance(config["ai_processing"], bool):
+def _validate_ai_processing_config(
+    config: dict[str, Any] | None, db: Session | None = None, owner_id: str | None = None
+) -> None:
+    """Validate the per-source AI switch and the source scope.
+
+    ``"ai_processing": false`` = never send to AI. ``"scope": "tribe"`` with a
+    ``tribe_id`` makes the source a shared intake of that Tribe (#1431); only an
+    administrator of that Tribe may bind a source to it, so no one can attach a
+    source to a Tribe they do not run.
+    """
+    if not config:
+        return
+    if "ai_processing" in config and not isinstance(config["ai_processing"], bool):
         raise HTTPException(status_code=400, detail="ai_processing must be boolean")
+    scope = config.get("scope", "user")
+    if scope not in {"user", "tribe"}:
+        raise HTTPException(status_code=400, detail="scope must be user or tribe")
+    if scope == "user":
+        if config.get("tribe_id") is not None:
+            raise HTTPException(status_code=400, detail="tribe_id is only allowed for tribe sources")
+        return
+    tribe_id = config.get("tribe_id")
+    if not isinstance(tribe_id, str) or not tribe_id:
+        raise HTTPException(status_code=400, detail="tribe sources need a tribe_id")
+    if db is None or owner_id is None:
+        raise HTTPException(status_code=400, detail="tribe sources cannot be validated")
+    from app.models import TribeMembership
+
+    membership = (
+        db.query(TribeMembership)
+        .filter(TribeMembership.tribe_id == tribe_id, TribeMembership.user_id == owner_id)
+        .first()
+    )
+    if membership is None or membership.role != "admin":
+        raise HTTPException(status_code=403, detail="Only an administrator of that Tribe can add a Tribe source")
 
 
 # ---------------------------------------------------------------------------
@@ -431,7 +462,7 @@ def create_integration(
     _validate_direction(body.direction)
     _validate_integration_type(body.integration_type)
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id)
-    _validate_ai_processing_config(body.config)
+    _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
@@ -516,7 +547,7 @@ def update_integration(
         integration.name = body.name
     if body.config is not None:
         _validate_destination_size_config(integration.integration_type, body.config, db, owner_id)
-        _validate_ai_processing_config(body.config)
+        _validate_ai_processing_config(body.config, db, owner_id)
         _validate_integration_hosts(integration.integration_type, body.config)
         integration.config = json.dumps(body.config)
     if body.credentials is not None:

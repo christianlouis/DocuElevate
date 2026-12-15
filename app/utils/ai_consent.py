@@ -14,6 +14,11 @@ A source integration (mailbox, watch folder, cloud folder) can also be set to
 "never use AI" with ``"ai_processing": false`` in its config. Documents that
 came in through such a source get no AI processing, whatever their owner chose.
 
+Tribes (#1431): an account without its own choice follows its Tribe's default
+(``TribeSettings.ai_default_enabled``), then the instance default. A source with
+``"scope": "tribe"`` is a shared intake of that Tribe; the Tribe admin's policy
+(``default_on`` or ``all_consent``) decides AI for its files.
+
 Two layers enforce the switch:
 
 * Callers that know the owner check :func:`ai_enabled_for_owner` /
@@ -57,58 +62,100 @@ def default_ai_enabled() -> bool:
     return bool(getattr(settings, "ai_processing_default_enabled", True))
 
 
-def ai_enabled_for_owner(owner_id: str | None, db: Any = None) -> bool:
-    """Return whether AI processing is allowed for *owner_id*.
+def _session_call(db: Any, fn: Any) -> Any:
+    """Run ``fn(db)`` with the given session, or with a short-lived own session."""
+    if db is not None:
+        return fn(db)
+    from app.database import SessionLocal
 
-    Files without an owner (single-user installs) follow the instance default.
-    A failed lookup returns ``False`` so a database problem never sends text out
-    for an account that might have opted out.
-    """
-    if not owner_id:
+    with SessionLocal() as own_db:
+        return fn(own_db)
+
+
+def tribe_ai_default(tribe_id: str | None, db: Any = None) -> bool:
+    """Return the AI default of *tribe_id* (Tribe setting, else the instance default)."""
+    if not tribe_id:
         return default_ai_enabled()
-    from app.models import UserProfile
+    from app.models import TribeSettings
 
-    try:
-        if db is not None:
-            value = db.query(UserProfile.ai_processing_enabled).filter(UserProfile.user_id == owner_id).scalar()
-        else:
-            from app.database import SessionLocal
-
-            with SessionLocal() as own_db:
-                value = own_db.query(UserProfile.ai_processing_enabled).filter(UserProfile.user_id == owner_id).scalar()
-    except Exception as exc:  # noqa: BLE001 - fail closed
-        logger.warning("Could not read the AI setting of an account, treating it as off: %s", type(exc).__name__)
-        return False
+    value = _session_call(
+        db,
+        lambda s: s.query(TribeSettings.ai_default_enabled).filter(TribeSettings.tribe_id == tribe_id).scalar(),
+    )
     return default_ai_enabled() if value is None else bool(value)
 
 
-def _config_allows_ai(raw_config: Any) -> bool:
-    """Return False only when a source config explicitly says ``"ai_processing": false``."""
-    if not raw_config:
-        return True
-    config = json.loads(raw_config) if isinstance(raw_config, str) else raw_config
-    return not (isinstance(config, dict) and config.get("ai_processing") is False)
+def ai_enabled_for_owner(owner_id: str | None, db: Any = None, tribe_id: str | None = None) -> bool:
+    """Return whether AI processing is allowed for *owner_id*.
 
-
-def source_allows_ai(source_integration_id: int | None, db: Any = None) -> bool:
-    """Return whether documents from the source integration *source_integration_id* may go to AI.
-
-    No source (upload, API, instance-wide source) allows AI. An unreadable
-    source config returns ``False`` (fail closed).
+    AI is opt-out: an account without its own choice follows its Tribe's
+    default (*tribe_id*), else the instance default. Files without an owner
+    follow the Tribe or instance default. A failed lookup returns ``False`` so a
+    database problem never sends text out for an account that might have opted out.
     """
-    if source_integration_id is None:
-        return True
-    from app.models import UserIntegration
+    from app.models import UserProfile
 
     try:
-        if db is not None:
-            raw = db.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
-        else:
-            from app.database import SessionLocal
+        value = None
+        if owner_id:
+            value = _session_call(
+                db,
+                lambda s: s.query(UserProfile.ai_processing_enabled).filter(UserProfile.user_id == owner_id).scalar(),
+            )
+        if value is not None:
+            return bool(value)
+        return tribe_ai_default(tribe_id, db=db)
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.warning("Could not read the AI setting of an account, treating it as off: %s", type(exc).__name__)
+        return False
 
-            with SessionLocal() as own_db:
-                raw = own_db.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
-        return _config_allows_ai(raw)
+
+def _load_config(raw_config: Any) -> dict:
+    config = json.loads(raw_config) if isinstance(raw_config, str) and raw_config else raw_config
+    return config if isinstance(config, dict) else {}
+
+
+def tribe_source_decision(tribe_id: str, db: Any) -> bool:
+    """Return whether files from a shared source of *tribe_id* may go to AI.
+
+    Until recipient detection (#1143/#1144) names the people a document is for,
+    every recipient is unknown: ``default_on`` follows the Tribe default,
+    ``all_consent`` needs every member of the Tribe to allow AI.
+    """
+    from app.models import TribeMembership, TribeSettings
+
+    settings_row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    policy = getattr(settings_row, "tribe_source_ai_policy", None) or "default_on"
+    if policy == "all_consent":
+        members = [row[0] for row in db.query(TribeMembership.user_id).filter(TribeMembership.tribe_id == tribe_id)]
+        return bool(members) and all(ai_enabled_for_owner(m, db=db, tribe_id=tribe_id) for m in members)
+    return tribe_ai_default(tribe_id, db=db)
+
+
+def source_decision(source_integration_id: int | None, db: Any = None) -> bool | None:
+    """Return the source's own AI decision, or ``None`` when the owner's choice applies.
+
+    ``False``: the source is set to never use AI (or its config cannot be read).
+    ``True``/``False`` for a Tribe source: the Tribe's policy decides.
+    ``None``: no source or a user source, so the file owner's choice applies.
+    """
+    if source_integration_id is None:
+        return None
+    from app.models import UserIntegration
+
+    def _decide(s: Any) -> bool | None:
+        raw = s.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
+        if raw is None:
+            return None
+        config = _load_config(raw)
+        if config.get("ai_processing") is False:
+            return False
+        if config.get("scope") == "tribe" and config.get("tribe_id"):
+            return tribe_source_decision(str(config["tribe_id"]), s)
+        return None
+
+    try:
+        return _session_call(db, _decide)
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning(
             "Could not read the AI setting of source %s, treating it as off: %s",
@@ -118,79 +165,114 @@ def source_allows_ai(source_integration_id: int | None, db: Any = None) -> bool:
         return False
 
 
+def source_allows_ai(source_integration_id: int | None, db: Any = None) -> bool:
+    """Return False when the source (or its Tribe policy) keeps its documents away from AI."""
+    return source_decision(source_integration_id, db=db) is not False
+
+
+def ai_allowed_for(
+    owner_id: str | None, source_integration_id: int | None, tribe_id: str | None = None, db: Any = None
+) -> bool:
+    """Combine source, owner and Tribe: a source decision wins, otherwise the owner's choice applies."""
+    decision = source_decision(source_integration_id, db=db)
+    if decision is not None:
+        return decision
+    return ai_enabled_for_owner(owner_id, db=db, tribe_id=tribe_id)
+
+
 def sources_without_ai(db: Any) -> list[int]:
-    """Return the IDs of source integrations set to "never use AI"."""
+    """Return the IDs of source integrations whose documents must not go to AI."""
+    return [source_id for source_id, decision in _source_decisions(db).items() if decision is False]
+
+
+def _source_decisions(db: Any) -> dict[int, bool]:
+    """Return every source with its own decision (sources that defer to the owner are left out)."""
     from app.models import UserIntegration
 
     rows = db.query(UserIntegration.id, UserIntegration.config).filter(UserIntegration.direction == "SOURCE").all()
-    blocked: list[int] = []
+    tribe_cache: dict[str, bool] = {}
+    decisions: dict[int, bool] = {}
     for integration_id, raw in rows:
         try:
-            allowed = _config_allows_ai(raw)
+            config = _load_config(raw)
         except (TypeError, ValueError):
-            allowed = False
-        if not allowed:
-            blocked.append(integration_id)
-    return blocked
+            decisions[integration_id] = False
+            continue
+        if config.get("ai_processing") is False:
+            decisions[integration_id] = False
+        elif config.get("scope") == "tribe" and config.get("tribe_id"):
+            tribe = str(config["tribe_id"])
+            if tribe not in tribe_cache:
+                tribe_cache[tribe] = tribe_source_decision(tribe, db)
+            decisions[integration_id] = tribe_cache[tribe]
+    return decisions
 
 
 def ai_enabled_for_file(file_id: int | None, db: Any = None) -> bool:
-    """Return whether AI processing is allowed for *file_id* (its owner and its source must allow it)."""
+    """Return whether AI processing is allowed for *file_id* (source, owner and Tribe settings)."""
     if file_id is None:
         return not ai_blocked()
     from app.models import FileRecord
 
     try:
-        if db is not None:
-            row = (
-                db.query(FileRecord.owner_id, FileRecord.source_integration_id).filter(FileRecord.id == file_id).first()
-            )
-        else:
-            from app.database import SessionLocal
-
-            with SessionLocal() as own_db:
-                row = (
-                    own_db.query(FileRecord.owner_id, FileRecord.source_integration_id)
-                    .filter(FileRecord.id == file_id)
-                    .first()
-                )
+        row = _session_call(
+            db,
+            lambda s: (
+                s.query(FileRecord.owner_id, FileRecord.source_integration_id, FileRecord.tribe_id)
+                .filter(FileRecord.id == file_id)
+                .first()
+            ),
+        )
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("Could not read the owner of file_id=%s, treating AI as off: %s", file_id, type(exc).__name__)
         return False
-    owner_id, source_id = row if row is not None else (None, None)
-    return ai_enabled_for_owner(owner_id, db=db) and source_allows_ai(source_id, db=db)
+    owner_id, source_id, tribe_id = row if row is not None else (None, None, None)
+    return ai_allowed_for(owner_id, source_id, tribe_id, db=db)
 
 
 def ai_enabled_file_condition(db: Any = None) -> Any:
-    """Return a SQLAlchemy condition on ``FileRecord`` that keeps only files whose owner and source allow AI."""
-    from sqlalchemy import and_, false, or_, select
+    """Return a SQLAlchemy condition on ``FileRecord`` that keeps only files that may go to AI.
 
-    from app.models import FileRecord, UserProfile
+    Mirrors :func:`ai_enabled_for_file`: a source decision wins, otherwise the
+    owner's choice, otherwise the Tribe default, otherwise the instance default.
+    """
+    from sqlalchemy import and_, false, not_, or_, select
 
-    if default_ai_enabled():
-        opted_out = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(False))
-        owner_condition = or_(FileRecord.owner_id.is_(None), FileRecord.owner_id.not_in(opted_out))
-    else:
-        opted_in = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(True))
-        owner_condition = FileRecord.owner_id.in_(opted_in)
+    from app.models import FileRecord, TribeSettings, UserProfile
 
     try:
-        if db is not None:
-            blocked_sources = sources_without_ai(db)
-        else:
-            from app.database import SessionLocal
-
-            with SessionLocal() as own_db:
-                blocked_sources = sources_without_ai(own_db)
+        decisions = _session_call(db, _source_decisions)
+        tribe_rows = _session_call(
+            db, lambda s: s.query(TribeSettings.tribe_id, TribeSettings.ai_default_enabled).all()
+        )
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("Could not read the AI settings of sources, treating AI as off: %s", type(exc).__name__)
         return false()
-    if not blocked_sources:
-        return owner_condition
-    source_condition = or_(
-        FileRecord.source_integration_id.is_(None), FileRecord.source_integration_id.not_in(blocked_sources)
+
+    explicit_on = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(True))
+    explicit_off = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(False))
+    if default_ai_enabled():
+        tribes_off = [tribe for tribe, value in tribe_rows if value is False]
+        default_ok = FileRecord.tribe_id.not_in(tribes_off) if tribes_off else None
+    else:
+        tribes_on = [tribe for tribe, value in tribe_rows if value is True]
+        default_ok = FileRecord.tribe_id.in_(tribes_on)
+    no_choice = or_(FileRecord.owner_id.is_(None), FileRecord.owner_id.not_in(explicit_off))
+    owner_condition = or_(
+        FileRecord.owner_id.in_(explicit_on), no_choice if default_ok is None else and_(no_choice, default_ok)
     )
-    return and_(owner_condition, source_condition)
+
+    blocked = [source_id for source_id, allowed in decisions.items() if not allowed]
+    allowed = [source_id for source_id, value in decisions.items() if value]
+    conditions = owner_condition
+    if allowed:
+        conditions = or_(FileRecord.source_integration_id.in_(allowed), conditions)
+    if blocked:
+        conditions = and_(
+            or_(FileRecord.source_integration_id.is_(None), not_(FileRecord.source_integration_id.in_(blocked))),
+            conditions,
+        )
+    return conditions
 
 
 def require_ai_for_request(request: Any, db: Any = None) -> None:
@@ -285,28 +367,32 @@ def task_owner(task: Any, args: tuple, kwargs: dict) -> tuple[bool, str | None]:
     return False, None
 
 
+def task_ai_allowed(task: Any, args: tuple, kwargs: dict) -> bool:
+    """Return whether the task may make AI calls (file, else source, else owner)."""
+    args, kwargs = args or (), kwargs or {}
+    file_id = _task_argument(task, args, kwargs, "file_id")
+    if isinstance(file_id, int) and not isinstance(file_id, bool):
+        return ai_enabled_for_file(file_id)
+    source_id = _task_argument(task, args, kwargs, "source_integration_id")
+    if isinstance(source_id, int) and not isinstance(source_id, bool):
+        decision = source_decision(source_id)
+        if decision is not None:
+            return decision
+    found, owner_id = task_owner(task, args, kwargs)
+    return not found or ai_enabled_for_owner(owner_id)
+
+
 def task_source_allows_ai(task: Any, args: tuple, kwargs: dict) -> bool:
-    """Return False when the task's ``source_integration_id`` or ``file_id`` points to a source with AI off."""
+    """Return False when the task's source (or its file's source) keeps documents away from AI."""
     source_id = _task_argument(task, args or (), kwargs or {}, "source_integration_id")
     if isinstance(source_id, int) and not isinstance(source_id, bool):
         return source_allows_ai(source_id)
-    file_id = _task_argument(task, args or (), kwargs or {}, "file_id")
-    if isinstance(file_id, int) and not isinstance(file_id, bool):
-        from app.database import SessionLocal
-        from app.models import FileRecord
-
-        with SessionLocal() as db:
-            source_id = db.query(FileRecord.source_integration_id).filter(FileRecord.id == file_id).scalar()
-            return source_allows_ai(source_id, db=db)
     return True
 
 
 def blocked_for_task(task: Any, args: tuple, kwargs: dict) -> bool:
-    """Return True when the task's owner or source has AI processing turned off."""
-    found, owner_id = task_owner(task, args, kwargs)
-    if found and not ai_enabled_for_owner(owner_id):
-        return True
-    return not task_source_allows_ai(task, args, kwargs)
+    """Return True when the task's file, source or owner keeps documents away from AI."""
+    return not task_ai_allowed(task, args, kwargs)
 
 
 def _on_task_prerun(
@@ -316,10 +402,9 @@ def _on_task_prerun(
         return
     owner_id: str | None = None
     try:
-        found, owner_id = task_owner(task, tuple(args or ()), dict(kwargs or {}))
-        blocked = (found and not ai_enabled_for_owner(owner_id)) or not task_source_allows_ai(
-            task, tuple(args or ()), dict(kwargs or {})
-        )
+        call_args, call_kwargs = tuple(args or ()), dict(kwargs or {})
+        _found, owner_id = task_owner(task, call_args, call_kwargs)
+        blocked = not task_ai_allowed(task, call_args, call_kwargs)
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("AI guard could not check task %s, blocking AI: %s", task.name, type(exc).__name__)
         blocked = True

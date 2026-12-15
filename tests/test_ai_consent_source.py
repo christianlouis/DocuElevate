@@ -149,7 +149,7 @@ class TestGuard:
         task = _task(lambda path, source_integration_id=None: None)
         with (
             patch.object(ai_consent, "task_owner", return_value=(False, None)),
-            patch.object(ai_consent, "source_allows_ai", return_value=False),
+            patch.object(ai_consent, "source_decision", return_value=False),
         ):
             ai_consent._on_task_prerun(task_id="src1", task=task, args=("p",), kwargs={"source_integration_id": 3})
         assert ai_consent.ai_blocked()
@@ -162,15 +162,14 @@ class TestSplitUsesSource:
     def test_analyse_file_checks_source(self, tmp_path):
         from app.tasks import document_split
 
-        record = FileRecord(id=9, filehash="h", file_size=1, owner_id="o", source_integration_id=4)
+        record = FileRecord(id=9, filehash="h", file_size=1, owner_id="o", source_integration_id=4, tribe_id="t1")
         with (
             patch.object(document_split, "source_pdf_path", return_value=str(tmp_path / "x.pdf")),
-            patch.object(document_split, "ai_enabled_for_owner", return_value=True),
-            patch.object(document_split, "source_allows_ai", return_value=False) as source_check,
+            patch.object(document_split, "ai_allowed_for", return_value=False) as check,
             patch.object(document_split, "analyse_pdf", return_value={"status": "single"}) as analyse,
         ):
             document_split.analyse_file(record)
-        source_check.assert_called_once_with(4)
+        check.assert_called_once_with("o", 4, "t1")
         assert analyse.call_args.kwargs["owner_allows_ai"] is False
 
 

@@ -675,6 +675,18 @@
                 {{ _("integrations.ai_never_label") }}
               </label>
               <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.ai_never_hint") }}</p>
+              <template x-if="adminTribes.length">
+                <div class="pt-2">
+                  <label for="source-scope" class="block font-medium text-gray-700 dark:text-gray-200">{{ _("integrations.scope_label") }}</label>
+                  <select id="source-scope" :value="form.config.scope === 'tribe' ? form.config.tribe_id : ''" @change="setSourceScope($event.target.value)" class="w-full rounded-md border-gray-300 dark:bg-gray-700">
+                    <option value="">{{ _("integrations.scope_user") }}</option>
+                    <template x-for="t in adminTribes" :key="t.tribe_id">
+                      <option :value="t.tribe_id" x-text="t.name"></option>
+                    </template>
+                  </select>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.scope_hint") }}</p>
+                </div>
+              </template>
             </div>
           </details>
         </template>
@@ -1299,6 +1311,7 @@ function integrationsDashboard() {
 
   return {
     integrations: [],
+    adminTribes: [],
     quota: {
       dest_count: {{ dest_count }},
       src_count: {{ src_count }},
@@ -1405,7 +1418,30 @@ function integrationsDashboard() {
       return '#';
     },
 
+    setSourceScope(tribeId) {
+      if (tribeId) {
+        this.form.config.scope = 'tribe';
+        this.form.config.tribe_id = tribeId;
+      } else {
+        delete this.form.config.scope;
+        delete this.form.config.tribe_id;
+      }
+    },
+
+    async loadAdminTribes() {
+      try {
+        const resp = await fetch('/api/tribes', { headers: { 'Accept': 'application/json' } });
+        if (resp.ok) {
+          const tribes = await resp.json();
+          this.adminTribes = tribes.filter(t => t.role === 'admin' && !t.personal);
+        }
+      } catch (err) {
+        console.error('Failed to load tribes', err);
+      }
+    },
+
     async init() {
+      this.loadAdminTribes();
       try {
         const resp = await fetch('/api/integrations/', {
           headers: { 'Accept': 'application/json' },

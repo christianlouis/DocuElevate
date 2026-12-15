@@ -113,9 +113,9 @@ def compute_document_embedding(self, file_id: int) -> dict:
             update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
             return {"status": "skipped", "detail": "No OCR text available"}
 
-        from app.utils.ai_consent import ai_enabled_for_owner
+        from app.utils.ai_consent import ai_enabled_for_file
 
-        if not ai_enabled_for_owner(file_record.owner_id, db=db):
+        if not ai_enabled_for_file(file_record.id, db=db):
             message = "AI processing is turned off for this account; embedding skipped"
             log_task_progress(task_id, "compute_embedding", "skipped", message, file_id=file_id)
             update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)

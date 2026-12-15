@@ -19,7 +19,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
-from app.utils.ai_consent import ai_enabled_for_file, ai_enabled_for_owner, source_allows_ai
+from app.utils.ai_consent import ai_allowed_for, ai_enabled_for_file
 from app.utils.document_boundaries import DETECTOR_VERSION, SplitProposal, extract_page_texts, propose_split
 from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
@@ -62,8 +62,8 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
     if not path:
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
     if owner_allows_ai is None:
-        owner_allows_ai = ai_enabled_for_owner(record.owner_id) and source_allows_ai(
-            getattr(record, "source_integration_id", None)
+        owner_allows_ai = ai_allowed_for(
+            record.owner_id, getattr(record, "source_integration_id", None), getattr(record, "tribe_id", None)
         )
     return analyse_pdf(path, use_ai=use_ai, file_id=record.id, owner_allows_ai=owner_allows_ai)
 
@@ -203,13 +203,17 @@ def scan_split_candidates(
                 )
             }
         timed_out = False
-        owner_ai: dict[tuple[str | None, int | None], bool] = {}
+        owner_ai: dict[tuple[str | None, int | None, str | None], bool] = {}
         try:
             for record in records:
                 if record.id not in done and _is_pdf(record):
-                    key = (record.owner_id, getattr(record, "source_integration_id", None))
+                    key = (
+                        record.owner_id,
+                        getattr(record, "source_integration_id", None),
+                        getattr(record, "tribe_id", None),
+                    )
                     if key not in owner_ai:
-                        owner_ai[key] = ai_enabled_for_owner(key[0], db=db) and source_allows_ai(key[1], db=db)
+                        owner_ai[key] = ai_allowed_for(key[0], key[1], key[2], db=db)
                     values = analyse_file(record, owner_allows_ai=owner_ai[key])
                     store_proposal(db, record.id, values)
                     db.commit()

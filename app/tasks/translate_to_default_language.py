@@ -151,7 +151,7 @@ def translate_to_default_language(
 
     from app.utils.ai_consent import ai_enabled_for_file, ai_enabled_for_owner
 
-    if not (ai_enabled_for_owner(owner_id) if owner_id else ai_enabled_for_file(file_id)):
+    if not (ai_enabled_for_file(file_id) if file_id is not None else ai_enabled_for_owner(owner_id)):
         log_task_progress(
             task_id,
             "translate_to_default_language",

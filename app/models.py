@@ -99,6 +99,25 @@ class TribeInvitation(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class TribeSettings(Base):
+    """AI settings a Tribe admin sets for the whole Tribe (#1431).
+
+    ``ai_default_enabled`` is the default for members without their own choice
+    (NULL = instance default ``AI_PROCESSING_DEFAULT_ENABLED``). AI is opt-out, so
+    the instance default is on. ``tribe_source_ai_policy`` decides AI for files
+    from the Tribe's shared sources: ``default_on`` (AI unless someone objected)
+    or ``all_consent`` (AI only when every member allows it).
+    """
+
+    __tablename__ = "tribe_settings"
+
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), primary_key=True)
+    ai_default_enabled = Column(Boolean, nullable=True)
+    tribe_source_ai_policy = Column(String(20), nullable=False, default="default_on", server_default="default_on")
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 
