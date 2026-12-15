@@ -329,7 +329,7 @@ class TestSettingsAPI:
     def test_settings_page_structure(self, client: TestClient):
         """Test that settings page has expected structure"""
         # Verify the endpoint exists and returns expected status codes
-        response = client.get("/settings", follow_redirects=False)
+        response = client.get("/admin/settings", follow_redirects=False)
         # Should redirect or return 403 since no admin session
         assert response.status_code in [200, 302, 403]
 

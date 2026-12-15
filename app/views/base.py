@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request  # noqa: F401
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session  # noqa: F401
 
@@ -25,6 +26,18 @@ from app.utils.i18n import (
 )
 from app.views.admin_nav import build_admin_nav
 from app.views.main_nav import build_nav_user, register_nav_globals
+
+
+def redirect_to_moved_page(request: Request, new_path: str) -> RedirectResponse:
+    """Redirect a request for a page that has moved to *new_path*.
+
+    Answers ``308 Permanent Redirect`` so bookmarks and old links keep working,
+    and carries the query string of the request over to the new address.
+    *new_path* must be a fixed path of this application, never user input.
+    """
+    query = request.url.query
+    return RedirectResponse(url=f"{new_path}?{query}" if query else new_path, status_code=308)
+
 
 # Set up Jinja2 templates
 templates_dir = Path(__file__).parent.parent.parent / "frontend" / "templates"

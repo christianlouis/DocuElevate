@@ -54,7 +54,7 @@ Font Awesome icons that appear next to descriptive text must have `aria-hidden="
 
 ```html
 <!-- Correct: icon is decorative, text provides meaning -->
-<a href="/settings">
+<a href="/admin/settings">
   <i class="fas fa-cog" aria-hidden="true"></i> Settings
 </a>
 

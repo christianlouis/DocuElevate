@@ -94,7 +94,7 @@
       </div>
 
       <div class="mt-4 text-center">
-        <a href="/status" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+        <a href="/admin/status" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
           Go to Status Page
         </a>
       </div>
@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         showSuccess();
         setTimeout(() => {
-          window.location.href = '/status';
+          window.location.href = '/admin/status';
         }, 10000);
       } else {
         throw new Error('Authorization did not complete');

@@ -109,6 +109,73 @@ def test_main_menu_links_to_admin_area_instead_of_listing_pages(client):
     assert 'href="/admin/scheduled-jobs"' not in response.text
 
 
+# ---------------------------------------------------------------------------
+# Pages that moved under /admin (settings, status)
+# ---------------------------------------------------------------------------
+
+_MOVED_PAGES = [("/settings", "/admin/settings"), ("/status", "/admin/status")]
+_ADMIN_USER = {"id": "admin", "email": "admin@example.com", "is_admin": True}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("old_path", "new_path"), _MOVED_PAGES)
+def test_old_path_redirects_permanently(client, old_path: str, new_path: str):
+    response = client.get(old_path, follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == new_path
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("old_path", "new_path"), _MOVED_PAGES)
+def test_old_path_redirect_keeps_query_string(client, old_path: str, new_path: str):
+    response = client.get(f"{old_path}?tab=near&q=a%20b", follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == f"{new_path}?tab=near&q=a%20b"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("new_path", [new for _, new in _MOVED_PAGES])
+def test_moved_page_renders_in_admin_frame_for_admins(client, new_path: str):
+    with patch("app.auth.get_current_user", return_value=_ADMIN_USER):
+        response = client.get(new_path, follow_redirects=False)
+    assert response.status_code == 200
+    assert 'id="adminSidebarNav"' in response.text
+    assert f'href="{new_path}"' in response.text
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("new_path", [new for _, new in _MOVED_PAGES])
+def test_moved_page_redirects_non_admins(client, new_path: str):
+    regular_user = {"id": "user-1", "email": "user@example.com", "is_admin": False}
+    with patch("app.auth.get_current_user", return_value=regular_user):
+        response = client.get(new_path, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("new_path", [new for _, new in _MOVED_PAGES])
+def test_moved_page_redirects_when_no_user(client, new_path: str):
+    with patch("app.auth.get_current_user", return_value=None):
+        response = client.get(new_path, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/"
+
+
+@pytest.mark.unit
+def test_settings_audit_log_still_served_below_admin_settings(client):
+    with patch("app.auth.get_current_user", return_value=_ADMIN_USER):
+        response = client.get("/admin/settings/audit-log", follow_redirects=False)
+    assert response.status_code == 200
+
+
+@pytest.mark.unit
+def test_registry_points_to_moved_pages():
+    paths = {item.key: item.path for group in ADMIN_NAV for item in group.items}
+    assert paths["settings"] == "/admin/settings"
+    assert paths["status"] == "/admin/status"
+
+
 @pytest.mark.unit
 def test_main_menu_hides_admin_link_from_other_users(client):
     client.cookies.set("session", _session_cookie({"id": "u1", "email": "user@example.com", "is_admin": False}))

@@ -62,7 +62,7 @@ already shipped before those future tracks were defined.
 
 The codename will automatically appear in:
 - The application footer (all pages)
-- The status dashboard (`/status`)
+- The status dashboard (`/admin/status`)
 - Build metadata (`RUNTIME_INFO` file)
 
 ## How the Lookup Works

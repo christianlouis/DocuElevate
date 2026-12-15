@@ -13,7 +13,7 @@ Each setting in the UI shows a badge indicating its current source:
 
 ## Accessing the Settings Page
 
-1. Navigate to `/settings` in your web browser
+1. Navigate to `/admin/settings` in your web browser
 2. **Admin access required** - Only users with admin privileges can access this page
 3. For local authentication: Use the admin username/password configured in environment variables
 4. For OAuth/SSO: Users must be in the "admin" or "administrators" group
@@ -76,7 +76,7 @@ Most runtime settings (API keys, storage credentials) can be changed without res
 
 ### Viewing Settings
 
-1. Navigate to `/settings`
+1. Navigate to `/admin/settings`
 2. Browse categories using the expandable sections
 3. Each setting shows:
    - **Name**: The setting key
