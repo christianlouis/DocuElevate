@@ -2720,7 +2720,7 @@
   "queue.state_unreachable": "Redis nicht erreichbar: Länge unbekannt",
   "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten",
   "profile.appearance_heading": "Darstellung",
-  "profile.appearance_hint": "Wähle, wie DocuElevate aussieht. Die Wahl gilt sofort und wird in diesem Browser gespeichert.",
+  "profile.appearance_hint": "Wähle, wie DocuElevate für dich aussieht. Die Wahl gilt sofort und wird in deinem Konto gespeichert.",
   "profile.theme_default": "Standard",
   "profile.theme_default_hint": "Was dein Admin eingestellt hat",
   "profile.theme_calm": "Ruhig",
@@ -2730,5 +2730,12 @@
   "profile.theme_precision": "Präzise",
   "profile.theme_precision_hint": "Kühl, kompakt, technisch",
   "profile.theme_classic": "Klassisch",
-  "profile.theme_classic_hint": "Das bisherige Aussehen"
+  "profile.theme_classic_hint": "Das bisherige Aussehen",
+  "nav.switch_to_light": "Zum hellen Modus wechseln",
+  "nav.switch_to_dark": "Zum dunklen Modus wechseln",
+  "profile.color_scheme_label": "Farbmodus",
+  "profile.design_label": "Design",
+  "profile.scheme_default": "Standard",
+  "profile.appearance_saved": "Gespeichert",
+  "profile.appearance_save_failed": "Speichern ging nicht. Deine vorherige Wahl gilt wieder."
 }

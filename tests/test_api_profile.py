@@ -277,6 +277,52 @@ class TestUpdateProfileHandler:
         assert result.preferred_theme == "light"
 
     @pytest.mark.asyncio
+    async def test_updates_design_and_session(self, prof_session):
+        """update_profile stores preferred_design and mirrors it into the session."""
+        from app.api.profile import ProfileUpdateRequest, update_profile
+
+        req = MagicMock()
+        req.session = {"user": {"preferred_username": "eve2", "email": "eve2@example.com"}}
+        resp = MagicMock()
+
+        result = await update_profile(ProfileUpdateRequest(preferred_design="Paper"), req, resp, prof_session)
+        assert result.preferred_design == "paper"
+        assert req.session["ui_design"] == "paper"
+
+        result = await update_profile(ProfileUpdateRequest(preferred_design=""), req, resp, prof_session)
+        assert result.preferred_design is None
+        assert req.session["ui_design"] == ""
+
+    @pytest.mark.asyncio
+    async def test_omitted_fields_keep_design_and_scheme(self, prof_session):
+        """A name change must not reset the colour scheme or design."""
+        from app.api.profile import ProfileUpdateRequest, update_profile
+
+        req = MagicMock()
+        req.session = {"user": {"preferred_username": "eve3", "email": "eve3@example.com"}}
+        resp = MagicMock()
+
+        await update_profile(
+            ProfileUpdateRequest(preferred_design="precision", preferred_theme="dark"), req, resp, prof_session
+        )
+        result = await update_profile(ProfileUpdateRequest(display_name="Eve"), req, resp, prof_session)
+        assert result.preferred_design == "precision"
+        assert result.preferred_theme == "dark"
+
+    @pytest.mark.asyncio
+    async def test_rejects_invalid_design(self, prof_session):
+        """update_profile raises 422 for an unknown design."""
+        from app.api.profile import ProfileUpdateRequest, update_profile
+
+        req = MagicMock()
+        req.session = {"user": {"preferred_username": "gina", "email": "gina@example.com"}}
+        resp = MagicMock()
+
+        with pytest.raises(HTTPException) as exc:
+            await update_profile(ProfileUpdateRequest(preferred_design="neon"), req, resp, prof_session)
+        assert exc.value.status_code == 422
+
+    @pytest.mark.asyncio
     async def test_rejects_invalid_language(self, prof_session):
         """update_profile raises 422 for unsupported language code."""
         from app.api.profile import ProfileUpdateRequest, update_profile

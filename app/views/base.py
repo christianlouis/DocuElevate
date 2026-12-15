@@ -103,6 +103,35 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
         db.close()
 
 
+def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
+    """Load the account's design and colour scheme into the session (once per session).
+
+    Empty strings mean "follow the instance default", so the lookup is not repeated.
+    """
+    user_id: str | None = None
+    if isinstance(session_user, dict):
+        user_id = (
+            session_user.get("sub")
+            or session_user.get("preferred_username")
+            or session_user.get("email")
+            or session_user.get("id")
+        )
+    elif isinstance(session_user, str):
+        user_id = session_user
+    if not user_id:
+        return
+
+    db = SessionLocal()
+    try:
+        profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
+        request.session["ui_design"] = (profile.preferred_design if profile else None) or ""
+        request.session["ui_color_scheme"] = (profile.preferred_theme if profile else None) or ""
+    except Exception:  # noqa: BLE001 — DB may be temporarily unavailable; defaults still apply
+        logger.debug("Could not hydrate UI preferences for user_id=%s", user_id)
+    finally:
+        db.close()
+
+
 UI_THEMES: tuple[str, ...] = ("calm", "paper", "precision", "classic")
 """Theme names the stylesheet knows (frontend/themes.css). Keep in sync with settings_service options."""
 
@@ -186,6 +215,19 @@ def _inject_global_context(ctx: dict) -> None:
         # subsequent requests.
         if hasattr(req, "session") and "preferred_language" not in req.session and session_user is not None:
             _hydrate_language_from_db(req, session_user)
+
+        # --- Account design and colour scheme (once per session) ---
+        if hasattr(req, "session") and session_user is not None:
+            if "ui_design" not in req.session:
+                _hydrate_ui_prefs_from_db(req, session_user)
+            account_design = str(req.session.get("ui_design") or "")
+            account_scheme = str(req.session.get("ui_color_scheme") or "")
+            if account_design in UI_THEMES:
+                ctx["ui_theme"] = account_design
+                ctx["ui_account_design"] = account_design
+            if account_scheme in ("light", "dark", "system"):
+                ctx["ui_account_color_scheme"] = account_scheme
+            ctx.setdefault("ui_signed_in", True)
 
         # --- i18n: detect language and register template helpers ---
         current_locale = detect_language(req)

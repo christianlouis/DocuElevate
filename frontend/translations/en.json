@@ -2863,7 +2863,7 @@
   "queue.state_unreachable": "Redis not reachable: queue length unknown",
   "queue.state_partial": "Some queues could not be read: at least this many waiting",
   "profile.appearance_heading": "Appearance",
-  "profile.appearance_hint": "Pick how DocuElevate looks. The choice is saved in this browser and applies right away.",
+  "profile.appearance_hint": "Pick how DocuElevate looks for you. The choice applies right away and is saved to your account.",
   "profile.theme_default": "Default",
   "profile.theme_default_hint": "Whatever your administrator set",
   "profile.theme_calm": "Calm",
@@ -2873,5 +2873,12 @@
   "profile.theme_precision": "Precision",
   "profile.theme_precision_hint": "Cool, compact, technical",
   "profile.theme_classic": "Classic",
-  "profile.theme_classic_hint": "The previous look"
+  "profile.theme_classic_hint": "The previous look",
+  "nav.switch_to_light": "Switch to light mode",
+  "nav.switch_to_dark": "Switch to dark mode",
+  "profile.color_scheme_label": "Colour mode",
+  "profile.design_label": "Design",
+  "profile.scheme_default": "Default",
+  "profile.appearance_saved": "Saved",
+  "profile.appearance_save_failed": "Could not save. Your previous choice is back."
 }

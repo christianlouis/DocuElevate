@@ -103,3 +103,49 @@ def test_standalone_pages_carry_theme(template):
     html = (FRONTEND / "templates" / template).read_text(encoding="utf-8")
     assert "data-theme=\"{{ ui_theme | default('calm') }}\"" in html
     assert "localStorage.getItem('uiTheme')" in html
+
+
+@pytest.mark.unit
+class TestAccountPreferences:
+    def test_hydrate_reads_profile(self, db_session, monkeypatch):
+        from unittest.mock import MagicMock
+
+        from app.models import UserProfile
+        from app.views import base
+
+        db_session.add(UserProfile(user_id="ui-user", preferred_design="paper", preferred_theme="dark"))
+        db_session.commit()
+        monkeypatch.setattr(base, "SessionLocal", lambda: db_session)
+        monkeypatch.setattr(db_session, "close", lambda: None)
+        req = MagicMock()
+        req.session = {}
+        base._hydrate_ui_prefs_from_db(req, {"sub": "ui-user"})
+        assert req.session == {"ui_design": "paper", "ui_color_scheme": "dark"}
+
+    def test_hydrate_without_profile_marks_defaults(self, db_session, monkeypatch):
+        from unittest.mock import MagicMock
+
+        from app.views import base
+
+        monkeypatch.setattr(base, "SessionLocal", lambda: db_session)
+        monkeypatch.setattr(db_session, "close", lambda: None)
+        req = MagicMock()
+        req.session = {}
+        base._hydrate_ui_prefs_from_db(req, "nobody")
+        assert req.session == {"ui_design": "", "ui_color_scheme": ""}
+
+    def test_hydrate_ignores_missing_user(self):
+        from unittest.mock import MagicMock
+
+        from app.views import base
+
+        req = MagicMock()
+        req.session = {}
+        base._hydrate_ui_prefs_from_db(req, {})
+        assert req.session == {}
+
+    def test_base_template_reads_account_attributes_first(self):
+        html = (FRONTEND / "templates" / "base.html").read_text(encoding="utf-8")
+        assert "data-theme-account=" in html
+        assert "data-color-scheme-account=" in html
+        assert "var scheme = accountScheme || (signedIn ? '' : stored) || serverDefault;" in html

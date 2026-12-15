@@ -102,6 +102,8 @@ class ProfileResponse(BaseModel):
     contact_email: str | None
     preferred_language: str | None
     preferred_theme: str | None
+    preferred_design: str | None = None
+    """The account's UI design; ``None`` means it follows the instance default (UI_THEME)."""
     default_document_language: str | None
     """ISO 639-1 code for the user's preferred document translation target language."""
     avatar_url: str
@@ -120,7 +122,15 @@ class ProfileUpdateRequest(BaseModel):
     display_name: str | None = Field(default=None, max_length=255, description="Human-readable display name")
     contact_email: str | None = Field(default=None, max_length=255, description="Contact / notification e-mail")
     preferred_language: str | None = Field(default=None, description="ISO 639-1 language code, e.g. 'en', 'de'")
-    preferred_theme: str | None = Field(default=None, description="Colour scheme: 'light', 'dark', or 'system'")
+    preferred_theme: str | None = Field(
+        default=None,
+        description="Colour scheme: 'light', 'dark' or 'system'. Empty string = instance default. Omit to keep it.",
+    )
+    preferred_design: str | None = Field(
+        default=None,
+        description="UI design: 'calm', 'paper', 'precision' or 'classic'. Empty string = instance default. "
+        "Omit to keep it.",
+    )
     default_document_language: str | None = Field(
         default=None,
         description="ISO 639-1 code for the default document translation target language, e.g. 'en', 'de'",
@@ -166,6 +176,7 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         contact_email=profile.contact_email,  # type: ignore[arg-type]
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
+        preferred_design=profile.preferred_design,  # type: ignore[arg-type]
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,
@@ -220,6 +231,22 @@ async def update_profile(
                 detail=f"Invalid theme: {theme}. Must be one of: {', '.join(sorted(_VALID_THEMES))}",
             )
         profile.preferred_theme = theme or None  # type: ignore[assignment]
+        if hasattr(request, "session"):
+            request.session["ui_color_scheme"] = theme or ""
+
+    # Validate design
+    if body.preferred_design is not None:
+        from app.views.base import UI_THEMES
+
+        design = body.preferred_design.lower().strip()
+        if design and design not in UI_THEMES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid design: {design}. Must be one of: {', '.join(UI_THEMES)}",
+            )
+        profile.preferred_design = design or None  # type: ignore[assignment]
+        if hasattr(request, "session"):
+            request.session["ui_design"] = design or ""
 
     # Validate default document language
     if body.default_document_language is not None:
@@ -259,6 +286,7 @@ async def update_profile(
         contact_email=profile.contact_email,  # type: ignore[arg-type]
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
+        preferred_design=profile.preferred_design,  # type: ignore[arg-type]
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,
