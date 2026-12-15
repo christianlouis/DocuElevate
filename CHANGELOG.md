@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Refactoring
+
+- **admin**: Move settings and system status under /admin
+  ([#1424](https://github.com/christianlouis/DocuElevate/pull/1424),
+  [`844b781`](https://github.com/christianlouis/DocuElevate/commit/844b781fa9bc6869f7f49eca2951867dc662ae08))
+
+
 ## v0.221.0 (2026-12-15)
 
 ### Documentation
