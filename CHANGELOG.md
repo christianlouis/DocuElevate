@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.230.0 (2026-12-15)
+
+### Features
+
+- **imap**: Skip junk attachments and add reversible junk cleanup
+  ([#1402](https://github.com/christianlouis/DocuElevate/pull/1402),
+  [`0e61090`](https://github.com/christianlouis/DocuElevate/commit/0e61090f8d529daf7fb5e8bdc58a96b38c1c175f))
+
+
 ## v0.229.0 (2026-12-15)
 
 ### Features
