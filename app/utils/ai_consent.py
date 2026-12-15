@@ -10,6 +10,10 @@ running.
 The value lives in ``UserProfile.ai_processing_enabled``. ``NULL`` means "use
 the instance default" (``AI_PROCESSING_DEFAULT_ENABLED``).
 
+A source integration (mailbox, watch folder, cloud folder) can also be set to
+"never use AI" with ``"ai_processing": false`` in its config. Documents that
+came in through such a source get no AI processing, whatever their owner chose.
+
 Two layers enforce the switch:
 
 * Callers that know the owner check :func:`ai_enabled_for_owner` /
@@ -27,6 +31,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import inspect
+import json
 import logging
 from collections.abc import Iterator
 from typing import Any
@@ -77,37 +82,115 @@ def ai_enabled_for_owner(owner_id: str | None, db: Any = None) -> bool:
     return default_ai_enabled() if value is None else bool(value)
 
 
+def _config_allows_ai(raw_config: Any) -> bool:
+    """Return False only when a source config explicitly says ``"ai_processing": false``."""
+    if not raw_config:
+        return True
+    config = json.loads(raw_config) if isinstance(raw_config, str) else raw_config
+    return not (isinstance(config, dict) and config.get("ai_processing") is False)
+
+
+def source_allows_ai(source_integration_id: int | None, db: Any = None) -> bool:
+    """Return whether documents from the source integration *source_integration_id* may go to AI.
+
+    No source (upload, API, instance-wide source) allows AI. An unreadable
+    source config returns ``False`` (fail closed).
+    """
+    if source_integration_id is None:
+        return True
+    from app.models import UserIntegration
+
+    try:
+        if db is not None:
+            raw = db.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
+        else:
+            from app.database import SessionLocal
+
+            with SessionLocal() as own_db:
+                raw = own_db.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
+        return _config_allows_ai(raw)
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.warning(
+            "Could not read the AI setting of source %s, treating it as off: %s",
+            source_integration_id,
+            type(exc).__name__,
+        )
+        return False
+
+
+def sources_without_ai(db: Any) -> list[int]:
+    """Return the IDs of source integrations set to "never use AI"."""
+    from app.models import UserIntegration
+
+    rows = db.query(UserIntegration.id, UserIntegration.config).filter(UserIntegration.direction == "SOURCE").all()
+    blocked: list[int] = []
+    for integration_id, raw in rows:
+        try:
+            allowed = _config_allows_ai(raw)
+        except (TypeError, ValueError):
+            allowed = False
+        if not allowed:
+            blocked.append(integration_id)
+    return blocked
+
+
 def ai_enabled_for_file(file_id: int | None, db: Any = None) -> bool:
-    """Return whether AI processing is allowed for the owner of *file_id*."""
+    """Return whether AI processing is allowed for *file_id* (its owner and its source must allow it)."""
     if file_id is None:
         return not ai_blocked()
     from app.models import FileRecord
 
     try:
         if db is not None:
-            owner_id = db.query(FileRecord.owner_id).filter(FileRecord.id == file_id).scalar()
+            row = (
+                db.query(FileRecord.owner_id, FileRecord.source_integration_id).filter(FileRecord.id == file_id).first()
+            )
         else:
             from app.database import SessionLocal
 
             with SessionLocal() as own_db:
-                owner_id = own_db.query(FileRecord.owner_id).filter(FileRecord.id == file_id).scalar()
+                row = (
+                    own_db.query(FileRecord.owner_id, FileRecord.source_integration_id)
+                    .filter(FileRecord.id == file_id)
+                    .first()
+                )
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("Could not read the owner of file_id=%s, treating AI as off: %s", file_id, type(exc).__name__)
         return False
-    return ai_enabled_for_owner(owner_id, db=db)
+    owner_id, source_id = row if row is not None else (None, None)
+    return ai_enabled_for_owner(owner_id, db=db) and source_allows_ai(source_id, db=db)
 
 
-def ai_enabled_file_condition() -> Any:
-    """Return a SQLAlchemy condition on ``FileRecord`` that keeps only files whose owner allows AI."""
-    from sqlalchemy import or_, select
+def ai_enabled_file_condition(db: Any = None) -> Any:
+    """Return a SQLAlchemy condition on ``FileRecord`` that keeps only files whose owner and source allow AI."""
+    from sqlalchemy import and_, false, or_, select
 
     from app.models import FileRecord, UserProfile
 
     if default_ai_enabled():
         opted_out = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(False))
-        return or_(FileRecord.owner_id.is_(None), FileRecord.owner_id.not_in(opted_out))
-    opted_in = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(True))
-    return FileRecord.owner_id.in_(opted_in)
+        owner_condition = or_(FileRecord.owner_id.is_(None), FileRecord.owner_id.not_in(opted_out))
+    else:
+        opted_in = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(True))
+        owner_condition = FileRecord.owner_id.in_(opted_in)
+
+    try:
+        if db is not None:
+            blocked_sources = sources_without_ai(db)
+        else:
+            from app.database import SessionLocal
+
+            with SessionLocal() as own_db:
+                blocked_sources = sources_without_ai(own_db)
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.warning("Could not read the AI settings of sources, treating AI as off: %s", type(exc).__name__)
+        return false()
+    if not blocked_sources:
+        return owner_condition
+    source_condition = or_(
+        FileRecord.source_integration_id.is_(None), FileRecord.source_integration_id.not_in(blocked_sources)
+    )
+    return and_(owner_condition, source_condition)
 
 
 def require_ai_for_request(request: Any, db: Any = None) -> None:
@@ -202,10 +285,28 @@ def task_owner(task: Any, args: tuple, kwargs: dict) -> tuple[bool, str | None]:
     return False, None
 
 
+def task_source_allows_ai(task: Any, args: tuple, kwargs: dict) -> bool:
+    """Return False when the task's ``source_integration_id`` or ``file_id`` points to a source with AI off."""
+    source_id = _task_argument(task, args or (), kwargs or {}, "source_integration_id")
+    if isinstance(source_id, int) and not isinstance(source_id, bool):
+        return source_allows_ai(source_id)
+    file_id = _task_argument(task, args or (), kwargs or {}, "file_id")
+    if isinstance(file_id, int) and not isinstance(file_id, bool):
+        from app.database import SessionLocal
+        from app.models import FileRecord
+
+        with SessionLocal() as db:
+            source_id = db.query(FileRecord.source_integration_id).filter(FileRecord.id == file_id).scalar()
+            return source_allows_ai(source_id, db=db)
+    return True
+
+
 def blocked_for_task(task: Any, args: tuple, kwargs: dict) -> bool:
-    """Return True when the task's ``owner_id`` or ``file_id`` belongs to an account with AI off."""
+    """Return True when the task's owner or source has AI processing turned off."""
     found, owner_id = task_owner(task, args, kwargs)
-    return found and not ai_enabled_for_owner(owner_id)
+    if found and not ai_enabled_for_owner(owner_id):
+        return True
+    return not task_source_allows_ai(task, args, kwargs)
 
 
 def _on_task_prerun(
@@ -216,7 +317,9 @@ def _on_task_prerun(
     owner_id: str | None = None
     try:
         found, owner_id = task_owner(task, tuple(args or ()), dict(kwargs or {}))
-        blocked = found and not ai_enabled_for_owner(owner_id)
+        blocked = (found and not ai_enabled_for_owner(owner_id)) or not task_source_allows_ai(
+            task, tuple(args or ()), dict(kwargs or {})
+        )
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("AI guard could not check task %s, blocking AI: %s", task.name, type(exc).__name__)
         blocked = True

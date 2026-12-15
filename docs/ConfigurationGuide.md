@@ -1344,6 +1344,8 @@ When AI processing is off for an account, none of its document text or page imag
 
 Every Celery task that receives a `file_id` or `owner_id` also checks the switch before it starts. Any AI call such a task makes for an account with AI off is refused, even where the task has no explicit check of its own. If the setting cannot be read, AI is treated as off.
 
+**Per source.** A source integration (mailbox, watch folder, cloud folder) can be set to never use AI under *Integrations → edit source → Advanced options*. It is stored as `"ai_processing": false` in the integration's config. Documents that came in through such a source get no AI processing and no cloud OCR, whatever their owner chose. Tasks that carry a `source_integration_id` check it before they start, just like the account switch. Instance-wide sources from the environment (for example a global IMAP mailbox) have no integration record and follow `AI_PROCESSING_DEFAULT_ENABLED`.
+
 ### Own AI key per account (bring your own key)
 
 On `/profile`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.

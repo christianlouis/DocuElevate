@@ -181,7 +181,7 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
         apply_owner_filter(
             db.query(FileRecord.id, FileRecord.filehash, func.length(FileRecord.ocr_text)).filter(
                 FileRecord.is_duplicate.is_(False),
-                ai_enabled_file_condition(),
+                ai_enabled_file_condition(db),
                 FileRecord.ocr_text.isnot(None),
                 func.length(func.trim(FileRecord.ocr_text)) > 0,
             ),
@@ -287,7 +287,7 @@ def _results_allowing_ai(db: Session, results: list[dict[str, Any]]) -> list[dic
     ids = {int(result["document_id"]) for result in results if result.get("document_id") is not None}
     if not ids:
         return results
-    allowed = {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(ids), ai_enabled_file_condition())}
+    allowed = {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(ids), ai_enabled_file_condition(db))}
     return [
         result for result in results if result.get("document_id") is not None and int(result["document_id"]) in allowed
     ]

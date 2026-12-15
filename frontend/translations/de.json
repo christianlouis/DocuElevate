@@ -2627,5 +2627,9 @@
   "admin.overview.recent_actions": "Letzte Aktivität",
   "admin.overview.all_actions": "Audit-Log",
   "admin.overview.recent_none": "Noch nichts erfasst.",
-  "admin.overview.all_pages": "Alle Admin-Seiten"
+  "admin.overview.all_pages": "Alle Admin-Seiten",
+  "integrations.advanced_options": "Erweiterte Optionen",
+  "integrations.ai_never_label": "Dokumente aus dieser Quelle nie an eine KI senden",
+  "integrations.ai_never_hint": "Dokumente aus dieser Quelle werden nur lokal per OCR gelesen: keine KI-Metadaten, keine Übersetzung, keine semantische Suche, keine KI-Trennung von Stapel-Scans und kein Cloud-OCR, egal was im Konto eingestellt ist.",
+  "integrations.ai_off_badge": "Ohne KI"
 }

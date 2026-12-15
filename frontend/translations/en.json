@@ -2833,5 +2833,9 @@
   "admin.overview.recent_actions": "Recent activity",
   "admin.overview.all_actions": "Audit log",
   "admin.overview.recent_none": "Nothing recorded yet.",
-  "admin.overview.all_pages": "All admin pages"
+  "admin.overview.all_pages": "All admin pages",
+  "integrations.advanced_options": "Advanced options",
+  "integrations.ai_never_label": "Never send documents from this source to AI",
+  "integrations.ai_never_hint": "Documents from this source are read with local OCR only: no AI metadata, translation, semantic search, AI scan splitting or cloud OCR, whatever the account setting says.",
+  "integrations.ai_off_badge": "No AI"
 }
