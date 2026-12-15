@@ -485,7 +485,9 @@ class S3Handler(Handler):
         }
         if self.cfg.get("endpoint_url"):
             kwargs["endpoint_url"] = self.cfg["endpoint_url"]
-        return boto3.client("s3", **kwargs)
+        from botocore.config import Config
+
+        return boto3.client("s3", config=Config(retries={"max_attempts": 10, "mode": "adaptive"}), **kwargs)
 
     def _prefix(self) -> str:
         prefix = self.cfg.get("folder_prefix") or ""
@@ -701,9 +703,11 @@ def run(
         "destinations": [],
     }
     manifest: dict[str, Any] = {"created": dt.datetime.now(dt.timezone.utc).isoformat(), "destinations": []}
-    for integration in _destinations(db, owner_id, destinations):
-        itype, cfg, creds = _load_integration(integration)
-        entry: dict[str, Any] = {"id": integration.id, "name": integration.name, "type": itype}
+    targets = [(i.id, i.name, *_load_integration(i)) for i in _destinations(db, owner_id, destinations)]
+    # Listing remote folders can take many minutes; do not hold a database transaction open meanwhile.
+    db.rollback()
+    for dest_id, integration_name, itype, cfg, creds in targets:
+        entry: dict[str, Any] = {"id": dest_id, "name": integration_name, "type": itype}
         report["destinations"].append(entry)
         handler_cls = HANDLERS.get(itype)
         if handler_cls is None:
@@ -726,10 +730,11 @@ def run(
             if apply_changes and found:
                 removed = handler.remove(found)
                 entry["removed"] = len(removed)
-                manifest["destinations"].append({"id": integration.id, "type": itype, "items": removed})
+                manifest["destinations"].append({"id": dest_id, "type": itype, "items": removed})
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Destination %s (%s) failed", integration.id, itype)
+            logger.exception("Destination %s (%s) failed", dest_id, itype)
             entry["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+        logger.warning("Destination result: %s", json.dumps({k: v for k, v in entry.items() if k != "examples"}))
     if apply_changes:
         from app.config import settings
 
