@@ -25,6 +25,7 @@ from app.utils.i18n import (
     translate,
 )
 from app.views.admin_nav import build_admin_nav
+from app.views.main_nav import build_nav_user, register_nav_globals
 
 
 def redirect_to_moved_page(request: Request, new_path: str) -> RedirectResponse:
@@ -58,6 +59,7 @@ templates.env.globals["max"] = max
 
 templates.env.globals["supported_languages"] = SUPPORTED_LANGUAGES
 templates.env.globals["admin_nav"] = build_admin_nav
+register_nav_globals(templates.env)
 templates.env.globals["_"] = lambda key, **kwargs: translate(key, "en", **kwargs)
 
 # Customize Jinja2Templates to include app_version in all templates
@@ -138,6 +140,7 @@ def _inject_global_context(ctx: dict) -> None:
             session_user = req.session.get("user")
         # When auth is disabled every visitor is effectively "logged in"
         ctx.setdefault("is_logged_in", not getattr(settings, "auth_enabled", True) or session_user is not None)
+        ctx.setdefault("nav_user", build_nav_user(session_user))
         # Scope durable upload metadata to the authenticated owner on every page.
         if ctx["is_logged_in"]:
             from app.utils.user_scope import get_current_owner_id
@@ -191,6 +194,7 @@ def _inject_global_context(ctx: dict) -> None:
         ctx.setdefault("format_number_l10n", _format_number)
     else:
         ctx.setdefault("is_logged_in", not getattr(settings, "auth_enabled", True))
+        ctx.setdefault("nav_user", None)
         ctx.setdefault("current_locale", "en")
         ctx.setdefault("_", lambda key, **kw: translate(key, "en", **kw))
 

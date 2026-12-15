@@ -125,6 +125,8 @@ class AIProvider(ABC):
             from app.utils.ai_consent import ensure_ai_allowed
 
             ensure_ai_allowed("AI chat completion")
+            # An account's own key: every call uses the model the account chose.
+            model = getattr(self, "_forced_model", None) or model
             estimated_tokens = max(1, sum(len(str(item.get("content", ""))) for item in messages) // 3)
             provider_name = (
                 "azure" if cls.__name__ == "AzureOpenAIProvider" else cls.__name__.removesuffix("Provider").lower()
@@ -529,6 +531,14 @@ def get_ai_provider() -> AIProvider:
         ValueError: If the configured provider name is not recognised.
         ValueError: If required credentials for the selected provider are absent.
     """
+    from app.utils.ai_consent import current_ai_owner
+    from app.utils.user_ai import build_user_provider, user_ai_config
+
+    own = user_ai_config(current_ai_owner())
+    if own is not None:
+        logger.debug("Using the account's own AI key (%s)", own["provider"])
+        return build_user_provider(own)
+
     provider = settings.ai_provider.lower()
     logger.debug(f"Creating AI provider: {provider}")
 

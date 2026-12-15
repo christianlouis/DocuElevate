@@ -39,6 +39,8 @@ logger = logging.getLogger(__name__)
 CLOUD_OCR_PROVIDERS = frozenset({"azure", "mistral", "google_docai", "aws_textract"})
 
 _ai_blocked: contextvars.ContextVar[bool] = contextvars.ContextVar("docuelevate_ai_blocked", default=False)
+# Account whose documents the current task or request works on (for its own AI key, see app.utils.user_ai).
+_ai_owner: contextvars.ContextVar[str | None] = contextvars.ContextVar("docuelevate_ai_owner", default=None)
 
 
 class AIProcessingDisabledError(RuntimeError):
@@ -147,11 +149,32 @@ def ai_blocked_scope(blocked: bool = True) -> Iterator[None]:
         _ai_blocked.reset(token)
 
 
+def current_ai_owner() -> str | None:
+    """Return the account the current task or request processes, when known."""
+    return _ai_owner.get()
+
+
+@contextlib.contextmanager
+def ai_owner_scope(owner_id: str | None) -> Iterator[None]:
+    """Mark the code inside the ``with`` block as working for *owner_id* (selects its own AI key)."""
+    token = _ai_owner.set(owner_id)
+    try:
+        yield
+    finally:
+        _ai_owner.reset(token)
+
+
+def bind_ai_owner_for_task(owner_id: str | None) -> None:
+    """Inside a Celery task: name the account the task works for (the guard resets it after the task)."""
+    _ai_owner.set(owner_id or None)
+
+
 # ---------------------------------------------------------------------------
 # Celery guard
 # ---------------------------------------------------------------------------
 
 _task_tokens: dict[str, contextvars.Token[bool]] = {}
+_owner_tokens: dict[str, contextvars.Token[str | None]] = {}
 
 
 def _task_argument(task: Any, args: tuple, kwargs: dict, name: str) -> Any:
@@ -164,15 +187,25 @@ def _task_argument(task: Any, args: tuple, kwargs: dict, name: str) -> Any:
     return bound.arguments.get(name)
 
 
-def blocked_for_task(task: Any, args: tuple, kwargs: dict) -> bool:
-    """Return True when the task's ``owner_id`` or ``file_id`` belongs to an account with AI off."""
+def task_owner(task: Any, args: tuple, kwargs: dict) -> tuple[bool, str | None]:
+    """Return ``(found, owner_id)`` from the task's ``owner_id`` or ``file_id`` argument."""
     owner_id = _task_argument(task, args or (), kwargs or {}, "owner_id")
     if isinstance(owner_id, str) and owner_id:
-        return not ai_enabled_for_owner(owner_id)
+        return True, owner_id
     file_id = _task_argument(task, args or (), kwargs or {}, "file_id")
     if isinstance(file_id, int) and not isinstance(file_id, bool):
-        return not ai_enabled_for_file(file_id)
-    return False
+        from app.database import SessionLocal
+        from app.models import FileRecord
+
+        with SessionLocal() as db:
+            return True, db.query(FileRecord.owner_id).filter(FileRecord.id == file_id).scalar()
+    return False, None
+
+
+def blocked_for_task(task: Any, args: tuple, kwargs: dict) -> bool:
+    """Return True when the task's ``owner_id`` or ``file_id`` belongs to an account with AI off."""
+    found, owner_id = task_owner(task, args, kwargs)
+    return found and not ai_enabled_for_owner(owner_id)
 
 
 def _on_task_prerun(
@@ -180,13 +213,17 @@ def _on_task_prerun(
 ) -> None:
     if task is None or task_id is None:
         return
+    owner_id: str | None = None
     try:
-        blocked = blocked_for_task(task, tuple(args or ()), dict(kwargs or {}))
+        found, owner_id = task_owner(task, tuple(args or ()), dict(kwargs or {}))
+        blocked = found and not ai_enabled_for_owner(owner_id)
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("AI guard could not check task %s, blocking AI: %s", task.name, type(exc).__name__)
         blocked = True
     if blocked:
         _task_tokens[task_id] = _ai_blocked.set(True)
+    # Always set (also to None), so a worker process never carries one task's account into the next.
+    _owner_tokens[task_id] = _ai_owner.set(owner_id or None)
 
 
 def _on_task_postrun(task_id: str | None = None, **_: Any) -> None:
@@ -196,6 +233,12 @@ def _on_task_postrun(task_id: str | None = None, **_: Any) -> None:
             _ai_blocked.reset(token)
         except ValueError:
             _ai_blocked.set(False)
+    owner_token = _owner_tokens.pop(task_id or "", None)
+    if owner_token is not None:
+        try:
+            _ai_owner.reset(owner_token)
+        except ValueError:
+            _ai_owner.set(None)
 
 
 def install_celery_guard() -> None:

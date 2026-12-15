@@ -20,7 +20,7 @@ DocuElevate takes in documents (web upload, API, IMAP, watch folders, bulk uploa
 | Path | What lives there |
 |---|---|
 | `app/api/` | REST routers, one per feature, mounted under `/api` by `app/api/__init__.py` |
-| `app/views/` | HTML routes that render Jinja2 templates. Admin pages extend `admin/_layout.html` and are listed once in `app/views/admin_nav.py` |
+| `app/views/` | HTML routes that render Jinja2 templates. Admin pages extend `admin/_layout.html` and are listed once in `app/views/admin_nav.py`. The main menu, the account menu and the setup hub (`/setup/overview`) are listed once in `app/views/main_nav.py` |
 | `app/tasks/` | Celery tasks. Queue routing is in `app/celery_app.py` |
 | `app/services/`, `app/utils/` | Shared logic. Settings live in `utils/settings_service.py` |
 | `app/middleware/` | CSRF, security headers, audit log, request size, account lifecycle |
