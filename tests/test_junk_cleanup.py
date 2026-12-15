@@ -2,7 +2,7 @@
 
 import os
 from email.message import EmailMessage
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -165,3 +165,40 @@ def test_integration_filter(db_session):
     with patch("app.utils.junk_cleanup._workdir", return_value="/nonexistent"):
         assert run(db_session, groups=["sophos-up2date"], integration_id=12)["documents"] == 1
         assert run(db_session, groups=["sophos-up2date"])["documents"] == 2
+
+
+def test_main_dry_run_and_purge(db_session, capsys, tmp_path):
+    import json as _json
+
+    from app.utils.junk_cleanup import main
+
+    with (
+        patch("app.utils.config_loader.reload_settings_from_db"),
+        patch("app.utils.junk_cleanup._workdir", return_value=str(tmp_path)),
+    ):
+        assert main(["--group", "mail-system"]) == 0
+    assert _json.loads(capsys.readouterr().out)["mode"] == "dry-run"
+    (tmp_path / "run" / "files").mkdir(parents=True)
+    assert main(["--purge", str(tmp_path / "run" / "rows.jsonl.gz")]) == 0
+    assert not (tmp_path / "run" / "files").exists()
+
+
+def test_drop_from_search_and_reindex(db_session):
+    from app.utils import junk_cleanup
+
+    client = MagicMock()
+    with (
+        patch("app.utils.meilisearch_client.get_meilisearch_client", return_value=client),
+        patch("app.config.settings.vector_index_enabled", True),
+        patch("app.utils.vector_index.QdrantVectorIndex") as qdrant,
+    ):
+        junk_cleanup._drop_from_search([{"id": 1, "owner_id": "o"}])
+    client.get_index.return_value.delete_documents.assert_called_once_with([1])
+    qdrant.return_value.delete_documents.assert_called_once_with([1], owner_id="o")
+
+    record_id = _file(db_session, "u2d-desc-1.txt")
+    db_session.get(FileRecord, record_id).ai_metadata = "not json"
+    db_session.commit()
+    with patch("app.utils.meilisearch_client.index_documents") as index:
+        junk_cleanup._reindex(db_session, [record_id])
+    assert index.call_args.args[0][0][2] == {}
