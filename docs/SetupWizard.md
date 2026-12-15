@@ -156,7 +156,7 @@ These pages are accessed **after** the main Setup Wizard is complete and are ind
 
 ## Advanced: Settings Management
 
-All non-bootstrap settings configured through the wizard can be updated at any time through the Settings page (`/settings`). They are stored in the database and take precedence over corresponding environment values. `DATABASE_URL`, `SESSION_SECRET`, and provider-wide OAuth app credentials remain deployment-managed bootstrap values.
+All non-bootstrap settings configured through the wizard can be updated at any time through the Settings page (`/admin/settings`). They are stored in the database and take precedence over corresponding environment values. `DATABASE_URL`, `SESSION_SECRET`, and provider-wide OAuth app credentials remain deployment-managed bootstrap values.
 
 For the full list of every available configuration parameter, see the [Configuration Guide](ConfigurationGuide.md).
 

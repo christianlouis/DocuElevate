@@ -47,7 +47,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
         (
             AdminNavItem("queue", "/admin/queue", "fas fa-stream"),
             AdminNavItem("scheduled_jobs", "/admin/scheduled-jobs", "fas fa-clock"),
-            AdminNavItem("status", "/status", "fas fa-heart-pulse"),
+            AdminNavItem("status", "/admin/status", "fas fa-heart-pulse"),
             AdminNavItem("backup", "/admin/backup", "fas fa-database"),
         ),
     ),
@@ -74,7 +74,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
     AdminNavGroup(
         "configuration",
         (
-            AdminNavItem("settings", "/settings", "fas fa-cog"),
+            AdminNavItem("settings", "/admin/settings", "fas fa-cog"),
             AdminNavItem("credentials", "/admin/credentials", "fas fa-key"),
             AdminNavItem("connections", "/admin/connections", "fas fa-plug"),
             AdminNavItem("webhooks", "/admin/webhooks", "fas fa-satellite-dish"),

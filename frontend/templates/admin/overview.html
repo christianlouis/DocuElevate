@@ -38,7 +38,7 @@
           <span x-show="health && health.queued_tasks !== null"><span x-text="health ? health.active_tasks : 0"></span> {{ _("admin.overview.running") }}</span>
         </p>
       </a>
-      <a href="/status" class="rounded-lg bg-white shadow p-4 hover:shadow-md transition">
+      <a href="/admin/status" class="rounded-lg bg-white shadow p-4 hover:shadow-md transition">
         <p class="text-xs text-gray-500">{{ _("admin.overview.disk") }}</p>
         <p class="mt-1 text-2xl font-bold" :class="health && health.workdir.status !== 'ok' ? 'text-red-600' : 'text-gray-900'" x-text="health ? bytes(health.workdir.free_bytes) : '–'">–</p>
         <p class="mt-1 text-xs" :class="health && health.workdir.status !== 'ok' ? 'text-red-600' : 'text-gray-500'"

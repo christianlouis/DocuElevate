@@ -73,8 +73,8 @@ All API endpoints are protected with a default rate limit unless explicitly exem
 - `GET /` - Home page
 - `GET /about` - About page
 - `GET /upload` - Upload page
-- `GET /status` - Status page
-- `GET /settings` - Settings page
+- `GET /admin/status` - Status page
+- `GET /admin/settings` - Settings page
 
 **Rationale**: Frontend routes serve HTML pages and are less resource-intensive than API endpoints. The default limit prevents excessive requests while ensuring a smooth user experience.
 

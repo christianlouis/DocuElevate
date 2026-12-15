@@ -18,7 +18,7 @@ from app.utils.settings_service import (
     get_setting_metadata,
     get_settings_by_category,
 )
-from app.views.base import APIRouter, get_db, require_login, settings, templates
+from app.views.base import APIRouter, get_db, redirect_to_moved_page, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -51,7 +51,13 @@ def require_admin_access(func):
     return wrapper
 
 
-@router.get("/settings")
+@router.get("/settings", include_in_schema=False)
+async def settings_page_moved(request: Request) -> RedirectResponse:
+    """Redirect the former address of the settings page to ``/admin/settings``."""
+    return redirect_to_moved_page(request, "/admin/settings")
+
+
+@router.get("/admin/settings")
 @require_login
 @require_admin_access
 async def settings_page(request: Request, db: Session = Depends(get_db)):

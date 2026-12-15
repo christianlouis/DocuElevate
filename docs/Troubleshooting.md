@@ -374,7 +374,7 @@ If you continue to experience issues after trying these solutions:
    docker compose logs --tail=200
    ```
 
-2. **Check the status page** at `/status` in the web UI for an overview of all service connections.
+2. **Check the status page** at `/admin/status` in the web UI for an overview of all service connections.
 
 3. **Open an issue** on the [GitHub repository](https://github.com/christianlouis/DocuElevate/issues) with:
    - A description of the problem
