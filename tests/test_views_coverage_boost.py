@@ -104,17 +104,24 @@ class TestShareView:
 
 
 class TestPlansViews:
-    """GET /admin/plans and /admin/stripe-wizard should render pages."""
+    """GET /admin/plans and /admin/stripe-wizard render for administrators only."""
+
+    _ADMIN = {"email": "admin@example.com", "is_admin": True}
 
     @pytest.mark.unit
-    def test_plan_designer_returns_200(self, client_fresh: TestClient):
-        resp = client_fresh.get("/admin/plans")
+    @pytest.mark.parametrize("path", ["/admin/plans", "/admin/stripe-wizard"])
+    def test_page_returns_200_for_admin(self, client_fresh: TestClient, path: str):
+        with patch("app.views.plans.get_admin_user", return_value=self._ADMIN):
+            resp = client_fresh.get(path, follow_redirects=False)
         assert resp.status_code == 200
 
     @pytest.mark.unit
-    def test_stripe_wizard_returns_200(self, client_fresh: TestClient):
-        resp = client_fresh.get("/admin/stripe-wizard")
-        assert resp.status_code == 200
+    @pytest.mark.parametrize("path", ["/admin/plans", "/admin/stripe-wizard"])
+    def test_page_redirects_non_admin(self, client_fresh: TestClient, path: str):
+        with patch("app.views.plans.get_admin_user", return_value=None):
+            resp = client_fresh.get(path, follow_redirects=False)
+        assert resp.status_code == 302
+        assert resp.headers["location"] == "/"
 
 
 # ===================================================================
