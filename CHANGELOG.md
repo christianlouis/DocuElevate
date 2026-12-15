@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.229.0 (2026-12-15)
+
+### Features
+
+- **tribes**: Tribe AI settings and Tribe sources (#1431)
+  ([#1432](https://github.com/christianlouis/DocuElevate/pull/1432),
+  [`2850e86`](https://github.com/christianlouis/DocuElevate/commit/2850e861e15812d42dd62fb7d716b8001919688e))
+
+
 ## v0.228.0 (2026-12-15)
 
 ### Bug Fixes
