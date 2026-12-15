@@ -100,3 +100,9 @@
 - **Vulnerability.** `GET /api/queue/stats` and `GET /api/queue/pending-count` had no authentication dependency. Anyone who could reach the instance could read queue lengths, the names and arguments of running tasks, and the file names of documents in processing, across all accounts.
 - **Learning.** The dashboard page `/admin/queue` was protected, but the API it loads its data from was not. Protecting the HTML route says nothing about the JSON route behind it.
 - **Prevention.** Every router under `app/api/` declares its access on the route (`require_admin`, an owner dependency, or an explicit public marker). Queue internals need an administrator; the pending count needs a signed-in user. Tests call both endpoints anonymously with authentication enabled.
+
+## 2026-12-15 - [Serve the database wizard page to administrators only]
+
+- **Vulnerability.** `GET /database-wizard` rendered for anonymous visitors and included the masked database URL, which still shows the database host, name and user.
+- **Learning.** The wizard's API routes each checked for an administrator, the page that embeds server-side values did not. A masked secret is still configuration detail.
+- **Prevention.** A page that renders configuration values checks `get_admin_user()` before building its context. An anonymous sweep over all GET routes with authentication enabled lists what answers 200; anything outside the public pages and health probes is a finding.
