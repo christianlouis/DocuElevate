@@ -73,3 +73,5 @@ nav:
       - Licensing: LicensingCompliance.md
       - Privacy & GDPR: PrivacyCompliance.md
       - OAuth provider submissions: OAuthProviderSubmissionGuide.md
+  - Development:
+      - UI Components: UIComponents.md

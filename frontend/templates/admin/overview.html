@@ -1,13 +1,9 @@
 {% extends "admin/_layout.html" %}
 {% block title %}{{ _("admin.overview.page_title") }}{% endblock %}
 {% block admin_content %}
-<header class="mb-6">
-  <h1 class="text-2xl font-bold text-gray-900">{{ _("admin.overview.heading") }}</h1>
-  <p class="mt-1 text-sm text-gray-500">{{ _("admin.overview.intro") }}</p>
-  <p class="mt-2 text-xs text-gray-400">
-    {{ _("admin.overview.version") }} {{ app_version }}{% if git_sha and git_sha != "unknown" %} · {{ git_sha }}{% endif %}{% if build_date and build_date != "Unknown" %} · {{ build_date }}{% endif %}
-  </p>
-</header>
+{% import "components/ui.html" as ui %}
+{% set version_line %}{{ _("admin.overview.version") }} {{ app_version }}{% if git_sha and git_sha != "unknown" %} · {{ git_sha }}{% endif %}{% if build_date and build_date != "Unknown" %} · {{ build_date }}{% endif %}{% endset %}
+{{ ui.page_header(_("admin.overview.heading"), subtitle=_("admin.overview.intro"), meta=version_line) }}
 
 <div x-data="adminOverview()" x-init="load()" class="mb-10">
   <div x-show="error" x-cloak class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
@@ -157,16 +153,8 @@
   </h2>
   <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
     {% for item in group["items"] %}
-    <a href="{{ item.path }}"
-       class="flex items-start gap-3 rounded-lg bg-white shadow p-4 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
-      <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {% if group.key == 'danger' %}bg-red-50 text-red-600{% else %}bg-indigo-50 text-indigo-600{% endif %}">
-        <i class="{{ item.icon }}" aria-hidden="true"></i>
-      </span>
-      <span class="min-w-0">
-        <span class="block text-sm font-semibold text-gray-900">{{ _("admin.nav." ~ item.key) }}</span>
-        <span class="block text-sm text-gray-500">{{ _("admin.desc." ~ item.key) }}</span>
-      </span>
-    </a>
+    {{ ui.link_card(item.path, _("admin.nav." ~ item.key), description=_("admin.desc." ~ item.key), icon=item.icon,
+                    tone="danger" if group.key == "danger" else "default") }}
     {% endfor %}
   </div>
 </section>
