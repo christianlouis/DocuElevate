@@ -436,3 +436,11 @@ def test_gateway_chat_reads_usage_and_cost(monkeypatch):
     # The model is remembered, so the next request skips temperature at once.
     chat([{"role": "user", "content": "x"}], "anthropic/claude-x?max_tokens=800")
     assert "temperature" not in calls[2]
+
+
+def test_load_dataset_jsonl_keeps_unicode_line_separators(tmp_path):
+    path = tmp_path / "d.jsonl"
+    path.write_text(
+        json.dumps({"id": "a", "text": "Zeile 1\u2028Zeile 2\x85Ende"}, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    assert load_dataset(path)[0]["text"] == "Zeile 1\u2028Zeile 2\x85Ende"

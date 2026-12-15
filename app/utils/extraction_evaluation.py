@@ -264,7 +264,9 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
     """Load a dataset from a JSON array file or a JSON Lines file."""
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".jsonl":
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+        # Split on "\n" only: str.splitlines() also breaks at characters such as U+2028 that JSON keeps
+        # unescaped inside strings (OCR text contains them).
+        return [json.loads(line) for line in text.split("\n") if line.strip()]
     data = json.loads(text)
     if isinstance(data, dict) and "cases" in data:
         data = data["cases"]
