@@ -3375,11 +3375,34 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "ai_processing_default_enabled": {
+        "category": "Processing",
+        "description": (
+            "AI processing for accounts that have not chosen themselves. When an account turns AI off, "
+            "no text or page image of its documents goes to an AI or cloud OCR provider. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_ai_review_enabled": {
         "category": "Processing",
         "description": (
             "Let the AI model decide the document boundaries when the rule-based check finds more than "
             "one document or is unsure about a page. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "split_on_ingest_enabled": {
+        "category": "Processing",
+        "description": (
+            "Split a new PDF that holds several documents into one file per document before metadata "
+            "extraction and delivery. Uses the same check as the dry run (rules, page OCR, AI). Unclear "
+            "scans stay in one piece. Default: False."
         ),
         "type": "boolean",
         "sensitive": False,

@@ -106,3 +106,9 @@
 - **Vulnerability.** `GET /database-wizard` rendered for anonymous visitors and included the masked database URL, which still shows the database host, name and user.
 - **Learning.** The wizard's API routes each checked for an administrator, the page that embeds server-side values did not. A masked secret is still configuration detail.
 - **Prevention.** A page that renders configuration values checks `get_admin_user()` before building its context. An anonymous sweep over all GET routes with authentication enabled lists what answers 200; anything outside the public pages and health probes is a finding.
+
+## 2026-12-15 - [Per-account switch for AI processing]
+
+- **Vulnerability.** Document text of every account went to the AI provider (metadata, translation, AI checks, embeddings), and admin batch runs such as the split dry run could send page text of several accounts to an external model without any per-account choice.
+- **Learning.** AI calls are spread over many tasks and helpers. An explicit check at each call site misses new ones, and a global flag cannot express one account's choice.
+- **Prevention.** `UserProfile.ai_processing_enabled` (NULL = `AI_PROCESSING_DEFAULT_ENABLED`). Tasks skip AI steps for accounts with AI off, and a Celery `task_prerun` guard blocks every AI chat call, embedding call and cloud OCR call in tasks whose `file_id`/`owner_id` belongs to such an account. Lookups fail closed. Batch jobs over several owners (split dry run, embedding backfill, knowledge research) check each file's owner. New AI call sites must go through `get_ai_provider()`, `generate_embeddings()` or call `ensure_ai_allowed()`.
