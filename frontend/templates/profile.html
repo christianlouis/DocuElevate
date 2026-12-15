@@ -99,6 +99,94 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
     </div>
   </section>
 
+  <!-- ── Appearance card: design and colour mode, saved to the account right away ── -->
+  <section
+    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
+    aria-labelledby="appearance-heading"
+    x-data="{
+      design: (typeof getStoredUiTheme === 'function') ? getStoredUiTheme() : '',
+      scheme: (typeof getStoredColorScheme === 'function') ? getStoredColorScheme() : '',
+      status: '',
+      async pickDesign(value) {
+        const previous = this.design;
+        this.design = value;
+        setUiTheme(value);
+        const ok = await saveUiPrefs({ preferred_design: value });
+        if (!ok) { this.design = previous; setUiTheme(previous); }
+        this.status = ok ? 'saved' : 'failed';
+      },
+      async pickScheme(value) {
+        const previous = this.scheme;
+        const root = document.documentElement;
+        this.scheme = value;
+        root.setAttribute('data-color-scheme-account', value);
+        applyColorScheme(value);
+        const ok = await saveUiPrefs({ preferred_theme: value });
+        if (!ok) { this.scheme = previous; root.setAttribute('data-color-scheme-account', previous); applyColorScheme(previous); }
+        this.status = ok ? 'saved' : 'failed';
+      },
+    }"
+  >
+    <h2 id="appearance-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-1">
+      <i class="fas fa-palette text-gray-400 mr-2" aria-hidden="true"></i>{{ _("profile.appearance_heading") }}
+    </h2>
+    <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ _("profile.appearance_hint") }}</p>
+
+    <fieldset class="mb-6">
+      <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ _("profile.design_label") }}</legend>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% set theme_options = [
+          ("", _("profile.theme_default"), _("profile.theme_default_hint"), ["#ffffff", "#e5e7eb", "#6b7280"]),
+          ("docuelevate", _("profile.theme_docuelevate"), _("profile.theme_docuelevate_hint"), ["#f8fafc", "#1e40af", "#3b82f6"]),
+          ("calm", _("profile.theme_calm"), _("profile.theme_calm_hint"), ["#f5f8f8", "#006b63", "#162f32"]),
+          ("paper", _("profile.theme_paper"), _("profile.theme_paper_hint"), ["#faf7f1", "#924327", "#302920"]),
+          ("precision", _("profile.theme_precision"), _("profile.theme_precision_hint"), ["#f4f6fc", "#3648b6", "#172139"]),
+          ("classic", _("profile.theme_classic"), _("profile.theme_classic_hint"), ["#f9fafb", "#2563eb", "#111827"]),
+        ] %}
+        {% for value, label, hint, swatches in theme_options %}
+        <label class="relative flex cursor-pointer flex-col gap-2 rounded-lg border p-3 text-sm transition focus-within:ring-2 focus-within:ring-blue-500"
+               :class="design === '{{ value }}' ? 'border-blue-600 ring-2 ring-blue-600' : 'border-gray-200 dark:border-gray-600 hover:border-gray-300'">
+          <input type="radio" name="ui-design" value="{{ value }}" class="sr-only"
+                 :checked="design === '{{ value }}'" @change="pickDesign('{{ value }}')" />
+          <span class="flex gap-1" aria-hidden="true">
+            {% for color in swatches %}<span class="h-4 w-4 rounded-full border border-black/10" style="background-color: {{ color }}"></span>{% endfor %}
+          </span>
+          <span class="font-medium text-gray-900 dark:text-white">{{ label }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ hint }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ _("profile.color_scheme_label") }}</legend>
+      <div class="flex flex-wrap gap-3">
+        {% set scheme_options = [
+          ("", "fa-rotate-left", _("profile.scheme_default")),
+          ("system", "fa-desktop", _("profile.theme_system")),
+          ("light", "fa-sun", _("profile.theme_light")),
+          ("dark", "fa-moon", _("profile.theme_dark")),
+        ] %}
+        {% for value, icon, label in scheme_options %}
+        <label class="relative flex items-center gap-2 cursor-pointer rounded-lg border px-4 py-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-blue-500"
+               style="min-height:44px; min-width:44px;"
+               :class="scheme === '{{ value }}'
+                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
+                 : 'border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-300'">
+          <input type="radio" name="ui-color-scheme" value="{{ value }}" class="sr-only"
+                 :checked="scheme === '{{ value }}'" @change="pickScheme('{{ value }}')" />
+          <i class="fas {{ icon }}" aria-hidden="true"></i> {{ label }}
+        </label>
+        {% endfor %}
+      </div>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("profile.theme_hint") }}</p>
+    </fieldset>
+    <p class="mt-3 text-xs" role="status" aria-live="polite">
+      <span x-show="status === 'saved'" class="text-green-700 dark:text-green-400">{{ _("profile.appearance_saved") }}</span>
+      <span x-show="status === 'failed'" class="text-red-700 dark:text-red-400">{{ _("profile.appearance_save_failed") }}</span>
+    </p>
+  </section>
+
   <!-- ── General info card ──────────────────────────────────────────────── -->
   <section
     class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
@@ -184,51 +272,6 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
           {{ _("profile.language_hint") }}
         </p>
       </div>
-
-      <!-- Theme -->
-      <fieldset>
-        <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          <i class="fas fa-palette text-gray-400 mr-1" aria-hidden="true"></i>{{ _("profile.theme_label") }}
-        </legend>
-        <div class="flex flex-wrap gap-3">
-          <label
-            class="relative flex items-center gap-2 cursor-pointer rounded-lg border px-4 py-3 text-sm transition-colors
-                   focus-within:ring-2 focus-within:ring-blue-500"
-            :class="form.preferred_theme === 'light'
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
-              : 'border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-300'"
-            style="min-height:44px; min-width:44px;"
-          >
-            <input type="radio" name="theme" value="light" x-model="form.preferred_theme" class="sr-only" />
-            <i class="fas fa-sun" aria-hidden="true"></i> {{ _("profile.theme_light") }}
-          </label>
-          <label
-            class="relative flex items-center gap-2 cursor-pointer rounded-lg border px-4 py-3 text-sm transition-colors
-                   focus-within:ring-2 focus-within:ring-blue-500"
-            :class="form.preferred_theme === 'dark'
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
-              : 'border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-300'"
-            style="min-height:44px; min-width:44px;"
-          >
-            <input type="radio" name="theme" value="dark" x-model="form.preferred_theme" class="sr-only" />
-            <i class="fas fa-moon" aria-hidden="true"></i> {{ _("profile.theme_dark") }}
-          </label>
-          <label
-            class="relative flex items-center gap-2 cursor-pointer rounded-lg border px-4 py-3 text-sm transition-colors
-                   focus-within:ring-2 focus-within:ring-blue-500"
-            :class="!form.preferred_theme || form.preferred_theme === 'system'
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
-              : 'border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-300'"
-            style="min-height:44px; min-width:44px;"
-          >
-            <input type="radio" name="theme" value="system" x-model="form.preferred_theme" class="sr-only" />
-            <i class="fas fa-desktop" aria-hidden="true"></i> {{ _("profile.theme_system") }}
-          </label>
-        </div>
-        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          {{ _("profile.theme_hint") }}
-        </p>
-      </fieldset>
 
       <!-- Default Document Language -->
       <div>
@@ -565,7 +608,6 @@ function profileSettings() {
       display_name: '',
       contact_email: '',
       preferred_language: '',
-      preferred_theme: 'system',
       default_document_language: '',
     },
 
@@ -589,7 +631,6 @@ function profileSettings() {
         this.form.display_name     = data.display_name     || '';
         this.form.contact_email    = data.contact_email    || '';
         this.form.preferred_language = data.preferred_language || '';
-        this.form.preferred_theme    = data.preferred_theme  || 'system';
         this.form.default_document_language = data.default_document_language || '';
         this._initialLanguage = this.form.preferred_language;
       } catch (_e) {

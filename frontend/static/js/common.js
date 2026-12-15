@@ -71,7 +71,9 @@ function _updateDarkModeButtons() {
     if (icon) {
       icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
     }
-    const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+    const label = isDark
+      ? (btn.getAttribute('data-label-to-light') || 'Switch to light mode')
+      : (btn.getAttribute('data-label-to-dark') || 'Switch to dark mode');
     btn.setAttribute('title', label);
     btn.setAttribute('aria-label', label);
   }
@@ -83,18 +85,65 @@ function _updateDarkModeButtons() {
   }
   const mobileText = document.getElementById('darkModeTextMobile');
   if (mobileText) {
-    mobileText.textContent = isDark ? 'Light Mode' : 'Dark Mode';
+    mobileText.textContent = isDark
+      ? (mobileText.getAttribute('data-label-light') || 'Light Mode')
+      : (mobileText.getAttribute('data-label-dark') || 'Dark Mode');
   }
 }
 
+/** True when a signed-in account's choices are saved in its profile instead of this browser. */
+function _uiPrefsBelongToAccount() {
+  return document.documentElement.getAttribute('data-signed-in') === '1';
+}
+
 /**
- * Toggle dark mode and persist the choice to localStorage.
- * Called from the navbar button (onclick="toggleDarkMode()").
+ * Save UI preferences to the signed-in account's profile.
+ * Only the given fields are sent, so nothing else in the profile changes.
+ * @param {Object} fields - e.g. {preferred_theme: 'dark'} or {preferred_design: ''}
+ * @returns {Promise<boolean>} true when the server accepted the change
+ */
+function saveUiPrefs(fields) {
+  return fetch('/api/profile', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(fields),
+  }).then(function (res) { return res.ok; }).catch(function () { return false; });
+}
+
+/**
+ * Apply a colour scheme ('light', 'dark', 'system' or '' for the instance default).
+ * Does not save anything.
+ */
+function applyColorScheme(scheme) {
+  var root = document.documentElement;
+  var effective = scheme || root.getAttribute('data-color-scheme-default') || 'system';
+  var dark = effective === 'dark'
+    || (effective === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  root.classList.toggle('dark', dark);
+  _updateDarkModeButtons();
+}
+
+/**
+ * Toggle dark mode. Signed in, the choice is saved to the account profile;
+ * otherwise it is kept in this browser. Called from the navbar buttons.
  */
 function toggleDarkMode() {
-  const isDark = document.documentElement.classList.toggle('dark');
-  localStorage.setItem('colorScheme', isDark ? 'dark' : 'light');
+  const root = document.documentElement;
+  const isDark = root.classList.toggle('dark');
+  const scheme = isDark ? 'dark' : 'light';
   _updateDarkModeButtons();
+  if (_uiPrefsBelongToAccount()) {
+    const previous = root.getAttribute('data-color-scheme-account') || '';
+    root.setAttribute('data-color-scheme-account', scheme);
+    saveUiPrefs({ preferred_theme: scheme }).then(function (ok) {
+      if (!ok) {
+        root.setAttribute('data-color-scheme-account', previous);
+        applyColorScheme(previous);
+      }
+    });
+    return;
+  }
+  try { localStorage.setItem('colorScheme', scheme); } catch (e) { /* storage blocked */ }
 }
 
 // Initialise button state once the DOM is ready.
@@ -102,23 +151,66 @@ document.addEventListener('DOMContentLoaded', function () {
   _updateDarkModeButtons();
 });
 
-// React to OS-level theme changes when the user has not explicitly chosen a
-// scheme (no localStorage value means "follow the server/system default").
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-  if (localStorage.getItem('colorScheme')) {
-    return; // User has an explicit preference; ignore OS changes.
+// React to OS-level changes when the effective choice is "system".
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+  var root = document.documentElement;
+  var scheme = root.getAttribute('data-color-scheme-account') || '';
+  if (!scheme && !_uiPrefsBelongToAccount()) {
+    try { scheme = localStorage.getItem('colorScheme') || ''; } catch (e) { scheme = ''; }
   }
-  var serverDefault = document.documentElement.getAttribute('data-color-scheme-default') || 'system';
-  if (serverDefault !== 'system') {
-    return; // Admin has forced a specific scheme; ignore OS changes.
+  scheme = scheme || root.getAttribute('data-color-scheme-default') || 'system';
+  if (scheme === 'system') {
+    applyColorScheme('system');
   }
-  if (e.matches) {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-  _updateDarkModeButtons();
 });
+
+// ---------------------------------------------------------------------------
+// UI theme
+// Stored in localStorage under 'uiTheme'. Absence means "use the server
+// default" (data-theme-default on <html>, from the UI_THEME setting).
+// ---------------------------------------------------------------------------
+
+var UI_THEMES = ['docuelevate', 'calm', 'paper', 'precision', 'classic'];
+
+/**
+ * Apply a theme and remember it in this browser.
+ * Pass an empty string to go back to the server default.
+ * @param {string} name - one of UI_THEMES, or '' for the default
+ * @returns {string} the theme now in effect
+ */
+function setUiTheme(name) {
+  var root = document.documentElement;
+  var fallback = root.getAttribute('data-theme-default') || 'docuelevate';
+  var known = name && UI_THEMES.indexOf(name) !== -1;
+  var effective = known ? name : fallback;
+  root.setAttribute('data-theme', effective);
+  if (_uiPrefsBelongToAccount()) {
+    root.setAttribute('data-theme-account', known ? name : '');
+    return effective;
+  }
+  try {
+    if (known) { localStorage.setItem('uiTheme', name); } else { localStorage.removeItem('uiTheme'); }
+  } catch (e) { /* storage blocked */ }
+  return effective;
+}
+
+/** The design chosen for this account or browser, or '' when it follows the default. */
+function getStoredUiTheme() {
+  if (_uiPrefsBelongToAccount()) {
+    return document.documentElement.getAttribute('data-theme-account') || '';
+  }
+  var stored = '';
+  try { stored = localStorage.getItem('uiTheme') || ''; } catch (e) { stored = ''; }
+  return UI_THEMES.indexOf(stored) !== -1 ? stored : '';
+}
+
+/** The colour scheme chosen for this account or browser, or '' when it follows the default. */
+function getStoredColorScheme() {
+  if (_uiPrefsBelongToAccount()) {
+    return document.documentElement.getAttribute('data-color-scheme-account') || '';
+  }
+  try { return localStorage.getItem('colorScheme') || ''; } catch (e) { return ''; }
+}
 
 // ---------------------------------------------------------------------------
 // Account avatar

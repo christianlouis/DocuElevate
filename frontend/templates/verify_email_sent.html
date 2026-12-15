@@ -1,6 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ ui_theme | default('docuelevate') }}">
 <head>
+    <script>
+      (function () {
+        var t = localStorage.getItem('uiTheme');
+        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ _("auth.verify_email_page_title") }}</title>

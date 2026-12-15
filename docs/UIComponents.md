@@ -144,3 +144,15 @@ The footer in `base.html` holds the copyright line, the legal links (Privacy, Im
 ## Tests
 
 `tests/test_ui_components.py` renders every macro through the application's Jinja environment and checks escaping, roles and variants. Extend it when you add a macro or a variant.
+
+## Themes
+
+The interface has five themes: `docuelevate` (default, brand colours from the logo), `calm`, `paper`, `precision` and `classic` (the look before themes).
+A theme is a block of CSS variables in `frontend/themes.css` on `<html data-theme="…">`. It remaps Tailwind's
+`blue-*` and `indigo-*` (accent), `gray-*` (neutrals), `--font-sans` and the radii, plus `--dk-*` for dark mode.
+Templates therefore keep using plain Tailwind classes such as `bg-blue-600` or `text-gray-500`; do not hard-code
+hex colours in new templates, or the page will not follow the theme. Status colours (green, red, yellow, orange)
+are not remapped.
+
+The server default comes from `UI_THEME`. Users can pick another theme under Account > Profile > Appearance;
+signed in, the choice is saved to their profile (`preferred_design`), otherwise in `localStorage` (`uiTheme`). Fonts are self-hosted in `frontend/static/fonts/`.

@@ -928,8 +928,10 @@ class UserProfile(Base):
     ocr_byok_provider = Column(String(20), nullable=True)
     ocr_byok_config = Column(Text, nullable=True)
 
-    # UI colour scheme preference: "light" | "dark" | "system" (NULL = "system")
+    # UI colour scheme preference: "light" | "dark" | "system" (NULL = instance default UI_DEFAULT_COLOR_SCHEME)
     preferred_theme = Column(String(10), nullable=True)
+    # UI design (migration 085): "docuelevate" | "calm" | "paper" | "precision" | "classic" (NULL = instance default UI_THEME)
+    preferred_design = Column(String(20), nullable=True)
 
     # Custom profile avatar stored as a base64 data-URL (e.g. "data:image/png;base64,...")
     # NULL means use the Gravatar fallback derived from the user's e-mail address.

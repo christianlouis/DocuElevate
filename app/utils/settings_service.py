@@ -3174,6 +3174,20 @@ SETTING_METADATA = {
         "restart_required": False,
         "options": ["system", "light", "dark"],
     },
+    "ui_theme": {
+        "category": "UI",
+        "description": (
+            "Default look of the web interface. "
+            "Options: 'docuelevate' (brand blue, default), 'calm' (petrol, quiet), 'paper' (warm, serif headings), "
+            "'precision' (cool, compact), 'classic' (the look before themes). "
+            "Individual users can pick another theme under Account > Profile; their choice is saved to their account."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "options": ["docuelevate", "calm", "paper", "precision", "classic"],
+    },
     # Authentication – additional
     "admin_group_name": {
         "category": "Authentication",

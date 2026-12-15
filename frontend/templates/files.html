@@ -120,10 +120,10 @@
     .file-table td {
       padding: 0.75rem;
       text-align: left;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--color-gray-200, #e2e8f0);
     }
     .file-table th {
-      background-color: #f7fafc;
+      background-color: var(--color-gray-50, #f7fafc);
       font-weight: 600;
       position: relative;
     }
@@ -132,12 +132,17 @@
       user-select: none;
     }
     .file-table th.sortable:hover {
-      background-color: #edf2f7;
+      background-color: var(--color-gray-100, #edf2f7);
     }
     .file-table tbody tr:hover {
-      background-color: #f7fafc;
+      background-color: var(--color-gray-50, #f7fafc);
       cursor: pointer;
     }
+    html.dark .file-table th { background-color: var(--dk-surface, #1f2937); }
+    html.dark .file-table th.sortable:hover,
+    html.dark .file-table tbody tr:hover { background-color: var(--dk-surface-2, #374151); }
+    html.dark .file-table th,
+    html.dark .file-table td { border-bottom-color: var(--dk-surface-3, #4b5563); }
     .sort-indicator {
       display: inline-block;
       margin-left: 0.5rem;

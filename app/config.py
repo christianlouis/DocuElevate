@@ -1832,6 +1832,16 @@ class Settings(BaseSettings):
         ),
     )
 
+    ui_theme: str = Field(
+        default="docuelevate",
+        description=(
+            "Default look of the web interface. "
+            "Options: 'docuelevate' (brand blue, default), 'calm' (petrol, quiet), 'paper' (warm, serif headings), "
+            "'precision' (cool, compact), 'classic' (the look before themes). "
+            "Individual users can pick another theme under Account > Profile; their choice is saved to their account."
+        ),
+    )
+
     # Per-user upload rate limiting (health-aware, Redis-backed sliding window)
     upload_rate_limit_per_user: int = Field(
         default=20,

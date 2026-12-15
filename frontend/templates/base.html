@@ -1,18 +1,37 @@
 <!DOCTYPE html>
-<html lang="{{ current_locale | default('en') }}" data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}">
+<html lang="{{ current_locale | default('en') }}"
+      data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}"
+      data-theme="{{ ui_theme | default('docuelevate') }}"
+      data-theme-default="{{ ui_theme | default('docuelevate') }}"
+      data-theme-account="{{ ui_account_design | default('') }}"
+      data-color-scheme-account="{{ ui_account_color_scheme | default('') }}"
+      data-signed-in="{{ '1' if ui_signed_in else '' }}">
   <head>
     <meta charset="UTF-8" />
     <title>{% block title %}DocuElevate{% endblock %}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Anti-flash dark mode script: runs before CSS/JS to prevent white flash -->
     <script>
+      // Anti-flash: apply design and colour scheme before the first paint.
+      // Signed in, the account's own choice wins and the browser value is ignored,
+      // so two accounts in one browser do not affect each other.
       (function () {
-        var stored = localStorage.getItem('colorScheme');
-        var serverDefault = document.documentElement.getAttribute('data-color-scheme-default') || 'system';
+        var root = document.documentElement;
+        var signedIn = root.getAttribute('data-signed-in') === '1';
+        var stored = null, storedTheme = null;
+        try {
+          stored = localStorage.getItem('colorScheme');
+          storedTheme = localStorage.getItem('uiTheme');
+        } catch (e) { /* storage blocked: defaults apply */ }
+        var accountScheme = root.getAttribute('data-color-scheme-account') || '';
+        var serverDefault = root.getAttribute('data-color-scheme-default') || 'system';
+        var scheme = accountScheme || (signedIn ? '' : stored) || serverDefault;
         var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var scheme = stored || serverDefault;
         if (scheme === 'dark' || (scheme === 'system' && prefersDark)) {
-          document.documentElement.classList.add('dark');
+          root.classList.add('dark');
+        }
+        if (!signedIn && storedTheme && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
+          root.setAttribute('data-theme', storedTheme);
         }
       })();
     </script>
@@ -318,8 +337,10 @@
               class="p-1.5 rounded-md text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
               aria-label="{{ _('nav.toggle_dark_mode') }}"
               title="{{ _('nav.toggle_dark_mode') }}"
+              data-label-to-light="{{ _('nav.switch_to_light') }}"
+              data-label-to-dark="{{ _('nav.switch_to_dark') }}"
             >
-              <i class="fas fa-moon"></i>
+              <i class="fas fa-moon" aria-hidden="true"></i>
             </button>
 
             <!-- Account menu, or the sign-in links for visitors -->
@@ -443,7 +464,7 @@
                 aria-label="{{ _('nav.toggle_dark_mode') }}"
               >
                 <i class="fas fa-moon mr-2" id="darkModeIconMobile" aria-hidden="true"></i>
-                <span id="darkModeTextMobile">{{ _("nav.dark_mode") }}</span>
+                <span id="darkModeTextMobile" data-label-light="{{ _('nav.light_mode') }}" data-label-dark="{{ _('nav.dark_mode') }}">{{ _("nav.dark_mode") }}</span>
               </button>
             </div>
 

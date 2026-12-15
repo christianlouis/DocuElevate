@@ -8,6 +8,9 @@
 @import "tailwindcss";
 @config "./tailwind.config.js";
 
+/* UI themes (calm, paper, precision); "classic" keeps the defaults below. */
+@import "./themes.css";
+
 /* ── Custom utilities ─────────────────────────────────────────────────────── */
 
 /* =============================================================
@@ -26,7 +29,7 @@
   overflow: hidden;
   z-index: 9999;
   padding: 0.75rem 1.5rem;
-  background-color: #1d4ed8;
+  background-color: var(--color-blue-700);
   color: #ffffff;
   font-weight: 600;
   text-decoration: none;
@@ -38,7 +41,7 @@
   left: 0;
   width: auto;
   height: auto;
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-blue-600);
   outline-offset: 2px;
 }
 
@@ -49,7 +52,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--color-blue-600);
   outline-offset: 2px;
 }
 
@@ -117,35 +120,35 @@ html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 
 /* ---- Base / Body ---- */
-html.dark body { background-color: #111827; color: #e5e7eb; }
-html.dark .bg-gray-50 { background-color: #111827; }
-html.dark .bg-white   { background-color: #1f2937; }
-html.dark .bg-gray-100 { background-color: #374151; }
-html.dark .bg-gray-200 { background-color: #4b5563; }
+html.dark body { background-color: var(--dk-bg, #111827); color: var(--dk-text, #e5e7eb); }
+html.dark .bg-gray-50 { background-color: var(--dk-bg, #111827); }
+html.dark .bg-white   { background-color: var(--dk-surface, #1f2937); }
+html.dark .bg-gray-100 { background-color: var(--dk-surface-2, #374151); }
+html.dark .bg-gray-200 { background-color: var(--dk-surface-3, #4b5563); }
 
 /* ---- Text colours ---- */
-html.dark .text-gray-900 { color: #f9fafb; }
-html.dark .text-gray-800 { color: #f3f4f6; }
-html.dark .text-gray-700 { color: #e5e7eb; }
-html.dark .text-gray-600 { color: #d1d5db; }
-html.dark .text-gray-500 { color: #9ca3af; }
-html.dark .text-gray-400 { color: #9ca3af; }
-html.dark .text-black    { color: #f9fafb; }
+html.dark .text-gray-900 { color: var(--dk-text-strong, #f9fafb); }
+html.dark .text-gray-800 { color: var(--dk-text-strong, #f3f4f6); }
+html.dark .text-gray-700 { color: var(--dk-text, #e5e7eb); }
+html.dark .text-gray-600 { color: var(--dk-text-soft, #d1d5db); }
+html.dark .text-gray-500 { color: var(--dk-muted, #9ca3af); }
+html.dark .text-gray-400 { color: var(--dk-muted, #9ca3af); }
+html.dark .text-black    { color: var(--dk-text-strong, #f9fafb); }
 
 /* ---- Borders ---- */
-html.dark .border-gray-100 { border-color: #374151; }
-html.dark .border-gray-200 { border-color: #374151; }
-html.dark .border-gray-300 { border-color: #4b5563; }
-html.dark .border-gray-400 { border-color: #6b7280; }
-html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: #374151; }
-html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: #374151; }
-html.dark .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: #374151; }
+html.dark .border-gray-100 { border-color: var(--dk-surface-2, #374151); }
+html.dark .border-gray-200 { border-color: var(--dk-surface-2, #374151); }
+html.dark .border-gray-300 { border-color: var(--dk-surface-3, #4b5563); }
+html.dark .border-gray-400 { border-color: var(--dk-muted-2, #6b7280); }
+html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--dk-surface-2, #374151); }
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--dk-surface-2, #374151); }
+html.dark .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: var(--dk-surface-2, #374151); }
 
 /* ---- Hover states ---- */
-html.dark .hover\:bg-gray-50:hover  { background-color: #374151; }
-html.dark .hover\:bg-gray-100:hover { background-color: #4b5563; }
-html.dark .hover\:text-gray-900:hover { color: #f9fafb; }
-html.dark .hover\:text-gray-700:hover { color: #e5e7eb; }
+html.dark .hover\:bg-gray-50:hover  { background-color: var(--dk-surface-2, #374151); }
+html.dark .hover\:bg-gray-100:hover { background-color: var(--dk-surface-3, #4b5563); }
+html.dark .hover\:text-gray-900:hover { color: var(--dk-text-strong, #f9fafb); }
+html.dark .hover\:text-gray-700:hover { color: var(--dk-text, #e5e7eb); }
 
 /* ---- Shadows (softened for dark mode) ---- */
 html.dark .shadow,
@@ -156,78 +159,78 @@ html.dark .shadow-lg {
 }
 
 /* ---- Alert / info-banner backgrounds ---- */
-html.dark .bg-blue-50   { background-color: #1e3a5f; }
+html.dark .bg-blue-50   { background-color: var(--dk-primary-tint, #1e3a5f); }
 html.dark .bg-green-50  { background-color: #052e16; }
 html.dark .bg-red-50    { background-color: #450a0a; }
 html.dark .bg-yellow-50 { background-color: #451a03; }
-html.dark .bg-indigo-50 { background-color: #1e1b4b; }
+html.dark .bg-indigo-50 { background-color: var(--dk-primary-tint, #1e1b4b); }
 html.dark .bg-orange-50 { background-color: #431407; }
 
 /* ---- Badge / pill backgrounds ---- */
-html.dark .bg-blue-100   { background-color: #1e3a5f; }
+html.dark .bg-blue-100   { background-color: var(--dk-primary-tint, #1e3a5f); }
 html.dark .bg-green-100  { background-color: #052e16; }
 html.dark .bg-red-100    { background-color: #450a0a; }
 html.dark .bg-yellow-100 { background-color: #451a03; }
-html.dark .bg-indigo-100 { background-color: #431407; }
+html.dark .bg-indigo-100 { background-color: var(--dk-primary-tint, #1e1b4b); }
 html.dark .bg-orange-100 { background-color: #431407; }
 html.dark .bg-purple-100 { background-color: #2e1065; }
 
 /* ---- Status / badge text colours ---- */
-html.dark .text-blue-700  { color: #93c5fd; }
-html.dark .text-blue-800  { color: #bfdbfe; }
+html.dark .text-blue-700  { color: var(--dk-primary-text, #93c5fd); }
+html.dark .text-blue-800  { color: var(--dk-primary-text, #bfdbfe); }
 html.dark .text-green-700 { color: #86efac; }
 html.dark .text-green-800 { color: #bbf7d0; }
 html.dark .text-red-700   { color: #fca5a5; }
 html.dark .text-red-800   { color: #fecaca; }
 html.dark .text-yellow-700 { color: #fcd34d; }
 html.dark .text-yellow-800 { color: #fde68a; }
-html.dark .text-indigo-700 { color: #a5b4fc; }
-html.dark .text-indigo-800 { color: #c7d2fe; }
+html.dark .text-indigo-700 { color: var(--dk-primary-text, #a5b4fc); }
+html.dark .text-indigo-800 { color: var(--dk-primary-text, #c7d2fe); }
 html.dark .text-orange-700 { color: #fdba74; }
 html.dark .text-orange-800 { color: #fed7aa; }
 html.dark .text-purple-700 { color: #d8b4fe; }
 html.dark .text-purple-800 { color: #e9d5ff; }
 
 /* ---- Dropdown / popup menus ---- */
-html.dark .bg-white.rounded-md.shadow-lg { background-color: #1f2937; }
+html.dark .bg-white.rounded-md.shadow-lg { background-color: var(--dk-surface, #1f2937); }
 html.dark .ring-black { --tw-ring-color: rgba(0,0,0,0.5); }
 
 /* ---- Form inputs / selects / textareas ---- */
 html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.dark select,
 html.dark textarea {
-  background-color: #374151;
-  border-color: #4b5563;
-  color: #e5e7eb;
+  background-color: var(--dk-surface-2, #374151);
+  border-color: var(--dk-surface-3, #4b5563);
+  color: var(--dk-text, #e5e7eb);
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #9ca3af;
+  color: var(--dk-muted, #9ca3af);
 }
 html.dark input:focus:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.dark select:focus,
 html.dark textarea:focus {
-  border-color: #60a5fa;
-  outline-color: #60a5fa;
+  border-color: var(--dk-accent, #60a5fa);
+  outline-color: var(--dk-accent, #60a5fa);
 }
 
 /* ---- Table rows ---- */
 html.dark thead,
-html.dark .bg-gray-50 thead { background-color: #1f2937; }
-html.dark thead th { color: #9ca3af; }
-html.dark tbody tr:hover { background-color: #374151; }
+html.dark .bg-gray-50 thead { background-color: var(--dk-surface, #1f2937); }
+html.dark thead th { color: var(--dk-muted, #9ca3af); }
+html.dark tbody tr:hover { background-color: var(--dk-surface-2, #374151); }
 
 /* ---- Code / pre ---- */
 html.dark pre,
-html.dark code { background-color: #111827; color: #d1d5db; }
+html.dark code { background-color: var(--dk-bg, #111827); color: var(--dk-text-soft, #d1d5db); }
 
 /* ---- Dark-mode toggle button icon colour ---- */
 html.dark #darkModeToggle { color: #fbbf24; }
-html.dark #darkModeToggle:hover { background-color: #374151; }
+html.dark #darkModeToggle:hover { background-color: var(--dk-surface-2, #374151); }
 
 /* ---- Dark-mode skip-link ---- */
-html.dark .skip-link { background-color: #2563eb; }
-html.dark .skip-link:focus { outline-color: #60a5fa; }
+html.dark .skip-link { background-color: var(--color-blue-600); }
+html.dark .skip-link:focus { outline-color: var(--dk-accent, #60a5fa); }
 
 /* ---- Dark-mode focus-visible indicators ---- */
 html.dark a:focus-visible,
@@ -236,17 +239,17 @@ html.dark input:focus-visible,
 html.dark select:focus-visible,
 html.dark textarea:focus-visible,
 html.dark [tabindex]:focus-visible {
-  outline-color: #60a5fa;
+  outline-color: var(--dk-accent, #60a5fa);
 }
 
 /* ---- Scrollbar (WebKit browsers) ---- */
 html.dark ::-webkit-scrollbar { width: 8px; height: 8px; }
-html.dark ::-webkit-scrollbar-track { background: #1f2937; }
-html.dark ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
-html.dark ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+html.dark ::-webkit-scrollbar-track { background: var(--dk-surface, #1f2937); }
+html.dark ::-webkit-scrollbar-thumb { background: var(--dk-surface-3, #4b5563); border-radius: 4px; }
+html.dark ::-webkit-scrollbar-thumb:hover { background: var(--dk-muted-2, #6b7280); }
 
 /* ---- Settings page: sidebar active state (dark) ---- */
-html.dark .bg-blue-50 { background-color: #1e3a5f; }
+html.dark .bg-blue-50 { background-color: var(--dk-primary-tint, #1e3a5f); }
 
 /* =============================================================
    DOC-TOGGLE  –  cross-browser toggle switch
@@ -293,7 +296,7 @@ html.dark .bg-blue-50 { background-color: #1e3a5f; }
 }
 
 .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track {
-  background-color: #4f46e5; /* indigo-600 */
+  background-color: var(--color-indigo-600);
 }
 
 .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track::after {
@@ -302,21 +305,21 @@ html.dark .bg-blue-50 { background-color: #1e3a5f; }
 }
 
 .doc-toggle input[type="checkbox"]:focus-visible + .doc-toggle-track {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #6366f1; /* ring-2 ring-indigo-500 with offset */
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--color-indigo-500); /* ring-2 ring-indigo-500 with offset */
 }
 
 /* Dark mode overrides */
 html.dark .doc-toggle-track {
-  background-color: #374151; /* gray-700 */
+  background-color: var(--dk-surface-2, #374151); /* gray-700 */
 }
 
 html.dark .doc-toggle-track::after {
   background-color: #ffffff;
-  border-color: #4b5563; /* gray-600 */
+  border-color: var(--dk-surface-3, #4b5563); /* gray-600 */
 }
 
 html.dark .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track {
-  background-color: #4f46e5; /* indigo-600 */
+  background-color: var(--color-indigo-600);
 }
 
 html.dark .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track::after {
@@ -324,5 +327,5 @@ html.dark .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track::after 
 }
 
 html.dark .doc-toggle input[type="checkbox"]:focus-visible + .doc-toggle-track {
-  box-shadow: 0 0 0 2px #111827, 0 0 0 4px #6366f1; /* dark background offset */
+  box-shadow: 0 0 0 2px var(--dk-bg, #111827), 0 0 0 4px var(--color-indigo-500); /* dark background offset */
 }

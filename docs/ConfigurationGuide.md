@@ -1882,6 +1882,7 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 | **Variable**               | **Description**                                                                                                                                  | **Default** |
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `UI_DEFAULT_COLOR_SCHEME`  | Default colour scheme for all users. Options: `system` (follow OS preference), `light`, `dark`. Users can always override with the navbar toggle. | `system`    |
+| `UI_THEME`                 | Default look for all users. Options: `docuelevate` (brand blue from the logo), `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `docuelevate`. | `docuelevate` |
 
 **How it works:**
 
@@ -1889,6 +1890,13 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 2. If no stored preference exists, the server-supplied `UI_DEFAULT_COLOR_SCHEME` is used.
 3. When the value is `system` (the default), the OS-level `prefers-color-scheme` media query is respected.
 4. Clicking the 🌙 / ☀️ toggle in the navbar saves the new preference to `localStorage` immediately.
+
+**Themes:** `UI_THEME` sets colours, fonts and corner radius for the whole interface. Each theme has a light and a
+dark variant, so it combines with `UI_DEFAULT_COLOR_SCHEME`. Signed-in users pick design and colour mode under
+Account > Profile > Appearance; both are saved to their profile (`preferred_design`, `preferred_theme`) and win
+over the server defaults. Visitors and single-user setups without login keep their choice in `localStorage`. Fonts are served from `/static/fonts`, so no request goes to
+Google Fonts and the default Content-Security-Policy keeps working. To add a theme, see the comment at the top
+of `frontend/themes.css`.
 
 **WCAG AA compliance:** All dark-mode colour pairs have been chosen with a minimum 4.5:1 contrast ratio for normal text and 3:1 for large text.
 
