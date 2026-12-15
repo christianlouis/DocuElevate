@@ -7,7 +7,7 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
 ### Getting Started
 - [Setup Wizard Guide](SetupWizard.md) - First-run wizard walkthrough and initial configuration
 - [User Guide](UserGuide.md) - How to use DocuElevate's features and interface
-- [Browser Extension](BrowserExtension.md) - Send files and clip web pages directly from your browser
+- [Browser Extension](BrowserExtension.md) - Send PDFs from your browser to DocuElevate, by click or automatically
 
 ### Deployment
 - [Deployment Guide](DeploymentGuide.md) - Docker Compose and Kubernetes/Helm deployment

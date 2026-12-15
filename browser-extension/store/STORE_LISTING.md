@@ -1,0 +1,76 @@
+# Chrome Web Store listing – DocuElevate
+
+Everything to paste into the Chrome Web Store Developer Dashboard.
+Upload package: run `./browser-extension/build.sh` and upload `browser-extension/dist/docuelevate-extension-<version>.zip`.
+
+## Store listing
+
+**Category:** Productivity → Tools (Workflow & planning also fits)
+**Languages:** English (default), German. The name and short description come from `_locales/*/messages.json`.
+
+### Detailed description – English
+
+Send PDFs from your browser straight into DocuElevate.
+
+DocuElevate is a self-hosted document pipeline: it runs OCR, extracts metadata with AI and files your documents into the storage you choose. This extension is the quickest way to get a PDF from the web into it.
+
+• One click: open a PDF, click the DocuElevate icon, done. Or press Alt+Shift+D, or right-click → "Send PDF to DocuElevate".
+• Works behind logins: the PDF is downloaded with your own browser session, so statements from your bank, insurance or utility portal work too.
+• Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites.
+• No duplicates: PDFs you already sent are skipped, and PDFs opened from DocuElevate itself are never sent back.
+• Private by design: the extension talks only to the DocuElevate server you enter. No analytics, no tracking, no third parties.
+
+You need your own DocuElevate server (https://github.com/christianlouis/DocuElevate) and an API token from its "API tokens" page.
+
+### Detailed description – Deutsch
+
+Schick PDFs aus deinem Browser direkt an DocuElevate.
+
+DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Metadaten und Ablage in dem Speicher, den du wählst. Mit dieser Erweiterung kommt ein PDF aus dem Web am schnellsten dorthin.
+
+• Ein Klick: PDF öffnen, auf das DocuElevate-Symbol klicken, fertig. Oder Alt+Shift+D drücken, oder Rechtsklick → „PDF an DocuElevate senden“.
+• Funktioniert hinter Logins: Das PDF wird mit deiner eigenen Browser-Anmeldung geladen, also klappt es auch mit Auszügen aus dem Bank-, Versicherungs- oder Stadtwerke-Portal.
+• Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten.
+• Keine Duplikate: Schon gesendete PDFs werden übersprungen, und PDFs aus DocuElevate selbst werden nie zurückgeschickt.
+• Datensparsam: Die Erweiterung spricht nur mit dem DocuElevate-Server, den du einträgst. Keine Analyse, kein Tracking, keine Dritten.
+
+Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/DocuElevate) und einen API-Token von dessen Seite „API-Tokens“.
+
+### Graphics
+- Icon 128×128: `icons/icon128.png`
+- Screenshots 1280×800: `store/screenshot-1-send-*.png`, `store/screenshot-2-auto-*.png`, `store/screenshot-3-setup-*.png` (upload the `-de` set for German, `-en` for English)
+- Small promo tile 440×280: `store/promo-tile-440x280.png`
+
+## Privacy tab
+
+**Single purpose:**
+Send PDF files from the browser to the user's own DocuElevate document-processing server, manually or automatically for sites the user chooses.
+
+**Permission justifications:**
+- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings and fingerprints of already sent PDFs to avoid duplicates.
+- `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
+- `notifications`: Shows whether a PDF was sent, already existed, or failed.
+- `webRequest`: Reads the Content-Type response header of tab navigations to detect that a tab shows a PDF. This enables the send button and, only when the user turned on automatic sending, sends that PDF. Observe-only; nothing is blocked or modified.
+- Host permission `<all_urls>`: PDFs can come from any website and DocuElevate is self-hosted on any domain. The extension downloads the PDF with the user's session and uploads it to the server the user configured.
+
+**Remote code:** No, I am not using remote code.
+
+**Data usage – collected data types:**
+- [x] Authentication information (the API token for the user's own server, stored locally)
+- [x] Website content (the PDF files the user chooses to send)
+- everything else unchecked
+
+**Certifications (all three checked):**
+- I do not sell or transfer user data to third parties, outside of the approved use cases
+- I do not use or transfer user data for purposes that are unrelated to my item's single purpose
+- I do not use or transfer user data to determine creditworthiness or for lending purposes
+
+**Privacy policy URL:**
+https://github.com/christianlouis/DocuElevate/blob/main/browser-extension/store/PRIVACY.md
+
+## Distribution
+- Visibility: **Unlisted** first (only people with the link can install), switch to Public later.
+- Regions: all.
+
+## Notes for the reviewer (Test instructions tab)
+The extension needs a DocuElevate server. Demo: install DocuElevate with `docker compose up` from the repository, create an API token under /api-tokens, enter `http://localhost:8000` and the token in the popup, open any PDF (for example https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf) and click "Send PDF to DocuElevate".

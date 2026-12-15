@@ -1,0 +1,89 @@
+// Run with: node --test browser-extension/tests/
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { webcrypto } = require('node:crypto');
+const Pdf = require('../scripts/pdf-core.js');
+
+const config = {
+    autoSend: true,
+    serverUrl: 'https://docs.example.com',
+    apiToken: 'de_test',
+    autoAllDomains: false,
+    autoDomains: ['bank.example'],
+};
+
+test('recognises PDF content types', () => {
+    assert.ok(Pdf.isPdfContentType('application/pdf'));
+    assert.ok(Pdf.isPdfContentType('Application/PDF; charset=binary'));
+    assert.ok(!Pdf.isPdfContentType('text/html'));
+    assert.ok(!Pdf.isPdfContentType(undefined));
+});
+
+test('checks the PDF magic bytes', () => {
+    assert.ok(Pdf.hasPdfMagic(new TextEncoder().encode('%PDF-1.7\n...')));
+    assert.ok(Pdf.hasPdfMagic(new TextEncoder().encode('\n\n%PDF-1.4')));
+    assert.ok(!Pdf.hasPdfMagic(new TextEncoder().encode('<html></html>')));
+    assert.ok(!Pdf.hasPdfMagic(new Uint8Array(0)));
+});
+
+test('normalises and parses domain lists', () => {
+    assert.equal(Pdf.normalizeDomain('https://Bank.Example/login'), 'bank.example');
+    assert.equal(Pdf.normalizeDomain('*.bank.example'), 'bank.example');
+    assert.equal(Pdf.normalizeDomain('bad domain!'), '');
+    assert.deepEqual(Pdf.parseDomainList('a.example\nb.example, a.example\n\n'), ['a.example', 'b.example']);
+});
+
+test('matches subdomains but not look-alikes', () => {
+    assert.ok(Pdf.hostMatchesDomains('bank.example', ['bank.example']));
+    assert.ok(Pdf.hostMatchesDomains('portal.bank.example', ['bank.example']));
+    assert.ok(!Pdf.hostMatchesDomains('evilbank.example', ['bank.example']));
+    assert.ok(!Pdf.hostMatchesDomains('bank.example.evil.test', ['bank.example']));
+});
+
+test('auto mode is off unless enabled and configured', () => {
+    const url = 'https://bank.example/statement.pdf';
+    assert.equal(Pdf.shouldAutoSend(url, { ...config, autoSend: false }).send, false);
+    assert.equal(Pdf.shouldAutoSend(url, { ...config, apiToken: '' }).send, false);
+    assert.equal(Pdf.shouldAutoSend(url, config).send, true);
+});
+
+test('auto mode respects the domain list and the all-domains switch', () => {
+    const other = 'https://shop.example/invoice.pdf';
+    assert.equal(Pdf.shouldAutoSend(other, config).reason, 'domain-not-listed');
+    assert.equal(Pdf.shouldAutoSend(other, { ...config, autoAllDomains: true }).send, true);
+});
+
+test('auto mode never re-sends PDFs from the DocuElevate server or non-http URLs', () => {
+    const own = { ...config, autoAllDomains: true };
+    assert.equal(Pdf.shouldAutoSend('https://docs.example.com/api/files/1/download', own).reason, 'own-server');
+    assert.equal(Pdf.shouldAutoSend('file:///C:/scan.pdf', own).reason, 'scheme');
+    assert.equal(Pdf.shouldAutoSend('blob:https://bank.example/123', own).reason, 'scheme');
+});
+
+test('builds safe PDF filenames', () => {
+    assert.equal(Pdf.pdfFilename('https://x.example/a/Rechnung%202026.pdf'), 'Rechnung 2026.pdf');
+    assert.equal(Pdf.pdfFilename('https://x.example/dl?id=1', 'attachment; filename="Kontoauszug.pdf"'), 'Kontoauszug.pdf');
+    assert.equal(
+        Pdf.pdfFilename('https://x.example/dl', "attachment; filename*=UTF-8''Gr%C3%BC%C3%9Fe.pdf"),
+        'Grüße.pdf',
+    );
+    assert.equal(Pdf.pdfFilename('https://x.example/', null, 'My: Title'), 'My_ Title.pdf');
+    assert.equal(Pdf.pdfFilename('https://x.example/', 'attachment; filename="../../etc/passwd"'), '.._.._etc_passwd.pdf');
+});
+
+test('hashes with SHA-256', async () => {
+    const hash = await Pdf.sha256Hex(new TextEncoder().encode('abc'), webcrypto);
+    assert.equal(hash, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
+test('remembers sent PDFs by URL or hash and caps the list', () => {
+    let list = [];
+    list = Pdf.rememberSent(list, { url: 'u1', hash: 'h1' });
+    list = Pdf.rememberSent(list, { url: 'u2', hash: 'h1' });
+    assert.equal(list.length, 1);
+    assert.ok(Pdf.findSent(list, { hash: 'h1' }));
+    assert.ok(Pdf.findSent(list, { url: 'u2' }));
+    assert.equal(Pdf.findSent(list, { url: 'u1' }), null);
+    for (let i = 0; i < Pdf.MAX_REMEMBERED + 10; i++) list = Pdf.rememberSent(list, { url: `u${i}`, hash: `x${i}` });
+    assert.equal(list.length, Pdf.MAX_REMEMBERED);
+});

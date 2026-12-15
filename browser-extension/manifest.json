@@ -1,18 +1,22 @@
 {
   "manifest_version": 3,
-  "name": "DocuElevate - Send to Document Processor",
-  "version": "1.1.0",
-  "description": "Send files or clip web pages from your browser directly to DocuElevate for processing",
+  "name": "__MSG_extName__",
+  "short_name": "DocuElevate",
+  "version": "1.2.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "homepage_url": "https://github.com/christianlouis/DocuElevate",
+  "minimum_chrome_version": "116",
   "permissions": [
-    "activeTab",
     "storage",
     "contextMenus",
     "notifications",
-    "scripting"
+    "webRequest"
   ],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "popup/popup.html",
+    "default_title": "__MSG_extName__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -29,11 +33,12 @@
   "background": {
     "service_worker": "scripts/background.js"
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["scripts/content.js"],
-      "run_at": "document_idle"
+  "commands": {
+    "send-current-pdf": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "__MSG_commandSendPdf__"
     }
-  ]
+  }
 }
