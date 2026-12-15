@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.222.0 (2026-12-15)
+
+### Features
+
+- **ui**: Shared Jinja components and slim footer (#1413)
+  ([#1427](https://github.com/christianlouis/DocuElevate/pull/1427),
+  [`0e3d83d`](https://github.com/christianlouis/DocuElevate/commit/0e3d83d6d52c369f6af4d6a4bad3173a34cc094b))
+
+
 ## v0.221.1 (2026-12-15)
 
 ### Bug Fixes
