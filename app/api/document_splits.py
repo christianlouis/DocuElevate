@@ -24,7 +24,7 @@ from app.tasks.document_split import (
     DEFAULT_BATCH_SIZE,
     MAX_BATCH_SIZE,
     analyse_file,
-    scan_split_candidates,
+    queue_split_batch,
     store_proposal,
 )
 from app.utils.document_boundaries import DETECTOR_VERSION
@@ -72,7 +72,7 @@ def _serialise(row: DocumentSplitProposal, record: FileRecord | None = None) -> 
 @router.post("/admin/document-splits/dry-run", status_code=status.HTTP_202_ACCEPTED)
 def start_split_dry_run(body: SplitDryRunRequest, _admin: Annotated[dict, Depends(require_admin)]) -> dict:
     """Queue the split dry run over stored PDFs. It changes no document."""
-    task = scan_split_candidates.delay(
+    task = queue_split_batch(
         after_id=body.after_id,
         batch_size=body.batch_size,
         owner_id=body.owner_id,

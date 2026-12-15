@@ -192,11 +192,11 @@ class TestDryRunTask:
         first = _record(db_session, tmp_path, "one", _three_letters())
         second = _record(db_session, tmp_path, "two", _three_letters())
 
-        with patch("app.tasks.document_split.scan_split_candidates.delay") as delay:
+        with patch("app.tasks.document_split.scan_split_candidates.apply_async") as delay:
             result = scan_split_candidates.apply(kwargs={"batch_size": 1}).get()
         assert result["last_id"] == first.id
         delay.assert_called_once()
-        assert delay.call_args.kwargs["after_id"] == first.id
+        assert delay.call_args.kwargs["kwargs"]["after_id"] == first.id
 
         with patch("app.tasks.document_split.analyse_file", return_value={"status": "single"}) as analyse:
             again = scan_split_candidates.apply(kwargs={"batch_size": 10, "chain": False}).get()
@@ -225,7 +225,7 @@ def as_admin():
 @pytest.mark.unit
 class TestSplitApi:
     def test_dry_run_endpoint_queues_task(self, client, as_admin):
-        with patch("app.api.document_splits.scan_split_candidates.delay", return_value=Mock(id="t-1")) as delay:
+        with patch("app.api.document_splits.queue_split_batch", return_value=Mock(id="t-1")) as delay:
             response = client.post("/api/admin/document-splits/dry-run", json={"batch_size": 50})
         assert response.status_code == 202, response.text
         assert response.json()["task_id"] == "t-1"
@@ -390,13 +390,13 @@ class TestDryRunTaskEdges:
 
         with (
             patch("app.tasks.document_split.analyse_file", side_effect=SoftTimeLimitExceeded()),
-            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as delay,
         ):
             result = scan_split_candidates.apply(kwargs={"force": True}).get()
         # The very first file used the whole time budget: it is recorded as skipped and the chain moves on.
         assert result["more"] is True
         assert result["counts"] == {"skipped": 1}
-        assert delay.call_args.kwargs["after_id"] == mine.id
+        assert delay.call_args.kwargs["kwargs"]["after_id"] == mine.id
         db_session.expire_all()
         row = db_session.query(DocumentSplitProposal).filter_by(file_id=mine.id).one()
         assert (row.status, row.detail) == ("skipped", "time_limit")
@@ -414,13 +414,13 @@ class TestDryRunTaskEdges:
                 "app.tasks.document_split.analyse_file",
                 side_effect=[{"status": "single"}, SoftTimeLimitExceeded()],
             ),
-            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as delay,
         ):
             result = scan_split_candidates.apply(kwargs={"batch_size": 10}).get()
 
         # The slow file gets a fresh batch with the full time budget, nothing is recorded for it yet.
         assert result["counts"] == {"single": 1}
-        assert delay.call_args.kwargs["after_id"] == fast.id
+        assert delay.call_args.kwargs["kwargs"]["after_id"] == fast.id
         db_session.expire_all()
         assert db_session.query(DocumentSplitProposal).filter_by(file_id=slow.id).first() is None
 
@@ -436,13 +436,82 @@ class TestDryRunTaskEdges:
             patch("app.tasks.document_split.analyse_file", side_effect=SoftTimeLimitExceeded()),
             patch.object(Session, "rollback", side_effect=RuntimeError("connection closed")),
             patch("app.tasks.document_split._store_time_limit_skip") as skip,
-            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as delay,
         ):
             result = scan_split_candidates.apply(kwargs={"batch_size": 10}).get()
 
         skip.assert_called_once_with(only.id)
         assert result["last_id"] == only.id
-        assert delay.call_args.kwargs["after_id"] == only.id
+        assert delay.call_args.kwargs["kwargs"]["after_id"] == only.id
+
+    def test_chain_uses_backlog_priority(self, db_session, tmp_path, task_session):
+        from app.tasks.document_split import scan_split_candidates
+
+        _record(db_session, tmp_path, "one", _three_letters())
+
+        with (
+            patch("app.tasks.document_split.analyse_file", return_value={"status": "single"}),
+            patch("app.tasks.document_split.settings.corpus_backfill_task_priority", 9),
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as queued,
+        ):
+            scan_split_candidates.apply(kwargs={"batch_size": 1}).get()
+
+        assert queued.call_args.kwargs["priority"] == 9
+        assert queued.call_args.kwargs["countdown"] is None
+
+    def test_failed_skip_write_keeps_resume_point(self, db_session, tmp_path, task_session):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from app.tasks.document_split import SKIP_RETRY_SECONDS, scan_split_candidates
+
+        slow = _record(db_session, tmp_path, "slow", _three_letters())
+
+        with (
+            patch("app.tasks.document_split.analyse_file", side_effect=SoftTimeLimitExceeded()),
+            patch("app.tasks.document_split._store_time_limit_skip", return_value=False),
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as queued,
+        ):
+            result = scan_split_candidates.apply(kwargs={"batch_size": 10}).get()
+
+        assert result["last_id"] == 0
+        sent = queued.call_args.kwargs
+        assert sent["kwargs"]["after_id"] == 0
+        assert sent["kwargs"]["skip_ids"] == [slow.id]
+        assert sent["countdown"] == SKIP_RETRY_SECONDS
+
+    def test_pending_skip_is_recorded_before_moving_on(self, db_session, tmp_path, task_session):
+        from app.tasks.document_split import scan_split_candidates
+
+        slow = _record(db_session, tmp_path, "slow", _three_letters())
+        nxt = _record(db_session, tmp_path, "next", _three_letters())
+
+        with (
+            patch("app.tasks.document_split.analyse_file", return_value={"status": "single"}) as analyse,
+            patch("app.tasks.document_split.scan_split_candidates.apply_async"),
+        ):
+            result = scan_split_candidates.apply(kwargs={"batch_size": 10, "skip_ids": [slow.id]}).get()
+
+        assert [c.args[0].id for c in analyse.call_args_list] == [nxt.id]
+        assert result["last_id"] == nxt.id
+        db_session.expire_all()
+        row = db_session.query(DocumentSplitProposal).filter_by(file_id=slow.id).one()
+        assert (row.status, row.detail) == ("skipped", "time_limit")
+
+    def test_pending_skip_still_failing_defers_batch(self, db_session, tmp_path, task_session):
+        from app.tasks.document_split import scan_split_candidates
+
+        slow = _record(db_session, tmp_path, "slow", _three_letters())
+
+        with (
+            patch("app.tasks.document_split._store_time_limit_skip", return_value=False),
+            patch("app.tasks.document_split.analyse_file") as analyse,
+            patch("app.tasks.document_split.scan_split_candidates.apply_async") as queued,
+        ):
+            result = scan_split_candidates.apply(kwargs={"after_id": 0, "skip_ids": [slow.id]}).get()
+
+        assert result["deferred"] is True
+        analyse.assert_not_called()
+        assert queued.call_args.kwargs["kwargs"]["skip_ids"] == [slow.id]
 
 
 @pytest.mark.unit
