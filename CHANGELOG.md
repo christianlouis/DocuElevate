@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.236.2 (2026-12-15)
+
+### Bug Fixes
+
+- **split**: Backlog priority for the dry run, keep failed skips pending
+  ([#1464](https://github.com/christianlouis/DocuElevate/pull/1464),
+  [`a29ecb3`](https://github.com/christianlouis/DocuElevate/commit/a29ecb364ebc86d015f0cad586db89974e101473))
+
+
 ## v0.236.1 (2026-12-15)
 
 ### Bug Fixes
