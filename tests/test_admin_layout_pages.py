@@ -12,6 +12,8 @@ _MEMBER = {"id": "member", "email": "member@example.com", "preferred_username": 
 # Every page moved into frontend/templates/admin/_layout.html.
 ADMIN_FRAME_PAGES = [
     "/admin/users",
+    "/admin/plans",
+    "/admin/stripe-wizard",
     "/admin/credentials",
     "/admin/connections",
     "/admin/files",

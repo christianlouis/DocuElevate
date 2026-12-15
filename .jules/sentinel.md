@@ -106,3 +106,9 @@
 - **Vulnerability.** `GET /database-wizard` rendered for anonymous visitors and included the masked database URL, which still shows the database host, name and user.
 - **Learning.** The wizard's API routes each checked for an administrator, the page that embeds server-side values did not. A masked secret is still configuration detail.
 - **Prevention.** A page that renders configuration values checks `get_admin_user()` before building its context. An anonymous sweep over all GET routes with authentication enabled lists what answers 200; anything outside the public pages and health probes is a finding.
+
+## 2026-12-15 - [Serve the plan designer and Stripe wizard pages to administrators only]
+
+- **Vulnerability.** `/admin/plans` and `/admin/stripe-wizard` only required a login. Their APIs were admin-only, so nothing could be changed, but every signed-in user could open the admin pages.
+- **Learning.** A path under `/admin` does not protect itself, and a test that expects 200 without an administrator had fixed the gap in place.
+- **Prevention.** Every page in the admin frame is covered by one parametrised test (`tests/test_admin_layout_pages.py`) that expects the sidebar for an administrator and a redirect for everyone else. A new admin page is added to that list.
