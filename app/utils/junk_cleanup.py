@@ -400,7 +400,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(purge(args.purge), indent=2))
         return 0
 
+    from app.config import settings
     from app.database import SessionLocal
+    from app.utils.config_loader import reload_settings_from_db
+
+    # Settings saved in the UI (API client ids, Meilisearch, Qdrant) live in the database, not the environment.
+    reload_settings_from_db(settings)
 
     with SessionLocal() as db:
         if args.revert:
