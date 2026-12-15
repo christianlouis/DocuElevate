@@ -60,6 +60,7 @@ logger = logging.getLogger(__name__)
 
 QUARANTINE = "_junk-cleanup"
 _TIMEOUT = 60
+REMOVE_BATCH = 250
 
 
 @dataclass
@@ -703,6 +704,23 @@ def run(
         "destinations": [],
     }
     manifest: dict[str, Any] = {"created": dt.datetime.now(dt.timezone.utc).isoformat(), "destinations": []}
+    manifest_path = None
+    if apply_changes:
+        from app.config import settings
+
+        target_dir = manifest_dir or os.path.join(settings.workdir, "junk-cleanup")
+        os.makedirs(target_dir, exist_ok=True)
+        manifest_path = os.path.join(target_dir, f"destinations-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.json")
+        report["manifest"] = manifest_path
+
+    def save_manifest() -> None:
+        # Written after every batch, so an interrupted run can still be restored.
+        if manifest_path:
+            tmp = manifest_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as stream:
+                json.dump(manifest, stream)
+            os.replace(tmp, manifest_path)
+
     targets = [(i.id, i.name, *_load_integration(i)) for i in _destinations(db, owner_id, destinations)]
     # Listing remote folders can take many minutes; do not hold a database transaction open meanwhile.
     db.rollback()
@@ -728,22 +746,17 @@ def run(
             if isinstance(handler, PaperlessHandler):
                 entry["trash"] = handler.has_trash()
             if apply_changes and found:
-                removed = handler.remove(found)
-                entry["removed"] = len(removed)
+                removed: list[dict[str, Any]] = []
                 manifest["destinations"].append({"id": dest_id, "type": itype, "items": removed})
+                for start in range(0, len(found), REMOVE_BATCH):
+                    removed.extend(handler.remove(found[start : start + REMOVE_BATCH]))
+                    save_manifest()
+                    logger.warning("Destination %s: removed %s of %s", dest_id, len(removed), len(found))
+                entry["removed"] = len(removed)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Destination %s (%s) failed", dest_id, itype)
             entry["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
         logger.warning("Destination result: %s", json.dumps({k: v for k, v in entry.items() if k != "examples"}))
-    if apply_changes:
-        from app.config import settings
-
-        target_dir = manifest_dir or os.path.join(settings.workdir, "junk-cleanup")
-        os.makedirs(target_dir, exist_ok=True)
-        path = os.path.join(target_dir, f"destinations-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%SZ}.json")
-        with open(path, "w", encoding="utf-8") as stream:
-            json.dump(manifest, stream)
-        report["manifest"] = path
     return report
 
 
