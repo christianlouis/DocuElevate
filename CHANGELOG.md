@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.221.0 (2026-12-15)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`c501605`](https://github.com/christianlouis/DocuElevate/commit/c501605ac617f5e69a431071d9ffad0d8c35f500))
+
+### Features
+
+- **ui**: Slim main navigation and setup hub (#1408)
+  ([#1426](https://github.com/christianlouis/DocuElevate/pull/1426),
+  [`4658337`](https://github.com/christianlouis/DocuElevate/commit/4658337fb24f7d8ab1aacf2f2f8c8650f81d2310))
+
+### Refactoring
+
+- **admin**: Existing admin pages in the admin layout, plan pages for admins only
+  ([#1423](https://github.com/christianlouis/DocuElevate/pull/1423),
+  [`9771eb9`](https://github.com/christianlouis/DocuElevate/commit/9771eb956beff7dac12505860dff530c35a0263b))
+
+
 ## Unreleased
 
 ### Refactoring
