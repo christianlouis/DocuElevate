@@ -31,7 +31,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # Bump when the rules change so stored proposals can be recomputed.
-DETECTOR_VERSION = 1
+DETECTOR_VERSION = 2
 
 BOUNDARY_THRESHOLD = 0.5
 CONTINUATION_THRESHOLD = 0.15
