@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.221.1 (2026-12-15)
+
+### Bug Fixes
+
+- **i18n**: Informal address throughout the German UI
+  ([#1425](https://github.com/christianlouis/DocuElevate/pull/1425),
+  [`46682fa`](https://github.com/christianlouis/DocuElevate/commit/46682fafa8dd99191171c3ceba5b302b4a30c5a3))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`d698906`](https://github.com/christianlouis/DocuElevate/commit/d698906660e419d2557ea5f63dbf3addbd5ad926))
+
+### Refactoring
+
+- **admin**: Move settings and system status under /admin
+  ([#1424](https://github.com/christianlouis/DocuElevate/pull/1424),
+  [`844b781`](https://github.com/christianlouis/DocuElevate/commit/844b781fa9bc6869f7f49eca2951867dc662ae08))
+
+
 ## Unreleased
 
 ### Refactoring
