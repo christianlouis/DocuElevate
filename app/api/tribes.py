@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
@@ -16,6 +17,7 @@ from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings
 from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tribes", tags=["tribes"])
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -24,6 +26,7 @@ class InvitationCreate(BaseModel):
     invitee_id: str = Field(min_length=1, max_length=320)
     role: Literal["member", "routing_manager", "admin"] = "member"
     expires_hours: int = Field(default=168, ge=1, le=24 * 30)
+    send_email: bool = Field(default=True, description="Mail the link when the invitee is an email address.")
 
 
 class InvitationAccept(BaseModel):
@@ -229,7 +232,62 @@ def create_invitation(
     db.add(invitation)
     db.commit()
     db.refresh(invitation)
-    return _invitation_payload(invitation, token=token)
+    payload = _invitation_payload(invitation, token=token)
+    payload["email_sent"] = False
+    if body.send_email and _looks_like_email(invitee_id):
+        payload["email_sent"] = _send_invitation_mail(request, db, invitation, token, actor_id)
+    return payload
+
+
+def _looks_like_email(value: str) -> bool:
+    local, _, domain = value.partition("@")
+    return bool(local) and "." in domain and " " not in value and len(value) <= 320
+
+
+def invitation_url(request: Request, token: str) -> str:
+    """Return the absolute one-time link that opens the invitation in the account area."""
+    from urllib.parse import quote
+
+    from app.config import settings
+
+    base = (settings.public_base_url or str(request.base_url)).rstrip("/")
+    return f"{base}/account/teams#invite={quote(token, safe='')}"
+
+
+def _display_name(request: Request, fallback: str) -> str:
+    """Name shown to the invitee (display only, never used for access decisions)."""
+    user = request.session.get("user") if hasattr(request, "session") else None
+    if isinstance(user, dict):
+        for key in ("name", "preferred_username", "email"):
+            if value := user.get(key):
+                return str(value)
+    return fallback
+
+
+def _send_invitation_mail(
+    request: Request, db: Session, invitation: TribeInvitation, token: str, actor_id: str
+) -> bool:
+    """Mail the invitation link; returns whether it was sent. Never raises: the link is shown anyway."""
+    from app.config import settings
+
+    if not settings.email_host:
+        return False
+    try:
+        from app.utils.i18n import detect_language
+        from app.utils.local_auth import send_tribe_invitation_email
+
+        tribe_name = db.query(Tribe.name).filter(Tribe.id == invitation.tribe_id).scalar() or ""
+        send_tribe_invitation_email(
+            invitation.invitee_id,
+            tribe_name,
+            _display_name(request, actor_id),
+            invitation_url(request, token),
+            detect_language(request),
+        )
+        return True
+    except Exception:  # noqa: BLE001 - the admin still gets the link to send by hand
+        logger.warning("Could not send Tribe invitation mail for invitation %s", invitation.id)
+        return False
 
 
 @router.get("/{tribe_id}/invitations")

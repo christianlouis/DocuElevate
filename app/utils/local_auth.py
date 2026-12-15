@@ -168,6 +168,53 @@ def send_password_reset_email(email: str, username: str, token: str, base_url: s
     _smtp_send(subject, html_body, plain_body, email)
 
 
+def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invite_url: str, locale: str) -> None:
+    """Send a Tribe invitation with its one-time link to *email*.
+
+    Args:
+        email: Recipient email address (the invited identity).
+        tribe_name: Display name of the Tribe.
+        inviter: Who sent the invitation (shown in the text).
+        invite_url: The one-time invitation link.
+        locale: Language of the mail.
+    """
+    import html as _html
+
+    from app.utils.i18n import translate
+
+    def t(key: str) -> str:
+        return translate(f"tribe_invite_mail.{key}", locale, tribe=tribe_name, inviter=inviter)
+
+    def h(key: str) -> str:
+        return translate(
+            f"tribe_invite_mail.{key}", locale, tribe=_html.escape(tribe_name), inviter=_html.escape(inviter)
+        )
+
+    safe_url = _html.escape(invite_url, quote=True)
+    html_body = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"></head>
+<body style="font-family:Arial,sans-serif;background:#f4f4f5;margin:0;padding:32px;">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.08);">
+    <h1 style="color:#4f46e5;font-size:24px;margin-bottom:8px;">{h("heading")}</h1>
+    <p style="color:#374151;">{h("body")}</p>
+    <p style="color:#374151;">{h("what")}</p>
+    <div style="text-align:center;margin:32px 0;">
+      <a href="{safe_url}"
+         style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;font-size:16px;">
+        {h("button")}
+      </a>
+    </div>
+    <p style="color:#6b7280;font-size:13px;">{h("footer")}</p>
+    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+    <p style="color:#9ca3af;font-size:12px;text-align:center;">DocuElevate</p>
+  </div>
+</body>
+</html>"""
+    plain_body = f"{t('body')}\n\n{t('what')}\n\n{invite_url}\n\n{t('footer')}"
+    _smtp_send(t("subject"), html_body, plain_body, email)
+
+
 def send_forgot_username_email(email: str, username: str) -> None:
     """Send an email reminding the user of their username.
 

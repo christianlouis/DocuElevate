@@ -2944,7 +2944,7 @@
   "tribe_manage.role_admin": "Admin",
   "tribe_manage.remove": "Remove",
   "tribe_manage.invite": "Invite",
-  "tribe_manage.invite_intro": "Enter the email address or sign-in name of the person. You get a link that works only once; send it to them yourself.",
+  "tribe_manage.invite_intro": "Enter the email address or sign-in name of the person. For an email address DocuElevate sends the invitation by mail; you also get the link to pass on yourself. The link works only once.",
   "tribe_manage.invitee": "Email or sign-in name",
   "tribe_manage.create_invite": "Create invitation",
   "tribe_manage.link_once_title": "Invitation link",
@@ -2984,5 +2984,13 @@
   "tribe_manage.confirm_remove": "Really remove this member?",
   "tribe_manage.confirm_role": "Change the role?",
   "tribe_manage.confirm_revoke": "Revoke the invitation?",
-  "tribe_manage.confirm_key_remove": "Remove the Tribe's AI key?"
+  "tribe_manage.confirm_key_remove": "Remove the Tribe's AI key?",
+  "tribe_invite_mail.subject": "{inviter} invites you to the Tribe \"{tribe}\" on DocuElevate",
+  "tribe_invite_mail.heading": "You are invited",
+  "tribe_invite_mail.body": "{inviter} invites you to join the Tribe \"{tribe}\" on DocuElevate.",
+  "tribe_invite_mail.what": "A Tribe is the group of people who share documents, such as a family or a small team. Your private documents stay private.",
+  "tribe_invite_mail.button": "Accept invitation",
+  "tribe_invite_mail.footer": "Sign in with this email address, or register with it, and open the link. It works only once and only for you. If you did not expect this, ignore this email.",
+  "tribe_manage.mail_sent": "Invitation sent by email.",
+  "tribe_manage.mail_not_sent": "Invitation created. No email was sent, please pass the link on yourself."
 }

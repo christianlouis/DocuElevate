@@ -158,3 +158,64 @@ class TestPages:
 
         assert managed_tribes(db_session, "christian") == []
         assert managed_tribes(db_session, "kunde") == [{"id": "cust", "name": "Customer"}]
+
+
+@pytest.mark.unit
+class TestInvitationMail:
+    def _invite(self, db_session, invitee: str, email_host: str | None = "smtp.example.com"):
+        from app.api.tribes import InvitationCreate, create_invitation
+
+        request = MagicMock()
+        request.session = {"user": {"sub": "kunde", "name": "Kunde K"}}
+        request.base_url = "https://docs.example.com/"
+        request.headers = {}
+        request.cookies = {}
+        with (
+            patch("app.api.tribes.get_current_owner_id", return_value="kunde"),
+            patch("app.config.settings.email_host", email_host),
+            patch("app.config.settings.public_base_url", None),
+            patch("app.utils.local_auth._smtp_send") as smtp,
+        ):
+            result = create_invitation(request, "cust", InvitationCreate(invitee_id=invitee), db_session)
+        return result, smtp
+
+    def test_email_invitee_gets_mail_with_link(self, db_session, accounts):
+        result, smtp = self._invite(db_session, "julia@example.com")
+        assert result["email_sent"] is True
+        subject, html_body, plain_body, recipient = smtp.call_args.args
+        assert recipient == "julia@example.com"
+        assert "Customer" in subject and "Kunde K" in subject
+        assert f"https://docs.example.com/account/teams#invite={result['token']}" in plain_body
+        assert "invite=" in html_body
+
+    def test_names_are_escaped_in_html(self, db_session, accounts):
+        tribe = db_session.get(Tribe, "cust")
+        tribe.name = "<b>Evil</b>"
+        db_session.commit()
+        _result, smtp = self._invite(db_session, "julia@example.com")
+        html_body = smtp.call_args.args[1]
+        assert "<b>Evil</b>" not in html_body
+        assert "&lt;b&gt;Evil&lt;/b&gt;" in html_body
+
+    def test_no_mail_for_usernames_or_without_smtp(self, db_session, accounts):
+        result, smtp = self._invite(db_session, "julia")
+        assert result["email_sent"] is False
+        smtp.assert_not_called()
+        result, smtp = self._invite(db_session, "emma@example.com", email_host=None)
+        assert result["email_sent"] is False
+        smtp.assert_not_called()
+
+    def test_mail_failure_keeps_the_invitation(self, db_session, accounts):
+        from app.api.tribes import InvitationCreate, create_invitation
+
+        request = MagicMock()
+        request.session = {"user": {"sub": "kunde"}}
+        request.base_url = "https://docs.example.com/"
+        with (
+            patch("app.api.tribes.get_current_owner_id", return_value="kunde"),
+            patch("app.config.settings.email_host", "smtp.example.com"),
+            patch("app.utils.local_auth._smtp_send", side_effect=RuntimeError("down")),
+        ):
+            result = create_invitation(request, "cust", InvitationCreate(invitee_id="julia@example.com"), db_session)
+        assert result["email_sent"] is False
+        assert result["token"]

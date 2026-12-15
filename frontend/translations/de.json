@@ -2800,7 +2800,7 @@
   "tribe_manage.role_admin": "Admin",
   "tribe_manage.remove": "Entfernen",
   "tribe_manage.invite": "Einladen",
-  "tribe_manage.invite_intro": "Gib die E-Mail-Adresse oder den Anmeldenamen der Person ein. Du bekommst einen Link, der nur einmal gilt; den schickst du selbst weiter.",
+  "tribe_manage.invite_intro": "Gib die E-Mail-Adresse oder den Anmeldenamen der Person ein. Bei einer E-Mail-Adresse verschickt DocuElevate die Einladung per Mail; den Link bekommst du zusätzlich zum Weitergeben. Er gilt nur einmal.",
   "tribe_manage.invitee": "E-Mail oder Anmeldename",
   "tribe_manage.create_invite": "Einladung erstellen",
   "tribe_manage.link_once_title": "Einladungslink",
@@ -2840,5 +2840,13 @@
   "tribe_manage.confirm_remove": "Dieses Mitglied wirklich entfernen?",
   "tribe_manage.confirm_role": "Rolle ändern?",
   "tribe_manage.confirm_revoke": "Einladung zurückziehen?",
-  "tribe_manage.confirm_key_remove": "KI-Schlüssel des Tribes entfernen?"
+  "tribe_manage.confirm_key_remove": "KI-Schlüssel des Tribes entfernen?",
+  "tribe_invite_mail.subject": "{inviter} lädt dich in den Tribe „{tribe}“ bei DocuElevate ein",
+  "tribe_invite_mail.heading": "Du bist eingeladen",
+  "tribe_invite_mail.body": "{inviter} lädt dich ein, dem Tribe „{tribe}“ bei DocuElevate beizutreten.",
+  "tribe_invite_mail.what": "Ein Tribe ist die Gruppe von Menschen, die Dokumente miteinander teilen, zum Beispiel eine Familie oder ein kleines Team. Deine privaten Dokumente bleiben privat.",
+  "tribe_invite_mail.button": "Einladung annehmen",
+  "tribe_invite_mail.footer": "Melde dich mit dieser E-Mail-Adresse an oder registriere dich damit und öffne den Link. Er gilt nur einmal und nur für dich. Wenn du damit nicht gerechnet hast, ignoriere diese Mail.",
+  "tribe_manage.mail_sent": "Einladung per E-Mail verschickt.",
+  "tribe_manage.mail_not_sent": "Einladung erstellt. Es wurde keine Mail verschickt, bitte gib den Link selbst weiter."
 }

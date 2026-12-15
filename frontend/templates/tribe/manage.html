@@ -212,6 +212,8 @@ function tribeManage() {
     "saved": _("tribe_manage.saved"),
     "failed": _("tribe_manage.failed"),
     "copied": _("tribe_manage.copied"),
+    "mailSent": _("tribe_manage.mail_sent"),
+    "mailNotSent": _("tribe_manage.mail_not_sent"),
     "confirmRemove": _("tribe_manage.confirm_remove"),
     "confirmRole": _("tribe_manage.confirm_role"),
     "confirmRevoke": _("tribe_manage.confirm_revoke"),
@@ -276,7 +278,7 @@ function tribeManage() {
       this.busy = true;
       try {
         await action();
-        this.say(successText || i18n.saved, false);
+        this.say((typeof successText === 'function' ? successText() : successText) || i18n.saved, false);
         await this.load();
       } catch (e) {
         this.say(i18n.failed + ' ' + e.message, true);
@@ -297,11 +299,13 @@ function tribeManage() {
     },
 
     invite() {
+      let mailed = false;
       return this.run(async () => {
         const invitation = await this.request(api + '/invitations', { method: 'POST', body: this.draft });
         this.inviteLink = window.location.origin + '/account/teams#invite=' + encodeURIComponent(invitation.token);
         this.draft = { invitee_id: '', role: 'member' };
-      });
+        mailed = !!invitation.email_sent;
+      }, () => (mailed ? i18n.mailSent : i18n.mailNotSent));
     },
 
     async copyLink() {
