@@ -2,6 +2,7 @@
 
 Everything to paste into the Chrome Web Store Developer Dashboard.
 Upload package: run `./browser-extension/build.sh` and upload `browser-extension/dist/docuelevate-extension-<version>.zip`.
+The short description (manifest `description`, max 132 characters) comes from `_locales/*/messages.json`.
 
 ## Store listing
 
@@ -40,6 +41,12 @@ Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/
 - Icon 128×128: `icons/icon128.png`
 - Screenshots 1280×800: `store/screenshot-1-send-*.png`, `store/screenshot-2-auto-*.png`, `store/screenshot-3-setup-*.png` (upload the `-de` set for German, `-en` for English)
 - Small promo tile 440×280: `store/promo-tile-440x280.png`
+- Marquee 1400×560 (optional): `store/marquee-1400x560.png`
+
+### Additional fields
+- Official URL / homepage: https://github.com/christianlouis/DocuElevate
+- Support URL: https://github.com/christianlouis/DocuElevate/issues
+- Publisher contact email: support@docuelevate.org (forwarded via Cloudflare Email Routing)
 
 ## Privacy tab
 

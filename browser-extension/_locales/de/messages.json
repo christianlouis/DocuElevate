@@ -3,7 +3,7 @@
     "message": "DocuElevate – PDFs senden"
   },
   "extDescription": {
-    "message": "Sende das PDF, das du im Browser offen hast, mit einem Klick an deinen DocuElevate-Server, oder automatisch für Seiten, die du auswählst."
+    "message": "Sende das PDF aus deinem Browser mit einem Klick an deinen DocuElevate-Server, oder automatisch für Seiten deiner Wahl."
   },
   "commandSendPdf": {
     "message": "PDF in diesem Tab an DocuElevate senden"
