@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.225.0 (2026-12-15)
+
+### Features
+
+- **ui**: Start page shows what needs attention, recent documents and a setup checklist (#1410)
+  ([#1429](https://github.com/christianlouis/DocuElevate/pull/1429),
+  [`dbdbaad`](https://github.com/christianlouis/DocuElevate/commit/dbdbaad3e4463187fcd9169b9212ded906b2c91d))
+
+
 ## v0.224.0 (2026-12-15)
 
 ### Features
