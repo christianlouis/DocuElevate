@@ -128,3 +128,9 @@
 - **Vulnerability.** Document text of every account went to the AI provider (metadata, translation, AI checks, embeddings), and admin batch runs such as the split dry run could send page text of several accounts to an external model without any per-account choice.
 - **Learning.** AI calls are spread over many tasks and helpers. An explicit check at each call site misses new ones, and a global flag cannot express one account's choice.
 - **Prevention.** `UserProfile.ai_processing_enabled` (NULL = `AI_PROCESSING_DEFAULT_ENABLED`). Tasks skip AI steps for accounts with AI off, and a Celery `task_prerun` guard blocks every AI chat call, embedding call and cloud OCR call in tasks whose `file_id`/`owner_id` belongs to such an account. Lookups fail closed. Batch jobs over several owners (split dry run, embedding backfill, knowledge research) check each file's owner. New AI call sites must go through `get_ai_provider()`, `generate_embeddings()` or call `ensure_ai_allowed()`.
+
+## 2026-12-15 - [Own AI key per account]
+
+- **Vulnerability.** Not a fix but a new credential store: accounts can now save their own OpenAI or Anthropic key, which the workers use for that account's AI calls.
+- **Learning.** A per-account key travels through Celery workers that run many accounts' tasks in one process. A context variable that is only set when an owner is found would leak one account's key into the next task.
+- **Prevention.** Keys are stored only when `encrypt_value` really encrypts (`enc:` prefix), are never returned (only `…1234`) and never logged. Only providers with a fixed public endpoint are allowed (no user-supplied base URL, so no SSRF). The Celery guard sets the task's owner on every task (also to `None`) and resets it after the task.

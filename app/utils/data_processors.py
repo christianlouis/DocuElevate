@@ -200,10 +200,33 @@ def list_data_processors() -> list[dict[str, Any]]:
     return merged
 
 
-def processors_for_display(translate: Any, owner_ai_enabled: bool | None) -> list[dict[str, Any]]:
+def own_key_entry(owner_id: str | None, db: Any = None) -> dict[str, Any] | None:
+    """Return an entry for the account's own AI provider account, when it stored its own key."""
+    from app.utils.user_ai import BYOK_PROVIDERS, user_ai_config
+
+    try:
+        config = user_ai_config(owner_id, db=db)
+    except Exception:  # noqa: BLE001 - display only
+        return None
+    if config is None:
+        return None
+    key = config["provider"]
+    entry = _entry(key, "processors.purpose_ai", "processors.data_ai", ai=True)
+    entry["name"] = f"{BYOK_PROVIDERS.get(key, key)} ({config['model']})"
+    entry["note"] = "processors.note_own_key"
+    entry["source"] = "own_key"
+    return entry
+
+
+def processors_for_display(
+    translate: Any, owner_ai_enabled: bool | None, own_entry: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     """Resolve translation keys and mark AI services that are not used for the current account."""
     rows = []
-    for entry in list_data_processors():
+    entries = list_data_processors()
+    if own_entry is not None:
+        entries = [own_entry] + entries
+    for entry in entries:
         row = dict(entry)
         if row["purpose_key"]:
             row["purpose"] = translate(row["purpose_key"])
