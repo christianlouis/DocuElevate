@@ -12,8 +12,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
+from celery.result import AsyncResult
 
 from app.celery_app import celery
 from app.config import settings
@@ -198,14 +200,30 @@ def store_proposal(db, file_id: int, values: dict) -> DocumentSplitProposal:
     return row
 
 
-def _store_time_limit_skip(file_id: int) -> None:
-    """Store a ``skipped`` proposal for a file whose analysis ran past the task's time limit."""
+SKIP_RETRY_SECONDS = 60
+
+
+def _store_time_limit_skip(file_id: int) -> bool:
+    """Store a ``skipped`` proposal for a file whose analysis ran past the task's time limit.
+
+    Returns ``False`` when the row could not be written, so the caller can keep the file pending.
+    """
     try:
         with SessionLocal() as db:
             store_proposal(db, file_id, {"status": STATUS_SKIPPED, "detail": "time_limit"})
             db.commit()
-    except Exception:  # noqa: BLE001 - never break the chain over the bookkeeping row
-        logger.warning("Could not record time-limit skip for file_id=%s", file_id, exc_info=True)
+        logger.warning("Split dry run skipped file_id=%s: analysis ran past the time limit", file_id)
+        return True
+    except Exception:  # noqa: BLE001 - the database may be unreachable right now
+        logger.error("Could not record time-limit skip for file_id=%s; retrying later", file_id, exc_info=True)
+        return False
+
+
+def queue_split_batch(countdown: int | None = None, **kwargs: Any) -> AsyncResult:
+    """Queue a dry-run batch at backlog priority so new uploads on the same queue go first."""
+    return scan_split_candidates.apply_async(
+        kwargs=kwargs, priority=settings.corpus_backfill_task_priority, countdown=countdown
+    )
 
 
 @celery.task(name="scan_split_candidates", soft_time_limit=540, time_limit=600)
@@ -215,6 +233,7 @@ def scan_split_candidates(
     owner_id: str | None = None,
     force: bool = False,
     chain: bool = True,
+    skip_ids: list[int] | None = None,
 ) -> dict:
     """Analyse the next batch of PDFs after *after_id* and queue the following batch.
 
@@ -224,8 +243,16 @@ def scan_split_candidates(
         owner_id: Limit the run to one owner's files.
         force: Recompute proposals that are already stored for this detector version.
         chain: Queue the next batch when this one is full.
+        skip_ids: Files that ran past the time limit and still need their ``skipped`` row.
     """
     batch_size = max(1, min(int(batch_size), MAX_BATCH_SIZE))
+    params = {"batch_size": batch_size, "owner_id": owner_id, "force": force, "chain": chain}
+    for skip_id in skip_ids or []:
+        if not _store_time_limit_skip(skip_id):
+            # Keep the resume point until the skip is on record; try again shortly.
+            queue_split_batch(countdown=SKIP_RETRY_SECONDS, after_id=after_id, skip_ids=skip_ids, **params)
+            return {"after_id": after_id, "last_id": after_id, "counts": {}, "more": True, "deferred": True}
+        after_id = max(after_id, skip_id)
     counts: dict[str, int] = {}
     last_id = after_id
     with SessionLocal() as db:
@@ -274,15 +301,24 @@ def scan_split_candidates(
             except Exception:  # noqa: BLE001 - the connection may already be gone
                 logger.warning("Split dry run could not roll back after its time limit", exc_info=True)
             logger.warning("Split dry run hit its time limit after file_id=%s; resuming from there", last_id)
+    pending_skips: list[int] = []
     if timed_out and current_id is not None and last_id == after_id:
         # A single file used the whole time budget. Record it as skipped so the chain moves on
-        # instead of retrying the same file forever.
-        _store_time_limit_skip(current_id)
-        counts[STATUS_SKIPPED] = counts.get(STATUS_SKIPPED, 0) + 1
-        last_id = current_id
+        # instead of retrying the same file forever. If that write fails, the next batch retries it
+        # before it moves the resume point past the file.
+        if _store_time_limit_skip(current_id):
+            counts[STATUS_SKIPPED] = counts.get(STATUS_SKIPPED, 0) + 1
+            last_id = current_id
+        else:
+            pending_skips = [current_id]
 
     more = timed_out or len(records) == batch_size
     if chain and more:
-        scan_split_candidates.delay(after_id=last_id, batch_size=batch_size, owner_id=owner_id, force=force, chain=True)
+        queue_split_batch(
+            countdown=SKIP_RETRY_SECONDS if pending_skips else None,
+            after_id=last_id,
+            skip_ids=pending_skips or None,
+            **params,
+        )
     logger.info("Split dry run batch done: after_id=%s last_id=%s counts=%s more=%s", after_id, last_id, counts, more)
     return {"after_id": after_id, "last_id": last_id, "counts": counts, "more": more}
