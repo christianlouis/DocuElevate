@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.227.0 (2026-12-15)
+
+### Features
+
+- Only split on ingest when repeated AI answers agree (#1355)
+  ([#1434](https://github.com/christianlouis/DocuElevate/pull/1434),
+  [`b8f9c50`](https://github.com/christianlouis/DocuElevate/commit/b8f9c508c44ca832ab7d832f538c4f37b381a3f2))
+
+
 ## v0.226.0 (2026-12-15)
 
 ### Features
