@@ -1329,6 +1329,7 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `AI_PROCESSING_DEFAULT_ENABLED`   | AI processing for accounts that have not chosen in their profile. Each account can turn AI off; then no text or page image of its documents goes to an AI or cloud OCR provider (see [AI processing per account](#ai-processing-per-account)). | `true`      |
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
+| `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
 
 ### AI processing per account
 

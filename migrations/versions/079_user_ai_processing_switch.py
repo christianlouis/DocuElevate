@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "078_user_ai_processing_switch"
-down_revision = "077_document_split_proposals"
+revision = "079_user_ai_processing_switch"
+down_revision = "078_file_split_parent"
 branch_labels = None
 depends_on = None
 

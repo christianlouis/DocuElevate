@@ -1,0 +1,250 @@
+"""Tests for splitting a new stack scan on ingest (#1355 part 3)."""
+
+import json
+from unittest.mock import patch
+
+import pytest
+from pypdf import PdfReader
+from sqlalchemy.orm import sessionmaker
+
+from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord
+
+
+def _make_pdf(path, pages: list[str]) -> None:
+    from fpdf import FPDF
+
+    pdf = FPDF()
+    pdf.set_font("Helvetica", size=10)
+    for text in pages:
+        pdf.add_page()
+        pdf.multi_cell(0, 5, text)
+    pdf.output(str(path))
+
+
+def _proposed(parts: list[tuple[int, int]]) -> dict:
+    return {
+        "status": "proposed",
+        "page_count": parts[-1][1] + 1,
+        "part_count": len(parts),
+        "confidence": 0.9,
+        "parts": json.dumps({"parts": [{"start_page": a, "end_page": b} for a, b in parts]}),
+        "detail": "ai",
+    }
+
+
+@pytest.fixture
+def scan(db_session, tmp_path):
+    path = tmp_path / "stack.pdf"
+    _make_pdf(path, ["Brief A Seite 1", "Brief A Seite 2", "Brief B", "Brief C Seite 1", "Brief C Seite 2"])
+    record = FileRecord(
+        filehash="stack-hash",
+        original_filename="stack.pdf",
+        local_filename=str(path),
+        original_file_path=str(path),
+        file_size=path.stat().st_size,
+        mime_type="application/pdf",
+        owner_id="owner-1",
+    )
+    db_session.add(record)
+    db_session.commit()
+    db_session.refresh(record)
+    db_session.add(FileProcessingStep(file_id=record.id, step_name="extract_metadata_with_gpt", status="pending"))
+    db_session.commit()
+    return record
+
+
+@pytest.fixture
+def task_env(db_session, tmp_path):
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=db_session.get_bind())
+    with (
+        patch("app.tasks.split_on_ingest.SessionLocal", factory),
+        patch("app.tasks.split_on_ingest.log_task_progress"),
+        patch("app.tasks.split_on_ingest.settings") as mock_settings,
+        patch("app.tasks.process_document.process_document.delay") as delay,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        yield delay
+
+
+def _run(file_id: int) -> dict:
+    from app.tasks.split_on_ingest import split_incoming_document
+
+    return split_incoming_document.run(file_id, owner_id="owner-1", source_integration_id=None)
+
+
+@pytest.mark.unit
+def test_write_parts_writes_one_pdf_per_range(tmp_path):
+    from app.tasks.split_on_ingest import write_parts
+
+    src = tmp_path / "in.pdf"
+    _make_pdf(src, ["a", "b", "c", "d"])
+    written = write_parts(str(src), [(0, 1), (2, 2), (3, 3)], str(tmp_path / "out"), "../Stapel scan")
+    assert [name for _, name in written] == [
+        "Stapel scan_part01of03.pdf",
+        "Stapel scan_part02of03.pdf",
+        "Stapel scan_part03of03.pdf",
+    ]
+    assert [len(PdfReader(path).pages) for path, _ in written] == [2, 1, 1]
+    for path, _ in written:
+        assert path.startswith(str(tmp_path / "out"))
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_split_applied_queues_each_part(db_session, scan, task_env):
+    delay = task_env
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 2), (3, 4)])):
+        result = _run(scan.id)
+
+    assert result == {"status": "applied", "file_id": scan.id, "parts": 3}
+    assert delay.call_count == 3
+    for call in delay.call_args_list:
+        assert call.kwargs["split_parent_id"] == scan.id
+        assert call.kwargs["owner_id"] == "owner-1"
+        assert "file_id" not in call.kwargs
+    pages = [len(PdfReader(call.args[0]).pages) for call in delay.call_args_list]
+    assert pages == [2, 1, 2]
+
+    db_session.expire_all()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one()
+    assert row.status == "applied"
+    step = db_session.query(FileProcessingStep).filter_by(file_id=scan.id).one()
+    assert step.status == "skipped"
+    assert "3 documents" in step.error_message
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"status": "single", "page_count": 5, "part_count": 1, "confidence": 1.0},
+        {"status": "needs_review", "page_count": 5, "part_count": 2, "confidence": 0.4},
+        _proposed([(0, 4)]),
+    ],
+)
+def test_single_or_unclear_continues_in_one_piece(db_session, scan, task_env, values):
+    delay = task_env
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values):
+        result = _run(scan.id)
+
+    assert result["status"] == "single"
+    delay.assert_called_once()
+    assert delay.call_args.kwargs["file_id"] == scan.id
+    assert delay.call_args.kwargs["split_checked"] is True
+    db_session.expire_all()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one()
+    assert row.status == values["status"]
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_analysis_error_never_loses_the_scan(db_session, scan, task_env):
+    delay = task_env
+    with patch("app.tasks.split_on_ingest.analyse_pdf", side_effect=RuntimeError("boom")):
+        result = _run(scan.id)
+
+    assert result["check"] == "error"
+    assert delay.call_args.kwargs["split_checked"] is True
+    db_session.expire_all()
+    assert db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one().status == "error"
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_write_failure_falls_back_to_one_piece(db_session, scan, task_env):
+    delay = task_env
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=_proposed([(0, 1), (2, 4)])),
+        patch("app.tasks.split_on_ingest.write_parts", side_effect=OSError("disk full")),
+    ):
+        result = _run(scan.id)
+
+    assert result["check"] == "write_failed"
+    delay.assert_called_once()
+    assert delay.call_args.kwargs["split_checked"] is True
+    db_session.expire_all()
+    row = db_session.query(DocumentSplitProposal).filter_by(file_id=scan.id).one()
+    assert row.status == "needs_review"
+    assert row.detail.startswith("write_failed")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_missing_original_is_reported(db_session, scan, task_env, tmp_path):
+    scan.original_file_path = str(tmp_path / "gone.pdf")
+    db_session.commit()
+    assert _run(scan.id)["status"] == "missing"
+    task_env.assert_not_called()
+
+
+# --- process_document hook -------------------------------------------------
+
+
+def _run_process_document(db_session, tmp_path, pdf, *, enabled=True, **kwargs):
+    from app.tasks.process_document import process_document
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.split_on_ingest.split_incoming_document.delay") as split_delay,
+        patch("app.tasks.process_document.extract_metadata_with_gpt") as extract,
+        patch("app.tasks.process_document.process_with_ocr") as ocr,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_settings.default_owner_id = None
+        mock_settings.enable_deduplication = False
+        mock_settings.vector_index_enabled = False
+        mock_settings.split_on_ingest_enabled = enabled
+        session_local.return_value.__enter__.return_value = db_session
+        session_local.return_value.__exit__.return_value = None
+        result = process_document.run(str(pdf), **kwargs)
+    return result, split_delay, extract, ocr
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_new_multi_page_pdf_goes_to_split_check(db_session, tmp_path):
+    pdf = tmp_path / "upload.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    result, split_delay, extract, ocr = _run_process_document(db_session, tmp_path, pdf)
+    assert result["status"] == "Queued for split check"
+    split_delay.assert_called_once()
+    assert split_delay.call_args.args[0] == result["file_id"]
+    extract.delay.assert_not_called()
+    ocr.delay.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize(
+    ("pages", "enabled", "kwargs"),
+    [
+        (["eins", "zwei"], False, {}),
+        (["eins"], True, {}),
+        (["eins", "zwei"], True, {"split_parent_id": 7}),
+    ],
+)
+def test_split_check_is_skipped(db_session, tmp_path, pages, enabled, kwargs):
+    pdf = tmp_path / "upload.pdf"
+    _make_pdf(pdf, pages)
+    result, split_delay, _, _ = _run_process_document(db_session, tmp_path, pdf, enabled=enabled, **kwargs)
+    assert result.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
+    if "split_parent_id" in kwargs:
+        record = db_session.query(FileRecord).filter_by(id=result["file_id"]).one()
+        assert record.split_parent_id == 7
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_reprocessing_skips_split_check(db_session, tmp_path):
+    pdf = tmp_path / "upload.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    first, _, _, _ = _run_process_document(db_session, tmp_path, pdf)
+    again, split_delay, _, _ = _run_process_document(
+        db_session, tmp_path, pdf, file_id=first["file_id"], split_checked=True
+    )
+    assert again.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
