@@ -364,13 +364,19 @@ The dashboard auto-refreshes every 10 seconds.
 
 DocuElevate provides two ways to search your documents:
 
-### Full-Text Search on the Files Page
+### Search on the Documents Page
 
-The **Files** page includes a full-text search bar (labelled "Full-Text Search") that searches across OCR-extracted text, AI metadata, tags, sender, recipient, and document type. Type at least 2 characters and results appear automatically below the search bar.
+The **Documents** page (`/files`) has one search field above the list. It finds documents by file name and, when full-text search (Meilisearch) is available, also by content: OCR text, title, tags, sender, recipient and document type. Type a term and press Enter. If full-text search is switched off or not reachable, the field still filters by file name.
+
+- **Filter** opens the filters (status, MIME type, date range, storage provider, tags, OCR quality). Active filters appear as chips below the search field; the × on a chip removes that filter.
+- **Saved Searches** is a dropdown next to the search field. It lists your saved searches and saves the current search and filters under a name.
+- **Advanced search** opens the dedicated search page with the current term.
+
+The status column uses plain words: **Filed** (processed and delivered), **Processing** (waiting or being processed), **Needs attention** (processing failed, or a destination did not receive the file) and **Duplicate**. Hover over a status, or move to it with the Tab key, to read the reason.
 
 ### Dedicated Search Page
 
-For a more focused content-finding experience, use the **Search** page accessible from the main navigation:
+For a more focused content-finding experience, use the **Search** page (`/search`). It is reached through the **Advanced search** link on the Documents page:
 
 1. Navigate to the **Search** page
 2. Type your query into the search box — results appear automatically as you type (or press Enter)

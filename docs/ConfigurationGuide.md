@@ -1355,6 +1355,8 @@ Only providers with a fixed public endpoint are offered, so users cannot point t
 | `AI_BYOK_ENABLED` | Let accounts store their own AI key. | `true` |
 | `AI_BYOK_MODEL_CHOICES` | JSON object of the models offered per provider, e.g. `{"openai": ["gpt-6-luna"], "anthropic": ["claude-haiku-5-5"]}`. Empty uses the built-in list. | *(built-in list)* |
 
+The same collapsed area offers **own cloud OCR credentials** for Azure Document Intelligence, Mistral OCR, Google Cloud Document AI and Amazon Textract. When an account has stored them, its scans are read only by that provider with those credentials; the instance's cloud OCR credentials are never used as a fallback. Azure endpoints must be `https://<name>.cognitiveservices.azure.com/`, AWS regions must look like `eu-central-1` and Google locations must be `us` or `eu`, so stored values cannot point the workers at another host. `AI_BYOK_ENABLED` switches this on and off too. If the account has AI processing off, no cloud OCR runs, even with its own credentials.
+
 ### Data processors page
 
 `/data-processors` (and `GET /api/data-processors` for apps) tells users which external services receive their data, what for and which data. The list is built from the configuration: the AI provider (for an OpenAI-compatible gateway such as LiteLLM, the vendors are read from the model names, e.g. `claude-…` → Anthropic, `gpt-…` → OpenAI), cloud OCR engines, Sentry and Stripe. For a signed-in user with AI off, AI services are marked "not used for your documents".

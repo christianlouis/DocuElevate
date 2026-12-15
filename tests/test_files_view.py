@@ -101,4 +101,72 @@ class TestFilesView:
         assert "toggleSavedSearchPin" in content
         assert "files.js_pin_saved_search_aria" not in content
         assert "pinSavedSearchAria" in content
-        assert 'href="/files?${params.toString()}"' in content
+        assert "link.href = '/files?' + new URLSearchParams(s.filters || {}).toString();" in content
+        # Saved-search names are user input: they are set as text, never as HTML.
+        assert "link.textContent = name;" in content
+        assert 'id="savedSearchesToggle"' in content
+        assert 'id="saved-searches-list"' in content
+
+    def test_files_view_has_one_search_field_and_collapsed_filters(self, client: TestClient):
+        """One search field, a Filter button for the collapsed panel and a link to /search (#1411)."""
+        response = client.get("/files")
+        assert response.status_code == 200
+        # Only the page itself: the language picker in the header has its own search box.
+        content = response.text.split('<main id="main-content"', 1)[1].split("</main>", 1)[0]
+
+        assert content.count('type="search"') == 1
+        assert 'id="search" name="search"' in content
+        assert 'id="fulltext-search"' not in content
+
+        assert 'id="filterToggle" aria-expanded="false" aria-controls="filterPanel"' in content
+        assert '<div id="filterPanel" hidden' in content
+        for name in ("status", "mime_type", "date_from", "date_to", "storage_provider", "tags", "ocr_quality"):
+            assert f'name="{name}"' in content
+
+        assert 'href="/search" id="advancedSearchLink"' in content
+        assert response.text.count('href="/search') == 1  # reachable from here, but not a menu entry
+        assert 'id="activeFilters"' not in content
+
+    def test_files_view_search_placeholder_follows_full_text_availability(self, client: TestClient):
+        """Without the search index the field only promises a name search."""
+        from unittest.mock import patch
+
+        with patch("app.config.settings.enable_search", True):
+            assert "Search names and content" in client.get("/files").text
+        with patch("app.config.settings.enable_search", False):
+            content = client.get("/files").text
+        assert "Search file names" in content
+        assert "Search names and content" not in content
+
+    def test_files_view_shows_active_filters_as_removable_chips(self, client: TestClient):
+        """Each active filter is a chip whose link drops only that filter."""
+        from unittest.mock import patch
+
+        with patch("app.config.settings.enable_search", False):
+            response = client.get(
+                "/files",
+                params={"search": "tax", "status": "completed", "mime_type": "application/pdf", "sort_by": "id"},
+            )
+        assert response.status_code == 200
+        content = response.text
+
+        assert content.count('class="filter-chip') == 2
+        assert 'data-filter="status"' in content
+        assert 'data-filter="mime_type"' in content
+        assert "Filed" in content
+        # Removing the status keeps the search, the other filter and the sorting.
+        assert 'href="/files?search=tax&amp;mime_type=application%2Fpdf&amp;sort_by=id"' in content
+        assert 'href="/files?search=tax&amp;status=completed&amp;sort_by=id"' in content
+        # The search term is carried over to the advanced search.
+        assert 'href="/search?q=tax" id="advancedSearchLink"' in content
+        assert 'value="tax"' in content
+
+    def test_files_view_empty_state(self, client: TestClient):
+        """An empty list explains itself; with a filter it offers to reset."""
+        from unittest.mock import patch
+
+        assert "No documents yet" in client.get("/files").text
+        with patch("app.config.settings.enable_search", False):
+            filtered = client.get("/files", params={"search": "nothing-matches-this"}).text
+        assert "No matching documents" in filtered
+        assert "No documents yet" not in filtered

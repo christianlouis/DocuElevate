@@ -218,12 +218,37 @@ def own_key_entry(owner_id: str | None, db: Any = None) -> dict[str, Any] | None
     return entry
 
 
+def own_ocr_entry(owner_id: str | None, db: Any = None) -> dict[str, Any] | None:
+    """Return an entry for the account's own cloud OCR account, when it stored credentials."""
+    from app.utils.user_ai import OCR_BYOK_FIELDS, user_ocr_config
+
+    try:
+        own = user_ocr_config(owner_id, db=db)
+    except Exception:  # noqa: BLE001 - display only
+        return None
+    if own is None:
+        return None
+    key = {"azure": "azure_ocr", "mistral": "mistral_ocr"}.get(own[0], own[0])
+    entry = _entry(key, "processors.purpose_ocr", "processors.data_ocr", ai=True)
+    entry["name"] = OCR_BYOK_FIELDS[own[0]]["label"]
+    entry["note"] = "processors.note_own_ocr_key"
+    entry["source"] = "own_key"
+    return entry
+
+
 def processors_for_display(
-    translate: Any, owner_ai_enabled: bool | None, own_entry: dict[str, Any] | None = None
+    translate: Any,
+    owner_ai_enabled: bool | None,
+    own_entry: dict[str, Any] | None = None,
+    own_ocr: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Resolve translation keys and mark AI services that are not used for the current account."""
     rows = []
     entries = list_data_processors()
+    if own_ocr is not None:
+        # The account's documents go to its own OCR account instead of the instance's cloud OCR.
+        cloud_ocr = {"azure_ocr", "mistral_ocr", "google_docai", "aws_textract"}
+        entries = [own_ocr] + [e for e in entries if e["key"] not in cloud_ocr or e["source"] != "detected"]
     if own_entry is not None:
         entries = [own_entry] + entries
     for entry in entries:

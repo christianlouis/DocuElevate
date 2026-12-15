@@ -148,39 +148,35 @@
       font-weight: bold;
     }
 
-    /* Status badges */
-    .status-badge {
-      display: inline-block;
-      padding: 0.25rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      text-align: center;
+    /* Status with its reason: shown on hover and on keyboard focus */
+    .doc-status-reason {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: calc(100% + 4px);
+      z-index: 20;
+      width: max-content;
+      max-width: 20rem;
+      padding: 0.375rem 0.625rem;
+      border-radius: 0.5rem;
+      background-color: #111827;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 400;
+      line-height: 1.35;
+      text-align: left;
+      white-space: normal;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
     }
-    .status-pending {
-      background-color: #FEF3C7;
-      color: #92400E;
-    }
-    .status-processing {
-      background-color: #DBEAFE;
-      color: #1E3A8A;
-    }
-    .status-completed {
-      background-color: #D1FAE5;
-      color: #065F46;
-    }
-    .status-failed {
-      background-color: #FEE2E2;
-      color: #991B1B;
-    }
-    .status-delivery_incomplete {
-      background-color: #FFEDD5;
-      color: #9A3412;
-    }
-    .status-duplicate {
-      background-color: #E5E7EB;
-      color: #374151;
-    }
+    .doc-status > span:first-child { white-space: nowrap; }
+    /* Size and date stay on one line, so rows stay low */
+    .file-table td:nth-child(4),
+    .file-table td:nth-child(7) { white-space: nowrap; }
+    /* Long MIME types wrap instead of pushing the table past the page */
+    .file-table td:nth-child(5) { overflow-wrap: anywhere; }
+    .doc-status-reason--end { left: auto; right: 0; }
+    .doc-status:hover .doc-status-reason,
+    .doc-status:focus .doc-status-reason { display: block; }
 
     /* Action buttons */
     .action-btn {
@@ -202,55 +198,6 @@
     }
     .action-btn.delete:hover {
       background-color: #fed7d7;
-    }
-
-    /* Filters section */
-    .filters-section {
-      background-color: #f7fafc;
-      padding: 1.5rem;
-      border-radius: 0.5rem;
-      margin-bottom: 1.5rem;
-    }
-    .filter-group {
-      display: flex;
-      gap: 1rem;
-      flex-wrap: wrap;
-      align-items: flex-end;
-    }
-    .filter-item {
-      flex: 1;
-      min-width: 200px;
-    }
-    .filter-item label {
-      display: block;
-      font-weight: 600;
-      margin-bottom: 0.5rem;
-      color: #2d3748;
-    }
-    .filter-item input,
-    .filter-item select {
-      width: 100%;
-      padding: 0.5rem;
-      border: 1px solid #cbd5e0;
-      border-radius: 0.25rem;
-    }
-    .filter-item button {
-      padding: 0.5rem 1rem;
-      background-color: #3182ce;
-      color: white;
-      border: none;
-      border-radius: 0.25rem;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .filter-item button:hover {
-      background-color: #2c5aa0;
-    }
-    .filter-item button.clear {
-      background-color: #718096;
-    }
-    .filter-item button.clear:hover {
-      background-color: #4a5568;
     }
 
     /* Pagination */
@@ -342,15 +289,6 @@
     }
     .modal-btn-delete:hover {
       background-color: #c53030;
-    }
-
-    .error-message {
-      background-color: #FEE2E2;
-      border: 1px solid #F87171;
-      color: #B91C1C;
-      padding: 1rem;
-      border-radius: 0.25rem;
-      margin-bottom: 1rem;
     }
 
     /* ── Preview modal (side panel) ── */
@@ -453,11 +391,73 @@
   </div>
 </div>
 
-<div class="container mx-auto px-4 py-8">
-  <h2 class="text-3xl font-bold mb-6">{{ _("files.page_title") }}</h2>
+{% import "components/ui.html" as ui %}
+{# Plain-word status with the reason. Hover shows the reason as a tooltip;
+   keyboard and screen-reader users get it through aria-describedby. #}
+{% macro status_cell(file, prefix) -%}
+{%- set s = file.processing_status -%}
+{%- if s == 'completed' -%}
+  {%- set label = _("files.status_filed") %}{% set tone = "success" %}{% set icon = "fas fa-check" %}
+  {%- set reason = _("files.status_reason_filed") -%}
+{%- elif s == 'pending' -%}
+  {%- set label = _("files.status_in_progress") %}{% set tone = "info" %}{% set icon = "fas fa-clock" %}
+  {%- set reason = _("files.status_reason_waiting") -%}
+{%- elif s == 'processing' -%}
+  {%- set label = _("files.status_in_progress") %}{% set tone = "info" %}{% set icon = "fas fa-gear" %}
+  {%- set reason = _("files.status_reason_processing") -%}
+{%- elif s == 'failed' -%}
+  {%- set label = _("files.status_needs_attention") %}{% set tone = "danger" %}{% set icon = "fas fa-triangle-exclamation" %}
+  {%- set reason = _("files.status_reason_failed") -%}
+  {%- if file.failure_reason -%}
+    {%- set reason = reason ~ " " ~ _("files.status_reason_failed_step") ~ ": " ~ (file.failure_reason.step | replace("_", " ")) -%}
+    {%- if file.failure_reason.error %}{% set reason = reason ~ " (" ~ (file.failure_reason.error | truncate(160)) ~ ")" %}{% endif -%}
+  {%- endif -%}
+{%- elif s == 'delivery_incomplete' -%}
+  {%- set label = _("files.status_needs_attention") %}{% set tone = "warning" %}{% set icon = "fas fa-triangle-exclamation" %}
+  {%- set reason = _("files.status_delivery_incomplete") -%}
+{%- elif s == 'duplicate' -%}
+  {%- set label = _("files.status_duplicate") %}{% set tone = "neutral" %}{% set icon = "fas fa-clone" %}
+  {%- set reason = _("files.status_reason_duplicate") -%}
+{%- else -%}
+  {%- set label = s | title %}{% set tone = "neutral" %}{% set icon = None %}{% set reason = "" -%}
+{%- endif -%}
+{%- if file.failed_destinations -%}
+  {%- set ns = namespace(text=_("files.delivery_failed_title") ~ ": ") -%}
+  {%- for d in file.failed_destinations -%}
+    {%- set ns.text = ns.text ~ (d.destination | replace("_", " ") | title) -%}
+    {%- if d.error %}{% set ns.text = ns.text ~ " (" ~ (d.error | truncate(120)) ~ ")" %}{% endif -%}
+    {%- if not loop.last %}{% set ns.text = ns.text ~ "; " %}{% endif -%}
+  {%- endfor -%}
+  {%- set reason = (reason ~ " " ~ ns.text) if s == 'failed' else ns.text -%}
+{%- endif -%}
+{%- set attention = s in ('failed', 'delivery_incomplete') -%}
+<span class="doc-status relative inline-block"
+      data-status="{{ s }}"
+      {% if reason %}aria-describedby="{{ prefix }}-status-reason-{{ file.id }}"{% endif %}
+      {% if reason and attention %}tabindex="0"{% endif %}>
+  {{ ui.badge(label, tone=tone, icon=icon) }}
+  {% if reason %}<span id="{{ prefix }}-status-reason-{{ file.id }}" role="tooltip" class="doc-status-reason{% if prefix == 'm' %} doc-status-reason--end{% endif %}">{{ reason }}</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{# Empty list: different text when a search or filter hides everything. #}
+{% macro empty_list() -%}
+{% if search or active_filters %}
+  {% call ui.empty_state(_("files.empty_filtered_title"), description=_("files.empty_filtered_hint"), icon="fas fa-filter") %}
+    {{ ui.button(_("files.filter_reset_all"), variant="secondary", href="/files") }}
+  {% endcall %}
+{% else %}
+  {% call ui.empty_state(_("files.empty_title"), description=_("files.empty_hint"), icon="fas fa-folder-open") %}
+    {{ ui.button(_("files.empty_upload"), href="/upload", icon="fas fa-upload") }}
+  {% endcall %}
+{% endif %}
+{%- endmacro %}
+
+<div class="container mx-auto px-4 py-6">
+  {{ ui.page_header(_("files.heading")) }}
 
   <!-- Queue pending banner (populated via JS) -->
-  <div id="queueBanner" class="hidden bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 mb-6 rounded-r-lg" role="status">
+  <div id="queueBanner" class="hidden bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 mb-4 rounded-r-lg" role="status">
     <div class="flex items-center justify-between">
       <div class="flex items-center">
         <i class="fas fa-spinner fa-spin mr-3 text-blue-500" aria-hidden="true"></i>
@@ -473,160 +473,188 @@
   </div>
 
   {% if error %}
-  <div class="error-message">
-    <p><strong>{{ _("common.error") }}:</strong> {{ error }}</p>
-    <p class="mt-2">{{ _("files.error_hint") }}</p>
+  <div class="mb-4">
+    {% call ui.alert(tone="danger", title=_("common.error")) %}
+      <p>{{ error }}</p>
+      <p class="mt-1">{{ _("files.error_hint") }}</p>
+    {% endcall %}
   </div>
   {% endif %}
 
-  <!-- Filters Section -->
-  <div class="filters-section">
-    <form method="get" action="/files" class="filter-group" role="search" aria-label="{{ _('files.filter_form_aria') }}">
-      <div class="filter-item">
-        <label for="search">{{ _("files.filter_search_label") }}</label>
-        <input type="text" id="search" name="search" value="{{ search }}" placeholder="{{ _('files.filter_search_placeholder') }}">
-      </div>
+  {% set active_filters = active_filters | default([]) %}
+  {% set search = search | default("") %}
+  {% set filter_labels = {
+    "status": _("common.status"),
+    "mime_type": _("files.filter_mime_type"),
+    "date_from": _("files.filter_date_from"),
+    "date_to": _("files.filter_date_to"),
+    "storage_provider": _("files.filter_storage_provider"),
+    "tags": _("files.tags"),
+    "ocr_quality": _("files.filter_ocr_quality"),
+  } %}
+  {% set status_labels = {
+    "pending": _("common.pending"),
+    "processing": _("files.status_in_progress"),
+    "completed": _("files.status_filed"),
+    "failed": _("common.failed"),
+    "delivery_incomplete": _("files.status_delivery_incomplete"),
+    "duplicate": _("files.status_duplicate"),
+  } %}
+  {% set provider_labels = {
+    "dropbox": "Dropbox", "google_drive": "Google Drive", "onedrive": "OneDrive", "s3": "S3",
+    "nextcloud": "Nextcloud", "webdav": "WebDAV", "ftp": "FTP", "sftp": "SFTP",
+    "sharepoint": "SharePoint", "icloud": "iCloud Drive",
+  } %}
+  {% set ocr_labels = {
+    "poor": _("files.filter_ocr_poor"),
+    "good": _("files.filter_ocr_good"),
+    "unchecked": _("files.filter_ocr_unchecked"),
+  } %}
+  {% set field_class = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" %}
 
-      <div class="filter-item">
-        <label for="mime_type">{{ _("files.filter_mime_type") }}</label>
-        <select id="mime_type" name="mime_type">
-          <option value="">{{ _("files.filter_all_types") }}</option>
-          {% for mt in mime_types %}
-          <option value="{{ mt }}" {% if mt == mime_type %}selected{% endif %}>{{ mt }}</option>
-          {% endfor %}
-        </select>
+  <!-- Search, filters and saved searches -->
+  <form method="get" action="/files" id="filesFilterForm" class="mb-4" role="search" aria-label="{{ _('files.search_label') }}">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-0 flex-1 basis-64">
+        <label for="search" class="sr-only">{{ _("files.search_label") }}</label>
+        <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+        <input type="search" id="search" name="search" value="{{ search }}" maxlength="512"
+               placeholder="{{ _('files.search_placeholder') if fulltext_enabled else _('files.search_placeholder_names') }}"
+               class="{{ field_class }} pl-9">
       </div>
-
-      <div class="filter-item">
-        <label for="status">{{ _("common.status") }}</label>
-        <select id="status" name="status">
-          <option value="">{{ _("files.filter_all_statuses") }}</option>
-          <option value="pending" {% if status == "pending" %}selected{% endif %}>{{ _("common.pending") }}</option>
-          <option value="processing" {% if status == "processing" %}selected{% endif %}>{{ _("common.processing") }}</option>
-          <option value="completed" {% if status == "completed" %}selected{% endif %}>{{ _("common.completed") }}</option>
-          <option value="failed" {% if status == "failed" %}selected{% endif %}>{{ _("common.failed") }}</option>
-          <option value="delivery_incomplete" {% if status == "delivery_incomplete" %}selected{% endif %}>{{ _("files.status_delivery_incomplete") }}</option>
-          <option value="duplicate" {% if status == "duplicate" %}selected{% endif %}>{{ _("files.status_duplicate") }}</option>
-        </select>
-      </div>
-
-      <div class="filter-item">
-        <label for="date_from">{{ _("files.filter_date_from") }}</label>
-        <input type="date" id="date_from" name="date_from" value="{{ date_from }}" aria-label="{{ _('files.filter_date_from_aria') }}">
-      </div>
-
-      <div class="filter-item">
-        <label for="date_to">{{ _("files.filter_date_to") }}</label>
-        <input type="date" id="date_to" name="date_to" value="{{ date_to }}" aria-label="{{ _('files.filter_date_to_aria') }}">
-      </div>
-
-      <div class="filter-item">
-        <label for="storage_provider">{{ _("files.filter_storage_provider") }}</label>
-        <select id="storage_provider" name="storage_provider">
-          <option value="">{{ _("files.filter_all_providers") }}</option>
-          <option value="dropbox" {% if storage_provider == "dropbox" %}selected{% endif %}>Dropbox</option>
-          <option value="google_drive" {% if storage_provider == "google_drive" %}selected{% endif %}>Google Drive</option>
-          <option value="onedrive" {% if storage_provider == "onedrive" %}selected{% endif %}>OneDrive</option>
-          <option value="s3" {% if storage_provider == "s3" %}selected{% endif %}>S3</option>
-          <option value="nextcloud" {% if storage_provider == "nextcloud" %}selected{% endif %}>Nextcloud</option>
-          <option value="webdav" {% if storage_provider == "webdav" %}selected{% endif %}>WebDAV</option>
-          <option value="ftp" {% if storage_provider == "ftp" %}selected{% endif %}>FTP</option>
-          <option value="sftp" {% if storage_provider == "sftp" %}selected{% endif %}>SFTP</option>
-          <option value="sharepoint" {% if storage_provider == "sharepoint" %}selected{% endif %}>SharePoint</option>
-          <option value="icloud" {% if storage_provider == "icloud" %}selected{% endif %}>iCloud Drive</option>
-        </select>
-      </div>
-
-      <div class="filter-item">
-        <label for="tags">{{ _("files.tags") }}</label>
-        <input type="text" id="tags" name="tags" value="{{ tags }}" placeholder="{{ _('files.filter_tags_placeholder') }}" aria-label="{{ _('files.filter_tags_aria') }}">
-      </div>
-
-      <div class="filter-item">
-        <label for="ocr_quality">{{ _("files.filter_ocr_quality") }}</label>
-        <select id="ocr_quality" name="ocr_quality" aria-label="{{ _('files.filter_ocr_quality_aria') }}">
-          <option value="">{{ _("files.filter_ocr_all") }}</option>
-          <option value="poor" {% if ocr_quality == "poor" %}selected{% endif %} aria-label="Poor quality, score less than {{ ocr_quality_threshold }}">{{ _("files.filter_ocr_poor") }} (score &lt; {{ ocr_quality_threshold }})</option>
-          <option value="good" {% if ocr_quality == "good" %}selected{% endif %} aria-label="Good quality, score at least {{ ocr_quality_threshold }}">{{ _("files.filter_ocr_good") }} (score &ge; {{ ocr_quality_threshold }})</option>
-          <option value="unchecked" {% if ocr_quality == "unchecked" %}selected{% endif %} aria-label="Not yet assessed">{{ _("files.filter_ocr_unchecked") }}</option>
-        </select>
-      </div>
-
-      <div class="filter-item">
-        <label>&nbsp;</label>
-        <button type="submit">{{ _("files.filter_apply") }}</button>
-      </div>
-
-      <div class="filter-item">
-        <label>&nbsp;</label>
-        <button type="button" class="clear" onclick="clearFilters()">{{ _("files.filter_clear") }}</button>
-      </div>
-
-      <!-- Hidden fields to preserve sort order -->
-      <input type="hidden" name="sort_by" value="{{ sort_by }}">
-      <input type="hidden" name="sort_order" value="{{ sort_order }}">
-      <input type="hidden" name="per_page" value="{{ pagination.per_page }}">
-    </form>
-  </div>
-
-  <!-- Saved Searches Section -->
-  <div class="filters-section" style="margin-top: 0.5rem;">
-    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; width: 100%;">
-      <label style="font-weight: 600; font-size: 0.85rem; white-space: nowrap;">
-        <i class="fas fa-bookmark" aria-hidden="true"></i> {{ _("files.saved_searches_label") }}
-      </label>
-      <div id="saved-searches-list" style="display: flex; gap: 0.25rem; flex-wrap: wrap;" aria-live="polite">
-        <span style="color: var(--text-muted); font-size: 0.85rem;">{{ _("common.loading") }}</span>
-      </div>
-      <button type="button" onclick="saveCurrentFilters()" class="btn-save-search" style="margin-left: auto; font-size: 0.8rem; padding: 0.25rem 0.5rem; cursor: pointer;" aria-label="{{ _('files.saved_searches_save_aria') }}">
-        <i class="fas fa-plus" aria-hidden="true"></i> {{ _("files.saved_searches_save") }}
+      {{ ui.button(_("common.search"), type="submit", attrs={"id": "searchSubmit"}) }}
+      <button type="button" id="filterToggle" aria-expanded="false" aria-controls="filterPanel"
+              class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+        <i class="fas fa-sliders" aria-hidden="true"></i>{{ _("files.filter_toggle") }}
+        {% if active_filters %}
+        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-xs font-semibold text-white" aria-hidden="true">{{ active_filters | length }}</span>
+        <span class="sr-only">{{ _("files.filter_active_count", count=active_filters | length) }}</span>
+        {% endif %}
       </button>
+      <div class="relative" id="savedSearches">
+        <button type="button" id="savedSearchesToggle" aria-expanded="false" aria-controls="savedSearchesMenu"
+                class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+          <i class="fas fa-bookmark" aria-hidden="true"></i>{{ _("files.saved_searches_label") }}
+          <i class="fas fa-chevron-down text-xs" aria-hidden="true"></i>
+        </button>
+        <div id="savedSearchesMenu" hidden
+             class="absolute right-0 z-20 mt-2 w-72 max-w-[90vw] rounded-lg bg-white p-2 shadow-lg ring-1 ring-gray-200">
+          <ul id="saved-searches-list" class="max-h-64 overflow-y-auto" aria-live="polite" aria-label="{{ _('files.saved_searches_label') }}">
+            <li class="px-2 py-1.5 text-sm text-gray-500">{{ _("common.loading") }}</li>
+          </ul>
+          <div class="mt-2 border-t border-gray-200 pt-2">
+            <button type="button" id="saveSearchBtn" onclick="saveCurrentFilters()"
+                    class="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-semibold text-blue-600 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-400"
+                    aria-label="{{ _('files.saved_searches_save_aria') }}">
+              <i class="fas fa-plus" aria-hidden="true"></i>{{ _("files.saved_searches_save") }}
+            </button>
+          </div>
+        </div>
+      </div>
+      <a href="/search{% if search %}?{{ {'q': search} | urlencode }}{% endif %}" id="advancedSearchLink"
+         class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("files.advanced_search") }}</a>
     </div>
-  </div>
 
-  <!-- Full-Text Search Section -->
-  <div class="filters-section" style="margin-top: 0.75rem;">
-    <div style="width: 100%;">
-      <label for="fulltext-search" style="font-weight: 600; display: block; margin-bottom: 0.4rem;">
-        <i class="fas fa-search" aria-hidden="true"></i> {{ _("files.fulltext_search_label") }}
-      </label>
-      <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-        <input
-          type="text"
-          id="fulltext-search"
-          placeholder="{{ _('files.fulltext_search_placeholder') }}"
-          style="flex: 1; min-width: 220px; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; font-size: 0.875rem;"
-          oninput="debounceSearch(this.value)"
-        >
-        <button
-          type="button"
-          onclick="runFullTextSearch()"
-          style="padding: 0.5rem 1rem; background-color: #3182ce; color: white; border: none; border-radius: 0.375rem; cursor: pointer; font-size: 0.875rem; white-space: nowrap;"
-        >
-          {{ _("common.search") }}
-        </button>
-        <button
-          type="button"
-          onclick="clearFullTextSearch()"
-          style="padding: 0.5rem 1rem; background-color: #6b7280; color: white; border: none; border-radius: 0.375rem; cursor: pointer; font-size: 0.875rem; white-space: nowrap;"
-        >
-          {{ _("files.filter_clear") }}
-        </button>
+    <!-- Filters (collapsed until the Filter button is used) -->
+    <div id="filterPanel" hidden role="group" aria-label="{{ _('files.filter_form_aria') }}"
+         class="mt-3 rounded-lg bg-white p-4 shadow">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label for="status" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("common.status") }}</label>
+          <select id="status" name="status" class="{{ field_class }}">
+            <option value="">{{ _("files.filter_all_statuses") }}</option>
+            {% for value, label in status_labels.items() %}
+            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="mime_type" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.filter_mime_type") }}</label>
+          <select id="mime_type" name="mime_type" class="{{ field_class }}">
+            <option value="">{{ _("files.filter_all_types") }}</option>
+            {% for mt in mime_types %}
+            <option value="{{ mt }}" {% if mt == mime_type %}selected{% endif %}>{{ mt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="date_from" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.filter_date_from") }}</label>
+          <input type="date" id="date_from" name="date_from" value="{{ date_from }}" class="{{ field_class }}">
+        </div>
+
+        <div>
+          <label for="date_to" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.filter_date_to") }}</label>
+          <input type="date" id="date_to" name="date_to" value="{{ date_to }}" class="{{ field_class }}">
+        </div>
+
+        <div>
+          <label for="storage_provider" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.filter_storage_provider") }}</label>
+          <select id="storage_provider" name="storage_provider" class="{{ field_class }}">
+            <option value="">{{ _("files.filter_all_providers") }}</option>
+            {% for value, label in provider_labels.items() %}
+            <option value="{{ value }}" {% if storage_provider == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label for="tags" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.tags") }}</label>
+          <input type="text" id="tags" name="tags" value="{{ tags }}" placeholder="{{ _('files.filter_tags_placeholder') }}"
+                 aria-describedby="tagsHint" class="{{ field_class }}">
+          <span id="tagsHint" class="sr-only">{{ _("files.filter_tags_aria") }}</span>
+        </div>
+
+        <div>
+          <label for="ocr_quality" class="mb-1 block text-sm font-semibold text-gray-700">{{ _("files.filter_ocr_quality") }}</label>
+          <select id="ocr_quality" name="ocr_quality" class="{{ field_class }}">
+            <option value="">{{ _("files.filter_ocr_all") }}</option>
+            <option value="poor" {% if ocr_quality == "poor" %}selected{% endif %}>{{ _("files.filter_ocr_poor") }} (&lt; {{ ocr_quality_threshold }})</option>
+            <option value="good" {% if ocr_quality == "good" %}selected{% endif %}>{{ _("files.filter_ocr_good") }} (&ge; {{ ocr_quality_threshold }})</option>
+            <option value="unchecked" {% if ocr_quality == "unchecked" %}selected{% endif %}>{{ _("files.filter_ocr_unchecked") }}</option>
+          </select>
+        </div>
+
+        <div class="flex items-end gap-2">
+          {{ ui.button(_("files.filter_apply"), type="submit", variant="secondary", attrs={"id": "filterApply"}) }}
+          {{ ui.button(_("common.reset"), variant="secondary", attrs={"id": "filterReset", "onclick": "clearFilters()"}) }}
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- Full-Text Search Results Panel -->
-  <div id="search-results-panel" style="display: none; margin-top: 0.5rem; border: 1px solid #e5e7eb; border-radius: 0.5rem; background: white; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
-    <div style="padding: 0.75rem 1rem; border-bottom: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; background: #f9fafb; border-radius: 0.5rem 0.5rem 0 0;">
-      <span id="search-results-summary" style="font-size: 0.875rem; color: #374151;"></span>
-      <div id="search-results-pagination" style="display: flex; gap: 0.5rem;"></div>
-    </div>
-    <div id="search-results-list" style="padding: 0.5rem 0;"></div>
-  </div>
+    <!-- Hidden fields to preserve sort order -->
+    <input type="hidden" name="sort_by" value="{{ sort_by | default('created_at') }}">
+    <input type="hidden" name="sort_order" value="{{ sort_order | default('desc') }}">
+    <input type="hidden" name="per_page" value="{{ pagination.per_page }}">
+  </form>
+
+  <!-- Active filters -->
+  {% if active_filters %}
+  <ul id="activeFilters" class="mb-4 flex flex-wrap items-center gap-2" aria-label="{{ _('files.active_filters_aria') }}">
+    {% for chip in active_filters %}
+    {%- if chip.key == "status" %}{% set shown = status_labels.get(chip.value, chip.value) %}
+    {%- elif chip.key == "storage_provider" %}{% set shown = provider_labels.get(chip.value, chip.value) %}
+    {%- elif chip.key == "ocr_quality" %}{% set shown = ocr_labels.get(chip.value, chip.value) %}
+    {%- else %}{% set shown = chip.value %}{% endif %}
+    <li class="filter-chip inline-flex max-w-full items-center gap-1 rounded-full bg-blue-100 py-1 pl-3 pr-1 text-sm text-blue-800" data-filter="{{ chip.key }}">
+      <span class="truncate"><span class="font-semibold">{{ filter_labels[chip.key] }}:</span> {{ shown }}</span>
+      <a href="{{ chip.remove_url }}"
+         class="inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full hover:bg-blue-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+         aria-label="{{ _('files.filter_remove_aria', name=filter_labels[chip.key]) }}">
+        <i class="fas fa-times text-xs" aria-hidden="true"></i>
+      </a>
+    </li>
+    {% endfor %}
+    {% if active_filters | length > 1 %}
+    <li><a href="/files{% if search %}?{{ {'search': search} | urlencode }}{% endif %}" id="clearAllFilters"
+           class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("files.filter_reset_all") }}</a></li>
+    {% endif %}
+  </ul>
+  {% endif %}
 
   <!-- Bulk Actions Section -->
-  <div id="bulkActionsBar" class="filters-section" style="display: none; background-color: #e6f3ff;">
+  <div id="bulkActionsBar" class="mb-4 rounded-lg bg-blue-50 p-4" style="display: none;">
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
       <div>
         <strong id="selectedCount">0</strong> {{ _("files.files_selected") }}
@@ -655,7 +683,7 @@
   </div>
 
   <!-- File table (desktop) -->
-  <div class="hidden md:block overflow-x-auto">
+  <div class="hidden md:block overflow-x-auto lg:overflow-visible">
     <table class="file-table" id="fileTable" aria-label="{{ _('files.table_aria') }}">
       <thead>
         <tr>
@@ -731,11 +759,7 @@
           </td>
           <td>{{ (file.file_size / 1024) | round(2) }} KB</td>
           <td>{{ file.mime_type }}</td>
-          <td>
-            <span class="status-badge status-{{ file.processing_status }}"{% if file.failed_destinations %} title="{{ _('files.delivery_failed_title') }}: {% for d in file.failed_destinations %}{{ d.destination | replace('_', ' ') | title }}{% if d.error %} ({{ d.error | truncate(120) }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}"{% endif %}>
-              {% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'delivery_incomplete' %}{{ _("files.status_delivery_incomplete") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}
-            </span>
-          </td>
+          <td>{{ status_cell(file, "t") }}</td>
           <td>{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else _('common.not_available') }}</td>
           <td>
             <div style="display: flex; align-items: center;">
@@ -752,8 +776,8 @@
           </td>
         </tr>
         {% else %}
-        <tr>
-          <td colspan="8" class="text-center py-4">{{ _("files.table_empty") }}</td>
+        <tr class="files-empty-row">
+          <td colspan="8">{{ empty_list() }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -782,7 +806,7 @@
           <p class="text-xs text-gray-400 mt-0.5">{{ file.created_at.strftime('%Y-%m-%d %H:%M') if file.created_at else _('common.not_available') }}</p>
         </div>
         <div class="flex flex-col items-end gap-2 flex-shrink-0">
-          <span class="status-badge status-{{ file.processing_status }}"{% if file.failed_destinations %} title="{{ _('files.delivery_failed_title') }}: {% for d in file.failed_destinations %}{{ d.destination | replace('_', ' ') | title }}{% if d.error %} ({{ d.error | truncate(120) }}){% endif %}{% if not loop.last %}; {% endif %}{% endfor %}"{% endif %}>{% if file.processing_status == 'pending' %}{{ _("common.pending") }}{% elif file.processing_status == 'processing' %}{{ _("common.processing") }}{% elif file.processing_status == 'completed' %}{{ _("common.completed") }}{% elif file.processing_status == 'failed' %}{{ _("common.failed") }}{% elif file.processing_status == 'delivery_incomplete' %}{{ _("files.status_delivery_incomplete") }}{% elif file.processing_status == 'duplicate' %}{{ _("files.status_duplicate") }}{% else %}{{ file.processing_status | title }}{% endif %}</span>
+          {{ status_cell(file, "m") }}
           <div class="flex gap-1" role="group" aria-label="{{ _('files.file_actions_aria') }}" onclick="event.stopPropagation();" onkeydown="event.stopPropagation();">
             <button type="button" onclick="openPreviewModal({{ file.id }}, '{{ file.mime_type or '' }}', '{{ file.original_filename | e }}', event)" class="action-btn" title="{{ _('files.action_preview') }}" aria-label="{{ _('files.action_preview') }} {{ file.original_filename }}" style="min-height:44px;min-width:44px;">
               <i class="fas fa-eye" aria-hidden="true"></i>
@@ -798,7 +822,7 @@
       </div>
     </div>
     {% else %}
-    <p class="text-center py-4 text-gray-500">{{ _("files.table_empty") }}</p>
+    {{ empty_list() }}
     {% endfor %}
   </div>
 
@@ -899,15 +923,6 @@
       selectFilesDownload: {{ _("files.js_select_files_download") | tojson }},
       failedCreateZip: {{ _("files.js_failed_create_zip") | tojson }},
       errorDownloadingFiles: {{ _("files.js_error_downloading_files") | tojson }},
-      searching: {{ _("files.js_searching") | tojson }},
-      searchUnavailable: {{ _("files.js_search_unavailable") | tojson }},
-      searchResultsCount: {{ _("files.js_search_results_count") | tojson }},
-      noResults: {{ _("files.js_no_results") | tojson }},
-      untitled: {{ _("files.js_untitled") | tojson }},
-      viewFile: {{ _("files.js_view_file") | tojson }},
-      prevPage: {{ _("files.js_prev_page") | tojson }},
-      pageInfo: {{ _("files.js_page_info") | tojson }},
-      nextPage: {{ _("files.js_next_page") | tojson }},
       zoomIn: {{ _("files.js_zoom_in") | tojson }},
       zoomOut: {{ _("files.js_zoom_out") | tojson }},
       resetZoom: {{ _("files.js_reset_zoom") | tojson }},
@@ -1191,42 +1206,126 @@
       window.location.href = '/files';
     }
 
-    // Saved searches functionality
+    // Saved searches: a dropdown next to the search field
+    function _savedSearchNote(list, text) {
+      list.replaceChildren();
+      const li = document.createElement('li');
+      li.className = 'px-2 py-1.5 text-sm text-gray-500';
+      li.textContent = text;
+      list.appendChild(li);
+    }
+
+    function _savedSearchIconButton(iconClass, label, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+      const icon = document.createElement('i');
+      icon.className = iconClass;
+      icon.setAttribute('aria-hidden', 'true');
+      btn.appendChild(icon);
+      btn.addEventListener('click', onClick);
+      return btn;
+    }
+
     function loadSavedSearches() {
+      const list = document.getElementById('saved-searches-list');
+      if (!list) return;
       fetch('/api/saved-searches')
-        .then(response => response.json())
+        .then(response => {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        })
         .then(searches => {
-          const container = document.getElementById('saved-searches-list');
-          if (!container) return;
-          if (!searches || searches.length === 0) {
-            container.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">' + __i18n.noSavedSearches + '</span>';
+          if (!Array.isArray(searches) || searches.length === 0) {
+            _savedSearchNote(list, __i18n.noSavedSearches);
             return;
           }
-          container.innerHTML = searches.map(s => {
-            const params = new URLSearchParams(s.filters);
-            const safeName = window.escapeHtml(s.name);
-            const pinLabel = (s.pinned ? __i18n.unpinSavedSearchAria : __i18n.pinSavedSearchAria).replace('{name}', s.name);
-            return `<span class="saved-search-tag" style="display: inline-flex; align-items: center; gap: 0.25rem; background: var(--bg-tertiary, #e5e7eb); padding: 0.2rem 0.5rem; border-radius: 0.25rem; font-size: 0.8rem;">
-              <button type="button" onclick="toggleSavedSearchPin(${s.id}, ${s.pinned ? 'false' : 'true'})" style="border: none; background: none; cursor: pointer; color: ${s.pinned ? '#d97706' : 'var(--text-muted)'}; padding: 0; line-height: 1;" aria-label="${window.escapeHtml(pinLabel)}">
-                <i class="${s.pinned ? 'fas' : 'far'} fa-star" aria-hidden="true"></i>
-              </button>
-              <a href="/files?${params.toString()}" style="text-decoration: none; color: inherit;">${safeName}</a>
-              <button type="button" onclick="deleteSavedSearch(${s.id})" style="border: none; background: none; cursor: pointer; color: var(--text-muted); padding: 0; line-height: 1;" aria-label="${window.escapeHtml(__i18n.deleteSavedSearchAria.replace('{name}', s.name))}">
-                <i class="fas fa-times" aria-hidden="true"></i>
-              </button>
-            </span>`;
-          }).join('');
+          list.replaceChildren();
+          searches.forEach(s => {
+            // Names come from users: they are only ever set as text or attribute values.
+            const name = String(s.name);
+            const li = document.createElement('li');
+            li.className = 'saved-search-item flex items-center gap-1';
+
+            const pin = _savedSearchIconButton(
+              (s.pinned ? 'fas' : 'far') + ' fa-star' + (s.pinned ? ' text-yellow-500' : ''),
+              (s.pinned ? __i18n.unpinSavedSearchAria : __i18n.pinSavedSearchAria).replace('{name}', name),
+              () => toggleSavedSearchPin(s.id, !s.pinned)
+            );
+
+            const link = document.createElement('a');
+            link.href = '/files?' + new URLSearchParams(s.filters || {}).toString();
+            link.className = 'min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-sm text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
+            link.textContent = name;
+            link.title = name;
+
+            const del = _savedSearchIconButton(
+              'fas fa-times',
+              __i18n.deleteSavedSearchAria.replace('{name}', name),
+              () => deleteSavedSearch(s.id)
+            );
+
+            li.append(pin, link, del);
+            list.appendChild(li);
+          });
         })
-        .catch(() => {
-          const container = document.getElementById('saved-searches-list');
-          if (container) container.innerHTML = '<span style="color: var(--text-muted); font-size: 0.85rem;">' + __i18n.loadSavedSearchesError + '</span>';
-        });
+        .catch(() => _savedSearchNote(list, __i18n.loadSavedSearchesError));
     }
+
+    // Open and close the filter panel and the saved-searches dropdown
+    (function () {
+      const filterToggle = document.getElementById('filterToggle');
+      const filterPanel = document.getElementById('filterPanel');
+      if (filterToggle && filterPanel) {
+        filterToggle.addEventListener('click', () => {
+          const open = filterPanel.hidden;
+          filterPanel.hidden = !open;
+          filterToggle.setAttribute('aria-expanded', String(open));
+        });
+      }
+
+      // Keep the address short: leave empty fields and default sorting out of the query string.
+      const form = document.getElementById('filesFilterForm');
+      const defaults = { sort_by: 'created_at', sort_order: 'desc', per_page: '25' };
+      if (form) {
+        form.addEventListener('submit', () => {
+          Array.from(form.elements).forEach(el => {
+            if (el.name && (el.value === '' || defaults[el.name] === el.value)) el.disabled = true;
+          });
+        });
+        // Coming back with the browser's Back button restores the page with the fields still disabled.
+        window.addEventListener('pageshow', () => {
+          Array.from(form.elements).forEach(el => { if (el.name) el.disabled = false; });
+        });
+      }
+
+      const savedToggle = document.getElementById('savedSearchesToggle');
+      const savedMenu = document.getElementById('savedSearchesMenu');
+      const savedWrap = document.getElementById('savedSearches');
+      if (!savedToggle || !savedMenu || !savedWrap) return;
+      function setSavedOpen(open) {
+        savedMenu.hidden = !open;
+        savedToggle.setAttribute('aria-expanded', String(open));
+      }
+      savedToggle.addEventListener('click', () => setSavedOpen(savedMenu.hidden));
+      document.addEventListener('click', (e) => {
+        // A deleted entry is no longer in the document, so test the event path.
+        if (!savedMenu.hidden && !e.composedPath().includes(savedWrap)) setSavedOpen(false);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !savedMenu.hidden) {
+          setSavedOpen(false);
+          savedToggle.focus();
+        }
+      });
+    })();
 
     function saveCurrentFilters() {
       const urlParams = new URLSearchParams(window.location.search);
       const filters = {};
-      const filterKeys = ['search', 'mime_type', 'status', 'date_from', 'date_to', 'storage_provider', 'tags', 'sort_by', 'sort_order'];
+      const filterKeys = ['search', 'mime_type', 'status', 'date_from', 'date_to', 'storage_provider', 'tags', 'ocr_quality', 'sort_by', 'sort_order'];
       filterKeys.forEach(key => {
         const val = urlParams.get(key);
         if (val) filters[key] = val;
@@ -1565,141 +1664,6 @@
         window.location.reload();
       }, 2000);
     });
-
-
-    // ---- Full-Text Search (Meilisearch) ----
-    let _searchDebounceTimer = null;
-    let _searchCurrentPage = 1;
-
-    function debounceSearch(value) {
-      clearTimeout(_searchDebounceTimer);
-      if (!value || value.trim().length < 2) {
-        // Only hide the results panel; do NOT clear the input value so the
-        // user can continue typing characters until the query is long enough.
-        var _p = document.getElementById('search-results-panel');
-        if (_p) _p.style.display = 'none';
-        return;
-      }
-      _searchDebounceTimer = setTimeout(() => {
-        _searchCurrentPage = 1;
-        runFullTextSearch();
-      }, 400);
-    }
-
-    function runFullTextSearch(page) {
-      const input = document.getElementById('fulltext-search');
-      const q = input ? input.value.trim() : '';
-      if (!q) { clearFullTextSearch(); return; }
-      if (page) _searchCurrentPage = page;
-
-      const panel = document.getElementById('search-results-panel');
-      const list = document.getElementById('search-results-list');
-      const summary = document.getElementById('search-results-summary');
-      const pagination = document.getElementById('search-results-pagination');
-
-      list.innerHTML = '<div style="padding: 1rem; color: #6b7280; font-size: 0.875rem;"><i class="fas fa-spinner fa-spin"></i> ' + __i18n.searching + '</div>';
-      summary.textContent = '';
-      pagination.innerHTML = '';
-      panel.style.display = 'block';
-
-      const params = new URLSearchParams({ q, page: _searchCurrentPage, per_page: 20 });
-      fetch(`/api/search?${params.toString()}`)
-        .then(r => {
-          if (!r.ok) throw new Error(`Search returned ${r.status}`);
-          return r.json();
-        })
-        .then(data => renderSearchResults(data, q))
-        .catch(err => {
-          const errorMessage = err && err.message ? err.message : '';
-          list.innerHTML = '<div role="alert" aria-live="assertive" style="padding: 1rem; color: #dc2626; font-size: 0.875rem;"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + window.escapeHtml(__i18n.searchUnavailable.replace('{error}', errorMessage)) + '</div>';
-          summary.textContent = '';
-        });
-    }
-
-
-    function sanitizeHighlight(html) {
-      if (!html) return '';
-      let safe = String(html)
-        .replace(/<mark>/gi, '\x00MARK_OPEN\x00')
-        .replace(/<\/mark>/gi, '\x00MARK_CLOSE\x00');
-      safe = window.escapeHtml(safe);
-      safe = safe
-        .replace(/\x00MARK_OPEN\x00/g, '<mark>')
-        .replace(/\x00MARK_CLOSE\x00/g, '</mark>');
-      return safe;
-    }
-
-    function renderSearchResults(data, q) {
-      const panel = document.getElementById('search-results-panel');
-      const list = document.getElementById('search-results-list');
-      const summary = document.getElementById('search-results-summary');
-      const pagination = document.getElementById('search-results-pagination');
-
-      const { results, total, page, pages } = data;
-      summary.textContent = __i18n.searchResultsCount.replace('{total}', total).replace('{query}', q);
-
-      if (!results || results.length === 0) {
-        list.innerHTML = '<div style="padding: 1rem; color: #6b7280; font-size: 0.875rem;">' + __i18n.noResults + '</div>';
-        pagination.innerHTML = '';
-        return;
-      }
-
-      list.innerHTML = results.map(hit => {
-        const fmt = hit._formatted || {};
-        const titleRaw = fmt.document_title || hit.document_title || hit.original_filename || __i18n.untitled;
-        const filenameRaw = fmt.original_filename || hit.original_filename || '';
-        const snippetRaw = fmt.ocr_text || '';
-        const tagsRaw = Array.isArray(hit.tags) ? hit.tags.join(', ') : (hit.tags || '');
-        const docTypeRaw = hit.document_type || '';
-
-        const safeTitle = fmt.document_title ? sanitizeHighlight(titleRaw) : window.escapeHtml(titleRaw);
-        const safeFilename = window.escapeHtml(filenameRaw);
-        const safeSnippet = sanitizeHighlight(snippetRaw);
-        const safeTags = window.escapeHtml(tagsRaw);
-        const safeDocType = window.escapeHtml(docTypeRaw);
-
-        return `<div style="padding: 0.75rem 1rem; border-bottom: 1px solid #f3f4f6; display: flex; gap: 0.75rem; align-items: flex-start;">
-          <div style="flex-shrink: 0; color: #3b82f6; font-size: 1.25rem; padding-top: 0.1rem;">
-            <i class="fas fa-file-pdf"></i>
-          </div>
-          <div style="flex: 1; min-width: 0;">
-            <div style="font-weight: 600; font-size: 0.9rem; color: #111827;">${safeTitle}</div>
-            ${safeFilename ? `<div style="font-size: 0.8rem; color: #6b7280; margin-top: 0.15rem;">${safeFilename}</div>` : ''}
-            ${safeDocType ? `<span style="display: inline-block; margin-top: 0.25rem; padding: 0.1rem 0.5rem; background: #eff6ff; color: #1d4ed8; border-radius: 9999px; font-size: 0.75rem;">${safeDocType}</span>` : ''}
-            ${safeTags ? `<span style="display: inline-block; margin-top: 0.25rem; margin-left: 0.25rem; padding: 0.1rem 0.5rem; background: #f0fdf4; color: #15803d; border-radius: 9999px; font-size: 0.75rem;">${safeTags}</span>` : ''}
-            ${safeSnippet ? `<div style="margin-top: 0.4rem; font-size: 0.8rem; color: #374151; white-space: pre-wrap; word-break: break-word;">…${safeSnippet}…</div>` : ''}
-          </div>
-          <div style="flex-shrink: 0;">
-            <a href="/files/${window.escapeHtml(hit.file_id)}" style="padding: 0.25rem 0.6rem; background: #f3f4f6; color: #374151; border-radius: 0.25rem; font-size: 0.8rem; text-decoration: none; white-space: nowrap;" title="${__i18n.viewFile}">
-              <i class="fas fa-external-link-alt"></i>
-            </a>
-          </div>
-        </div>`;
-      }).join('');
-
-      // Pagination
-      if (pages > 1) {
-        const btns = [];
-        if (page > 1) {
-          btns.push(`<button onclick="runFullTextSearch(${page - 1})" style="padding: 0.25rem 0.6rem; border: 1px solid #d1d5db; border-radius: 0.25rem; font-size: 0.8rem; cursor: pointer; background: white;">${__i18n.prevPage}</button>`);
-        }
-        btns.push(`<span style="padding: 0.25rem 0.6rem; font-size: 0.8rem; color: #6b7280;">${__i18n.pageInfo.replace('{page}', page).replace('{pages}', pages)}</span>`);
-        if (page < pages) {
-          btns.push(`<button onclick="runFullTextSearch(${page + 1})" style="padding: 0.25rem 0.6rem; border: 1px solid #d1d5db; border-radius: 0.25rem; font-size: 0.8rem; cursor: pointer; background: white;">${__i18n.nextPage}</button>`);
-        }
-        pagination.innerHTML = btns.join('');
-      } else {
-        pagination.innerHTML = '';
-      }
-    }
-
-    function clearFullTextSearch() {
-      const panel = document.getElementById('search-results-panel');
-      const input = document.getElementById('fulltext-search');
-      if (panel) panel.style.display = 'none';
-      if (input) input.value = '';
-      _searchCurrentPage = 1;
-    }
   </script>
 
   <!-- Queue banner updater -->

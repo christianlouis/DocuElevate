@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.223.0 (2026-12-15)
+
+### Features
+
+- **ocr**: Let accounts bring their own cloud OCR credentials
+  ([#1422](https://github.com/christianlouis/DocuElevate/pull/1422),
+  [`76033c5`](https://github.com/christianlouis/DocuElevate/commit/76033c5495bccdba568202000c15e0310d39ad05))
+
+
 ## v0.222.0 (2026-12-15)
 
 ### Features
