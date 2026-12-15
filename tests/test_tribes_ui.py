@@ -14,7 +14,7 @@ _TEMPLATE = _ROOT / "frontend/templates/tribes.html"
 
 @pytest.mark.integration
 def test_tribes_page_renders_as_self_service_journey(client):
-    response = client.get("/tribes")
+    response = client.get("/account/teams")
 
     assert response.status_code == 200
     assert "Family &amp; Teams" in response.text
@@ -26,7 +26,8 @@ def test_tribes_page_renders_as_self_service_journey(client):
 def test_invitation_secret_uses_fragment_and_is_never_put_in_query_string():
     template = _TEMPLATE.read_text(encoding="utf-8")
 
-    assert "/tribes#invite=" in template
+    assert "/account/teams#invite=" in template
+    assert "/teams?invite=" not in template
     assert "/tribes?invite=" not in template
     assert "window.location.hash.match" in template
     assert "window.history.replaceState" in template
@@ -71,9 +72,9 @@ def test_tribe_copy_is_complete_in_english_and_german():
 
 @pytest.mark.unit
 def test_family_and_teams_is_reachable_from_the_setup_hub(client):
-    """The page left the account menu; the setup hub links to it instead."""
+    """The page lives in the account area; the setup hub links to it as well."""
     from app.views.main_nav import SETUP_HOME_PATH
 
     response = client.get(SETUP_HOME_PATH)
     assert response.status_code == 200
-    assert 'href="/tribes"' in response.text
+    assert 'href="/account/teams"' in response.text

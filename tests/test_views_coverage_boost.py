@@ -63,11 +63,11 @@ def client_fresh(_fresh_db) -> TestClient:
 
 
 class TestApiTokensView:
-    """GET /api-tokens should render the management page."""
+    """GET /account/api-tokens should render the management page."""
 
     @pytest.mark.unit
     def test_api_tokens_page_returns_200(self, client_fresh: TestClient):
-        resp = client_fresh.get("/api-tokens")
+        resp = client_fresh.get("/account/api-tokens")
         assert resp.status_code == 200
         assert "API Tokens" in resp.text
 
@@ -83,11 +83,11 @@ class TestNotificationsView:
 
 
 class TestSharedLinksView:
-    """GET /shared-links should render the management page."""
+    """GET /account/shared-links should render the management page."""
 
     @pytest.mark.unit
     def test_shared_links_page_returns_200(self, client_fresh: TestClient):
-        resp = client_fresh.get("/shared-links")
+        resp = client_fresh.get("/account/shared-links")
         assert resp.status_code == 200
         assert "Shared Links" in resp.text
 

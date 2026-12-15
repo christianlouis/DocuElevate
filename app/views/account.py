@@ -1,0 +1,44 @@
+"""Entry point of the account area and redirects from the former addresses of its sections.
+
+The sections themselves are served by their own view modules (profile, privacy
+rules, tribes, devices, API tokens, shared links, subscription, account
+deletion); the list of sections is in :mod:`app.views.account_nav`.
+"""
+
+from collections.abc import Awaitable, Callable
+
+from fastapi import Request
+from fastapi.responses import RedirectResponse
+
+from app.views.account_nav import ACCOUNT_HOME_PATH, MOVED_ACCOUNT_PAGES
+from app.views.base import APIRouter, redirect_to_moved_page, require_login
+
+router = APIRouter()
+
+ACCOUNT_START_PATH = "/account/profile"
+
+
+@router.get(ACCOUNT_HOME_PATH, include_in_schema=False)
+@require_login
+async def account_home(request: Request) -> RedirectResponse:
+    """Open the account area on its first section."""
+    return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+
+
+def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:
+    """Return a route handler that redirects permanently to *new_path*."""
+
+    async def moved_page(request: Request) -> RedirectResponse:
+        return redirect_to_moved_page(request, new_path)
+
+    return moved_page
+
+
+for _old_path, _new_path in MOVED_ACCOUNT_PAGES.items():
+    router.add_api_route(
+        _old_path,
+        _moved_page_handler(_new_path),
+        methods=["GET"],
+        include_in_schema=False,
+        name=f"moved_account_page{_old_path.replace('/', '_').replace('-', '_')}",
+    )

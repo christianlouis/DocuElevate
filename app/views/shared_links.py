@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/shared-links")
+@router.get("/account/shared-links", include_in_schema=False)
 @require_login
 async def shared_links_page(request: Request):
     """Render the Shared Links management page."""
