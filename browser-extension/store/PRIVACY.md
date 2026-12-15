@@ -10,7 +10,7 @@ The DocuElevate browser extension sends PDF files from your browser to **a DocuE
 - **PDF files you send** (by clicking, by shortcut, by right-click, or automatically for the sites you chose). They are downloaded with your browser session and uploaded only to your configured DocuElevate server.
 - **Your DocuElevate address and API token.** Stored only in your browser's local extension storage on this computer. They are not synced and not sent anywhere except to your DocuElevate server as the `Authorization` header.
 - **The web address of PDFs you sent and a SHA-256 fingerprint of their content** (last 500), stored locally so the same PDF is not sent twice.
-- **Whether the current tab shows a PDF** (read from the page's `Content-Type`), kept in memory for the browser session.
+- **Whether the current tab shows a PDF** (from its URL or a HEAD request to it), kept in memory for the browser session.
 
 **What it does not do**
 - It does not send data to the extension's developer or to any third party. There is no analytics, tracking or advertising.
@@ -31,7 +31,7 @@ Die DocuElevate-Browser-Erweiterung sendet PDF-Dateien aus deinem Browser an **e
 - **PDFs, die du sendest** (per Klick, Tastenkürzel, Rechtsklick oder automatisch für die Seiten, die du ausgewählt hast). Sie werden mit deiner Browser-Anmeldung geladen und nur an deinen DocuElevate-Server hochgeladen.
 - **Deine DocuElevate-Adresse und dein API-Token.** Nur lokal im Speicher der Erweiterung auf diesem Computer. Sie werden nicht synchronisiert und nur als `Authorization`-Header an deinen DocuElevate-Server geschickt.
 - **Die Adresse gesendeter PDFs und ein SHA-256-Fingerabdruck ihres Inhalts** (die letzten 500), lokal gespeichert, damit dasselbe PDF nicht doppelt gesendet wird.
-- **Ob der aktuelle Tab ein PDF zeigt** (aus dem `Content-Type` der Seite), nur für die laufende Browser-Sitzung.
+- **Ob der aktuelle Tab ein PDF zeigt** (aus der Adresse oder einer HEAD-Anfrage), nur für die laufende Browser-Sitzung.
 
 **Was sie nicht tut**
 - Sie sendet keine Daten an den Entwickler oder an Dritte. Keine Analyse, kein Tracking, keine Werbung.

@@ -49,7 +49,7 @@ and the [extension privacy policy](https://github.com/christianlouis/DocuElevate
 
 1. Bump `version` in `browser-extension/manifest.json`.
 2. Run `./browser-extension/build.sh` and upload the zip from `browser-extension/dist/`.
-3. Paste the texts and privacy answers from `browser-extension/store/STORE_LISTING.md`
+3. Paste the texts and privacy answers from `browser-extension/CHROMEWEBSTORE.md`
    and upload the screenshots from `browser-extension/store/`.
 
 ## Limitations

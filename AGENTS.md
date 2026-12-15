@@ -75,6 +75,7 @@ Run the tests for the area you changed, plus `ruff` and `mypy`. Run the full sui
 - Every new user-visible string goes in `frontend/translations/en.json` only (`_("section.key")` in templates, `translate()` in Python). Do not edit the other locale files, because a sync job generates them.
 - Every new setting needs a `config.py` field, metadata in `settings_service.py` (a test enforces this), and an entry in `docs/ConfigurationGuide.md`.
 - Mock external services (AI providers, storage APIs, SMTP, IMAP) in tests. New code needs tests.
+- Browser extension: when you change `browser-extension/manifest.json` (permissions, version), update `browser-extension/CHROMEWEBSTORE.md` (one justification per permission). Run `node --test browser-extension/tests/pdf-core.test.js`.
 
 ### Do not edit by hand
 `VERSION`, `CHANGELOG.md`, `BUILD_DATE`, `GIT_SHA`, `RUNTIME_INFO` (all written by the release workflow), existing files in `migrations/versions/`, the `[tool.semantic_release]` section of `pyproject.toml`, and the docker-compose service names (`api`, `worker`, `beat`, `redis`, `gotenberg`, …).

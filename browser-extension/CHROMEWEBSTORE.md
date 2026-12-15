@@ -1,6 +1,8 @@
-# Chrome Web Store listing – DocuElevate
+# CHROMEWEBSTORE.md – DocuElevate
 
-Everything to paste into the Chrome Web Store Developer Dashboard.
+Everything the Chrome Web Store Developer Dashboard asks for. Keep it in sync with `manifest.json`:
+every permission in the manifest needs a justification below.
+
 Upload package: run `./browser-extension/build.sh` and upload `browser-extension/dist/docuelevate-extension-<version>.zip`.
 The short description (manifest `description`, max 132 characters) comes from `_locales/*/messages.json`.
 
@@ -38,7 +40,7 @@ DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Met
 Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/DocuElevate) und einen API-Token von dessen Seite „API-Tokens“.
 
 ### Graphics
-- Icon 128×128: `icons/icon128.png`
+- Icon 128×128: `icons/icon128.png` (copy: `store/icon-128x128.png`)
 - Screenshots 1280×800: `store/screenshot-1-send-*.png`, `store/screenshot-2-auto-*.png`, `store/screenshot-3-setup-*.png` (upload the `-de` set for German, `-en` for English)
 - Small promo tile 440×280: `store/promo-tile-440x280.png`
 - Marquee 1400×560 (optional): `store/marquee-1400x560.png`
@@ -58,7 +60,6 @@ Send PDF files from the browser to the user's own DocuElevate document-processin
 - `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings and fingerprints of already sent PDFs to avoid duplicates.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
-- `webRequest`: Only for sites the user explicitly granted for automatic sending: reads the Content-Type response header of tab navigations to detect a PDF. Observe-only; nothing is blocked or modified.
 - Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
 
 **Remote code:** No, I am not using remote code.

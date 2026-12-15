@@ -192,24 +192,28 @@ async function sendUrl(url, filename) {
 // Automatic mode: watch for PDFs opened in a tab
 // ---------------------------------------------------------------------------
 
-chrome.webRequest.onHeadersReceived.addListener(
-    (details) => {
-        if (details.method !== 'GET' || details.statusCode !== 200 || details.tabId < 0) return;
-        const header = (details.responseHeaders || []).find((h) => h.name.toLowerCase() === 'content-type');
-        if (!header || !Pdf.isPdfContentType(header.value)) return;
+/** True when a URL serves a PDF: ".pdf" path or a PDF Content-Type on a HEAD request. Needs host access. */
+async function urlServesPdf(url) {
+    if (Pdf.urlLooksLikePdf(url)) return true;
+    try {
+        const head = await fetch(url, { method: 'HEAD', credentials: 'include' });
+        return head.ok && Pdf.isPdfContentType(head.headers.get('content-type'));
+    } catch (e) {
+        return false;
+    }
+}
 
-        // Remember which tabs show a PDF so the popup can offer the button.
-        chrome.storage.session.set({ [`pdfTab:${details.tabId}`]: details.url }).catch(() => {});
-
-        loadConfig().then((config) => {
-            const decision = Pdf.shouldAutoSend(details.url, config);
-            if (!decision.send) return;
-            sendPdfAndNotify(details.url, { auto: true }).catch(() => {});
-        });
-    },
-    { urls: ['<all_urls>'], types: ['main_frame', 'sub_frame'] },
-    ['responseHeaders'],
-);
+// Tab URLs are only visible here for sites the user granted, i.e. the automatic-mode sites.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+    if (changeInfo.status !== 'complete' || !tab || !tab.url) return;
+    const url = tab.url;
+    loadConfig().then(async (config) => {
+        if (!Pdf.shouldAutoSend(url, config).send) return;
+        if (!(await urlServesPdf(url))) return;
+        chrome.storage.session.set({ [`pdfTab:${tabId}`]: url }).catch(() => {});
+        await sendPdfAndNotify(url, { auto: true, title: tab.title });
+    }).catch(() => {});
+});
 
 chrome.tabs.onRemoved.addListener((tabId) => {
     chrome.storage.session.remove(`pdfTab:${tabId}`).catch(() => {});
@@ -221,16 +225,9 @@ async function pdfUrlForTab(tab) {
     const key = `pdfTab:${tab.id}`;
     const stored = await chrome.storage.session.get(key);
     if (stored[key] && stored[key] === tab.url) return tab.url;
-    if (Pdf.urlLooksLikePdf(tab.url)) return tab.url;
     if (!/^https?:/.test(tab.url)) return '';
     // Opening the popup grants activeTab, so a HEAD request to the tab's own URL is allowed.
-    try {
-        const head = await fetch(tab.url, { method: 'HEAD', credentials: 'include' });
-        if (head.ok && Pdf.isPdfContentType(head.headers.get('content-type'))) return tab.url;
-    } catch (e) {
-        // no access or HEAD not supported
-    }
-    return '';
+    return (await urlServesPdf(tab.url)) ? tab.url : '';
 }
 
 // ---------------------------------------------------------------------------

@@ -47,7 +47,7 @@ node --test browser-extension/tests/pdf-core.test.js   # unit tests for the pure
 domain filter, duplicate memory, filenames). `scripts/background.js` is the service worker,
 `popup/` is the toolbar popup. Never put untrusted text into `innerHTML`.
 
-Store texts, privacy answers and screenshots live in [`store/`](store/).
+Store texts, permission justifications and privacy answers are in [`CHROMEWEBSTORE.md`](CHROMEWEBSTORE.md); screenshots and the privacy policy are in [`store/`](store/). Keep `CHROMEWEBSTORE.md` in sync when you change `manifest.json`.
 See [PERMISSIONS.md](PERMISSIONS.md) for why each permission is needed.
 
 ## Firefox
