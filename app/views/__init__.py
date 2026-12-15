@@ -4,6 +4,7 @@ Aggregated view routers for the application.
 
 from fastapi import APIRouter
 
+from app.views.admin import router as admin_router
 from app.views.admin_users import router as admin_users_router
 from app.views.api_tokens import router as api_tokens_router
 from app.views.audit_logs import router as audit_logs_router
@@ -46,6 +47,7 @@ from app.views.wizard import router as wizard_router
 router = APIRouter()
 router.include_router(wizard_router)  # Wizard first (for /setup)
 router.include_router(db_wizard_router)  # Database wizard
+router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management
 router.include_router(api_tokens_router)  # API token management
 router.include_router(shared_links_router)  # Shared links management

@@ -45,7 +45,7 @@ DocuElevate follows [WCAG 2.1 Level AA](https://www.w3.org/WAI/WCAG21/quickref/?
 ### Navigation
 
 - Active page links use `aria-current="page"`
-- The admin dropdown uses `aria-haspopup="true"`, `aria-expanded`, `role="menu"`, and `role="menuitem"`
+- The admin area (`/admin`) has a sidebar that is a labelled `<nav>` landmark; the current page carries `aria-current="page"`, and on small screens the sidebar opens from a button with `aria-expanded` and `aria-controls`
 - The mobile menu toggle has `aria-label="Toggle navigation menu"` and `aria-expanded`
 
 ### Decorative Icons
