@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- Keep post-release builds green when another release lands meanwhile
+  ([#1439](https://github.com/christianlouis/DocuElevate/pull/1439),
+  [`22b31b3`](https://github.com/christianlouis/DocuElevate/commit/22b31b39936b9acfd311c72377d2469945cfeb3c))
+
+
 ## v0.227.1 (2026-12-15)
 
 ### Bug Fixes
