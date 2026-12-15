@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Tribe, TribeInvitation, TribeMembership
+from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings
+from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
 
 router = APIRouter(prefix="/tribes", tags=["tribes"])
@@ -27,6 +28,17 @@ class InvitationCreate(BaseModel):
 
 class InvitationAccept(BaseModel):
     token: str = Field(min_length=32, max_length=512)
+
+
+class TribeAISettingsUpdate(BaseModel):
+    """AI settings a Tribe admin sets for the Tribe (#1431). Fields left out stay unchanged."""
+
+    ai_default_enabled: bool | None = Field(
+        default=None, description="Default for members without their own choice; null = instance default (on)."
+    )
+    tribe_source_ai_policy: Literal["default_on", "all_consent"] | None = Field(
+        default=None, description="AI for files from the Tribe's shared sources."
+    )
 
 
 class MembershipRoleUpdate(BaseModel):
@@ -131,6 +143,7 @@ def list_tribes(request: Request, db: DbSession) -> list[dict[str, Any]]:
             "tribe_id": tribe.id,
             "name": tribe.name,
             "role": membership.role,
+            "personal": tribe.id == personal_tribe_id(user_id, tribe.tenant_id),
         }
         for membership, tribe in rows
     ]
@@ -344,3 +357,44 @@ def remove_member(request: Request, tribe_id: str, membership_id: int, db: DbSes
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe must retain an administrator")
     db.delete(membership)
     db.commit()
+
+
+def _tribe_ai_settings_payload(db: Session, tribe_id: str) -> dict[str, Any]:
+    from app.utils.ai_consent import default_ai_enabled
+
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    choice = row.ai_default_enabled if row is not None else None
+    return {
+        "tribe_id": tribe_id,
+        "ai_default_enabled": choice,
+        "ai_default_effective": default_ai_enabled() if choice is None else bool(choice),
+        "tribe_source_ai_policy": (row.tribe_source_ai_policy if row is not None else None) or "default_on",
+    }
+
+
+@router.get("/{tribe_id}/ai-settings")
+def get_tribe_ai_settings(request: Request, tribe_id: str, db: DbSession) -> dict[str, Any]:
+    """Return the Tribe's AI settings. Members can read them; other Tribes cannot see them."""
+    user_id = _current_user_id(request)
+    _require_membership(db, tribe_id, user_id)
+    return _tribe_ai_settings_payload(db, tribe_id)
+
+
+@router.put("/{tribe_id}/ai-settings")
+def update_tribe_ai_settings(
+    request: Request, tribe_id: str, body: TribeAISettingsUpdate, db: DbSession
+) -> dict[str, Any]:
+    """Set the Tribe's AI default and the AI policy for its shared sources (Tribe admins only)."""
+    actor_id = _current_user_id(request)
+    _require_admin(db, tribe_id, actor_id)
+    row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
+    if row is None:
+        row = TribeSettings(tribe_id=tribe_id)
+        db.add(row)
+    if "ai_default_enabled" in body.model_fields_set:
+        row.ai_default_enabled = body.ai_default_enabled
+    if body.tribe_source_ai_policy is not None:
+        row.tribe_source_ai_policy = body.tribe_source_ai_policy
+    row.updated_by = actor_id
+    db.commit()
+    return _tribe_ai_settings_payload(db, tribe_id)

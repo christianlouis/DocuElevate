@@ -52,9 +52,9 @@ def index_document_vectors(self, file_id: int, source_task_id: str | None = None
             db.commit()
             return {"status": "skipped", "detail": "No OCR text available"}
 
-        from app.utils.ai_consent import ai_enabled_for_owner
+        from app.utils.ai_consent import ai_enabled_for_file
 
-        if not ai_enabled_for_owner(file_record.owner_id, db=db):
+        if not ai_enabled_for_file(file_record.id, db=db):
             _set_source_state(db, source_task_id, "skipped", "AI processing is turned off for this account")
             db.commit()
             return {"status": "skipped", "detail": "AI processing is turned off for this account"}

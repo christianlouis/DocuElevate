@@ -1348,6 +1348,12 @@ Every Celery task that receives a `file_id` or `owner_id` also checks the switch
 
 **Per source.** A source integration (mailbox, watch folder, cloud folder) can be set to never use AI under *Integrations → edit source → Advanced options*. It is stored as `"ai_processing": false` in the integration's config. Documents that came in through such a source get no AI processing and no cloud OCR, whatever their owner chose. Tasks that carry a `source_integration_id` check it before they start, just like the account switch. Instance-wide sources from the environment (for example a global IMAP mailbox) have no integration record and follow `AI_PROCESSING_DEFAULT_ENABLED`.
 
+**Tribes.** AI is opt-out at every level. An account without its own choice follows its Tribe's default, then `AI_PROCESSING_DEFAULT_ENABLED`. Tribe admins set the default and the rule for shared sources with `PUT /api/tribes/{tribe_id}/ai-settings` (`ai_default_enabled`: true, false or null; `tribe_source_ai_policy`: `default_on` or `all_consent`). Members can read the settings; other Tribes cannot see them.
+
+When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
+
+A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins.
+
 ### Own AI key per account (bring your own key)
 
 On `/account/privacy`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.

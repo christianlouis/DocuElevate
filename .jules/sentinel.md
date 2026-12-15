@@ -140,3 +140,15 @@
 - **Vulnerability.** A shared intake (for example a household scanner that feeds one person's account) could send other people's mail to the AI provider, because the AI switch only followed the account that owns the file.
 - **Learning.** Who a document is about is not always who ingested it. The source is the earliest reliable signal before any recipient detection runs.
 - **Prevention.** Source integrations accept `"ai_processing": false` (validated as boolean). `ai_enabled_for_file`, `ai_enabled_file_condition` and the Celery guard (tasks with `source_integration_id` or `file_id`) also check the file's source. Unreadable source configs fail closed.
+
+## 2026-12-15 - [Tribe-level AI settings and Tribe sources]
+
+- **Vulnerability.** Not a fix but new controls: a Tribe admin can set the AI default for members and the AI rule for the Tribe's shared sources, and a source can be bound to a Tribe.
+- **Learning.** Binding a source to a Tribe changes whose consent governs its documents. Letting any member (or anyone who guesses a Tribe ID) do that would let them override other people's AI choices, and settings must never leak across Tribes.
+- **Prevention.** Only an admin of the Tribe can bind a source to it (checked on save); settings endpoints require membership (404 for others) and admin rights to change. `ai_enabled_file_condition` mirrors `ai_enabled_for_file` exactly (parity test over all combinations), and lookups fail closed.
+
+## 2026-12-15 - [Deleting a source dropped its AI block]
+
+- **Vulnerability.** The per-source AI switch (#1428) was read from the live source config. `files.source_integration_id` is `ON DELETE SET NULL`, so deleting a source turned its files into "no source" files, and queued work or retries could send them to AI or cloud OCR if the owner allowed AI. Found by an external review on 2026-12-15; no data flow observed.
+- **Learning.** A restriction that lives on a referenced row disappears with that row. Decisions that keep data away from third parties must survive deletes of what they were derived from.
+- **Prevention.** `files.ai_source_locked` (migration 083). Before a source is deleted, `lock_files_of_source` marks its files when the source blocks AI (own switch or Tribe policy), in the same transaction, failing closed when the decision cannot be read. Locked files are blocked in `ai_enabled_for_file`, `ai_enabled_file_condition` and the split check. Test: queue, delete source (real FK), fresh session, retry: no AI or OCR call.
