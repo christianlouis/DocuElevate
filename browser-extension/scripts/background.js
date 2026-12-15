@@ -102,7 +102,6 @@ async function sendPdf(url, options = {}) {
     inFlight.add(url);
     try {
         const { sent = [] } = await chrome.storage.local.get('sent');
-        if (options.auto && Pdf.sentRecently(sent, url, Date.now())) return { status: 'skipped', filename: '' };
 
         let download;
         try {
@@ -226,9 +225,12 @@ async function sendUrl(url, filename) {
 // Automatic mode: watch for PDFs opened in a tab
 // ---------------------------------------------------------------------------
 
-// Results of the PDF check per URL for this service-worker lifetime, so reloads cost no requests.
+// Results of the PDF check per URL, so reloads cost no requests. A "PDF" answer is kept for the
+// service-worker lifetime; a "not a PDF" answer only for NEGATIVE_PROBE_MS, since a URL can start
+// serving a PDF later.
 const pdfProbeCache = new Map();
 const PROBE_CACHE_MAX = 200;
+const NEGATIVE_PROBE_MS = 2 * 60 * 1000;
 
 /**
  * True when a URL serves a PDF. Needs host access. Order: ".pdf" path (no request); HEAD and its
@@ -238,10 +240,12 @@ const PROBE_CACHE_MAX = 200;
  */
 async function urlServesPdf(url) {
     if (Pdf.urlLooksLikePdf(url)) return true;
-    if (pdfProbeCache.has(url)) return pdfProbeCache.get(url);
+    const cached = pdfProbeCache.get(url);
+    if (cached && (cached.pdf || Date.now() - cached.at < NEGATIVE_PROBE_MS)) return cached.pdf;
     const result = await probePdf(url);
+    pdfProbeCache.delete(url);
     if (pdfProbeCache.size >= PROBE_CACHE_MAX) pdfProbeCache.delete(pdfProbeCache.keys().next().value);
-    pdfProbeCache.set(url, result);
+    pdfProbeCache.set(url, { pdf: result, at: Date.now() });
     return result;
 }
 

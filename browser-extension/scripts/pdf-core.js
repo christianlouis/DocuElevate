@@ -6,7 +6,6 @@
 
     const MAX_REMEMBERED = 500;
     const MAX_HISTORY = 50;
-    const RECENT_URL_MS = 10 * 60 * 1000;
 
     /** True when a Content-Type header value names a PDF. */
     function isPdfContentType(value) {
@@ -169,16 +168,6 @@
         return (list || []).find((e) => (hash && e.hash === hash) || (url && e.url === url)) || null;
     }
 
-    /**
-     * True when the same URL was sent within the last windowMs (default 10 minutes). Only used to
-     * skip reloads cheaply: a URL that serves new content later (e.g. "/statement/current") is
-     * downloaded again and decided by its content hash.
-     */
-    function sentRecently(list, url, now, windowMs) {
-        const limit = (now || Date.now()) - (windowMs || RECENT_URL_MS);
-        return (list || []).some((e) => e.url === url && (e.at || 0) >= limit);
-    }
-
     /** Return a new list with the entry added at the front, capped in size. */
     function rememberSent(list, entry) {
         const rest = (list || []).filter((e) => e.hash !== entry.hash);
@@ -226,7 +215,6 @@
         findSent,
         rememberSent,
         addHistory,
-        sentRecently,
         MAX_HISTORY,
         originPattern,
         autoPatterns,

@@ -13,8 +13,8 @@ with one click, or automatically for the sites you choose.
   sent back, and PDFs already sent are skipped (SHA-256 memory of the last 500, plus the server's own
   duplicate check). A tab counts as a PDF when its URL ends in `.pdf`, its HEAD response says
   `application/pdf`, or, when the server refuses HEAD or answers vaguely, its first 8 bytes are `%PDF-`.
-  The same URL is skipped for 10 minutes after a send (reloads); later it is fetched again and
-  decided by content, so a link like `/statement/current` with a new document is sent again. With "Also send PDFs I download", PDFs a site only offers as a download are
+  Duplicates are decided by content only (SHA-256), so a link like `/statement/current` that
+  serves a new document is sent again, and a reload of the same document is not. With "Also send PDFs I download", PDFs a site only offers as a download are
   sent too (the extension asks once for the `downloads` permission and fetches the file again from
   its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
 - **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays
