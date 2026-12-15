@@ -1,5 +1,7 @@
 """Tests for app/views/help.py module – user-facing Help Center."""
 
+from unittest.mock import patch
+
 import pytest
 
 
@@ -299,16 +301,21 @@ class TestHelpNavigationLink:
 
 @pytest.mark.integration
 class TestAdminDocsLinks:
-    """Tests that admin doc links are in the admin menu markup."""
+    """Tests that the documentation links are listed in the admin area."""
+
+    @staticmethod
+    def _admin_home(client):
+        with patch("app.views.admin.get_admin_user", return_value={"email": "admin@test.com", "is_admin": True}):
+            return client.get("/admin")
 
     def test_api_docs_link_in_admin_menu(self, client):
-        """The admin menu HTML should contain the API Docs link."""
-        response = client.get("/about")
+        """The admin area should contain the API Docs link."""
+        response = self._admin_home(client)
         assert response.status_code == 200
         assert b"/admin/api-docs" in response.content
 
     def test_developer_docs_link_in_admin_menu(self, client):
-        """The admin menu HTML should contain the Developer Docs link."""
-        response = client.get("/about")
+        """The admin area should contain the Developer Docs link."""
+        response = self._admin_home(client)
         assert response.status_code == 200
         assert b"/developer-docs/" in response.content
