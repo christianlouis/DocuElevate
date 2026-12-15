@@ -2,6 +2,7 @@
 
 Everything to paste into the Chrome Web Store Developer Dashboard.
 Upload package: run `./browser-extension/build.sh` and upload `browser-extension/dist/docuelevate-extension-<version>.zip`.
+The short description (manifest `description`, max 132 characters) comes from `_locales/*/messages.json`.
 
 ## Store listing
 
@@ -40,6 +41,12 @@ Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/
 - Icon 128×128: `icons/icon128.png`
 - Screenshots 1280×800: `store/screenshot-1-send-*.png`, `store/screenshot-2-auto-*.png`, `store/screenshot-3-setup-*.png` (upload the `-de` set for German, `-en` for English)
 - Small promo tile 440×280: `store/promo-tile-440x280.png`
+- Marquee 1400×560 (optional): `store/marquee-1400x560.png`
+
+### Additional fields
+- Official URL / homepage: https://github.com/christianlouis/DocuElevate
+- Support URL: https://github.com/christianlouis/DocuElevate/issues
+- Publisher contact email: support@docuelevate.org (forwarded via Cloudflare Email Routing)
 
 ## Privacy tab
 
@@ -47,11 +54,12 @@ Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/
 Send PDF files from the browser to the user's own DocuElevate document-processing server, manually or automatically for sites the user chooses.
 
 **Permission justifications:**
+- `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab to upload it. No install-time host access is requested.
 - `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings and fingerprints of already sent PDFs to avoid duplicates.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
-- `webRequest`: Reads the Content-Type response header of tab navigations to detect that a tab shows a PDF. This enables the send button and, only when the user turned on automatic sending, sends that PDF. Observe-only; nothing is blocked or modified.
-- Host permission `<all_urls>`: PDFs can come from any website and DocuElevate is self-hosted on any domain. The extension downloads the PDF with the user's session and uploads it to the server the user configured.
+- `webRequest`: Only for sites the user explicitly granted for automatic sending: reads the Content-Type response header of tab navigations to detect a PDF. Observe-only; nothing is blocked or modified.
+- Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
 
 **Remote code:** No, I am not using remote code.
 

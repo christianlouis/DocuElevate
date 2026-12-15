@@ -51,13 +51,20 @@
                         <span data-i18n="autoOnlyListed"></span>
                     </label>
                     <textarea id="auto-domains" rows="3" aria-labelledby="auto-listed"></textarea>
-                    <button id="add-site" class="btn btn-secondary" type="button" data-i18n="addThisSite"></button>
+                    <div class="row">
+                        <button id="save-list" class="btn btn-secondary" type="button" data-i18n="saveList"></button>
+                        <button id="add-site" class="btn btn-secondary" type="button" data-i18n="addThisSite"></button>
+                    </div>
                     <label class="check">
                         <input type="radio" name="auto-scope" id="auto-all" value="all">
                         <span data-i18n="autoAll"></span>
                     </label>
                     <small class="muted" data-i18n="autoNote"></small>
                 </fieldset>
+                <div id="auto-access" class="hidden">
+                    <small class="warn" data-i18n="autoNeedsAccess"></small>
+                    <button id="grant-auto" class="btn btn-primary" type="button" data-i18n="grantAccess"></button>
+                </div>
             </div>
         </section>
 

@@ -136,6 +136,28 @@
         return [entry].concat(rest).slice(0, MAX_REMEMBERED);
     }
 
+    /** Chrome match pattern that covers one URL's host, e.g. "https://bank.example/*". '' if invalid. */
+    function originPattern(url) {
+        try {
+            const u = new URL(url);
+            if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+            return `${u.protocol}//${u.hostname}/*`;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    /** Match patterns for the automatic mode: listed domains and their subdomains, or every site. */
+    function autoPatterns(config) {
+        const cfg = config || {};
+        if (cfg.autoAllDomains) return ['https://*/*', 'http://*/*'];
+        const out = [];
+        (cfg.autoDomains || []).forEach((d) => {
+            out.push(`*://${d}/*`, `*://*.${d}/*`);
+        });
+        return out;
+    }
+
     const api = {
         MAX_REMEMBERED,
         isPdfContentType,
@@ -149,6 +171,8 @@
         sha256Hex,
         findSent,
         rememberSent,
+        originPattern,
+        autoPatterns,
     };
 
     if (typeof module !== 'undefined' && module.exports) {

@@ -6,10 +6,12 @@ or let the extension send PDFs automatically for the sites you choose.
 ## What it does
 
 - **Send the PDF in this tab**: popup button, keyboard shortcut `Alt+Shift+D`, or right-click → *Send PDF to DocuElevate*.
+  These use Chrome's `activeTab`, so the extension needs no access to any site until you click.
   The extension downloads the PDF with your browser's own login, so PDFs behind a login
   (bank, insurance, utility portals) work too. The bytes are uploaded to `/api/ui-upload`.
 - **Send PDFs automatically (off by default)**: when switched on, every PDF you open is sent,
   either only from the sites in your list (default) or from all sites.
+  - Chrome asks once for access to the sites you list (or to all sites).
   - PDFs opened from DocuElevate itself are never sent back.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
@@ -30,7 +32,7 @@ Search for "DocuElevate" or use the store link from your DocuElevate admin.
 
 ### Connect
 1. In DocuElevate, open **API tokens** (`/api-tokens`) and create a token.
-2. Click the extension icon, enter your DocuElevate address and the token, click **Save and test**.
+2. Click the extension icon, enter your DocuElevate address and the token, click **Save and test** and allow access to that one server when Chrome asks.
 
 The token is kept in `chrome.storage.local` on this computer and is never synced.
 

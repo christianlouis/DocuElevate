@@ -87,3 +87,12 @@ test('remembers sent PDFs by URL or hash and caps the list', () => {
     for (let i = 0; i < Pdf.MAX_REMEMBERED + 10; i++) list = Pdf.rememberSent(list, { url: `u${i}`, hash: `x${i}` });
     assert.equal(list.length, Pdf.MAX_REMEMBERED);
 });
+
+test('builds host permission patterns', () => {
+    assert.equal(Pdf.originPattern('https://Docs.Example.com:8443/api'), 'https://docs.example.com/*');
+    assert.equal(Pdf.originPattern('file:///C:/x.pdf'), '');
+    assert.equal(Pdf.originPattern('not a url'), '');
+    assert.deepEqual(Pdf.autoPatterns({ autoDomains: ['bank.example'] }), ['*://bank.example/*', '*://*.bank.example/*']);
+    assert.deepEqual(Pdf.autoPatterns({ autoAllDomains: true, autoDomains: ['x.example'] }), ['https://*/*', 'http://*/*']);
+    assert.deepEqual(Pdf.autoPatterns({}), []);
+});
