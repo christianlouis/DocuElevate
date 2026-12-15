@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.236.1 (2026-12-15)
+
+### Bug Fixes
+
+- **split**: Keep the dry run chain going past slow scans
+  ([#1463](https://github.com/christianlouis/DocuElevate/pull/1463),
+  [`648d201`](https://github.com/christianlouis/DocuElevate/commit/648d2018d7c84016d3622aaff82cdedef1f4b157))
+
+
 ## v0.236.0 (2026-12-15)
 
 ### Features
