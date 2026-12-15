@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.232.1 (2026-12-15)
+
+### Bug Fixes
+
+- **start**: Show a load error instead of "nothing waiting"
+  ([#1443](https://github.com/christianlouis/DocuElevate/pull/1443),
+  [`b4d6dc4`](https://github.com/christianlouis/DocuElevate/commit/b4d6dc49caabd4d74c6b9cf74cda83600dd17964))
+
+
 ## v0.232.0 (2026-12-15)
 
 ### Features
