@@ -55,7 +55,7 @@ def _queue_names_for_monitoring() -> list[str]:
     return names
 
 
-def _get_redis_queue_length(redis_client: redis.Redis, queue_name: str) -> int:
+def _get_redis_queue_length(redis_client: redis.Redis, queue_name: str) -> int | None:
     """Get the number of messages in a Redis-backed Celery queue.
 
     Args:
@@ -63,13 +63,55 @@ def _get_redis_queue_length(redis_client: redis.Redis, queue_name: str) -> int:
         queue_name: Name of the Celery queue to inspect.
 
     Returns:
-        Number of messages (tasks) waiting in the queue.
+        Number of messages (tasks) waiting in the queue, or ``None`` when the
+        queue could not be read. ``None`` must never be shown as ``0``: an
+        unreachable broker is not an empty queue.
     """
     try:
-        return redis_client.llen(queue_name)
-    except Exception:
-        logger.debug(f"Could not read queue length for '{queue_name}'")
-        return 0
+        return int(redis_client.llen(queue_name))
+    except Exception as exc:  # noqa: BLE001 - reported to the caller as "unknown"
+        logger.debug("Could not read queue length for %r: %s", queue_name, type(exc).__name__)
+        return None
+
+
+def read_queue_depths() -> dict[str, Any]:
+    """Read the length of every monitored Celery queue from Redis.
+
+    Returns:
+        A dictionary with:
+
+        - ``queues``: queue name to length, ``None`` for a queue that could not be read
+        - ``total``: sum of the readable queues, ``None`` when no queue could be read
+        - ``state``: ``"ok"`` (all read), ``"partial"`` (some unreadable) or
+          ``"unreachable"`` (none read, or no connection)
+        - ``unreadable``: names of the queues that could not be read
+    """
+    names = _queue_names_for_monitoring()
+    lengths: dict[str, int | None] = {name: None for name in names}
+    try:
+        redis_client = redis.Redis.from_url(settings.effective_celery_broker_url, decode_responses=True)
+        try:
+            for name in names:
+                lengths[name] = _get_redis_queue_length(redis_client, name)
+        finally:
+            redis_client.close()
+    except Exception as exc:  # noqa: BLE001 - a broker outage is a state to report
+        logger.warning("Could not connect to Redis for queue lengths: %s", type(exc).__name__)
+
+    readable = [length for length in lengths.values() if length is not None]
+    unreadable = [name for name, length in lengths.items() if length is None]
+    if not readable:
+        state = "unreachable"
+    elif unreadable:
+        state = "partial"
+    else:
+        state = "ok"
+    return {
+        "queues": lengths,
+        "total": sum(readable) if readable else None,
+        "state": state,
+        "unreadable": unreadable,
+    }
 
 
 def _get_celery_inspect_stats() -> dict[str, Any]:
@@ -265,17 +307,8 @@ def get_queue_stats(db: Session = Depends(get_db)) -> dict[str, Any]:
         Dictionary containing redis queue info, celery worker info,
         and database processing summary.
     """
-    # 1. Redis queue lengths
-    queue_lengths: dict[str, int] = {}
-    try:
-        redis_client = redis.Redis.from_url(settings.effective_celery_broker_url, decode_responses=True)
-        for queue_name in _queue_names_for_monitoring():
-            queue_lengths[queue_name] = _get_redis_queue_length(redis_client, queue_name)
-        redis_client.close()
-    except Exception as exc:
-        logger.warning(f"Could not connect to Redis: {exc}")
-
-    total_queued = sum(queue_lengths.values())
+    # 1. Redis queue lengths (None = could not be read, never reported as 0)
+    depths = read_queue_depths()
 
     # 2. Celery inspect
     celery_stats = _get_celery_inspect_stats()
@@ -284,30 +317,26 @@ def get_queue_stats(db: Session = Depends(get_db)) -> dict[str, Any]:
     db_summary = _get_db_processing_summary(db)
 
     return {
-        "queues": queue_lengths,
-        "total_queued": total_queued,
+        "queues": depths["queues"],
+        "total_queued": depths["total"],
+        "queue_state": depths["state"],
+        "unreadable_queues": depths["unreadable"],
         "celery": celery_stats,
         "db_summary": db_summary,
     }
 
 
 @router.get("/pending-count", dependencies=[Depends(_require_user_when_auth_enabled)])
-def get_pending_count(db: Session = Depends(get_db)) -> dict[str, int]:
+def get_pending_count(db: Session = Depends(get_db)) -> dict[str, Any]:
     """Get a lightweight count of queued + in-progress items for the files page banner.
 
     Returns:
-        Dictionary with total_pending count (queued in Redis + processing in DB).
+        Dictionary with total_pending count (queued in Redis + processing in DB) and
+        queue_state (``ok``, ``partial`` or ``unreachable``) so a broker outage is
+        not mistaken for an empty queue.
     """
-    total_pending = 0
-
-    # Redis queue lengths
-    try:
-        redis_client = redis.Redis.from_url(settings.effective_celery_broker_url, decode_responses=True)
-        for queue_name in _queue_names_for_monitoring():
-            total_pending += _get_redis_queue_length(redis_client, queue_name)
-        redis_client.close()
-    except Exception:
-        logger.debug("Could not connect to Redis for pending count")
+    depths = read_queue_depths()
+    total_pending = depths["total"] or 0
 
     # DB in-progress count
     try:
@@ -321,4 +350,4 @@ def get_pending_count(db: Session = Depends(get_db)) -> dict[str, int]:
     except Exception:
         logger.debug("Could not query DB for processing count")
 
-    return {"total_pending": total_pending}
+    return {"total_pending": total_pending, "queue_state": depths["state"]}

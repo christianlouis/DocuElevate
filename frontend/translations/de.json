@@ -2631,5 +2631,8 @@
   "integrations.advanced_options": "Erweiterte Optionen",
   "integrations.ai_never_label": "Dokumente aus dieser Quelle nie an eine KI senden",
   "integrations.ai_never_hint": "Dokumente aus dieser Quelle werden nur lokal per OCR gelesen: keine KI-Metadaten, keine Übersetzung, keine semantische Suche, keine KI-Trennung von Stapel-Scans und kein Cloud-OCR, egal was im Konto eingestellt ist.",
-  "integrations.ai_off_badge": "Ohne KI"
+  "integrations.ai_off_badge": "Ohne KI",
+  "admin.overview.queue_partial": "Einige Warteschlangen nicht lesbar",
+  "queue.state_unreachable": "Redis nicht erreichbar: Länge unbekannt",
+  "queue.state_partial": "Einige Warteschlangen nicht lesbar: mindestens so viele warten"
 }

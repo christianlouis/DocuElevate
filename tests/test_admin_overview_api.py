@@ -117,4 +117,19 @@ def test_overview_reports_unreachable_queue_as_unknown(client):
         mock_redis.from_url.side_effect = ConnectionError("down")
         data = client.get("/api/admin/overview").json()
     assert data["health"]["queued_tasks"] is None
+    assert data["health"]["queue_state"] == "unreachable"
     assert data["health"]["workers_online"] == 0
+
+
+@pytest.mark.unit
+def test_overview_tells_unreachable_from_empty_when_reads_fail(client):
+    """A lazy Redis client that fails on every read must not look like an empty queue."""
+    with (
+        patch("app.auth.get_current_user", return_value=_ADMIN),
+        patch("app.api.queue._get_celery_inspect_stats", return_value=_NO_WORKERS),
+        patch("redis.Redis") as mock_redis,
+    ):
+        mock_redis.from_url.return_value.llen.side_effect = ConnectionError("down")
+        data = client.get("/api/admin/overview").json()
+    assert data["health"]["queued_tasks"] is None
+    assert data["health"]["queue_state"] == "unreachable"

@@ -2837,5 +2837,8 @@
   "integrations.advanced_options": "Advanced options",
   "integrations.ai_never_label": "Never send documents from this source to AI",
   "integrations.ai_never_hint": "Documents from this source are read with local OCR only: no AI metadata, translation, semantic search, AI scan splitting or cloud OCR, whatever the account setting says.",
-  "integrations.ai_off_badge": "No AI"
+  "integrations.ai_off_badge": "No AI",
+  "admin.overview.queue_partial": "Some queues not readable",
+  "queue.state_unreachable": "Redis not reachable: queue length unknown",
+  "queue.state_partial": "Some queues could not be read: at least this many waiting"
 }
