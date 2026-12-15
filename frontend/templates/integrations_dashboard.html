@@ -210,6 +210,9 @@
                       :class="intg.is_active ? 'bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'"
                       x-text="intg.is_active ? '{{ _('common.active') }}' : '{{ _('integrations.paused') }}'"
                     ></span>
+                    <template x-if="intg.config && intg.config.ai_processing === false">
+                      <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ _("integrations.ai_off_badge") }}</span>
+                    </template>
                   </p>
                   <template x-if="intg.paused_reason">
                     <p class="mt-1.5 text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 break-words">
@@ -660,6 +663,20 @@
               <input id="email-to" type="email" x-model="form.config.recipient" placeholder="archive@example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
             </div>
           </div>
+        </template>
+
+        <!-- Per-source AI switch (hidden in advanced options) -->
+        <template x-if="form.direction === 'SOURCE'">
+          <details class="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
+            <summary class="cursor-pointer text-gray-600 dark:text-gray-300">{{ _("integrations.advanced_options") }}</summary>
+            <div class="mt-2 space-y-1">
+              <label class="flex items-center gap-2">
+                <input type="checkbox" :checked="form.config && form.config.ai_processing === false" @change="form.config.ai_processing = $event.target.checked ? false : undefined" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                {{ _("integrations.ai_never_label") }}
+              </label>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.ai_never_hint") }}</p>
+            </div>
+          </details>
         </template>
 
         <!-- Size handling for personal destinations -->

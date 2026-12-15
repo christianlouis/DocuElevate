@@ -791,7 +791,7 @@ def run_knowledge_research(self: Any, job_id: str) -> dict[str, Any]:
             allowed_ids = {
                 row[0]
                 for row in db.query(FileRecord.id).filter(
-                    FileRecord.id.in_(accessible_ids), ai_enabled_file_condition()
+                    FileRecord.id.in_(accessible_ids), ai_enabled_file_condition(db)
                 )
             }
             accessible_ids = [file_id for file_id in accessible_ids if file_id in allowed_ids]

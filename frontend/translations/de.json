@@ -2422,5 +2422,9 @@
   "integrations.size_source_overrides": "Abweichende Regeln für einzelne Quellen",
   "integrations.size_inherit": "Einstellung der Senke verwenden",
   "integrations.notion_attach_pdf": "PDF anhängen (innerhalb der Größenbegrenzung des Notion-Arbeitsplatzes)",
-  "integrations.destination_paused": "Zustellung pausiert: Dieses Ziel ist voll, lehnt die Zugangsdaten ab oder ist nicht erreichbar. Dokumente warten und werden automatisch gesendet, sobald es wieder funktioniert. Führe nach der Behebung den Verbindungstest aus."
+  "integrations.destination_paused": "Zustellung pausiert: Dieses Ziel ist voll, lehnt die Zugangsdaten ab oder ist nicht erreichbar. Dokumente warten und werden automatisch gesendet, sobald es wieder funktioniert. Führe nach der Behebung den Verbindungstest aus.",
+  "integrations.advanced_options": "Erweiterte Optionen",
+  "integrations.ai_never_label": "Dokumente aus dieser Quelle nie an eine KI senden",
+  "integrations.ai_never_hint": "Dokumente aus dieser Quelle werden nur lokal per OCR gelesen: keine KI-Metadaten, keine Übersetzung, keine semantische Suche, keine KI-Trennung von Stapel-Scans und kein Cloud-OCR, egal was im Konto eingestellt ist.",
+  "integrations.ai_off_badge": "Ohne KI"
 }

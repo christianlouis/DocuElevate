@@ -75,7 +75,7 @@ class TestOwnerLookup:
     @pytest.mark.parametrize("default", [True, False])
     def test_file_condition_matches_lookup(self, db_session, owners, default):
         with patch.object(ai_consent.settings, "ai_processing_default_enabled", default):
-            allowed = {row[0] for row in db_session.query(FileRecord.id).filter(ai_enabled_file_condition())}
+            allowed = {row[0] for row in db_session.query(FileRecord.id).filter(ai_enabled_file_condition(db_session))}
             expected = {fid for fid in owners.values() if ai_enabled_for_file(fid, db=db_session)}
         assert allowed == expected
         assert owners["a"] not in allowed

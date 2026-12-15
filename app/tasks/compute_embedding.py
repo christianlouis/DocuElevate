@@ -224,7 +224,7 @@ def backfill_missing_embeddings(self) -> dict:
                 FileRecord.ocr_text.isnot(None),
                 FileRecord.ocr_text != "",
                 (FileRecord.embedding.is_(None)) | (FileRecord.embedding == ""),
-                ai_enabled_file_condition(),
+                ai_enabled_file_condition(db),
             )
             .limit(batch_size)
             .all()

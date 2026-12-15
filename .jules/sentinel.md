@@ -100,3 +100,9 @@
 - **Vulnerability.** Not a fix but a new credential store: accounts can now save their own OpenAI or Anthropic key, which the workers use for that account's AI calls.
 - **Learning.** A per-account key travels through Celery workers that run many accounts' tasks in one process. A context variable that is only set when an owner is found would leak one account's key into the next task.
 - **Prevention.** Keys are stored only when `encrypt_value` really encrypts (`enc:` prefix), are never returned (only `…1234`) and never logged. Only providers with a fixed public endpoint are allowed (no user-supplied base URL, so no SSRF). The Celery guard sets the task's owner on every task (also to `None`) and resets it after the task.
+
+## 2026-12-15 - [Per-source switch for AI processing]
+
+- **Vulnerability.** A shared intake (for example a household scanner that feeds one person's account) could send other people's mail to the AI provider, because the AI switch only followed the account that owns the file.
+- **Learning.** Who a document is about is not always who ingested it. The source is the earliest reliable signal before any recipient detection runs.
+- **Prevention.** Source integrations accept `"ai_processing": false` (validated as boolean). `ai_enabled_for_file`, `ai_enabled_file_condition` and the Celery guard (tasks with `source_integration_id` or `file_id`) also check the file's source. Unreadable source configs fail closed.

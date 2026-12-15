@@ -2630,5 +2630,9 @@
   "integrations.size_limit_hint": "Includes the full email and encoded attachment. The mail server may impose a smaller limit. Leave blank to use its advertised limit.",
   "integrations.size_source_overrides": "Different handling for selected sources",
   "integrations.size_inherit": "Use destination settings",
-  "integrations.notion_attach_pdf": "Attach the PDF (within the Notion workspace limit)"
+  "integrations.notion_attach_pdf": "Attach the PDF (within the Notion workspace limit)",
+  "integrations.advanced_options": "Advanced options",
+  "integrations.ai_never_label": "Never send documents from this source to AI",
+  "integrations.ai_never_hint": "Documents from this source are read with local OCR only: no AI metadata, translation, semantic search, AI scan splitting or cloud OCR, whatever the account setting says.",
+  "integrations.ai_off_badge": "No AI"
 }
