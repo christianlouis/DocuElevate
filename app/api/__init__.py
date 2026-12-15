@@ -66,6 +66,7 @@ from app.api.url_upload import router as url_upload_router
 
 # Import all the individual routers
 from app.api.user import router as user_router
+from app.api.user_ai import ocr_router as user_ocr_router
 from app.api.user_ai import router as user_ai_router
 from app.api.webhooks import router as webhooks_router
 
@@ -111,6 +112,7 @@ router.include_router(onboarding_router)
 router.include_router(billing_router)
 router.include_router(pipelines_router)
 router.include_router(user_ai_router)
+router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(privacy_rules_router)

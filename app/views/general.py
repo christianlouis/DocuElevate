@@ -164,14 +164,15 @@ async def serve_privacy(request: Request):
 async def serve_data_processors(request: Request, db: Session = Depends(get_db)):
     """Show which external services receive user data on this instance, and for what."""
     from app.utils.ai_consent import ai_enabled_for_owner
-    from app.utils.data_processors import own_key_entry, processors_for_display
+    from app.utils.data_processors import own_key_entry, own_ocr_entry, processors_for_display
     from app.utils.i18n import detect_language, translate
 
     owner_id = get_current_owner_id(request)
     owner_ai = ai_enabled_for_owner(owner_id, db=db) if owner_id else None
     locale = detect_language(request)
     own = own_key_entry(owner_id, db=db) if owner_id else None
-    processors = processors_for_display(lambda key: translate(key, locale), owner_ai, own)
+    own_ocr = own_ocr_entry(owner_id, db=db) if owner_id else None
+    processors = processors_for_display(lambda key: translate(key, locale), owner_ai, own, own_ocr)
     return templates.TemplateResponse(
         "data_processors.html",
         {"request": request, "processors": processors, "owner_ai_enabled": owner_ai, "signed_in": bool(owner_id)},

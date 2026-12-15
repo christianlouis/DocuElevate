@@ -125,3 +125,126 @@ def build_user_provider(config: dict[str, str]) -> Any:
     provider._forced_model = config["model"]
     provider._byok = True
     return provider
+
+
+# ---------------------------------------------------------------------------
+# Own cloud OCR credentials
+# ---------------------------------------------------------------------------
+
+#: Fields per OCR provider. ``secret`` fields are never returned to the browser.
+OCR_BYOK_FIELDS: dict[str, dict[str, Any]] = {
+    "azure": {
+        "label": "Microsoft Azure Document Intelligence",
+        "fields": {"azure_endpoint": {"secret": False}, "azure_ai_key": {"secret": True}},
+    },
+    "mistral": {
+        "label": "Mistral OCR",
+        "fields": {"mistral_api_key": {"secret": True}},
+    },
+    "google_docai": {
+        "label": "Google Cloud Document AI",
+        "fields": {
+            "google_docai_project_id": {"secret": False},
+            "google_docai_processor_id": {"secret": False},
+            "google_docai_location": {"secret": False},
+            "google_docai_credentials_json": {"secret": True},
+        },
+    },
+    "aws_textract": {
+        "label": "Amazon Textract",
+        "fields": {
+            "aws_region": {"secret": False},
+            "aws_access_key_id": {"secret": False},
+            "aws_secret_access_key": {"secret": True},
+        },
+    },
+}
+
+_AZURE_HOST_SUFFIXES = (".cognitiveservices.azure.com", ".api.cognitive.microsoft.com")
+_AWS_REGION_RE = r"^[a-z]{2}(-gov)?-[a-z]+-\d$"
+_ID_RE = r"^[A-Za-z0-9_-]{1,100}$"
+
+
+def ocr_byok_enabled() -> bool:
+    """Return whether accounts may bring their own cloud OCR credentials."""
+    return bool(getattr(settings, "ai_byok_enabled", True))
+
+
+def validate_ocr_config(provider: str, values: dict[str, Any]) -> dict[str, str]:
+    """Check and normalise own OCR credentials. Raises ``ValueError`` with a user-facing message.
+
+    Endpoints and regions are restricted to the provider's own public hosts, so a
+    stored value can never make the worker call another host.
+    """
+    import re
+    from urllib.parse import urlparse
+
+    spec = OCR_BYOK_FIELDS.get(provider)
+    if spec is None:
+        raise ValueError(f"Unsupported OCR provider: {provider}")
+    clean: dict[str, str] = {}
+    for name in spec["fields"]:
+        value = str(values.get(name) or "").strip()
+        if not value:
+            raise ValueError(f"Missing value: {name}")
+        if len(value) > 20000:
+            raise ValueError(f"Value too long: {name}")
+        clean[name] = value
+    if provider == "azure":
+        parsed = urlparse(clean["azure_endpoint"])
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or not host.endswith(_AZURE_HOST_SUFFIXES) or parsed.port not in (None, 443):
+            raise ValueError("The Azure endpoint must be https://<name>.cognitiveservices.azure.com/")
+        clean["azure_endpoint"] = f"https://{host}/"
+    if provider == "aws_textract" and not re.match(_AWS_REGION_RE, clean["aws_region"]):
+        raise ValueError("Unknown AWS region")
+    if provider == "google_docai":
+        if clean["google_docai_location"] not in ("us", "eu"):
+            raise ValueError("Google Document AI location must be 'us' or 'eu'")
+        for name in ("google_docai_project_id", "google_docai_processor_id"):
+            if not re.match(_ID_RE, clean[name]):
+                raise ValueError(f"Invalid value: {name}")
+        try:
+            json.loads(clean["google_docai_credentials_json"])
+        except ValueError as exc:
+            raise ValueError("The service account key must be the JSON file from Google Cloud") from exc
+    return clean
+
+
+def public_ocr_values(provider: str, config: dict[str, str]) -> dict[str, str]:
+    """Return the non-secret fields, plus hints for the secret ones, for display."""
+    spec = OCR_BYOK_FIELDS.get(provider, {"fields": {}})
+    shown: dict[str, str] = {}
+    for name, meta in spec["fields"].items():
+        value = config.get(name, "")
+        shown[name] = key_hint(value) if meta["secret"] else value
+    return shown
+
+
+def user_ocr_config(owner_id: str | None, db: Any = None) -> tuple[str, dict[str, str]] | None:
+    """Return ``(provider, credentials)`` for an account with its own OCR credentials, else ``None``."""
+    if not owner_id or not ocr_byok_enabled():
+        return None
+    from app.models import UserProfile
+    from app.utils.encryption import decrypt_value
+
+    def _load(session: Any) -> Any:
+        return (
+            session.query(UserProfile.ocr_byok_provider, UserProfile.ocr_byok_config)
+            .filter(UserProfile.user_id == owner_id)
+            .first()
+        )
+
+    if db is not None:
+        row = _load(db)
+    else:
+        from app.database import SessionLocal
+
+        with SessionLocal() as own_db:
+            row = _load(own_db)
+    if row is None or not row[0] or not row[1] or row[0] not in OCR_BYOK_FIELDS:
+        return None
+    plain = decrypt_value(row[1])
+    if not plain or plain.startswith("enc:"):
+        raise RuntimeError("The account's own OCR credentials could not be decrypted")
+    return row[0], json.loads(plain)
