@@ -22,6 +22,11 @@ logger = logging.getLogger(__name__)
 # Celery replaces/configures loggers during worker startup, so apply the
 # safeguard both now and after Celery has installed its handlers.
 restrict_sensitive_provider_logging()
+
+# Apply the per-account AI switch to every task that names a file or an owner.
+from app.utils.ai_consent import install_celery_guard  # noqa: E402
+
+install_celery_guard()
 after_setup_logger.connect(restrict_sensitive_provider_logging)
 after_setup_task_logger.connect(restrict_sensitive_provider_logging)
 
@@ -96,6 +101,7 @@ celery.conf.task_routes = {
     "app.tasks.backup_tasks.verify_backup_restore": {"queue": settings.celery_backup_queue},
     # Split dry run (#1355): light PDF text reads, kept with document work.
     "scan_split_candidates": {"queue": "document_processor"},
+    "split_incoming_document": {"queue": "document_processor"},
     "app.tasks.*": {"queue": "document_processor"},
 }
 

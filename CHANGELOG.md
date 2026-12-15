@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.215.0 (2026-12-15)
+
+### Features
+
+- Split new stack scans into documents on ingest (#1355)
+  ([#1401](https://github.com/christianlouis/DocuElevate/pull/1401),
+  [`9de41b4`](https://github.com/christianlouis/DocuElevate/commit/9de41b4b71ee2fdf3ce22c28d371cd507f645548))
+
+
 ## v0.214.0 (2026-12-15)
 
 ### Features
