@@ -780,6 +780,16 @@ def run_knowledge_research(self: Any, job_id: str) -> dict[str, Any]:
             job.error = None
             db.commit()
             accessible_ids = [int(value) for value in json.loads(job.accessible_file_ids_json)]
+            # Owners may have turned AI processing off after the job was queued.
+            from app.utils.ai_consent import ai_enabled_file_condition
+
+            allowed_ids = {
+                row[0]
+                for row in db.query(FileRecord.id).filter(
+                    FileRecord.id.in_(accessible_ids), ai_enabled_file_condition()
+                )
+            }
+            accessible_ids = [file_id for file_id in accessible_ids if file_id in allowed_ids]
             accessible_set = set(accessible_ids)
             research_context = _contextual_research_question(job.question, job.history_json)
             retrieval_context = _contextual_research_question(

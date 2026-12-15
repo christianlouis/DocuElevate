@@ -122,6 +122,9 @@ class AIProvider(ABC):
         def limited(
             self: "AIProvider", messages: List[Dict[str, str]], model: str, *args: Any, **call_kwargs: Any
         ) -> str:
+            from app.utils.ai_consent import ensure_ai_allowed
+
+            ensure_ai_allowed("AI chat completion")
             estimated_tokens = max(1, sum(len(str(item.get("content", ""))) for item in messages) // 3)
             provider_name = (
                 "azure" if cls.__name__ == "AzureOpenAIProvider" else cls.__name__.removesuffix("Provider").lower()
