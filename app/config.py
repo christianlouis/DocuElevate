@@ -1413,6 +1413,26 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Splitting multi-document scans (#1355)
+    split_page_ocr_enabled: bool = Field(
+        default=True,
+        description=(
+            "When a PDF has no text layer, read each page locally with Tesseract before looking for "
+            "document boundaries. Costs CPU only. Default: True."
+        ),
+    )
+    split_ai_review_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let the AI model decide the document boundaries when the rule-based check finds more than "
+            "one document or is unsure about a page. Default: False."
+        ),
+    )
+    split_ai_model: str | None = Field(
+        default=None,
+        description="Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",
+    )
+
     # Deduplication settings - prevents processing of duplicate files
     enable_deduplication: bool = Field(
         default=True,

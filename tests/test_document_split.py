@@ -342,7 +342,11 @@ class TestAnalyseFile:
         (tmp_path / "x.pdf").write_bytes(b"%PDF")
         with patch("app.tasks.document_split.extract_page_texts", return_value=["one page"]):
             assert analyse_file(record)["status"] == "single"
-        with patch("app.tasks.document_split.extract_page_texts", return_value=["", " "]):
+        with (
+            patch("app.tasks.document_split.extract_page_texts", return_value=["", " "]),
+            patch("app.tasks.document_split.settings") as mock_settings,
+        ):
+            mock_settings.split_page_ocr_enabled = False
             assert analyse_file(record)["detail"] == "no_text_layer"
 
     def test_ambiguous_scan_needs_review(self, tmp_path):

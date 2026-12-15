@@ -923,6 +923,12 @@ Send failed destination uploads again without running OCR, AI extraction or embe
 
 A batch scan often holds several letters in one PDF. DocuElevate can propose where one document ends and the next begins. These endpoints only **propose** a split: they never change a file, a share or a destination. Applying a split comes in a later release.
 
+How a proposal is made:
+
+1. Rules look for letter starts, page numbering ("Seite 2/4"), separator sheets (`TRENNBLATT`) and letterhead changes.
+2. A scan without a text layer is first read page by page with Tesseract (`SPLIT_PAGE_OCR_ENABLED`, on by default).
+3. When the rules find more than one document or are unsure about a page, the AI model decides the final boundaries for the whole scan (`SPLIT_AI_REVIEW_ENABLED`, off by default; model `SPLIT_AI_MODEL`). The stored proposal then has `"decided_by": "ai"` and keeps the rule result under `rules`. If the AI answer is unusable or its confidence is below 0.6, the file is marked `needs_review`.
+
 Detection reads the text layer of each page and uses deterministic signals: separator sheets ("Trennblatt"), page numbering that restarts ("Seite 1 von 3") or continues, the start of a letter (salutation, subject line, address block, date) and the closing of the previous one ("Mit freundlichen Grüßen"), and a change of letterhead. Blank pages, such as the empty back side of a duplex scan, are left out of every part and never count as a boundary on their own. Pages where the signals disagree are marked `ambiguous`, and the proposal gets `needs_review`. Page numbers in proposals are zero-based.
 
 **POST** `/api/files/{file_id}/split-proposal`

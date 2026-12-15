@@ -3363,6 +3363,37 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    # Splitting multi-document scans
+    "split_page_ocr_enabled": {
+        "category": "Processing",
+        "description": (
+            "When a PDF has no text layer, read each page locally with Tesseract before looking for "
+            "document boundaries. Costs CPU only. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "split_ai_review_enabled": {
+        "category": "Processing",
+        "description": (
+            "Let the AI model decide the document boundaries when the rule-based check finds more than "
+            "one document or is unsure about a page. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "split_ai_model": {
+        "category": "Processing",
+        "description": "Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     # Deduplication
     "enable_deduplication": {
         "category": "Processing",

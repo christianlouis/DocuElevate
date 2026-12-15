@@ -16,9 +16,11 @@ import os
 from celery.exceptions import SoftTimeLimitExceeded
 
 from app.celery_app import celery
+from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
-from app.utils.document_boundaries import DETECTOR_VERSION, extract_page_texts, propose_split
+from app.utils.document_boundaries import DETECTOR_VERSION, SplitProposal, extract_page_texts, propose_split
+from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +50,14 @@ def source_pdf_path(record: FileRecord) -> str | None:
     return None
 
 
-def analyse_file(record: FileRecord) -> dict:
+def analyse_file(record: FileRecord, *, use_ai: bool | None = None) -> dict:
     """Propose a split for one file and return the row values to store.
 
-    Does not touch the database; the caller stores the result.
+    Scans without a text layer are read page by page with OCR first (when
+    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
+    are unsure about a page, the AI model decides the boundaries (when
+    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). Does not touch the database; the
+    caller stores the result.
     """
     path = source_pdf_path(record)
     if not path:
@@ -66,10 +72,50 @@ def analyse_file(record: FileRecord) -> dict:
 
     if len(texts) < 2:
         return {"status": STATUS_SINGLE, "page_count": len(texts), "part_count": 1, "confidence": 1.0}
+    ocr_used = False
     if not any(t.strip() for t in texts):
-        return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_layer"}
+        if not getattr(settings, "split_page_ocr_enabled", True):
+            return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_layer"}
+        texts = ocr_page_texts(path)
+        ocr_used = True
+        if not any(t.strip() for t in texts):
+            return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_after_ocr"}
 
     proposal = propose_split(texts)
+    values = _rule_values(proposal)
+    if ocr_used:
+        values["detail"] = "page_ocr"
+
+    ai_wanted = getattr(settings, "split_ai_review_enabled", False) if use_ai is None else use_ai
+    if ai_wanted and (proposal.is_split or proposal.needs_review):
+        rule_parts = [(p.start_page, p.end_page) for p in proposal.parts]
+        try:
+            result = ai_split(texts, rule_parts)
+        except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
+            logger.warning("AI split review failed for file_id=%s: %s", record.id, type(exc).__name__)
+            values["status"] = STATUS_NEEDS_REVIEW
+            values["detail"] = f"ai_failed:{type(exc).__name__}"
+            return values
+        decided = result.to_dict()
+        decided["rules"] = proposal.to_dict()
+        if result.confidence < AI_REVIEW_BELOW:
+            status = STATUS_NEEDS_REVIEW
+        elif len(result.parts) > 1:
+            status = STATUS_PROPOSED
+        else:
+            status = STATUS_SINGLE
+        values = {
+            "status": status,
+            "page_count": proposal.page_count,
+            "part_count": len(result.parts),
+            "confidence": round(result.confidence, 3),
+            "parts": json.dumps(decided),
+            "detail": "ai_page_ocr" if ocr_used else "ai",
+        }
+    return values
+
+
+def _rule_values(proposal: SplitProposal) -> dict:
     if proposal.needs_review:
         status = STATUS_NEEDS_REVIEW
     elif proposal.is_split:

@@ -1325,6 +1325,9 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 |-----------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, then Ghostscript) before marking an unparseable PDF as invalid.                                                          | `true`      |
 | `PDF_RASTERIZE_FALLBACK_ENABLED`  | If the repair fails, render the pages that are still readable to images (Poppler, 200 dpi, at most 200 pages) and continue with OCR. Costs an OCR run per page. | `false`     |
+| `SPLIT_PAGE_OCR_ENABLED`          | When a PDF has no text layer, read each page with Tesseract before looking for document boundaries (multi-document scans). | `true`      |
+| `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
+| `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
 
 ### Azure Document Intelligence (Legacy)
 
