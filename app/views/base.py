@@ -23,6 +23,7 @@ from app.utils.i18n import (
     get_suggested_languages,
     translate,
 )
+from app.views.admin_nav import build_admin_nav
 
 # Set up Jinja2 templates
 templates_dir = Path(__file__).parent.parent.parent / "frontend" / "templates"
@@ -43,6 +44,7 @@ templates.env.globals["max"] = max
 # ---------------------------------------------------------------------------
 
 templates.env.globals["supported_languages"] = SUPPORTED_LANGUAGES
+templates.env.globals["admin_nav"] = build_admin_nav
 templates.env.globals["_"] = lambda key, **kwargs: translate(key, "en", **kwargs)
 
 # Customize Jinja2Templates to include app_version in all templates

@@ -89,6 +89,24 @@
 - **Learning.** SDK 55 removes `tar` and introduces Zod through Expo CLI. The Expo CLI 55.0.37 override uses patched Zod 4.6.7. The published CLI's plugin metadata, output and MCP command schemas pass validation with this version.
 - **Prevention.** Keep Expo, React Native, native modules, Metro, Node and the EAS Xcode image on the SDK's supported versions. Audit the regenerated lockfile for both remaining and newly introduced advisories. Declare the SDK-matched Babel preset directly because the app's Babel configuration resolves it by name.
 
+## 2026-12-15 - [Scope the home page statistics to the signed-in user]
+
+- **Vulnerability.** In multi-user mode the home page counted all `FileRecord` rows without an owner filter and showed the instance totals (all files, files with OCR, today, this month) to every signed-in user. The admin decision for the platform row read `request.session["user"]` directly.
+- **Learning.** Aggregate counts are tenant data too. A dashboard number that is harmless on a single-user install tells every customer of a hosted instance how much the others upload.
+- **Prevention.** Counts on `FileRecord` go through `apply_owner_filter()` like any other query. Instance-wide numbers are computed only for administrators resolved through `get_admin_user()`, and are passed to the template under a separate name (`platform_stats`).
+
+## 2026-12-15 - [Require an administrator for queue statistics]
+
+- **Vulnerability.** `GET /api/queue/stats` and `GET /api/queue/pending-count` had no authentication dependency. Anyone who could reach the instance could read queue lengths, the names and arguments of running tasks, and the file names of documents in processing, across all accounts.
+- **Learning.** The dashboard page `/admin/queue` was protected, but the API it loads its data from was not. Protecting the HTML route says nothing about the JSON route behind it.
+- **Prevention.** Every router under `app/api/` declares its access on the route (`require_admin`, an owner dependency, or an explicit public marker). Queue internals need an administrator; the pending count needs a signed-in user. Tests call both endpoints anonymously with authentication enabled.
+
+## 2026-12-15 - [Serve the database wizard page to administrators only]
+
+- **Vulnerability.** `GET /database-wizard` rendered for anonymous visitors and included the masked database URL, which still shows the database host, name and user.
+- **Learning.** The wizard's API routes each checked for an administrator, the page that embeds server-side values did not. A masked secret is still configuration detail.
+- **Prevention.** A page that renders configuration values checks `get_admin_user()` before building its context. An anonymous sweep over all GET routes with authentication enabled lists what answers 200; anything outside the public pages and health probes is a finding.
+
 ## 2026-12-15 - [Per-account switch for AI processing]
 
 - **Vulnerability.** Document text of every account went to the AI provider (metadata, translation, AI checks, embeddings), and admin batch runs such as the split dry run could send page text of several accounts to an external model without any per-account choice.

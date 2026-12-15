@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Query, Session
 
 from app.utils.config_validator import get_provider_status, validate_storage_configs
 from app.utils.user_scope import get_current_owner_id
@@ -58,15 +58,17 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         and provider in ["dropbox", "nextcloud", "sftp", "s3", "ftp", "webdav", "google_drive", "onedrive"]
     )
 
+    from app.auth import get_admin_user
+    from app.config import settings
     from app.models import FileRecord
+    from app.utils.user_scope import apply_owner_filter
 
     today = datetime.now(timezone.utc).date()
 
-    # Global file counts (or per-user in multi-user mode)
-    from app.config import settings
-
+    # Admin status goes through get_current_user() so a revoked session cannot
+    # keep seeing instance-wide numbers.
+    is_admin = get_admin_user(request) is not None
     user = request.session.get("user") or {}
-    is_admin = user.get("is_admin", False)
     day_start = datetime.combine(today, time.min, tzinfo=timezone.utc)
     day_end = day_start + timedelta(days=1)
     month_start = day_start.replace(day=1)
@@ -75,32 +77,40 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     else:
         month_end = month_start.replace(month=month_start.month + 1)
 
+    def _file_counts(base: Query) -> dict[str, int]:
+        """Count files in *base* in total, with OCR text, today and this month."""
+        return {
+            "processed_files": base.scalar() or 0,
+            "files_today": base.filter(FileRecord.created_at >= day_start, FileRecord.created_at < day_end).scalar()
+            or 0,
+            "files_month": base.filter(FileRecord.created_at >= month_start, FileRecord.created_at < month_end).scalar()
+            or 0,
+            "files_with_ocr": base.filter(FileRecord.ocr_text.isnot(None)).scalar() or 0,
+        }
+
+    empty_counts = {"processed_files": 0, "files_today": 0, "files_month": 0, "files_with_ocr": 0}
+    platform_stats: dict[str, int] | None = None
     try:
-        total_files: int = db.query(func.count(FileRecord.id)).scalar() or 0
+        # The statistics every signed-in user sees cover only their own
+        # documents.  In single-user mode the filters are no-ops.
+        own_query = apply_owner_filter(db.query(func.count(FileRecord.id)), request)
+        if settings.multi_user_enabled:
+            own_query = own_query.filter(FileRecord.owner_id == get_current_owner_id(request))
+        own_counts = _file_counts(own_query)
 
-        files_today: int = (
-            db.query(func.count(FileRecord.id))
-            .filter(FileRecord.created_at >= day_start, FileRecord.created_at < day_end)
-            .scalar()
-            or 0
-        )
-
-        files_month: int = (
-            db.query(func.count(FileRecord.id))
-            .filter(FileRecord.created_at >= month_start, FileRecord.created_at < month_end)
-            .scalar()
-            or 0
-        )
-
-        files_with_ocr: int = db.query(func.count(FileRecord.id)).filter(FileRecord.ocr_text.isnot(None)).scalar() or 0
-
-        unique_users: int = (
-            db.query(func.count(func.distinct(FileRecord.owner_id))).filter(FileRecord.owner_id.isnot(None)).scalar()
-            or 0
-        )
+        # Instance-wide numbers are for administrators only.
+        if is_admin or not settings.multi_user_enabled:
+            platform_stats = _file_counts(db.query(func.count(FileRecord.id)))
+            platform_stats["unique_users"] = (
+                db.query(func.count(func.distinct(FileRecord.owner_id)))
+                .filter(FileRecord.owner_id.isnot(None))
+                .scalar()
+                or 0
+            )
     except Exception as e:
         logger.error(f"Error computing dashboard stats: {e}")
-        total_files = files_today = files_month = files_with_ocr = unique_users = 0
+        own_counts = dict(empty_counts)
+        platform_stats = {**empty_counts, "unique_users": 0} if is_admin else None
 
     # Per-user usage for the subscription widget (multi-user only)
     user_usage = None
@@ -118,11 +128,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
                 logger.error(f"Error fetching subscription info: {e}")
 
     stats = {
-        "processed_files": total_files,
-        "files_today": files_today,
-        "files_month": files_month,
-        "files_with_ocr": files_with_ocr,
-        "unique_users": unique_users,
+        **own_counts,
         "active_integrations": configured_providers,
         "storage_targets": configured_storage_targets,
     }
@@ -132,6 +138,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         {
             "request": request,
             "stats": stats,
+            "platform_stats": platform_stats,
             "user_usage": user_usage,
             "user_tier": user_tier,
             "multi_user_enabled": settings.multi_user_enabled,

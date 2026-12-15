@@ -328,3 +328,42 @@ class TestQueueDashboardViewFunction:
         assert call_args[0][0] == "queue_dashboard.html"
         context = call_args[0][1]
         assert "request" in context
+
+
+@pytest.mark.unit
+class TestQueueApiAccess:
+    """Queue internals are for administrators; the pending count needs a signed-in user."""
+
+    def test_stats_rejects_anonymous_and_non_admin_when_auth_enabled(self, client, monkeypatch):
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "auth_enabled", True)
+        assert client.get("/api/queue/stats").status_code == 403
+        with patch("app.auth.get_current_user", return_value={"email": "user@example.com", "is_admin": False}):
+            assert client.get("/api/queue/stats").status_code == 403
+
+    @patch("app.api.queue.redis.Redis")
+    @patch("app.api.queue._get_celery_inspect_stats", return_value={"workers_online": 0})
+    def test_stats_allows_admin_when_auth_enabled(self, _mock_inspect, mock_redis_cls, client, monkeypatch):
+        from app.config import settings
+
+        mock_redis_cls.from_url.return_value.llen.return_value = 0
+        monkeypatch.setattr(settings, "auth_enabled", True)
+        with patch("app.auth.get_current_user", return_value={"email": "admin@example.com", "is_admin": True}):
+            assert client.get("/api/queue/stats").status_code == 200
+
+    def test_pending_count_rejects_anonymous_when_auth_enabled(self, client, monkeypatch):
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "auth_enabled", True)
+        with patch("app.api.queue.get_current_owner_id", return_value=None):
+            assert client.get("/api/queue/pending-count").status_code == 401
+
+    @patch("app.api.queue.redis.Redis")
+    def test_pending_count_allows_signed_in_user(self, mock_redis_cls, client, monkeypatch):
+        from app.config import settings
+
+        mock_redis_cls.from_url.return_value.llen.return_value = 0
+        monkeypatch.setattr(settings, "auth_enabled", True)
+        with patch("app.api.queue.get_current_owner_id", return_value="alice"):
+            assert client.get("/api/queue/pending-count").status_code == 200

@@ -1733,9 +1733,10 @@ class TestBackupView:
 
     def test_backup_dashboard_admin(self, admin_client):
         """GET /admin/backup returns 200 for admin users."""
-        resp = admin_client.get("/admin/backup")
+        with patch("app.auth.get_current_user", return_value={"email": "admin@test.com", "is_admin": True}):
+            resp = admin_client.get("/admin/backup", follow_redirects=False)
         assert resp.status_code == 200
-        assert b"Backup" in resp.content
+        assert b"Backup Management" in resp.content
 
     def test_backup_dashboard_renders_actionable_storage_failure(self, admin_client, bk_engine):
         """A failed preflight is visible with capacity, remedy, and backend-correct restore type."""
