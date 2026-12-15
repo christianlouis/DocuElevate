@@ -88,3 +88,9 @@
 - **Vulnerability.** Expo SDK 54's CLI required `tar` 7.x, while the remaining advisories require removing `tar` rather than forcing incompatible tar 8 APIs into the SDK 54 CLI.
 - **Learning.** SDK 55 removes `tar` and introduces Zod through Expo CLI. The Expo CLI 55.0.37 override uses patched Zod 4.6.7. The published CLI's plugin metadata, output and MCP command schemas pass validation with this version.
 - **Prevention.** Keep Expo, React Native, native modules, Metro, Node and the EAS Xcode image on the SDK's supported versions. Audit the regenerated lockfile for both remaining and newly introduced advisories. Declare the SDK-matched Babel preset directly because the app's Babel configuration resolves it by name.
+
+## 2026-12-15 - [Scope the home page statistics to the signed-in user]
+
+- **Vulnerability.** In multi-user mode the home page counted all `FileRecord` rows without an owner filter and showed the instance totals (all files, files with OCR, today, this month) to every signed-in user. The admin decision for the platform row read `request.session["user"]` directly.
+- **Learning.** Aggregate counts are tenant data too. A dashboard number that is harmless on a single-user install tells every customer of a hosted instance how much the others upload.
+- **Prevention.** Counts on `FileRecord` go through `apply_owner_filter()` like any other query. Instance-wide numbers are computed only for administrators resolved through `get_admin_user()`, and are passed to the template under a separate name (`platform_stats`).
