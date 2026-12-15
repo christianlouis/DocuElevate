@@ -12,6 +12,7 @@
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/google_drive_callback.html` where `folderName` received from the `google.picker.Document.NAME` API was directly inserted into `innerHTML` without sanitization.
 **Learning:** Third-party APIs that return user-controlled data, such as folder or file names from Google Drive Picker, are untrusted and must be sanitized before DOM insertion. Do not trust external data blindly even if it comes from reputable providers.
 **Prevention:** Use a sanitization function like `escapeHtml` to escape dangerous characters (`<`, `>`, `&`, `"`, `'`) before assigning dynamic content to `.innerHTML`, or assign text specifically via `.textContent`.
+
 ## 2026-06-26 - Fix Path Traversal in Automation Upload Endpoint
 
 **Vulnerability:** The endpoint `/api/automation/actions/upload` relied solely on `os.path.basename()` to sanitize file names. This is insufficient to prevent path traversal since it may not correctly strip OS-specific paths (like Windows paths evaluated on Linux) or certain special characters, allowing malicious users to write files outside the intended upload directory.
@@ -19,14 +20,17 @@
 **Learning:** Relying solely on `os.path.basename` is an incomplete protection mechanism against path traversal in file uploads.
 
 **Prevention:** Always use a dedicated filename sanitization utility (such as `sanitize_filename` from `app.utils.filename_utils`) to rigorously strip directory components, path separators, and `..` patterns from untrusted input before using it to write files to disk.
+
 ## 2026-06-27 - [Fix DOM-based XSS in upload.js]
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/static/js/upload.js` because a locally defined `_escapeHtml` function was used to sanitize file names. This local function failed to escape double (`"`) and single (`'`) quotes, which allowed attackers to break out of HTML attributes (e.g., `title="${safeFileName}"`) and execute arbitrary JavaScript during file uploads.
 **Learning:** Locally redefining security-critical functions like HTML sanitizers is risky and often leads to incomplete implementations. Even if `<`, `>`, and `&` are escaped, unescaped quotes remain highly dangerous when injected into HTML attributes.
 **Prevention:** Always use a single, centrally defined and well-tested global sanitization function (`window.escapeHtml` in this codebase) that properly handles all dangerous characters (`<`, `>`, `&`, `"`, `'`) for any DOM insertion, especially when dealing with attributes.
+
 ## 2026-06-27 - [Fix DOM-based XSS by unifying escapeHtml]
 **Vulnerability:** A minor functional issue existed in `frontend/static/js/upload.js` because a locally defined `_escapeHtml` function was used to sanitize file names instead of the global `window.escapeHtml`. Although it successfully escaped quotes, `window.escapeHtml` offers unified robust handling across all elements. Also, null inputs may have thrown exceptions in some functions.
 **Learning:** Having local duplicates of HTML escaping functions risks maintenance headaches and missing improvements applied to the centralized implementation.
 **Prevention:** Use a central `escapeHtml` definition, specifically `window.escapeHtml`, across all vanilla JS files to ensure consistent sanitization.
+
 ## 2026-07-07 - [Fix XSS in queue_dashboard.html]
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/queue_dashboard.html` due to a locally defined `escapeHtml` function that relied on `document.createElement('div').textContent` and `.innerHTML`. This method fails to escape quotes (both single and double), allowing attackers to break out of HTML attributes (e.g., `title="${escapeHtml(t.args)}"`) and execute arbitrary JavaScript.
 **Learning:** Locally redefining security-critical functions like HTML sanitizers is risky. Furthermore, using DOM manipulation (`textContent` to `innerHTML`) for sanitization is insufficient for attribute contexts where quotes must be escaped.
@@ -36,6 +40,7 @@
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in several templates because they used a locally defined `escapeHtml` function that did not properly escape quotes or fell out of sync with the global standard. This allowed attackers to break out of HTML attributes in contexts like `queue_dashboard.html`.
 **Learning:** Locally redefining security-critical functions like HTML sanitizers is risky. They can fail to properly escape attributes or become out-of-date compared to centralized functions.
 **Prevention:** Rely on a centralized, robust escaping function (such as `window.escapeHtml` in `common.js`) that uses regex to escape all dangerous characters (`<`, `>`, `&`, `"`, `'`). Do not redefine sanitization logic locally within templates.
+
 ## 2026-07-09 - [Fix DOM-based XSS in search.html encodeActionValue]
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/search.html` where `encodeActionValue` used `encodeURIComponent` which does not escape single quotes. Since the encoded value was injected into `onclick` attributes enclosed in single quotes, an attacker could break out of the string literal and execute arbitrary JavaScript.
 **Learning:** `encodeURIComponent` does not escape single quotes. If you inject its output into HTML attributes delimited by single quotes, it leads to XSS.
@@ -45,22 +50,27 @@
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/similarity_dashboard.html` where `escapeAttr` was locally defined to only replace quotes (`"` and `'`), failing to escape `<` and `>`. Because these values were injected into `innerHTML`, attributes could contain payload that would render improperly, although the attribute context XSS vector via unescaped quotes was somewhat handled, escaping `<` and `>` is critical.
 **Learning:** Locally redefining HTML escape functions is dangerous. `escapeAttr` missed critical characters like `<` and `>` leading to potential vulnerabilities.
 **Prevention:** Rely on a centralized, robust escaping function (`window.escapeHtml` in `common.js`) that uses regex to escape all dangerous characters (`<`, `>`, `&`, `"`, `'`). Do not redefine sanitization logic locally.
+
 ## 2026-07-24 - [Fix DOM-based XSS in onedrive_callback.html]
 **Vulnerability:** A DOM-based Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/onedrive_callback.html` where `tenantId` (derived from URL parameters or session storage) was directly concatenated into an HTML string and injected into the DOM via `.innerHTML`.
 **Learning:** Even though `tenantId` is seemingly just a UUID or domain, it is unvalidated input that can be maliciously crafted by an attacker (e.g., via a phishing link containing an injected script). Assigning it directly to `.innerHTML` exposes the page to XSS.
 **Prevention:** To prevent DOM-based XSS when displaying user-controlled text in vanilla JavaScript, prefer safe DOM manipulation (e.g., `document.createElement()` and `.textContent`) over string concatenation with `.innerHTML`. Even if global sanitization functions like `escapeHtml` are available, using native `.textContent` prevents XSS inherently by design.
+
 ## 2026-08-22 - [Fix DOM-based XSS in status_dashboard.html]
 **Vulnerability:** A Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/status_dashboard.html` where unescaped external API data (`data.message` and `data.token_info.expires_in_human`) was directly concatenated and injected into the DOM via `.innerHTML`.
 **Learning:** Even if some variables in a string are wrapped in `escapeHtml()`, assigning the final concatenated string to `.innerHTML` can still be vulnerable if any part of the string contains untrusted data or if the structure allows escaping boundaries. It is safer to use native DOM methods.
 **Prevention:** Always use safe DOM manipulation techniques like `document.createElement()`, `document.createTextNode()`, and `.textContent` instead of `.innerHTML` when handling untrusted data, even if it comes from an internal API.
+
 ## 2026-11-28 - [Fix admin guards bypassing session revocation, refuse the published demo SESSION_SECRET]
 **Vulnerability:** About ten admin API dependencies and five admin views authorized requests by reading `request.session["user"]["is_admin"]` directly. That trusts the signed cookie alone and skips the server-side session check in `get_current_user()`, so revoked sessions and demoted admins kept admin access until the cookie expired (30 days by default). Separately, `.env.demo` shipped a concrete `SESSION_SECRET` and the README quickstart copies that file to `.env`. Anyone with the public key could forge an admin cookie, and that cookie passed those guards.
 **Learning:** A signed session cookie proves who issued it, not that the session is still valid. Every authorization decision has to go through the central helper that checks revocation. Example config files must never contain real-looking secrets, because people deploy them unchanged.
 **Prevention:** Use `app.auth.require_admin` / `get_admin_user` (or `get_current_user`) for every admin check, and never `request.session.get("user")`. `PUBLICLY_KNOWN_SESSION_SECRETS` in `app/config.py` stops the known value from being used as the active key; it is still accepted as `SESSION_SECRET_PREVIOUS` so operators can rotate away from it.
+
 ## 2026-11-30 - [Stripe webhook fails closed without STRIPE_WEBHOOK_SECRET]
 **Vulnerability:** `POST /api/billing/webhook` verified the Stripe signature only when `STRIPE_WEBHOOK_SECRET` was set. Without it, the handler logged a warning and built the event from the raw request body, so anyone who could reach the endpoint could send forged `checkout.session.completed` or `customer.subscription.*` events and change any user's subscription tier.
 **Learning:** A "warn and continue" fallback on a public endpoint is the same as no check at all, because the warning is only seen after the damage.
 **Prevention:** Public endpoints that rely on a verifying secret reject requests (503) while the secret is unset. Never parse an unverified payload as a trusted event.
+
 ## 2026-11-30 - [Auth endpoints throttled, SSRF checks for user integrations]
 **Vulnerability:** (1) Rate limiting was configured but never applied: `slowapi` was set up in `app/main.py`, yet no endpoint carried a limit and no middleware enforced the default, so login, signup and password-reset endpoints accepted unlimited attempts. (2) User integrations (WebDAV, Nextcloud, S3 endpoint, FTP, SFTP, SMTP, Paperless) and WebDAV/Nextcloud/S3 watch folders could point at private or internal hosts. Only the "test connection" buttons checked this, so saving such a config and letting the worker connect reached internal services (SSRF). IMAP accounts were checked when polling but not when saved.
 **Learning:** A limiter object on `app.state` does nothing until a route uses it; check that a control actually fires, not that it is configured. An SSRF check in a "test" endpoint does not protect the code path that really connects.
@@ -112,3 +122,9 @@
 - **Vulnerability.** `/admin/plans` and `/admin/stripe-wizard` only required a login. Their APIs were admin-only, so nothing could be changed, but every signed-in user could open the admin pages.
 - **Learning.** A path under `/admin` does not protect itself, and a test that expects 200 without an administrator had fixed the gap in place.
 - **Prevention.** Every page in the admin frame is covered by one parametrised test (`tests/test_admin_layout_pages.py`) that expects the sidebar for an administrator and a redirect for everyone else. A new admin page is added to that list.
+
+## 2026-12-15 - [Per-account switch for AI processing]
+
+- **Vulnerability.** Document text of every account went to the AI provider (metadata, translation, AI checks, embeddings), and admin batch runs such as the split dry run could send page text of several accounts to an external model without any per-account choice.
+- **Learning.** AI calls are spread over many tasks and helpers. An explicit check at each call site misses new ones, and a global flag cannot express one account's choice.
+- **Prevention.** `UserProfile.ai_processing_enabled` (NULL = `AI_PROCESSING_DEFAULT_ENABLED`). Tasks skip AI steps for accounts with AI off, and a Celery `task_prerun` guard blocks every AI chat call, embedding call and cloud OCR call in tasks whose `file_id`/`owner_id` belongs to such an account. Lookups fail closed. Batch jobs over several owners (split dry run, embedding backfill, knowledge research) check each file's owner. New AI call sites must go through `get_ai_provider()`, `generate_embeddings()` or call `ensure_ai_allowed()`.

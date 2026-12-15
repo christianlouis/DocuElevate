@@ -256,6 +256,32 @@
     </div>
   </section>
 
+  <!-- ── AI processing card ─────────────────────────────────────────────── -->
+  <section
+    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
+    aria-labelledby="ai-heading"
+  >
+    <h2 id="ai-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-4">
+      <i class="fas fa-robot text-gray-400 mr-2" aria-hidden="true"></i>{{ _("profile.ai_heading") }}
+    </h2>
+    <label for="ai-toggle" class="flex items-start gap-3 cursor-pointer" style="min-height:44px;">
+      <input
+        id="ai-toggle"
+        type="checkbox"
+        x-model="form.ai_processing_enabled"
+        class="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+        aria-describedby="ai-hint"
+      />
+      <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ _("profile.ai_toggle_label") }}</span>
+    </label>
+    <p id="ai-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+      {{ _("profile.ai_toggle_hint") }}
+    </p>
+    <p class="mt-2 text-xs text-amber-700 dark:text-amber-400" x-show="!form.ai_processing_enabled">
+      {{ _("profile.ai_off_effects") }}
+    </p>
+  </section>
+
   <!-- Save button -->
   <div class="flex justify-end">
     <button
@@ -562,6 +588,7 @@ function profileSettings() {
       preferred_language: '',
       preferred_theme: 'system',
       default_document_language: '',
+      ai_processing_enabled: true,
     },
 
     pwForm: {
@@ -586,6 +613,7 @@ function profileSettings() {
         this.form.preferred_language = data.preferred_language || '';
         this.form.preferred_theme    = data.preferred_theme  || 'system';
         this.form.default_document_language = data.default_document_language || '';
+        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
         this._initialLanguage = this.form.preferred_language;
       } catch (_e) {
         // Silently ignore — user might not be logged in (rare for this page)
