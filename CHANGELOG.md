@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.218.0 (2026-12-15)
+
+### Features
+
+- **admin**: Admin area with sidebar, and own numbers on the home page
+  ([#1418](https://github.com/christianlouis/DocuElevate/pull/1418),
+  [`ea4e31d`](https://github.com/christianlouis/DocuElevate/commit/ea4e31d248b6c35a6965e1bbcd89bda69b7e9f7e))
+
+
+## v0.217.0 (2026-12-15)
+
+### Features
+
+- **privacy**: Show users which data processors receive their data
+  ([#1419](https://github.com/christianlouis/DocuElevate/pull/1419),
+  [`3837f1c`](https://github.com/christianlouis/DocuElevate/commit/3837f1cc56291b56d8da468f1b2cae50969f6c0a))
+
+
+## v0.216.0 (2026-12-15)
+
+### Features
+
+- **privacy**: Per-account switch for AI processing
+  ([#1417](https://github.com/christianlouis/DocuElevate/pull/1417),
+  [`0ddb348`](https://github.com/christianlouis/DocuElevate/commit/0ddb3481036c5c91af70bbe12dbb82096b2f93b3))
+
+
 ## v0.215.0 (2026-12-15)
 
 ### Features

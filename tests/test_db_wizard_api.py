@@ -375,3 +375,19 @@ class _NoOpContextManager:
 
     def __exit__(self, *args):
         pass
+
+
+@pytest.mark.unit
+def test_database_wizard_page_redirects_non_admins_when_auth_enabled(client, monkeypatch):
+    """The wizard page shows the masked database URL and is for administrators only."""
+    from unittest.mock import patch
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    with patch("app.views.db_wizard.get_admin_user", return_value=None):
+        response = client.get("/database-wizard", follow_redirects=False)
+    assert response.status_code == 302
+
+    with patch("app.views.db_wizard.get_admin_user", return_value={"is_admin": True}):
+        assert client.get("/database-wizard").status_code == 200

@@ -686,7 +686,8 @@ class TestAuditLogView:
 
     def test_audit_logs_page_loads(self, client):
         """GET /admin/audit-logs returns 200 and renders the template."""
-        resp = client.get("/admin/audit-logs")
+        with patch("app.auth.get_current_user", return_value={"email": "admin@test.com", "is_admin": True}):
+            resp = client.get("/admin/audit-logs", follow_redirects=False)
         assert resp.status_code == 200
         assert "Audit Logs" in resp.text
 
