@@ -128,7 +128,7 @@ class ProfileUpdateRequest(BaseModel):
     )
     preferred_design: str | None = Field(
         default=None,
-        description="UI design: 'calm', 'paper', 'precision' or 'classic'. Empty string = instance default. "
+        description="UI design: 'docuelevate', 'calm', 'paper', 'precision' or 'classic'. Empty string = instance default. "
         "Omit to keep it.",
     )
     default_document_language: str | None = Field(

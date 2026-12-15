@@ -13,9 +13,9 @@ FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 @pytest.mark.unit
 class TestThemeSetting:
-    def test_default_is_calm(self):
-        assert settings.ui_theme == "calm"
-        assert DEFAULT_UI_THEME == "calm"
+    def test_default_is_docuelevate(self):
+        assert settings.ui_theme == "docuelevate"
+        assert DEFAULT_UI_THEME == "docuelevate"
 
     def test_metadata_options_match_known_themes(self):
         meta = SETTING_METADATA["ui_theme"]
@@ -24,7 +24,7 @@ class TestThemeSetting:
         assert meta["restart_required"] is False
         assert tuple(meta["options"]) == UI_THEMES
 
-    @pytest.mark.parametrize("value", ["calm", "paper", "precision", "classic", " Paper "])
+    @pytest.mark.parametrize("value", ["docuelevate", "calm", "paper", "precision", "classic", " Paper "])
     def test_resolve_known_theme(self, value):
         assert resolve_ui_theme(value) == value.strip().lower()
 
@@ -67,8 +67,8 @@ class TestThemeHtml:
     def test_base_template_carries_theme(self, client):
         response = client.get("/about")
         assert response.status_code == 200
-        assert b'data-theme="calm"' in response.content
-        assert b'data-theme-default="calm"' in response.content
+        assert b'data-theme="docuelevate"' in response.content
+        assert b'data-theme-default="docuelevate"' in response.content
         assert b"uiTheme" in response.content
 
     def test_unknown_setting_value_is_not_rendered(self, client, monkeypatch):
@@ -76,7 +76,7 @@ class TestThemeHtml:
         response = client.get("/about")
         assert response.status_code == 200
         assert b"<b>x</b>" not in response.content
-        assert b'data-theme="calm"' in response.content
+        assert b'data-theme="docuelevate"' in response.content
 
     def test_configured_theme_is_rendered(self, client, monkeypatch):
         monkeypatch.setattr(settings, "ui_theme", "paper")
@@ -101,7 +101,7 @@ class TestThemeHtml:
 def test_standalone_pages_carry_theme(template):
     """Pages that do not extend base.html set the theme themselves."""
     html = (FRONTEND / "templates" / template).read_text(encoding="utf-8")
-    assert "data-theme=\"{{ ui_theme | default('calm') }}\"" in html
+    assert "data-theme=\"{{ ui_theme | default('docuelevate') }}\"" in html
     assert "localStorage.getItem('uiTheme')" in html
 
 

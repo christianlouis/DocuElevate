@@ -134,9 +134,10 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
 
     <fieldset class="mb-6">
       <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ _("profile.design_label") }}</legend>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {% set theme_options = [
           ("", _("profile.theme_default"), _("profile.theme_default_hint"), ["#ffffff", "#e5e7eb", "#6b7280"]),
+          ("docuelevate", _("profile.theme_docuelevate"), _("profile.theme_docuelevate_hint"), ["#f8fafc", "#1e40af", "#3b82f6"]),
           ("calm", _("profile.theme_calm"), _("profile.theme_calm_hint"), ["#f5f8f8", "#006b63", "#162f32"]),
           ("paper", _("profile.theme_paper"), _("profile.theme_paper_hint"), ["#faf7f1", "#924327", "#302920"]),
           ("precision", _("profile.theme_precision"), _("profile.theme_precision_hint"), ["#f4f6fc", "#3648b6", "#172139"]),

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ ui_theme | default('calm') }}">
+<html lang="en" data-theme="{{ ui_theme | default('docuelevate') }}">
   <head>
     <script>
       (function () {
         var t = localStorage.getItem('uiTheme');
-        if (t && /^(calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
       })();
     </script>
     <meta charset="UTF-8" />

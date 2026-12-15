@@ -11,5 +11,6 @@ Latin subset only (covers German umlauts and ß). Taken from the Fontsource npm 
 | `source-sans-3-latin-wght-normal.woff2` | Source Sans 3 (variable weight) | SIL Open Font License 1.1 |
 | `source-serif-4-latin-wght-normal.woff2` | Source Serif 4 (variable weight) | SIL Open Font License 1.1 |
 | `ibm-plex-mono-latin-400-normal.woff2` | IBM Plex Mono 400 | SIL Open Font License 1.1 |
+| `open-sans-latin-wght-normal.woff2` | Open Sans (variable weight), used by the DocuElevate theme where Segoe UI is missing | SIL Open Font License 1.1 |
 
 The full licence text is at https://openfontlicense.org/open-font-license-official-text/.

@@ -1875,7 +1875,7 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 | **Variable**               | **Description**                                                                                                                                  | **Default** |
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `UI_DEFAULT_COLOR_SCHEME`  | Default colour scheme for all users. Options: `system` (follow OS preference), `light`, `dark`. Users can always override with the navbar toggle. | `system`    |
-| `UI_THEME`                 | Default look for all users. Options: `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `calm`. | `calm`      |
+| `UI_THEME`                 | Default look for all users. Options: `docuelevate` (brand blue from the logo), `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `docuelevate`. | `docuelevate` |
 
 **How it works:**
 

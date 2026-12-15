@@ -147,7 +147,7 @@ The footer in `base.html` holds the copyright line, the legal links (Privacy, Im
 
 ## Themes
 
-The interface has four themes: `calm` (default), `paper`, `precision` and `classic` (the look before themes).
+The interface has five themes: `docuelevate` (default, brand colours from the logo), `calm`, `paper`, `precision` and `classic` (the look before themes).
 A theme is a block of CSS variables in `frontend/themes.css` on `<html data-theme="…">`. It remaps Tailwind's
 `blue-*` and `indigo-*` (accent), `gray-*` (neutrals), `--font-sans` and the radii, plus `--dk-*` for dark mode.
 Templates therefore keep using plain Tailwind classes such as `bg-blue-600` or `text-gray-500`; do not hard-code

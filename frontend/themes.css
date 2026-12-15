@@ -56,6 +56,70 @@
   src: url("/static/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
 }
 
+@font-face {
+  font-family: "Open Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 800;
+  src: url("/static/fonts/open-sans-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+/* ── DocuElevate: the brand look (logo blue #3B82F6, app blue #1E40AF) ───── */
+html[data-theme="docuelevate"] {
+  --color-blue-50: #eef4ff;
+  --color-blue-100: #dce8fe;
+  --color-blue-200: #bfd4fe;
+  --color-blue-300: #93b8fd;
+  --color-blue-400: #6098fa;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #1e40af;
+  --color-blue-700: #1a3794;
+  --color-blue-800: #172e78;
+  --color-blue-900: #14275f;
+  --color-blue-950: #0c1838;
+  --color-indigo-50: #eef4ff;
+  --color-indigo-100: #dce8fe;
+  --color-indigo-200: #bfd4fe;
+  --color-indigo-300: #93b8fd;
+  --color-indigo-400: #6098fa;
+  --color-indigo-500: #3b82f6;
+  --color-indigo-600: #1e40af;
+  --color-indigo-700: #1a3794;
+  --color-indigo-800: #172e78;
+  --color-indigo-900: #14275f;
+  --color-indigo-950: #0c1838;
+  --color-gray-50: #f8fafc;
+  --color-gray-100: #f1f5f9;
+  --color-gray-200: #e2e8f0;
+  --color-gray-300: #cbd5e1;
+  --color-gray-400: #94a3b8;
+  --color-gray-500: #64748b;
+  --color-gray-600: #475569;
+  --color-gray-700: #334155;
+  --color-gray-800: #1e293b;
+  --color-gray-900: #0f172a;
+  --color-gray-950: #020617;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
+  --dk-bg: #0b1222;
+  --dk-surface: #111b30;
+  --dk-surface-2: #1a2640;
+  --dk-surface-3: #24324f;
+  --dk-text-strong: #f5f8ff;
+  --dk-text: #e2e8f4;
+  --dk-text-soft: #c5cfe2;
+  --dk-muted: #a3b3cc;
+  --dk-muted-2: #7f8fab;
+  --dk-accent: #8fb4fb;
+  --dk-primary-tint: #172a55;
+  --dk-primary-text: #bcd3fd;
+}
+html[data-theme="docuelevate"] :is(h1, h2, .font-display) {
+  letter-spacing: -0.015em;
+}
+
 /* ── Calm: petrol, quiet, generous ────────────────────────────────────────── */
 html[data-theme="calm"] {
   --color-blue-50: #eef7f6;
@@ -225,6 +289,7 @@ html[data-theme="precision"] {
 
 /* Every theme: body text uses the theme font (Tailwind's preflight sets it on
    html, but some templates set font-family inline). */
+html[data-theme="docuelevate"] body,
 html[data-theme="calm"] body,
 html[data-theme="paper"] body,
 html[data-theme="precision"] body {
@@ -233,6 +298,7 @@ html[data-theme="precision"] body {
 
 /* Dark mode: accent-coloured text and links use the light accent of the theme
    so they stay readable on dark surfaces. */
+html.dark[data-theme="docuelevate"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700),
 html.dark[data-theme="calm"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700),
 html.dark[data-theme="paper"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700),
 html.dark[data-theme="precision"] :is(.text-blue-600, .text-blue-700, .text-indigo-600, .text-indigo-700) {

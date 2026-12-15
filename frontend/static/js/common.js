@@ -170,7 +170,7 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', fun
 // default" (data-theme-default on <html>, from the UI_THEME setting).
 // ---------------------------------------------------------------------------
 
-var UI_THEMES = ['calm', 'paper', 'precision', 'classic'];
+var UI_THEMES = ['docuelevate', 'calm', 'paper', 'precision', 'classic'];
 
 /**
  * Apply a theme and remember it in this browser.
@@ -180,7 +180,7 @@ var UI_THEMES = ['calm', 'paper', 'precision', 'classic'];
  */
 function setUiTheme(name) {
   var root = document.documentElement;
-  var fallback = root.getAttribute('data-theme-default') || 'calm';
+  var fallback = root.getAttribute('data-theme-default') || 'docuelevate';
   var known = name && UI_THEMES.indexOf(name) !== -1;
   var effective = known ? name : fallback;
   root.setAttribute('data-theme', effective);

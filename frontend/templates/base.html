@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="{{ current_locale | default('en') }}"
       data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}"
-      data-theme="{{ ui_theme | default('calm') }}"
-      data-theme-default="{{ ui_theme | default('calm') }}"
+      data-theme="{{ ui_theme | default('docuelevate') }}"
+      data-theme-default="{{ ui_theme | default('docuelevate') }}"
       data-theme-account="{{ ui_account_design | default('') }}"
       data-color-scheme-account="{{ ui_account_color_scheme | default('') }}"
       data-signed-in="{{ '1' if ui_signed_in else '' }}">
@@ -30,7 +30,7 @@
         if (scheme === 'dark' || (scheme === 'system' && prefersDark)) {
           root.classList.add('dark');
         }
-        if (!signedIn && storedTheme && /^(calm|paper|precision|classic)$/.test(storedTheme)) {
+        if (!signedIn && storedTheme && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
           root.setAttribute('data-theme', storedTheme);
         }
       })();

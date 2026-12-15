@@ -1833,12 +1833,12 @@ class Settings(BaseSettings):
     )
 
     ui_theme: str = Field(
-        default="calm",
+        default="docuelevate",
         description=(
             "Default look of the web interface. "
-            "Options: 'calm' (petrol, quiet), 'paper' (warm, serif headings), "
+            "Options: 'docuelevate' (brand blue, default), 'calm' (petrol, quiet), 'paper' (warm, serif headings), "
             "'precision' (cool, compact), 'classic' (the look before themes). "
-            "Individual users can pick another theme under Account > Profile; their choice is kept in the browser."
+            "Individual users can pick another theme under Account > Profile; their choice is saved to their account."
         ),
     )
 

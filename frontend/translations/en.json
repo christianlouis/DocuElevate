@@ -2866,6 +2866,8 @@
   "profile.appearance_hint": "Pick how DocuElevate looks for you. The choice applies right away and is saved to your account.",
   "profile.theme_default": "Default",
   "profile.theme_default_hint": "Whatever your administrator set",
+  "profile.theme_docuelevate": "DocuElevate",
+  "profile.theme_docuelevate_hint": "Brand blue from the logo, clear",
   "profile.theme_calm": "Calm",
   "profile.theme_calm_hint": "Petrol, quiet, generous",
   "profile.theme_paper": "Paper",

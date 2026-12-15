@@ -132,10 +132,10 @@ def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
         db.close()
 
 
-UI_THEMES: tuple[str, ...] = ("calm", "paper", "precision", "classic")
+UI_THEMES: tuple[str, ...] = ("docuelevate", "calm", "paper", "precision", "classic")
 """Theme names the stylesheet knows (frontend/themes.css). Keep in sync with settings_service options."""
 
-DEFAULT_UI_THEME = "calm"
+DEFAULT_UI_THEME = "docuelevate"
 
 
 def resolve_ui_theme(value: object) -> str:
