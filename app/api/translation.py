@@ -16,6 +16,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.ai_consent import ai_enabled_for_owner, require_ai_for_request
 from app.utils.ai_provider import get_ai_provider
 from app.utils.user_scope import apply_owner_filter
 
@@ -84,6 +85,12 @@ def translate_on_the_fly(
     ``/files/{file_id}/translation/default`` endpoint instead.
     """
     record = _get_file_or_404(db, file_id, request)
+    require_ai_for_request(request, db)
+    if not ai_enabled_for_owner(record.owner_id, db=db):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="AI processing is turned off for the owner of this document.",
+        )
 
     source_text = record.ocr_text
     if not source_text:

@@ -12,6 +12,7 @@ from app.models import FileRecord
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.ai_consent import ai_enabled_for_file
 from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
@@ -101,9 +102,13 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 if file_record:
                     file_id = file_record.id
 
-    if not is_ai_provider_configured():
+    ai_off_for_account = not ai_enabled_for_file(file_id)
+    if ai_off_for_account or not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
-        message = f"AI provider '{provider}' is not configured; continuing without extracted metadata"
+        if ai_off_for_account:
+            message = "AI processing is turned off for this account; continuing without extracted metadata"
+        else:
+            message = f"AI provider '{provider}' is not configured; continuing without extracted metadata"
         logger.info("[%s] %s", task_id, message)
         log_task_progress(
             task_id,

@@ -19,6 +19,7 @@ from app.auth import get_current_user, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
+from app.utils.ai_consent import ai_enabled_file_condition, require_ai_for_request
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,7 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
         apply_owner_filter(
             db.query(FileRecord.id, FileRecord.filehash, func.length(FileRecord.ocr_text)).filter(
                 FileRecord.is_duplicate.is_(False),
+                ai_enabled_file_condition(),
                 FileRecord.ocr_text.isnot(None),
                 func.length(func.trim(FileRecord.ocr_text)) > 0,
             ),
@@ -278,6 +280,17 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
             detail="Document research queue is unavailable",
         ) from exc
     return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=_research_job_payload(job))
+
+
+def _results_allowing_ai(db: Session, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop passages from documents whose owner has AI processing turned off (e.g. shared files)."""
+    ids = {int(result["document_id"]) for result in results if result.get("document_id") is not None}
+    if not ids:
+        return results
+    allowed = {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(ids), ai_enabled_file_condition())}
+    return [
+        result for result in results if result.get("document_id") is not None and int(result["document_id"]) in allowed
+    ]
 
 
 def _require_enabled() -> None:
@@ -537,6 +550,7 @@ def _search_knowledge(request: Request, body: KnowledgeSearchRequest, db: Sessio
 @require_login
 def search_knowledge(request: Request, body: KnowledgeSearchRequest, db: DbSession) -> dict[str, Any]:
     """Return source-backed document passages visible to the caller."""
+    require_ai_for_request(request, db)
     return _search_knowledge(request, body, db)
 
 
@@ -763,6 +777,7 @@ def _cited_sources(answer: str, sources: list[dict[str, Any]]) -> list[dict[str,
 @require_login
 def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSession) -> Any:
     """Answer a question from owner-scoped document evidence with citations."""
+    require_ai_for_request(request, db)
     if _is_research_question(body.message):
         return _queue_research_job(request, body, db)
     retrieval_query = _rag_retrieval_query(body)
@@ -775,7 +790,7 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
         ),
         db,
     )
-    results = search_result["results"]
+    results = _results_allowing_ai(db, search_result["results"])
     coverage = {
         "strategy": "focused_answer",
         "evidence_documents": len(results),
@@ -889,6 +904,7 @@ def get_knowledge_document(request: Request, file_id: int, db: DbSession) -> dic
 def index_knowledge_document(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
     """Queue an idempotent vector-index refresh for one accessible document."""
     _require_enabled()
+    require_ai_for_request(request, db)
     query = db.query(FileRecord).filter(FileRecord.id == file_id)
     record = apply_owner_filter(query, request).first()
     if record is None:
@@ -911,6 +927,7 @@ def reindex_knowledge(
 ) -> dict[str, Any]:
     """Queue accessible OCR-backed documents for idempotent indexing."""
     _require_enabled()
+    require_ai_for_request(request, db)
     query = (
         db.query(FileRecord).filter(FileRecord.ocr_text.isnot(None), FileRecord.ocr_text != "").order_by(FileRecord.id)
     )

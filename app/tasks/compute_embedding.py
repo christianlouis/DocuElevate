@@ -113,6 +113,14 @@ def compute_document_embedding(self, file_id: int) -> dict:
             update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
             return {"status": "skipped", "detail": "No OCR text available"}
 
+        from app.utils.ai_consent import ai_enabled_for_owner
+
+        if not ai_enabled_for_owner(file_record.owner_id, db=db):
+            message = "AI processing is turned off for this account; embedding skipped"
+            log_task_progress(task_id, "compute_embedding", "skipped", message, file_id=file_id)
+            update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
+            return {"status": "skipped", "detail": message}
+
         if not is_ai_provider_configured():
             provider = (settings.ai_provider or "openai").lower()
             message = f"AI provider '{provider}' is not configured; embedding skipped"
@@ -207,6 +215,8 @@ def backfill_missing_embeddings(self) -> dict:
         logger.info("[%s] Backfill skipped: AI provider '%s' is not configured", task_id, provider)
         return {"queued": 0, "status": "skipped", "detail": "AI provider is not configured"}
 
+    from app.utils.ai_consent import ai_enabled_file_condition
+
     with SessionLocal() as db:
         candidates = (
             db.query(FileRecord.id)
@@ -214,6 +224,7 @@ def backfill_missing_embeddings(self) -> dict:
                 FileRecord.ocr_text.isnot(None),
                 FileRecord.ocr_text != "",
                 (FileRecord.embedding.is_(None)) | (FileRecord.embedding == ""),
+                ai_enabled_file_condition(),
             )
             .limit(batch_size)
             .all()
