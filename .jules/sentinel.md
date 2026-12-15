@@ -94,3 +94,9 @@
 - **Vulnerability.** In multi-user mode the home page counted all `FileRecord` rows without an owner filter and showed the instance totals (all files, files with OCR, today, this month) to every signed-in user. The admin decision for the platform row read `request.session["user"]` directly.
 - **Learning.** Aggregate counts are tenant data too. A dashboard number that is harmless on a single-user install tells every customer of a hosted instance how much the others upload.
 - **Prevention.** Counts on `FileRecord` go through `apply_owner_filter()` like any other query. Instance-wide numbers are computed only for administrators resolved through `get_admin_user()`, and are passed to the template under a separate name (`platform_stats`).
+
+## 2026-12-15 - [Require an administrator for queue statistics]
+
+- **Vulnerability.** `GET /api/queue/stats` and `GET /api/queue/pending-count` had no authentication dependency. Anyone who could reach the instance could read queue lengths, the names and arguments of running tasks, and the file names of documents in processing, across all accounts.
+- **Learning.** The dashboard page `/admin/queue` was protected, but the API it loads its data from was not. Protecting the HTML route says nothing about the JSON route behind it.
+- **Prevention.** Every router under `app/api/` declares its access on the route (`require_admin`, an owner dependency, or an explicit public marker). Queue internals need an administrator; the pending count needs a signed-in user. Tests call both endpoints anonymously with authentication enabled.

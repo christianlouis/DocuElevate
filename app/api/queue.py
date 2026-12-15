@@ -9,14 +9,16 @@ import logging
 from typing import Any
 
 import redis
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.auth import require_admin
 from app.config import settings
 from app.database import get_db
 from app.models import FileProcessingStep, FileRecord
 from app.utils.delivery_status import PROCESSING_STATUS_STEPS
+from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/queue", tags=["queue"])
@@ -24,6 +26,23 @@ router = APIRouter(prefix="/queue", tags=["queue"])
 # Constants
 CELERY_INSPECT_TIMEOUT = 2.0
 MAX_ARGS_DISPLAY_LENGTH = 200
+
+
+def _require_admin_when_auth_enabled(request: Request) -> None:
+    """Allow only administrators to read queue internals.
+
+    The statistics include task names, task arguments and the file names of
+    documents in processing, across all accounts.  Auth-free single-user
+    installs have no accounts to protect and keep working.
+    """
+    if settings.auth_enabled:
+        require_admin(request)
+
+
+def _require_user_when_auth_enabled(request: Request) -> None:
+    """Reject anonymous callers (session or Bearer token) when authentication is on."""
+    if settings.auth_enabled and get_current_owner_id(request) is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
 
 def _queue_names_for_monitoring() -> list[str]:
@@ -235,7 +254,7 @@ def _get_db_processing_summary(db: Session) -> dict[str, Any]:
         }
 
 
-@router.get("/stats")
+@router.get("/stats", dependencies=[Depends(_require_admin_when_auth_enabled)])
 def get_queue_stats(db: Session = Depends(get_db)) -> dict[str, Any]:
     """Get comprehensive queue and processing statistics.
 
@@ -272,7 +291,7 @@ def get_queue_stats(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
-@router.get("/pending-count")
+@router.get("/pending-count", dependencies=[Depends(_require_user_when_auth_enabled)])
 def get_pending_count(db: Session = Depends(get_db)) -> dict[str, int]:
     """Get a lightweight count of queued + in-progress items for the files page banner.
 
