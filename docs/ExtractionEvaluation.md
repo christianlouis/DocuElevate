@@ -31,6 +31,30 @@ python -m app.utils.extraction_evaluation dataset.json --output report.json
 `--fail-under 0.8` makes the command exit with status 1 when any model's overall field accuracy is below 80 %.
 Use it once a baseline exists and the check should block.
 
+## Comparing models on a private case set
+
+To compare models on real documents, keep the case file **outside the repository** (for example in the
+production work directory) and call the gateway directly:
+
+```bash
+export EVAL_AI_API_KEY=…   # a dedicated gateway key with a budget
+python -m app.utils.extraction_evaluation \
+  --cases /workdir/model-eval/cases.jsonl \
+  --base-url https://litellm.example.com/v1 \
+  --model "openai/gpt-6-luna?reasoning_effort=low" --model anthropic/claude-haiku-5-5 \
+  --runs 2 --markdown report.md --output report.json --save-results answers.json
+```
+
+| Option | Meaning |
+|---|---|
+| `--cases PATH` | Case file (same as the positional dataset argument) |
+| `--base-url URL` | Call this OpenAI-compatible gateway directly instead of the configured provider. The report then also shows input and output tokens per case and the cost per 1,000 documents (from LiteLLM's `x-litellm-response-cost` header). |
+| `--api-key-env NAME` | Environment variable with the key for `--base-url` (default `EVAL_AI_API_KEY`) |
+| `model?key=value` | Extra request parameters for one model, such as `reasoning_effort=low` or `max_tokens=1500`, so two settings of the same model can be compared |
+| `--runs N` | Run every model N times; later runs appear as `model #2` … to show variance |
+
+`temperature=0` is sent first and dropped automatically for models that reject it.
+
 ## CI report
 
 The workflow `.github/workflows/extraction-eval.yml` runs the harness as a non-blocking job. It never fails the
@@ -85,6 +109,9 @@ Rules for gold values:
 - `correspondent`, `absender` and `empfaenger` match when one name contains the other, ignoring case and
   punctuation ("Stadtwerke Musterstadt" matches "Stadtwerke Musterstadt GmbH").
 - `reference_number` ignores spaces and punctuation.
+- `title_keywords` is a list of words that must all occur in the extracted `title` (letters and digits only,
+  case-insensitive). A list inside the list means any one of those words is enough:
+  `["Kfz-Steuer", ["Bescheid", "Notice"]]`. Use it instead of an exact title, which no two models write alike.
 - Every other field is compared case-insensitively after trimming.
 
 ## Metrics
@@ -98,7 +125,8 @@ Rules for gold values:
 | `invented_date_count` | Cases where the model wrote a real-looking date whose year does not occur in the text (an invented default). Production removes these too. |
 | `placeholder_date_count` | Cases where the model wrote a fake date such as `0000-00-00`. Production removes these, so they no longer hurt the `date` field, but a rising count shows a model drifting. |
 | `confidence_calibration_error` | Mean gap between the model's `confidence_score` and its real per-case accuracy. Lower is better. A high value means the confidence-review threshold cannot be trusted for that model. |
-| `latency_s` | Mean and maximum seconds per case, including a re-ask. |
+| `latency_s` | Mean, median, p95 and maximum seconds per case, including a re-ask. |
+| `usage` | Mean input and output tokens per case, total cost and cost per 1,000 documents (only with `--base-url` or a chat function that reports usage). |
 
 The Markdown report puts all models side by side and lists every mismatch with the expected and actual value.
 

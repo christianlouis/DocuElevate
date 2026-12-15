@@ -16,13 +16,17 @@ import argparse
 import datetime as dt
 import json
 import logging
+import math
+import os
 import re
 import statistics
 import sys
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl
 
 from app.utils.metadata_prompt import (
     AI_JSON_MAX_ATTEMPTS,
@@ -46,7 +50,21 @@ _EMPTY_VALUES = {"", "unknown", "none", "null", "n/a", "na", "-", "unbekannt", "
 # vs. "Stadtwerke Musterstadt GmbH"). They match when one normalised value contains the other.
 _PARTY_FIELDS = {"correspondent", "absender", "empfaenger"}
 
-ChatFn = Callable[[list[dict[str, str]], str], str]
+# Gold field that is matched against the extracted ``title``: every listed keyword must occur in it.
+TITLE_KEYWORDS_FIELD = "title_keywords"
+
+
+@dataclass
+class ChatReply:
+    """One model answer with the usage data the gateway reported for it."""
+
+    content: str
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
+
+
+ChatFn = Callable[[list[dict[str, str]], str], "str | ChatReply"]
 
 
 def _norm(value: Any) -> str:
@@ -70,6 +88,8 @@ def _is_empty(value: Any) -> bool:
 
 def actual_field_value(field: str, actual: dict[str, Any]) -> Any:
     """Return the extracted value of a field, deriving ``date`` from the suggested filename."""
+    if field == TITLE_KEYWORDS_FIELD:
+        return actual.get("title")
     if field == "date":
         explicit = actual.get("date")
         if explicit and not _is_empty(explicit):
@@ -99,6 +119,36 @@ def field_matches(field: str, expected: Any, actual_value: Any) -> bool:
     if field == "reference_number":
         return _alnum(expected) == _alnum(actual_value)
     return _norm(expected) == _norm(actual_value)
+
+
+def title_matches(keywords: Any, title: Any) -> bool:
+    """Return whether every gold keyword occurs in the extracted title.
+
+    Keywords and title are compared by their letters and digits only, so "Kfz-Steuer" matches "KFZ Steuer".
+    A keyword may itself be a list of alternatives ("Rechnung" or "Invoice").
+    """
+    if _is_empty(title):
+        return False
+    haystack = _alnum(title)
+    for keyword in keywords if isinstance(keywords, list) else [keywords]:
+        options = keyword if isinstance(keyword, list) else [keyword]
+        if not any(_alnum(option) and _alnum(option) in haystack for option in options):
+            return False
+    return True
+
+
+def _field_ok(field: str, expected: Any, actual: dict[str, Any]) -> bool:
+    """Score one gold field of one case."""
+    if field == TITLE_KEYWORDS_FIELD:
+        return title_matches(expected, actual.get("title"))
+    return field_matches(field, expected, actual_field_value(field, actual))
+
+
+def _percentile(values: list[float], fraction: float) -> float:
+    """Return the nearest-rank percentile of a non-empty list."""
+    ordered = sorted(values)
+    rank = max(1, math.ceil(fraction * len(ordered)))
+    return ordered[rank - 1]
 
 
 def _confidence(actual: dict[str, Any]) -> float | None:
@@ -142,10 +192,7 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
         raw_date = filename_date(raw_filename)
         if raw_date and example.get("text") and not date_supported_by_text(raw_date, example["text"]):
             invented_dates += 1
-        matches = {
-            key: not failed and field_matches(key, value, actual_field_value(key, actual))
-            for key, value in expected.items()
-        }
+        matches = {key: not failed and _field_ok(key, value, actual) for key, value in expected.items()}
         for key, ok in matches.items():
             hits = per_field.setdefault(key, [0, 0])
             hits[0] += int(ok)
@@ -185,16 +232,41 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
     if latencies:
         report["latency_s"] = {
             "mean": statistics.fmean(latencies),
+            "median": statistics.median(latencies),
+            "p95": _percentile(latencies, 0.95),
             "max": max(latencies),
         }
+    usage = _usage_summary(examples)
+    if usage:
+        report["usage"] = usage
     return report
+
+
+def _usage_summary(examples: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Return mean tokens and cost per case, when the chat function reported them."""
+    inputs = [int(e["input_tokens"]) for e in examples if e.get("input_tokens") is not None]
+    outputs = [int(e["output_tokens"]) for e in examples if e.get("output_tokens") is not None]
+    costs = [float(e["cost_usd"]) for e in examples if e.get("cost_usd") is not None]
+    if not (inputs or outputs or costs):
+        return None
+    summary: dict[str, Any] = {}
+    if inputs:
+        summary["input_tokens_mean"] = statistics.fmean(inputs)
+    if outputs:
+        summary["output_tokens_mean"] = statistics.fmean(outputs)
+    if costs:
+        summary["cost_usd_total"] = sum(costs)
+        summary["cost_usd_per_1000_docs"] = statistics.fmean(costs) * 1000
+    return summary
 
 
 def load_dataset(path: Path) -> list[dict[str, Any]]:
     """Load a dataset from a JSON array file or a JSON Lines file."""
     text = path.read_text(encoding="utf-8")
     if path.suffix == ".jsonl":
-        return [json.loads(line) for line in text.splitlines() if line.strip()]
+        # Split on "\n" only: str.splitlines() also breaks at characters such as U+2028 that JSON keeps
+        # unescaped inside strings (OCR text contains them).
+        return [json.loads(line) for line in text.split("\n") if line.strip()]
     data = json.loads(text)
     if isinstance(data, dict) and "cases" in data:
         data = data["cases"]
@@ -203,16 +275,33 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
     return data
 
 
-def extract_for_case(chat: ChatFn, model: str, text: str) -> tuple[dict[str, Any] | None, str | None]:
+def _add_usage(usage: dict[str, Any], reply: ChatReply) -> None:
+    """Add one reply's token counts and cost to a running total."""
+    for key in ("input_tokens", "output_tokens", "cost_usd"):
+        value = getattr(reply, key)
+        if value is not None:
+            usage[key] = (usage.get(key) or 0) + value
+
+
+def extract_for_case(
+    chat: ChatFn, model: str, text: str, usage: dict[str, Any] | None = None
+) -> tuple[dict[str, Any] | None, str | None]:
     """Ask one model for metadata with the production prompt.
 
     Returns the normalised metadata (or None when no valid JSON came back) and the filename exactly as the
-    model wrote it, before placeholder dates were removed.
+    model wrote it, before placeholder dates were removed. When ``usage`` is given, the token counts and cost
+    of every request (including a re-ask) are added to it.
     """
     messages = build_metadata_messages(text)
     metadata: dict[str, Any] | None = None
     for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
-        content = chat(messages, model)
+        answer = chat(messages, model)
+        if isinstance(answer, ChatReply):
+            if usage is not None:
+                _add_usage(usage, answer)
+            content = answer.content
+        else:
+            content = answer
         metadata = parse_metadata_json(content)
         if metadata is not None or attempt == AI_JSON_MAX_ATTEMPTS:
             break
@@ -232,8 +321,9 @@ def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list
     for case in cases:
         started = time.perf_counter()
         error: str | None = None
+        usage: dict[str, Any] = {}
         try:
-            actual, raw_filename = extract_for_case(chat, model, case["text"])
+            actual, raw_filename = extract_for_case(chat, model, case["text"], usage)
         except Exception as exc:  # noqa: BLE001 - one failing case must not stop the run
             logger.warning("Case %s failed for model %s: %s", case.get("id"), model, type(exc).__name__)
             actual, raw_filename, error = None, None, f"{type(exc).__name__}: {exc}"
@@ -245,6 +335,7 @@ def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list
             "text": case["text"],
             "latency_s": round(time.perf_counter() - started, 3),
         }
+        result.update(usage)
         if error:
             result["error"] = error
         results.append(result)
@@ -263,6 +354,72 @@ def default_chat() -> ChatFn:
     return chat
 
 
+def split_model_spec(spec: str) -> tuple[str, dict[str, Any]]:
+    """Split ``model?key=value&…`` into the model name and extra request parameters.
+
+    Lets one run compare settings of the same model, e.g. ``openai/gpt-6-luna?reasoning_effort=low``.
+    Numbers and ``true``/``false`` are converted; everything else stays text.
+    """
+    name, _, query = spec.partition("?")
+    params: dict[str, Any] = {}
+    for key, raw in parse_qsl(query, keep_blank_values=True):
+        value: Any = raw
+        if raw.lower() in {"true", "false"}:
+            value = raw.lower() == "true"
+        else:
+            try:
+                value = int(raw)
+            except ValueError:
+                try:
+                    value = float(raw)
+                except ValueError:
+                    value = raw
+        params[key] = value
+    return name, params
+
+
+def gateway_chat(base_url: str, api_key: str, timeout: float = 180.0) -> ChatFn:
+    """Return a chat function that calls an OpenAI-compatible gateway directly and reports usage.
+
+    Token counts come from the response's ``usage``; the cost comes from LiteLLM's
+    ``x-litellm-response-cost`` header when the gateway sends it. ``temperature=0`` is sent first and dropped
+    for models that reject it.
+    """
+    import openai
+
+    client = openai.OpenAI(api_key=api_key, base_url=base_url, timeout=timeout, max_retries=2)
+    no_temperature: set[str] = set()
+
+    def chat(messages: list[dict[str, str]], model: str) -> ChatReply:
+        name, params = split_model_spec(model)
+        kwargs: dict[str, Any] = {"model": name, "messages": messages, **params}
+        if model not in no_temperature and "temperature" not in params:
+            kwargs["temperature"] = 0
+        try:
+            raw = client.chat.completions.with_raw_response.create(**kwargs)
+        except openai.BadRequestError as exc:
+            if "temperature" not in kwargs or "temperature" not in str(exc).lower():
+                raise
+            no_temperature.add(model)
+            kwargs.pop("temperature")
+            raw = client.chat.completions.with_raw_response.create(**kwargs)
+        completion = raw.parse()
+        usage = completion.usage
+        cost_header = raw.headers.get("x-litellm-response-cost")
+        try:
+            cost = float(cost_header) if cost_header not in (None, "", "None") else None
+        except ValueError:
+            cost = None
+        return ChatReply(
+            content=completion.choices[0].message.content or "",
+            input_tokens=getattr(usage, "prompt_tokens", None),
+            output_tokens=getattr(usage, "completion_tokens", None),
+            cost_usd=cost,
+        )
+
+    return chat
+
+
 def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
     """Return a Markdown comparison table of one report per model."""
     models = list(reports)
@@ -271,9 +428,13 @@ def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
     def pct(value: float | None) -> str:
         return "–" if value is None else f"{value:.0%}"
 
-    def secs(report: dict[str, Any]) -> str:
+    def secs(report: dict[str, Any], key: str = "mean") -> str:
         latency = report.get("latency_s")
-        return f"{latency['mean']:.1f} s" if latency else "–"
+        return f"{latency[key]:.1f} s" if latency and key in latency else "–"
+
+    def usage(report: dict[str, Any], key: str, fmt: str) -> str:
+        value = (report.get("usage") or {}).get(key)
+        return "–" if value is None else fmt.format(value)
 
     lines = [
         f"# Extraction evaluation ({dataset})",
@@ -296,6 +457,17 @@ def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
         + " | ".join(pct(r["confidence_calibration_error"]) for r in reports.values())
         + " |",
         "| Mean latency | " + " | ".join(secs(r) for r in reports.values()) + " |",
+        "| Median latency | " + " | ".join(secs(r, "median") for r in reports.values()) + " |",
+        "| p95 latency | " + " | ".join(secs(r, "p95") for r in reports.values()) + " |",
+        "| Input tokens per case | "
+        + " | ".join(usage(r, "input_tokens_mean", "{:,.0f}") for r in reports.values())
+        + " |",
+        "| Output tokens per case | "
+        + " | ".join(usage(r, "output_tokens_mean", "{:,.0f}") for r in reports.values())
+        + " |",
+        "| Cost per 1,000 documents | "
+        + " | ".join(usage(r, "cost_usd_per_1000_docs", "${:,.2f}") for r in reports.values())
+        + " |",
     ]
     for field in fields:
         values = " | ".join(pct(r.get("field_accuracy", {}).get(field)) for r in reports.values())
@@ -325,14 +497,36 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "dataset",
         type=Path,
         nargs="?",
-        default=DEFAULT_DATASET,
+        default=None,
         help="JSON or JSONL dataset (default: the bundled synthetic cases)",
+    )
+    parser.add_argument(
+        "--cases",
+        type=Path,
+        help="External case file (same as the positional dataset), e.g. a private set outside the repository",
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        help="Run every model this many times; later runs are reported as 'model #2' … to show variance",
+    )
+    parser.add_argument(
+        "--base-url",
+        help="Call this OpenAI-compatible gateway directly (e.g. LiteLLM) instead of the configured provider; "
+        "reports tokens and cost per case",
+    )
+    parser.add_argument(
+        "--api-key-env",
+        default="EVAL_AI_API_KEY",
+        help="Environment variable that holds the key for --base-url (default: EVAL_AI_API_KEY)",
     )
     parser.add_argument(
         "--model",
         action="append",
         default=[],
-        help="Run the production prompt against this model (repeatable). Without it, score stored 'actual' values.",
+        help="Run the production prompt against this model (repeatable). Extra request parameters can follow "
+        "a '?', e.g. 'openai/gpt-6-luna?reasoning_effort=low'. Without it, score stored 'actual' values.",
     )
     parser.add_argument("--output", type=Path, help="Write the JSON report here")
     parser.add_argument("--markdown", type=Path, help="Write a Markdown comparison table here")
@@ -348,16 +542,31 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None, chat: ChatFn | None = None) -> int:
     """Command-line entry point: ``python -m app.utils.extraction_evaluation [dataset] [--model M ...]``."""
     args = _parse_args(argv)
+    if args.cases and args.dataset:
+        print("Give the dataset either as argument or with --cases, not both.", file=sys.stderr)
+        return 2
+    args.dataset = args.cases or args.dataset or DEFAULT_DATASET
     cases = load_dataset(args.dataset)
     reports: dict[str, dict[str, Any]] = {}
     saved: dict[str, list[dict[str, Any]]] = {}
     if args.model:
-        chat_fn = chat or default_chat()
-        for model in args.model:
-            print(f"Running {len(cases)} cases against {model} …", file=sys.stderr)
-            results = run_model(chat_fn, model, cases)
-            saved[model] = results
-            reports[model] = evaluate_examples(results)
+        if chat is not None:
+            chat_fn = chat
+        elif args.base_url:
+            api_key = os.environ.get(args.api_key_env, "")
+            if not api_key:
+                print("--base-url needs a gateway key in the variable named by --api-key-env.", file=sys.stderr)
+                return 2
+            chat_fn = gateway_chat(args.base_url, api_key)
+        else:
+            chat_fn = default_chat()
+        for run in range(1, max(1, args.runs) + 1):
+            for model in args.model:
+                label = model if run == 1 else f"{model} #{run}"
+                print(f"Running {len(cases)} cases against {label} …", file=sys.stderr)
+                results = run_model(chat_fn, model, cases)
+                saved[label] = results
+                reports[label] = evaluate_examples(results)
     else:
         reports["stored"] = evaluate_examples(cases)
 

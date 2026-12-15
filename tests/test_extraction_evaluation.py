@@ -6,6 +6,7 @@ import pytest
 
 from app.utils.extraction_evaluation import (
     DEFAULT_DATASET,
+    ChatReply,
     evaluate_examples,
     extract_for_case,
     field_matches,
@@ -13,6 +14,8 @@ from app.utils.extraction_evaluation import (
     main,
     render_markdown,
     run_model,
+    split_model_spec,
+    title_matches,
 )
 from app.utils.metadata_prompt import (
     build_metadata_prompt,
@@ -312,3 +315,132 @@ def test_invented_dates_are_counted_and_stripped_in_runs():
     report = evaluate_examples(results)
     assert report["invented_date_count"] == 1
     assert report["field_exact_match"] == 1.0
+
+
+@pytest.mark.parametrize(
+    "keywords, title, ok",
+    [
+        (["Kfz-Steuer", "2025"], "KFZ Steuerbescheid 2025", True),
+        (["Rechnung"], "Invoice March", False),
+        ([["Rechnung", "Invoice"]], "Invoice March", True),
+        ("Telekom", "Telekom Mobilfunk", True),
+        (["Telekom"], None, False),
+        (["Telekom"], "Unknown", False),
+    ],
+)
+def test_title_matches(keywords, title, ok):
+    assert title_matches(keywords, title) is ok
+
+
+def test_title_keywords_field_is_scored_against_title():
+    report = evaluate_examples(
+        [
+            {"id": "a", "expected": {"title_keywords": ["Strom"]}, "actual": {"title": "Stromrechnung Mai"}},
+            {"id": "b", "expected": {"title_keywords": ["Strom"]}, "actual": {"title": "Gasrechnung"}},
+        ]
+    )
+    assert report["field_accuracy"] == {"title_keywords": 0.5}
+    assert report["details"][1]["mismatches"]["title_keywords"]["actual"] == "Gasrechnung"
+
+
+def test_split_model_spec():
+    assert split_model_spec("openai/gpt-6-luna") == ("openai/gpt-6-luna", {})
+    assert split_model_spec("m?reasoning_effort=low&max_tokens=900&top_p=0.5&stream=false") == (
+        "m",
+        {"reasoning_effort": "low", "max_tokens": 900, "top_p": 0.5, "stream": False},
+    )
+
+
+def test_usage_and_latency_percentiles_are_reported(tmp_path):
+    cases = [{"id": str(i), "text": "x", "expected": {"language": "de"}} for i in range(4)]
+    replies = iter(
+        [
+            ChatReply("not json", input_tokens=100, output_tokens=5, cost_usd=0.001),
+            ChatReply('{"language": "de"}', input_tokens=120, output_tokens=10, cost_usd=0.002),
+            ChatReply('{"language": "de"}', input_tokens=100, output_tokens=10, cost_usd=0.002),
+            ChatReply('{"language": "de"}', input_tokens=100, output_tokens=10),
+            ChatReply('{"language": "en"}', input_tokens=100, output_tokens=10, cost_usd=0.002),
+        ]
+    )
+    results = run_model(lambda messages, model: next(replies), "m", cases)
+    # The re-ask of case 0 is added to that case's usage.
+    assert results[0]["input_tokens"] == 220 and results[0]["cost_usd"] == pytest.approx(0.003)
+    report = evaluate_examples(results)
+    assert report["usage"]["input_tokens_mean"] == 130
+    assert report["usage"]["cost_usd_total"] == pytest.approx(0.007)
+    assert report["usage"]["cost_usd_per_1000_docs"] == pytest.approx(0.007 / 3 * 1000)
+    assert set(report["latency_s"]) == {"mean", "median", "p95", "max"}
+    text = render_markdown({"m": report}, "d.json")
+    assert "| Cost per 1,000 documents | $2.33 |" in text
+    assert "| p95 latency |" in text
+
+
+def test_cli_cases_option_and_repeated_runs(tmp_path):
+    dataset = tmp_path / "private.jsonl"
+    dataset.write_text(json.dumps({"id": "a", "text": "t", "expected": {"language": "de"}}) + "\n", encoding="utf-8")
+    output = tmp_path / "r.json"
+    code = main(
+        ["--cases", str(dataset), "--model", "m", "--runs", "2", "--output", str(output)],
+        chat=lambda messages, model: '{"language": "de"}',
+    )
+    assert code == 0
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert list(report["models"]) == ["m", "m #2"]
+    assert main([str(dataset), "--cases", str(dataset)]) == 2
+
+
+def test_cli_base_url_needs_key(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("EVAL_AI_API_KEY", raising=False)
+    assert main(["--model", "m", "--base-url", "https://gateway.invalid/v1"]) == 2
+    assert "--api-key-env" in capsys.readouterr().err
+
+
+def test_gateway_chat_reads_usage_and_cost(monkeypatch):
+    import httpx
+    import openai
+
+    from app.utils import extraction_evaluation
+
+    calls = []
+
+    class FakeRaw:
+        headers = {"x-litellm-response-cost": "0.0042"}
+
+        def parse(self):
+            usage = type("U", (), {"prompt_tokens": 321, "completion_tokens": 45})()
+            message = type("M", (), {"content": '{"language": "de"}'})()
+            choice = type("C", (), {"message": message})()
+            return type("R", (), {"usage": usage, "choices": [choice]})()
+
+    class FakeCompletions:
+        def __init__(self):
+            self.with_raw_response = self
+
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if "temperature" in kwargs:
+                response = httpx.Response(400, request=httpx.Request("POST", "https://gateway.invalid/v1"))
+                raise openai.BadRequestError("temperature is not supported", response=response, body=None)
+            return FakeRaw()
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.chat = type("Chat", (), {"completions": FakeCompletions()})()
+
+    monkeypatch.setattr(openai, "OpenAI", FakeClient)
+    chat = extraction_evaluation.gateway_chat("https://gateway.invalid/v1", "fake-key-test")
+    reply = chat([{"role": "user", "content": "x"}], "anthropic/claude-x?max_tokens=800")
+    assert reply == ChatReply('{"language": "de"}', 321, 45, 0.0042)
+    assert calls[0]["temperature"] == 0 and calls[0]["max_tokens"] == 800
+    assert "temperature" not in calls[1]
+    # The model is remembered, so the next request skips temperature at once.
+    chat([{"role": "user", "content": "x"}], "anthropic/claude-x?max_tokens=800")
+    assert "temperature" not in calls[2]
+
+
+def test_load_dataset_jsonl_keeps_unicode_line_separators(tmp_path):
+    path = tmp_path / "d.jsonl"
+    path.write_text(
+        json.dumps({"id": "a", "text": "Zeile 1\u2028Zeile 2\x85Ende"}, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    assert load_dataset(path)[0]["text"] == "Zeile 1\u2028Zeile 2\x85Ende"
