@@ -19,7 +19,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
-from app.utils.ai_consent import ai_enabled_for_owner
+from app.utils.ai_consent import ai_enabled_for_file, ai_enabled_for_owner
 from app.utils.document_boundaries import DETECTOR_VERSION, SplitProposal, extract_page_texts, propose_split
 from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
@@ -54,25 +54,34 @@ def source_pdf_path(record: FileRecord) -> str | None:
 def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows_ai: bool | None = None) -> dict:
     """Propose a split for one file and return the row values to store.
 
-    Scans without a text layer are read page by page with OCR first (when
-    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
-    are unsure about a page, the AI model decides the boundaries (when
-    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). Does not touch the database; the
-    caller stores the result.
-
-    The AI step only runs when the file's owner allows AI processing
-    (``UserProfile.ai_processing_enabled``); *owner_allows_ai* lets a batch pass
-    a cached answer. Otherwise the rule-based proposal is kept.
+    Does not touch the database; the caller stores the result. The AI step only
+    runs when the file's owner allows AI processing; *owner_allows_ai* lets a
+    batch pass a cached answer.
     """
     path = source_pdf_path(record)
     if not path:
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
+    if owner_allows_ai is None:
+        owner_allows_ai = ai_enabled_for_owner(record.owner_id)
+    return analyse_pdf(path, use_ai=use_ai, file_id=record.id, owner_allows_ai=owner_allows_ai)
+
+
+def analyse_pdf(
+    path: str, *, use_ai: bool | None = None, file_id: int | None = None, owner_allows_ai: bool | None = None
+) -> dict:
+    """Propose a split for the PDF at *path* and return the row values to store.
+
+    Scans without a text layer are read page by page with OCR first (when
+    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
+    are unsure about a page, the AI model decides the boundaries (when
+    ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*).
+    """
     try:
         texts = extract_page_texts(path)
     except ValueError as exc:
         return {"status": STATUS_SKIPPED, "detail": str(exc)}
     except Exception as exc:  # noqa: BLE001 - a broken PDF must not stop the run
-        logger.warning("Split dry run could not read file_id=%s: %s", record.id, type(exc).__name__)
+        logger.warning("Split check could not read file_id=%s: %s", file_id, type(exc).__name__)
         return {"status": STATUS_ERROR, "detail": type(exc).__name__}
 
     if len(texts) < 2:
@@ -94,7 +103,7 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
     ai_wanted = getattr(settings, "split_ai_review_enabled", False) if use_ai is None else use_ai
     if ai_wanted and (proposal.is_split or proposal.needs_review):
         if owner_allows_ai is None:
-            owner_allows_ai = ai_enabled_for_owner(record.owner_id)
+            owner_allows_ai = ai_enabled_for_file(file_id)
         if not owner_allows_ai:
             values["detail"] = "ai_disabled_for_account"
             return values
@@ -102,7 +111,7 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
         try:
             result = ai_split(texts, rule_parts)
         except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
-            logger.warning("AI split review failed for file_id=%s: %s", record.id, type(exc).__name__)
+            logger.warning("AI split review failed for file_id=%s: %s", file_id, type(exc).__name__)
             values["status"] = STATUS_NEEDS_REVIEW
             values["detail"] = f"ai_failed:{type(exc).__name__}"
             return values
