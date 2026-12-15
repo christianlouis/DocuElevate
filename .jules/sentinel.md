@@ -158,3 +158,9 @@
 - **Vulnerability.** Not a fix but a new stored credential: a Tribe can hold an AI key that its members' AI calls use.
 - **Learning.** A key for the instance's own AI endpoint can point at any route the gateway offers, so a Tribe admin must not be able to set it; keys must never leak across Tribes or back to the browser.
 - **Prevention.** `instance` keys only by instance admins (Tribe admins can neither overwrite nor remove them); provider keys only by Tribe admins, only for offered providers/models, fixed public endpoints. A file's Tribe key is only used when the owner is a member of that Tribe. Keys are encrypted, responses carry a hint only, and an undecryptable key raises instead of falling back.
+
+## 2026-12-15 - [Operator page for shared Tribes]
+
+- **Vulnerability.** Not a fix but a new privileged path: the instance admin can add accounts to a shared Tribe without an invitation.
+- **Learning.** Membership decides who sees shared documents, so a direct add must stay with the operator and be traceable, and must never touch personal Tribes or the intake quarantine.
+- **Prevention.** `/api/admin/tribes` uses `require_admin` (through `get_current_user`); only known accounts can be added; personal Tribes and the quarantine answer 404; the last Tribe admin cannot be removed; every change is written to the audit log (`tribe.create`, `tribe.member_add`, `tribe.member_remove`). The `/tribe` page only renders for admins of that Tribe and uses the existing Tribe-scoped API.
