@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.236.0 (2026-12-15)
+
+### Features
+
+- **eval**: Compare models on private cases with cost, tokens and p95 latency
+  ([#1460](https://github.com/christianlouis/DocuElevate/pull/1460),
+  [`d5f7c03`](https://github.com/christianlouis/DocuElevate/commit/d5f7c03fd413f5b9d5f72b0a8b916dc68a6adc64))
+
+
 ## v0.235.0 (2026-12-15)
 
 ### Features
