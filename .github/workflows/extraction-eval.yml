@@ -1,0 +1,92 @@
+name: Extraction Evaluation
+
+# Non-blocking quality report for AI metadata extraction (issue #880).
+# Runs the production prompt against the bundled synthetic gold cases and publishes a Markdown comparison
+# in the job summary plus the full JSON report as an artifact. The job never fails the pipeline.
+#
+# Needs two repository secrets; without them the job only prints a notice:
+#   EVAL_AI_BASE_URL  OpenAI-compatible endpoint, e.g. a LiteLLM gateway (https://.../v1)
+#   EVAL_AI_API_KEY   API key for that endpoint (use a dedicated, budget-limited key)
+# Optional repository variable EVAL_MODELS: space-separated models/aliases (default: docuelevate-metadata).
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Space-separated models or LiteLLM aliases to compare"
+        required: false
+        default: ""
+  schedule:
+    - cron: "17 4 * * 1" # Mondays 04:17 UTC, for a trend over time
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/utils/metadata_prompt.py"
+      - "app/utils/extraction_evaluation.py"
+      - "app/evaluation/**"
+      - "app/tasks/extract_metadata_with_gpt.py"
+      - ".github/workflows/extraction-eval.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extraction-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluate:
+    name: Extraction evaluation (non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    env:
+      HAS_EVAL_SECRETS: ${{ secrets.EVAL_AI_BASE_URL != '' && secrets.EVAL_AI_API_KEY != '' }}
+    steps:
+      - name: Skip without credentials
+        if: env.HAS_EVAL_SECRETS != 'true'
+        run: |
+          echo "::notice::EVAL_AI_BASE_URL / EVAL_AI_API_KEY are not set (or this is a fork PR); skipping the live evaluation."
+          echo "Extraction evaluation skipped: no evaluation credentials configured." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v4
+        if: env.HAS_EVAL_SECRETS == 'true'
+
+      - name: Set up Python
+        if: env.HAS_EVAL_SECRETS == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        if: env.HAS_EVAL_SECRETS == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Run evaluation
+        if: env.HAS_EVAL_SECRETS == 'true'
+        env:
+          AI_PROVIDER: openai
+          OPENAI_BASE_URL: ${{ secrets.EVAL_AI_BASE_URL }}
+          OPENAI_API_KEY: ${{ secrets.EVAL_AI_API_KEY }}
+          DATABASE_URL: sqlite:///./eval.db
+          AUTH_ENABLED: "false"
+          MODELS: ${{ github.event.inputs.models || vars.EVAL_MODELS || 'docuelevate-metadata' }}
+        run: |
+          args=()
+          for model in $MODELS; do args+=(--model "$model"); done
+          python -m app.utils.extraction_evaluation "${args[@]}" \
+            --output eval-report.json --markdown eval-report.md --save-results eval-answers.json
+          cat eval-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always() && env.HAS_EVAL_SECRETS == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: extraction-eval-${{ github.run_id }}
+          path: |
+            eval-report.json
+            eval-report.md
+            eval-answers.json
+          if-no-files-found: ignore
+          retention-days: 90

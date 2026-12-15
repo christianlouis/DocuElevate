@@ -1,29 +1,131 @@
 # Extraction evaluation
 
-Extraction fixtures are JSON arrays. Each entry has a stable `id`, an
-`expected` object containing the gold fields, and an `actual` object containing
-the extractor output being evaluated.
+DocuElevate ships a small harness that measures how well an AI model extracts document metadata. Use it before
+you change the extraction prompt, switch models, or change a LiteLLM alias, and compare the numbers with the
+last run.
 
-```json
-[
-  {
-    "id": "invoice-001",
-    "expected": {"document_type": "Invoice", "sender": "Example GmbH"},
-    "actual": {"document_type": "Invoice", "sender": "Example GmbH"}
-  }
-]
+The harness sends exactly the prompt that production uses (`app/utils/metadata_prompt.py`), applies the same
+clean-up, and scores the answers field by field.
+
+## Quick start
+
+Score several models against the bundled synthetic cases. The models are called through the configured AI
+provider, so with `OPENAI_BASE_URL` pointing at a LiteLLM gateway any LiteLLM alias works:
+
+```bash
+python -m app.utils.extraction_evaluation \
+  --model docuelevate-metadata --model gpt-4o-mini \
+  --output eval-report.json --markdown eval-report.md --save-results eval-answers.json
 ```
 
-Run the evaluator with:
+Inside a running DocuElevate container (for example a worker pod) the same command uses that deployment's AI
+settings. The dataset is part of the image at `app/evaluation/extraction_cases.json`.
+
+Without `--model`, the harness scores a dataset whose entries already contain an `actual` object. No AI calls are
+made, so this mode is safe for CI:
 
 ```bash
 python -m app.utils.extraction_evaluation dataset.json --output report.json
 ```
 
-The report includes two baseline metrics:
+`--fail-under 0.8` makes the command exit with status 1 when any model's overall field accuracy is below 80 %.
+Use it once a baseline exists and the check should block.
 
-- `field_exact_match`: fraction of expected fields matched after trimming and case normalization.
-- `complete_example_rate`: fraction of examples where every expected field matched.
+## CI report
 
-Fixtures should contain synthetic or explicitly licensed documents and must not
-include production document contents or personal information.
+The workflow `.github/workflows/extraction-eval.yml` runs the harness as a non-blocking job. It never fails the
+pipeline. It runs on pull requests that change the prompt, the harness or the dataset, every Monday (for a trend
+over time), and on demand ("Run workflow", where you can name the models to compare).
+
+The Markdown comparison appears in the job summary; the JSON report and the raw model answers are kept as an
+artifact for 90 days. The job needs two repository secrets and skips with a notice without them:
+
+| Secret / variable | Meaning |
+|---|---|
+| `EVAL_AI_BASE_URL` (secret) | OpenAI-compatible endpoint, e.g. the LiteLLM gateway (`https://…/v1`) |
+| `EVAL_AI_API_KEY` (secret) | Key for that endpoint. Use a dedicated key with a small budget. |
+| `EVAL_MODELS` (variable, optional) | Space-separated models or aliases, default `docuelevate-metadata` |
+
+One run of 20 cases costs a few cents per model with small models.
+
+## Dataset format
+
+A dataset is a JSON array, an object with a `cases` array, or a JSON Lines file (`.jsonl`). Each case has:
+
+| Key | Meaning |
+|---|---|
+| `id` | Stable, unique name of the case |
+| `text` | Document text as OCR would deliver it (needed for `--model` runs) |
+| `expected` | Gold values per field |
+| `actual` | Extractor output (only for offline scoring; `null` means the model returned no valid JSON) |
+| `note` | Optional: why the case exists |
+
+```json
+{
+  "id": "invoice-de-standard",
+  "note": "Due date must not win over invoice date.",
+  "text": "Stadtwerke Musterstadt GmbH ... Rechnungsdatum: 03.11.2026 ...",
+  "expected": {
+    "date": "2026-11-03",
+    "correspondent": "Stadtwerke Musterstadt",
+    "kommunikationsart": "Rechnung",
+    "language": "de",
+    "reference_number": "SW-2026-104577"
+  }
+}
+```
+
+Rules for gold values:
+
+- `date` is compared with the date at the start of the suggested `filename` (`YYYY-MM-DD_…`), because that is
+  where DocuElevate stores the document date.
+- `null` means "the document has none". The extraction must then be empty, `"Unknown"` or similar. For `date`,
+  the filename must not start with a date.
+- A list means any of these values is accepted. Use it where two answers are both reasonable.
+- `correspondent`, `absender` and `empfaenger` match when one name contains the other, ignoring case and
+  punctuation ("Stadtwerke Musterstadt" matches "Stadtwerke Musterstadt GmbH").
+- `reference_number` ignores spaces and punctuation.
+- Every other field is compared case-insensitively after trimming.
+
+## Metrics
+
+| Metric | How to read it |
+|---|---|
+| `field_exact_match` | Share of all gold fields the model got right. The headline number. |
+| `field_accuracy` | The same per field. Shows *where* a model or prompt change helps or hurts. |
+| `complete_example_rate` | Share of cases where every field is right. |
+| `json_failure_rate` | Share of cases where no valid JSON came back, even after one re-ask. |
+| `invented_date_count` | Cases where the model wrote a real-looking date whose year does not occur in the text (an invented default). Production removes these too. |
+| `placeholder_date_count` | Cases where the model wrote a fake date such as `0000-00-00`. Production removes these, so they no longer hurt the `date` field, but a rising count shows a model drifting. |
+| `confidence_calibration_error` | Mean gap between the model's `confidence_score` and its real per-case accuracy. Lower is better. A high value means the confidence-review threshold cannot be trusted for that model. |
+| `latency_s` | Mean and maximum seconds per case, including a re-ask. |
+
+The Markdown report puts all models side by side and lists every mismatch with the expected and actual value.
+
+## Adding cases
+
+1. Add the case to `app/evaluation/extraction_cases.json`. Write the text yourself or adapt a real document so
+   that every name, address, number and amount is invented. **Never add real or production documents.**
+2. Add only the fields you are sure about. Leave a field out rather than guessing.
+3. Use `note` to say what the case tests (a tricky date, a missing date, an unusual type).
+4. Run `pytest tests/test_extraction_evaluation.py --no-cov` to check the file is valid, then run the harness
+   against the current model to see the new case's result.
+
+Good cases cover a failure that happened in production: the gold values describe what should have happened.
+
+## Known model quirks
+
+- When a document has no date, models tend to write a default date instead. In production (Dec 2026) about
+  12,000 documents had October 2023 dates (mostly `2023-10-01`, the training cut-off of the model that wrote
+  them) although "2023" appears nowhere in their text. `normalize_metadata()` now removes a date whose year is
+  not in the text, either as four digits or as the two-digit year of a numeric date (`31.10.15`).
+- Some models (seen with `gpt-6-luna`) write `0000-00-00` as the date when a document has none. The prompt now
+  forbids placeholders, and `normalize_metadata()` removes a placeholder or impossible date from the filename
+  before it is stored, so such documents are filed under their title alone.
+
+## Correcting stored metadata
+
+`python -m app.utils.metadata_date_backfill` applies the same date rule to documents that were processed before
+the fix. It is a dry run by default and prints counts and example file ids. `--apply` removes the date from
+`ai_metadata.filename` and keeps the old value in `filename_before_date_check`; `--revert` restores it. Only
+the database changes: files already delivered to storage destinations keep their names.

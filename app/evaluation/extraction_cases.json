@@ -1,0 +1,329 @@
+{
+  "version": 1,
+  "description": "Synthetic gold cases for DocuElevate metadata extraction. All people, companies, addresses and numbers are invented. Never add real or production documents to this file.",
+  "cases": [
+    {
+      "id": "invoice-de-standard",
+      "note": "Plain German invoice; due date must not win over invoice date.",
+      "text": "Stadtwerke Musterstadt GmbH · Am Wasserturm 4 · 12345 Musterstadt\n\nHerrn\nMax Beispiel\nLindenweg 7\n12345 Musterstadt\n\nRechnung Nr. SW-2026-104577\nRechnungsdatum: 03.11.2026\nKundennummer: 4400128\n\nAbrechnungszeitraum 01.10.2026 – 31.10.2026\nStrom Grundpreis                      12,40 EUR\nArbeitspreis 214 kWh x 0,3120 EUR     66,77 EUR\nSumme netto                           79,17 EUR\nUSt. 19 %                             15,04 EUR\nRechnungsbetrag                       94,21 EUR\n\nBitte überweisen Sie den Betrag bis zum 17.11.2026 auf das unten genannte Konto.",
+      "expected": {
+        "date": "2026-11-03",
+        "correspondent": "Stadtwerke Musterstadt",
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de",
+        "reference_number": "SW-2026-104577"
+      }
+    },
+    {
+      "id": "invoice-de-many-dates",
+      "note": "Delivery, service period and due dates around the invoice date.",
+      "text": "Werkstatt Kühn & Söhne KG\nIndustriestraße 22, 54321 Beispielhausen\n\nAn: Erika Muster, Birkenallee 3, 54321 Beispielhausen\n\nLieferdatum: 14.08.2026\nLeistungszeitraum: 12.08.2026 bis 14.08.2026\nRechnungsdatum: 19.08.2026\nRechnungsnummer: 2026/0815\n\nPos. Beschreibung                      Betrag\n1    Inspektion nach Herstellervorgabe  289,00 €\n2    Bremsflüssigkeit wechseln           64,50 €\n     Gesamt inkl. 19 % MwSt.            420,67 €\n\nZahlbar bis 02.09.2026 ohne Abzug.",
+      "expected": {
+        "date": "2026-08-19",
+        "correspondent": [
+          "Werkstatt Kühn",
+          "Kühn & Söhne"
+        ],
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de",
+        "reference_number": "2026/0815"
+      }
+    },
+    {
+      "id": "bank-statement-de",
+      "note": "Monthly account statement.",
+      "text": "Musterbank eG\nKontoauszug Nr. 11/2026        Auszugsdatum 30.11.2026\nKontoinhaber: Max Beispiel     IBAN DE00 1234 5678 0000 1111 22\n\nBuchungstag  Wert   Vorgang                               Betrag\n03.11.       03.11. Lastschrift Stadtwerke Musterstadt   -94,21\n15.11.       15.11. Gehalt Beispiel Software GmbH      2.840,00\n28.11.       28.11. Kartenzahlung Bäckerei Korn          -7,80\n\nAlter Kontostand 1.203,44 EUR   Neuer Kontostand 3.941,43 EUR",
+      "expected": {
+        "date": "2026-11-30",
+        "correspondent": "Musterbank",
+        "kommunikationsart": "Kontoauszug",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de"
+      }
+    },
+    {
+      "id": "tax-office-notice-de",
+      "note": "Official tax assessment; letter date vs. tax year and deadline.",
+      "text": "Finanzamt Musterstadt\nSteuernummer 123/456/78901\n\nFinanzamt Musterstadt, Postfach 1100, 12340 Musterstadt\nMax und Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nMusterstadt, 21.07.2026\n\nBescheid für 2025 über Einkommensteuer und Solidaritätszuschlag\n\nFestgesetzt werden:\nEinkommensteuer 8.412,00 €\nSolidaritätszuschlag 0,00 €\nErstattung 612,00 €\n\nRechtsbehelfsbelehrung: Der Bescheid kann innerhalb eines Monats nach Bekanntgabe angefochten werden.",
+      "expected": {
+        "date": "2026-07-21",
+        "correspondent": "Finanzamt Musterstadt",
+        "kommunikationsart": "Behoerdlicher_Brief",
+        "kommunikationskategorie": "Amtliche_Postbehoerdliche_Dokumente",
+        "language": "de",
+        "reference_number": [
+          "123/456/78901",
+          null
+        ]
+      }
+    },
+    {
+      "id": "rental-contract-de",
+      "note": "Contract signed on a date; start date of tenancy is different.",
+      "text": "Mietvertrag über Wohnraum\n\nZwischen Hausverwaltung Sonnenhof GmbH, Gartenstraße 1, 12345 Musterstadt (Vermieter)\nund Max Beispiel (Mieter) wird folgender Mietvertrag geschlossen:\n\n§ 1 Mietsache: 3-Zimmer-Wohnung, 2. OG links, Lindenweg 7, 12345 Musterstadt\n§ 2 Mietbeginn: 01.03.2026, unbefristet\n§ 3 Miete: Kaltmiete 890,00 €, Nebenkostenvorauszahlung 210,00 €\n§ 4 Kaution: drei Nettokaltmieten\n\nMusterstadt, den 12.01.2026\n\n_____________________          _____________________\nVermieter                      Mieter",
+      "expected": {
+        "date": "2026-01-12",
+        "correspondent": "Hausverwaltung Sonnenhof",
+        "kommunikationsart": "Vertrag",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de"
+      }
+    },
+    {
+      "id": "receipt-de",
+      "note": "Short till receipt with date and time on one line.",
+      "text": "BÄCKEREI KORN\nHauptstr. 9 · Musterstadt\n-----------------------------\n2x Roggenbrötchen        1,20\n1x Bauernbrot 750g       4,90\n1x Kaffee groß           1,70\n-----------------------------\nSUMME EUR                7,80\nKarte                    7,80\n-----------------------------\n28.11.2026 07:42   Bon 0031   Kasse 2\nVielen Dank für Ihren Einkauf!",
+      "expected": {
+        "date": "2026-11-28",
+        "correspondent": "Bäckerei Korn",
+        "kommunikationsart": "Quittung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de"
+      }
+    },
+    {
+      "id": "newsletter-no-date",
+      "note": "No date anywhere: filename must not get a date or a 0000-00-00 placeholder.",
+      "text": "Gartenfreunde Musterstadt e.V. – Vereinsnachrichten\n\nLiebe Mitglieder,\n\ndie Saison neigt sich dem Ende zu. Vielen Dank an alle, die beim Herbstputz geholfen haben!\nUnser Kompostplatz ist ab sofort wieder geöffnet, die Wasserleitungen werden in den nächsten Wochen entleert.\n\nTermine und Neuigkeiten findet ihr wie immer im Schaukasten am Vereinsheim.\n\nGrüne Grüße\nEuer Vorstand",
+      "expected": {
+        "date": null,
+        "correspondent": "Gartenfreunde Musterstadt",
+        "kommunikationsart": "Newsletter",
+        "kommunikationskategorie": "Sonstige_Informationen",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "advert-no-date",
+      "note": "Advertising flyer without a date.",
+      "text": "NUR DIESE WOCHE BEI MÖBELHAUS WOHNTRAUM!\n\nBis zu 50 % auf alle Sofas und Polstergarnituren\nGratis Lieferung ab 499 € Einkaufswert\nJetzt 0 % Finanzierung sichern*\n\nMöbelhaus Wohntraum · Gewerbepark Süd · Beispielhausen\n*Bonität vorausgesetzt. Angebot solange der Vorrat reicht.",
+      "expected": {
+        "date": null,
+        "correspondent": "Möbelhaus Wohntraum",
+        "kommunikationsart": "Werbung",
+        "kommunikationskategorie": "Sonstige_Informationen",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "handwritten-note-no-date",
+      "note": "Short private note with no date at all.",
+      "text": "Hallo Max,\n\ndanke fürs Blumengießen während unseres Urlaubs! Der Schlüssel liegt wieder unter dem Topf.\nBring uns doch mal deine Rezepte für den Zwetschgenkuchen vorbei.\n\nLiebe Grüße\nHanna & Jo (Nr. 9)",
+      "expected": {
+        "date": null,
+        "kommunikationsart": "Privater_Brief",
+        "kommunikationskategorie": "Private_Korrespondenz",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "private-letter-de-written-date",
+      "note": "Date written out in words.",
+      "text": "Beispielhausen, den 5. März 2026\n\nLiebe Erika,\n\nwie schön, dass ihr im Sommer zu Besuch kommen wollt! Wir haben das Gästezimmer schon geplant\nund freuen uns sehr. Sagt uns einfach Bescheid, wann euer Zug ankommt.\n\nHerzliche Grüße\ndeine Tante Gisela",
+      "expected": {
+        "date": "2026-03-05",
+        "kommunikationsart": "Privater_Brief",
+        "kommunikationskategorie": "Private_Korrespondenz",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "invitation-de",
+      "note": "Invitation: letter date differs from meeting date.",
+      "text": "Hausverwaltung Sonnenhof GmbH\nGartenstraße 1 · 12345 Musterstadt\n\nMusterstadt, 02.10.2026\n\nEinladung zur ordentlichen Eigentümerversammlung der WEG Lindenweg 7\n\nSehr geehrte Eigentümerinnen und Eigentümer,\n\nhiermit laden wir Sie zur Eigentümerversammlung am Donnerstag, 05.11.2026, 18:30 Uhr,\nim Gemeindesaal St. Martin ein.\n\nTagesordnung:\n1. Jahresabrechnung 2025\n2. Wirtschaftsplan 2027\n3. Sanierung Treppenhaus",
+      "expected": {
+        "date": "2026-10-02",
+        "correspondent": "Hausverwaltung Sonnenhof",
+        "kommunikationsart": "Einladung",
+        "kommunikationskategorie": [
+          "Geschaeftliche_Kommunikation",
+          "Finanz_und_Vertragsdokumente"
+        ],
+        "language": "de"
+      }
+    },
+    {
+      "id": "invoice-en-us-dates",
+      "note": "US date order; the unambiguous due date reveals MM/DD.",
+      "text": "Northwind Hosting LLC\n500 Example Ave, Springfield\n\nBill to: Max Beispiel\n\nInvoice #NH-88231\nInvoice Date: 04/07/2026\nDue Date: 05/21/2026\n\nDescription                     Qty   Amount\nManaged VPS (April)              1    $49.00\nBackup storage 200 GB            1    $12.00\nTotal due                             $61.00",
+      "expected": {
+        "date": "2026-04-07",
+        "correspondent": "Northwind Hosting",
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "en",
+        "reference_number": "NH-88231"
+      }
+    },
+    {
+      "id": "business-letter-en",
+      "note": "English business letter with written-out date.",
+      "text": "Bluefield Insurance Ltd.\nCustomer Service Department\n\n12 August 2026\n\nDear Mr Beispiel,\n\nPolicy number: BI-7730-221\n\nThank you for informing us about your change of address. We have updated our records accordingly.\nYour premium and cover remain unchanged. No further action is required on your part.\n\nKind regards,\nCustomer Service Team",
+      "expected": {
+        "date": "2026-08-12",
+        "correspondent": "Bluefield Insurance",
+        "kommunikationsart": "Gewerbliche_Korrespondenz",
+        "kommunikationskategorie": "Geschaeftliche_Kommunikation",
+        "language": "en",
+        "reference_number": "BI-7730-221"
+      }
+    },
+    {
+      "id": "insurance-premium-de",
+      "note": "Annual premium invoice from an insurer.",
+      "text": "Beispiel Versicherung AG · 80000 Musterburg\n\nFrau Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nBeitragsrechnung                              Musterburg, 15.12.2026\nVersicherungsschein-Nr.: HV-55-031-992\n\nPrivathaftpflicht, Versicherungszeitraum 01.01.2027 – 31.12.2027\nJahresbeitrag inkl. 19 % Versicherungsteuer: 78,54 €\n\nDer Beitrag wird am 02.01.2027 von Ihrem Konto abgebucht.",
+      "expected": {
+        "date": "2026-12-15",
+        "correspondent": "Beispiel Versicherung",
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de",
+        "reference_number": "HV-55-031-992"
+      }
+    },
+    {
+      "id": "cancellation-confirmation-de",
+      "note": "Confirmation of a contract cancellation.",
+      "text": "FitWerk Studios GmbH\nMitgliederservice\n\nMusterstadt, 09.09.2026\n\nKündigungsbestätigung – Mitgliedsnummer 77812\n\nHallo Max,\n\nwir bestätigen dir den Eingang deiner Kündigung vom 01.09.2026. Deine Mitgliedschaft endet\nfristgerecht zum 31.12.2026. Bis dahin kannst du alle Studios wie gewohnt nutzen.\n\nSportliche Grüße\ndein FitWerk-Team",
+      "expected": {
+        "date": "2026-09-09",
+        "correspondent": "FitWerk",
+        "kommunikationsart": [
+          "Gewerbliche_Korrespondenz",
+          "Vertrag"
+        ],
+        "kommunikationskategorie": [
+          "Geschaeftliche_Kommunikation",
+          "Finanz_und_Vertragsdokumente"
+        ],
+        "language": "de",
+        "reference_number": "77812"
+      }
+    },
+    {
+      "id": "fine-notice-de",
+      "note": "Fine notice; offence date is earlier than the notice date.",
+      "text": "Stadt Musterstadt – Ordnungsamt, Bußgeldstelle\n\nMusterstadt, 28.04.2026\nAktenzeichen: OA-32.1-2026-004417\n\nVerwarnung mit Verwarnungsgeld\n\nIhnen wird vorgeworfen, am 11.04.2026 um 09:12 Uhr in Musterstadt, Marktplatz,\nim eingeschränkten Halteverbot geparkt zu haben (§ 12 StVO).\nVerwarnungsgeld: 25,00 €\n\nZahlen Sie bitte innerhalb einer Woche unter Angabe des Aktenzeichens.",
+      "expected": {
+        "date": "2026-04-28",
+        "correspondent": [
+          "Stadt Musterstadt",
+          "Ordnungsamt"
+        ],
+        "kommunikationsart": "Behoerdlicher_Brief",
+        "kommunikationskategorie": "Amtliche_Postbehoerdliche_Dokumente",
+        "language": "de",
+        "reference_number": "OA-32.1-2026-004417"
+      }
+    },
+    {
+      "id": "medical-invoice-de",
+      "note": "Private medical invoice with treatment dates before the invoice date.",
+      "text": "Praxis Dr. med. A. Sommer · Fachärztin für Allgemeinmedizin\nRosenplatz 2 · 12345 Musterstadt\n\nPrivatliquidation nach GOÄ\nRechnungs-Nr.: PS-26-1189          Datum: 06.10.2026\n\nPatient: Max Beispiel, geb. 01.01.1980\n\nDatum       GOÄ   Leistung                         Faktor  Betrag\n22.09.2026  1     Beratung                          2,3    10,72 €\n22.09.2026  5     Symptombezogene Untersuchung      2,3    10,72 €\n29.09.2026  250   Blutentnahme                      1,8     4,20 €\n                                         Rechnungsbetrag   25,64 €",
+      "expected": {
+        "date": "2026-10-06",
+        "correspondent": [
+          "Dr. med. A. Sommer",
+          "Praxis Dr. Sommer",
+          "Praxis Dr. med. A. Sommer"
+        ],
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de",
+        "reference_number": "PS-26-1189"
+      }
+    },
+    {
+      "id": "payslip-de",
+      "note": "Payslip: document date is the pay period end or the creation date.",
+      "text": "Beispiel Software GmbH\nEntgeltabrechnung für November 2026          Erstellt am 25.11.2026\n\nPersonalnummer 1042 · Max Beispiel · Steuerklasse 3\n\nBruttobezüge                       4.100,00 €\nLohnsteuer                          -512,33 €\nSozialversicherung                  -747,67 €\nNettoverdienst                     2.840,00 €\nAuszahlung auf DE00 1234 5678 0000 1111 22",
+      "expected": {
+        "date": [
+          "2026-11-25",
+          "2026-11-30"
+        ],
+        "correspondent": "Beispiel Software",
+        "kommunikationsart": [
+          "Sonstiges",
+          "Gewerbliche_Korrespondenz"
+        ],
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de"
+      }
+    },
+    {
+      "id": "ocr-noise-invoice-de",
+      "note": "Invoice with typical OCR noise around the date.",
+      "text": "Elektro Funke e.K.   Meisterbetrieb\nTel. 0123 / 45 67 89\n\nRECHNUNG          Nr. EF-0931\nDatum : 10.09.2026\n\nKunde: E. Beispiel , Lindenweg 7 , 12345 Musterstadt\n\nPos  Menge  Text                              Preis\n1    2 Std  Montage Deckenleuchten            118,00\n2    1      Kleinmaterial pauschal             14,50\n           Netto                              132,50\n           MwSt 19%                            25,18\n           G E S A M T                        157,68 EUR\n\nZahlbar innerha1b 14 Tagen.",
+      "expected": {
+        "date": "2026-09-10",
+        "correspondent": "Elektro Funke",
+        "kommunikationsart": "Rechnung",
+        "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+        "language": "de",
+        "reference_number": "EF-0931"
+      }
+    },
+    {
+      "id": "school-letter-no-year",
+      "note": "Letter with day and month but no year: no complete date, so none is expected.",
+      "text": "Grundschule am Park\nElternbrief der Klasse 3b\n\nLiebe Eltern,\n\nam Freitag, den 14. November, findet unser Laternenumzug statt. Treffpunkt ist um 17 Uhr auf dem Schulhof.\nBitte gebt euren Kindern eine Laterne mit und denkt an warme Kleidung.\n\nViele Grüße\nFrau Lindner, Klassenleitung",
+      "expected": {
+        "date": null,
+        "correspondent": [
+          "Grundschule am Park"
+        ],
+        "kommunikationsart": [
+          "Einladung",
+          "Sonstiges",
+          "Newsletter"
+        ],
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "terms-no-date",
+      "note": "Undated terms and conditions. Production models wrote 2023-10-01 for thousands of such documents.",
+      "text": "Muster-Widerrufsformular\n\n(Wenn du den Vertrag widerrufen willst, dann fülle bitte dieses Formular aus und sende es zurück.)\n\nAn: Versandhaus Nordlicht GmbH, Hafenweg 12, 20000 Beispielstadt\n\nHiermit widerrufe(n) ich/wir den von mir/uns abgeschlossenen Vertrag über den Kauf der folgenden Waren:\n______________________________\nBestellt am ____________ / erhalten am ____________\nName des/der Verbraucher(s): ______________________\nUnterschrift (nur bei Mitteilung auf Papier)",
+      "expected": {
+        "date": null,
+        "correspondent": "Versandhaus Nordlicht",
+        "language": "de",
+        "reference_number": null
+      }
+    },
+    {
+      "id": "order-two-digit-year",
+      "note": "Only a two-digit year (31-10-15); the date is real and must be kept.",
+      "text": "Vitalkost Europe GmbH\nBestellbestätigung   Kundennr. 51375-SC   Datum 31-10-15\n\nLieferadresse: E. Beispiel, Lindenweg 7, 12345 Musterstadt\n\nArt.-Nr.  Bezeichnung                 Menge   Preis\n4711      Obst & Gemüse Kapseln         2     59,90 EUR\n4712      Beeren Kapseln                1     59,90 EUR\nGesamt                                        179,70 EUR",
+      "expected": {
+        "date": "2015-10-31",
+        "correspondent": "Vitalkost",
+        "language": "de"
+      }
+    },
+    {
+      "id": "insurer-settlement-letter",
+      "note": "Business letter to a customer; should not fall into Sonstiges.",
+      "text": "Beispiel Versicherung AG · Schaden-Team · Tel. 0221 0000-307\n\nFrau Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nKöln, 18.03.2026\nSchadennummer: SN-26-118204\nVersicherte Immobilie: Lindenweg 7, 12345 Musterstadt\n\nLeistungszusage zur Schadenbehebung\n\nSehr geehrte Frau Beispiel,\n\nfür den gemeldeten Leitungswasserschaden vom 02.03.2026 sagen wir Ihnen die Übernahme der Kosten\nfür die Trocknung und die Reparatur des Fußbodens zu. Bitte reichen Sie uns die Rechnung des\nFachbetriebs ein, sobald die Arbeiten abgeschlossen sind.\n\nMit freundlichen Grüßen\nIhr Schaden-Team",
+      "expected": {
+        "date": "2026-03-18",
+        "correspondent": "Beispiel Versicherung",
+        "kommunikationsart": "Gewerbliche_Korrespondenz",
+        "kommunikationskategorie": [
+          "Geschaeftliche_Kommunikation",
+          "Finanz_und_Vertragsdokumente"
+        ],
+        "language": "de",
+        "reference_number": "SN-26-118204"
+      }
+    }
+  ]
+}

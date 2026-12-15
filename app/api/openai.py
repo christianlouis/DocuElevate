@@ -11,13 +11,13 @@ Exposes three endpoints:
 
 import json
 import logging
-import re
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.auth import require_login
 from app.config import settings
+from app.utils.metadata_prompt import METADATA_SYSTEM_PROMPT, build_metadata_prompt, extract_json_from_text
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -222,51 +222,12 @@ class ExtractionTestRequest(BaseModel):
 
 def _build_extraction_prompt(text: str) -> str:
     """Return the metadata-extraction prompt used in the standard processing pipeline."""
-    return (
-        "You are a specialized document analyzer trained to extract structured metadata from documents.\n"
-        "Your task is to analyze the given text and return a well-structured JSON object.\n\n"
-        "Extract and return the following fields:\n"
-        "1. **filename**: Machine-readable filename "
-        "(YYYY-MM-DD_DescriptiveTitle, use only letters, numbers, periods, and underscores).\n"
-        '2. **empfaenger**: The recipient, or "Unknown" if not found.\n'
-        '3. **absender**: The sender, or "Unknown" if not found.\n'
-        "4. **correspondent**: The entity or company that issued the document "
-        '(shortest possible name, e.g., "Amazon" instead of "Amazon EU SARL, German branch").\n'
-        "5. **kommunikationsart**: One of [Behoerdlicher_Brief, Rechnung, Kontoauszug, Vertrag, "
-        "Quittung, Privater_Brief, Einladung, Gewerbliche_Korrespondenz, Newsletter, Werbung, Sonstiges].\n"
-        "6. **kommunikationskategorie**: One of [Amtliche_Postbehoerdliche_Dokumente, "
-        "Finanz_und_Vertragsdokumente, Geschaeftliche_Kommunikation, "
-        "Private_Korrespondenz, Sonstige_Informationen].\n"
-        "7. **document_type**: Precise classification (e.g., Invoice, Contract, Information, Unknown).\n"
-        "8. **tags**: A list of up to 4 relevant thematic keywords.\n"
-        '9. **language**: Detected document language (ISO 639-1 code, e.g., "de" or "en").\n'
-        "10. **title**: A human-readable title summarizing the document content.\n"
-        "11. **confidence_score**: A numeric value (0-100) indicating the confidence level "
-        "of the extracted metadata.\n"
-        "12. **reference_number**: Extracted invoice/order/reference number if available.\n"
-        "13. **monetary_amounts**: A list of key monetary values detected in the document.\n\n"
-        "### Important Rules:\n"
-        "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
-        "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
-        "- **Title**: Concise, no addresses, and contains key identifying features.\n"
-        "- **Date Selection**: Use the most relevant date if multiple are found.\n"
-        "- **Output Language**: Maintain the document's original language.\n\n"
-        f"Extracted text:\n{text}\n\n"
-        "Return only valid JSON with no additional commentary.\n"
-    )
+    return build_metadata_prompt(text)
 
 
-def _extract_json_from_text(text: str):
+def _extract_json_from_text(text: str) -> str | None:
     """Try to extract a JSON object from the LLM response text."""
-    pattern = r"```(?:json)?\s*(\{.*?\})\s*```"
-    match = re.search(pattern, text, re.DOTALL)
-    if match:
-        return match.group(1)
-    start = text.find("{")
-    end = text.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        return text[start : end + 1]
-    return None
+    return extract_json_from_text(text)
 
 
 @router.post("/ai/test-extraction")
@@ -294,7 +255,7 @@ async def test_ai_extraction(request: Request, body: ExtractionTestRequest):
         prompt = _build_extraction_prompt(body.text)
         raw_response = provider.chat_completion(
             messages=[
-                {"role": "system", "content": "You are an intelligent document classifier."},
+                {"role": "system", "content": METADATA_SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
             ],
             model=model,

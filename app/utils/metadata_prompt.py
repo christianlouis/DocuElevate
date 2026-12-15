@@ -1,0 +1,207 @@
+"""Shared metadata-extraction prompt, response parsing and output clean-up.
+
+The Celery task (`app.tasks.extract_metadata_with_gpt`), the "test extraction" API endpoint and the
+extraction evaluation harness (`app.utils.extraction_evaluation`) all use these helpers, so an evaluation
+run measures exactly the prompt that production sends.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from typing import Any
+
+METADATA_SYSTEM_PROMPT = "You are an intelligent document classifier."
+
+# How often the AI provider is asked for metadata when its answer holds no
+# parseable JSON object. The second request repeats the conversation and asks
+# for the JSON object only.
+AI_JSON_MAX_ATTEMPTS = 2
+AI_JSON_REPAIR_PROMPT = (
+    "Your previous answer was not a valid JSON object. Return the same metadata again "
+    "as one valid JSON object only, with no Markdown and no commentary."
+)
+
+# A date-shaped prefix at the start of a suggested filename, such as "2026-11-03_", "0000-00-00_" or the
+# literal template "YYYY-MM-DD_". The separator after the date is optional so that a bare date also matches.
+_LEADING_DATE_RE = re.compile(
+    r"^(?P<year>[0-9Xx]{4}|YYYY)-(?P<month>[0-9Xx]{2}|MM)-(?P<day>[0-9Xx]{2}|DD)(?P<sep>[_\-. ]+|$)"
+)
+# Years before this are treated as placeholders (e.g. "0000" or "0001"), not as real document dates.
+_MIN_PLAUSIBLE_YEAR = 1900
+
+
+def build_metadata_prompt(text: str) -> str:
+    """Return the user prompt that asks the AI provider for document metadata as JSON."""
+    return (
+        "You are a specialized document analyzer trained to extract structured metadata from documents.\n"
+        "Your task is to analyze the given text and return a well-structured JSON object.\n\n"
+        "Extract and return the following fields:\n"
+        "1. **filename**: Machine-readable filename "
+        "(YYYY-MM-DD_DescriptiveTitle, use only letters, numbers, periods, and underscores). "
+        "If the document contains no date, use DescriptiveTitle alone without any date prefix.\n"
+        '2. **empfaenger**: The recipient, or "Unknown" if not found.\n'
+        '3. **absender**: The sender, or "Unknown" if not found.\n'
+        "4. **correspondent**: The entity or company that issued the document "
+        '(shortest possible name, e.g., "Amazon" instead of "Amazon EU SARL, German branch").\n'
+        "5. **kommunikationsart**: One of [Behoerdlicher_Brief, Rechnung, Kontoauszug, Vertrag, "
+        "Quittung, Privater_Brief, Einladung, Gewerbliche_Korrespondenz, Newsletter, Werbung, Sonstiges].\n"
+        "6. **kommunikationskategorie**: One of [Amtliche_Postbehoerdliche_Dokumente, "
+        "Finanz_und_Vertragsdokumente, Geschaeftliche_Kommunikation, "
+        "Private_Korrespondenz, Sonstige_Informationen].\n"
+        "7. **document_type**: Precise classification (e.g., Invoice, Contract, Information, Unknown).\n"
+        "8. **tags**: A list of up to 4 relevant thematic keywords.\n"
+        '9. **language**: Detected document language (ISO 639-1 code, e.g., "de" or "en").\n'
+        "10. **title**: A human-readable title summarizing the document content.\n"
+        "11. **confidence_score**: A numeric value (0-100) indicating the confidence level "
+        "of the extracted metadata.\n"
+        "12. **reference_number**: Extracted invoice/order/reference number if available.\n"
+        "13. **monetary_amounts**: A list of key monetary values detected in the document.\n\n"
+        "### Important Rules:\n"
+        "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
+        "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
+        "- **Title**: Concise, no addresses, and contains key identifying features.\n"
+        "- **Date Selection**: Prefer an explicit document-level date in the header "
+        "(such as report date, invoice date, or letter date) over line-item, due, completion, "
+        "or historical dates. Infer ambiguous numeric date order from unambiguous dates elsewhere "
+        "in the same document.\n"
+        "- **Missing Date**: Never invent a date, never use today's date or a default date such as the first "
+        "of a month, and never use placeholders such as 0000-00-00 or YYYY-MM-DD. If the text does not "
+        "state a date with a year, leave the date out of the filename.\n"
+        "- **Document Parties**: Extract sender and recipient only from document-level authorship or "
+        "addressing. Do not use a report title, scope, or arbitrary person from a table as a party.\n"
+        "- **Output Language**: Maintain the document's original language.\n\n"
+        f"Extracted text:\n{text}\n\n"
+        "Return only valid JSON with no additional commentary.\n"
+    )
+
+
+def build_metadata_messages(text: str) -> list[dict[str, str]]:
+    """Return the chat messages for one metadata request."""
+    return [
+        {"role": "system", "content": METADATA_SYSTEM_PROMPT},
+        {"role": "user", "content": build_metadata_prompt(text)},
+    ]
+
+
+def extract_json_from_text(text: str) -> str | None:
+    """Return the JSON object text from an AI answer.
+
+    Looks for a JSON block inside triple backticks first, then falls back to the text from the first
+    ``{`` to the last ``}``.
+    """
+    pattern = r"```(?:json)?\s*(\{.*?\})\s*```"
+    match = re.search(pattern, text, re.DOTALL)
+    if match:
+        return match.group(1)
+    start = text.find("{")
+    end = text.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return text[start : end + 1]
+    return None
+
+
+def parse_metadata_json(content: str | None) -> dict | None:
+    """Return the metadata object from an AI response, or None when it holds no valid JSON object."""
+    if not content:
+        return None
+    json_text = extract_json_from_text(content)
+    if not json_text:
+        return None
+    try:
+        parsed = json.loads(json_text)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _valid_date(year: str, month: str, day: str) -> dt.date | None:
+    """Return the calendar date for the parts, or None for placeholders and impossible dates."""
+    if not (year.isdigit() and month.isdigit() and day.isdigit()):
+        return None
+    try:
+        value = dt.date(int(year), int(month), int(day))
+    except ValueError:
+        return None
+    return value if value.year >= _MIN_PLAUSIBLE_YEAR else None
+
+
+def filename_date(filename: str | None) -> str | None:
+    """Return the ISO date at the start of a suggested filename, or None when it has no real date."""
+    if not filename:
+        return None
+    match = _LEADING_DATE_RE.match(filename.strip())
+    if not match:
+        return None
+    value = _valid_date(match["year"], match["month"], match["day"])
+    return value.isoformat() if value else None
+
+
+def has_placeholder_date(filename: str | None) -> bool:
+    """Return True when a suggested filename starts with a date-shaped prefix that is not a real date."""
+    if not filename:
+        return False
+    match = _LEADING_DATE_RE.match(filename.strip())
+    return bool(match) and filename_date(filename) is None
+
+
+def strip_placeholder_date(filename: str) -> str:
+    """Remove a placeholder or impossible date prefix (e.g. ``0000-00-00_``) from a suggested filename.
+
+    A filename with a real date, or with no date prefix, is returned unchanged.
+    """
+    stripped = filename.strip()
+    match = _LEADING_DATE_RE.match(stripped)
+    if match is None or filename_date(stripped) is not None:
+        return filename
+    return stripped[match.end() :].lstrip("_-. ")
+
+
+def date_supported_by_text(iso_date: str, text: str) -> bool:
+    """Return True when the year of ``iso_date`` (``YYYY-MM-DD``) is evidenced in the document text.
+
+    The year counts as evidenced when it appears as a four-digit number, or as the two-digit year of a numeric
+    date such as ``31.10.15``, ``31-10-15`` or ``15-10-31``. Models without a real date in the text tend to
+    write a default instead (seen in production: thousands of documents dated 2023-10-01, the training cut-off
+    of the model that wrote them), and such a date has no year anywhere in the text.
+    """
+    year = iso_date[:4]
+    if re.search(rf"(?<!\d){year}(?!\d)", text):
+        return True
+    yy = re.escape(year[2:])
+    numeric_date = rf"(?<!\d)\d{{1,2}}[./-]\d{{1,2}}[./-]{yy}(?!\d)|(?<!\d){yy}[./-]\d{{1,2}}[./-]\d{{1,2}}(?!\d)"
+    return re.search(numeric_date, text) is not None
+
+
+def strip_unsupported_date(filename: str, text: str) -> str:
+    """Remove a real-looking date prefix whose year does not occur in the document text.
+
+    A filename without a date prefix, or with a date the text supports, is returned unchanged.
+    """
+    stripped = filename.strip()
+    iso_date = filename_date(stripped)
+    if iso_date is None or date_supported_by_text(iso_date, text):
+        return filename
+    match = _LEADING_DATE_RE.match(stripped)
+    if match is None:  # pragma: no cover - filename_date() already matched
+        return filename
+    return stripped[match.end() :].lstrip("_-. ")
+
+
+def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dict[str, Any]:
+    """Clean known model quirks from extracted metadata in place and return it.
+
+    * Placeholder or impossible dates such as ``0000-00-00`` are removed from the suggested filename.
+    * When the document ``text`` is given, a date whose year the text does not contain is removed too,
+      because the model invented it.
+
+    A document without a trustworthy date is then filed under its title alone instead of under a fake date.
+    """
+    suggested = metadata.get("filename")
+    if isinstance(suggested, str) and suggested:
+        cleaned = strip_placeholder_date(suggested)
+        if text and text.strip():
+            cleaned = strip_unsupported_date(cleaned, text)
+        metadata["filename"] = cleaned
+    return metadata
