@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.227.1 (2026-12-15)
+
+### Bug Fixes
+
+- Make split on ingest durable and resumable (#1355)
+  ([#1438](https://github.com/christianlouis/DocuElevate/pull/1438),
+  [`5cf1f8d`](https://github.com/christianlouis/DocuElevate/commit/5cf1f8d9ad8433288744f1898f45092ac686c8a9))
+
+
 ## v0.227.0 (2026-12-15)
 
 ### Features
