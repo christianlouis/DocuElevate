@@ -33,6 +33,13 @@ class TestSavedSearchesCRUD:
         assert data["pinned"] is False
         assert "id" in data
 
+    def test_create_saved_search_keeps_ocr_quality_filter(self, client: TestClient):
+        """The OCR quality filter of the documents page can be saved like the other filters."""
+        payload = {"name": "Poor scans", "filters": {"ocr_quality": "poor", "search": "scan"}}
+        response = client.post("/api/saved-searches", json=payload)
+        assert response.status_code == 201
+        assert response.json()["filters"] == {"ocr_quality": "poor", "search": "scan"}
+
     def test_create_pinned_saved_search(self, client: TestClient):
         """POST /api/saved-searches can create a pinned saved search."""
         payload = {

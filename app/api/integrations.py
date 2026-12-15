@@ -296,6 +296,7 @@ def _validate_destination_size_config(
         raise HTTPException(status_code=400, detail="optimize_pdf must be boolean")
 
 
+<<<<<<< HEAD
 def _validate_ai_processing_config(
     config: dict[str, Any] | None, db: Session | None = None, owner_id: str | None = None
 ) -> None:
@@ -331,6 +332,12 @@ def _validate_ai_processing_config(
     )
     if membership is None or membership.role != "admin":
         raise HTTPException(status_code=403, detail="Only an administrator of that Tribe can add a Tribe source")
+=======
+def _validate_ai_processing_config(config: dict[str, Any] | None) -> None:
+    """Validate the per-source AI switch (``"ai_processing": false`` = never send to AI)."""
+    if config and "ai_processing" in config and not isinstance(config["ai_processing"], bool):
+        raise HTTPException(status_code=400, detail="ai_processing must be boolean")
+>>>>>>> origin/main
 
 
 # ---------------------------------------------------------------------------
@@ -462,7 +469,11 @@ def create_integration(
     _validate_direction(body.direction)
     _validate_integration_type(body.integration_type)
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id)
+<<<<<<< HEAD
     _validate_ai_processing_config(body.config, db, owner_id)
+=======
+    _validate_ai_processing_config(body.config)
+>>>>>>> origin/main
     _validate_integration_hosts(body.integration_type, body.config)
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
@@ -547,7 +558,11 @@ def update_integration(
         integration.name = body.name
     if body.config is not None:
         _validate_destination_size_config(integration.integration_type, body.config, db, owner_id)
+<<<<<<< HEAD
         _validate_ai_processing_config(body.config, db, owner_id)
+=======
+        _validate_ai_processing_config(body.config)
+>>>>>>> origin/main
         _validate_integration_hosts(integration.integration_type, body.config)
         integration.config = json.dumps(body.config)
     if body.credentials is not None:

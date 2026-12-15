@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.225.0 (2026-12-15)
+
+### Features
+
+- **ui**: Start page shows what needs attention, recent documents and a setup checklist (#1410)
+  ([#1429](https://github.com/christianlouis/DocuElevate/pull/1429),
+  [`dbdbaad`](https://github.com/christianlouis/DocuElevate/commit/dbdbaad3e4463187fcd9169b9212ded906b2c91d))
+
+
+## v0.224.0 (2026-12-15)
+
+### Features
+
+- **ui**: One search field and collapsible filters on the documents page (#1411)
+  ([#1430](https://github.com/christianlouis/DocuElevate/pull/1430),
+  [`b624937`](https://github.com/christianlouis/DocuElevate/commit/b624937c12550fab0eb2d3511a0e84ec7834c235))
+
+
+## v0.223.0 (2026-12-15)
+
+### Features
+
+- **ocr**: Let accounts bring their own cloud OCR credentials
+  ([#1422](https://github.com/christianlouis/DocuElevate/pull/1422),
+  [`76033c5`](https://github.com/christianlouis/DocuElevate/commit/76033c5495bccdba568202000c15e0310d39ad05))
+
+
 ## v0.222.0 (2026-12-15)
 
 ### Features

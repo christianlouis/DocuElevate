@@ -100,6 +100,12 @@ class ProgressBody(BaseModel):
     skipped_topic: str | None = None
 
 
+class StartChecklistBody(BaseModel):
+    """What the user did with the setup checklist on the start page."""
+
+    action: Literal["dismiss", "result_viewed"]
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -262,6 +268,35 @@ def save_progress(request: Request, body: ProgressBody, db: DbSession) -> dict[s
         "step": profile.onboarding_current_step,
         "journey": _profile_to_dict(profile)["onboarding_journey"],
     }
+
+
+@router.post("/start-checklist", summary="Remember the state of the start page checklist")
+def save_start_checklist(request: Request, body: StartChecklistBody, db: DbSession) -> dict[str, Any]:
+    """Record that the user dismissed the start page checklist or looked at their first result.
+
+    The state lives next to the onboarding progress in the user's own profile,
+    so it follows the account to every browser.
+    """
+    from app.utils.start_page import CHECKLIST_STATE_KEY, load_checklist_state
+
+    user_id = _get_current_user_id(request)
+    profile = _get_or_create_profile(db, user_id)
+    try:
+        journey = json.loads(profile.onboarding_journey_state or "{}")
+    except (TypeError, json.JSONDecodeError):
+        journey = {}
+    if not isinstance(journey, dict):
+        journey = {}
+    state = load_checklist_state(profile)
+    state["dismissed" if body.action == "dismiss" else "result_viewed"] = True
+    journey[CHECKLIST_STATE_KEY] = state
+    profile.onboarding_journey_state = json.dumps(journey, separators=(",", ":"))
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"success": True, **state}
 
 
 @router.post("/profile", summary="Save profile step during onboarding")

@@ -1,0 +1,311 @@
+"""Data for the start page of a signed-in user (#1410).
+
+Everything here is about the user's *own* documents and connections: what
+needs their attention, what arrived recently and which setup steps are still
+open.  Every ``FileRecord`` query goes through ``apply_owner_filter`` and, in
+multi-user mode, is narrowed further to the user's own ``owner_id`` so that
+documents shared by other people never show up as "yours".
+
+The page stays cheap: a fixed number of indexed queries, no per-row queries
+and no calls to external services.
+"""
+
+import json
+import logging
+from typing import Any
+
+from fastapi import Request
+from sqlalchemy import func
+from sqlalchemy.orm import Query, Session
+
+from app.config import settings
+from app.models import (
+    DocumentReviewItem,
+    FileRecord,
+    IntegrationDirection,
+    UserImapAccount,
+    UserIntegration,
+    UserProfile,
+)
+from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
+from app.utils.document_summary import BUILTIN_DESTINATION_LABELS
+from app.utils.file_queries import apply_status_filter
+from app.utils.file_status import get_files_processing_status
+from app.utils.user_scope import apply_owner_filter
+
+logger = logging.getLogger(__name__)
+
+RECENT_DOCUMENTS_LIMIT = 6
+REVIEW_ITEMS_LIMIT = 3
+CHECKLIST_STEPS: tuple[str, ...] = ("source", "destination", "upload", "result")
+# Key inside ``UserProfile.onboarding_journey_state`` that holds the checklist state.
+CHECKLIST_STATE_KEY = "start_checklist"
+
+_USER_INTEGRATION_PREFIX = "user_integration_"
+_KNOWN_STATUSES = {"pending", "processing", "completed", "failed", STATUS_DELIVERY_INCOMPLETE, "duplicate"}
+_PAUSE_REASONS = {"quota", "auth", "unreachable"}
+
+
+def own_files(query: Query, request: Request, owner_id: str | None) -> Query:
+    """Limit a ``FileRecord`` query to the documents the current user owns.
+
+    Args:
+        query: A query that selects from ``FileRecord``.
+        request: The current request.
+        owner_id: The result of ``get_current_owner_id(request)``.
+
+    Returns:
+        The query, scoped through ``apply_owner_filter`` and, in multi-user
+        mode, to ``owner_id`` itself.
+    """
+    query = apply_owner_filter(query, request)
+    if settings.multi_user_enabled:
+        query = query.filter(FileRecord.owner_id == owner_id)
+    return query
+
+
+def load_checklist_state(profile: UserProfile | None) -> dict[str, bool]:
+    """Return ``{"dismissed", "result_viewed"}`` from the profile's journey state."""
+    state: Any = {}
+    if profile is not None and profile.onboarding_journey_state:
+        try:
+            journey = json.loads(profile.onboarding_journey_state)
+            if isinstance(journey, dict):
+                state = journey.get(CHECKLIST_STATE_KEY) or {}
+        except (TypeError, ValueError):
+            state = {}
+    if not isinstance(state, dict):
+        state = {}
+    return {"dismissed": state.get("dismissed") is True, "result_viewed": state.get("result_viewed") is True}
+
+
+def _own_integrations(db: Session, owner_id: str | None) -> list[Any]:
+    """Return the user's sources and destinations (one query, no credentials)."""
+    if not owner_id:
+        return []
+    return (
+        db.query(
+            UserIntegration.id,
+            UserIntegration.direction,
+            UserIntegration.integration_type,
+            UserIntegration.name,
+            UserIntegration.paused_at,
+            UserIntegration.paused_reason,
+        )
+        .filter(UserIntegration.owner_id == owner_id)
+        .order_by(UserIntegration.id)
+        .all()
+    )
+
+
+def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
+    """Collect what waits for the user: failures, reviews and paused destinations."""
+    own_count = own_files(db.query(func.count(FileRecord.id)), request, owner_id)
+    failed = apply_status_filter(own_count, db, "failed").scalar() or 0
+    undelivered = apply_status_filter(own_count, db, STATUS_DELIVERY_INCOMPLETE).scalar() or 0
+
+    review_query = own_files(
+        db.query(
+            DocumentReviewItem.id,
+            DocumentReviewItem.confidence_score,
+            FileRecord.id.label("file_id"),
+            FileRecord.document_title,
+            FileRecord.original_filename,
+        ).join(FileRecord, DocumentReviewItem.file_id == FileRecord.id),
+        request,
+        owner_id,
+    ).filter(DocumentReviewItem.status == "pending")
+    review_count = review_query.with_entities(func.count(DocumentReviewItem.id)).scalar() or 0
+    review_items = []
+    if review_count:
+        rows = review_query.order_by(DocumentReviewItem.created_at.desc(), DocumentReviewItem.id.desc())
+        review_items = [
+            {
+                "id": row.id,
+                "file_id": row.file_id,
+                "name": row.document_title or row.original_filename or f"#{row.file_id}",
+                "confidence": row.confidence_score,
+            }
+            for row in rows.limit(REVIEW_ITEMS_LIMIT).all()
+        ]
+
+    paused = [
+        {
+            "id": row.id,
+            "name": row.name or row.integration_type,
+            "reason": row.paused_reason if row.paused_reason in _PAUSE_REASONS else "other",
+        }
+        for row in integrations
+        if row.direction == IntegrationDirection.DESTINATION and row.paused_at is not None
+    ]
+    return {
+        "failed": int(failed),
+        "delivery_incomplete": int(undelivered),
+        "review_count": int(review_count),
+        "review_items": review_items,
+        "paused_destinations": paused,
+        "total": int(failed) + int(undelivered) + int(review_count) + len(paused),
+    }
+
+
+def _destination_label(key: str, own_destinations: dict[int, str]) -> str | None:
+    """Return the name to show for a destination key, or ``None`` for an unknown personal one."""
+    suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
+    if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
+        # Only the user's own integrations are in the mapping, so no foreign name can leak.
+        return own_destinations.get(int(suffix))
+    return BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
+
+
+def _recent_documents(
+    db: Session, request: Request, owner_id: str | None, integrations: list[Any]
+) -> list[dict[str, Any]]:
+    """Return the user's newest documents with their status and where they were filed."""
+    rows = (
+        own_files(
+            db.query(
+                FileRecord.id,
+                FileRecord.document_title,
+                FileRecord.original_filename,
+                FileRecord.created_at,
+            ),
+            request,
+            owner_id,
+        )
+        .order_by(FileRecord.created_at.desc(), FileRecord.id.desc())
+        .limit(RECENT_DOCUMENTS_LIMIT)
+        .all()
+    )
+    if not rows:
+        return []
+
+    statuses = get_files_processing_status(db, [row.id for row in rows])
+    own_destinations = {
+        int(row.id): str(row.name or row.integration_type)
+        for row in integrations
+        if row.direction == IntegrationDirection.DESTINATION
+    }
+    documents = []
+    for row in rows:
+        status = statuses.get(row.id) or {}
+        filed_at: list[str] = []
+        unnamed = 0
+        for dest in status.get("destinations") or []:
+            if dest.get("status") != "success":
+                continue
+            label = _destination_label(str(dest.get("destination") or ""), own_destinations)
+            if label is None:
+                unnamed += 1
+            elif label not in filed_at:
+                filed_at.append(label)
+        state = status.get("status")
+        documents.append(
+            {
+                "id": row.id,
+                "name": row.document_title or row.original_filename or f"#{row.id}",
+                "created_at": row.created_at,
+                "status": state if state in _KNOWN_STATUSES else "pending",
+                "filed_at": filed_at,
+                "filed_elsewhere": unnamed,
+            }
+        )
+    return documents
+
+
+def _checklist(
+    db: Session,
+    owner_id: str | None,
+    integrations: list[Any],
+    state: dict[str, bool],
+    has_documents: bool,
+    newest_document_id: int | None,
+    system_destinations: int,
+) -> dict[str, Any]:
+    """Build the setup checklist for a new account."""
+    has_source = any(row.direction == IntegrationDirection.SOURCE for row in integrations)
+    if not has_source and owner_id:
+        has_source = (
+            db.query(func.count(UserImapAccount.id)).filter(UserImapAccount.owner_id == owner_id).scalar() or 0
+        ) > 0
+    has_destination = any(row.direction == IntegrationDirection.DESTINATION for row in integrations)
+    if not settings.multi_user_enabled and system_destinations > 0:
+        # A single-user instance usually files to the destinations from the instance settings.
+        has_destination = True
+
+    done = {
+        "source": has_source,
+        "destination": has_destination,
+        "upload": has_documents,
+        "result": has_documents and state["result_viewed"],
+    }
+    hrefs = {
+        "source": "/integrations",
+        "destination": "/integrations",
+        "upload": "/upload",
+        "result": f"/files/{newest_document_id}" if newest_document_id else "/files",
+    }
+    steps = [{"key": key, "done": done[key], "href": hrefs[key]} for key in CHECKLIST_STEPS]
+    done_count = sum(1 for step in steps if step["done"])
+    return {
+        "steps": steps,
+        "done_count": done_count,
+        "total": len(steps),
+        "show": not state["dismissed"] and done_count < len(steps),
+        # Without an account (authentication switched off) the browser remembers the state.
+        "server_state": bool(owner_id),
+    }
+
+
+def empty_start_page() -> dict[str, Any]:
+    """Return the start page data used when the numbers cannot be read."""
+    return {
+        "attention": {
+            "failed": 0,
+            "delivery_incomplete": 0,
+            "review_count": 0,
+            "review_items": [],
+            "paused_destinations": [],
+            "total": 0,
+        },
+        "recent": [],
+        "checklist": {"steps": [], "done_count": 0, "total": 0, "show": False, "server_state": False},
+    }
+
+
+def build_start_page(
+    db: Session,
+    request: Request,
+    owner_id: str | None,
+    profile: UserProfile | None,
+    document_count: int,
+    system_destinations: int = 0,
+) -> dict[str, Any]:
+    """Collect the user's own attention items, recent documents and setup checklist.
+
+    Args:
+        db: Database session.
+        request: The current request (used for owner scoping).
+        owner_id: The result of ``get_current_owner_id(request)``; ``None``
+            when authentication is switched off.
+        profile: The user's profile row, if one exists.
+        document_count: Number of documents the user owns.
+        system_destinations: Number of destinations configured for the whole instance.
+
+    Returns:
+        ``{"attention", "recent", "checklist"}`` for ``index.html``.
+    """
+    integrations = _own_integrations(db, owner_id)
+    recent = _recent_documents(db, request, owner_id, integrations) if document_count else []
+    return {
+        "attention": _attention(db, request, owner_id, integrations),
+        "recent": recent,
+        "checklist": _checklist(
+            db,
+            owner_id,
+            integrations,
+            load_checklist_state(profile),
+            document_count > 0,
+            recent[0]["id"] if recent else None,
+            system_destinations,
+        ),
+    }

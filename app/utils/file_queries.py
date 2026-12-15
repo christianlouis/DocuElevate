@@ -5,14 +5,88 @@ This module contains reusable query logic for filtering FileRecord objects
 based on their processing status using the FileProcessingStep table.
 """
 
+import logging
 from typing import Optional
 
+from fastapi import Request
 from sqlalchemy import ColumnElement, Subquery, or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord
 from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE, TERMINAL_STEP
+from app.utils.meilisearch_client import search_documents
+from app.utils.user_scope import apply_owner_filter
+
+logger = logging.getLogger(__name__)
+
+# The documents list takes at most this many full-text hits into account.
+FULLTEXT_MATCH_LIMIT = 200
+# The list must render even when Meilisearch does not answer.
+FULLTEXT_TIMEOUT_SECONDS = 3
+
+
+def fulltext_match_ids(db: Session, request: Request, term: str) -> list[int]:
+    """Return ids of documents whose indexed text or metadata matches ``term``.
+
+    The search is limited to the documents the current user may see: in
+    multi-user mode the ids from ``apply_owner_filter`` are passed to
+    Meilisearch as an allowlist, as ``/api/search`` does. Returns an empty list
+    when full-text search is switched off, not reachable or finds nothing, so
+    the caller can fall back to the file name alone.
+    """
+    if not settings.enable_search or len(term) < 2:
+        return []
+
+    accessible_ids: list[int] | None = None
+    if settings.multi_user_enabled:
+        accessible_ids = [
+            row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()
+        ]
+        if not accessible_ids:
+            return []
+
+    try:
+        result = search_documents(
+            term,
+            file_ids=accessible_ids,
+            matching_strategy="all",
+            per_page=FULLTEXT_MATCH_LIMIT,
+            timeout=FULLTEXT_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:  # the list must not fail because the search index does
+        logger.warning("Full-text search for the documents list failed: %s", type(exc).__name__)
+        return []
+
+    ids: list[int] = []
+    for hit in result.get("results", []):
+        try:
+            ids.append(int(hit["file_id"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return ids
+
+
+def apply_search_filter(query: Query, db: Session, request: Request, search: Optional[str]) -> Query:
+    """Filter a FileRecord query by one search term: file name or full text.
+
+    A document matches when its original file name contains the term, or when
+    the full-text index (OCR text, title, tags, sender, ...) finds the term in
+    it. Without a usable full-text index only the file name is searched.
+
+    ``query`` must already be scoped with ``apply_owner_filter``. The full-text
+    ids only widen the match inside that scope; they never add documents the
+    user may not see.
+    """
+    term = (search or "").strip()
+    if not term:
+        return query
+
+    name_match = FileRecord.original_filename.ilike(f"%{term}%")
+    ids = fulltext_match_ids(db, request, term)
+    if ids:
+        return query.filter(or_(name_match, FileRecord.id.in_(ids)))
+    return query.filter(name_match)
 
 
 def _processing_failures(db: Session, processing_step: ColumnElement[bool]) -> Subquery:
