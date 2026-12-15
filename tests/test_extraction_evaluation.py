@@ -392,7 +392,7 @@ def test_cli_cases_option_and_repeated_runs(tmp_path):
 def test_cli_base_url_needs_key(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("EVAL_AI_API_KEY", raising=False)
     assert main(["--model", "m", "--base-url", "https://gateway.invalid/v1"]) == 2
-    assert "EVAL_AI_API_KEY" in capsys.readouterr().err
+    assert "--api-key-env" in capsys.readouterr().err
 
 
 def test_gateway_chat_reads_usage_and_cost(monkeypatch):

@@ -553,7 +553,7 @@ def main(argv: list[str] | None = None, chat: ChatFn | None = None) -> int:
         elif args.base_url:
             api_key = os.environ.get(args.api_key_env, "")
             if not api_key:
-                print(f"--base-url needs the key in ${args.api_key_env}.", file=sys.stderr)
+                print("--base-url needs a gateway key in the variable named by --api-key-env.", file=sys.stderr)
                 return 2
             chat_fn = gateway_chat(args.base_url, api_key)
         else:
