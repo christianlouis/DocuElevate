@@ -393,8 +393,56 @@ class TestDryRunTaskEdges:
             patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
         ):
             result = scan_split_candidates.apply(kwargs={"force": True}).get()
+        # The very first file used the whole time budget: it is recorded as skipped and the chain moves on.
         assert result["more"] is True
-        assert delay.call_args.kwargs["after_id"] == 0
+        assert result["counts"] == {"skipped": 1}
+        assert delay.call_args.kwargs["after_id"] == mine.id
+        db_session.expire_all()
+        row = db_session.query(DocumentSplitProposal).filter_by(file_id=mine.id).one()
+        assert (row.status, row.detail) == ("skipped", "time_limit")
+
+    def test_timeout_after_progress_resumes_at_slow_file(self, db_session, tmp_path, task_session):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from app.tasks.document_split import scan_split_candidates
+
+        fast = _record(db_session, tmp_path, "fast", _three_letters())
+        slow = _record(db_session, tmp_path, "slow", _three_letters())
+
+        with (
+            patch(
+                "app.tasks.document_split.analyse_file",
+                side_effect=[{"status": "single"}, SoftTimeLimitExceeded()],
+            ),
+            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+        ):
+            result = scan_split_candidates.apply(kwargs={"batch_size": 10}).get()
+
+        # The slow file gets a fresh batch with the full time budget, nothing is recorded for it yet.
+        assert result["counts"] == {"single": 1}
+        assert delay.call_args.kwargs["after_id"] == fast.id
+        db_session.expire_all()
+        assert db_session.query(DocumentSplitProposal).filter_by(file_id=slow.id).first() is None
+
+    def test_timeout_survives_dead_connection(self, db_session, tmp_path, task_session):
+        from celery.exceptions import SoftTimeLimitExceeded
+        from sqlalchemy.orm import Session
+
+        from app.tasks.document_split import scan_split_candidates
+
+        only = _record(db_session, tmp_path, "only", _three_letters())
+
+        with (
+            patch("app.tasks.document_split.analyse_file", side_effect=SoftTimeLimitExceeded()),
+            patch.object(Session, "rollback", side_effect=RuntimeError("connection closed")),
+            patch("app.tasks.document_split._store_time_limit_skip") as skip,
+            patch("app.tasks.document_split.scan_split_candidates.delay") as delay,
+        ):
+            result = scan_split_candidates.apply(kwargs={"batch_size": 10}).get()
+
+        skip.assert_called_once_with(only.id)
+        assert result["last_id"] == only.id
+        assert delay.call_args.kwargs["after_id"] == only.id
 
 
 @pytest.mark.unit
