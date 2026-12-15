@@ -3375,6 +3375,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "data_processors_extra": {
+        "category": "Processing",
+        "description": (
+            "JSON list of external services the instance uses that cannot be detected from the configuration (hosting, inbo"
+            "und mail, model vendors behind an AI gateway). Each item: name, purpose, data, location, url (https), note, ai (true when it only applies while AI processing is on). Shown on /data-processors."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "ai_processing_default_enabled": {
         "category": "Processing",
         "description": (

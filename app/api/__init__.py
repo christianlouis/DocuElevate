@@ -18,6 +18,7 @@ from app.api.bulk_upload import router as bulk_upload_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
 from app.api.compliance import router as compliance_router
+from app.api.data_processors import router as data_processors_router
 from app.api.database import router as database_router
 from app.api.diagnostic import router as diagnostic_router
 from app.api.document_splits import router as document_splits_router
@@ -107,6 +108,7 @@ router.include_router(onboarding_router)
 router.include_router(billing_router)
 router.include_router(pipelines_router)
 router.include_router(profile_router)
+router.include_router(data_processors_router)
 router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router)
 router.include_router(imap_accounts_router)
