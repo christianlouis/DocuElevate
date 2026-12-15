@@ -1,0 +1,41 @@
+{# Sidebar of an area with several pages (admin area, account area).
+   Import it with context so that _() is available:
+     {% from "components/sidebar_nav.html" import sidebar_nav with context %}
+   groups: list of {"key", "items"}; a group with key None or "main" has no heading,
+   the group "danger" is shown in red. Every item is {"key", "path", "icon", "active", "external"}.
+   Labels come from the translation keys <prefix>.nav.<item key> and <prefix>.group.<group key>. #}
+{% macro sidebar_nav(nav_id, prefix, groups, menu_icon) -%}
+{% import "components/ui.html" as ui %}
+<aside class="lg:sticky lg:top-6 lg:w-60 lg:flex-shrink-0 mb-6 lg:mb-0"
+       aria-label="{{ _(prefix ~ '.nav_label') }}"
+       x-data="{ sidebarOpen: false }">
+  <button type="button"
+          class="lg:hidden w-full flex items-center justify-between rounded-lg bg-white shadow px-4 py-3 text-sm font-semibold text-gray-700"
+          @click="sidebarOpen = !sidebarOpen"
+          :aria-expanded="sidebarOpen.toString()"
+          aria-controls="{{ nav_id }}">
+    <span><i class="{{ menu_icon }} mr-2 text-indigo-600" aria-hidden="true"></i>{{ _(prefix ~ ".menu_button") }}</span>
+    <i class="fas fa-chevron-down text-xs text-gray-400" aria-hidden="true"></i>
+  </button>
+  {% call ui.card(tag="nav", padding="xs", extra_class="hidden lg:block mt-2 lg:mt-0",
+                  attrs={"id": nav_id, ":class": "{ 'hidden': !sidebarOpen }", "aria-label": _(prefix ~ ".nav_label")}) %}
+    {% for group in groups %}
+    {% set danger = group.key == "danger" %}
+    {% if group.key and group.key != "main" %}
+    <p class="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wider {% if danger %}text-red-600{% else %}text-gray-400{% endif %}">
+      {{ _(prefix ~ ".group." ~ group.key) }}
+    </p>
+    {% endif %}
+    {% for item in group["items"] %}
+    <a href="{{ item.path }}"
+       class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium {% if item.active %}bg-indigo-50 text-indigo-700{% elif danger %}text-red-600 hover:bg-red-50{% else %}text-gray-700 hover:bg-gray-100{% endif %}"
+       {% if item.active %}aria-current="page"{% endif %}>
+      <i class="{{ item.icon }} w-4 text-center {% if item.active %}text-indigo-600{% elif danger %}text-red-500{% else %}text-gray-400{% endif %}" aria-hidden="true"></i>
+      <span class="flex-1">{{ _(prefix ~ ".nav." ~ item.key) }}</span>
+      {% if item.external %}<i class="fas fa-arrow-up-right-from-square text-xs text-gray-300" aria-hidden="true"></i>{% endif %}
+    </a>
+    {% endfor %}
+    {% endfor %}
+  {% endcall %}
+</aside>
+{%- endmacro %}

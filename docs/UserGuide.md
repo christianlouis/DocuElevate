@@ -66,14 +66,33 @@ The main menu has three entries:
   numbers, and a setup checklist for new accounts that disappears once it is complete or you hide it
 - **Documents**: For viewing, searching and managing processed documents
 - **Setup**: Everything you set up once, grouped on one page (`/setup/overview`):
-  sources and storage destinations (Integrations), email import, mobile devices, API tokens,
-  shared links, pipelines, privacy rules, Family & Teams and your subscription
+  sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
+  account sections for mobile devices, API tokens, shared links, privacy rules, Family & Teams and your plan
 
 On the right of the header you find:
 - **Upload**: the button for adding new documents, available on every page
 - Icons for **Help**, **Notifications**, the **language** and **dark mode**
-- The **account menu** with **Account** (your profile) and **Sign Out**
+- The **account menu** with **Account** (your personal settings, see [Your account](#your-account)) and **Sign Out**
 - **Admin** (administrators only): opens the admin area at `/admin`
+
+### Your account
+
+**Account** in the account menu opens the account area at `/account`. A sidebar (on small screens a
+button above the page) leads to its sections:
+
+| Section | Address | What you do there |
+|---|---|---|
+| **Profile** | `/account/profile` | Picture, name, contact email, language, theme, password, signed-in sessions |
+| **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
+| **Family & Teams** | `/account/teams` | Your Tribes, members and invitations |
+| **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
+| **API tokens** | `/account/api-tokens` | Tokens for scripts and other tools |
+| **Shared links** | `/account/shared-links` | Links you created to share single documents |
+| **Plan** | `/account/plan` | Your plan, usage and upgrades; shown only when the instance sells plans |
+| **Delete account** | `/account/delete` | Delete your account after typing the confirmation phrase |
+
+The former addresses (`/profile`, `/privacy-rules`, `/tribes`, `/devices`, `/api-tokens`, `/shared-links`,
+`/subscription`) still work and redirect to the new ones, so bookmarks keep working.
 
 On small screens the same entries are behind the menu button; **Upload** stays visible.
 The dedicated full-text search page is still available at `/search`.
@@ -240,7 +259,7 @@ To set up webhook ingestion:
 
 1. Go to **Integrations** and add a new **Source → Webhook** integration.
    The integration form shows copy-ready code snippets.
-2. Go to **Setup → API tokens** and create a personal API token.
+2. Go to **Account → API tokens** and create a personal API token.
 3. Use the token to upload documents:
 
 ```bash
@@ -263,7 +282,7 @@ can create multiple tokens, each with a descriptive name.
 
 **Managing tokens:**
 
-1. Click your avatar in the top navigation and select **API Tokens**, or go to `/api-tokens`.
+1. Open **Account → API tokens** from the account menu, or go to `/account/api-tokens`.
 2. Enter a descriptive name and click **Create Token**.
 3. Copy the token immediately — it is shown only once.
 4. To revoke a token, click **Revoke** next to it in the token list.
@@ -305,7 +324,7 @@ recipient sees a clear "Link Unavailable" message.
 
 ### Managing Your Shared Links
 
-The **Shared Links** management page (`/shared-links`, under **Setup → Shared links**) shows all links you have
+The **Shared Links** management page (`/account/shared-links`, under **Account → Shared links**) shows all links you have
 created with their current status:
 
 | Status | Meaning |
@@ -851,7 +870,7 @@ If you encounter issues while using DocuElevate, please refer to the [Troublesho
 
 ### Delete your account
 
-Open **Profile → Delete account** in the web or mobile application and enter the displayed confirmation phrase. This permanently removes the account and its managed DocuElevate data. Legal holds can block deletion; a temporary cleanup failure requires retry. Exported copies and backups have separate retention rules. See [Account deletion](AccountDeletion.md).
+Open **Account → Delete account** in the web application (or **Profile → Delete account** in the mobile app) and enter the displayed confirmation phrase. This permanently removes the account and its managed DocuElevate data. Legal holds can block deletion; a temporary cleanup failure requires retry. Exported copies and backups have separate retention rules. See [Account deletion](AccountDeletion.md).
 
 
 ### Large documents in Email and Notion destinations

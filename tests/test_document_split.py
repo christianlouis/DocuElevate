@@ -414,3 +414,15 @@ class TestSplitApiEdges:
         response = client.get(f"/api/files/{record.id}/split-proposal")
         assert response.status_code == 404
         assert response.json()["detail"] == "No split proposal yet"
+
+
+@pytest.mark.unit
+def test_source_pdf_path_accepts_pdf_without_pdf_name(tmp_path):
+    from app.tasks.document_split import source_pdf_path
+
+    staged = tmp_path / "imap-staging-abc123"
+    staged.write_bytes(b"%PDF-1.4 ...")
+    other = tmp_path / "note"
+    other.write_bytes(b"hello")
+    assert source_pdf_path(FileRecord(original_file_path=str(staged))) == str(staged)
+    assert source_pdf_path(FileRecord(original_file_path=str(other))) is None

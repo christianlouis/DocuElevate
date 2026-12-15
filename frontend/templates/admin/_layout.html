@@ -4,42 +4,13 @@
 {% extends "base.html" %}
 {% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
 {% block content %}
-{% import "components/ui.html" as ui %}
+{% from "components/sidebar_nav.html" import sidebar_nav with context %}
 {% set current_path = request.url.path if request else "" %}
-<div class="mx-auto w-full max-w-7xl px-4 py-6 lg:flex lg:items-start lg:gap-8" x-data="{ adminNavOpen: false }">
-  <aside class="lg:sticky lg:top-6 lg:w-60 lg:flex-shrink-0 mb-6 lg:mb-0" aria-label="{{ _('admin.nav_label') }}">
-    <button type="button"
-            class="lg:hidden w-full flex items-center justify-between rounded-lg bg-white shadow px-4 py-3 text-sm font-semibold text-gray-700"
-            @click="adminNavOpen = !adminNavOpen"
-            :aria-expanded="adminNavOpen.toString()"
-            aria-controls="adminSidebarNav">
-      <span><i class="fas fa-shield-alt mr-2 text-indigo-600" aria-hidden="true"></i>{{ _("admin.menu_button") }}</span>
-      <i class="fas fa-chevron-down text-xs text-gray-400" aria-hidden="true"></i>
-    </button>
-    {% call ui.card(tag="nav", padding="xs", extra_class="hidden lg:block mt-2 lg:mt-0",
-                    attrs={"id": "adminSidebarNav", ":class": "{ 'hidden': !adminNavOpen }", "aria-label": _("admin.nav_label")}) %}
-      <a href="/admin"
-         class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium {% if current_path.rstrip('/') == '/admin' %}bg-indigo-50 text-indigo-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}"
-         {% if current_path.rstrip('/') == '/admin' %}aria-current="page"{% endif %}>
-        <i class="fas fa-gauge-high w-4 text-center {% if current_path.rstrip('/') == '/admin' %}text-indigo-600{% else %}text-gray-400{% endif %}" aria-hidden="true"></i>
-        {{ _("admin.nav.overview") }}
-      </a>
-      {% for group in admin_nav(current_path) %}
-      <p class="mt-4 mb-1 px-3 text-xs font-semibold uppercase tracking-wider {% if group.key == 'danger' %}text-red-600{% else %}text-gray-400{% endif %}">
-        {{ _("admin.group." ~ group.key) }}
-      </p>
-      {% for item in group["items"] %}
-      <a href="{{ item.path }}"
-         class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium {% if item.active %}bg-indigo-50 text-indigo-700{% elif group.key == 'danger' %}text-red-600 hover:bg-red-50{% else %}text-gray-700 hover:bg-gray-100{% endif %}"
-         {% if item.active %}aria-current="page"{% endif %}>
-        <i class="{{ item.icon }} w-4 text-center {% if item.active %}text-indigo-600{% elif group.key == 'danger' %}text-red-500{% else %}text-gray-400{% endif %}" aria-hidden="true"></i>
-        <span class="flex-1">{{ _("admin.nav." ~ item.key) }}</span>
-        {% if item.external %}<i class="fas fa-arrow-up-right-from-square text-xs text-gray-300" aria-hidden="true"></i>{% endif %}
-      </a>
-      {% endfor %}
-      {% endfor %}
-    {% endcall %}
-  </aside>
+{% set overview = {"key": "overview", "path": "/admin", "icon": "fas fa-gauge-high", "external": False,
+                   "active": current_path.rstrip('/') == '/admin'} %}
+<div class="mx-auto w-full max-w-7xl px-4 py-6 lg:flex lg:items-start lg:gap-8">
+  {{ sidebar_nav("adminSidebarNav", "admin", [{"key": None, "items": [overview]}] + admin_nav(current_path),
+                 "fas fa-shield-alt") }}
 
   <div class="min-w-0 flex-1">
     {% block admin_content %}{% endblock %}

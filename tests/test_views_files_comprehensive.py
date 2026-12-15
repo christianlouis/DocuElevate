@@ -2275,7 +2275,7 @@ class TestOwnerDisplayAndClaim:
         assert b'id="privacy-toggle"' in response.content
         assert expected_state in response.content
         assert f"setFilePrivacy({file_rec.id}, {next_privacy_value})".encode() in response.content
-        assert b"/shared-links?file_id=" not in response.content
+        assert b"shared-links?file_id=" not in response.content
 
     def test_detail_does_not_allow_private_override_for_unowned_single_user_file(self, client, db_session):
         """An ownerless document cannot be made private and orphaned on activation."""
@@ -2285,7 +2285,7 @@ class TestOwnerDisplayAndClaim:
         assert response.status_code == 200
         assert b'id="privacy-toggle"' not in response.content
         assert b'id="privacy-owner-required"' in response.content
-        assert b"/shared-links?file_id=" not in response.content
+        assert b"shared-links?file_id=" not in response.content
 
     def test_detail_allows_ownerless_private_legacy_file_to_be_made_visible(self, client, db_session):
         """A previously private legacy document retains a recovery action."""

@@ -19,13 +19,65 @@ class TestGetRedisQueueLength:
         assert _get_redis_queue_length(mock_redis, "document_processor") == 42
         mock_redis.llen.assert_called_once_with("document_processor")
 
-    def test_returns_zero_on_error(self):
-        """Test returns 0 when Redis call fails."""
+    def test_returns_none_on_error(self):
+        """A failed read is "unknown" (None), never an empty queue (0)."""
         from app.api.queue import _get_redis_queue_length
 
         mock_redis = MagicMock()
         mock_redis.llen.side_effect = Exception("Connection refused")
-        assert _get_redis_queue_length(mock_redis, "default") == 0
+        assert _get_redis_queue_length(mock_redis, "default") is None
+
+
+@pytest.mark.unit
+class TestReadQueueDepths:
+    """An empty, an unreachable and a partly readable broker must be told apart."""
+
+    @patch("app.api.queue.redis.Redis")
+    def test_empty_queues_are_ok_with_zero(self, mock_redis_cls):
+        from app.api.queue import read_queue_depths
+
+        mock_redis_cls.from_url.return_value.llen.return_value = 0
+        depths = read_queue_depths()
+        assert depths["state"] == "ok"
+        assert depths["total"] == 0
+        assert depths["unreadable"] == []
+
+    @patch("app.api.queue.redis.Redis")
+    def test_unreachable_broker_is_unknown(self, mock_redis_cls):
+        from app.api.queue import read_queue_depths
+
+        mock_redis_cls.from_url.return_value.llen.side_effect = ConnectionError("down")
+        depths = read_queue_depths()
+        assert depths["state"] == "unreachable"
+        assert depths["total"] is None
+        assert all(length is None for length in depths["queues"].values())
+
+    @patch("app.api.queue.redis.Redis")
+    def test_connection_setup_failure_is_unknown(self, mock_redis_cls):
+        from app.api.queue import read_queue_depths
+
+        mock_redis_cls.from_url.side_effect = ValueError("bad url")
+        depths = read_queue_depths()
+        assert depths["state"] == "unreachable"
+        assert depths["total"] is None
+
+    @patch("app.api.queue.redis.Redis")
+    def test_partly_readable_broker_reports_lower_bound(self, mock_redis_cls):
+        from app.api.queue import _queue_names_for_monitoring, read_queue_depths
+
+        failing = _queue_names_for_monitoring()[0]
+
+        def llen(name):
+            if name == failing:
+                raise TimeoutError("slow")
+            return 1
+
+        mock_redis_cls.from_url.return_value.llen.side_effect = llen
+        depths = read_queue_depths()
+        assert depths["state"] == "partial"
+        assert depths["unreadable"] == [failing]
+        assert depths["queues"][failing] is None
+        assert depths["total"] == len(_queue_names_for_monitoring()) - 1
 
 
 @pytest.mark.parametrize("queue_name", ["document_processor", "default", "celery"])
@@ -64,7 +116,7 @@ def test_pending_count_sums_fixed_document_and_upload_priority_lanes(mock_redis_
     response = client.get("/api/queue/pending-count")
 
     assert response.status_code == 200
-    assert response.json() == {"total_pending": 20}
+    assert response.json() == {"total_pending": 20, "queue_state": "ok"}
 
 
 @pytest.mark.unit
@@ -212,7 +264,8 @@ class TestQueueStatsEndpoint:
         response = client.get("/api/queue/stats")
         assert response.status_code == 200
         data = response.json()
-        assert data["total_queued"] == 0
+        assert data["total_queued"] is None
+        assert data["queue_state"] == "unreachable"
 
 
 @pytest.mark.integration
@@ -260,7 +313,7 @@ class TestPendingCountEndpoint:
         from app.api.queue import _queue_names_for_monitoring
 
         queue_names = _queue_names_for_monitoring()
-        assert response.json() == {"total_pending": len(queue_names) + 1}
+        assert response.json() == {"total_pending": len(queue_names) + 1, "queue_state": "ok"}
         assert [call.args[0] for call in mock_redis_instance.llen.call_args_list] == queue_names
         mock_redis_instance.close.assert_called_once()
 
@@ -278,7 +331,7 @@ class TestPendingCountEndpoint:
 
         response = client.get("/api/queue/pending-count")
         assert response.status_code == 200
-        assert response.json() == {"total_pending": 1}
+        assert response.json() == {"total_pending": 1, "queue_state": "unreachable"}
 
 
 @pytest.mark.integration

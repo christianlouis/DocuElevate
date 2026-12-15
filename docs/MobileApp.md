@@ -125,7 +125,7 @@ As an alternative to SSO, users can log in by scanning a QR code displayed in th
 When the mobile app completes login it automatically creates a named API token (`"Mobile App – <device name>"`) via `POST /api/mobile/generate-token`.  This token:
 
 - Works identically to tokens created manually in the web UI.
-- Is shown in the **API Tokens** page (`/api-tokens`) and can be revoked there.
+- Is shown in the **API Tokens** page (`/account/api-tokens`) and can be revoked there.
 - Is stored in the device's secure keychain, never in plain storage.
 
 ## Push Notifications

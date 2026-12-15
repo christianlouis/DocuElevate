@@ -25,7 +25,7 @@ docuelevate --help
 
 ## Authentication
 
-All commands require an API token.  Create one at `/api-tokens` in the web UI,
+All commands require an API token.  Create one at `/account/api-tokens` in the web UI,
 or with the `docuelevate token create` command itself.
 
 Provide the token in either of two ways:

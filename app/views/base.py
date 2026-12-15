@@ -24,6 +24,7 @@ from app.utils.i18n import (
     get_suggested_languages,
     translate,
 )
+from app.views.account_nav import build_account_area_nav
 from app.views.admin_nav import build_admin_nav
 from app.views.main_nav import build_nav_user, register_nav_globals
 
@@ -59,6 +60,7 @@ templates.env.globals["max"] = max
 
 templates.env.globals["supported_languages"] = SUPPORTED_LANGUAGES
 templates.env.globals["admin_nav"] = build_admin_nav
+templates.env.globals["account_area_nav"] = build_account_area_nav
 register_nav_globals(templates.env)
 templates.env.globals["_"] = lambda key, **kwargs: translate(key, "en", **kwargs)
 

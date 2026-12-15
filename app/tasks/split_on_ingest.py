@@ -3,11 +3,20 @@
 ``process_document`` hands a new multi-page PDF to :func:`split_incoming_document`
 when ``SPLIT_ON_INGEST_ENABLED`` is on. The task runs the same check as the dry
 run (rules, page OCR, AI). When it finds several documents with enough
-confidence, it writes one PDF per document and queues each as a new upload
+confidence (``SPLIT_ON_INGEST_MIN_CONFIDENCE``), it writes one PDF per document and queues each as a new upload
 linked to the scan by ``split_parent_id``. The scan itself keeps its immutable
 original but gets no metadata and no delivery. In every other case (one
 document, unclear, error) the scan continues through the normal pipeline in one
 piece, so nothing is lost.
+
+Durability: the proposal row works as an outbox. It is set to ``checking``
+before the check and to ``applying`` (with the written part files and which of
+them are queued) before any part is handed on. Only after every part is queued
+does it become ``applied``. The task acks late, retries when the broker refuses
+a message, and :func:`resume_stalled_splits` (beat, every 15 minutes) restarts
+any scan left in ``checking`` or ``applying``. Resuming never writes or queues
+a part twice. The same sweep removes the part files once every part has its own
+immutable original.
 """
 
 from __future__ import annotations
@@ -15,22 +24,25 @@ from __future__ import annotations
 import json
 import logging
 import os
-import uuid
-from datetime import datetime, timezone
+import shutil
+from datetime import datetime, timedelta, timezone
 
 from celery.exceptions import SoftTimeLimitExceeded
 
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileProcessingStep, FileRecord
-from app.tasks.document_split import STATUS_PROPOSED, analyse_pdf, store_proposal
+from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord
+from app.tasks.document_split import STATUS_NEEDS_REVIEW, STATUS_PROPOSED, analyse_pdf, store_proposal
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
 
 logger = logging.getLogger(__name__)
 
 STATUS_APPLIED = "applied"
+STATUS_CHECKING = "checking"
+STATUS_APPLYING = "applying"
+STALLED_AFTER = timedelta(minutes=20)
 
 
 def write_parts(pdf_path: str, parts: list[tuple[int, int]], out_dir: str, stem: str) -> list[tuple[str, str]]:
@@ -94,14 +106,92 @@ def _continue_in_one_piece(record_id: int, path: str, name: str | None, owner_id
     )
 
 
-@celery.task(name="split_incoming_document", bind=True, soft_time_limit=900, time_limit=960)
+def _split_dir(file_id: int) -> str:
+    return os.path.join(settings.workdir, "tmp", f"split-{file_id}")
+
+
+def _load_outbox(db, file_id: int) -> tuple[DocumentSplitProposal | None, dict]:
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+    data: dict = {}
+    if row is not None and row.parts:
+        try:
+            data = json.loads(row.parts)
+        except ValueError:
+            data = {}
+    return row, data
+
+
+def _child_exists(db, file_id: int, name: str) -> bool:
+    return (
+        db.query(FileRecord.id)
+        .filter(FileRecord.split_parent_id == file_id, FileRecord.original_filename == name)
+        .first()
+        is not None
+    )
+
+
+def _hand_on_parts(task_id: str, file_id: int) -> dict:
+    """Queue every part of an ``applying`` scan that is not queued yet, then mark it ``applied``."""
+    from app.tasks.process_document import process_document
+
+    with SessionLocal() as db:
+        row, data = _load_outbox(db, file_id)
+        ingest = data.get("ingest") or {}
+        parts = ingest.get("parts") or []
+    if row is None or not parts:
+        return {"status": "missing", "file_id": file_id}
+
+    for index, part in enumerate(parts):
+        if part.get("queued"):
+            continue
+        with SessionLocal() as db:
+            already = _child_exists(db, file_id, part["name"])
+        if not already:
+            if not os.path.exists(part["path"]):
+                raise FileNotFoundError(f"split part {index + 1} of file_id={file_id} is missing")
+            process_document.delay(
+                part["path"],
+                part["name"],
+                owner_id=ingest.get("owner_id"),
+                source_integration_id=ingest.get("source_integration_id"),
+                split_parent_id=file_id,
+            )
+        with SessionLocal() as db:
+            row, data = _load_outbox(db, file_id)
+            data["ingest"]["parts"][index]["queued"] = True
+            row.parts = json.dumps(data)
+            db.commit()
+
+    message = f"Split into {len(parts)} documents"
+    with SessionLocal() as db:
+        row, _ = _load_outbox(db, file_id)
+        row.status = STATUS_APPLIED
+        _close_parent_steps(db, file_id, message)
+        db.commit()
+    log_task_progress(task_id, "split_document", "success", message, file_id=file_id)
+    return {"status": STATUS_APPLIED, "file_id": file_id, "parts": len(parts)}
+
+
+@celery.task(
+    name="split_incoming_document",
+    bind=True,
+    soft_time_limit=900,
+    time_limit=960,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    max_retries=5,
+)
 def split_incoming_document(
     self,
     file_id: int,
     owner_id: str | None = None,
     source_integration_id: int | None = None,
 ) -> dict:
-    """Split the new scan *file_id* into documents, or let it continue in one piece."""
+    """Split the new scan *file_id* into documents, or let it continue in one piece.
+
+    Safe to run again for the same scan: a finished scan is left alone and a
+    half-finished hand-off is resumed.
+    """
     task_id = self.request.id
     with SessionLocal() as db:
         record = db.get(FileRecord, file_id)
@@ -110,10 +200,47 @@ def split_incoming_document(
             return {"status": "missing", "file_id": file_id}
         path = record.original_file_path
         name = record.original_filename
+        row, data = _load_outbox(db, file_id)
+        if row is not None and row.status == STATUS_APPLIED:
+            return {"status": STATUS_APPLIED, "file_id": file_id, "resumed": False}
+        if row is not None and row.status in (STATUS_CHECKING, STATUS_APPLYING) and owner_id is None:
+            # A resumed run (sweep or retry) takes the owner from the outbox.
+            ingest = data.get("ingest") or {}
+            owner_id = ingest.get("owner_id")
+            source_integration_id = ingest.get("source_integration_id")
+        resume = row is not None and row.status == STATUS_APPLYING
+        if not resume:
+            # Outbox marker: this scan is inside the split check and must come out of it.
+            store_proposal(
+                db,
+                file_id,
+                {
+                    "status": STATUS_CHECKING,
+                    "parts": json.dumps(
+                        {"ingest": {"owner_id": owner_id, "source_integration_id": source_integration_id}}
+                    ),
+                },
+            )
+            db.commit()
 
+    try:
+        if resume:
+            return _hand_on_parts(task_id, file_id)
+        return _check_and_hand_on(task_id, file_id, path, name, owner_id, source_integration_id)
+    except SoftTimeLimitExceeded:
+        raise
+    except Exception as exc:
+        # Most likely the broker refused a message. Everything done so far is stored, so a retry resumes.
+        logger.warning("Split on ingest hand-off failed for file_id=%s: %s", file_id, type(exc).__name__)
+        raise self.retry(exc=exc, countdown=60)
+
+
+def _check_and_hand_on(
+    task_id: str, file_id: int, path: str, name: str | None, owner_id, source_integration_id
+) -> dict:
     log_task_progress(task_id, "split_document", "in_progress", "Checking for several documents", file_id=file_id)
     try:
-        values = analyse_pdf(path, file_id=file_id)
+        values = analyse_pdf(path, file_id=file_id, ai_votes=int(getattr(settings, "split_on_ingest_ai_votes", 2)))
     except SoftTimeLimitExceeded:
         values = {"status": "error", "detail": "time_limit"}
     except Exception as exc:  # noqa: BLE001 - never lose the scan because the check failed
@@ -121,7 +248,29 @@ def split_incoming_document(
         values = {"status": "error", "detail": type(exc).__name__}
 
     parts = _parts_from_values(values) if values.get("status") == STATUS_PROPOSED else []
-    if len(parts) < 2:
+    min_confidence = float(getattr(settings, "split_on_ingest_min_confidence", 0.6))
+    if len(parts) >= 2 and float(values.get("confidence") or 0.0) < min_confidence:
+        # Too unsure to cut the scan on its own: keep it whole and leave the proposal for review.
+        values = {**values, "status": STATUS_NEEDS_REVIEW, "detail": f"below_ingest_threshold:{values.get('detail')}"}
+        parts = []
+
+    written: list[tuple[str, str]] = []
+    if len(parts) >= 2:
+        out_dir = _split_dir(file_id)
+        shutil.rmtree(out_dir, ignore_errors=True)  # leftovers of an attempt that never reached "applying"
+        stem = os.path.splitext(name or os.path.basename(path))[0]
+        try:
+            written = write_parts(path, parts, out_dir, stem)
+        except Exception as exc:  # noqa: BLE001 - fall back to one piece
+            logger.warning("Writing split parts failed for file_id=%s: %s", file_id, type(exc).__name__)
+            shutil.rmtree(out_dir, ignore_errors=True)
+            values = {**values, "status": STATUS_NEEDS_REVIEW, "detail": f"write_failed:{type(exc).__name__}"}
+            written = []
+
+    if len(written) < 2:
+        # Hand on first, then record the result: if the record is lost, the sweep hands the scan on again,
+        # which at worst processes it twice instead of never.
+        _continue_in_one_piece(file_id, path, name, owner_id, source_integration_id)
         with SessionLocal() as db:
             store_proposal(db, file_id, values)
             db.commit()
@@ -133,37 +282,69 @@ def split_incoming_document(
             file_id=file_id,
             detail=f"status={values.get('status')} detail={values.get('detail')}",
         )
-        _continue_in_one_piece(file_id, path, name, owner_id, source_integration_id)
         return {"status": "single", "file_id": file_id, "check": values.get("status")}
 
-    out_dir = os.path.join(settings.workdir, "tmp", f"split-{uuid.uuid4().hex}")
-    stem = os.path.splitext(name or os.path.basename(path))[0]
-    try:
-        written = write_parts(path, parts, out_dir, stem)
-    except Exception as exc:  # noqa: BLE001 - fall back to one piece
-        logger.warning("Writing split parts failed for file_id=%s: %s", file_id, type(exc).__name__)
-        values = {**values, "status": "needs_review", "detail": f"write_failed:{type(exc).__name__}"}
-        with SessionLocal() as db:
-            store_proposal(db, file_id, values)
-            db.commit()
-        _continue_in_one_piece(file_id, path, name, owner_id, source_integration_id)
-        return {"status": "single", "file_id": file_id, "check": "write_failed"}
-
-    message = f"Split into {len(written)} documents"
+    decided = json.loads(values.get("parts") or "{}")
+    decided["ingest"] = {
+        "owner_id": owner_id,
+        "source_integration_id": source_integration_id,
+        "dir": _split_dir(file_id),
+        "parts": [{"path": p, "name": n, "queued": False} for p, n in written],
+    }
     with SessionLocal() as db:
-        store_proposal(db, file_id, {**values, "status": STATUS_APPLIED})
-        _close_parent_steps(db, file_id, message)
+        store_proposal(db, file_id, {**values, "status": STATUS_APPLYING, "parts": json.dumps(decided)})
         db.commit()
-    log_task_progress(task_id, "split_document", "success", message, file_id=file_id)
+    return _hand_on_parts(task_id, file_id)
 
-    from app.tasks.process_document import process_document
 
-    for part_path, part_name in written:
-        process_document.delay(
-            part_path,
-            part_name,
-            owner_id=owner_id,
-            source_integration_id=source_integration_id,
-            split_parent_id=file_id,
+def _parts_have_originals(db, file_id: int, parts: list[dict]) -> bool:
+    for part in parts:
+        child = (
+            db.query(FileRecord)
+            .filter(FileRecord.split_parent_id == file_id, FileRecord.original_filename == part["name"])
+            .first()
         )
-    return {"status": STATUS_APPLIED, "file_id": file_id, "parts": len(written)}
+        if child is None or not child.original_file_path or not os.path.exists(child.original_file_path):
+            return False
+    return True
+
+
+@celery.task(name="resume_stalled_splits", soft_time_limit=240, time_limit=300)
+def resume_stalled_splits() -> dict:
+    """Restart scans stuck in the split check and remove part files that are no longer needed."""
+    cutoff = datetime.now(timezone.utc) - STALLED_AFTER
+    resumed: list[int] = []
+    cleaned = 0
+    with SessionLocal() as db:
+        stalled = (
+            db.query(DocumentSplitProposal.file_id, DocumentSplitProposal.updated_at)
+            .filter(DocumentSplitProposal.status.in_((STATUS_CHECKING, STATUS_APPLYING)))
+            .all()
+        )
+        for file_id, changed in stalled:
+            when = changed.replace(tzinfo=timezone.utc) if changed is not None and changed.tzinfo is None else changed
+            if when is None or when < cutoff:
+                resumed.append(file_id)
+
+        applied = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.status == STATUS_APPLIED).all()
+        for row in applied:
+            try:
+                data = json.loads(row.parts or "{}")
+            except ValueError:
+                continue
+            ingest = data.get("ingest") or {}
+            out_dir = ingest.get("dir")
+            if not out_dir or ingest.get("cleaned") or not os.path.isdir(out_dir):
+                continue
+            if _parts_have_originals(db, row.file_id, ingest.get("parts") or []):
+                shutil.rmtree(out_dir, ignore_errors=True)
+                ingest["cleaned"] = True
+                data["ingest"] = ingest
+                row.parts = json.dumps(data)
+                cleaned += 1
+        db.commit()
+
+    for file_id in resumed:
+        logger.info("Resuming stalled split for file_id=%s", file_id)
+        split_incoming_document.delay(file_id)
+    return {"resumed": len(resumed), "cleaned": cleaned}

@@ -318,7 +318,7 @@ def test_index_first_vector_write_sees_committed_private_flag(db_session, monkey
 
 @pytest.mark.unit
 def test_privacy_rules_page_is_owner_facing(client):
-    response = client.get("/privacy-rules")
+    response = client.get("/account/privacy")
     assert response.status_code == 200
     assert 'x-data="privacyRules()"' in response.text
     assert "/api/privacy-rules/" in response.text

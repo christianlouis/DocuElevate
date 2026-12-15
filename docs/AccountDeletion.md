@@ -2,7 +2,7 @@
 
 ## User journey
 
-From **Profile → Delete account** in the web or mobile application, review the consequences and enter `DELETE MY ACCOUNT`. The public `/account/delete` page is also the external entry point for store listings; authentication is required to execute the operation. Cookie requests require CSRF protection and mobile requests use the existing bearer authentication.
+From **Account → Delete account** in the web application or **Profile → Delete account** in the mobile app, review the consequences and enter `DELETE MY ACCOUNT`. The `/account/delete` page is the last section of the account area for signed-in users and stays public as the external entry point for store listings; authentication is required to execute the operation. Cookie requests require CSRF protection and mobile requests use the existing bearer authentication.
 
 `DELETE /api/account` accepts `{"confirmation":"DELETE MY ACCOUNT"}`. `GET /api/account` reports the authenticated account's lifecycle state. The server derives ownership from the authenticated canonical subject; it never accepts a target account in the request body.
 

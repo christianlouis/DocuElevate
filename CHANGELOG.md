@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- Keep post-release builds green when another release lands meanwhile
+  ([#1439](https://github.com/christianlouis/DocuElevate/pull/1439),
+  [`22b31b3`](https://github.com/christianlouis/DocuElevate/commit/22b31b39936b9acfd311c72377d2469945cfeb3c))
+
+
+## v0.227.1 (2026-12-15)
+
+### Bug Fixes
+
+- Make split on ingest durable and resumable (#1355)
+  ([#1438](https://github.com/christianlouis/DocuElevate/pull/1438),
+  [`5cf1f8d`](https://github.com/christianlouis/DocuElevate/commit/5cf1f8d9ad8433288744f1898f45092ac686c8a9))
+
+
+## v0.227.0 (2026-12-15)
+
+### Features
+
+- Only split on ingest when repeated AI answers agree (#1355)
+  ([#1434](https://github.com/christianlouis/DocuElevate/pull/1434),
+  [`b8f9c50`](https://github.com/christianlouis/DocuElevate/commit/b8f9c508c44ca832ab7d832f538c4f37b381a3f2))
+
+
+## v0.226.0 (2026-12-15)
+
+### Features
+
+- **privacy**: Per-source switch to keep a source's documents away from AI
+  ([#1428](https://github.com/christianlouis/DocuElevate/pull/1428),
+  [`832fc76`](https://github.com/christianlouis/DocuElevate/commit/832fc76fefd5ce60d16d1d3b623f5b29854049ea))
+
+
 ## v0.225.0 (2026-12-15)
 
 ### Features

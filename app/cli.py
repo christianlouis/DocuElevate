@@ -2,7 +2,7 @@
 
 Provides a pipe-friendly CLI for scripting and automation against the
 DocuElevate REST API.  Authentication is via personal API tokens (the
-same tokens managed at ``/api-tokens`` in the web UI).
+same tokens managed at ``/account/api-tokens`` in the web UI).
 
 Usage::
 

@@ -267,8 +267,22 @@ jobs:
               REMOTE_VERSION="$(git show origin/main:VERSION | tr -d '\n')"
               LOCAL_VERSION="$(tr -d '\n' < VERSION)"
               if [[ "${REMOTE_VERSION}" != "${LOCAL_VERSION}" ]]; then
-                echo "Release metadata advanced to ${REMOTE_VERSION}, but no matching release tag was resolved"
-                exit 1
+                # A run started by the release workflow builds the release commit
+                # or the bookkeeping commits right after it. Another release may
+                # land on main while this run's tests are going. The checked-in
+                # VERSION is still correct when its own release tag is in this
+                # commit's history and only release bookkeeping commits follow it.
+                # A merge commit with a stale VERSION still fails below.
+                if [[ "${LOCAL_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] \
+                  && git rev-parse -q --verify "refs/tags/v${LOCAL_VERSION}" >/dev/null \
+                  && git merge-base --is-ancestor "v${LOCAL_VERSION}" "${GITHUB_SHA}" \
+                  && ! git log --format=%s "v${LOCAL_VERSION}..${GITHUB_SHA}" \
+                    | grep -qvE '^(chore\(release\)|docs\(changelog\))'; then
+                  echo "main moved on to ${REMOTE_VERSION}; building ${LOCAL_VERSION} from its own release tag"
+                else
+                  echo "Release metadata advanced to ${REMOTE_VERSION}, but no matching release tag was resolved"
+                  exit 1
+                fi
               fi
             fi
           fi
