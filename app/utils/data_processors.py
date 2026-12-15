@@ -1,0 +1,216 @@
+"""List of the external services (data processors) this instance sends user data to.
+
+The list is built from the running configuration, so it stays true when an
+operator changes the AI provider, OCR engines, error reporting or billing.
+Services that cannot be detected from the configuration (the hosting
+provider, an inbound mail service in front of the instance, the model vendors
+behind an AI gateway) are added by the operator with
+``DATA_PROCESSORS_EXTRA`` (a JSON list).
+
+Each entry is a plain dict so the HTML page, the JSON API and the mobile app
+can use the same data.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+from urllib.parse import urlparse
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+OPENAI_DEFAULT_BASE = "https://api.openai.com/v1"
+
+# Known services: display name, website. Purpose and data texts are translation keys.
+_VENDORS: dict[str, dict[str, str]] = {
+    "openai": {"name": "OpenAI", "url": "https://openai.com/policies/privacy-policy/"},
+    "anthropic": {"name": "Anthropic", "url": "https://www.anthropic.com/legal/privacy"},
+    "google_ai": {"name": "Google (Gemini API)", "url": "https://policies.google.com/privacy"},
+    "mistral": {"name": "Mistral AI", "url": "https://mistral.ai/terms/"},
+    "azure_openai": {"name": "Microsoft Azure OpenAI", "url": "https://privacy.microsoft.com/"},
+    "openrouter": {"name": "OpenRouter", "url": "https://openrouter.ai/privacy"},
+    "portkey": {"name": "Portkey", "url": "https://portkey.ai/privacy-policy"},
+    "azure_ocr": {"name": "Microsoft Azure Document Intelligence", "url": "https://privacy.microsoft.com/"},
+    "mistral_ocr": {"name": "Mistral AI (OCR)", "url": "https://mistral.ai/terms/"},
+    "google_docai": {
+        "name": "Google Cloud Document AI",
+        "url": "https://cloud.google.com/terms/data-processing-addendum",
+    },
+    "aws_textract": {"name": "Amazon Web Services (Textract)", "url": "https://aws.amazon.com/privacy/"},
+    "sentry": {"name": "Sentry (Functional Software)", "url": "https://sentry.io/privacy/"},
+    "stripe": {"name": "Stripe", "url": "https://stripe.com/privacy"},
+}
+
+# Model name prefixes that reveal the vendor behind an OpenAI-compatible gateway.
+_MODEL_VENDOR_PREFIXES: tuple[tuple[str, str], ...] = (
+    ("anthropic/", "anthropic"),
+    ("claude", "anthropic"),
+    ("openai/", "openai"),
+    ("gpt", "openai"),
+    ("o1", "openai"),
+    ("o3", "openai"),
+    ("o4", "openai"),
+    ("text-embedding", "openai"),
+    ("gemini/", "google_ai"),
+    ("gemini", "google_ai"),
+    ("mistral/", "mistral"),
+    ("mistral", "mistral"),
+)
+
+
+def _host(url: str | None) -> str:
+    try:
+        return urlparse(str(url or "")).hostname or ""
+    except ValueError:
+        return ""
+
+
+def _model_vendor(model: str | None) -> str | None:
+    name = (model or "").strip().lower()
+    for prefix, vendor in _MODEL_VENDOR_PREFIXES:
+        if name.startswith(prefix):
+            return vendor
+    return None
+
+
+def _configured_models() -> list[str]:
+    models = [
+        getattr(settings, "ai_model", None) or getattr(settings, "openai_model", None),
+        getattr(settings, "split_ai_model", None),
+        getattr(settings, "rag_chat_model", None),
+        getattr(settings, "embedding_model", None),
+    ]
+    return [m for m in models if m]
+
+
+def _entry(key: str, purpose: str, data: str, *, ai: bool, name: str | None = None, note: str = "") -> dict[str, Any]:
+    vendor = _VENDORS.get(key, {})
+    return {
+        "key": key,
+        "name": name or vendor.get("name", key),
+        "purpose_key": purpose,
+        "data_key": data,
+        "purpose": "",
+        "data": "",
+        "location": "",
+        "url": vendor.get("url", ""),
+        "ai": ai,
+        "note": note,
+        "source": "detected",
+    }
+
+
+def _ai_entries() -> list[dict[str, Any]]:
+    provider = (getattr(settings, "ai_provider", None) or "openai").lower()
+    purpose, data = "processors.purpose_ai", "processors.data_ai"
+    if provider == "ollama":
+        return []  # runs on the operator's own hardware
+    if provider in ("anthropic", "azure", "gemini", "openrouter", "portkey"):
+        key = {"azure": "azure_openai", "gemini": "google_ai"}.get(provider, provider)
+        return [_entry(key, purpose, data, ai=True)]
+
+    base = str(getattr(settings, "openai_base_url", "") or "").rstrip("/")
+    if provider == "openai" and (not base or base == OPENAI_DEFAULT_BASE):
+        return [_entry("openai", purpose, data, ai=True)]
+
+    # An OpenAI-compatible gateway (LiteLLM or similar). The gateway itself may be
+    # self-hosted; the vendors behind it are read from the model names where possible.
+    entries: list[dict[str, Any]] = []
+    vendors: list[str] = []
+    for model in _configured_models():
+        vendor = _model_vendor(model)
+        if vendor and vendor not in vendors:
+            vendors.append(vendor)
+    for vendor in vendors:
+        entries.append(_entry(vendor, purpose, data, ai=True, note="processors.note_via_gateway"))
+    gateway = _entry(
+        "ai_gateway",
+        "processors.purpose_ai_gateway",
+        data,
+        ai=True,
+        name=f"AI gateway ({_host(base) or provider})",
+    )
+    entries.insert(0, gateway)
+    return entries
+
+
+def _ocr_entries() -> list[dict[str, Any]]:
+    raw = getattr(settings, "ocr_providers", None) or "tesseract"
+    names = [n.strip().lower() for n in raw.split(",") if n.strip()]
+    mapping = {"azure": "azure_ocr", "mistral": "mistral_ocr", "google_docai": "google_docai"}
+    mapping["aws_textract"] = "aws_textract"
+    return [_entry(mapping[n], "processors.purpose_ocr", "processors.data_ocr", ai=True) for n in names if n in mapping]
+
+
+def _extra_entries() -> list[dict[str, Any]]:
+    raw = getattr(settings, "data_processors_extra", None)
+    if not raw:
+        return []
+    try:
+        items = json.loads(raw) if isinstance(raw, str) else raw
+    except (TypeError, ValueError):
+        logger.warning("DATA_PROCESSORS_EXTRA is not valid JSON; ignoring it")
+        return []
+    if not isinstance(items, list):
+        logger.warning("DATA_PROCESSORS_EXTRA must be a JSON list; ignoring it")
+        return []
+    entries = []
+    for item in items:
+        if not isinstance(item, dict) or not str(item.get("name") or "").strip():
+            continue
+        url = str(item.get("url") or "").strip()
+        entries.append(
+            {
+                "key": "extra",
+                "name": str(item["name"]).strip()[:120],
+                "purpose_key": "",
+                "data_key": "",
+                "purpose": str(item.get("purpose") or "").strip()[:500],
+                "data": str(item.get("data") or "").strip()[:500],
+                "location": str(item.get("location") or "").strip()[:120],
+                "url": url if url.startswith("https://") else "",
+                "ai": bool(item.get("ai", False)),
+                "note": str(item.get("note") or "").strip()[:500],
+                "source": "operator",
+            }
+        )
+    return entries
+
+
+def list_data_processors() -> list[dict[str, Any]]:
+    """Return the external services that receive user data on this instance.
+
+    Operator entries with the same name as a detected entry replace it, so an
+    operator can add location or contract details to a detected service.
+    """
+    detected: list[dict[str, Any]] = []
+    detected.extend(_ai_entries())
+    detected.extend(_ocr_entries())
+    if getattr(settings, "sentry_dsn", None):
+        detected.append(_entry("sentry", "processors.purpose_sentry", "processors.data_sentry", ai=False))
+    if getattr(settings, "stripe_secret_key", None):
+        detected.append(_entry("stripe", "processors.purpose_stripe", "processors.data_stripe", ai=False))
+
+    extras = _extra_entries()
+    extra_names = {e["name"].lower() for e in extras}
+    merged = [e for e in detected if e["name"].lower() not in extra_names] + extras
+    return merged
+
+
+def processors_for_display(translate: Any, owner_ai_enabled: bool | None) -> list[dict[str, Any]]:
+    """Resolve translation keys and mark AI services that are not used for the current account."""
+    rows = []
+    for entry in list_data_processors():
+        row = dict(entry)
+        if row["purpose_key"]:
+            row["purpose"] = translate(row["purpose_key"])
+        if row["data_key"]:
+            row["data"] = translate(row["data_key"])
+        if row["note"].startswith("processors."):
+            row["note"] = translate(row["note"])
+        row["used_for_you"] = not (row["ai"] and owner_ai_enabled is False)
+        rows.append(row)
+    return rows
