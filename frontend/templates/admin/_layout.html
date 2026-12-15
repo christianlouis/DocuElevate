@@ -3,6 +3,7 @@
    The sidebar is rendered from app/views/admin_nav.py. #}
 {% extends "base.html" %}
 {% block content %}
+{% import "components/ui.html" as ui %}
 {% set current_path = request.url.path if request else "" %}
 <div class="mx-auto w-full max-w-7xl px-4 py-6 lg:flex lg:items-start lg:gap-8" x-data="{ adminNavOpen: false }">
   <aside class="lg:sticky lg:top-6 lg:w-60 lg:flex-shrink-0 mb-6 lg:mb-0" aria-label="{{ _('admin.nav_label') }}">
@@ -14,10 +15,8 @@
       <span><i class="fas fa-shield-alt mr-2 text-indigo-600" aria-hidden="true"></i>{{ _("admin.menu_button") }}</span>
       <i class="fas fa-chevron-down text-xs text-gray-400" aria-hidden="true"></i>
     </button>
-    <nav id="adminSidebarNav"
-         class="hidden lg:block mt-2 lg:mt-0 rounded-lg bg-white shadow p-3"
-         :class="{ 'hidden': !adminNavOpen }"
-         aria-label="{{ _('admin.nav_label') }}">
+    {% call ui.card(tag="nav", padding="xs", extra_class="hidden lg:block mt-2 lg:mt-0",
+                    attrs={"id": "adminSidebarNav", ":class": "{ 'hidden': !adminNavOpen }", "aria-label": _("admin.nav_label")}) %}
       <a href="/admin"
          class="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium {% if current_path.rstrip('/') == '/admin' %}bg-indigo-50 text-indigo-700{% else %}text-gray-700 hover:bg-gray-100{% endif %}"
          {% if current_path.rstrip('/') == '/admin' %}aria-current="page"{% endif %}>
@@ -38,7 +37,7 @@
       </a>
       {% endfor %}
       {% endfor %}
-    </nav>
+    {% endcall %}
   </aside>
 
   <div class="min-w-0 flex-1">

@@ -1,0 +1,176 @@
+{# Shared UI building blocks. Documentation with examples: docs/UIComponents.md
+
+   Usage:
+     {% import "components/ui.html" as ui %}
+     {{ ui.button(_("common.save")) }}
+     {% call ui.card(title=_("some.key")) %} ... {% endcall %}
+
+   Rules for this file:
+   - Every argument is autoescaped. Never add "|safe" to caller data.
+   - Class names are written out in full inside the mappings below, because
+     Tailwind only finds complete class names when it scans the templates.
+   - Dark mode: grey surfaces and the -50/-100 tints are switched by the rules
+     in frontend/input.css; "dark:" variants are added only where those rules
+     do not reach.
+   - Icons are decorative (aria-hidden); the text carries the meaning. #}
+
+{# ── Page header ──────────────────────────────────────────────────────────
+   page_header(title, subtitle=None, icon=None, meta=None)
+   Optional {% call %} body: actions (buttons) shown on the right. #}
+{% macro page_header(title, subtitle=None, icon=None, meta=None) -%}
+<header class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+  <div class="min-w-0">
+    <h1 class="text-2xl font-bold text-gray-900">
+      {%- if icon %}<i class="{{ icon }} mr-2 text-indigo-600 dark:text-indigo-300" aria-hidden="true"></i>{% endif -%}
+      {{ title }}</h1>
+    {% if subtitle %}<p class="mt-1 text-sm text-gray-500">{{ subtitle }}</p>{% endif %}
+    {% if meta %}<p class="mt-2 text-xs text-gray-400">{{ meta }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="flex flex-shrink-0 flex-wrap items-center gap-2">{{ caller() }}</div>{% endif %}
+</header>
+{%- endmacro %}
+
+{# ── Card ─────────────────────────────────────────────────────────────────
+   card(title=None, padding="md", tag="section", extra_class="", attrs={})
+   Body comes from the {% call %} block. padding: none | xs | sm | md. #}
+{% macro card(title=None, padding="md", tag="section", extra_class="", attrs={}) -%}
+{%- set paddings = {"none": "", "xs": "p-3", "sm": "p-4", "md": "p-6"} -%}
+{%- set tags = {"section": "section", "div": "div", "nav": "nav", "article": "article", "aside": "aside"} -%}
+{%- set el = tags.get(tag, "section") -%}
+<{{ el }} class="rounded-lg bg-white shadow {{ paddings.get(padding, paddings['md']) }}{% if extra_class %} {{ extra_class }}{% endif %}"{{ attrs|xmlattr }}>
+  {% if title %}<h2 class="mb-4 text-lg font-semibold text-gray-900">{{ title }}</h2>{% endif %}
+  {{ caller() if caller else "" }}
+</{{ el }}>
+{%- endmacro %}
+
+{# ── Link card ────────────────────────────────────────────────────────────
+   link_card(href, title, description=None, icon=None, tone="default")
+   A whole card that is one link (admin overview tiles). tone: default | danger. #}
+{% macro link_card(href, title, description=None, icon=None, tone="default") -%}
+{%- set chips = {
+  "default": "bg-indigo-50 text-indigo-600 dark:text-indigo-300",
+  "danger": "bg-red-50 text-red-600 dark:text-red-300",
+} -%}
+<a href="{{ href }}"
+   class="flex items-start gap-3 rounded-lg bg-white shadow p-4 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition">
+  {% if icon %}
+  <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {{ chips.get(tone, chips['default']) }}">
+    <i class="{{ icon }}" aria-hidden="true"></i>
+  </span>
+  {% endif %}
+  <span class="min-w-0">
+    <span class="block text-sm font-semibold text-gray-900">{{ title }}</span>
+    {% if description %}<span class="block text-sm text-gray-500">{{ description }}</span>{% endif %}
+  </span>
+</a>
+{%- endmacro %}
+
+{# ── Stat tile ────────────────────────────────────────────────────────────
+   stat_tile(label, value, icon=None, tone="info", hint=None, href=None)
+   tone: neutral | info | success | warning | danger. With href the tile is a link. #}
+{% macro stat_tile(label, value, icon=None, tone="info", hint=None, href=None) -%}
+{%- set chips = {
+  "neutral": "bg-gray-100 text-gray-600",
+  "info": "bg-blue-100 text-blue-600 dark:text-blue-300",
+  "success": "bg-green-100 text-green-600 dark:text-green-300",
+  "warning": "bg-yellow-100 text-yellow-700",
+  "danger": "bg-red-100 text-red-600 dark:text-red-300",
+} -%}
+{%- set base = "flex items-center gap-4 rounded-lg bg-white shadow p-4" -%}
+{% if href %}<a href="{{ href }}" class="{{ base }} hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition">
+{% else %}<div class="{{ base }}">
+{% endif %}
+  {% if icon %}
+  <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {{ chips.get(tone, chips['info']) }}">
+    <i class="{{ icon }}" aria-hidden="true"></i>
+  </span>
+  {% endif %}
+  <span class="min-w-0">
+    <span class="block text-2xl font-bold text-gray-900">{{ value }}</span>
+    <span class="block text-xs text-gray-500">{{ label }}</span>
+    {% if hint %}<span class="block text-xs text-gray-400">{{ hint }}</span>{% endif %}
+  </span>
+{% if href %}</a>{% else %}</div>{% endif %}
+{%- endmacro %}
+
+{# ── Button ───────────────────────────────────────────────────────────────
+   button(label, variant="primary", href=None, type="button", icon=None,
+          size="md", disabled=False, attrs={})
+   variant: primary | secondary | danger. size: sm | md.
+   With href it renders <a>, otherwise <button>. #}
+{% macro button(label, variant="primary", href=None, type="button", icon=None, size="md", disabled=False, attrs={}) -%}
+{%- set variants = {
+  "primary": "bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500",
+  "secondary": "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus-visible:ring-blue-500",
+  "danger": "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500",
+} -%}
+{%- set sizes = {"sm": "px-3 py-1.5 text-sm", "md": "px-4 py-2 text-sm"} -%}
+{%- set types = {"button": "button", "submit": "submit", "reset": "reset"} -%}
+{%- set classes = "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 disabled:cursor-not-allowed disabled:opacity-50 "
+    ~ sizes.get(size, sizes["md"]) ~ " " ~ variants.get(variant, variants["primary"]) -%}
+{% if href -%}
+<a href="{{ href }}" class="{{ classes }}"{{ attrs|xmlattr }}>
+  {%- if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ label }}</a>
+{%- else -%}
+<button type="{{ types.get(type, 'button') }}" class="{{ classes }}"{% if disabled %} disabled{% endif %}{{ attrs|xmlattr }}>
+  {%- if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ label }}</button>
+{%- endif %}
+{%- endmacro %}
+
+{# ── Badge ────────────────────────────────────────────────────────────────
+   badge(label, tone="neutral", icon=None)
+   tone: neutral | success | warning | danger | info. #}
+{% macro badge(label, tone="neutral", icon=None) -%}
+{%- set tones = {
+  "neutral": "bg-gray-100 text-gray-800",
+  "success": "bg-green-100 text-green-800",
+  "warning": "bg-yellow-100 text-yellow-800",
+  "danger": "bg-red-100 text-red-800",
+  "info": "bg-blue-100 text-blue-800",
+} -%}
+<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium {{ tones.get(tone, tones['neutral']) }}">
+  {%- if icon %}<i class="{{ icon }}" aria-hidden="true"></i>{% endif %}{{ label }}</span>
+{%- endmacro %}
+
+{# ── Empty state ──────────────────────────────────────────────────────────
+   empty_state(title, description=None, icon="fas fa-inbox")
+   Optional {% call %} body: the action (usually one button). #}
+{% macro empty_state(title, description=None, icon="fas fa-inbox") -%}
+<div class="rounded-lg border-2 border-dashed border-gray-300 px-6 py-10 text-center">
+  {% if icon %}<i class="{{ icon }} text-3xl text-gray-400" aria-hidden="true"></i>{% endif %}
+  <p class="mt-3 text-sm font-semibold text-gray-900">{{ title }}</p>
+  {% if description %}<p class="mt-1 text-sm text-gray-500">{{ description }}</p>{% endif %}
+  {% if caller %}<div class="mt-4 flex flex-wrap items-center justify-center gap-2">{{ caller() }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# ── Alert ────────────────────────────────────────────────────────────────
+   alert(message=None, tone="info", title=None, role=None)
+   tone: info | success | warning | danger. The text is "message" or the
+   {% call %} body. role defaults to "alert" for warning and danger and to
+   "status" for the others. #}
+{% macro alert(message=None, tone="info", title=None, role=None) -%}
+{%- set tones = {
+  "info": "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800",
+  "success": "border-green-200 bg-green-50 text-green-800 dark:border-green-800",
+  "warning": "border-yellow-200 bg-yellow-50 text-yellow-800 dark:border-yellow-800",
+  "danger": "border-red-200 bg-red-50 text-red-800 dark:border-red-800",
+} -%}
+{%- set icons = {
+  "info": "fas fa-circle-info",
+  "success": "fas fa-circle-check",
+  "warning": "fas fa-triangle-exclamation",
+  "danger": "fas fa-circle-xmark",
+} -%}
+{%- set roles = {"info": "status", "success": "status", "warning": "alert", "danger": "alert"} -%}
+{%- set known = tone if tone in tones else "info" -%}
+<div class="flex items-start gap-3 rounded-lg border p-4 text-sm {{ tones[known] }}"
+     role="{{ role if role in ['alert', 'status'] else roles[known] }}">
+  <i class="{{ icons[known] }} mt-0.5" aria-hidden="true"></i>
+  <div class="min-w-0">
+    {% if title %}<p class="font-semibold">{{ title }}</p>{% endif %}
+    {% if message %}<p>{{ message }}</p>{% endif %}
+    {{ caller() if caller else "" }}
+  </div>
+</div>
+{%- endmacro %}

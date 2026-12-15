@@ -461,21 +461,23 @@
       {% block content %}{% endblock %}
     </main>
 
-    <!-- Footer -->
+    <!-- Footer: copyright, legal links, support and version only -->
     <footer class="bg-white shadow" role="contentinfo">
-      <div class="max-w-7xl mx-auto px-4 py-4 text-center text-gray-600">
-        {{ _("footer.copyright", year="2025") }} -
-        <nav aria-label="{{ _('footer.navigation') }}" class="inline">
-        <a href="/privacy" class="text-blue-500 hover:underline">{{ _("footer.privacy") }}</a> -
-        <a href="/imprint" class="text-blue-500 hover:underline">{{ _("footer.imprint") }}</a> -
-        <a href="/terms" class="text-blue-500 hover:underline">{{ _("footer.terms") }}</a> -
-        <a href="/support" class="text-blue-500 hover:underline">Support</a> -
-        <a href="/account/delete" class="text-blue-500 hover:underline">Delete account</a> -
-        <a href="/cookies" class="text-blue-500 hover:underline">{{ _("footer.cookies") }}</a> -
-        <a href="/license" class="text-blue-500 hover:underline">{{ _("footer.license") }}</a> -
-        <a href="/attribution" class="text-blue-500 hover:underline">{{ _("footer.attributions") }}</a>
-        </nav> -
-        <span class="text-xs">Version {{ app_version|default(version, true) }}{% if release_name %} "{{ release_name }}"{% endif %}</span>
+      <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col items-center gap-2 text-sm text-gray-600 sm:flex-row sm:flex-wrap sm:justify-between">
+        <span>{{ _("footer.copyright", year="2025") }}</span>
+        <nav aria-label="{{ _('footer.navigation') }}">
+          <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            <li><a href="/privacy" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.privacy") }}</a></li>
+            <li><a href="/imprint" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.imprint") }}</a></li>
+            <li><a href="/terms" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.terms") }}</a></li>
+            <li><a href="/cookies" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.cookies") }}</a></li>
+            <li><a href="/license" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.license") }}</a></li>
+            <li><a href="/attribution" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.attributions") }}</a></li>
+            <li><a href="/support" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.support") }}</a></li>
+          </ul>
+        </nav>
+        {% set footer_version = app_version|default(version, true) ~ (' "' ~ release_name ~ '"' if release_name else '') %}
+        <span class="text-xs text-gray-500">{{ _("footer.version", version=footer_version) }}</span>
       </div>
     </footer>
 
