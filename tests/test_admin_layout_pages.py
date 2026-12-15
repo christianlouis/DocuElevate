@@ -35,12 +35,16 @@ def test_admin_page_renders_inside_admin_frame(client, path):
     with (
         patch("app.auth.get_current_user", return_value=_ADMIN),
         patch.object(settings, "enable_factory_reset", True),
+        patch.object(settings, "multi_user_enabled", True),
     ):
         response = client.get(path, follow_redirects=False)
     assert response.status_code == 200
     assert 'id="adminSidebarNav"' in response.text
-    # The frame marks the entry of the current page in the sidebar.
-    assert 'aria-current="page"' in response.text
+    # The frame marks the entry of the current page in the sidebar.  The Stripe wizard and
+    # the settings audit log are reached from other pages and have no sidebar entry of their own.
+    if path not in ("/admin/stripe-wizard", "/admin/settings/audit-log"):
+        sidebar = response.text.split('id="adminSidebarNav"', 1)[1].split("</nav>", 1)[0]
+        assert 'aria-current="page"' in sidebar
     # The frame's own <head> additions survive pages that define head_extra themselves.
     assert "[x-cloak]" in response.text
 
