@@ -19,7 +19,7 @@ from app.auth import get_current_user, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
-from app.utils.ai_consent import ai_enabled_file_condition, require_ai_for_request
+from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -822,11 +822,12 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
     try:
         from app.utils.ai_provider import get_ai_provider
 
-        answer = get_ai_provider().chat_completion(
-            messages=_rag_messages(body, results, coverage),
-            model=model,
-            temperature=0,
-        )
+        with ai_owner_scope(get_current_owner_id(request)):
+            answer = get_ai_provider().chat_completion(
+                messages=_rag_messages(body, results, coverage),
+                model=model,
+                temperature=0,
+            )
     except Exception as exc:
         logger.exception("Document chat completion failed: %s", exc)
         raise HTTPException(

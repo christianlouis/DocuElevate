@@ -1343,6 +1343,17 @@ When AI processing is off for an account, none of its document text or page imag
 
 Every Celery task that receives a `file_id` or `owner_id` also checks the switch before it starts. Any AI call such a task makes for an account with AI off is refused, even where the task has no explicit check of its own. If the setting cannot be read, AI is treated as off.
 
+### Own AI key per account (bring your own key)
+
+On `/profile`, under "AI processing", an account can store its own API key for OpenAI or Anthropic and pick a model from a fixed list. From then on, the AI chat calls for that account's documents (metadata, refinement, translation, quality checks, the boundary check for multi-document scans, and the account's own document chat and translations) go to that provider with that key and model. The key is stored encrypted (`app.utils.encryption`); without a working encryption key the instance refuses to store it. The key is never shown again, only a hint such as `…a1b2`.
+
+Only providers with a fixed public endpoint are offered, so users cannot point the workers at other hosts. Embeddings for semantic search still use the instance's embedding model, so all vectors share one space.
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `AI_BYOK_ENABLED` | Let accounts store their own AI key. | `true` |
+| `AI_BYOK_MODEL_CHOICES` | JSON object of the models offered per provider, e.g. `{"openai": ["gpt-6-luna"], "anthropic": ["claude-haiku-5-5"]}`. Empty uses the built-in list. | *(built-in list)* |
+
 ### Data processors page
 
 `/data-processors` (and `GET /api/data-processors` for apps) tells users which external services receive their data, what for and which data. The list is built from the configuration: the AI provider (for an OpenAI-compatible gateway such as LiteLLM, the vendors are read from the model names, e.g. `claude-…` → Anthropic, `gpt-…` → OpenAI), cloud OCR engines, Sentry and Stripe. For a signed-in user with AI off, AI services are marked "not used for your documents".

@@ -776,6 +776,11 @@ def run_knowledge_research(self: Any, job_id: str) -> dict[str, Any]:
             job = db.query(KnowledgeResearchJob).filter(KnowledgeResearchJob.id == job_id).first()
             if job is None:
                 return {"state": "missing"}
+            from app.utils.ai_consent import bind_ai_owner_for_task
+
+            # Use the asking account's own AI key, when it has one.
+            job_owner = getattr(job, "owner_id", None)
+            bind_ai_owner_for_task(None if job_owner == "__single_user__" else job_owner)
             job.state = "running"
             job.error = None
             db.commit()

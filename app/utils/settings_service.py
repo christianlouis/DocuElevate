@@ -3386,6 +3386,29 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "ai_byok_enabled": {
+        "category": "Processing",
+        "description": (
+            "Let accounts use their own AI provider key (OpenAI or Anthropic) and pick a model from "
+            "AI_BYOK_MODEL_CHOICES. Their AI calls then go to that provider instead of the instance provider. "
+            "Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "ai_byok_model_choices": {
+        "category": "Processing",
+        "description": (
+            "JSON object of the models accounts may pick for their own key, per provider, e.g. "
+            '{"openai": ["gpt-6-luna"], "anthropic": ["claude-haiku-5-5"]}. Empty uses the built-in list.'
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "ai_processing_default_enabled": {
         "category": "Processing",
         "description": (

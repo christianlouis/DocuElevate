@@ -879,6 +879,11 @@ class UserProfile(Base):
     # Per-account AI switch (migration 078). NULL = instance default (AI_PROCESSING_DEFAULT_ENABLED).
     # False = no document text or page image of this account goes to an AI or cloud OCR provider.
     ai_processing_enabled = Column(Boolean, nullable=True)
+    # Bring your own AI key (migration 079): provider ("openai" | "anthropic"), chosen model and the
+    # API key encrypted with app.utils.encryption. All three set = the account's AI calls use them.
+    ai_byok_provider = Column(String(20), nullable=True)
+    ai_byok_model = Column(String(100), nullable=True)
+    ai_byok_api_key = Column(Text, nullable=True)
 
     # UI colour scheme preference: "light" | "dark" | "system" (NULL = "system")
     preferred_theme = Column(String(10), nullable=True)
