@@ -315,7 +315,8 @@ class DocumentSplitProposal(Base):
     proposal from :mod:`app.utils.document_boundaries` (page ranges, reasons,
     confidence). Writing a proposal never changes the file itself.
     ``status`` is one of ``single``, ``proposed``, ``needs_review``,
-    ``skipped`` or ``error``.
+    ``skipped`` or ``error``. ``review`` is a person's verdict on the
+    proposal from the admin page (``correct``, ``wrong``, ``later``) or ``None``.
     """
 
     __tablename__ = "document_split_proposals"
@@ -329,6 +330,9 @@ class DocumentSplitProposal(Base):
     detector_version = Column(Integer, nullable=False)
     parts = Column(Text, nullable=True)
     detail = Column(Text, nullable=True)
+    review = Column(String(20), nullable=True, index=True)
+    reviewed_by = Column(String(255), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 

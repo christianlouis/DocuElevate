@@ -947,6 +947,22 @@ Queue the dry run over stored PDFs. It runs in batches in id order and queues th
 
 Counts per status, the number of files that would be split (`files_to_split`), the number of documents they would become (`parts_total`), the last analysed file id, and a page of files. The list goes through the owner filter, so other users' private documents are counted but not listed.
 
+#### Reviewing split proposals (`/files/splits`)
+
+The page **Documents → Split proposals** (`/files/splits`) shows open proposals as page thumbnails grouped by part, so a person can judge them at a glance. It belongs to the user's documents, not to the system admin area: every user sees proposals for the documents the owner filter lets them see. Owners and editors of a document may judge it, and so may the admin of its Tribe; a Tribe admin never sees another member's private document. A verdict is only recorded; nothing is split or changed. The documents page shows a link with the number of open proposals when there are any.
+
+**GET** `/api/document-splits?review=open&status=all&limit=20&offset=0`
+
+Proposals with status `proposed` or `needs_review`, newest file first. `review` is `open` (no verdict yet), `correct`, `wrong`, `later` or `all`; `status` is `proposed`, `needs_review` or `all`. Returns `counts` per verdict, `total` and `items` with `file_id`, `filename`, `page_count`, `part_count`, `confidence`, `parts` (1-based `start`/`end`), `review`, `reviewed_at` and `can_review`.
+
+**POST** `/api/document-splits/{file_id}/review`
+
+Store a verdict: `{"review": "correct" | "wrong" | "later" | null}` (`null` resets it). Returns `403` when the user may see but not judge the document.
+
+**GET** `/api/files/{file_id}/pages/{page}/thumbnail?width=200`
+
+Page `page` (1-based) of the PDF the split check read, rendered with `pdftoppm` as PNG (`width` 60–1200). Goes through the owner filter.
+
 #### Splitting new stack scans on ingest
 
 With `SPLIT_ON_INGEST_ENABLED` (off by default), every newly ingested PDF with two or more pages is checked before OCR, metadata extraction and delivery. When the check returns `proposed` with a confidence of at least `SPLIT_ON_INGEST_MIN_CONFIDENCE` (default 0.6) on which the AI agreed in every vote (`SPLIT_ON_INGEST_AI_VOTES`, default 2), DocuElevate writes one PDF per document (`<name>_part01of03.pdf`, …) and processes each as a new file with `split_parent_id` set to the scan. The scan keeps its immutable original, its proposal gets the status `applied`, and its remaining steps are marked skipped, so it is never delivered. A proposal below that confidence is kept as `needs_review` (detail `below_ingest_threshold:…`). In every other case (`single`, `needs_review`, `skipped`, `error`, or a failure while writing the parts) the scan continues through the normal pipeline in one piece. Files that already exist are never split automatically, and reprocessing a file does not trigger the check. The proposal row doubles as an outbox: it is `checking` during the check and `applying` while the parts are handed on, and becomes `applied` only after every part is queued. The task acks late and retries when the broker refuses a message; the beat task `resume_stalled_splits` (every 15 minutes, only when the switch is on) restarts scans left in `checking` or `applying` for more than 20 minutes and deletes the part files under `workdir/tmp/split-<file_id>` once every part has its own immutable original. Resuming never queues a part that already has a file record.

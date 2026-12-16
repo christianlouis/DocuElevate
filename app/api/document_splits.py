@@ -9,26 +9,32 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Annotated
+import os
+import subprocess  # noqa: S404 - fixed argument list, no shell
+import tempfile
+from datetime import datetime, timezone
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin, require_login
 from app.database import get_db
-from app.models import DocumentSplitProposal, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, DocumentSplitProposal, FileRecord, TribeMembership
 from app.tasks.document_split import (
     DEFAULT_BATCH_SIZE,
     MAX_BATCH_SIZE,
     analyse_file,
     queue_split_batch,
+    source_pdf_path,
     store_proposal,
 )
 from app.utils.document_boundaries import DETECTOR_VERSION
-from app.utils.user_scope import apply_owner_filter
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 logger = logging.getLogger(__name__)
 
@@ -154,3 +160,197 @@ async def analyse_split_proposal(request: Request, file_id: int, db: DbSession):
     db.commit()
     db.refresh(row)
     return _serialise(row, record)
+
+
+# ---------------------------------------------------------------------------
+# Review page for owners and Tribe admins (/files/splits)
+# ---------------------------------------------------------------------------
+
+OPEN_STATUSES = ("proposed", "needs_review")
+REVIEW_CHOICES = ("correct", "wrong", "later")
+THUMBNAIL_TIMEOUT_SECONDS = 20
+
+
+class SplitReviewRequest(BaseModel):
+    """A person's verdict on one split proposal; ``None`` clears it."""
+
+    review: Literal["correct", "wrong", "later"] | None = None
+
+
+def _admin_tribes(db: Session, user_id: str | None) -> set[tuple[str, str]]:
+    """Return the ``(tenant_id, tribe_id)`` pairs in which *user_id* is a Tribe admin."""
+    if not user_id:
+        return set()
+    rows = (
+        db.query(TribeMembership.tenant_id, TribeMembership.tribe_id)
+        .filter(TribeMembership.user_id == user_id, TribeMembership.role == "admin")
+        .all()
+    )
+    return {(tenant, tribe) for tenant, tribe in rows}
+
+
+def _can_review(db: Session, record: FileRecord, user_id: str | None, admin_tribes: set[tuple[str, str]]) -> bool:
+    """Owners and editors of the file may judge its proposal, and so may the admin of its Tribe.
+
+    A Tribe admin never sees or judges another member's private document.
+    """
+    if has_file_role(record, user_id, db, FILE_SHARE_ROLE_EDITOR):
+        return True
+    key = (cast(str, record.tenant_id), cast(str, record.tribe_id))
+    return not record.is_private and key in admin_tribes
+
+
+def _parts(row: DocumentSplitProposal) -> list[dict]:
+    """Return the proposed parts as 1-based page ranges."""
+    try:
+        proposal = json.loads(row.parts) if row.parts else {}
+    except (TypeError, ValueError):
+        return []
+    parts = []
+    for part in proposal.get("parts") or []:
+        try:
+            parts.append({"start": int(part["start_page"]) + 1, "end": int(part["end_page"]) + 1})
+        except (KeyError, TypeError, ValueError):
+            continue
+    return parts
+
+
+def _review_item(row: DocumentSplitProposal, record: FileRecord, can_review: bool) -> dict:
+    return {
+        "file_id": row.file_id,
+        "filename": record.original_filename,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+        "status": row.status,
+        "page_count": row.page_count,
+        "part_count": row.part_count,
+        "confidence": row.confidence,
+        "parts": _parts(row),
+        "review": row.review,
+        "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
+        "can_review": can_review,
+    }
+
+
+@router.get("/document-splits")
+@require_login
+def list_split_proposals(
+    request: Request,
+    db: DbSession,
+    review: Annotated[Literal["open", "correct", "wrong", "later", "all"], Query()] = "open",
+    status_filter: Annotated[Literal["proposed", "needs_review", "all"], Query(alias="status")] = "all",
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> dict:
+    """List split proposals for the documents the user can see, newest first.
+
+    Goes through the owner filter, so a user sees proposals for their own documents and
+    the shared (not private) documents of their Tribes. ``can_review`` says whether the
+    user may judge a proposal: owners, editors and Tribe admins may.
+    """
+    base = (
+        db.query(DocumentSplitProposal, FileRecord)
+        .join(FileRecord, FileRecord.id == DocumentSplitProposal.file_id)
+        .filter(DocumentSplitProposal.status.in_(OPEN_STATUSES))
+    )
+    base = apply_owner_filter(base, request)
+
+    counts: dict[str, int] = {"open": 0, "correct": 0, "wrong": 0, "later": 0}
+    for verdict, n in (
+        base.with_entities(DocumentSplitProposal.review, func.count(DocumentSplitProposal.id))
+        .group_by(DocumentSplitProposal.review)
+        .all()
+    ):
+        counts["open" if verdict is None else verdict] = counts.get(verdict or "open", 0) + n
+
+    query = base
+    if status_filter != "all":
+        query = query.filter(DocumentSplitProposal.status == status_filter)
+    if review == "open":
+        query = query.filter(DocumentSplitProposal.review.is_(None))
+    elif review != "all":
+        query = query.filter(DocumentSplitProposal.review == review)
+    total = query.count()
+    rows = query.order_by(DocumentSplitProposal.file_id.desc()).offset(offset).limit(limit).all()
+    user_id = get_current_owner_id(request)
+    admin_tribes = _admin_tribes(db, user_id)
+    return {
+        "counts": counts,
+        "total": total,
+        "items": [_review_item(row, record, _can_review(db, record, user_id, admin_tribes)) for row, record in rows],
+    }
+
+
+@router.post("/document-splits/{file_id}/review")
+@require_login
+def review_split_proposal(request: Request, file_id: int, body: SplitReviewRequest, db: DbSession) -> dict:
+    """Store a verdict on one proposal. It changes neither the file nor the proposal itself."""
+    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+    if record is None or row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No split proposal for this file")
+    user_id = get_current_owner_id(request)
+    if not _can_review(db, record, user_id, _admin_tribes(db, user_id)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to review this proposal")
+    row.review = body.review
+    row.reviewed_by = user_id if body.review else None
+    row.reviewed_at = datetime.now(timezone.utc) if body.review else None
+    db.commit()
+    logger.info("Split proposal reviewed: file_id=%s review=%s", file_id, body.review)
+    return _review_item(row, record, True)
+
+
+def _render_thumbnail(pdf_path: str, page: int, width: int) -> bytes | None:
+    """Render one page of *pdf_path* as a PNG *width* pixels wide, or ``None`` when that fails."""
+    with tempfile.TemporaryDirectory(prefix="split-thumb-") as work_dir:
+        prefix = os.path.join(work_dir, "page")
+        command = [
+            "pdftoppm",
+            "-png",
+            "-singlefile",
+            "-scale-to-x",
+            str(width),
+            "-scale-to-y",
+            "-1",
+            "-f",
+            str(page),
+            "-l",
+            str(page),
+            pdf_path,
+            prefix,
+        ]
+        try:
+            subprocess.run(  # noqa: S603
+                command, check=False, capture_output=True, timeout=THUMBNAIL_TIMEOUT_SECONDS
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.info("Page thumbnail failed: %s", type(exc).__name__)
+            return None
+        image = prefix + ".png"
+        if not os.path.exists(image):
+            return None
+        with open(image, "rb") as fh:
+            return fh.read()
+
+
+@router.get("/files/{file_id}/pages/{page}/thumbnail")
+@require_login
+async def page_thumbnail(
+    request: Request,
+    file_id: int,
+    page: int,
+    db: DbSession,
+    width: Annotated[int, Query(ge=60, le=1200)] = 200,
+) -> Response:
+    """Return page *page* (1-based) of the PDF the split check read, as a small PNG."""
+    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    if page < 1:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+    path = source_pdf_path(record)
+    if not path:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF not found")
+    image = await run_in_threadpool(_render_thumbnail, path, page, width)
+    if image is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
+    return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
