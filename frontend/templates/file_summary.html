@@ -31,7 +31,9 @@
                   "delivery_incomplete": "warning", "duplicate": "neutral", "pending": "warning"} %}
   <div x-data="fileSummary({{ file.id }}, '{{ state }}')" class="break-words">
     {% call ui.page_header(title, subtitle=file.original_filename if file.original_filename != title else none) %}
-      <span x-show="!queued">{{ ui.badge(_("file_summary.status_" ~ state), tone=tones[state]) }}</span>
+      <span x-show="!queued" class="status-pill pill-{{ 'delivery' if state == 'delivery_incomplete' else state }}">
+        {{ ui.badge(_("file_summary.status_" ~ state), tone=tones[state]) }}
+      </span>
       <template x-if="queued">
         {{ ui.badge(_("file_summary.status_processing"), tone="info", icon="fas fa-spinner") }}
       </template>

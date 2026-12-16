@@ -826,7 +826,7 @@
   "file_summary.queued": "In der Warteschlange. Die Seite aktualisiert sich, sobald die Verarbeitung abgeschlossen ist.",
   "file_summary.timeout": "Der Status wurde noch nicht aktualisiert. Lade die Seite neu, um ihn erneut zu prüfen.",
   "file_summary.action_error": "Die Aktion konnte nicht gestartet werden. Versuche es erneut.",
-  "file_summary.sections": "Dokumentbereiche",
+  "file_summary.sections": "Dokumentdetails und Aktivitäten",
   "file_summary.detail": "Dokumentdetails",
   "file_summary.detail_hint": "Dokumentdaten, Vorschau und erkannter Text",
   "file_summary.processing": "Verarbeitung",
