@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.239.1 (2026-12-16)
+
+### Performance Improvements
+
+- **start**: Count document failures in one query and cache totals
+  ([#1469](https://github.com/christianlouis/DocuElevate/pull/1469),
+  [`6a5d335`](https://github.com/christianlouis/DocuElevate/commit/6a5d335d40d85a7fc835a7da0a77c53dd60b4521))
+
+
 ## v0.239.0 (2026-12-16)
 
 ### Features

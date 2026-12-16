@@ -11,6 +11,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch
+from app.utils.start_page import invalidate_attention_counts
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/review-queue", tags=["review-queue"])
@@ -95,6 +96,7 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
     item.resolution_note = body.note
     item.resolved_at = datetime.now(timezone.utc)
     db.commit()
+    invalidate_attention_counts(get_current_owner_id(request))
     db.refresh(item)
     return _to_review_response(item, file_record)
 

@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy import case, func
 from sqlalchemy.orm import Query, Session
 
+from app.utils.cache import cache_get, cache_set
 from app.utils.config_validator import get_provider_status, validate_storage_configs
 from app.utils.user_scope import get_current_owner_id
 from app.views.account_nav import billing_configured as is_billing_configured
@@ -20,6 +21,22 @@ router = APIRouter()
 
 # Date format constant
 _DATE_DISPLAY_FORMAT = "%B %d, %Y"
+
+
+def _integration_counts() -> dict[str, int]:
+    """Cache only the two instance-wide totals, keeping provider details out of Redis."""
+    key = "start:integrations"
+    counts = cache_get(key)
+    if counts is None:
+        providers = get_provider_status()
+        targets = validate_storage_configs()
+        storage = {"dropbox", "nextcloud", "sftp", "s3", "ftp", "webdav", "google_drive", "onedrive"}
+        counts = {
+            "active_integrations": sum(1 for provider in providers.values() if provider["configured"]),
+            "storage_targets": sum(1 for name, issues in targets.items() if not issues and name in storage),
+        }
+        cache_set(key, counts, ttl=60)
+    return counts
 
 
 @router.get("/", include_in_schema=False)
@@ -44,20 +61,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         logger.info("System requires initial setup, redirecting to wizard")
         return RedirectResponse(url="/setup?step=1", status_code=303)
 
-    # Get provider information from config validator
-    providers = get_provider_status()
-
-    # Count configured providers
-    configured_providers = sum(1 for provider in providers.values() if provider["configured"])
-
-    # Count different types of storage targets
-    storage_issues = validate_storage_configs()
-    configured_storage_targets = sum(
-        1
-        for provider, issues in storage_issues.items()
-        if not issues
-        and provider in ["dropbox", "nextcloud", "sftp", "s3", "ftp", "webdav", "google_drive", "onedrive"]
-    )
+    integration_counts = _integration_counts()
 
     from app.auth import get_admin_user
     from app.config import settings
@@ -105,7 +109,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             owner_id,
             profile,
             document_count=own_counts["processed_files"],
-            system_destinations=configured_storage_targets,
+            system_destinations=integration_counts["storage_targets"],
         )
 
         # Instance-wide numbers are for administrators only, and only as one
@@ -143,11 +147,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             user_tier = None
             user_usage = None
 
-    stats = {
-        **own_counts,
-        "active_integrations": configured_providers,
-        "storage_targets": configured_storage_targets,
-    }
+    stats = {**own_counts, **integration_counts}
 
     return templates.TemplateResponse(
         "index.html",
