@@ -468,6 +468,22 @@ If metadata has been extracted by GPT, this section displays structured informat
 - Copying metadata for external use
 - Understanding the complete data structure
 
+#### Correcting document metadata
+
+Open the document detail page and choose **Edit** in **Document Metadata**.
+You can change the title, type, sender, recipient, communication type, date, tags
+and suggested filename. Separate tags with commas. Check the suggested filename
+too if you want it to reflect a corrected date or title.
+
+- **Save** updates the document and resolves pending reviews. Future automatic
+  processing keeps the fields you changed. The confidence score still describes
+  the original recognition.
+- **Save and file again** also creates a PDF with the saved metadata and sends
+  it to the owner's configured destinations. This skips OCR and AI. Copies already
+  delivered under the old name remain there.
+
+Owners and editors can make corrections. Viewers can read the metadata.
+
 #### Document Previews
 View your documents with type-specific viewers:
 - **Original Document**: The immutable original file as first ingested, before any processing

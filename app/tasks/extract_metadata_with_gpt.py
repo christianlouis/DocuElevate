@@ -8,12 +8,13 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import log_task_progress
-from app.utils.ai_consent import ai_enabled_for_file
+from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
 from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
+from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
     AI_JSON_MAX_ATTEMPTS,
@@ -25,6 +26,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,19 @@ def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[s
         head_size = char_limit - tail_size - len(marker)
         sampled = text[:head_size] + marker + text[-tail_size:]
         return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
+
+
+def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
+    """Reapply manual fields under the owner context bound by the Celery task guard."""
+    from app.database import SessionLocal as session_factory
+
+    if file_id is not None:
+        with session_factory() as db:
+            record = db.get(FileRecord, file_id)
+            if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+                current = stored_metadata(record)
+                return preserve_edits(current, extracted) if extracted else current
+    return preserve_edits({}, extracted)
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
@@ -117,8 +132,9 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             message,
             file_id=file_id,
         )
-        embed_metadata_into_pdf.delay(filename, cleaned_text, {}, file_id)
-        return {"s3_file": os.path.basename(filename), "metadata": {}, "skipped": True}
+        existing = _metadata_for_embedding(file_id, {})
+        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
+        return {"s3_file": os.path.basename(filename), "metadata": existing, "skipped": True}
 
     model = settings.ai_model or settings.openai_model
     metadata_text, original_tokens, sampled_tokens = _sample_text_for_metadata(
@@ -236,6 +252,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id
         )
+        metadata = _metadata_for_embedding(file_id, metadata)
         embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id)
 
         return {"s3_file": os.path.basename(filename), "metadata": metadata}

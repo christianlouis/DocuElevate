@@ -1,0 +1,50 @@
+{% import "components/ui.html" as ui %}
+{% set fields = [
+  ("title", "metadata.title"), ("document_type", "metadata.document_type"),
+  ("absender", "metadata.absender"), ("empfaenger", "metadata.empfaenger"),
+  ("kommunikationsart", "metadata.kommunikationsart"), ("date", "metadata.date"),
+  ("tags", "metadata.tags"), ("filename", "metadata.filename")
+] %}
+
+{% macro metadata_form(file, metadata) %}
+{% set initial = {} %}
+{% for name, label in fields %}
+  {% set _ignored = initial.update({name: metadata.get(name) if metadata else none}) %}
+{% endfor %}
+<form class="space-y-4"
+      data-initial='{{ initial | tojson }}'
+      x-data="metadataForm({{ file.id }}, JSON.parse($el.dataset.initial))"
+      x-on:submit.prevent="save($event.submitter?.value === 'refile')"
+      x-bind:aria-busy="saving">
+  <fieldset class="grid gap-4 sm:grid-cols-2" x-bind:disabled="saving">
+    {% for name, label in fields %}
+    <div class="min-w-0{% if name in ['title', 'tags', 'filename', 'kommunikationsart', 'date'] %} sm:col-span-2{% endif %}">
+      <label for="metadata-{{ file.id }}-{{ name }}" class="mb-1 block text-sm font-medium text-gray-700">{{ _(label) }}</label>
+      <input id="metadata-{{ file.id }}-{{ name }}"
+             name="{{ name }}"
+             type="{{ 'date' if name == 'date' else 'text' }}"
+             {% if name == "tags" %}aria-describedby="metadata-{{ file.id }}-hint"{% elif name != "date" %}maxlength="300"{% endif %}
+             x-model="values.{{ name }}"
+             class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500" />
+      {% if name == "tags" %}
+      <p class="mt-1 text-xs text-gray-500" id="metadata-{{ file.id }}-hint">{{ _("metadata.tags_hint") }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </fieldset>
+  <template x-if="error === 'invalid'">
+    {{ ui.alert(_("metadata.invalid"), tone="warning") }}
+  </template>
+  <template x-if="error === 'save'">
+    {{ ui.alert(_("metadata.save_error"), tone="danger") }}
+  </template>
+  <template x-if="error === 'refile'">
+    {{ ui.alert(_("metadata.refile_error"), tone="warning") }}
+  </template>
+  <div class="flex flex-wrap gap-2">
+    {{ ui.button(_("common.save"), type="submit", attrs={":disabled": "saving || !changed"}) }}
+    {{ ui.button(_("metadata.refile"), variant="secondary", type="submit", attrs={"value": "refile", ":disabled": "saving || (!changed && error !== 'refile')"}) }}
+    {{ ui.button(_("common.cancel"), variant="secondary", attrs={"@click": "$dispatch('metadata-cancel')", ":disabled": "saving"}) }}
+  </div>
+</form>
+{% endmacro %}
