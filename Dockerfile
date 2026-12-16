@@ -85,12 +85,17 @@ COPY --from=builder /opt/venv /opt/venv
 RUN apt-get -o Acquire::Retries=5 update --error-on=any \
     && apt-get install -y --no-install-recommends \
         tesseract-ocr \
+        tesseract-ocr-deu \
+        tesseract-ocr-fra \
         ghostscript \
         poppler-utils \
         postgresql-client \
         unpaper \
         wget \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Workers need these languages before any API startup downloads can run.
+RUN for lang in eng deu fra osd; do tesseract --list-langs | grep -Fxq "$lang" || exit 1; done
 
 # Copy application code
 COPY ./app /app/app
