@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.242.0 (2026-12-16)
+
+### Features
+
+- **attention**: Review and correct pending documents from the start page
+  ([#1473](https://github.com/christianlouis/DocuElevate/pull/1473),
+  [`8bf0e9d`](https://github.com/christianlouis/DocuElevate/commit/8bf0e9d53334f2617379f4b8e9c3de4eca606491))
+
+
 ## v0.241.0 (2026-12-16)
 
 ### Features
