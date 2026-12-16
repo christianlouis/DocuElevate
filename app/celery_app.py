@@ -214,6 +214,10 @@ def _dispatch_user_failure_notification(sender, exception, args: list | None, kw
 
     # 3. Dispatch per-user notification
     error_msg = f"{type(exception).__name__}: {exception}" if exception else "Unknown error"
+    if task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt":
+        from app.utils.i18n import translate
+
+        error_msg = translate("ai_quality.provider_error")
     notify_user_document_failed(
         owner_id=owner_id,
         filename=os.path.basename(filename),

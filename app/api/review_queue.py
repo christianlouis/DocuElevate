@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, defer
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
+from app.utils.ai_quality import quality_info
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.metadata_prompt import filename_date
 from app.utils.start_page import invalidate_attention_counts, own_files
@@ -127,8 +128,11 @@ def review_items(
         "confidence_asc": (score.is_(None), score.asc(), created.desc(), item_id.desc()),
         "confidence_desc": (score.is_(None), score.desc(), created.desc(), item_id.desc()),
     }
-    rows = query.options(defer(FileRecord.ocr_text)).order_by(*order[sort]).offset(offset).limit(limit)
-    result["items"] = [_to_review_response(item, record, present) for item, record, present in rows]
+    rows = query.options(defer(FileRecord.ocr_text)).order_by(*order[sort]).offset(offset).limit(limit).all()
+    choices = quality_info(db, (record for _, record, _ in rows))
+    result["items"] = [
+        {**_to_review_response(item, record, present), **choices[record.id]} for item, record, present in rows
+    ]
     result["total"] = total
     return result
 

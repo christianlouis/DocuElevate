@@ -297,7 +297,12 @@ class BaseTaskWithRetry(Task):
         try:
             file_id = _file_id_from_task_call(self, tuple(args or ()), dict(kwargs or {}))
             if file_id is not None:
-                mark_bulk_terminal_failure(file_id, f"{self.name}: {str(exc)[:1000]}")
+                error = f"{self.name}: {str(exc)[:1000]}"
+                if self.name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt":
+                    from app.utils.i18n import translate
+
+                    error = translate("ai_quality.provider_error")
+                mark_bulk_terminal_failure(file_id, error)
         except Exception:
             logger.warning("Could not persist terminal bulk-upload failure for %s", task_id, exc_info=True)
         return super().on_failure(exc, task_id, args, kwargs, einfo)
@@ -415,6 +420,11 @@ class BaseTaskWithRetry(Task):
         countdown is computed via :func:`compute_countdown` using this task's
         :attr:`retry_delays` and :attr:`retry_jitter` settings.
         """
+        # Some durable waits keep the original retry count. Never republish a paid choice.
+        delivery = self.request.kwargs if kwargs is None else kwargs
+        if isinstance(delivery, dict) and "quality_level" in delivery:
+            kwargs = {key: value for key, value in delivery.items() if key != "quality_level"}
+
         # A database outage must not consume the finite document retry budget.
         # Republish the original delivery with the same retry count so the
         # source file remains queued until the transaction can complete.

@@ -14,6 +14,7 @@ from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
 from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
+from app.utils.ai_quality import default_level, model_for, quality_kwargs, resolve_level
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
@@ -26,6 +27,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.user_ai import build_user_provider, effective_ai_config
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -70,6 +72,20 @@ def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[s
         return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
 
 
+def _task_choice(file_id: int | None, requested: str | None) -> tuple[str, dict[str, str] | None]:
+    """Bind the click and any own key to the same scoped file, including its Tribe."""
+    from app.database import SessionLocal as session_factory
+
+    if file_id is not None:
+        with session_factory() as db:
+            record = db.get(FileRecord, file_id)
+            if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+                return resolve_level(record, requested), effective_ai_config(
+                    record.owner_id, db=db, tribe_id=record.tribe_id
+                )
+    return default_level(), None
+
+
 def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
     """Reapply manual fields under the owner context bound by the Celery task guard."""
     from app.database import SessionLocal as session_factory
@@ -79,12 +95,17 @@ def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
             record = db.get(FileRecord, file_id)
             if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
                 current = stored_metadata(record)
+                if extracted and record.ai_quality_level != extracted["quality_level"]:
+                    record.ai_quality_level = extracted["quality_level"]
+                    db.commit()
                 return preserve_edits(current, extracted) if extracted else current
     return preserve_edits({}, extracted)
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
-def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: int = None):
+def extract_metadata_with_gpt(
+    self, filename: str, cleaned_text: str, file_id: int = None, *, quality_level: str | None = None
+):
     """
     Uses OpenAI to classify document metadata.
 
@@ -118,7 +139,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                     file_id = file_record.id
 
     ai_off_for_account = not ai_enabled_for_file(file_id)
-    if ai_off_for_account or not is_ai_provider_configured():
+    level, own = (
+        (default_level(), None)
+        if ai_off_for_account
+        else _task_choice(file_id, quality_kwargs(self, quality_level).get("quality_level"))
+    )
+    if ai_off_for_account or (own is None and not is_ai_provider_configured()):
         provider = (settings.ai_provider or "openai").lower()
         if ai_off_for_account:
             message = "AI processing is turned off for this account; continuing without extracted metadata"
@@ -136,7 +162,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
         return {"s3_file": os.path.basename(filename), "metadata": existing, "skipped": True}
 
-    model = settings.ai_model or settings.openai_model
+    model = (own or {}).get("model") or model_for(level)
     metadata_text, original_tokens, sampled_tokens = _sample_text_for_metadata(
         cleaned_text,
         model,
@@ -161,7 +187,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
     try:
         logger.info(f"[{task_id}] Sending classification request for {filename}...")
         log_task_progress(task_id, "call_ai_provider", "in_progress", "Calling AI provider API", file_id=file_id)
-        provider = get_ai_provider()
+        provider = build_user_provider(own) if own else get_ai_provider()
         messages = build_metadata_messages(metadata_text)
         metadata: dict | None = None
         content = ""
@@ -219,6 +245,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         # Drop placeholder dates such as "0000-00-00", and dates whose year the text does not contain
         # (models write a default such as 2023-10-01 when a document has no date).
         normalize_metadata(metadata, cleaned_text)
+        metadata["quality_level"] = level
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores
@@ -276,13 +303,13 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             or (isinstance(status, int) and status >= 500)
         ):
             raise
-        logger.exception(f"[{task_id}] AI provider classification failed for {filename}: {e}")
+        logger.error("[%s] AI provider classification failed (%s)", task_id, type(e).__name__)
         log_task_progress(
             task_id,
             "extract_metadata_with_gpt",
             "failure",
-            f"Exception: {str(e)}",
+            "AI provider classification failed",
             file_id=file_id,
-            detail=f"AI provider classification failed for {filename}.\nException: {str(e)}",
+            detail=type(e).__name__,
         )
         return {}

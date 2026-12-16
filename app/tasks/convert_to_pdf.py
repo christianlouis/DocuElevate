@@ -13,8 +13,9 @@ from celery import shared_task
 
 from app.config import settings
 from app.tasks.process_document import process_document
-from app.tasks.retry_config import mark_bulk_processing, mark_bulk_terminal_failure
+from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import log_task_progress
+from app.utils.ai_quality import quality_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +172,7 @@ def _build_filename(file_path: str, original_filename: Optional[str], file_ext: 
     return base_name
 
 
-@shared_task(bind=True)
+@shared_task(base=BaseTaskWithRetry, bind=True, autoretry_for=())
 def convert_to_pdf(
     self,
     file_path: str,
@@ -180,6 +181,7 @@ def convert_to_pdf(
     file_id: Optional[int] = None,
     source_integration_id: Optional[int] = None,
     raise_on_error: bool = False,
+    quality_level: str | None = None,
 ) -> Optional[str]:
     """
     Converts a file to PDF using Gotenberg's API.
@@ -419,6 +421,7 @@ def convert_to_pdf(
                         original_filename=pdf_original_filename,
                         file_id=file_id,
                         owner_id=owner_id,
+                        **quality_kwargs(self, quality_level),
                     )
                 else:
                     process_document.delay(
@@ -427,12 +430,14 @@ def convert_to_pdf(
                         file_id=file_id,
                         owner_id=owner_id,
                         source_integration_id=source_integration_id,
+                        **quality_kwargs(self, quality_level),
                     )
             elif source_integration_id is None:
                 process_document.delay(
                     converted_file_path,
                     file_id=file_id,
                     owner_id=owner_id,
+                    **quality_kwargs(self, quality_level),
                 )
             else:
                 process_document.delay(
@@ -440,6 +445,7 @@ def convert_to_pdf(
                     file_id=file_id,
                     owner_id=owner_id,
                     source_integration_id=source_integration_id,
+                    **quality_kwargs(self, quality_level),
                 )
 
             return converted_file_path

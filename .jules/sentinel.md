@@ -199,3 +199,9 @@
 - **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
 - **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
 - **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
+
+## 2026-12-16 - [Editor-selected metadata quality]
+
+- **Vulnerability.** A stored level, a replayed message or a stale batch snapshot could authorize a more expensive provider call. Gateway errors can also expose internal routes.
+- **Learning.** Some Celery retries deliberately retain their retry counter. A batch commit releases locks on other documents.
+- **Prevention.** Check editor access, consent and the adjacent level for each document at dispatch. Recheck the stored key on the worker, clear the choice on retries, and redact provider details from terminal user messages. Keep the alias map server-side.

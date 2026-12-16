@@ -20,7 +20,12 @@ def failed_documents(request: Request, db: Session = Depends(get_db)) -> HTMLRes
     failed = build_failed_list(db, request, get_current_owner_id(request))
     return templates.TemplateResponse(
         "attention/failed.html",
-        {"request": request, "failed": failed, "allow_file_delete": settings.allow_file_delete},
+        {
+            "request": request,
+            "ai_quality": failed["ai_quality"],
+            "failed": failed,
+            "allow_file_delete": settings.allow_file_delete,
+        },
     )
 
 
@@ -47,6 +52,12 @@ def review_documents(
         {
             "request": request,
             "reviews": result["items"],
+            "ai_quality": {
+                item["file_id"]: {
+                    key: item[key] for key in ("quality_level", "next_quality_level", "ai_allowed", "uses_own_key")
+                }
+                for item in result["items"]
+            },
             "counts": result["counts"],
             "page": result["page"],
             "pages": (result["total"] + limit - 1) // limit,

@@ -7,6 +7,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
+{% import "components/ai_quality.html" as quality with context %}
 {% macro confirmation(row) %}
 <template x-if="confirmation && confirmation.row === {{ row }}">
   <div class="mt-3 flex flex-wrap items-center justify-end gap-2" role="group">
@@ -30,17 +31,37 @@
       {{ _("attention.failed_limit", shown=failed.shown, total=failed.total) }}
     </p>
   {% endif %}
+  <div role="status" aria-live="polite">
+    <template x-if="atTop > 0">
+      <p class="mb-4 text-sm text-gray-700" data-label="{{ _('ai_quality.at_top') }}"
+         x-text="$el.dataset.label.replace('{count}', atTop)"></p>
+    </template>
+  </div>
   {% for group in failed.groups %}
-    {% call ui.card(extra_class="mb-6", attrs={"x-data": "attentionGroup(" ~ (group.file_ids | tojson) ~ ")", "x-show": "ids.length"}) %}
+    {% set retry_options = {} %}
+    {% if group.can_retry %}
+      {% for file_id in group.file_ids %}
+        {% set info = ai_quality.get(file_id) %}
+        {% if info.ai_allowed %}
+          {% set _ignored = retry_options.update({file_id: "own" if info.uses_own_key else "next" if info.next_quality_level else "top"}) %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+    {% call ui.card(extra_class="mb-6", attrs={"x-data": "attentionGroup(" ~ (group.file_ids | tojson) ~ ", JSON.parse($el.dataset.retry))",
+                    "data-retry": retry_options | tojson | forceescape, "x-show": "ids.length"}) %}
       <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
           {{ _("attention.cause_" ~ group.cause ~ "_title") }}
           <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-sm text-indigo-800" x-text="ids.length">{{ group.count }}</span>
         </h2>
         <div class="flex flex-wrap gap-2">
-          {% if group.can_retry %}
+          {% if retry_options %}
             {{ ui.button(_("attention.try_all"), icon="fas fa-rotate-right", size="sm",
-                         attrs={"@click": "submit('bulk-reprocess', ids)", ":disabled": "busy"}) }}
+                         attrs={"@click": "retryAll(false)", ":disabled": "busy", "x-show": "retryable.length"}) }}
+            {% if "next" in retry_options.values() %}
+              {{ ui.button(_("ai_quality.step_up_group"), variant="secondary", icon="fas fa-arrow-up", size="sm",
+                           attrs={"@click": "retryAll(true)", ":disabled": "busy", "x-show": "canStepUp"}) }}
+            {% endif %}
           {% endif %}
           {% if allow_file_delete %}
             {{ ui.button(_("attention.delete_all"), icon="fas fa-trash", size="sm", variant="danger",
@@ -54,7 +75,7 @@
       <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">
         {% for doc in group.documents %}
         <li class="py-4 last:pb-0" x-data="attentionRow({{ doc.id }}, {{ doc.copies | tojson }})" x-show="first()">
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div class="min-w-0 flex-1">
               <a class="break-words font-semibold text-blue-600 hover:underline dark:text-blue-400"
                  href="/files/{{ doc.id }}" :href="'/files/' + first()"
@@ -79,9 +100,16 @@
                 {% if doc.error %}<span class="mt-1 block">{{ doc.error }}</span>{% endif %}
               </p>
             </div>
-            <div class="flex flex-wrap gap-2 sm:max-w-sm sm:justify-end">
-              {{ ui.button(_("attention.retry"), variant="secondary", size="sm", icon="fas fa-rotate-right",
-                           attrs={"@click": "submit('reprocess', [first()], first())", ":disabled": "busy"}) }}
+            <div class="flex max-w-sm flex-wrap gap-2">
+              {# A folded copy can have a different level or AI permission from the first file. #}
+              {% for file_id in [doc.id] + doc.copies %}
+                {% set info = ai_quality.get(file_id) %}
+                {% if info.ai_allowed %}
+                  {% if doc.copies %}<template x-if="first() === {{ file_id }}">{% endif %}
+                    {{ quality.quality_buttons(info, "retry(first(), $el.dataset.qualityLevel)") }}
+                  {% if doc.copies %}</template>{% endif %}
+                {% endif %}
+              {% endfor %}
               {{ ui.button(_("attention.open"), variant="secondary", size="sm", href="/files/" ~ doc.id,
                            attrs={":href": "'/files/' + first()"}) }}
               {% if allow_file_delete %}

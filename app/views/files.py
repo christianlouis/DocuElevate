@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.utils.ai_quality import quality_info
 from app.utils.attention import failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
@@ -403,6 +404,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 if failed_destinations
                 else [],
                 "can_edit": can_edit,
+                "ai_quality": quality_info(db, [file_record]),
                 "allow_file_delete": settings.allow_file_delete and not file_record.legal_hold,
                 "cloud_ocr_available": can_edit and _cloud_ocr_available(db, file_id, file_record.owner_id),
                 "pipeline_info": pipeline_info,

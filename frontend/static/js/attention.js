@@ -1,7 +1,7 @@
 // IDs in this component come only from the signed-in user's rendered list.
 function attentionList(total, shown) {
   return {
-    total, shown,
+    total, shown, atTop: 0,
     remove(count) {
       this.total -= count;
       this.shown -= count;
@@ -11,13 +11,27 @@ function attentionList(total, shown) {
   };
 }
 
-function attentionGroup(ids) {
+function attentionGroup(ids, retryOptions) {
   return {
     ids, busy: false, confirmation: null, errors: {}, groupError: '',
+    get retryable() {
+      return this.ids.filter(id => retryOptions[id]);
+    },
+    get canStepUp() {
+      return this.ids.some(id => retryOptions[id] === 'next');
+    },
+    retry(id, qualityLevel) {
+      return this.submit('reprocess', [id], id, qualityLevel ? { quality_level: qualityLevel } : undefined);
+    },
+    retryAll(stepUp) {
+      if (stepUp && !this.canStepUp) return;
+      const targets = this.retryable.filter(id => !stepUp || retryOptions[id] !== 'own');
+      return this.submit('bulk-reprocess', targets, 0, { file_ids: targets, step_up: stepUp });
+    },
     confirmDelete(targets, row = 0) {
       this.confirmation = { targets, row };
     },
-    async submit(action, targets, row = 0) {
+    async submit(action, targets, row = 0, body) {
       if (this.busy || !targets.length) return;
       this.busy = true;
       this.confirmation = null;
@@ -26,10 +40,12 @@ function attentionGroup(ids) {
       const bulk = action.startsWith('bulk-');
       const path = bulk ? action : targets[0] + (action === 'delete' ? '' : '/reprocess');
       const options = { method: action === 'delete' ? 'DELETE' : 'POST' };
-      if (bulk) {
-        options.headers = { 'Content-Type': 'application/json', 'X-DocuElevate-Work-List': '1' };
-        options.body = JSON.stringify(targets);
+      if (bulk || body) {
+        options.headers = { 'Content-Type': 'application/json' };
+        if (bulk) options.headers['X-DocuElevate-Work-List'] = '1';
+        options.body = JSON.stringify(body || targets);
       }
+      if (action === 'bulk-reprocess') this.atTop = 0;
       const fallback = this.$refs.list.dataset.error;
       try {
         const response = await fetch('/api/files/' + path, options);
@@ -37,6 +53,7 @@ function attentionGroup(ids) {
         if (!response.ok) {
           throw new Error(typeof data.detail === 'string' ? data.detail : data.error || fallback);
         }
+        if (body?.step_up) this.atTop = data.at_top?.length || 0;
         const done = new Set(bulk ? (data.deleted_ids || data.processed_files?.map(file => file.file_id)) : targets);
         const before = this.ids.length;
         this.ids = this.ids.filter(id => !done.has(id));

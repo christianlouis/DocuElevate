@@ -246,7 +246,7 @@ def get_settings_for_display(show_values: bool = False) -> dict[str, list[dict[s
 
                 # ``show_values`` never overrides secret redaction. This also
                 # handles structured credentials as one opaque value.
-                if is_sensitive_setting(key):
+                if key == "ai_quality_levels" or is_sensitive_setting(key):
                     value = configured_state(value)
 
                 items.append({"name": key, "value": value, "is_configured": is_configured})
