@@ -779,6 +779,49 @@ An empty patch, unknown fields, nulls and invalid values return 422.
 
 ### Process Control
 
+**POST** `/api/files/{file_id}/unlock`
+
+Send a JSON body containing `password` (a string of 1–256 characters) over HTTPS. This action
+requires editor access. The password is only used in memory for this request. A successful response
+means the unencrypted copy is durable and processing has been queued.
+
+```json
+{"status": "queued", "file_id": 42, "task_id": "example-task"}
+```
+
+Missing or unreadable files return 400, unavailable documents or insufficient access return 404,
+and an already unlocked or unencrypted PDF returns 409. Oversized files return 413. Invalid input
+and wrong passwords return 422. If publication fails after unlocking, the 503 message directs you
+to `POST /api/files/{file_id}/reprocess`. Both files remain available and the retry uses the unlocked copy.
+
+**POST** `/api/files/unlock-batch`
+
+Send the same `password` field and optionally `file_ids`, an array of up to 200 IDs belonging to
+the signed-in user. Missing or null `file_ids` uses up to 200 password failures from the user's
+failed work list. An empty array does nothing. Repeated IDs are tried once. Successful copies
+are queued at low priority, with at most two active work-list tasks per account.
+
+```json
+{
+  "unlocked": [42],
+  "wrong_password": [43],
+  "errors": [{"file_id": 44, "error": "The stored PDF could not be found."}]
+}
+```
+
+Both endpoints share a fixed window of 20 attempts per document owner every 10 minutes.
+Each file tried consumes one attempt. A 429 response includes `Retry-After` in seconds.
+For a batch, it also includes the three result lists above. Entries not tried because of the
+limit appear under `errors`. Only retry the remaining documents after the window resets.
+
+The original file hash continues to identify duplicate uploads. The original directory must
+support hard links. The server flushes the temporary file, publishes it with an atomic link
+that cannot overwrite an existing destination, then removes the temporary name. A collision
+returns 409 and preserves the existing file. After successful processing,
+the worker removes the encrypted sibling only when it can verify both files and no legal hold
+applies. It retains files outside the original directory, including old staging copies, and
+leaves files with missing or mismatched verification data for operator review.
+
 **POST** `/api/files/{file_id}/reprocess`
 
 Reprocess a specific file. This queues the file for complete reprocessing through the entire pipeline.

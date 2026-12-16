@@ -26,6 +26,7 @@ from app.utils.file_privacy import apply_first_matching_privacy_rule, queue_priv
 
 # Import notification utilities
 from app.utils.notification import notify_file_processed
+from app.utils.pdf_unlock import UNLOCKED_SUFFIX, retire_encrypted_original
 from app.utils.user_notification import notify_user_document_processed
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     # 2. Resolve file_id and owner_id from the database
     owner_id = None
     privacy_changed_file_id = None
+    unlocked = False
     if file_id is None:
         with SessionLocal() as db:
             # Only as a last resort, try to find by exact match on local_filename
@@ -77,6 +79,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
             if file_record:
                 owner_id = file_record.owner_id
+                unlocked = str(file_record.original_file_path or "").endswith(UNLOCKED_SUFFIX)
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
                     privacy_changed_file_id = cast(int, file_record.id)
@@ -178,5 +181,14 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             )
         except Exception as e:
             logger.warning(f"[WARNING] Failed to send per-user processed notification: {e}")
+
+    # Dispatch may have raised above. Only a completed run can retire the
+    # protected source, and cleanup errors must never re-send a document.
+    if unlocked and file_id is not None:
+        try:
+            with SessionLocal() as db:
+                retire_encrypted_original(db, file_id, owner_id, processed_file)
+        except Exception:
+            logger.warning("[%s] Retained the protected original for file %s", task_id, file_id)
 
     return {"status": "Completed", "file": processed_file}
