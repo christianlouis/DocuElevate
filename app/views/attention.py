@@ -1,0 +1,42 @@
+"""Work lists for the signed-in user's documents."""
+
+from fastapi import Depends, Query, Request
+from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+
+from app.api.review_queue import ReviewGroup, ReviewSort, review_items
+from app.views.base import APIRouter, get_db, require_login, templates
+
+router = APIRouter()
+
+
+@router.get("/attention/review", include_in_schema=False)
+@require_login
+def review_documents(
+    request: Request,
+    db: Session = Depends(get_db),
+    page: int = Query(default=1, ge=1),
+    group: ReviewGroup = "all",
+    sort: ReviewSort = "newest",
+) -> HTMLResponse:
+    """Show one page of pending reviews with counts across the owner's entire queue."""
+    limit = 25
+    result = review_items(db, request, status="pending", sort=sort, offset=(page - 1) * limit, limit=limit, group=group)
+    for item in result["items"]:
+        # Leave missing fields empty in the inline editor instead of offering a literal "Unknown".
+        metadata = item["file"]["ai_metadata"]
+        for field, value in metadata.items():
+            if isinstance(value, str) and value.strip().casefold() == "unknown":
+                metadata[field] = None
+    return templates.TemplateResponse(
+        "attention/review.html",
+        {
+            "request": request,
+            "reviews": result["items"],
+            "counts": result["counts"],
+            "page": result["page"],
+            "pages": (result["total"] + limit - 1) // limit,
+            "sort": sort,
+            "group": group,
+        },
+    )
