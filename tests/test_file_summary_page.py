@@ -72,6 +72,18 @@ def test_failure_at_top(
         assert f'href="/files/{document.id}/{section}"' in html
 
 
+def test_edit_details_keeps_list_return(client: TestClient, db_session: Session, document: FileRecord) -> None:
+    """The owner can edit the document in place without losing the filtered list link."""
+    document.ai_metadata = '{"filename":"2026-10-25_Test.pdf","title":"<script>alert(1)</script>"}'
+    db_session.commit()
+    html = client.get(f"/files/{document.id}").text
+    assert 'data-list-return="Back to the list"' in html
+    assert html.count("/static/js/list-return.js") == 1
+    assert "Edit details" in html and "Save and file again" in html
+    assert "metadataForm(" in html and '"date": "2026-10-25"' in html
+    assert "<script>alert(1)</script>" not in html
+
+
 def test_failed_destinations(client: TestClient, db_session: Session, document: FileRecord) -> None:
     """Retry buttons target only failed upload steps and show escaped provider errors."""
     for name, state, message in (
@@ -102,6 +114,7 @@ def test_editor_can_retry_but_not_delete(
     db_session.commit()
     html = client.get(f"/files/{document.id}").text
     assert "Process again" in html
+    assert "Edit details" in html and "metadataForm(" in html
     assert "Delete" not in html
     with patch("app.api.files.process_document.delay") as process:
         process.return_value.id = "task"
@@ -121,7 +134,7 @@ def test_viewer_cannot_mutate(
     response = client.get(f"/files/{document.id}")
     assert response.status_code == 200
     assert "Download original" in response.text
-    for action in ("Process again", "Send again", "Delete", "Edit details"):
+    for action in ("Process again", "Send again", "Delete", "Edit details", "metadataForm("):
         assert action not in response.text
     with patch("app.api.files.process_document.delay") as process, patch("app.api.files._queue_upload_retry") as retry:
         for endpoint in ("reprocess", "reprocess-with-cloud-ocr", "retry-subtask?subtask_name=upload_to_dropbox"):

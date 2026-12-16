@@ -16,6 +16,7 @@ from app.utils.attention import failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
+from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
 )
@@ -24,7 +25,7 @@ from app.utils.pipeline_stages import (
     stage_keys_for_pipeline_steps,
 )
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
-from app.views.base import APIRouter, get_db, logger, require_login, templates, templates_dir
+from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.split_review import count_open_split_proposals
 
 router = APIRouter()
@@ -373,6 +374,11 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
             except Exception as e:
                 logger.warning(f"Failed to parse ai_metadata for file {file_id}: {e}")
 
+        # Match the edit form on the detail page when extraction only dated the filename.
+        if isinstance(gpt_metadata, dict) and isinstance(gpt_metadata.get("filename"), str):
+            if not gpt_metadata.get("date"):
+                gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
+
         from app.utils.document_summary import label_destinations
 
         failure = failure_for_file(db, file_id)
@@ -398,8 +404,6 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "can_edit": can_edit,
                 "allow_file_delete": settings.allow_file_delete and not file_record.legal_hold,
                 "cloud_ocr_available": can_edit and _cloud_ocr_available(db, file_id, file_record.owner_id),
-                "metadata_form_available": can_edit and (templates_dir / "components/metadata_form.html").is_file(),
-                "list_return_available": (templates_dir.parent / "static/js/list-return.js").is_file(),
                 "pipeline_info": pipeline_info,
                 **owner_ctx,
             },
@@ -467,6 +471,12 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
                 gpt_metadata = json.loads(file_record.ai_metadata)
             except Exception as e:
                 logger.warning(f"Failed to parse ai_metadata for file {file_id}: {e}")
+
+        # Extraction normally encodes the date in the filename. A manual date
+        # takes precedence without changing a separately chosen filename.
+        if isinstance(gpt_metadata, dict) and isinstance(gpt_metadata.get("filename"), str):
+            if not gpt_metadata.get("date"):
+                gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
         # Resolve the pipeline assigned to this file (explicit or inferred default)
         pipeline_info = _resolve_pipeline(db, file_record)
