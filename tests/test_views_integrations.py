@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -144,6 +145,14 @@ class TestIntegrationsDashboardView:
         response = client.get("/integrations")
         assert response.status_code == 200
         assert 'const DEFAULT_STORAGE_PATH = "/DocuElevate"' in response.text
+
+    def test_destination_quality_and_split_controls(self, client: TestClient) -> None:
+        """Expose the opt-in and split controls at both destination and source level."""
+        page = client.get("/integrations").text
+        assert 'x-model="form.config.shrink_pdf"' in page
+        assert "setSourceSizeFlag(source.id, 'shrink_pdf', $event.target.checked)" in page
+        assert page.count('value="split" :disabled="!canAttachPdf()"') == 2
+        assert "clearSplitPolicies()" in page
 
     def test_vector_database_user_copy_is_translated(self, client):
         response = client.get("/integrations")

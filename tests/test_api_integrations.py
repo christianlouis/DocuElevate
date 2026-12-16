@@ -203,6 +203,36 @@ class TestCreateIntegration:
         assert data["integration_type"] == "S3"
         assert data["has_credentials"] is True
 
+    def test_notion_pdf_size_options_and_source_override(self, int_client: TestClient) -> None:
+        """Persist attachment options and honor an explicit per-source opt-out."""
+        source = int_client.post("/api/integrations/", json=_IMAP_SOURCE).json()
+        config = {
+            **_NOTION_DESTINATION["config"],
+            "attach_pdf": True,
+            "size_policy": "split",
+            "shrink_pdf": True,
+            "size_policy_overrides": {str(source["id"]): {"size_policy": "split", "shrink_pdf": False}},
+        }
+        created = int_client.post("/api/integrations/", json={**_NOTION_DESTINATION, "config": config})
+        assert created.status_code == 201
+        assert created.json()["config"] == config
+        path = f"/api/integrations/{created.json()['id']}"
+        invalid = {**config, "attach_pdf": False, "size_policy": "stop"}
+        assert int_client.put(path, json={"config": invalid}).status_code == 400
+        assert int_client.get(path).json()["config"] == config
+
+    @pytest.mark.parametrize("kind", ["EMAIL", "NOTION"])
+    @pytest.mark.parametrize("use_override", [False, True])
+    def test_shrink_requires_a_boolean(self, int_client: TestClient, kind: str, use_override: bool) -> None:
+        """Strings such as 'false' must never opt a destination in to lossy conversion."""
+        config = {"size_policy": "stop", "shrink_pdf": "false"}
+        if use_override:
+            config = {"size_policy_overrides": {"1": config}}
+        payload = {"name": "Test", "direction": "DESTINATION", "integration_type": kind, "config": config}
+        response = int_client.post("/api/integrations/", json=payload, headers={"Accept-Language": "de"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "shrink_pdf muss true oder false sein."
+
     def test_create_without_credentials(self, int_client):
         """Integration without credentials sets has_credentials to False."""
         payload = dict(_IMAP_SOURCE)

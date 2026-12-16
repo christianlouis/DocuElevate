@@ -925,6 +925,28 @@ Queue multiple files for reprocessing with forced Cloud OCR (Azure Document Inte
 
 ---
 
+**GET** `/api/files/{file_id}/delivery-options?destination=upload_to_user_integration_7`
+
+Returns `modes`, the processed `file_size` in bytes and `limit_bytes` (null when the limit is
+only available during delivery). Email limits apply to the entire serialized message.
+An editor can choose a supported mode for a failed delivery only.
+
+**POST** `/api/files/{file_id}/redeliver`
+
+```json
+{"destination": "upload_to_user_integration_7", "mode": "shrink"}
+```
+
+Choose `as_is` to bypass optimization, `shrink` for a smaller PDF, `split` for numbered
+parts or `link` to send an authenticated HTTPS link. The override applies to this
+delivery and its retries. Success clears it. The response includes the upload task ID.
+A 400 response lists supported modes under `detail.modes`. Inaccessible documents or
+destinations return 404. Active, completed or uncertain deliveries return 409. This includes an unknown
+Notion page creation outcome. Check the destination before reconciling the
+failed step. In multi-user mode retries require the stored processed file.
+Strict personal routing also applies to retries.
+Retries use the processed file and never run OCR or metadata extraction.
+
 **POST** `/api/files/bulk-redeliver`
 
 Send failed destination uploads again without running OCR, AI extraction or embedding. The already processed file is used. Only upload steps in state `failure` are queued (with `include_pending`, also uploads stuck in `pending` for more than 60 minutes). Each queued step goes back to `pending`, so running the action twice does not queue the same delivery twice. A personal destination that already has the document is skipped with an error entry. At most 5,000 files per call.

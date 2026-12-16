@@ -1,7 +1,10 @@
 """Keep admitted document priorities and provenance through task fan-out."""
 
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
+
+redelivery_owner: ContextVar[str | None] = ContextVar("redelivery_owner", default=None)
 
 BULK_HEADERS = ("bulk_upload", "bulk_accepted_at", "bulk_batch_id", "work_list_owner")
 IMAP_HEADERS = ("imap_backlog",)
@@ -20,6 +23,11 @@ def inherit_upload_priority(
     Historical IMAP backlog work is deliberately not aged: its publisher assigns
     priority 6 and that priority follows the document through the pipeline.
     """
+    owner = redelivery_owner.get() or headers.get("redelivery_owner")
+    if owner:
+        headers["redelivery_owner"] = owner
+        properties["priority"] = 9
+        return
     parent_headers = getattr(request, "headers", None) or {}
     is_bulk = bool(headers.get("bulk_upload") or parent_headers.get("bulk_upload"))
     is_imap_backlog = bool(headers.get("imap_backlog") or parent_headers.get("imap_backlog"))

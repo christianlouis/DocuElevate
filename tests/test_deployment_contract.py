@@ -63,6 +63,7 @@ def test_helm_processes_use_the_configurable_runtime_secret():
     templates = [
         "api-deployment.yaml",
         "worker-deployment.yaml",
+        "worker-pdf-tools-deployment.yaml",
         "knowledge-research-worker-deployment.yaml",
         "search-index-worker-deployment.yaml",
         "beat-deployment.yaml",
@@ -86,6 +87,18 @@ def test_helm_upload_control_plane_has_configurable_resources_and_health_checks(
     assert ".Values.beat.livenessProbe" in beat
     assert ".Values.uploadMaintenanceWorker.readinessProbe" in maintenance
     assert "--hostname=upload-maintenance@%h" in maintenance
+
+
+def test_helm_pdf_tools_worker_is_isolated_and_shares_the_persistent_workdir() -> None:
+    """The PDF worker uses the same workdir and image as the processor."""
+    values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))["pdfToolsWorker"]
+    template = (CHART / "templates/worker-pdf-tools-deployment.yaml").read_text(encoding="utf-8")
+    assert values["enabled"] is True
+    assert values["replicaCount"] == values["concurrency"] == 1
+    assert values["resources"]["limits"] == {"cpu": "1", "memory": "1Gi"}
+    assert "- pdf_tools" in template and "--concurrency={{ .Values.pdfToolsWorker.concurrency }}" in template
+    assert 'include "docuelevate.image"' in template and ".Values.workdir.persistence.existingClaim" in template
+    assert "pdf_tools" not in (CHART / "templates/worker-deployment.yaml").read_text(encoding="utf-8")
 
 
 def test_helm_imap_worker_is_enabled_and_consumes_dedicated_queue_with_workdir():

@@ -93,6 +93,22 @@ def test_upload_control_plane_processes_have_health_contracts():
     assert "DISPATCHER_KEY" in str(compose["upload-maintenance-worker"]["healthcheck"])
 
 
+def test_pdf_tools_worker_has_its_own_queue_and_shares_the_workdir() -> None:
+    """Ghostscript has one process, one CPU and one GiB outside the upload workers."""
+    services = _compose()["services"]
+    worker = services["worker-pdf-tools"]
+    assert "profiles" not in worker
+    for key in ("image", "environment", "volumes"):
+        assert worker[key] == services["worker"][key]
+    assert worker["cpus"] == 1
+    assert worker["mem_limit"] == "1g"
+    command = worker["command"]
+    assert command[command.index("-Q") + 1] == "pdf_tools"
+    assert "--concurrency=1" in command
+    for name in ("worker", "upload-delivery-worker"):
+        assert "pdf_tools" not in " ".join(services[name]["command"])
+
+
 def test_imap_worker_has_dedicated_queue_and_single_prefork_consumer():
     service = _compose()["services"]["imap-worker"]
     assert "--concurrency=1" in service["command"]

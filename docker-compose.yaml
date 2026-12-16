@@ -150,6 +150,22 @@ services:
       api:
         condition: service_healthy
 
+  worker-pdf-tools:
+    <<: *docuelevate-service
+    command: ["celery", "-A", "app.celery_worker", "worker", "-Q", "pdf_tools", "--concurrency=1", "--loglevel=info"]
+    cpus: 1
+    mem_limit: 1g
+    stop_grace_period: 6m
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
   upload-delivery-worker:
     <<: *docuelevate-service
     stop_grace_period: 20m
