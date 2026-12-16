@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.attention import failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
-from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language, translate
 from app.utils.metadata_prompt import filename_date
@@ -144,13 +144,7 @@ def files_page(
         # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
         query = apply_destination_filter(query, db, storage_provider, status)
 
-        # Apply tags filter (AND logic)
-        if tags:
-            tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
-            for tag in tag_list:
-                # Escape SQL LIKE wildcards to prevent unintended pattern matching
-                escaped_tag = tag.replace("%", r"\%").replace("_", r"\_")
-                query = query.filter(FileRecord.ai_metadata.ilike(f"%{escaped_tag}%"))
+        query = apply_tag_filter(query, db, tags)
 
         # Apply OCR quality filter
         if ocr_quality == "poor":
@@ -845,6 +839,7 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
             "label": "OCR Processing",
             "next": ["extract_metadata_with_gpt"],
         },
+        "repair_text": {"label": translate("text_repair.label", locale), "next": ["extract_metadata_with_gpt"]},
         "extract_metadata_with_gpt": {"label": "Extract Metadata (GPT)", "next": ["embed_metadata_into_pdf"]},
         "embed_metadata_into_pdf": {"label": "Embed Metadata into PDF", "next": ["finalize_document_storage"]},
         "finalize_document_storage": {
@@ -970,7 +965,7 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
     flow = []
     for stage_key, stage_info in stages.items():
         stage_logs = step_map.get(stage_key, [])
-        if stage_key == "clean_scan" and not stage_logs:
+        if stage_key in {"repair_text", "clean_scan"} and not stage_logs:
             continue
 
         # Determine overall status for this stage
@@ -981,6 +976,10 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
             timestamp = latest_log["timestamp"]
             task_id = latest_log["task_id"]
             detail = latest_log["detail"]
+            if stage_key == "repair_text":
+                reasons = {"replaced", "kept_old", "budget_exhausted", "page_limit", "size_limit", "save_failed"}
+                key = message if message in reasons else "repair_failed"
+                message = translate(f"text_repair.{key}", locale)
             if stage_key == "clean_scan":
                 if status in ("success", "in_progress"):
                     message = translate(

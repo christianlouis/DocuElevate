@@ -43,13 +43,14 @@ from app.models import (
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
+from app.utils import text_repair
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
-from app.utils.file_queries import apply_destination_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
@@ -466,13 +467,7 @@ def list_files_api(
     # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
     query = apply_destination_filter(query, db, storage_provider, status)
 
-    # Apply tags filter (AND logic: all specified tags must be present in ai_metadata)
-    if tags:
-        tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
-        for tag in tag_list:
-            # Escape SQL LIKE wildcards to prevent unintended pattern matching
-            escaped_tag = tag.replace("%", r"\%").replace("_", r"\_")
-            query = query.filter(FileRecord.ai_metadata.ilike(f"%{escaped_tag}%"))
+    query = apply_tag_filter(query, db, tags)
 
     # Apply status filter (before pagination for correct counts)
     query = apply_status_filter(query, db, status)
@@ -1436,7 +1431,7 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     db.commit()
     if pending:
         await run_in_threadpool(invalidate_attention_counts, review_owner)
-    return {"metadata": metadata, "refile_available": delivered is not None}
+    return {"metadata": text_repair.public_metadata(metadata), "refile_available": delivered is not None}
 
 
 @router.post("/files/{file_id}/refile")
@@ -1834,7 +1829,7 @@ def _retry_pipeline_step(
 
         # A refile needs the existing searchable PDF. Never guess a temporary path
         # from a basename, or give this request to the AI extraction retry below.
-        metadata = stored_metadata(file_record)
+        metadata = text_repair.public_metadata(stored_metadata(file_record))
         if not metadata:
             raise HTTPException(status_code=409, detail=translate("metadata.missing", locale))
         workdir = Path(settings.workdir).resolve()

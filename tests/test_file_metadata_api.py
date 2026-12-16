@@ -163,6 +163,34 @@ def test_shared_editor_can_edit_without_prior_delivery(
     assert result.json()["refile_available"] is False
 
 
+def test_repair_backup_is_private_during_correction_and_refile(
+    client: TestClient, document: FileRecord, db_session: Session
+) -> None:
+    """Repair history stays in the database even when a correction refreshes the sidecar."""
+    private = {
+        "text_before_repair": "private source text",
+        "text_repair": {"ran": True, "working_copy": ["repair-1-private.pdf", 1, 200, 300]},
+        "processing_budget": {"pages": 1, "spent_seconds": 9},
+        "scan_cleanup_copy": "temporary.pdf",
+    }
+    document.ai_metadata = json.dumps({"title": "Original", **private})
+    db_session.commit()
+    sidecar = Path(document.processed_file_path).with_suffix(".json")
+    sidecar.write_text("{}", encoding="utf-8")
+    url = f"/api/files/{document.id}"
+    response = client.patch(url + "/metadata", json={"title": "Corrected"})
+    assert response.status_code == 200
+    metadata = response.json()["metadata"]
+    assert metadata["title"] == "Corrected" and private.keys().isdisjoint(metadata)
+    assert private.keys().isdisjoint(json.loads(sidecar.read_text(encoding="utf-8")))
+    with patch.object(embed_metadata_into_pdf, "delay") as embed:
+        embed.return_value.id = "refile"
+        assert client.post(url + "/refile").status_code == 200
+        assert embed.call_args.args[2] == metadata
+    db_session.refresh(document)
+    assert json.loads(document.ai_metadata) == {**metadata, **private}
+
+
 def test_refile_uses_stored_values_without_ai_or_ocr(
     client: TestClient, document: FileRecord, db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:

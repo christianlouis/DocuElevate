@@ -671,6 +671,65 @@ def token_revoke(ctx: click.Context, token_id: int, yes: bool) -> None:
 # ---------------------------------------------------------------------------
 
 
+@cli.command("repair-text")
+@click.option("--owner", required=True, help="Account whose own files should be checked.")
+@click.option("--limit", type=click.IntRange(min=1))
+@click.option("--dry-run", is_flag=True)
+@click.pass_context
+def repair_text_command(ctx: click.Context, owner: str, limit: int | None, dry_run: bool) -> None:
+    """Inspect or repair unusable OCR text locally on a configured application host."""
+    import time
+
+    from fastapi import Request
+
+    from app.api.queue import read_queue_depths
+    from app.database import SessionLocal
+    from app.models import FileRecord
+    from app.tasks.repair_text import repair_backlog_document
+    from app.utils.text_quality import assess_text
+    from app.utils.user_scope import apply_owner_filter, get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    count = 0
+    last_id = 0
+    while limit is None or count < limit:
+        with SessionLocal() as db:
+            rows = (
+                apply_owner_filter(db.query(FileRecord.id, FileRecord.ocr_text, FileRecord.ai_metadata), request)
+                .filter(FileRecord.owner_id == owner, FileRecord.id > last_id, FileRecord.ocr_text.isnot(None))
+                .order_by(FileRecord.id)
+                .limit(50)
+                .all()
+            )
+        if not rows:
+            return
+        for file_id, text, stored in rows:
+            last_id = file_id
+            if '"text_repair"' in (stored or "") or assess_text(text).usable:
+                continue
+            click.echo(str(file_id))
+            if not dry_run:
+                deadline = time.monotonic() + 1800
+                while True:
+                    queues = read_queue_depths()["queues"]
+                    depths = [
+                        depth for queue, depth in queues.items() if queue.split("\x06")[0] == "document_processor"
+                    ]
+                    if depths and None not in depths and sum(depths) <= 20:
+                        break
+                    if time.monotonic() >= deadline:
+                        raise click.ClickException("Document queue unavailable or busy for 30 minutes.")
+                    time.sleep(10)
+                task = repair_backlog_document.apply_async(args=(file_id, owner), priority=9)
+                click.echo(task.get(timeout=420))
+            count += 1
+            if limit is not None and count >= limit:
+                return
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]

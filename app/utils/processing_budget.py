@@ -1,6 +1,11 @@
 """Shared elapsed-time allowance for scan clean-up and unreadable text repair."""
 
 import math
+import signal
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,3 +40,35 @@ class ProcessingBudget:
     def save(self, metadata: dict[str, Any]) -> None:
         """Update only the budget entry in a document's parsed ai_metadata."""
         metadata["processing_budget"] = {"pages": self.pages, "spent_seconds": self.spent_seconds}
+
+
+def remaining_time(deadline: float) -> float:
+    """Stop before starting another operation after expiry."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    return remaining
+
+
+@contextmanager
+def time_limit(deadline: float) -> Iterator[None]:
+    """Interrupt even a long Pillow or PDF operation in a prefork worker."""
+
+    def expired(*_: Any) -> None:
+        raise TimeoutError
+
+    # Keep the cooperative deadline checks for threads and non-POSIX platforms.
+    if (
+        threading.current_thread() is not threading.main_thread()
+        or not hasattr(signal, "setitimer")
+        or signal.getitimer(signal.ITIMER_REAL)[0]
+    ):
+        yield
+        return
+    previous = signal.signal(signal.SIGALRM, expired)
+    try:
+        signal.setitimer(signal.ITIMER_REAL, remaining_time(deadline))
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
