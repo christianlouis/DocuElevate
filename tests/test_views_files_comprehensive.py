@@ -1018,7 +1018,7 @@ class TestFileViewPage:
     def test_file_view_page_not_found(self, client: TestClient, db_session):
         """Test file view page when file doesn't exist (line 223)."""
         response = client.get("/files/99999")
-        assert response.status_code == 200
+        assert response.status_code == 404
         assert "not found" in response.text.lower() or "error" in response.text.lower()
 
     def test_file_view_page_success(self, client: TestClient, db_session, tmp_path):

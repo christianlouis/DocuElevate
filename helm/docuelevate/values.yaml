@@ -201,6 +201,20 @@ worker:
     capabilities:
       drop: ["ALL"]
 
+# Ghostscript runs separately from uploads, document processing and mail.
+# Shares the main worker's environment, workdir, scheduling and security settings.
+pdfToolsWorker:
+  enabled: true
+  replicaCount: 1
+  concurrency: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
 # Beat records a short-lived scheduler heartbeat in REDIS_URL.  Keep this
 # separately configurable because it is a control-plane process, not an OCR
 # worker.

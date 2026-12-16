@@ -457,6 +457,21 @@ Saved searches are private to your user account for now; organization-shared sma
 
 The search page is also accessible via URL with a pre-filled query: `/search?q=invoice`
 
+### Document summary
+
+Open a document to see processing failures and delivery errors above the document details.
+The summary explains the cause and shows the failed step and its error. Owners and editors
+can choose **Process again**, or **Process again with cloud OCR** when cloud OCR is available
+for this document. The page checks the queued task every five seconds for up to five minutes.
+You can refresh the page later if the task is still running.
+
+Choose **Edit details** to correct metadata in place. Save the changes or choose **Save and file again**.
+The back link still returns to your filtered list.
+
+For incomplete deliveries, choose **Send again** beside the failed destination to retry just
+that upload with the existing processed PDF. This skips recognition and metadata extraction.
+The owner can delete the entry when deletion is enabled and there is no legal hold.
+
 ### File Detail View
 
 When you click on a file, you'll see a comprehensive detail view with the following sections:
@@ -695,10 +710,20 @@ restored when a configuration change needs to be rolled back.
 
 AI metadata includes an extraction confidence score. Documents below
 `CONFIDENCE_REVIEW_THRESHOLD` (70 by default) are queued once for human review.
-The review API lets an authorized user correct metadata, approve or dismiss the
-item, record a note, and prevents an already resolved item from being queued or
-resolved twice. See `docs/ExtractionEvaluation.md` for the CI-friendly quality
-dataset and baseline metrics.
+On the start page, open the review heading or the link below the first three
+documents. The list shows your own pending reviews, 25 per page. Sort by date
+or confidence. **Nothing recognised** groups documents with zero confidence
+or no text. **Unsure** shows the rest.
+
+Open the document name for its summary or **Preview** to check the processed file
+in a new tab. Use **Correct** to edit the details. Saving a correction closes
+the review. **Process again** starts recognition and leaves the review open.
+
+Choose **Looks right** to confirm the result or **Not needed** to dismiss the
+review. You can apply either action to selected rows, including all documents
+on the current page. Neither action deletes the document.
+
+See `docs/ExtractionEvaluation.md` for the CI-friendly quality dataset and baseline metrics.
 
 ### Available step types
 

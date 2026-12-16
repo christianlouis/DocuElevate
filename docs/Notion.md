@@ -44,7 +44,14 @@ up to 5 GiB on eligible paid workspaces. The workspace's actual value controls.
 See Notion's [file limits](https://developers.notion.com/guides/data-apis/working-with-files-and-media)
 and [multipart upload flow](https://developers.notion.com/guides/data-apis/sending-larger-files).
 
-For personal destinations, choose **Stop** or **Send a DocuElevate link instead**
+For personal destinations with PDF attachments enabled, **Split the PDF into numbered parts**
+creates one Notion page with a file block for each part, such as `Invoice (1 of 3).pdf`.
+Each part contains complete pages. If one page alone exceeds the workspace limit,
+the delivery stops. This is separate from the multipart transfer of a single attachment.
+**Reduce scan quality when the file is too large** first tries lossless optimization,
+then queues a smaller delivery copy on the dedicated `pdf_tools` worker.
+
+Alternatively, choose **Stop** or **Send a DocuElevate link instead**
 when the file exceeds that limit. Link fallback requires a file ID and configured
 HTTPS DocuElevate URL; readers must authenticate and have document access.
 An unavailable workspace-limit lookup does not silently switch to a link.

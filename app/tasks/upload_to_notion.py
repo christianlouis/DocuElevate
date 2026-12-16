@@ -19,11 +19,13 @@ from app.celery_app import celery
 from app.config import settings
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.pdf_delivery import SmallerCopyNeeded, size_message
 
 logger = logging.getLogger(__name__)
 NOTION_API_URL = "https://api.notion.com"
 NOTION_VERSION = "2026-03-11"
 _TIMEOUT = (10, 30)
+_NOTION_LIMIT = "Notion PDF attachment exceeds the workspace upload limit"
 _MAX_RICH_TEXT = 1900
 _MAX_SINGLE_PART_BYTES = 20 * 1024 * 1024
 _NOTION_PART_BYTES = 10 * 1024 * 1024
@@ -187,8 +189,9 @@ def _upload_pdf(token: str, file_path: str, *, filename: str | None = None) -> s
     file_size = os.path.getsize(file_path)
     filename = filename or os.path.basename(file_path)
     multi_part = file_size > _MAX_SINGLE_PART_BYTES
-    if file_size > _workspace_upload_limit(token):
-        raise NotionWorkspaceLimitError("Notion PDF attachment exceeds the workspace upload limit")
+    limit = _workspace_upload_limit(token)
+    if file_size > limit:
+        raise NotionWorkspaceLimitError(size_message(_NOTION_LIMIT, file_size, limit))
     created = _request(
         "POST",
         "/v1/file_uploads",
@@ -270,37 +273,57 @@ def upload_to_notion(
     filename = os.path.basename(file_path)
     title = (_text(metadata.get("title")) or _text(metadata.get("filename")) or filename)[:200]
     document_url = _document_url(cfg, file_id)
-    attachment_id = None
+    attachment_ids: list[str] = []
     delivery_mode = "metadata"
     policy = str(cfg.get("size_policy") or cfg.get("oversize_policy") or "stop").lower()
-    if policy not in {"stop", "link"}:
-        raise ValueError("Notion size policy must be stop or link")
-    if cfg.get("attach_pdf"):
-        upload_path = file_path
-        temporary_path = None
-        try:
-            if cfg.get("optimize_pdf") or cfg.get("lossless_optimize"):
+    if policy not in {"stop", "link", "split"}:
+        raise ValueError("Invalid Notion size policy")
+    if cfg.get("_delivery_override") == "link":
+        if not document_url:
+            raise ValueError("Notion link fallback requires a configured HTTPS URL and file ID")
+        delivery_mode = "link"
+    elif cfg.get("attach_pdf"):
+        limit = _workspace_upload_limit(token)
+        upload_path = cfg.get("_prepared_copy") or file_path
+        delivery_mode = "shrink" if cfg.get("_prepared_copy") else "original"
+        with tempfile.TemporaryDirectory() as directory:
+            if not cfg.get("_prepared_copy") and (
+                cfg.get("optimize_pdf")
+                or cfg.get("lossless_optimize")
+                or (cfg.get("shrink_pdf") and os.path.getsize(file_path) > limit)
+            ):
                 from app.utils.pdf_delivery import optimize_pdf_bytes
 
                 optimized = optimize_pdf_bytes(file_path)
-                if optimized is not None:
-                    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as temporary:
-                        temporary.write(optimized)
-                        temporary_path = temporary.name
-                    upload_path = temporary_path
+                if optimized:
+                    upload_path = os.path.join(directory, "optimized.pdf")
+                    with open(upload_path, "wb") as stream:
+                        stream.write(optimized)
                     delivery_mode = "optimized"
-            attachment_id = _upload_pdf(token, upload_path, filename=filename)
-            if delivery_mode != "optimized":
-                delivery_mode = "multipart" if os.path.getsize(upload_path) > _MAX_SINGLE_PART_BYTES else "original"
-        except NotionWorkspaceLimitError:
-            if policy != "link":
-                raise
-            if not document_url:
-                raise ValueError("Notion link fallback requires a configured HTTPS URL and file ID") from None
-            delivery_mode = "link"
-        finally:
-            if temporary_path:
-                os.unlink(temporary_path)
+            size = os.path.getsize(upload_path)
+            if size > limit and cfg.get("shrink_pdf") and not cfg.get("_prepared_copy"):
+                raise SmallerCopyNeeded(limit, size_message(_NOTION_LIMIT, size, limit))
+            if size > limit and policy == "split":
+                from app.utils.file_splitting import split_pdf_by_size
+
+                try:
+                    parts = split_pdf_by_size(upload_path, limit, directory)
+                except ValueError as exc:
+                    raise NotionWorkspaceLimitError(size_message(_NOTION_LIMIT, size, limit)) from exc
+                if not parts or any(os.path.getsize(part) > limit for part in parts):
+                    raise NotionWorkspaceLimitError(size_message(_NOTION_LIMIT, size, limit))
+                for index, part in enumerate(parts, 1):
+                    name = f"{os.path.splitext(filename)[0]} ({index} of {len(parts)}).pdf"
+                    attachment_ids.append(_upload_pdf(token, part, filename=name))
+                delivery_mode = "split"
+            elif size > limit and policy == "link":
+                if not document_url:
+                    raise ValueError("Notion link fallback requires a configured HTTPS URL and file ID")
+                delivery_mode = "link"
+            else:
+                attachment_ids.append(_upload_pdf(token, upload_path, filename=filename))
+                if delivery_mode == "original" and size > _MAX_SINGLE_PART_BYTES:
+                    delivery_mode = "multipart"
     schema_response = _request("GET", f"/v1/data_sources/{data_source_id}", token)
     if not _success(schema_response):
         raise _error(schema_response)
@@ -336,7 +359,7 @@ def upload_to_notion(
                 },
             }
         )
-    if attachment_id:
+    for attachment_id in attachment_ids:
         payload["children"].append(
             {"object": "block", "type": "file", "file": {"type": "file_upload", "file_upload": {"id": attachment_id}}}
         )

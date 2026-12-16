@@ -9,6 +9,49 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+
+
+@pytest.mark.parametrize("timeout_seconds", [600, 3600])
+def test_pdf_preparation_has_a_separate_thirty_minute_deadline(db_session: Session, timeout_seconds: int) -> None:
+    """The normal timeout must neither interrupt preparation nor hide an unserved queue."""
+    from app.models import FileProcessingStep, FileRecord
+    from app.tasks.monitor_stalled_steps import monitor_stalled_steps
+
+    now = datetime.now(timezone.utc)
+    record = FileRecord(filehash="sample", local_filename="test.pdf", file_size=20)
+    db_session.add(record)
+    db_session.flush()
+
+    def delivery(number: int, minutes: int, message: str | None) -> FileProcessingStep:
+        return FileProcessingStep(
+            file_id=record.id,
+            step_name=f"upload_to_user_integration_{number}",
+            status="in_progress",
+            started_at=now - timedelta(minutes=minutes),
+            error_message=message,
+        )
+
+    recent = delivery(1, 29, "Preparing a smaller copy")
+    stale = delivery(2, 31, "Preparing a smaller copy")
+    ordinary = delivery(3, 31, None)
+    unrelated = delivery(4, 29, "Preparing a smaller copy")
+    unrelated.step_name = "process_document"
+    db_session.add_all([recent, stale, ordinary, unrelated])
+    db_session.commit()
+    with (
+        patch("app.tasks.monitor_stalled_steps.SessionLocal") as session,
+        patch("app.utils.step_timeout.get_step_timeout", return_value=timeout_seconds),
+    ):
+        session.return_value.__enter__.return_value = db_session
+        assert monitor_stalled_steps() == {"recovered": 3 if timeout_seconds == 600 else 1}
+        assert monitor_stalled_steps() == {"recovered": 0}
+    assert recent.status == "in_progress"
+    assert stale.status == "failure"
+    assert stale.error_message == "No worker is serving the PDF tools queue"
+    assert stale.completed_at is not None
+    assert ordinary.status == ("failure" if timeout_seconds == 600 else "in_progress")
+    assert unrelated.status == ordinary.status
 
 
 @pytest.mark.unit

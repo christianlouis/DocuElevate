@@ -322,6 +322,8 @@ class Settings(BaseSettings):
     # Azure or combine providers explicitly.
     # Example: OCR_PROVIDERS=azure,tesseract
     ocr_providers: str = "tesseract"
+    scan_cleanup_enabled: bool = True
+    scan_cleanup_max_pages: int = 40
 
     # Optionally run the resource-intensive ocrmypdf post-processing step when
     # the selected OCR provider returns text but no searchable PDF. Extracted

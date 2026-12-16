@@ -9,15 +9,19 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from sqlalchemy import and_, case
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileProcessingStep
+from app.utils.i18n import translate
 
 logger = logging.getLogger(__name__)
 
 # Default timeout for a step (in seconds)
 DEFAULT_STEP_TIMEOUT = 600  # 10 minutes
+PREPARING_DELIVERY_COPY = "Preparing a smaller copy"
+PDF_TOOLS_TIMEOUT = 30 * 60
 
 
 def get_step_timeout() -> int:
@@ -55,7 +59,16 @@ def mark_stalled_steps_as_failed(
         timeout_seconds = get_step_timeout()
 
     now = datetime.now(timezone.utc)
-    cutoff_time = now - timedelta(seconds=timeout_seconds)
+    # Waiting for the dedicated worker has its own deadline, independent of
+    # the configured processing timeout. Keep the row lock for both cases.
+    preparing_copy = and_(
+        FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
+        FileProcessingStep.error_message == PREPARING_DELIVERY_COPY,
+    )
+    cutoff_time = case(
+        (preparing_copy, now - timedelta(seconds=PDF_TOOLS_TIMEOUT)),
+        else_=now - timedelta(seconds=timeout_seconds),
+    )
 
     # Query for stalled steps
     query = db.query(FileProcessingStep).filter(
@@ -77,20 +90,21 @@ def mark_stalled_steps_as_failed(
     if not stalled_steps:
         return 0
 
-    logger.warning(
-        f"Found {len(stalled_steps)} stalled step(s) that exceeded {timeout_seconds}s timeout. Marking as failed."
-    )
+    logger.warning("Found %d stalled step(s) that exceeded their timeout. Marking as failed.", len(stalled_steps))
 
     count = 0
     recovered_steps = []
     for step in stalled_steps:
         step.status = "failure"
         step.completed_at = now
-        step.error_message = (
-            f"Step timeout after {timeout_seconds} seconds. "
-            f"Processing did not complete. Started at {step.started_at}, "
-            f"timeout triggered at {now}."
-        )
+        if step.step_name.startswith("upload_to_") and step.error_message == PREPARING_DELIVERY_COPY:
+            step.error_message = translate("delivery.pdf_tools_unavailable", "en")
+        else:
+            step.error_message = (
+                f"Step timeout after {timeout_seconds} seconds. "
+                f"Processing did not complete. Started at {step.started_at}, "
+                f"timeout triggered at {now}."
+            )
         count += 1
         recovered_steps.append((step.file_id, step.step_name, step.started_at))
 

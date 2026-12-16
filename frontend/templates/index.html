@@ -246,7 +246,9 @@
         </span>
         <div class="min-w-0">
           <h3 class="text-sm font-semibold text-gray-900">
-            {{ _("index.attention_review", count=format_number_l10n(attention.review_count)) }}
+            <a href="/attention/review" class="text-blue-600 hover:underline dark:text-blue-400">
+              {{ _("index.attention_review", count=format_number_l10n(attention.review_count)) }}
+            </a>
           </h3>
           <p class="text-xs text-gray-500">{{ _("index.attention_review_hint") }}</p>
         </div>
@@ -255,7 +257,7 @@
         {% for item in attention.review_items %}
         <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center" x-data="startReviewItem({{ item.id }})" x-show="!done">
           <div class="min-w-0 flex-1">
-            <a href="/files/{{ item.file_id }}/detail"
+            <a href="/files/{{ item.file_id }}"
                class="block truncate text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{{ item.name }}</a>
             {% if item.confidence is not none %}
             <p class="text-xs text-gray-500">{{ _("index.attention_review_confidence", score=item.confidence) }}</p>
@@ -269,7 +271,9 @@
       </ul>
       {% if attention.review_count > attention.review_items | length %}
       <p class="px-4 pb-4 pt-1 text-xs text-gray-500">
-        {{ _("index.attention_review_more", count=format_number_l10n(attention.review_count - attention.review_items | length)) }}
+        <a href="/attention/review" class="text-blue-600 hover:underline dark:text-blue-400">
+          {{ _("index.attention_review_more", count=format_number_l10n(attention.review_count - attention.review_items | length)) }}
+        </a>
       </p>
       {% endif %}
     {% endcall %}
