@@ -3,12 +3,22 @@
 from fastapi import Request
 from sqlalchemy import false, or_
 from sqlalchemy.orm import Query, Session
+from sqlalchemy.sql import Select
 
 from app.config import settings
 from app.models import FileRecord, ProcessingLog
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 PASSWORD_LOG_STEPS = ("pdf_password_match", "pdf_password_miss")
+
+
+def delete_password_logs(db: Session, file_ids: list[int] | Select[tuple[int]]) -> int:
+    """Remove private events before an authorized file loses or changes ownership."""
+    return (
+        db.query(ProcessingLog)
+        .filter(ProcessingLog.file_id.in_(file_ids), ProcessingLog.step_name.in_(PASSWORD_LOG_STEPS))
+        .delete(synchronize_session=False)
+    )
 
 
 def visible_processing_logs(db: Session, request: Request) -> Query:

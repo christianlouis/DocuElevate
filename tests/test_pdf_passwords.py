@@ -44,6 +44,7 @@ def test_complete_lifecycle(client: TestClient, db_session: Session, caplog: pyt
     result = response.json()
     assert set(result) == {"id", "label", "created_at", "last_used_at", "use_count"}
     assert result["use_count"] == 0 and result["last_used_at"] is None
+    assert result["created_at"].endswith(("Z", "+00:00"))
     raw = db_session.query(PdfPassword).one().password_encrypted
     assert raw != VALUE and encryption.decrypt_value(raw) == VALUE
     listing = client.get(API)
@@ -63,6 +64,22 @@ def test_complete_lifecycle(client: TestClient, db_session: Session, caplog: pyt
     assert client.get(API).json() == [other]
     for secret in [raw, VALUE]:
         assert secret not in response.text + listing.text + renamed.text + caplog.text
+
+
+@pytest.mark.parametrize("new_owner", ["alice", "bob"])
+def test_removed_id_cannot_be_reused_by_an_open_form(client: TestClient, db_session: Session, new_owner: str):
+    old_id = client.post(API, json=ENTRY).json()["id"]
+    url = f"{API}/{old_id}"
+    assert client.delete(url).status_code == 204
+    with patch("app.auth.get_current_user", return_value={"sub": new_owner}):
+        new = client.post(API, json={**ENTRY, "label": "Replacement"}).json()
+    assert new["id"] != old_id
+    document = _record(db_session, "old.pdf", password=VALUE)
+    assert client.post(_url(document), json={"password_id": old_id}).status_code == 404
+    assert client.patch(url, json={"label": "Old form"}).status_code == 404
+    assert client.delete(url).status_code == 404
+    with patch("app.auth.get_current_user", return_value={"sub": new_owner}):
+        assert client.get(API).json() == [new]
 
 
 def test_cap_and_owner_isolation(client: TestClient, db_session: Session):
@@ -266,6 +283,34 @@ def test_failed_manual_publish_leaves_original_and_statistics_unchanged(
     rows = db_session.query(PdfPassword).all()
     assert len(rows) == (0 if kind == "save" else 1)
     assert not any(row.use_count for row in rows)
+
+
+def test_late_batch_commit_failure_keeps_original_and_allows_retry(client: TestClient, db_session: Session):
+    docs = [_record(db_session, f"retry{i}.pdf", password=VALUE) for i in range(2)]
+    ids = [doc.id for doc in docs]
+    second = Path(docs[1].original_file_path)
+    commit = db_session.commit
+    attempts = 0
+
+    def fail_second_commit():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 2:
+            raise RuntimeError("interrupted database operation")
+        commit()
+
+    with (
+        patch.object(db_session, "commit", side_effect=fail_second_commit),
+        patch.object(process_document, "apply_async", return_value=Mock(id="queued")),
+    ):
+        result = client.post(BATCH, json={"file_ids": ids, "password": VALUE, "save_as": "Private"})
+    assert result.json()["unlocked"] == [ids[0]]
+    assert result.json()["errors"][0]["file_id"] == ids[1]
+    assert db_session.query(PdfPassword).one().label == "Private"
+    assert second.is_file() and not second.with_suffix(".unlocked.pdf").exists()
+    assert Path(docs[1].original_file_path) == second
+    with patch.object(process_document, "delay", return_value=Mock(id="retry")):
+        assert client.post(_url(docs[1]), json={"password": VALUE}).status_code == 200
 
 
 def test_batch_validates_storage_before_trying_and_saves_once_on_broker_failure(

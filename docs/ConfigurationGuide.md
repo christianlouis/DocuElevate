@@ -221,8 +221,9 @@ Only the document owner's saved passwords are eligible, including for a shared i
 Single-user installations use the same local account as privacy rules.
 
 The worker tries up to 25 entries, most recently used first, in a time-limited child process.
-After a complete miss it skips repeat attempts until the document content or the set of saved
-passwords changes. If the file is too large, the time runs out or the check fails, the document
+After a complete miss, timeout or failed child process it skips repeat attempts until the document
+content or the set of saved passwords changes. Restoring an unavailable encryption key allows
+a first check without editing the saved passwords. If the file is too large, the time runs out or the check fails, the document
 stays in **Password-protected PDFs** for manual unlocking. The original directory must support
 hard links. The encrypted original remains available until successful finalization.
 

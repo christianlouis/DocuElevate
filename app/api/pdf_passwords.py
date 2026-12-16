@@ -1,5 +1,6 @@
 """Manage the signed-in account's encrypted PDF passwords. No secret response fields."""
 
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -92,19 +93,28 @@ def owned_password(db: Session, owner: str, password_id: int, locale: str) -> Pd
     return row
 
 
+def _utc(value: datetime | None) -> datetime | None:
+    # SQLite drops the timezone from the UTC timestamps on a round trip.
+    return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
+
+
 def _public(entry: PdfPassword) -> dict[str, Any]:
     return {
         "id": entry.id,
         "label": entry.label,
-        "created_at": entry.created_at,
-        "last_used_at": entry.last_used_at,
+        "created_at": _utc(entry.created_at),
+        "last_used_at": _utc(entry.last_used_at),
         "use_count": entry.use_count,
     }
 
 
-def _commit(db: Session, locale: str) -> None:
+def _commit(db: Session, locale: str, entry: PdfPassword | None = None) -> dict[str, Any]:
     try:
+        db.flush()
+        # Snapshot public fields before commit expires the row. No later refresh by ID alone.
+        result = _public(entry) if entry is not None else {}
         db.commit()
+        return result
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, translate("pdf_passwords.duplicate", locale)) from None
@@ -128,8 +138,7 @@ def _create(db: Session, owner: str, body: CreatePassword, locale: str) -> dict[
     with password_write_lock(db, owner):
         entry = prepare_password(db, owner, body.label, body.password, locale)
         db.add(entry)
-        _commit(db, locale)
-        return _public(entry)
+        return _commit(db, locale, entry)
 
 
 @router.post("", status_code=201, openapi_extra=_schema(CreatePassword))
@@ -144,24 +153,31 @@ async def create_password(request: Request, db: DbSession) -> dict[str, Any]:
     return await run_in_threadpool(_create, db, password_owner(request), body, locale)
 
 
+def _rename(db: Session, owner: str, password_id: int, locale: str, data: bytes) -> dict[str, Any]:
+    with password_write_lock(db, owner):
+        entry = owned_password(db, owner, password_id, locale)
+        try:
+            body = RenamePassword.model_validate_json(data)
+        except ValidationError:
+            raise HTTPException(422, translate("pdf_passwords.invalid_label", locale)) from None
+        entry.label = _label(body.label, locale)
+        return _commit(db, locale, entry)
+
+
 @router.patch("/{password_id}", openapi_extra=_schema(RenamePassword))
 @require_login
 async def rename_password(request: Request, password_id: int, db: DbSession) -> dict[str, Any]:
-    locale = _locale(request)
-    entry = owned_password(db, password_owner(request), password_id, locale)
-    try:
-        body = RenamePassword.model_validate_json(await request.body())
-    except ValidationError:
-        raise HTTPException(422, translate("pdf_passwords.invalid_label", locale)) from None
-    entry.label = _label(body.label, locale)
-    _commit(db, locale)
-    return _public(entry)
+    return await run_in_threadpool(
+        _rename, db, password_owner(request), password_id, _locale(request), await request.body()
+    )
 
 
 @router.delete("/{password_id}", status_code=204)
 @require_login
 def delete_password(request: Request, password_id: int, db: DbSession) -> Response:
     locale = _locale(request)
-    db.delete(owned_password(db, password_owner(request), password_id, locale))
-    _commit(db, locale)
+    owner = password_owner(request)
+    with password_write_lock(db, owner):
+        db.delete(owned_password(db, owner, password_id, locale))
+        _commit(db, locale)
     return Response(status_code=204)

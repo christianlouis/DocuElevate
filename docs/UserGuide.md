@@ -119,7 +119,9 @@ If several PDFs share the password, select **Unlock all**. The result tells you 
 documents were unlocked and how many still need a different password. Successful entries leave
 the list. Each password tried on each file counts toward the manual limit of 20 attempts per
 account every 10 minutes.
-If you reach the limit, wait before trying the remaining files.
+If you reach the limit, wait before trying the remaining files. The saved-password button
+starts at the beginning each time. If you have more than 20 passwords, select the remaining
+labels individually when the limit resets.
 
 DocuElevate keeps the encrypted file until processing succeeds. If the file was unlocked but
 processing could not start, choose **Try again**. You do not need to enter the password again.
@@ -141,8 +143,8 @@ If encryption is unavailable, you can still unlock a document without saving the
 For new protected PDFs, DocuElevate automatically tries the document owner’s saved passwords,
 most recently used first. This also applies to shared intake. By default the automatic check
 skips PDFs over 50 MB and stops after 20 seconds. If it cannot unlock a PDF, use the manual
-controls above. When no password matches, retrying the same document skips the automatic
-check until you add another password.
+controls above. After a failed or timed-out check, retrying the same document skips the automatic
+check until the file contents or your saved passwords change.
 
 ### Your account
 

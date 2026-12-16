@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, or_
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -387,10 +387,15 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         if not settings.multi_user_enabled:
             from app.models import PdfPassword
             from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
+            from app.utils.processing_logs import delete_password_logs
 
             dependent_deleted += (
                 db.query(PdfPassword).filter_by(owner_id=SINGLE_USER_PRIVACY_OWNER).delete(synchronize_session=False)
             )
+            # Single-user intake may have no named owner. Keep its documents
+            # and normal history, but remove events tied to the deleted vault.
+            unowned_files = select(FileRecord.id).where(FileRecord.owner_id.is_(None))
+            dependent_deleted += delete_password_logs(db, unowned_files)
         dependent_deleted += _delete_mapped_owner_rows(db, owner_id)
         db.query(LocalUser).filter(LocalUser.email == owner_id).delete(synchronize_session=False)
         tombstone.status = "deleted"

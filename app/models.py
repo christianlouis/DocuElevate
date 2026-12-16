@@ -149,7 +149,11 @@ class PdfPassword(Base):
     """Encrypted, account-scoped password for protected incoming documents."""
 
     __tablename__ = "pdf_passwords"
-    __table_args__ = (UniqueConstraint("owner_id", "label", name="uq_pdf_passwords_owner_label"),)
+    # Stale IDs from an open unlock form must never select a replacement password.
+    __table_args__ = (
+        UniqueConstraint("owner_id", "label", name="uq_pdf_passwords_owner_label"),
+        {"sqlite_autoincrement": True},
+    )
 
     id = Column(Integer, primary_key=True)
     owner_id = Column(String, nullable=False, index=True)

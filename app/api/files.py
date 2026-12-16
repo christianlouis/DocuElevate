@@ -67,12 +67,12 @@ from app.utils.pdf_unlock import (
     read_saved_password,
     record_password_use,
     saved_passwords,
-    swap_in_unlocked_copy,
     unlock_pdf,
     unlocked_target,
 )
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.processing_logs import delete_password_logs, visible_processing_logs
 from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
@@ -94,6 +94,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 def _detach_processing_history(db: Session, file_ids: list[int]) -> None:
     """Release processing foreign keys for entries that passed ownership and hold checks."""
+    delete_password_logs(db, file_ids)
     db.query(ProcessingLog).filter(ProcessingLog.file_id.in_(file_ids)).update(
         {ProcessingLog.file_id: None}, synchronize_session=False
     )
@@ -585,8 +586,6 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
     """
     Get detailed information about a specific file including processing history.
     """
-    from app.utils.processing_logs import visible_processing_logs
-
     # Find the file record, scoped to the current user in multi-user mode
     query = db.query(FileRecord).filter(FileRecord.id == file_id)
     query = apply_owner_filter(query, request)
@@ -1597,7 +1596,7 @@ def _unlock_with_saved(
         except ValueError:
             raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale)) from None
         try:
-            unlock_pdf(str(source), password, str(target))
+            unlock_pdf(str(source), password, str(target), stage_only=True)
         except WrongPdfPasswordError:
             continue
         record_password_use(db, entry, record.id)
@@ -1623,20 +1622,20 @@ def _unlock_once(request: Request, db: Session, file_id: int, body: UnlockPasswo
         target = unlocked_target(source)
         if source.stat().st_size > settings.max_upload_size:
             raise HTTPException(413, translate("pdf_unlock.too_large", locale))
-        if body.password is not None and body.save_as is None:
-            _count_unlock_attempt(record.owner_id, locale)
-            unlock_pdf(str(source), body.password.get_secret_value(), str(target))
-            return swap_in_unlocked_copy(db, record, str(target), batch=batch)
         with tempfile.TemporaryDirectory(dir=target.parent) as directory:
             staged = Path(directory) / "staged.pdf"
             if body.password is None:
                 _unlock_with_saved(request, db, record, body, source, staged, locale)
                 return publish_staged_unlock(db, record, staged, target, batch=batch)
+            if body.save_as is None:
+                _count_unlock_attempt(record.owner_id, locale)
+                unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
+                return publish_staged_unlock(db, record, staged, target, batch=batch)
             owner = password_owner(request)
             with password_write_lock(db, owner):
                 pending = prepare_password(db, owner, body.save_as or "", body.password, locale)
                 _count_unlock_attempt(record.owner_id, locale)
-                unlock_pdf(str(source), body.password.get_secret_value(), str(staged))
+                unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
                 db.add(pending)
                 try:
                     task_id = publish_staged_unlock(db, record, staged, target, batch=batch)
@@ -2879,6 +2878,7 @@ def claim_file(request: Request, file_id: int, db: DbSession):
     file_record.tenant_id = tenant_id
     file_record.tribe_id = tribe_id
     try:
+        delete_password_logs(db, [file_id])
         db.commit()
     except Exception as e:
         db.rollback()
@@ -2924,6 +2924,8 @@ def bulk_claim_files(request: Request, file_ids: list[int], db: DbSession):
             skipped.append({"file_id": rec.id, "reason": "already owned"})
 
     try:
+        if claimed:
+            delete_password_logs(db, claimed)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -3008,6 +3010,8 @@ def assign_owner(
     updated = len(assignable)
 
     try:
+        if assignable:
+            delete_password_logs(db, [record.id for record in assignable])
         db.commit()
     except Exception as e:
         db.rollback()

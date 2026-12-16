@@ -36,6 +36,10 @@ class UnlockQueueError(Exception):
     """The new original was committed, but processing could not start."""
 
 
+class _PasswordUnavailable(Exception):
+    """Preflight failed before any candidate could be checked against the PDF."""
+
+
 def _inside_workdir(path: Path) -> bool:
     """Reject symlinks (including ancestors), traversal, and paths outside storage."""
     resolved = path.resolve()
@@ -75,11 +79,20 @@ def _publish(temporary: Path, target: Path) -> None:
         raise
 
 
-def unlock_pdf(source_path: str, password: str, target_path: str) -> None:
-    """Save an unencrypted PDF atomically, exposing no parser diagnostics or credentials."""
+def unlock_pdf(source_path: str, password: str, target_path: str, *, stage_only: bool = False) -> None:
+    """Save privately. A caller staging inside its own temporary directory publishes once on commit."""
     target = Path(target_path)
     temporary = None
     try:
+        if stage_only:
+            # Even within the private directory, never overwrite a file. Remove
+            # an incomplete write before the next candidate uses this path.
+            fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            temporary = target
+            with os.fdopen(fd, "wb") as stream:
+                save_unlocked(source_path, password, stream)
+            temporary = None
+            return
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as output:
             temporary = Path(output.name)
             save_unlocked(source_path, password, output)
@@ -258,7 +271,10 @@ def record_password_use(db: Session, entry: PdfPassword, file_id: int) -> None:
 
 
 def _check_candidates(source: Path, target: Path, working: Path, deadline: float, entries: list[PdfPassword]) -> int:
-    candidates = [read_saved_password(entry) for entry in entries]
+    try:
+        candidates = [read_saved_password(entry) for entry in entries]
+    except ValueError:
+        raise _PasswordUnavailable from None
     payload = json.dumps([str(source), str(target), str(working), deadline, candidates]).encode()
     if time.monotonic() >= deadline:
         raise TimeoutError
@@ -281,18 +297,19 @@ def _check_candidates(source: Path, target: Path, working: Path, deadline: float
     return int(output)
 
 
-def _miss_detail(digest: str, entries: list[PdfPassword]) -> str:
+def _attempt_details(digest: str, entries: list[PdfPassword]) -> tuple[str, str]:
     # Use creation data and IDs, never credential-derived hashes. Usage and label
     # changes do not change the candidates. A removal also changes the signature.
     revision = sorted((entry.id, entry.created_at.isoformat()) for entry in entries)
-    return json.dumps(
-        {
-            "result": "no saved password fits",
-            "tried": len(entries),
-            "sha256": digest,
-            "newest_created_at": max(created for _, created in revision),
-            "revision": hashlib.sha256(json.dumps(revision).encode()).hexdigest(),
-        }
+    identity = {
+        "sha256": digest,
+        "newest_created_at": max(created for _, created in revision),
+        "revision": hashlib.sha256(json.dumps(revision).encode()).hexdigest(),
+    }
+    # A killed or failed child cannot tell us how far it got.
+    return (
+        json.dumps({"result": "no saved password fits", "tried": len(entries), **identity}),
+        json.dumps({"result": "saved password check incomplete", "tried": None, **identity}),
     )
 
 
@@ -328,9 +345,9 @@ def try_saved_passwords(db: Session, owner_id: str | None, pdf_path: str) -> int
         if target.exists() or original == working or original.stat().st_size != working.stat().st_size:
             return None
         digest = hash_file(working)
-        detail = _miss_detail(digest, entries)
-        miss = db.query(ProcessingLog.id).filter_by(file_id=record.id, step_name="pdf_password_miss", detail=detail)
-        if miss.first() or hash_file(original) != digest:
+        miss, incomplete = _attempt_details(digest, entries)
+        previous = db.query(ProcessingLog.id).filter_by(file_id=record.id, step_name="pdf_password_miss")
+        if previous.filter(ProcessingLog.detail.in_((miss, incomplete))).first() or hash_file(original) != digest:
             return None
         with (
             tempfile.TemporaryDirectory(dir=target.parent) as archive,
@@ -338,21 +355,28 @@ def try_saved_passwords(db: Session, owner_id: str | None, pdf_path: str) -> int
         ):
             staged = Path(archive) / "original.pdf"
             work = Path(scratch) / "working.pdf"
-            index = _check_candidates(working, staged, work, deadline, entries)
-            if index == -1:
+            try:
+                index = _check_candidates(working, staged, work, deadline, entries)
+                if not -1 <= index < len(entries):
+                    raise ValueError
+            except _PasswordUnavailable:
+                # Restoring the key must allow a first attempt without editing the saved entries.
+                return None
+            except Exception:
+                # Timeouts and child errors consume the same one-shot budget as a complete miss.
+                index = None
+            if index is None or index == -1:
                 db.add(
                     ProcessingLog(
                         file_id=record.id,
                         step_name="pdf_password_miss",
                         status="skipped",
-                        message=translate("pdf_unlock.saved_miss"),
-                        detail=detail,
+                        message=translate("pdf_unlock.required" if index is None else "pdf_unlock.saved_miss"),
+                        detail=incomplete if index is None else miss,
                     )
                 )
                 db.commit()
                 return None
-            if not 0 <= index < len(entries):
-                raise ValueError
             entry = entries[index]
             matched_id = entry.id
             record_password_use(db, entry, record.id)
@@ -360,8 +384,7 @@ def try_saved_passwords(db: Session, owner_id: str | None, pdf_path: str) -> int
             os.replace(work, working)
             return matched_id
     except Exception:
-        # A failed check, unavailable key or killed child is indistinguishable
-        # from a missing password. Keep the original and never echo parser text.
+        # Preserve the protected state and never echo parser or storage diagnostics.
         db.rollback()
         return None
 

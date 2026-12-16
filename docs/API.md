@@ -857,7 +857,9 @@ are queued at low priority, with at most two active work-list tasks per account.
 
 Both endpoints share a fixed window of 20 attempts per document owner every 10 minutes.
 Each candidate tried on each file consumes one attempt, including the manual saved-password button.
-A 429 response includes `Retry-After` in seconds. You can also select a specific saved entry.
+A 429 response includes `Retry-After` in seconds. The button starts with the most recently
+used entries on every request. To check a password beyond the first 20, select its label
+individually after the window resets.
 The automatic processing check has its own time and size limits.
 For a batch, it also includes the three result lists above. Entries not tried because of the
 limit appear under `errors`. Only retry the remaining documents after the window resets.

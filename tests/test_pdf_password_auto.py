@@ -11,6 +11,9 @@ from unittest.mock import Mock, patch
 
 import pikepdf
 import pytest
+from fastapi.testclient import TestClient
+from limits.storage import MemoryStorage
+from limits.strategies import FixedWindowRateLimiter
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
@@ -187,6 +190,9 @@ def test_unusable_entries_leave_no_published_copy(
     assert _CANDIDATE not in caplog.text and entry.password_encrypted not in caplog.text
     assert entry.use_count == 0
     downstream.assert_not_called()
+    if reason == "disabled":
+        process_document.run(str(original), file_id=result["file_id"])
+        downstream.assert_called_once()
 
 
 def test_miss_cached_until_content_or_credentials_change(tmp_path: Path, db_session: Session, downstream: Mock) -> None:
@@ -214,6 +220,62 @@ def test_miss_cached_until_content_or_credentials_change(tmp_path: Path, db_sess
         assert check.call_count == 3
     downstream.assert_called_once()
     assert original.is_file()
+
+
+@pytest.mark.parametrize("change", ["content", "passwords"])
+def test_incomplete_check_retries_only_after_change(
+    tmp_path: Path, db_session: Session, downstream: Mock, caplog: pytest.LogCaptureFixture, change: str
+) -> None:
+    source = tmp_path / "interrupted.pdf"
+    _protected(source)
+    entry = _save(db_session, "alice", "Archive")
+    with patch.object(pdf_unlock, "_check_candidates", side_effect=ValueError(_CANDIDATE)) as check:
+        result = process_document.run(str(source), owner_id="alice")
+        record = _file(db_session, result)
+        original = Path(record.original_file_path)
+        retry = process_document.run(str(original), file_id=record.id)
+        assert result["error_code"] == retry["error_code"] == ENCRYPTED_PDF_ERROR_CODE
+        check.assert_called_once()
+    downstream.assert_not_called()
+    log = db_session.query(ProcessingLog).filter_by(file_id=record.id, step_name="pdf_password_miss").one()
+    detail = json.loads(log.detail)
+    assert detail["result"] == "saved password check incomplete" and detail["tried"] is None
+    assert detail["sha256"] == hash_file(original)
+    for secret in (_CANDIDATE, entry.password_encrypted):
+        assert secret not in str((log.message, log.detail, caplog.text, result, retry))
+    if change == "content":
+        _protected(original, mb=1)
+    else:
+        _save(db_session, "alice", "Another", "different-input")
+    process_document.run(str(original), file_id=record.id)
+    downstream.assert_called_once()
+    db_session.refresh(entry)
+    assert entry.use_count == 1
+
+
+def test_incomplete_check_never_blocks_manual_saved_unlock(
+    client: TestClient, tmp_path: Path, db_session: Session, downstream: Mock
+) -> None:
+    source = tmp_path / "manual.pdf"
+    _protected(source)
+    entry = _save(db_session, "alice", "Archive")
+    with patch.object(pdf_unlock, "_check_candidates", return_value=-2):
+        result = process_document.run(str(source), owner_id="alice")
+    assert result["error_code"] == ENCRYPTED_PDF_ERROR_CODE
+    downstream.assert_not_called()
+    record = _file(db_session, result)
+    assert db_session.query(ProcessingLog).filter_by(file_id=record.id, step_name="pdf_password_miss").count() == 1
+    with (
+        patch("app.auth.get_current_user", return_value={"sub": "alice"}),
+        patch("app.api.files._get_auth_limiter", return_value=FixedWindowRateLimiter(MemoryStorage())),
+        patch("app.api.files.invalidate_attention_counts"),
+        patch.object(process_document, "delay", return_value=Mock(id="queued")) as publish,
+    ):
+        response = client.post(f"/api/files/{record.id}/unlock", json={"try_saved": True})
+    assert response.status_code == 200
+    publish.assert_called_once()
+    db_session.refresh(entry)
+    assert entry.use_count == 1
 
 
 def test_concurrent_publication_cannot_be_overwritten_or_removed(
@@ -331,10 +393,16 @@ def test_one_budget_and_child_is_reaped(
         started = time.monotonic()
         result = process_document.run(str(source), owner_id="alice")
         elapsed = time.monotonic() - started
+        record = _file(db_session, result)
+        retry = process_document.run(record.original_file_path, file_id=record.id)
+        assert retry["error_code"] == ENCRYPTED_PDF_ERROR_CODE
     assert elapsed < 3  # Includes database setup, creating the original, copying, and marking the failure.
     assert len(children) == 1 and children[0].poll() is not None
     if hang:
         assert children[0].returncode != 0
+        log = db_session.query(ProcessingLog).filter_by(file_id=record.id, step_name="pdf_password_miss").one()
+        detail = json.loads(log.detail)
+        assert detail["result"] == "saved password check incomplete" and detail["tried"] is None
     assert result["error_code"] == ENCRYPTED_PDF_ERROR_CODE
     original = Path(_file(db_session, result).original_file_path)
     assert list(original.parent.iterdir()) == [original]
