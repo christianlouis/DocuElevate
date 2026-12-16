@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.237.1 (2026-12-16)
+
+### Bug Fixes
+
+- **split**: Stop thumbnail bursts from exhausting database connections
+  ([#1466](https://github.com/christianlouis/DocuElevate/pull/1466),
+  [`1b20892`](https://github.com/christianlouis/DocuElevate/commit/1b2089225cd258c39d26c10a26271c93adff837d))
+
+
 ## v0.237.0 (2026-12-16)
 
 ### Features
