@@ -21,7 +21,12 @@ from app.utils import get_unique_filepath_with_counter, log_task_progress, remov
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
-from app.utils.text_repair import _source_version, public_metadata, retain_repair_history
+from app.utils.text_repair import (
+    _source_version,
+    bind_repaired_output,
+    public_metadata,
+    retain_repair_history,
+)
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -394,7 +399,11 @@ def embed_metadata_into_pdf(
                     db.refresh(file_record, with_for_update=True)
                     previous = stored_metadata(file_record)
                     metadata = preserve_edits(previous, metadata)
-                    repair = previous.get("text_repair")
+                    stored = retain_repair_history(file_record, metadata) if metadata else previous
+                    repair = stored.get("text_repair")
+                    # Publish a reusable PDF only after this repair actually reached
+                    # embedding. An older processed_file_path may still be on the row.
+                    repaired = bind_repaired_output(file_record, db, repair, original_file, final_file_path)
                     if (
                         fallback_name
                         and not refile
@@ -410,12 +419,12 @@ def embed_metadata_into_pdf(
                     file_record.processed_file_path = final_file_path
                     # Persist extracted text and AI metadata to DB for full-text search / RAG
                     file_record.ocr_text = extracted_text or None
-                    if metadata:
-                        stored = retain_repair_history(file_record, metadata)
+                    if metadata or repaired:
                         try:
                             file_record.ai_metadata = json.dumps(stored, ensure_ascii=False)
                         except Exception as json_exc:
                             logger.warning(f"[{task_id}] Could not serialise ai_metadata: {json_exc}")
+                    if metadata:
                         file_record.document_title = document_title(metadata, file_record.original_filename)
                         if not refile:
                             from app.api.review_queue import enqueue_low_confidence_review

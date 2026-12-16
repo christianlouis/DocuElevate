@@ -1,7 +1,6 @@
 """One-shot repair of unreadable PDFs before they are marked as invalid (#1349).
 
-The repair runs local tools that are already in the image, each in a
-subprocess with a hard timeout:
+The repair runs local tools in subprocesses sharing a single deadline.
 
 1. ``pikepdf`` (qpdf) with recovery: rebuilds a broken xref table or trailer.
 2. Ghostscript ``pdfwrite``: re-renders the document into a new PDF and
@@ -22,6 +21,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 from app.config import settings
 
@@ -96,13 +96,13 @@ def _repair_with_pikepdf(src: str, dst: str, timeout: float) -> bool:
 
 
 def _repair_with_ghostscript(src: str, dst: str, timeout: float) -> bool:
-    return _run(
-        ["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-o", dst, src],  # noqa: S607
-        timeout,
-    )
+    # Otherwise a missing page tree can emit a blank page and a successful exit code.
+    cmd = ["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-dPDFSTOPONERROR", "-sDEVICE=pdfwrite", "-o", dst, src]  # noqa: S607
+    return _run(cmd, timeout)
 
 
 def _rasterize(src: str, dst: str, timeout: float, work_dir: str) -> bool:
+    deadline = time.monotonic() + timeout
     prefix = os.path.join(work_dir, "page")
     pdftoppm = ["pdftoppm", "-r", str(RASTERIZE_DPI), "-l", str(RASTERIZE_MAX_PAGES), "-png", src, prefix]  # noqa: S607
     # pdftoppm exits non-zero on damaged files even when it rendered pages, so
@@ -115,7 +115,8 @@ def _rasterize(src: str, dst: str, timeout: float, work_dir: str) -> bool:
     )
     if not pages:
         return False
-    return _run([sys.executable, "-c", _IMAGES_TO_PDF_SCRIPT, dst, *pages], timeout)
+    left = deadline - time.monotonic()
+    return left > 0 and _run([sys.executable, "-c", _IMAGES_TO_PDF_SCRIPT, dst, *pages], left)
 
 
 def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> str | None:
@@ -128,20 +129,25 @@ def repair_pdf(path: str, timeout: float = REPAIR_TIMEOUT_SECONDS) -> str | None
     if not getattr(settings, "pdf_repair_enabled", True):
         return None
 
+    deadline = time.monotonic() + timeout
     methods = [("pikepdf", _repair_with_pikepdf), ("ghostscript", _repair_with_ghostscript)]
     # Work next to the file so the final os.replace stays on one filesystem.
     parent = os.path.dirname(os.path.abspath(path))
     with tempfile.TemporaryDirectory(prefix=".pdf-repair-", dir=parent) as work_dir:
         for name, method in methods:
             candidate = os.path.join(work_dir, f"repaired-{name}.pdf")
-            if method(path, candidate, timeout) and is_readable_pdf(candidate):
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            if method(path, candidate, left) and is_readable_pdf(candidate):
                 os.replace(candidate, path)
                 return name
         if getattr(settings, "pdf_rasterize_fallback_enabled", False) is True:
             pages_dir = os.path.join(work_dir, "pages")
             os.mkdir(pages_dir)
             candidate = os.path.join(work_dir, "repaired-rasterize.pdf")
-            if _rasterize(path, candidate, timeout, pages_dir) and is_readable_pdf(candidate):
+            left = deadline - time.monotonic()
+            if left > 0 and _rasterize(path, candidate, left, pages_dir) and is_readable_pdf(candidate):
                 os.replace(candidate, path)
                 return "rasterize"
     return None

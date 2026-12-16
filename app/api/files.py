@@ -39,6 +39,7 @@ from app.models import (
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
+from app.utils import text_repair
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
@@ -53,7 +54,6 @@ from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_sour
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.start_page import invalidate_attention_counts
-from app.utils.text_repair import public_metadata
 from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
@@ -1417,7 +1417,7 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     db.commit()
     if pending:
         await run_in_threadpool(invalidate_attention_counts, review_owner)
-    return {"metadata": public_metadata(metadata), "refile_available": delivered is not None}
+    return {"metadata": text_repair.public_metadata(metadata), "refile_available": delivered is not None}
 
 
 @router.post("/files/{file_id}/refile")
@@ -1674,7 +1674,7 @@ def _retry_pipeline_step(
 
         # A refile needs the existing searchable PDF. Never guess a temporary path
         # from a basename, or give this request to the AI extraction retry below.
-        metadata = public_metadata(stored_metadata(file_record))
+        metadata = text_repair.public_metadata(stored_metadata(file_record))
         if not metadata:
             raise HTTPException(status_code=409, detail=translate("metadata.missing", locale))
         workdir = Path(settings.workdir).resolve()

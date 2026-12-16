@@ -14,10 +14,13 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.review_queue import enqueue_low_confidence_review
 from app.config import settings
-from app.models import FileRecord, TribeMembership
+from app.models import FileRecord, PrivacyRuleModel, SharedLink, TribeMembership
+from app.tasks.batch_tasks import _reprocess_source_path
+from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
+from app.tasks.process_document import process_document
 from app.utils.ai_consent import ai_owner_scope
-from app.utils.text_repair import repair_text, retain_repair_history
+from app.utils.text_repair import completed_repair_source, repair_text, retain_repair_history
 
 GOOD = "Die Rechnung und der Betrag sind auf Seite eins. Bitte geben Sie die Nummer an. " * 5
 BAD = "xxyyzqqklm " * 40
@@ -141,6 +144,115 @@ def test_retry_rejects_replaced_source(document) -> None:
         path.write_bytes(path.read_bytes() + b"\n% new version")
         assert repair_text(path.name, BAD, 1, "job") == (path.name, BAD)
         run.assert_called_once()
+
+
+def test_reprocessing_after_embedding_keeps_repaired_layer(
+    document, db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a finished, unchanged repair can supply a subsequent full processing run."""
+    from fpdf import FPDF
+
+    def searchable(command, **kwargs):
+        response = recognize(command, **kwargs)
+        writer = FPDF()
+        writer.add_page()
+        writer.set_font("Helvetica", size=12)
+        writer.multi_cell(0, 7, GOOD)
+        writer.output(command[-1])
+        return response
+
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr(settings, "enable_text_quality_check", False)
+    path, record = document
+    original = tmp_path / "original" / "scan.pdf"
+    original.parent.mkdir()
+    before = path.read_bytes()
+    original.write_bytes(before)
+    previous = tmp_path / "processed" / "previous.pdf"
+    previous.parent.mkdir()
+    previous.write_bytes(before)
+    record.original_file_path = str(original)
+    record.processed_file_path = str(previous)
+    record.tenant_id, record.tribe_id = "test", "group"
+    for user in ("alice", "bob"):
+        db_session.add(TribeMembership(tenant_id="test", tribe_id="group", user_id=user))
+    db_session.commit()
+    factory = sessionmaker(bind=db_session.get_bind())
+    with (
+        ai_owner_scope("alice"),
+        patch(RUN, side_effect=searchable) as run,
+        patch("app.tasks.embed_metadata_into_pdf.SessionLocal", factory),
+        patch("app.tasks.embed_metadata_into_pdf.log_task_progress"),
+        patch("app.tasks.embed_metadata_into_pdf._dispatch_metadata_updated_webhook"),
+        patch("app.utils.meilisearch_client.index_document"),
+        patch("app.tasks.embed_metadata_into_pdf.finalize_document_storage.delay"),
+        patch("app.tasks.process_document.SessionLocal", factory),
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.extract_metadata_with_gpt.delay") as extract,
+    ):
+        output, text = repair_text(path.name, BAD, record.id, "job")
+        db_session.refresh(record)
+        assert completed_repair_source(record, db_session) is None
+        embed_metadata_into_pdf.__wrapped__(output, text, {}, record.id, fallback_name=path.name)
+        db_session.refresh(record)
+        assert not path.exists() and not Path(output).exists()
+        processed = Path(record.processed_file_path)
+        assert completed_repair_source(record, db_session) == str(processed)
+        with ai_owner_scope("bob"):
+            assert completed_repair_source(record, db_session) is None
+        assert _reprocess_source_path(record) == str(original)
+        process_document.run(str(original), file_id=record.id)
+        extract.assert_called_once()
+        filename, recovered, _ = extract.call_args.args
+        assert "Die Rechnung" in recovered and (tmp_path / "tmp" / filename).read_bytes() == processed.read_bytes()
+        embed_metadata_into_pdf.__wrapped__(filename, recovered, {"title": "Checked"}, record.id)
+        db_session.refresh(record)
+        assert completed_repair_source(record, db_session) == record.processed_file_path != str(processed)
+        assert processed.is_file() and previous.is_file() and original.read_bytes() == before
+        run.assert_called_once()
+        original.write_bytes(before + b"\n% new document version")
+        assert completed_repair_source(record, db_session) is None
+
+
+@pytest.mark.parametrize("manual", [None, False])
+def test_backlog_checks_newly_readable_content_before_commit(
+    document, db_session: Session, tmp_path: Path, manual: bool | None
+) -> None:
+    """Repair can reveal a keyword even when no metadata extraction will follow."""
+    from app.tasks.repair_text import repair_backlog_document
+
+    source, record = document
+    original = tmp_path / "original" / "scan.pdf"
+    processed = tmp_path / "processed" / "copy.pdf"
+    for path in (original, processed):
+        path.parent.mkdir()
+        path.write_bytes(source.read_bytes())
+    record.original_file_path, record.processed_file_path = str(original), str(processed)
+    record.ocr_text, record.privacy_manual_override = BAD, manual
+    link = SharedLink(token="sample", file_id=record.id, owner_id="alice", is_active=True)
+    rule = PrivacyRuleModel(owner_id="alice", name="Bills", rule_type="content_keyword", pattern="Rechnung")
+    db_session.add_all([link, rule])
+    db_session.commit()
+    with (
+        ai_owner_scope("alice"),
+        patch("app.tasks.repair_text.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+        patch("app.utils.text_repair.queue_privacy_reconciliation") as reconcile,
+        patch(RUN, side_effect=recognize),
+    ):
+        assert repair_backlog_document.run(record.id, "alice") == "replaced"
+        db_session.refresh(record)
+        db_session.refresh(link)
+        assert record.is_private is (manual is None)
+        assert link.is_active is (manual is not None)
+        if manual is None:
+            reconcile.assert_called_once_with([record.id])
+        else:
+            reconcile.assert_not_called()
+        assert completed_repair_source(record, db_session) == str(processed)
+        # A symlink to the very same inode outside processed/ is not an owned input.
+        outside = processed.rename(tmp_path / processed.name)
+        processed.symlink_to(outside)
+        assert completed_repair_source(record, db_session) is None
 
 
 def test_good_and_worse(document, db_session: Session) -> None:

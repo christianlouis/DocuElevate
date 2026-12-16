@@ -210,3 +210,9 @@
 - **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
 - **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
 - **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
+
+## 2026-12-16 - Newly readable private content
+
+- **Vulnerability.** A repaired text layer can reveal a keyword that should make a shared file private. Backlog repairs bypass the normal metadata embedding step.
+- **Learning.** Privacy rules must run when the new text becomes readable, including when later extraction fails.
+- **Prevention.** Check the owner's existing rules and revoke affected links in the repair transaction. Refresh derived visibility after commit and respect manual overrides.

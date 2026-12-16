@@ -23,6 +23,8 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
 from app.utils.ai_consent import current_ai_owner
+from app.utils.file_metadata import stored_metadata
+from app.utils.file_privacy import apply_first_matching_privacy_rule, queue_privacy_reconciliation
 from app.utils.logging import log_task_progress
 from app.utils.pdf_repair import run_pdf_tool
 from app.utils.processing_budget import ProcessingBudget, remaining_time, time_limit
@@ -130,6 +132,53 @@ def _source_version(path: Path) -> list[str | int]:
     return [path.name, stat.st_ino, stat.st_size, stat.st_mtime_ns]
 
 
+def _stored_version(filename: str | None, directory: str) -> list[str | int] | None:
+    """Fingerprint a regular file directly under the expected storage directory."""
+    if not filename:
+        return None
+    try:
+        path = Path(filename)
+        root = Path(settings.workdir).resolve() / directory
+        if path.parent != root or root.is_symlink() or path.is_symlink() or not path.is_file():
+            return None
+        return _source_version(path)
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def completed_repair_source(record: FileRecord, db: Session) -> str | None:
+    """Reuse a completed repair only for this owner's unchanged original and processed PDF."""
+    if not record.ai_metadata or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
+        return None
+    repair = stored_metadata(record).get("text_repair")
+    if (
+        not isinstance(repair, dict)
+        or repair.get("result") != "replaced"
+        or not repair.get("original")
+        or not repair.get("processed_copy")
+        or not record.ocr_text
+        or not record.processed_file_path
+        or not record.processed_file_path.lower().endswith(".pdf")
+        or _stored_version(record.original_file_path, "original") != repair["original"]
+        or _stored_version(record.processed_file_path, "processed") != repair["processed_copy"]
+    ):
+        return None
+    return record.processed_file_path
+
+
+def bind_repaired_output(record: FileRecord, db: Session, repair: Any, source: str, output: str) -> bool:
+    """Bind the final PDF to a successful repair or its subsequent reprocessing."""
+    if not isinstance(repair, dict) or repair.get("result") != "replaced":
+        return False
+    if repair.get("working_copy") and repair["working_copy"] == _stored_version(source, "tmp"):
+        if not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
+            return False
+    elif source not in (record.local_filename, record.processed_file_path) or not completed_repair_source(record, db):
+        return False
+    repair["processed_copy"] = _stored_version(output, "processed")
+    return True
+
+
 def _owns_source(record: FileRecord, path: Path) -> bool:
     sources = (record.local_filename, record.processed_file_path, record.original_file_path)
     return any(path == (Path(settings.workdir) / "tmp" / item).resolve() for item in sources if item)
@@ -167,6 +216,7 @@ def _claim(file_id: int, path: Path) -> dict[str, Any] | tuple[str, str] | None:
             "at": datetime.now(timezone.utc).isoformat(),
             "result": "failed",
             "source": _source_version(path),
+            "original": _stored_version(record.original_file_path, "original"),
         }
         record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
         db.commit()
@@ -235,14 +285,21 @@ def _finish(
         current = _metadata(record)
         if current.get("text_repair", {}).get("at") != metadata["text_repair"]["at"]:
             raise ValueError
+        if replacement is not None:
+            # The same-filesystem swap changes the basename, not the file identity.
+            metadata["text_repair"]["processed_copy"] = [path.name, *_source_version(replacement)[1:]]
         current.update({key: metadata[key] for key in REPAIR_FIELDS if key in metadata})
         record.ai_metadata = json.dumps(current, ensure_ascii=False)
+        privacy_changed = False
         if new_text is not None:
             record.ocr_text = new_text
+            privacy_changed = apply_first_matching_privacy_rule(db, record)
         if replacement is None:
             db.commit()
         else:
             _commit_replacement(db, path, replacement)
+        if privacy_changed:
+            queue_privacy_reconciliation([file_id])
 
 
 def repair_text(

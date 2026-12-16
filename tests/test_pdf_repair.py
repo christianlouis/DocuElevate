@@ -35,6 +35,22 @@ class TestIsReadablePdf:
 
 @pytest.mark.unit
 class TestRepairPdf:
+    def test_failed_reader_does_not_get_a_fresh_timeout_or_publish_an_empty_page(self, tmp_path):
+        path = tmp_path / "broken.pdf"
+        path.write_bytes(b"%PDF-1.4\n")
+        with (
+            patch.object(pdf_repair, "time") as clock,
+            patch.object(pdf_repair, "_run", return_value=False) as run,
+            patch.object(pdf_repair.settings, "pdf_rasterize_fallback_enabled", True),
+        ):
+            clock.monotonic.side_effect = [0, 0, 11, 20]
+            assert repair_pdf(str(path), timeout=20) is None
+        assert run.call_count == 2
+        assert run.call_args_list[0].args[1] == 20
+        assert "-dPDFSTOPONERROR" in run.call_args.args[0]
+        assert run.call_args.args[1] == 9
+        assert path.read_bytes() == b"%PDF-1.4\n"
+
     def test_pikepdf_recovers_damaged_xref(self, tmp_path):
         """A PDF whose cross-reference table points to the wrong offsets is rebuilt by qpdf."""
         source = tmp_path / "src.pdf"
