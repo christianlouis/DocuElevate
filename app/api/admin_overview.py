@@ -51,6 +51,7 @@ def _health(db: Session) -> dict[str, Any]:
 
     # None means "could not be read", never 0: an unreachable broker is not an empty queue.
     depths = read_queue_depths()
+    pdf_lanes = [depth for name, depth in depths["queues"].items() if name.partition("\x06\x16")[0] == "pdf_tools"]
 
     celery_stats = _get_celery_inspect_stats()
     last_backup = (
@@ -60,6 +61,7 @@ def _health(db: Session) -> dict[str, Any]:
         "workers_online": celery_stats.get("workers_online", 0),
         "active_tasks": len(celery_stats.get("active", [])),
         "queued_tasks": depths["total"],
+        "pdf_tools_queued": sum(pdf_lanes) if pdf_lanes and None not in pdf_lanes else None,
         "queue_state": depths["state"],
         "queues_unreadable": len(depths["unreadable"]),
         "workdir": workdir_capacity().as_dict(),

@@ -33,6 +33,7 @@ from app.tasks.upload_to_evernote import test_evernote_connection
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
+from app.utils.i18n import detect_language, translate
 from app.utils.subscription import get_tier, get_user_tier_id
 from app.utils.user_scope import get_current_owner_id
 
@@ -250,15 +251,23 @@ def _validate_destination_size_config(
     config: dict[str, Any] | None,
     db: Session | None = None,
     owner_id: str | None = None,
+    locale: str | None = None,
 ) -> None:
     """Validate destination size policy fields before persisting config."""
     if integration_type not in {IntegrationType.EMAIL, IntegrationType.NOTION} or not config:
         return
+    can_split = integration_type == IntegrationType.EMAIL or config.get("attach_pdf") is True
+
+    def validate_pdf_options(policy: Any, options: dict[str, Any]) -> None:
+        if not can_split and str(policy).lower() == "split":
+            raise HTTPException(status_code=400, detail=translate("integrations.size_split_requires_pdf", locale))
+        if "shrink_pdf" in options and not isinstance(options["shrink_pdf"], bool):
+            raise HTTPException(status_code=400, detail=translate("integrations.size_shrink_boolean", locale))
+
     policy = config.get("size_policy") or config.get("oversize_policy")
     if policy is not None and str(policy).lower() not in {"stop", "link", "split"}:
         raise HTTPException(status_code=400, detail="size_policy must be stop, link, or split")
-    if integration_type == IntegrationType.NOTION and policy is not None and str(policy).lower() == "split":
-        raise HTTPException(status_code=400, detail="Notion supports stop or link size policies only")
+    validate_pdf_options(policy, config)
     cap = config.get("max_message_size_bytes")
     if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap <= 0):
         raise HTTPException(status_code=400, detail="max_message_size_bytes must be a positive integer")
@@ -272,8 +281,7 @@ def _validate_destination_size_config(
             selected = value.get("size_policy") if isinstance(value, dict) else value
             if str(selected).lower() not in {"stop", "link", "split"}:
                 raise HTTPException(status_code=400, detail="size_policy_overrides contains an invalid policy")
-            if integration_type == IntegrationType.NOTION and str(selected).lower() == "split":
-                raise HTTPException(status_code=400, detail="Notion supports stop or link size policies only")
+            validate_pdf_options(selected, value if isinstance(value, dict) else {})
             if isinstance(value, dict) and "optimize_pdf" in value and not isinstance(value["optimize_pdf"], bool):
                 raise HTTPException(status_code=400, detail="size_policy_overrides.optimize_pdf must be boolean")
             if db is not None and owner_id is not None:
@@ -461,7 +469,7 @@ def create_integration(
     """
     _validate_direction(body.direction)
     _validate_integration_type(body.integration_type)
-    _validate_destination_size_config(body.integration_type, body.config, db, owner_id)
+    _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
 
@@ -546,7 +554,9 @@ def update_integration(
     if body.name is not None:
         integration.name = body.name
     if body.config is not None:
-        _validate_destination_size_config(integration.integration_type, body.config, db, owner_id)
+        _validate_destination_size_config(
+            integration.integration_type, body.config, db, owner_id, detect_language(request)
+        )
         _validate_ai_processing_config(body.config, db, owner_id)
         _validate_integration_hosts(integration.integration_type, body.config)
         integration.config = json.dumps(body.config)

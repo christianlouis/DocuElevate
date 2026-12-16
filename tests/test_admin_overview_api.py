@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.models import (
     AuditLog,
@@ -105,6 +106,27 @@ def test_overview_keeps_other_sections_when_one_fails(client):
     assert data["unavailable"] == ["accounts"]
     assert data["health"] is not None
     assert len(data["throughput"]) == 14
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("unreadable", [False, True])
+def test_overview_counts_pdf_tools_including_backlog_lanes(client: TestClient, unreadable: bool) -> None:
+    """A missing priority lane makes the PDF count unknown, never an empty queue."""
+
+    def length(name: str) -> int:
+        if unreadable and name == "pdf_tools\x06\x169":
+            raise TimeoutError
+        return {"pdf_tools": 3, "pdf_tools\x06\x169": 5, "default": 1}.get(name, 0)
+
+    with (
+        patch("app.auth.get_current_user", return_value=_ADMIN),
+        patch("app.api.queue._get_celery_inspect_stats", return_value=_NO_WORKERS),
+        patch("redis.Redis") as mock_redis,
+    ):
+        mock_redis.from_url.return_value.llen.side_effect = length
+        health = client.get("/api/admin/overview").json()["health"]
+    assert health["pdf_tools_queued"] == (None if unreadable else 8)
+    assert health["queued_tasks"] == (4 if unreadable else 9)
 
 
 @pytest.mark.unit

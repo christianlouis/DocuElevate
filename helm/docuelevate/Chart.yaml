@@ -7,10 +7,10 @@ description: >
 type: application
 
 # Chart version — bump on every chart change (independent of appVersion).
-version: 0.2.2
+version: 0.2.3
 
 # Application version — kept in sync with the VERSION file.
-appVersion: "0.239.1"
+appVersion: "0.242.0"
 keywords:
   - document-management
   - ocr

@@ -164,11 +164,23 @@
 - **Learning.** A key for the instance's own AI endpoint can point at any route the gateway offers, so a Tribe admin must not be able to set it; keys must never leak across Tribes or back to the browser.
 - **Prevention.** `instance` keys only by instance admins (Tribe admins can neither overwrite nor remove them); provider keys only by Tribe admins, only for offered providers/models, fixed public endpoints. A file's Tribe key is only used when the owner is a member of that Tribe. Keys are encrypted, responses carry a hint only, and an undecryptable key raises instead of falling back.
 
+## 2026-12-16 - Delivery retries
+
+- **Vulnerability.** A read-only viewer could request an upload through the subtask endpoint. Concurrent bulk requests could also queue a failed delivery twice.
+- **Learning.** A file visible through a share may be read-only. Another request may claim a failed delivery between selection and dispatch.
+- **Prevention.** Check editor permission on every retry path and claim eligible steps before publication. In multi-user mode require the stored file path and keep global Notion unavailable. Apply strict routing to retries as well as initial uploads. Suppress replay if page creation is uncertain.
+
 ## 2026-12-15 - [Operator page for shared Tribes]
 
 - **Vulnerability.** Not a fix but a new privileged path: the instance admin can add accounts to a shared Tribe without an invitation.
 - **Learning.** Membership decides who sees shared documents, so a direct add must stay with the operator and be traceable, and must never touch personal Tribes or the intake quarantine.
 - **Prevention.** `/api/admin/tribes` uses `require_admin` (through `get_current_user`); only known accounts can be added; personal Tribes and the quarantine answer 404; the last Tribe admin cannot be removed; every change is written to the audit log (`tribe.create`, `tribe.member_add`, `tribe.member_remove`). The `/tribe` page only renders for admins of that Tribe and uses the existing Tribe-scoped API.
+
+## 2026-12-16 - File summary processing and retry controls
+
+- **Vulnerability.** A viewer could submit processing or delivery retries directly to the single-file API.
+- **Learning.** Visibility in a Tribe or a named share can grant read access without editing rights.
+- **Prevention.** Require the editor role on the scoped record for processing, forced cloud OCR and subtask retries. Verify viewers get 404 even when submitting requests directly.
 
 ## 2026-12-16 - [Database outage logged users out]
 
@@ -181,6 +193,12 @@
 - **Vulnerability.** CodeQL flagged a path from request language preferences to translation filenames in the new metadata endpoints. Existing membership checks already restricted accepted languages.
 - **Learning.** A validated input can still carry request data into a filesystem operation.
 - **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
+
+## 2026-12-16 - Review queue ownership
+
+- **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
+- **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
+- **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
 
 ## 2026-12-16 - One-time PDF unlocking
 

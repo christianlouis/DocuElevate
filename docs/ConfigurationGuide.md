@@ -1596,7 +1596,8 @@ HTTPS base URL override. Per-user Evernote does not inherit the global settings 
 In **Integrations → Edit destination**, Email and Notion offer a size policy.
 The default is **Stop**. **Send a DocuElevate link instead** requires an HTTPS
 server URL and access to the document; it creates no public file share.
-Email additionally supports opt-in **PDF pages in numbered emails**. Every
+**Split the PDF into numbered parts** delivers one email per page or multiple file
+blocks on the same Notion page. For email, every
 page is checked before the first message is sent. A single page that still
 exceeds the limit stops the whole attempt. Non-PDF files cannot be split.
 
@@ -1609,6 +1610,15 @@ The policy remains local to this destination and does not shrink other copies.
 
 **Try a smaller PDF without reducing quality** prepares a temporary lossless
 copy and uses it only when smaller. Originals and signed PDFs stay unchanged.
+**Reduce scan quality when the file is too large** (`shrink_pdf`, default false)
+tries lossless optimization first. If the PDF is still too large, a dedicated
+[`pdf_tools` worker](DeploymentGuide.md) tries a temporary 150 dpi copy, then
+72 dpi, within a single 240-second deadline. Files over four times the target
+start at 72 dpi. The copy may lose image detail and digital signatures. Only
+the delivery copy changes. If neither copy fits, the delivery fails and you
+can choose another mode for this document. Start the worker before enabling
+this option. After 30 minutes without a worker the waiting step fails.
+
 Under **Different handling for selected sources**, choose exceptions to the
 destination default. Historical documents without trusted source provenance
 use the destination default.

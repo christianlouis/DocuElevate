@@ -599,6 +599,8 @@ class FileProcessingStep(Base):
 
     __tablename__ = "file_processing_steps"
 
+    delivery_override = Column(String(16), nullable=True)
+
     id = Column(Integer, primary_key=True, index=True)
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK), nullable=False, index=True)
     step_name = Column(String, nullable=False, index=True)  # e.g., "hash_file", "upload_to_dropbox"

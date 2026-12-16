@@ -54,6 +54,7 @@ from app.utils.file_status import get_files_processing_status, pending_status_di
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
+from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.pdf_unlock import (
     UNLOCKED_SUFFIX,
     PdfNotEncryptedError,
@@ -66,6 +67,7 @@ from app.utils.pdf_unlock import (
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.start_page import invalidate_attention_counts, own_files
+from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
     get_current_owner_id,
@@ -731,6 +733,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         db.delete(file_record)
         db.commit()
         invalidate_attention_counts(owner_id)
+        discard_delivery_copies(file_id)
 
         return {
             "status": "success",
@@ -803,6 +806,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
 
         db.commit()
         invalidate_attention_counts(owner_id)
+        for deleted_id in deleted_ids:
+            discard_delivery_copies(deleted_id)
 
         return {
             "status": "success",
@@ -1243,25 +1248,41 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
     queued: list[dict] = []
     errors: list[dict] = []
     task_ids: list[str] = []
+    actor = get_current_owner_id(request)
     for step in steps:
         record = records.get(step.file_id)
-        if record is None:
+        if not record or not has_file_role(record, actor, db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+            continue
+        # Claim only if the step is still eligible. Retain the row lock until
+        # commit so another caller cannot enqueue the same delivery in parallel.
+        previous = {
+            "status": step.status,
+            "error_message": step.error_message,
+            "completed_at": step.completed_at,
+            "updated_at": step.updated_at,
+        }
+        claimed = steps_query.filter(
+            FileProcessingStep.id == step.id, FileProcessingStep.error_message == step.error_message
+        ).update({"status": "pending", "error_message": None, "completed_at": None}, synchronize_session=False)
+        if not claimed:
             continue
         try:
-            result = _queue_upload_retry(record, step.step_name, db)
-        except HTTPException as exc:
+            if _notion_delivery_uncertain(step):
+                raise HTTPException(status_code=409, detail=translate("delivery.notion_uncertain"))
+            result = _queue_upload_retry(record, step.step_name, db, backlog=True)
+        except Exception as exc:
+            db.query(FileProcessingStep).filter_by(id=step.id, status="pending").update(
+                previous, synchronize_session=False
+            )
             errors.append(
                 {
                     "file_id": record.id,
                     "filename": record.original_filename,
                     "destination": step.step_name,
-                    "error": str(exc.detail),
+                    "error": str(exc.detail) if isinstance(exc, HTTPException) else translate("delivery.queue_failed"),
                 }
             )
             continue
-        step.status = "pending"
-        step.error_message = None
-        step.completed_at = None
         task_ids.append(result["task_id"])
         queued.append(
             {
@@ -1398,7 +1419,8 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     record = _editable_file(request, file_id, db)
     now = datetime.now(timezone.utc)
     reviewer = get_current_owner_id(request)
-    pending = db.query(DocumentReviewItem).filter_by(file_id=file_id, status="pending")
+    review_owner = record.owner_id if settings.multi_user_enabled else reviewer
+    pending = db.query(DocumentReviewItem).filter_by(file_id=file_id, status="pending").all()
     for item in pending:
         item.status = "resolved"
         item.resolved_at = now
@@ -1412,6 +1434,8 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     )
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     db.commit()
+    if pending:
+        await run_in_threadpool(invalidate_attention_counts, review_owner)
     return {"metadata": metadata, "refile_available": delivered is not None}
 
 
@@ -1646,7 +1670,9 @@ def reprocess_with_cloud_ocr(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer using the original_file_path if available, otherwise fall back to local_filename
@@ -1922,7 +1948,52 @@ _PIPELINE_RETRY_STEPS = {
 }
 
 
-def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session) -> dict:
+def _notion_delivery_uncertain(step: FileProcessingStep) -> bool:
+    """A lost page-creation response must not trigger a second Notion page."""
+    message = step.error_message or ""
+    return "Notion page creation outcome is" in message or "Notion page was created, but" in message
+
+
+def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
+    """Use one allowlist for delivery options and for retry dispatch."""
+    if owner_id and settings.strict_user_destination_routing:
+        return {}
+    from app.tasks.upload_to_dropbox import upload_to_dropbox
+    from app.tasks.upload_to_email import upload_to_email
+    from app.tasks.upload_to_evernote import upload_to_evernote
+    from app.tasks.upload_to_ftp import upload_to_ftp
+    from app.tasks.upload_to_google_drive import upload_to_google_drive
+    from app.tasks.upload_to_icloud import upload_to_icloud
+    from app.tasks.upload_to_nextcloud import upload_to_nextcloud
+    from app.tasks.upload_to_notion import upload_to_notion_global
+    from app.tasks.upload_to_onedrive import upload_to_onedrive
+    from app.tasks.upload_to_paperless import upload_to_paperless
+    from app.tasks.upload_to_s3 import upload_to_s3
+    from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
+    from app.tasks.upload_to_sftp import upload_to_sftp
+    from app.tasks.upload_to_sharepoint import upload_to_sharepoint
+    from app.tasks.upload_to_webdav import upload_to_webdav
+
+    return {
+        "upload_to_dropbox": upload_to_dropbox,
+        "upload_to_nextcloud": upload_to_nextcloud,
+        "upload_to_paperless": upload_to_paperless,
+        "upload_to_google_drive": upload_to_google_drive,
+        "upload_to_onedrive": upload_to_onedrive,
+        "upload_to_s3": upload_to_s3,
+        "upload_to_s3_secondary": upload_to_s3_secondary,
+        "upload_to_webdav": upload_to_webdav,
+        "upload_to_ftp": upload_to_ftp,
+        "upload_to_sftp": upload_to_sftp,
+        "upload_to_email": upload_to_email,
+        "upload_to_evernote": upload_to_evernote,
+        "upload_to_icloud": upload_to_icloud,
+        **({} if settings.multi_user_enabled else {"upload_to_notion": upload_to_notion_global}),
+        "upload_to_sharepoint": upload_to_sharepoint,
+    }
+
+
+def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session, *, backlog: bool = False) -> dict:
     """Queue one upload step again for an already processed file, without OCR or AI work.
 
     Raises ``HTTPException`` when the destination or the processed file is not
@@ -1961,33 +2032,11 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
         if parts and all(part.status == "accepted" for part in parts):
             raise HTTPException(status_code=409, detail="This document was already delivered to this destination")
 
-    # Map subtask names to their corresponding Celery tasks
-    from app.tasks.upload_to_dropbox import upload_to_dropbox
-    from app.tasks.upload_to_email import upload_to_email
-    from app.tasks.upload_to_ftp import upload_to_ftp
-    from app.tasks.upload_to_google_drive import upload_to_google_drive
-    from app.tasks.upload_to_nextcloud import upload_to_nextcloud
-    from app.tasks.upload_to_onedrive import upload_to_onedrive
-    from app.tasks.upload_to_paperless import upload_to_paperless
-    from app.tasks.upload_to_s3 import upload_to_s3
-    from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
-    from app.tasks.upload_to_sftp import upload_to_sftp
-    from app.tasks.upload_to_webdav import upload_to_webdav
-
-    task_map = {
-        "upload_to_dropbox": upload_to_dropbox,
-        "upload_to_nextcloud": upload_to_nextcloud,
-        "upload_to_paperless": upload_to_paperless,
-        "upload_to_google_drive": upload_to_google_drive,
-        "upload_to_onedrive": upload_to_onedrive,
-        "upload_to_s3": upload_to_s3,
-        "upload_to_s3_secondary": upload_to_s3_secondary,
-        "upload_to_webdav": upload_to_webdav,
-        "upload_to_ftp": upload_to_ftp,
-        "upload_to_sftp": upload_to_sftp,
-        "upload_to_email": upload_to_email,
-    }
-
+    if not backlog:
+        step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=subtask_name).first()
+        if step and _notion_delivery_uncertain(step):
+            raise HTTPException(status_code=409, detail=translate("delivery.notion_uncertain"))
+    task_map = _global_upload_tasks(file_record.owner_id)
     if personal_destination_id is not None:
         task_map[subtask_name] = upload_to_user_integration
 
@@ -2011,16 +2060,12 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
     # 2. Hash-based path in processed dir
     # 3. Original filename with _processed suffix
     # 4. Original filename in processed dir
-    file_path = None
-    checked_paths = []
-
-    # Check 1: processed_file_path from DB
-    if file_record.processed_file_path:
-        exists = os.path.exists(file_record.processed_file_path)
-        checked_paths.append(f"processed_file_path={file_record.processed_file_path!r} (exists={exists})")
-        logger.info(f"Checking processed_file_path: {file_record.processed_file_path!r}, exists={exists}")
-        if exists:
-            file_path = file_record.processed_file_path
+    try:
+        stored = stored_delivery_source(file_record.processed_file_path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=translate("delivery.missing_copy")) from exc
+    file_path = str(stored) if stored else None
+    checked_paths = [f"processed_file_path={file_record.processed_file_path!r} (exists={bool(stored)})"]
 
     # Check 2-4: Legacy path patterns in processed directory
     if not file_path:
@@ -2050,10 +2095,17 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
     logger.info(f"Found processed file for upload retry at: {file_path!r}")
     # Queue the specific upload task
     upload_task = task_map[subtask_name]
-    if personal_destination_id is not None:
-        task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
-    else:
-        task = upload_task.delay(file_path, file_id)
+    context = redelivery_owner.set((file_record.owner_id or "single-user") if backlog else None)
+    try:
+        if personal_destination_id is not None:
+            task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
+        elif subtask_name in {"upload_to_email", "upload_to_google_drive"}:
+            # Their second positional parameters are recipients and include_metadata.
+            task = upload_task.delay(file_path, file_id=file_id)
+        else:
+            task = upload_task.delay(file_path, file_id)
+    finally:
+        redelivery_owner.reset(context)
 
     logger.info(f"Retrying upload subtask: FileID={file_record.id}, Subtask={subtask_name}, TaskID={task.id}")
 
@@ -2064,6 +2116,107 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
         "subtask_name": subtask_name,
         "task_id": task.id,
     }
+
+
+class RedeliverRequest(BaseModel):
+    """Select a delivery mode for one previously failed destination."""
+
+    destination: str = Field(max_length=100)
+    mode: str = Field(max_length=20)
+
+
+def _delivery_target(request: Request, file_id: int, destination: str, db: Session):
+    from app.models import IntegrationDirection, IntegrationType, UserIntegration
+
+    record = apply_owner_filter(db.query(FileRecord), request).filter_by(id=file_id).first()
+    missing = HTTPException(status_code=404, detail=translate("delivery.not_found"))
+    if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+        raise missing
+    step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).first()
+    if not step or not destination.startswith("upload_to_"):
+        raise missing
+    modes = ["as_is"]
+    limit = None
+    if destination.startswith("upload_to_user_integration_"):
+        suffix = destination.removeprefix("upload_to_user_integration_")
+        if not suffix.isdecimal() or len(suffix) > 18:
+            raise missing
+        target = (
+            db.query(UserIntegration)
+            .filter_by(
+                id=int(suffix), owner_id=record.owner_id, direction=IntegrationDirection.DESTINATION, is_active=True
+            )
+            .first()
+        )
+        if not target:
+            raise missing
+        cfg = json.loads(target.config or "{}")
+        email = target.integration_type == IntegrationType.EMAIL
+        notion = target.integration_type == IntegrationType.NOTION and cfg.get("attach_pdf")
+        if email or notion:
+            if (record.processed_file_path or record.original_filename or "").lower().endswith(".pdf"):
+                modes.extend(["shrink", "split"])
+            from app.tasks.upload_to_notion import _document_url
+
+            try:
+                base = (cfg.get("public_url_base") if email else None) or cfg.get("document_url_base")
+                if _document_url({"document_url_base": base}, file_id):
+                    modes.append("link")
+            except ValueError:
+                pass
+            if email:
+                limit = cfg.get("max_message_size_bytes")
+    elif destination not in _global_upload_tasks(record.owner_id):
+        raise HTTPException(status_code=400, detail={"message": translate("delivery.unsupported"), "modes": []})
+    size = record.file_size
+    if record.processed_file_path and os.path.isfile(record.processed_file_path):
+        size = os.path.getsize(record.processed_file_path)
+    return record, step, {"modes": modes, "file_size": size, "limit_bytes": limit}
+
+
+@router.get("/files/{file_id}/delivery-options")
+@require_login
+def delivery_options(request: Request, file_id: int, destination: str, db: DbSession):
+    """Return modes for an authorized file and destination, without contacting providers."""
+    return _delivery_target(request, file_id, destination, db)[2]
+
+
+@router.post("/files/{file_id}/redeliver")
+@require_login
+def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSession):
+    """Reserve one failed delivery and persist its choice before publishing the upload."""
+    record, step, options = _delivery_target(request, file_id, body.destination, db)
+    if body.mode not in options["modes"]:
+        raise HTTPException(
+            status_code=400, detail={"message": translate("delivery.unsupported"), "modes": options["modes"]}
+        )
+    if _notion_delivery_uncertain(step):
+        raise HTTPException(status_code=409, detail=translate("delivery.notion_uncertain"))
+    previous = step.error_message, step.delivery_override, step.completed_at
+    waiting = db.query(FileProcessingStep).filter_by(id=step.id, status="failure", error_message=step.error_message)
+    if not waiting.update(
+        {"delivery_override": body.mode, "status": "pending", "error_message": None, "completed_at": None}
+    ):
+        raise HTTPException(status_code=409, detail=translate("delivery.busy"))
+    db.commit()
+    try:
+        result = _queue_upload_retry(record, body.destination, db, backlog=True)
+    except Exception as exc:
+        db.rollback()
+        db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=body.destination, status="pending").update(
+            {
+                "status": "failure",
+                "error_message": previous[0],
+                "delivery_override": previous[1],
+                "completed_at": previous[2],
+            }
+        )
+        db.commit()
+        if isinstance(exc, HTTPException) and exc.status_code in {400, 404, 409}:
+            raise
+        raise HTTPException(status_code=503, detail=translate("delivery.queue_failed")) from exc
+    invalidate_attention_counts(get_current_owner_id(request))
+    return result
 
 
 @router.post("/files/{file_id}/retry-subtask")
@@ -2097,7 +2250,9 @@ def retry_subtask(
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         if subtask_name in _PIPELINE_RETRY_STEPS:

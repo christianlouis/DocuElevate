@@ -35,6 +35,10 @@
           <span x-show="health && health.queue_state === 'partial'" class="text-amber-600">{{ _("admin.overview.queue_partial") }}</span>
           <span x-show="health && health.queue_state === 'ok'"><span x-text="health ? health.active_tasks : 0"></span> {{ _("admin.overview.running") }}</span>
         </p>
+        <p class="mt-1 text-xs text-gray-500" x-show="health">
+          {{ _("admin.overview.pdf_tools") }}
+          <span class="font-semibold" x-text="health ? (health.pdf_tools_queued ?? '?') : '–'"></span>
+        </p>
       </a>
       <a href="/admin/status" class="rounded-lg bg-white shadow p-4 hover:shadow-md transition">
         <p class="text-xs text-gray-500">{{ _("admin.overview.disk") }}</p>

@@ -65,6 +65,7 @@ celery.conf.task_routes = {
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
     "app.tasks.knowledge_research.run_knowledge_research": {"queue": "knowledge_research"},
     "app.tasks.batch_tasks.sync_search_index": {"queue": "search_index"},
+    "app.tasks.prepare_delivery_copy.prepare_delivery_copy": {"queue": "pdf_tools"},
     # The dispatcher only publishes durable outbox entries.  It must not wait
     # behind OCR/AI work on the document queue: its lease is deliberately
     # short and a delayed dispatcher would otherwise re-publish valid claims.

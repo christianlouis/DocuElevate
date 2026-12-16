@@ -777,6 +777,34 @@ in place. A missing PDF, missing metadata or incompatible workflow returns 409.
 Both endpoints return 404 for an unknown document or insufficient access.
 An empty patch, unknown fields, nulls and invalid values return 422.
 
+### Review queue
+
+**GET** `/api/review-queue/`
+
+List the signed-in user's own reviews. `status` defaults to `pending` and also accepts
+`resolved`, `dismissed` and `all`. Use `offset` (default 0) and `limit` (1 to 200,
+default 50) to page through results. `sort` accepts `newest` (default), `oldest`,
+`confidence_asc` and `confidence_desc`. Missing scores come last in confidence order.
+
+The response contains `items`, `status` and the matching `total` before pagination.
+Each item's `file` includes `document_title`, `has_text` and an `ai_metadata` object
+limited to the editable fields. This omits the OCR text and repair history.
+
+**POST** `/api/review-queue/bulk-resolve`
+
+Send 1 to 200 positive review item IDs and a status of `resolved` or `dismissed`.
+
+```json
+{"item_ids": [15, 21], "status": "resolved"}
+```
+
+The response `{"changed_ids": [15]}` lists only reviews changed by this request.
+Items already closed, unknown IDs and documents belonging to other accounts are skipped.
+For a single item, `POST /api/review-queue/{item_id}/resolve` also accepts a note
+and validated metadata corrections. The endpoint returns 404 for unknown items
+and for items in another user's queue, even when the document is shared.
+Document editors can still correct metadata through the file endpoint.
+
 ### Process Control
 
 **POST** `/api/files/{file_id}/unlock`
@@ -967,6 +995,28 @@ Queue multiple files for reprocessing with forced Cloud OCR (Azure Document Inte
 ```
 
 ---
+
+**GET** `/api/files/{file_id}/delivery-options?destination=upload_to_user_integration_7`
+
+Returns `modes`, the processed `file_size` in bytes and `limit_bytes` (null when the limit is
+only available during delivery). Email limits apply to the entire serialized message.
+An editor can choose a supported mode for a failed delivery only.
+
+**POST** `/api/files/{file_id}/redeliver`
+
+```json
+{"destination": "upload_to_user_integration_7", "mode": "shrink"}
+```
+
+Choose `as_is` to bypass optimization, `shrink` for a smaller PDF, `split` for numbered
+parts or `link` to send an authenticated HTTPS link. The override applies to this
+delivery and its retries. Success clears it. The response includes the upload task ID.
+A 400 response lists supported modes under `detail.modes`. Inaccessible documents or
+destinations return 404. Active, completed or uncertain deliveries return 409. This includes an unknown
+Notion page creation outcome. Check the destination before reconciling the
+failed step. In multi-user mode retries require the stored processed file.
+Strict personal routing also applies to retries.
+Retries use the processed file and never run OCR or metadata extraction.
 
 **POST** `/api/files/bulk-redeliver`
 

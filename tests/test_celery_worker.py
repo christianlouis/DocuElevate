@@ -52,6 +52,16 @@ class TestCeleryWorkerConfig:
         assert routes is not None
         assert "app.tasks.*" in routes
 
+    def test_delivery_copy_runs_only_on_pdf_tools(self) -> None:
+        """Check registration, routing and the worker's bounded execution contract."""
+        mod = _reload_celery_worker()
+        name = "app.tasks.prepare_delivery_copy.prepare_delivery_copy"
+        task = mod.celery.tasks[name]
+        assert mod.celery.amqp.router.route({}, name)["queue"].name == "pdf_tools"
+        assert (task.soft_time_limit, task.time_limit) == (270, 300)
+        assert task.acks_late is True
+        assert task.max_retries == 0
+
     def test_backup_tasks_have_exact_route_before_wildcard(self):
         mod = _reload_celery_worker()
         routes = mod.celery.conf.task_routes
