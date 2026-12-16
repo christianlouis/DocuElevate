@@ -1727,7 +1727,9 @@ def upload_to_user_integration(
                 task_id,
                 f"upload_to_user_integration_{integration_id}",
                 "failure",
-                f"Upload to {itype} '{int_name}' failed: {public_error}",
+                "Notion page creation outcome is uncertain; inspect Notion before retrying"
+                if creation_outcome_uncertain
+                else f"Upload to {itype} '{int_name}' failed: {public_error}",
                 file_id=file_id,
             )
         finally:

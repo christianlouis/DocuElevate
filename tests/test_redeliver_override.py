@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
-from app.models import FileProcessingStep, FileRecord, IntegrationType, UserIntegration
+from app.models import FileProcessingStep, FileRecord, IntegrationType, TribeMembership, UserIntegration
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy
 from app.tasks.upload_to_notion import upload_to_notion
 from app.tasks.upload_to_user_integration import upload_to_user_integration
@@ -113,7 +113,7 @@ def test_read_only_file_cannot_retry(client: TestClient, delivery) -> None:
         send.assert_not_called()
 
 
-@pytest.mark.parametrize("provider", ["evernote", "icloud", "notion", "sharepoint"])
+@pytest.mark.parametrize("provider", ["evernote", "icloud", "notion", "sharepoint", "email", "google_drive"])
 def test_global_options_match_dispatch(client: TestClient, delivery, db_session: Session, provider: str) -> None:
     path, step = delivery
     destination = f"upload_to_{provider}"
@@ -124,7 +124,10 @@ def test_global_options_match_dispatch(client: TestClient, delivery, db_session:
     task = "upload_to_notion_global" if provider == "notion" else destination
     with patch(f"app.tasks.{destination}.{task}.delay", return_value=Mock(id="queued")) as publish:
         assert client.post(URL, json={"destination": destination, "mode": "as_is"}).status_code == 200
-        publish.assert_called_once_with(str(path), 1)
+        if provider in {"email", "google_drive"}:
+            publish.assert_called_once_with(str(path), file_id=1)
+        else:
+            publish.assert_called_once_with(str(path), 1)
 
 
 def test_retired_destination_does_not_advertise_retry(client: TestClient, delivery, db_session: Session) -> None:
@@ -357,3 +360,82 @@ def test_redelivery_limits_only_backlog_uploads(backlog: bool) -> None:
         if backlog:
             acquire.assert_any_call("redelivery:alice", limit=2)
             release.assert_any_call("redelivery:alice")
+
+
+def test_multi_user_delivery_never_guesses_another_accounts_filename(
+    client: TestClient, delivery, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, step = delivery
+    stored = path.parent / "processed" / path.name
+    stored.parent.mkdir()
+    stored.write_bytes(b"other account")
+    db_session.add(
+        FileRecord(
+            id=2,
+            owner_id="bob",
+            filehash="other",
+            file_size=13,
+            local_filename=str(stored),
+            original_filename=path.name,
+            processed_file_path=str(stored),
+        )
+    )
+    record = db_session.get(FileRecord, 1)
+    record.processed_file_path = None
+    record.tenant_id, record.tribe_id = "tenant", "user-tribe"
+    db_session.add(TribeMembership(tenant_id="tenant", tribe_id="user-tribe", user_id="alice"))
+    db_session.commit()
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    with (
+        patch("app.auth.get_current_user", return_value={"sub": "alice"}),
+        patch.object(upload_to_user_integration, "delay") as send,
+    ):
+        response = client.post(URL, json=BODY)
+        assert response.status_code == 400
+        assert str(stored) not in response.text
+        assert client.post("/api/files/bulk-redeliver", json={"file_ids": [1]}).json()["queued"] == []
+        send.assert_not_called()
+    db_session.refresh(step)
+    assert step.status == "failure"
+
+
+def test_strict_routing_applies_to_redelivery(
+    client: TestClient, delivery, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    step = delivery[1]
+    step.step_name = "upload_to_dropbox"
+    db_session.commit()
+    monkeypatch.setattr(settings, "strict_user_destination_routing", True)
+    with patch("app.tasks.upload_to_dropbox.upload_to_dropbox.delay") as send:
+        options = client.get("/api/files/1/delivery-options", params={"destination": step.step_name})
+        assert options.status_code == 400
+        assert options.json()["detail"]["modes"] == []
+        assert client.post(URL, json={"destination": step.step_name, "mode": "as_is"}).status_code == 400
+        assert client.post("/api/files/bulk-redeliver", json={"file_ids": [1]}).json()["queued"] == []
+        send.assert_not_called()
+
+
+@pytest.mark.parametrize("global_target", [False, True])
+def test_uncertain_notion_page_is_never_replayed(
+    client: TestClient, delivery, db_session: Session, global_target: bool
+) -> None:
+    step = delivery[1]
+    if global_target:
+        step.step_name = "upload_to_notion"
+    else:
+        db_session.get(UserIntegration, 7).integration_type = IntegrationType.NOTION
+    previous = "Notion page creation outcome is uncertain; inspect Notion before retrying"
+    step.error_message = previous
+    db_session.commit()
+    with (
+        patch.object(upload_to_user_integration, "delay") as personal,
+        patch("app.tasks.upload_to_notion.upload_to_notion_global.delay") as default,
+    ):
+        assert client.post(URL, json={"destination": step.step_name, "mode": "as_is"}).status_code == 409
+        assert client.post("/api/files/1/retry-subtask", params={"subtask_name": step.step_name}).status_code == 409
+        bulk = client.post("/api/files/bulk-redeliver", json={"file_ids": [1]}).json()
+        assert bulk["queued"] == [] and len(bulk["errors"]) == 1
+        personal.assert_not_called()
+        default.assert_not_called()
+    db_session.refresh(step)
+    assert (step.status, step.error_message) == ("failure", previous)

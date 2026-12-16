@@ -163,7 +163,7 @@
 
 - **Vulnerability.** A read-only viewer could request an upload through the subtask endpoint. Concurrent bulk requests could also queue a failed delivery twice.
 - **Learning.** A file visible through a share may be read-only. Another request may claim a failed delivery between selection and dispatch.
-- **Prevention.** Check editor permission on every retry path and claim eligible steps before publication. Keep the global Notion destination unavailable in multi-user mode.
+- **Prevention.** Check editor permission on every retry path and claim eligible steps before publication. In multi-user mode require the stored file path and keep global Notion unavailable. Apply strict routing to retries as well as initial uploads. Suppress replay if page creation is uncertain.
 
 ## 2026-12-15 - [Operator page for shared Tribes]
 

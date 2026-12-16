@@ -179,6 +179,9 @@ def _file_id_from_task_call(task: Task, args: tuple[Any, ...], kwargs: dict[str,
 #: Default per-retry countdowns in seconds (1 min, 5 min, 15 min).
 DEFAULT_RETRY_DELAYS: list[int] = [60, 300, 900]
 
+# Backlog redeliveries may wait for 120 admission intervals of at least 30 s.
+_MAX_REDELIVERY_WAITS = 120
+
 
 def _parse_delay_string(value: str) -> list[int]:
     """Parse a comma-separated string of integers into a list.
@@ -606,6 +609,47 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
             return f"user-integration:{integration_id}"
         return f"task:{self.name}"
 
+    def _fail_pending_redelivery(self, owner: str, args: tuple[Any, ...], kwargs: dict[str, Any]) -> None:
+        """Return a timed-out redelivery to the work list before the upload body ever runs."""
+        from datetime import datetime, timezone
+
+        from app.config import settings
+        from app.database import SessionLocal
+        from app.models import FileProcessingStep, FileRecord, ProcessingLog, UserProfile
+        from app.utils.i18n import translate
+        from app.utils.start_page import invalidate_attention_counts
+        from app.utils.user_scope import has_file_role
+
+        file_id = _file_id_from_task_call(self, args, kwargs)
+        if file_id is None:
+            return
+        kind, _, destination = self._upload_destination_key(args, kwargs).partition(":")
+        if kind == "user-integration":
+            step_name = f"upload_to_user_integration_{destination}"
+        else:
+            step_name = destination.rsplit(".", 1)[-1].removesuffix("_global")
+
+        owner_id = None if owner == "single-user" and not settings.multi_user_enabled else owner
+        with SessionLocal() as db:
+            record = db.query(FileRecord).filter_by(id=file_id, owner_id=owner_id).with_for_update().first()
+            if not record or not has_file_role(record, owner_id, db, minimum_role="owner"):
+                return
+            locale = db.query(UserProfile.preferred_language).filter_by(user_id=owner_id).scalar() if owner_id else None
+            error = translate("delivery.capacity_exhausted", locale=locale)
+            # A newer upload or a copy handoff may already own this step.
+            waiting = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=step_name, status="pending")
+            if not waiting.update(
+                {"status": "failure", "error_message": error, "completed_at": datetime.now(timezone.utc)}
+            ):
+                return
+            db.add(
+                ProcessingLog(
+                    task_id=self.request.id, file_id=file_id, step_name=step_name, status="failure", message=error
+                )
+            )
+            db.commit()
+        invalidate_attention_counts(owner_id)
+
     def retry(self, *args: Any, **kwargs: Any) -> Any:
         """Delay capacity waits without consuming provider-failure retries."""
         exc = kwargs.get("exc")
@@ -662,8 +706,19 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
             if owner_lease:
                 release(owner_lease)
             if owner:
-                # A finite wait for backlog capacity, without tying up a worker.
-                raise super().retry(args=args, kwargs=kwargs, exc=exc, countdown=30, max_retries=120)
+                # Keep the finite admission budget independent of provider errors.
+                next_headers = dict(headers or {})
+                waits = next_headers.get("redelivery_capacity_waits", 0)
+                if not isinstance(waits, int) or not 0 <= waits < _MAX_REDELIVERY_WAITS:
+                    try:
+                        self._fail_pending_redelivery(owner, args, kwargs)
+                    except Exception as db_exc:
+                        if is_transient_database_error(db_exc):
+                            raise self.retry(args=args, kwargs=kwargs, exc=db_exc) from db_exc
+                        raise
+                    raise
+                next_headers["redelivery_capacity_waits"] = waits + 1
+                raise self.retry(args=args, kwargs=kwargs, exc=exc, headers=next_headers)
             # __call__ runs outside Celery's autoretry wrapper. Route capacity
             # waits through the same request so they are delayed and do not
             # consume provider-failure retries.
