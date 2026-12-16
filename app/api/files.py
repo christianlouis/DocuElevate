@@ -21,9 +21,9 @@ import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from limits import RateLimitItemPerMinute
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, ValidationError
 from sqlalchemy import asc, desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
 
 from app.api.pdf_passwords import owned_password, password_owner, password_write_lock, prepare_password
@@ -45,13 +45,14 @@ from app.models import (
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
+from app.utils import text_repair
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
-from app.utils.file_queries import apply_destination_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
@@ -472,13 +473,7 @@ def list_files_api(
     # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
     query = apply_destination_filter(query, db, storage_provider, status)
 
-    # Apply tags filter (AND logic: all specified tags must be present in ai_metadata)
-    if tags:
-        tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
-        for tag in tag_list:
-            # Escape SQL LIKE wildcards to prevent unintended pattern matching
-            escaped_tag = tag.replace("%", r"\%").replace("_", r"\_")
-            query = query.filter(FileRecord.ai_metadata.ilike(f"%{escaped_tag}%"))
+    query = apply_tag_filter(query, db, tags)
 
     # Apply status filter (before pagination for correct counts)
     query = apply_status_filter(query, db, status)
@@ -1183,6 +1178,64 @@ MAX_REDELIVER_FILES = 5000
 REDELIVER_PENDING_MIN_AGE_MINUTES = 60
 
 
+class SkipDeliveryRequest(BaseModel):
+    """Skip one explicit upload destination on the selected documents only."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    file_ids: list[PositiveInt] = Field(min_length=1, max_length=500)
+    destination: str = Field(max_length=100, pattern=r"^upload_to_[a-zA-Z0-9_]+$")
+
+
+@router.post("/files/skip-delivery")
+@require_login
+def skip_delivery(request: Request, body: SkipDeliveryRequest, db: DbSession) -> dict[str, list[int]]:
+    """Acknowledge failed uploads without changing other steps or scheduling work."""
+    owner = get_current_owner_id(request)
+    ids = sorted(set(body.file_ids))
+    missing = HTTPException(status_code=404, detail=translate("delivery.not_found", _metadata_locale(request)))
+    if ids[-1] > 2**63 - 1:
+        # A JSON integer can exceed the range accepted by the database driver.
+        raise missing
+    records = (
+        own_files(db.query(FileRecord), request, owner)
+        .options(
+            load_only(
+                FileRecord.id, FileRecord.owner_id, FileRecord.tenant_id, FileRecord.tribe_id, FileRecord.is_private
+            )
+        )
+        .filter(FileRecord.id.in_(ids))
+        .order_by(FileRecord.id)
+        .with_for_update()
+        .all()
+    )
+    if len(records) != len(ids) or any(
+        not has_file_role(record, owner, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in records
+    ):
+        raise missing
+    target = db.query(FileProcessingStep).filter(
+        FileProcessingStep.file_id.in_(ids), FileProcessingStep.step_name == body.destination
+    )
+    steps = target.order_by(FileProcessingStep.file_id).with_for_update().all()
+    if len(steps) != len(ids):
+        raise missing
+    changed = [step.file_id for step in steps if step.status == "failure"]
+    if changed:
+        now = datetime.now(timezone.utc)
+        message = translate(
+            "delivery_list.skipped_by", owner=owner or translate("delivery_list.local_user"), date=now.date()
+        )
+        updated = target.filter(FileProcessingStep.status == "failure", FileProcessingStep.file_id.in_(changed)).update(
+            {"status": "skipped", "error_message": message, "completed_at": now, "delivery_override": None},
+            synchronize_session=False,
+        )
+        if updated != len(changed):
+            db.rollback()
+            raise HTTPException(status_code=409, detail=translate("delivery.busy", _metadata_locale(request)))
+        db.commit()
+        invalidate_attention_counts(owner)
+    return {"skipped_ids": changed}
+
+
 class BulkRedeliverRequest(BaseModel):
     """Select which failed destination deliveries to send again."""
 
@@ -1447,7 +1500,7 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     db.commit()
     if pending:
         await run_in_threadpool(invalidate_attention_counts, review_owner)
-    return {"metadata": metadata, "refile_available": delivered is not None}
+    return {"metadata": text_repair.public_metadata(metadata), "refile_available": delivered is not None}
 
 
 @router.post("/files/{file_id}/refile")
@@ -1907,7 +1960,7 @@ def _retry_pipeline_step(
 
         # A refile needs the existing searchable PDF. Never guess a temporary path
         # from a basename, or give this request to the AI extraction retry below.
-        metadata = stored_metadata(file_record)
+        metadata = text_repair.public_metadata(stored_metadata(file_record))
         if not metadata:
             raise HTTPException(status_code=409, detail=translate("metadata.missing", locale))
         workdir = Path(settings.workdir).resolve()

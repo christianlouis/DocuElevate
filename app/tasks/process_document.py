@@ -50,6 +50,7 @@ from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
 from app.utils.step_manager import initialize_file_steps
 from app.utils.text_quality import check_text_quality, detect_pdf_text_source
+from app.utils.text_repair import completed_repair_source
 from app.utils.workflow_plan import snapshot_workflow_plan, workflow_stage_keys
 
 if TYPE_CHECKING:
@@ -680,6 +681,13 @@ def process_document(
                 file_id=file_id,
             )
             new_record = existing_record
+            # A normal rerun gets a fresh working copy of the proven repaired PDF.
+            # Explicit OCR, index-only work and replacement inputs keep their own source.
+            if not index_only and not force_cloud_ocr and original_local_file == new_record.original_file_path:
+                repaired = completed_repair_source(new_record, db)
+                if repaired:
+                    original_local_file = repaired
+                    mime_type = "application/pdf"
         else:
             # Check for duplicate only if this is a new file (not reprocessing)
             # IMPORTANT: Only consider it a duplicate if it matches a DIFFERENT file

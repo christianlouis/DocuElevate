@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.247.0 (2026-12-16)
+
+### Features
+
+- **attention**: Resolve delivery failures by destination and cause
+  ([#1478](https://github.com/christianlouis/DocuElevate/pull/1478),
+  [`655d4af`](https://github.com/christianlouis/DocuElevate/commit/655d4af05a18531309a1c90e42ee76a69c1cb124))
+
+
+## v0.246.0 (2026-12-16)
+
+### Features
+
+- **ocr**: Repair unreadable input once before extracting metadata
+  ([#1476](https://github.com/christianlouis/DocuElevate/pull/1476),
+  [`102b02c`](https://github.com/christianlouis/DocuElevate/commit/102b02c3a0f66d03ebe6ed94d3efa2db100e1ea5))
+
+
+## v0.245.0 (2026-12-16)
+
+### Features
+
+- **files**: Unlock protected PDFs from the failed list and document page
+  ([#1477](https://github.com/christianlouis/DocuElevate/pull/1477),
+  [`f5e6ca5`](https://github.com/christianlouis/DocuElevate/commit/f5e6ca567754c99a77db263fa2d5c33121b81fc7))
+
+
 ## v0.244.0 (2026-12-16)
 
 ### Features

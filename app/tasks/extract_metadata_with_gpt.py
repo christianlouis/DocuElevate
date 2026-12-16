@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-import json
 import logging
 import os
 
@@ -26,6 +25,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.text_repair import public_metadata, repair_text
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -79,12 +79,14 @@ def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
             record = db.get(FileRecord, file_id)
             if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
                 current = stored_metadata(record)
-                return preserve_edits(current, extracted) if extracted else current
-    return preserve_edits({}, extracted)
+                return public_metadata(preserve_edits(current, extracted) if extracted else current)
+    return public_metadata(preserve_edits({}, extracted))
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
-def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: int = None):
+def extract_metadata_with_gpt(
+    self, filename: str, cleaned_text: str, file_id: int = None, *, allow_text_repair: bool = True
+):
     """
     Uses OpenAI to classify document metadata.
 
@@ -92,6 +94,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         filename: Can be either a basename (e.g., "file.pdf") or a full path (e.g., "/workdir/processed/file.pdf")
         cleaned_text: The extracted text from the document
         file_id: Optional file ID for tracking
+        allow_text_repair: False for the scheduled metadata-only backfill of existing documents.
     """
     task_id = self.request.id
     logger.info(f"[{task_id}] Starting metadata extraction for: {filename}")
@@ -117,6 +120,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 if file_record:
                     file_id = file_record.id
 
+    # Both the native text and OCR branches converge here, before prompt construction.
+    input_name = os.path.basename(filename)
+    if allow_text_repair:
+        filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
+    # A disposable repair filename must never become the name used for delivery.
+    embed_options = {"fallback_name": input_name} if os.path.basename(filename) != input_name else {}
     ai_off_for_account = not ai_enabled_for_file(file_id)
     if ai_off_for_account or not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
@@ -133,8 +142,8 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             file_id=file_id,
         )
         existing = _metadata_for_embedding(file_id, {})
-        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
-        return {"s3_file": os.path.basename(filename), "metadata": existing, "skipped": True}
+        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id, **embed_options)
+        return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = settings.ai_model or settings.openai_model
     metadata_text, original_tokens, sampled_tokens = _sample_text_for_metadata(
@@ -168,14 +177,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
             content = provider.chat_completion(messages=messages, model=model, temperature=0)
 
-            logger.info(f"[{task_id}] Raw classification response for {filename}: {content[:200]}...")
             log_task_progress(
                 task_id,
                 "call_ai_provider",
                 "success",
                 "Received AI provider response",
                 file_id=file_id,
-                detail=f"Raw classification response:\n{content}",
             )
 
             metadata = parse_metadata_json(content)
@@ -209,10 +216,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 "failure",
                 "Invalid JSON in response",
                 file_id=file_id,
-                detail=(
-                    f"Could not parse valid JSON from GPT response after {AI_JSON_MAX_ATTEMPTS} attempts.\n"
-                    f"Last raw response:\n{content}"
-                ),
+                detail=f"Could not parse valid JSON after {AI_JSON_MAX_ATTEMPTS} attempts.",
             )
             return {}
 
@@ -236,14 +240,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 # Reset to empty to trigger fallback to original filename
                 metadata["filename"] = ""
 
-        logger.info(f"[{task_id}] Extracted metadata: {metadata}")
         log_task_progress(
             task_id,
             "parse_metadata",
             "success",
             f"Parsed metadata: {list(metadata.keys())}",
             file_id=file_id,
-            detail=f"Extracted metadata:\n{json.dumps(metadata, ensure_ascii=False, indent=2)}",
         )
 
         # Trigger the next step: embedding metadata into the PDF
@@ -253,9 +255,9 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id
         )
         metadata = _metadata_for_embedding(file_id, metadata)
-        embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id)
+        embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id, **embed_options)
 
-        return {"s3_file": os.path.basename(filename), "metadata": metadata}
+        return {"s3_file": input_name, "metadata": metadata}
 
     except Exception as e:
         # Keep transient upstream failures visible to Celery's retry policy.

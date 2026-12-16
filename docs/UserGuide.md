@@ -81,6 +81,24 @@ On the right of the header you find:
 
 ### Work lists
 
+On **Start**, open **Documents not filed everywhere** to see your newest 500 affected documents,
+grouped by destination and cause. A document can appear under more than one destination.
+Open its name to see the summary and return to the list afterwards.
+
+- If a document is too large, choose **Send smaller copy**, **Send in parts** or **Send a link instead**.
+  The choices depend on the document and destination. Use **Check options for all** to check a large
+  group. Only choices supported for every remaining document appear for the group.
+  **Always do this for this destination** opens the integration settings for future deliveries.
+- If sign-in failed, choose **Reconnect** first. When the destination is ready, use **Send again**
+  for one document or **Send all again** for the group. Retries reuse the processed file and
+  do not repeat OCR or AI extraction.
+- Choose **Skip this destination** and confirm to stop trying this delivery for one document
+  or the displayed group. Other destinations are unaffected. A document leaves this list
+  after its last failed delivery has been resolved.
+
+If only part of a group succeeds, the list marks the confirmed actions and keeps the remaining
+rows available. Refresh to see the latest status before retrying.
+
 On **Start**, select **Documents that failed** to open your failed documents grouped by cause.
 The list shows the newest 500 entries, including copies. Each group explains what to do next.
 Open a document to inspect it, retry one entry or use **Try all again** where a retry can help.

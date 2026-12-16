@@ -3,13 +3,9 @@
 import math
 import os
 import shutil
-import signal
 import subprocess
 import tempfile
-import threading
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +18,7 @@ from pypdf.generic import RectangleObject
 from app.config import settings
 from app.utils.ocr_provider import embed_text_layer, run_scan_ocrmypdf
 from app.utils.pdf_security import open_pdf_reader
-from app.utils.processing_budget import ProcessingBudget
+from app.utils.processing_budget import ProcessingBudget, remaining_time, time_limit
 
 
 class ScanCleanupSkipped(Exception):
@@ -32,37 +28,6 @@ class ScanCleanupSkipped(Exception):
         super().__init__(reason)
         self.reason = reason
         self.pages = pages
-
-
-def _remaining(deadline: float) -> float:
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        raise TimeoutError
-    return remaining
-
-
-@contextmanager
-def _time_limit(deadline: float) -> Iterator[None]:
-    """Interrupt even a long Pillow or PDF operation in a prefork worker."""
-
-    def expired(*_: Any) -> None:
-        raise TimeoutError
-
-    # Keep the cooperative deadline checks for threads and non-POSIX platforms.
-    if (
-        threading.current_thread() is not threading.main_thread()
-        or not hasattr(signal, "setitimer")
-        or signal.getitimer(signal.ITIMER_REAL)[0]
-    ):
-        yield
-        return
-    previous = signal.signal(signal.SIGALRM, expired)
-    try:
-        signal.setitimer(signal.ITIMER_REAL, _remaining(deadline))
-        yield
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
 
 
 def _crop_page(page: PageObject, image: Image.Image) -> bool:
@@ -116,7 +81,7 @@ def _crop_scans(path: Path, scans: list[int], pages: int, deadline: float) -> li
             grayscale=True,
             first_page=index + 1,
             last_page=index + 1,
-            timeout=_remaining(deadline),
+            timeout=remaining_time(deadline),
         )[0] as image:
             if _crop_page(page, image):
                 cropped.append(index)
@@ -141,7 +106,7 @@ def clean_scan(
     try:
         if source.stat().st_size > 100 * 1024 * 1024:
             raise ScanCleanupSkipped("size_limit")
-        with _time_limit(started + 60), source.open("rb") as stream:
+        with time_limit(started + 60), source.open("rb") as stream:
             reader = open_pdf_reader(stream)
             pages = len(reader.pages)
             if pages > settings.scan_cleanup_max_pages:
@@ -149,12 +114,12 @@ def clean_scan(
             deadline = started + ProcessingBudget(pages).remaining()
             scans = [index for index, page in enumerate(reader.pages) if not (page.extract_text() or "").strip()]
 
-        with _time_limit(deadline), tempfile.TemporaryDirectory(dir=target.parent) as work:
+        with time_limit(deadline), tempfile.TemporaryDirectory(dir=target.parent) as work:
             candidate = Path(work) / "cleaned.pdf"
             rotated: list[int] = []
             cropped: list[int] = []
             if scans:
-                timeout = math.ceil(_remaining(deadline))
+                timeout = math.ceil(remaining_time(deadline))
                 if embedded_pages is not None:
                     embedded = embed_text_layer(
                         str(source),
@@ -180,7 +145,7 @@ def clean_scan(
                 cropped = _crop_scans(candidate, scans, pages, deadline)
             elif source != target:
                 shutil.copyfile(source, candidate)
-            _remaining(deadline)
+            remaining_time(deadline)
             if scans or source != target:
                 os.replace(candidate, target)
         return {"pages": pages, "rotated": rotated, "deskewed": bool(scans), "cropped": cropped}
