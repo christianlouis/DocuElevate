@@ -307,7 +307,7 @@ def test_broker_failure_keeps_both_and_reprocess_uses_new_copy(
         send.assert_called_once_with(locked.original_file_path, original_filename="letter.pdf", file_id=locked.id)
 
 
-@pytest.mark.parametrize("stage", ["ocr_publication", "index_pending", "index_publication"])
+@pytest.mark.parametrize("stage", ["scan_publication", "ocr_publication", "index_pending", "index_publication"])
 def test_processing_failure_or_deferral_keeps_both_files(
     client: TestClient, db_session: Session, locked: FileRecord, stage: str
 ) -> None:
@@ -321,17 +321,24 @@ def test_processing_failure_or_deferral_keeps_both_files(
         patch("app.tasks.process_document.SessionLocal", sessionmaker(bind=db_session.get_bind())),
         patch("app.tasks.process_document.mark_bulk_processing"),
         patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.clean_scan_pages.delay", side_effect=RuntimeError("offline")) as cleanup,
         patch("app.tasks.process_document.process_with_ocr.delay", side_effect=RuntimeError("offline")) as ocr,
         patch("app.tasks.vector_index.index_document_vectors.delay", side_effect=RuntimeError("offline")) as index,
         patch.object(settings, "vector_index_enabled", True),
+        patch.object(settings, "scan_cleanup_enabled", stage != "ocr_publication"),
     ):
         if stage == "index_pending":
             result = process_document.run(str(target), file_id=locked.id, index_only=True)
             assert result["status"] == "Index-first pending OCR"
-        elif stage == "ocr_publication":
+        elif stage in {"scan_publication", "ocr_publication"}:
             with pytest.raises(RuntimeError, match="offline"):
                 process_document.run(str(target), file_id=locked.id)
-            ocr.assert_called_once()
+            if stage == "scan_publication":
+                cleanup.assert_called_once()
+                ocr.assert_not_called()
+            else:
+                ocr.assert_called_once()
+                cleanup.assert_not_called()
         else:
             with (
                 patch("pypdf.PageObject.extract_text", return_value="Text for indexing"),
