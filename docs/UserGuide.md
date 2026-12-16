@@ -393,6 +393,8 @@ The **Documents** page (`/files`) has one search field above the list. It finds 
 
 The status column uses plain words: **Filed** (processed and delivered), **Processing** (waiting or being processed), **Needs attention** (processing failed, or a destination did not receive the file) and **Duplicate**. Hover over a status, or move to it with the Tab key, to read the reason.
 
+If several processing steps failed, the tooltip shows the latest step with a recognized cause, such as a password-protected PDF or a missing file. If no cause is recognized, it shows the latest failed processing step and its error. Delivery errors are tracked separately.
+
 ### Dedicated Search Page
 
 For a more focused content-finding experience, use the **Search** page (`/search`). It is reached through the **Advanced search** link on the Documents page:
