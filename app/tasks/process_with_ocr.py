@@ -25,6 +25,7 @@ from app.models import FileRecord
 from app.tasks.retry_config import OcrTaskWithRetry
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages
 from app.utils import log_task_progress, remove_nul_bytes
+from app.utils.i18n import translate
 from app.utils.ocr_provider import OCRResult, embed_text_layer, get_ocr_providers, merge_ocr_results
 from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
 from app.utils.text_quality import TextSource, check_text_quality, compare_text_quality
@@ -133,6 +134,9 @@ def process_with_ocr(
     language: str | None = None,
     index_only: bool = False,
     source_task_id: str | None = None,
+    handled_pages: list[int] | None = None,
+    scan_embedding: bool | None = None,
+    scan_text: str | None = None,
 ):
     """Run the configured OCR providers on *filename* and continue the pipeline.
 
@@ -154,6 +158,9 @@ def process_with_ocr(
         index_only: Persist OCR text and queue Qdrant indexing without metadata
             extraction, rotation, or destination distribution.
         source_task_id: Durable intake/import correlation ID for index-only work.
+        handled_pages: Zero-based page indices already turned by scan clean-up.
+        scan_embedding: Outcome of the combined Tesseract pass, or None if not attempted.
+        scan_text: Text already recognized during that pass, including after a crop failure.
     """
     task_id = self.request.id
     log_task_progress(
@@ -188,7 +195,16 @@ def process_with_ocr(
             pname = provider.__class__.__name__
             try:
                 logger.info(f"[{task_id}] Running {pname} on {filename}")
-                result: OCRResult = provider.process(tmp_file_path)
+                if scan_text is not None and provider.name == "tesseract":
+                    # The combined clean-up/embedding pass already recognized
+                    # the pages. Reuse its text instead of running Tesseract again.
+                    result = OCRResult(
+                        provider="tesseract",
+                        text=scan_text,
+                        searchable_pdf_path=tmp_file_path if scan_embedding else None,
+                    )
+                else:
+                    result = provider.process(tmp_file_path)
                 results.append(result)
                 logger.info(f"[{task_id}] {pname} extracted {len(result.text)} chars")
             except Exception as exc:
@@ -251,7 +267,7 @@ def process_with_ocr(
         # it runs OCR a second time and can be memory-intensive. The extracted
         # text remains searchable inside DocuElevate without this PDF layer.
         embed_text_layer_enabled = getattr(settings, "ocr_embed_text_layer", False) is True
-        if searchable_pdf_path is None and embed_text_layer_enabled:
+        if searchable_pdf_path is None and embed_text_layer_enabled and scan_embedding is None:
             # Use the per-call language override; fall back to global setting
             embed_lang = (
                 language
@@ -283,6 +299,14 @@ def process_with_ocr(
                     "ocrmypdf unavailable – PDF will not have a searchable text layer",
                     file_id=file_id,
                 )
+        elif searchable_pdf_path is None and scan_embedding is False:
+            log_task_progress(
+                task_id,
+                "embed_text_layer",
+                "skipped",
+                translate("scan_cleanup.embedding_skipped"),
+                file_id=file_id,
+            )
         elif searchable_pdf_path is None:
             log_task_progress(
                 task_id,
@@ -410,7 +434,10 @@ def process_with_ocr(
                 logger.warning(f"[{task_id}] Could not persist ocr_quality_score: {_score_exc}")
 
         # Continue pipeline: rotate pages (if needed), then extract metadata
-        rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id)
+        if handled_pages:
+            rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id, handled_pages=handled_pages)
+        else:
+            rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id)
 
         return {
             "file": filename,

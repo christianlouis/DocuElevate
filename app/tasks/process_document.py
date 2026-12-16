@@ -29,6 +29,7 @@ from app.models import (
     UserIntegration,
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
+from app.tasks.clean_scan_pages import clean_scan_pages
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
@@ -885,8 +886,20 @@ def process_document(
 
         # Store file_id before session closes to avoid DetachedInstanceError
         file_id = new_record.id
+        document_owner = new_record.owner_id
 
     is_pdf = mime_type == "application/pdf" or os.path.splitext(new_local_path)[1].lower() == ".pdf"
+
+    def queue_ocr(original_text: str | None = None) -> None:
+        """Only new arrivals and explicit reprocessing pass through scan clean-up."""
+        # Unclaimed files in a multi-user quarantine have no editor yet.
+        editable = document_owner is not None or not settings.multi_user_enabled
+        if is_pdf and not index_only and editable and settings.scan_cleanup_enabled is True:
+            clean_scan_pages.delay(new_filename, file_id, original_text, language=ocr_language, owner_id=document_owner)
+        elif original_text is None:
+            process_with_ocr.delay(new_filename, file_id, language=ocr_language)
+        else:
+            process_with_ocr.delay(new_filename, file_id, original_text, language=ocr_language)
 
     if (
         is_pdf
@@ -963,7 +976,7 @@ def process_document(
             "Queued for forced OCR processing",
             file_id=file_id,
         )
-        process_with_ocr.delay(new_filename, file_id, language=ocr_language)
+        queue_ocr()
         return {"file": new_local_path, "status": "Queued for forced OCR", "file_id": file_id}
 
     # If the file is not a PDF, skip embedded text check and convert to PDF first
@@ -1182,7 +1195,7 @@ def process_document(
                     "Queued for OCR (text quality too low)",
                     file_id=file_id,
                 )
-                process_with_ocr.delay(new_filename, file_id, extracted_text, language=ocr_language)
+                queue_ocr(extracted_text)
                 return {
                     "file": new_local_path,
                     "status": "Queued for OCR (poor embedded text quality)",
@@ -1264,5 +1277,5 @@ def process_document(
         "Queued for OCR processing",
         file_id=file_id,
     )
-    process_with_ocr.delay(new_filename, file_id, language=ocr_language)
+    queue_ocr()
     return {"file": new_local_path, "status": "Queued for OCR", "file_id": file_id}

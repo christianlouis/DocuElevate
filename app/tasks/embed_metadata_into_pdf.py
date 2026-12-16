@@ -365,7 +365,8 @@ def embed_metadata_into_pdf(
                 if file_record:
                     # The user may have edited again while this task waited in the queue.
                     db.refresh(file_record, with_for_update=True)
-                    metadata = preserve_edits(stored_metadata(file_record), metadata)
+                    previous = stored_metadata(file_record)
+                    metadata = preserve_edits(previous, metadata)
                     owner_id = file_record.owner_id
                     original_file_path = file_record.original_file_path
                     # Update the processed_file_path in the database
@@ -374,7 +375,11 @@ def embed_metadata_into_pdf(
                     file_record.ocr_text = extracted_text or None
                     if metadata:
                         try:
-                            file_record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
+                            # Keep internal timing out of embedded PDF metadata and webhooks.
+                            stored = dict(metadata)
+                            if "processing_budget" in previous:
+                                stored["processing_budget"] = previous["processing_budget"]
+                            file_record.ai_metadata = json.dumps(stored, ensure_ascii=False)
                         except Exception as json_exc:
                             logger.warning(f"[{task_id}] Could not serialise ai_metadata: {json_exc}")
                         file_record.document_title = document_title(metadata, file_record.original_filename)

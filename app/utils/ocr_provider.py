@@ -44,6 +44,7 @@ as a post-processing step to add a searchable text layer via ``ocrmypdf``
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 from abc import ABC, abstractmethod
@@ -91,7 +92,63 @@ def _iter_pdf_pages(convert_from_path: Callable[..., List[Any]], file_path: str,
         page_number += 1
 
 
-def embed_text_layer(input_pdf_path: str, output_pdf_path: str, *, language: str = "eng") -> bool:
+def run_scan_ocrmypdf(
+    input_pdf_path: str,
+    output_pdf_path: str,
+    *,
+    language: str,
+    scan_pages: list[int],
+    timeout: float,
+    recognize: bool = False,
+) -> list[int]:
+    """Run OCRmyPDF's bounded geometry pass and report actual zero-based turns."""
+    executable = shutil.which("ocrmypdf")
+    if not executable:
+        raise FileNotFoundError("ocrmypdf")
+    cmd = [
+        executable,
+        "--skip-text",
+        "--pages",
+        ",".join(str(index + 1) for index in scan_pages),
+        "--rotate-pages",
+        "--rotate-pages-threshold",
+        "8",
+        "--deskew",
+        "--output-type",
+        "pdf",
+        "--optimize",
+        "0",
+        "--jobs",
+        "1",
+        "-l",
+        language,
+    ]
+    if not recognize:
+        # OCRmyPDF 17 keeps a separate non-OCR timeout for OSD and deskew.
+        cmd.extend(["--tesseract-timeout", "0"])
+    cmd.extend([input_pdf_path, output_pdf_path])
+    proc = subprocess.run(  # noqa: S603
+        cmd,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+    )
+    # Deskew bakes turns into the raster, so /Rotate alone cannot detect them.
+    turns = re.findall(r"^\s*(\d+) .*?page is facing .*?will rotate", proc.stderr or "", re.MULTILINE)
+    return [int(number) - 1 for number in turns if int(number) - 1 in scan_pages]
+
+
+def embed_text_layer(
+    input_pdf_path: str,
+    output_pdf_path: str,
+    *,
+    language: str = "eng",
+    scan_pages: list[int] | None = None,
+    timeout: float = 600,
+    rotated_pages: list[int] | None = None,
+) -> bool:
     """Embed a searchable text layer into a PDF using ``ocrmypdf``.
 
     This function is used as a post-processing step for OCR providers that
@@ -110,6 +167,9 @@ def embed_text_layer(input_pdf_path: str, output_pdf_path: str, *, language: str
         language: Tesseract language code(s) passed to ``ocrmypdf`` via
             ``-l``.  Defaults to ``"eng"``.  Use ``+``-separated codes for
             multi-language documents, e.g. ``"eng+deu"``.
+        scan_pages: Image-only page indices for a combined geometry and recognition pass.
+        timeout: Maximum run time for OCRmyPDF in seconds.
+        rotated_pages: Optional output list for turns made in a combined pass.
 
     Returns:
         ``True`` when a searchable PDF was written successfully, ``False``
@@ -121,6 +181,16 @@ def embed_text_layer(input_pdf_path: str, output_pdf_path: str, *, language: str
     """
     if not os.path.exists(input_pdf_path):
         raise FileNotFoundError(f"embed_text_layer: input file not found: {input_pdf_path}")
+
+    if scan_pages:
+        # The clean-up caller owns its temporary output and deadline. Propagate
+        # failures so it can continue with the original and normal provider.
+        turned = run_scan_ocrmypdf(
+            input_pdf_path, output_pdf_path, language=language, scan_pages=scan_pages, timeout=timeout, recognize=True
+        )
+        if rotated_pages is not None:
+            rotated_pages.extend(turned)
+        return True
 
     ocrmypdf_bin = shutil.which("ocrmypdf")
     if ocrmypdf_bin is None:
@@ -169,9 +239,9 @@ def embed_text_layer(input_pdf_path: str, output_pdf_path: str, *, language: str
     # ocrmypdf_bin is resolved via shutil.which() (trusted system PATH).
     # input_pdf_path / final_output are internal workdir paths, not raw user input.
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=False)  # noqa: S603
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
     except subprocess.TimeoutExpired:
-        logger.warning("[embed_text_layer] ocrmypdf timed out after 600 s; skipping text-layer embedding")
+        logger.warning("[embed_text_layer] ocrmypdf timed out after %s s; skipping text-layer embedding", timeout)
         if in_place and os.path.exists(final_output):
             os.remove(final_output)
         return False

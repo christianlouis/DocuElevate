@@ -61,6 +61,7 @@ celery.conf.broker_transport_options = {
 # Set the default queue and routing so that tasks are enqueued on "document_processor"
 celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {
+    "app.tasks.clean_scan_pages.clean_scan_pages": {"queue": "document_processor"},
     "app.tasks.imap_tasks.pull_all_inboxes": {"queue": "imap_polling"},
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
     "app.tasks.knowledge_research.run_knowledge_research": {"queue": "knowledge_research"},
@@ -169,6 +170,7 @@ def reset_database_pool_after_fork(**kwargs):
 # (e.g. ``process_document``, ``finalize_document_storage``) are not listed
 # here — their ``file_id`` is found via ``kwargs`` instead.
 _FILE_ID_ARG_INDEX: dict[str, int] = {
+    "app.tasks.clean_scan_pages.clean_scan_pages": 1,
     "app.tasks.process_with_ocr.process_with_ocr": 1,
     "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt": 2,
     "app.tasks.embed_metadata_into_pdf.embed_metadata_into_pdf": 3,
