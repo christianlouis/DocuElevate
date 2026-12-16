@@ -2,7 +2,9 @@
 {% block title %}{{ file.document_title or file.original_filename or 'Document' }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
+  <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/metadata-form.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
@@ -47,15 +49,6 @@
     /* ── two-column layout ── */
     .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
     @media (max-width: 768px) { .doc-grid { grid-template-columns: 1fr; } }
-
-    /* ── metadata table ── */
-    .meta-row { display: flex; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #f3f4f6; align-items: baseline; }
-    .meta-row:last-child { border-bottom: none; }
-    .meta-label { font-size: 0.75rem; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; min-width: 110px; flex-shrink: 0; }
-    .meta-value { font-size: 0.9rem; color: #1f2937; word-break: break-word; }
-
-    /* ── tags ── */
-    .tag-pill { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 500; background: #f0fdf4; color: #15803d; margin: 0.1rem; }
 
     /* ── pdf.js viewer ── */
     .pdf-viewer { position: relative; background: #525659; border-radius: 0.375rem; overflow: hidden; }
@@ -160,6 +153,10 @@
   {% elif file %}
 
   <!-- ── Back + header ── -->
+  <a href="/files" data-list-return="{{ _('file.back_to_list') }}"
+     class="mb-5 mr-4 inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+    <i class="fas fa-list" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
+  </a>
   <a href="/files/{{ file.id }}" style="display:inline-flex;align-items:center;gap:0.4rem;color:#3b82f6;font-weight:600;text-decoration:none;margin-bottom:1.25rem;" aria-label="Back to File Summary">
     <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to File Summary
   </a>
@@ -209,76 +206,43 @@
 
     <!-- LEFT: Metadata -->
     <div>
-      {% if gpt_metadata %}
-      <div class="doc-card">
-        <div class="doc-card-title"><i class="fas fa-tags" aria-hidden="true" style="color:#3b82f6;margin-right:0.4rem;"></i>Document Metadata</div>
-
-        {% if gpt_metadata.document_type %}
-        <div class="meta-row">
-          <span class="meta-label">Type</span>
-          <span class="meta-value">{{ gpt_metadata.document_type }}</span>
+      {% import "components/ui.html" as ui %}
+      {% import "components/metadata_form.html" as editor with context %}
+      {% set can_edit = current_user_role in ["owner", "editor"] %}
+      {% set metadata = gpt_metadata if gpt_metadata is mapping else {} %}
+      {% if metadata or can_edit %}
+      {% call ui.card(extra_class="mb-4", attrs={"x-data": "{ editing: false }", "@metadata-saved": "window.location.reload()", "@metadata-cancel": "editing = false"}) %}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold text-gray-900">{{ _("metadata.heading") }}</h2>
+          {% if can_edit %}
+            {{ ui.button(_("common.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"x-show": "!editing", "@click": "editing = true"}) }}
+          {% endif %}
         </div>
-        {% endif %}
-
-        {% if gpt_metadata.date %}
-        <div class="meta-row">
-          <span class="meta-label">Date</span>
-          <span class="meta-value">{{ gpt_metadata.date }}</span>
-        </div>
-        {% endif %}
-
-        {% if gpt_metadata.absender %}
-        <div class="meta-row">
-          <span class="meta-label">Sender</span>
-          <span class="meta-value">{{ gpt_metadata.absender }}</span>
-        </div>
-        {% endif %}
-
-        {% if gpt_metadata.empfaenger %}
-        <div class="meta-row">
-          <span class="meta-label">Recipient</span>
-          <span class="meta-value">{{ gpt_metadata.empfaenger }}</span>
-        </div>
-        {% endif %}
-
-        {% if gpt_metadata.betrag %}
-        <div class="meta-row">
-          <span class="meta-label">Amount</span>
-          <span class="meta-value">{{ gpt_metadata.betrag }}</span>
-        </div>
-        {% endif %}
-
-        {% if gpt_metadata.kontonummer %}
-        <div class="meta-row">
-          <span class="meta-label">Account</span>
-          <span class="meta-value" style="font-family:monospace;">{{ gpt_metadata.kontonummer }}</span>
-        </div>
-        {% endif %}
-
-        {% if gpt_metadata.tags %}
-        <div class="meta-row" style="align-items:flex-start;">
-          <span class="meta-label" style="margin-top:0.2rem;">Tags</span>
-          <span class="meta-value">
-            {% if gpt_metadata.tags is string %}
-              {% for t in gpt_metadata.tags.split(',') %}
-                <span class="tag-pill">{{ t.strip() }}</span>
-              {% endfor %}
-            {% else %}
-              {% for t in gpt_metadata.tags %}
-                <span class="tag-pill">{{ t }}</span>
-              {% endfor %}
+        <dl x-show="!editing" class="divide-y divide-gray-100 text-sm">
+          {% for name, label in editor.fields + [("betrag", "metadata.amount"), ("kontonummer", "metadata.account")] %}
+            {% set value = metadata.get(name) %}
+            {% if value %}
+            <div class="grid gap-1 py-2 sm:grid-cols-3">
+              <dt class="font-medium text-gray-500">{{ _(label) }}</dt>
+              <dd class="break-words text-gray-900 sm:col-span-2">
+                {% if name == "tags" and value is iterable %}
+                  {% for tag in (value.split(",") if value is string else value) %}
+                    {{ ui.badge(tag | trim, tone="info") }}
+                  {% endfor %}
+                {% else %}
+                  {{ value }}
+                {% endif %}
+              </dd>
+            </div>
             {% endif %}
-          </span>
-        </div>
+          {% endfor %}
+        </dl>
+        {% if can_edit %}
+        <template x-if="editing">
+          {{ editor.metadata_form(file, metadata) }}
+        </template>
         {% endif %}
-
-        {% if gpt_metadata.filename %}
-        <div class="meta-row">
-          <span class="meta-label">Suggested name</span>
-          <span class="meta-value" style="font-family:monospace;font-size:0.8rem;">{{ gpt_metadata.filename }}</span>
-        </div>
-        {% endif %}
-      </div>
+      {% endcall %}
       {% endif %}
 
       <!-- File info -->

@@ -2,6 +2,7 @@
 {% block title %}File Details{% endblock %}
 
 {% block head_extra %}
+  <script src="/static/js/list-return.js" defer></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
@@ -1107,9 +1108,9 @@
 {% block content %}
 <div class="detail-container">
   <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap;">
-    <a href="/files" class="back-button" style="margin-bottom:0;" aria-label="Back to File List">
-      <i class="fas fa-arrow-left" aria-hidden="true"></i>
-      Back to File List
+    <a href="/files" data-list-return="{{ _('file.back_to_list') }}"
+       class="inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+      <i class="fas fa-arrow-left" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
     </a>
     {% if file %}
     <a href="/files/{{ file.id }}" class="back-button" style="margin-bottom:0;" aria-label="View document for {{ file.original_filename }}">
