@@ -167,3 +167,89 @@ def test_real_ocr(document) -> None:
     image.rotate(180).save(path, resolution=200)
     output, text = repair_text(path.name, BAD, 1, "task")
     assert output != path.name and "Invoice" in text
+
+
+def test_repair_rejects_another_files_source(document, tmp_path: Path) -> None:
+    other = tmp_path / "tmp" / "another.pdf"
+    pdf(other)
+    with patch(RUN) as run:
+        assert repair_text(other.name, BAD, 1, "task") == (other.name, BAD)
+        run.assert_not_called()
+
+
+def test_repair_save_error_keeps_input(document) -> None:
+    name = document[0].name
+    with patch(RUN, side_effect=recognize), patch("app.utils.text_repair._finish", side_effect=RuntimeError):
+        assert repair_text(name, BAD, 1, "task") == (name, BAD)
+
+
+def test_cli_owner_scope_pause_and_dry_run(document, db_session: Session) -> None:
+    from click.testing import CliRunner
+
+    from app.cli import cli
+
+    path, record = document
+    record.ocr_text = BAD
+    record.processed_file_path = str(path)
+    db_session.commit()
+    args = ["--token", "synthetic", "repair-text", "--owner", "alice", "--limit", "1"]
+    runner = CliRunner()
+    with (
+        patch("app.database.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+        patch("app.utils.user_scope.get_current_owner_id", return_value="alice"),
+        patch("app.tasks.repair_text.repair_backlog_document.apply_async") as queue,
+        patch("app.api.queue.read_queue_depths") as depth,
+        patch("time.sleep") as sleep,
+    ):
+        result = runner.invoke(cli, args + ["--dry-run"])
+        assert result.exit_code == 0 and result.output.strip() == "1"
+        assert BAD not in result.output
+        forbidden = runner.invoke(cli, args[:-3] + ["other"])
+        assert forbidden.exit_code != 0 and "must belong" in forbidden.output
+        queue.assert_not_called()
+        depth.assert_not_called()
+        depth.side_effect = [
+            {"queues": {"document_processor": None}},
+            {"queues": {"document_processor": 20, "document_processor\x06\x169": 1}},
+            {"queues": {"document_processor": 20}},
+        ]
+        queue.return_value.get.return_value = "replaced"
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0 and "replaced" in result.output
+        assert sleep.call_count == 2
+        queue.assert_called_once_with(args=(1, "alice"), priority=9)
+        queue.return_value.get.assert_called_once_with(timeout=420)
+
+
+def test_backlog_updates_only_the_owned_processed_copy(document, db_session: Session, tmp_path: Path) -> None:
+    from app.tasks.repair_text import repair_backlog_document
+
+    original, record = document
+    path = tmp_path / "processed" / "example.pdf"
+    path.parent.mkdir()
+    shutil.copyfile(original, path)
+    record.original_file_path = str(original)
+    record.processed_file_path = str(path)
+    record.ocr_text = BAD
+    db_session.commit()
+    before = original.read_bytes()
+    with (
+        patch("app.tasks.repair_text.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+        patch(RUN, side_effect=recognize) as run,
+    ):
+        assert repair_backlog_document.run(1, "bob") == "skipped"
+        run.assert_not_called()
+        assert repair_backlog_document.run(1, "alice") == "replaced"
+        assert repair_backlog_document.run(1, "alice") == "unchanged"
+        run.assert_called_once()
+    db_session.refresh(record)
+    assert record.ocr_text == GOOD.strip()
+    assert original.read_bytes() == before and path.is_file()
+
+
+def test_sidecar_excludes_repair_backup(tmp_path: Path) -> None:
+    from app.tasks.embed_metadata_into_pdf import persist_metadata
+
+    metadata = {"text_before_repair": BAD, "text_repair": {"ran": True}, "title": "Example"}
+    saved = persist_metadata(metadata, str(tmp_path / "example.pdf"))
+    assert json.loads(Path(saved).read_text()) == {"title": "Example"}

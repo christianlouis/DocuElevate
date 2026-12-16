@@ -1,16 +1,16 @@
 """API endpoints for human review queue items."""
 
-import json
 from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user_id, require_login
+from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
+from app.utils.file_metadata import MetadataPatch, apply_metadata_patch
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/review-queue", tags=["review-queue"])
@@ -20,8 +20,17 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 class ReviewResolution(BaseModel):
     status: Literal["resolved", "dismissed"] = "resolved"
-    metadata: dict[str, Any] | None = None
+    metadata: MetadataPatch | None = None
     note: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("metadata", mode="before")
+    @classmethod
+    def normalize_sender(cls, value: Any) -> Any:
+        """Accept the review API's legacy sender spelling before shared validation."""
+        if isinstance(value, dict) and "sender" in value and "absender" not in value:
+            value = value.copy()
+            value["absender"] = value.pop("sender")
+        return value
 
 
 def _to_review_response(item: DocumentReviewItem, file_record: FileRecord) -> dict[str, Any]:
@@ -71,7 +80,7 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
         .join(FileRecord, DocumentReviewItem.file_id == FileRecord.id)
         .filter(DocumentReviewItem.id == item_id)
     )
-    row = apply_owner_filter(row, request).first()
+    row = apply_owner_filter(row, request).with_for_update().first()
     if not row:
         raise HTTPException(status_code=404, detail="Review item not found")
     item, file_record = row
@@ -80,11 +89,9 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
     if item.status != "pending":
         raise HTTPException(status_code=409, detail="Review item has already been resolved")
     if body.metadata is not None:
-        current = json.loads(file_record.ai_metadata or "{}")
-        current.update(body.metadata)
-        file_record.ai_metadata = json.dumps(current, ensure_ascii=False)
+        apply_metadata_patch(file_record, body.metadata)
     item.status = body.status
-    item.resolved_by = get_current_user_id(request)
+    item.resolved_by = get_current_owner_id(request)
     item.resolution_note = body.note
     item.resolved_at = datetime.now(timezone.utc)
     db.commit()

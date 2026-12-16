@@ -2,6 +2,7 @@
 {% block title %}{{ file.document_title or file.original_filename or 'Document' }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
+  <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <style>
     .summary-container { max-width: 900px; margin: 0 auto; }
@@ -93,8 +94,9 @@
   {% elif file %}
 
   <!-- ── Back + header ── -->
-  <a href="/files" style="display:inline-flex;align-items:center;gap:0.4rem;color:#3b82f6;font-weight:600;text-decoration:none;margin-bottom:1.25rem;" aria-label="Back to Files">
-    <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Files
+  <a href="/files" data-list-return="{{ _('file.back_to_list') }}"
+     class="mb-5 inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+    <i class="fas fa-arrow-left" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
   </a>
 
   <div class="summary-header">

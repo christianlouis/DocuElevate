@@ -16,6 +16,7 @@ from app.utils.attention import failure_details
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
+from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
 )
@@ -439,6 +440,12 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
                 gpt_metadata = json.loads(file_record.ai_metadata)
             except Exception as e:
                 logger.warning(f"Failed to parse ai_metadata for file {file_id}: {e}")
+
+        # Extraction normally encodes the date in the filename. A manual date
+        # takes precedence without changing a separately chosen filename.
+        if isinstance(gpt_metadata, dict) and isinstance(gpt_metadata.get("filename"), str):
+            if not gpt_metadata.get("date"):
+                gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
         # Resolve the pipeline assigned to this file (explicit or inferred default)
         pipeline_info = _resolve_pipeline(db, file_record)

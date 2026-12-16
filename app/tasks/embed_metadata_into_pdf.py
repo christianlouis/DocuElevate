@@ -14,11 +14,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.finalize_document_storage import finalize_document_storage
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils import get_unique_filepath_with_counter, log_task_progress, remove_nul_bytes
+from app.utils.ai_consent import current_ai_owner
+from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
+from app.utils.text_repair import public_metadata, retain_repair_history
+from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +80,7 @@ def persist_metadata(metadata, final_pdf_path, original_file_path=None, processe
     json_path = base + ".json"
 
     # Augment metadata with file path references if provided
-    metadata_with_paths = metadata.copy()
+    metadata_with_paths = public_metadata(metadata)
     if original_file_path:
         metadata_with_paths["original_file_path"] = original_file_path
     if processed_file_path:
@@ -208,7 +212,9 @@ def _remove_quietly(path: str, task_id: str | None) -> None:
 
 
 @celery.task(base=BaseTaskWithRetry, bind=True)
-def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, metadata: dict, file_id: int = None):
+def embed_metadata_into_pdf(
+    self, local_file_path: str, extracted_text: str, metadata: dict, file_id: int | None = None, *, refile: bool = False
+):
     """
     Embeds extracted metadata into the PDF's standard metadata fields.
     The mapping is as follows:
@@ -225,6 +231,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
     task_id = self.request.id
     # Retry payloads can contain raw PDF text, so sanitize at this durable
     # persistence boundary before PostgreSQL, search indexing, or translation.
+    metadata = public_metadata(metadata or {})
     extracted_text = remove_nul_bytes(extracted_text)
     logger.info(f"[{task_id}] Starting metadata embedding for: {local_file_path}")
     log_task_progress(
@@ -244,6 +251,9 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
 
     # Check for file existence; if not found, try the known shared tmp directory,
     # then fall back to the document's own working copy or its saved original.
+    if refile and (not file_id or not os.path.isfile(local_file_path)):
+        # A refile is bound to this exact record and source. No basename fallback.
+        raise FileNotFoundError("Refile source unavailable")
     if not os.path.exists(local_file_path):
         alt_path = os.path.join(settings.workdir, TMP_SUBDIR, os.path.basename(local_file_path))
         recovered_path = alt_path if os.path.exists(alt_path) else None
@@ -349,33 +359,37 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
         with SessionLocal() as db:
             if file_id:
                 file_record = db.query(FileRecord).filter_by(id=file_id).first()
+                if refile and (
+                    not file_record
+                    or not has_file_role(file_record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR)
+                ):
+                    raise ValueError("Refile record unavailable")
                 if file_record:
+                    # The user may have edited again while this task waited in the queue.
+                    db.refresh(file_record, with_for_update=True)
+                    metadata = preserve_edits(stored_metadata(file_record), metadata)
+                    owner_id = file_record.owner_id
                     original_file_path = file_record.original_file_path
                     # Update the processed_file_path in the database
                     file_record.processed_file_path = final_file_path
                     # Persist extracted text and AI metadata to DB for full-text search / RAG
                     file_record.ocr_text = extracted_text or None
-                    from app.utils.text_repair import REPAIR_FIELDS, retain_repair_history
-
-                    # Keep backup text private to the DB. Do not send it to providers or PDF sidecars.
-                    metadata = {k: v for k, v in (metadata or {}).items() if k not in REPAIR_FIELDS}
                     if metadata:
+                        stored = retain_repair_history(file_record, metadata)
                         try:
-                            stored = retain_repair_history(file_record, metadata)
                             file_record.ai_metadata = json.dumps(stored, ensure_ascii=False)
                         except Exception as json_exc:
                             logger.warning(f"[{task_id}] Could not serialise ai_metadata: {json_exc}")
-                        file_record.document_title = (
-                            metadata.get("title") or metadata.get("filename") or file_record.original_filename
-                        )
-                        from app.api.review_queue import enqueue_low_confidence_review
+                        file_record.document_title = document_title(metadata, file_record.original_filename)
+                        if not refile:
+                            from app.api.review_queue import enqueue_low_confidence_review
 
-                        enqueue_low_confidence_review(
-                            db,
-                            file_record,
-                            stored,
-                            settings.confidence_review_threshold,
-                        )
+                            enqueue_low_confidence_review(
+                                db,
+                                file_record,
+                                stored,
+                                settings.confidence_review_threshold,
+                            )
                     db.commit()
                     logger.info(f"[{task_id}] Updated database with processed_file_path and search fields")
 
@@ -400,7 +414,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                     # default-language translation when the document is in a
                     # different language.
                     detected_lang = metadata.get("language") if metadata else None
-                    if detected_lang and extracted_text and settings.auto_translate_enabled:
+                    if not refile and detected_lang and extracted_text and settings.auto_translate_enabled:
                         try:
                             file_record.detected_language = detected_lang
                             db.commit()
@@ -450,7 +464,13 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                 f"Suggested filename: {suggested_filename}.pdf"
             ),
         )
-        finalize_document_storage.delay(original_file, final_file_path, metadata, file_id=file_id)
+        if refile:
+            # Normal finalization also requests AI embeddings. Use just its delivery route.
+            from app.tasks.send_to_all import dispatch_document_destinations
+
+            dispatch_document_destinations(final_file_path, owner_id=owner_id, file_id=file_id)
+        else:
+            finalize_document_storage.delay(original_file, final_file_path, metadata, file_id=file_id)
 
         # After triggering final storage, delete the original file if it is in workdir/tmp.
         # SECURITY: Use pathlib for safe path validation to prevent path traversal
@@ -460,7 +480,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
             workdir_tmp_resolved = workdir_tmp_path.resolve()
 
             # Check if file is within workdir/tmp and exists
-            if original_file_path.is_relative_to(workdir_tmp_resolved) and original_file_path.exists():
+            if not refile and original_file_path.is_relative_to(workdir_tmp_resolved) and original_file_path.exists():
                 try:
                     original_file_path.unlink()
                     logger.info(f"[{task_id}] Deleted original file from {original_file}")

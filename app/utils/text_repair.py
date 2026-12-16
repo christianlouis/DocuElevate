@@ -21,6 +21,7 @@ from pypdf import PdfReader, PdfWriter
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
+from app.utils.ai_consent import current_ai_owner
 from app.utils.logging import log_task_progress
 from app.utils.pdf_repair import run_pdf_tool
 from app.utils.processing_budget import ProcessingBudget
@@ -109,20 +110,28 @@ def _metadata(record: FileRecord) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def public_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    """Never include archived OCR text or repair state in a sidecar or outgoing task."""
+    return {key: value for key, value in metadata.items() if key not in REPAIR_FIELDS}
+
+
 def retain_repair_history(record: FileRecord, extracted: dict[str, Any]) -> dict[str, Any]:
     """Merge internal repair state only from the stored record, never from AI output."""
     try:
         current = _metadata(record)
     except (TypeError, ValueError):
         current = {}
-    return {**extracted, **{key: current[key] for key in REPAIR_FIELDS if key in current}}
+    return {**public_metadata(extracted), **{key: current[key] for key in REPAIR_FIELDS if key in current}}
 
 
-def _claim(file_id: int) -> dict[str, Any] | None:
+def _claim(file_id: int, path: Path) -> dict[str, Any] | None:
     """Persist the attempt before running tools so a retry cannot repeat it."""
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
-        if not record or not has_file_role(record, record.owner_id, db, minimum_role="owner"):
+        if not record or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
+            return None
+        sources = (record.local_filename, record.processed_file_path, record.original_file_path)
+        if not any(path == (Path(settings.workdir) / "tmp" / item).resolve() for item in sources if item):
             return None
         metadata = _metadata(record)
         if "text_repair" in metadata:
@@ -136,9 +145,11 @@ def _claim(file_id: int) -> dict[str, Any] | None:
 def _finish(file_id: int, metadata: dict[str, Any], new_text: str | None) -> None:
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
-        if not record or not has_file_role(record, record.owner_id, db, minimum_role="owner"):
+        if not record or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
             raise ValueError
         current = _metadata(record)
+        if current.get("text_repair", {}).get("at") != metadata["text_repair"]["at"]:
+            raise ValueError
         current.update({key: metadata[key] for key in REPAIR_FIELDS if key in metadata})
         record.ai_metadata = json.dumps(current, ensure_ascii=False)
         if new_text is not None:
@@ -165,7 +176,7 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
         path = (tmp / filename).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             return filename, text
-        metadata = _claim(file_id)
+        metadata = _claim(file_id, path)
         if not metadata:
             return filename, text
         if path.stat().st_size > _MAX_BYTES:
@@ -205,7 +216,7 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
             os.replace(output, repaired)
             result = reason = "replaced"
             metadata["text_before_repair"] = text[:20000]
-            return str(repaired), candidate
+
     except (TimeoutError, subprocess.TimeoutExpired):
         reason = "budget_exhausted"
     except Exception as exc:
@@ -219,9 +230,15 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
                     budget.spend(time.monotonic() - start)
                     budget.save(metadata)
                 _finish(file_id, metadata, candidate if result == "replaced" else None)
+            except Exception as exc:
+                logger.warning("Could not save text repair for file %d (%s)", file_id, type(exc).__name__)
+                result = "failed"
+            try:
                 log_task_progress(
                     task_id, "repair_text", "success" if result == "replaced" else "skipped", reason, file_id=file_id
                 )
             except Exception as exc:
-                logger.warning("Could not save text repair for file %d (%s)", file_id, type(exc).__name__)
+                logger.warning("Could not log text repair for file %d (%s)", file_id, type(exc).__name__)
+    if result == "replaced" and repaired:
+        return str(repaired), candidate
     return filename, text

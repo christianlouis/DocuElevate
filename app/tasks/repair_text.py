@@ -7,6 +7,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
+from app.utils.ai_consent import ai_owner_scope
 from app.utils.text_repair import repair_text
 from app.utils.user_scope import has_file_role
 
@@ -26,7 +27,8 @@ def repair_backlog_document(self, file_id: int, owner_id: str) -> str:
         if record.original_file_path and path == Path(record.original_file_path).resolve():
             return "skipped"
         text = record.ocr_text
-    output, _ = repair_text(str(path), text, file_id, self.request.id)
+    with ai_owner_scope(owner_id):
+        output, _ = repair_text(str(path), text, file_id, self.request.id)
     if output == str(path):
         return "unchanged"
     with SessionLocal() as db:
