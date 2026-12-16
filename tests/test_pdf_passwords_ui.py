@@ -1,0 +1,126 @@
+"""Account and document controls for a caller's saved PDF passwords."""
+
+import importlib
+from unittest.mock import MagicMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import FileProcessingStep, FileRecord, FileShare, TribeMembership
+from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE
+from app.views import account
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.mark.parametrize(
+    "language,title,fields",
+    [
+        ("en", "PDF passwords", ["What is it for?", "Added on", "Last used", "Times used", "Rename", "Yes, delete"]),
+        (
+            "de",
+            "PDF-Passwörter",
+            ["Wofür ist es?", "Hinzugefügt am", "Zuletzt verwendet", "Verwendungen", "Umbenennen"],
+        ),
+    ],
+)
+def test_account_page(client: TestClient, language: str, title: str, fields: list[str]) -> None:
+    response = client.get("/account/pdf-passwords", headers={"Accept-Language": language})
+    assert response.status_code == 200
+    html = response.text
+    assert 'id="accountSidebarNav"' in html and title in html
+    assert all(field in html for field in fields)
+    assert 'x-data="pdfPasswords()"' in html and 'x-text="entry.label"' in html
+    assert html.count('type="password"') == 1
+    assert 'autocomplete="new-password"' in html and 'x-model="password"' not in html
+    assert 'name="password"' not in html
+
+
+@pytest.mark.asyncio
+async def test_account_page_requires_login() -> None:
+    request = MagicMock(session={}, url="http://localhost/account/pdf-passwords")
+    try:
+        with patch("app.auth.AUTH_ENABLED", True):
+            guarded = importlib.reload(account)
+        response = await guarded.pdf_passwords_page(request=request)
+        assert response.status_code == 302 and response.headers["location"] == "/login"
+    finally:
+        importlib.reload(account)
+
+
+@pytest.fixture
+def locked_id(db_session: Session, monkeypatch: pytest.MonkeyPatch) -> int:
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": "owner"})
+    doc = FileRecord(
+        filehash="locked",
+        original_filename="letter.pdf",
+        original_file_path="letter.pdf",
+        local_filename="letter.pdf",
+        file_size=20,
+        owner_id="owner",
+        tenant_id="test",
+        tribe_id="documents",
+    )
+    db_session.add(doc)
+    db_session.add(TribeMembership(user_id="owner", tenant_id="test", tribe_id="documents"))
+    db_session.flush()
+    db_session.add(
+        FileProcessingStep(
+            file_id=doc.id, step_name="check_text", status="failure", error_message=ENCRYPTED_PDF_MESSAGE
+        )
+    )
+    db_session.commit()
+    return doc.id
+
+
+@pytest.mark.parametrize(
+    "language,try_saved,save,label",
+    [
+        ("en", "Try my saved passwords", "Save this password for new documents", "What is it for?"),
+        (
+            "de",
+            "Meine gespeicherten Passwörter ausprobieren",
+            "Dieses Passwort für neue Dokumente speichern",
+            "Wofür ist es?",
+        ),
+    ],
+)
+def test_unlock_controls(
+    client: TestClient, locked_id: int, language: str, try_saved: str, save: str, label: str
+) -> None:
+    for path in (f"/files/{locked_id}", "/attention/failed"):
+        html = client.get(path, headers={"Accept-Language": language}).text
+        assert html.index(try_saved) < html.index('x-ref="unlockPassword"') < html.index(save) < html.index(label)
+        assert 'href="/account/pdf-passwords"' in html
+        assert 'x-model="save"' in html and 'x-if="save && !selected"' in html
+        assert 'data-save-as required maxlength="120"' in html
+        assert 'x-text="entry.label"' in html and "new-password" in html
+        assert 'name="password"' not in html
+
+
+def test_single_user_can_reach_saved_passwords_from_the_document(
+    client: TestClient, locked_id: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "multi_user_enabled", False)
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: None)
+    html = client.get(f"/files/{locked_id}").text
+    assert 'href="/account/pdf-passwords"' in html and "Try my saved passwords" in html
+    assert 'x-data="pdfPasswords()"' in client.get("/account/pdf-passwords").text
+
+
+@pytest.mark.parametrize("role", ["viewer", "editor"])
+def test_shares_do_not_load_saved_password_choices(
+    client: TestClient, db_session: Session, locked_id: int, monkeypatch: pytest.MonkeyPatch, role: str
+) -> None:
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": role})
+    db_session.add(TribeMembership(user_id=role, tenant_id="test", tribe_id="another"))
+    db_session.add(FileShare(file_id=locked_id, owner_id="owner", shared_with_user_id=role, role=role))
+    db_session.commit()
+    html = client.get(f"/files/{locked_id}").text
+    assert "Password-protected PDFs" in html
+    assert "pdf-passwords.js" not in html and "Try my saved passwords" not in html
+    assert "Save this password for new documents" not in html
+    assert ('x-ref="unlockPassword"' in html) == (role == "editor")

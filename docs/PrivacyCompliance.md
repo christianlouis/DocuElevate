@@ -48,6 +48,12 @@ DocuElevate is designed with privacy-by-design and data-minimization principles 
 
 ---
 
+### Optional saved PDF passwords
+
+Users may save credentials for future protected documents. DocuElevate stores the account identifier, an encrypted password, a user-supplied label, creation and last-use times and a use counter. Labels are readable metadata. A match can leave the label in the document owner's processing history after an entry is renamed or deleted. Failed checks can retain a document digest, attempt count and information about the set of saved entries to avoid redundant work. Other accounts with access to the document cannot see those events.
+
+Passwords use the instance encryption key and participate in key rotation. Automatic checks run locally in a time-limited subprocess. Only the owning account's entries are eligible, including for shared intake. No password is passed to the task queue. The labels-only export is available at `GET /api/pdf-passwords?labels_only=true`. Delete an entry to stop future use, or delete the account to remove the entries and owned document history. Backup retention is covered by [Account deletion](AccountDeletion.md).
+
 ## Cookie Strategy
 
 ### Cookie Classification

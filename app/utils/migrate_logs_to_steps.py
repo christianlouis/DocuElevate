@@ -11,6 +11,7 @@ from typing import Dict, List
 from sqlalchemy.orm import Session
 
 from app.models import FileProcessingStep, ProcessingLog
+from app.utils.processing_logs import PASSWORD_LOG_STEPS
 
 logger = logging.getLogger(__name__)
 
@@ -140,6 +141,9 @@ def _parse_logs_to_step_states(logs: List[ProcessingLog]) -> Dict[str, Dict]:
 
     for log in logs:
         step_name = log.step_name
+        # Historical credential events are owner-only logs, never public pipeline steps.
+        if step_name in PASSWORD_LOG_STEPS:
+            continue
         status = log.status.lower()
 
         # Initialize step state if first time seeing this step

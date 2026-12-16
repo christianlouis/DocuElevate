@@ -1387,6 +1387,10 @@ class Settings(BaseSettings):
         ),
     )
 
+    # One budget for automatic checks of the document owner's saved PDF passwords.
+    pdf_password_auto_max_mb: int = Field(default=50, ge=0)
+    pdf_password_auto_budget_seconds: float = Field(default=20, ge=0, allow_inf_nan=False)
+
     # File upload size limits (for security - see SECURITY_AUDIT.md)
     max_upload_size: int = Field(
         default=1073741824,  # 1GB in bytes (1024 * 1024 * 1024)

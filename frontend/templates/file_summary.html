@@ -9,6 +9,9 @@
   {% if can_edit %}
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
+  {% if current_user_role == "owner" %}
+  <script src="/static/js/pdf-passwords.js"></script>
+  {% endif %}
   <script src="/static/js/pdf-unlock.js"></script>
   {% endif %}
   {% endif %}
@@ -55,7 +58,7 @@
           {% else %}
             {% import "components/pdf_unlock.html" as pdf_unlock with context %}
             <p>{{ _("pdf_unlock.required") }}</p>
-            {{ pdf_unlock.form() }}
+            {{ pdf_unlock.form(saved=current_user_role == "owner") }}
             <p class="mt-2 text-sm" role="alert" x-text="unlockError"></p>
           {% endif %}
         {% else %}
@@ -124,6 +127,7 @@
 
     <div class="mb-6" aria-live="polite">
       <template x-if="queued">{{ ui.alert(_("file_summary.queued")) }}</template>
+      <p class="mt-2 text-sm text-gray-700" role="alert" x-text="unlockWarning" x-show="unlockWarning"></p>
       <template x-if="timedOut">{{ ui.alert(_("file_summary.timeout"), tone="warning") }}</template>
       <template x-if="failed">{{ ui.alert(_("file_summary.action_error"), tone="danger") }}</template>
     </div>

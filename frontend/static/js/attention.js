@@ -17,29 +17,30 @@ function attentionGroup(ids) {
     confirmDelete(targets, row = 0) {
       this.confirmation = { targets, row };
     },
-    async unlock(ids, batch = false) {
-      const input = this.$refs.unlockPassword;
-      if (this.busy || !input.reportValidity()) return;
+    async unlock(ids, batch = false, trySaved = false) {
+      const form = this.$refs.unlockForm;
+      if (this.busy || (!trySaved && !form.reportValidity())) return;
       this.busy = true;
       this.confirmation = null;
       this.groupError = this.unlockResult = '';
       this.errors = {};
       try {
-        const data = await submitPdfPassword(input, ids.slice(0, 200), batch);
+        const data = await submitPdfPassword(form, ids.slice(0, 200), batch, trySaved);
         const done = new Set(batch ? data.unlocked : [data.file_id]);
         const wrong = data.wrong_password || [];
         this.ids = this.ids.filter(id => !done.has(id));
         this.remove(done.size);
         this.unlockResult = batch
-          ? input.dataset.result.replace('{unlocked}', done.size).replace('{wrong}', wrong.length)
-          : input.dataset.queued;
+          ? form.dataset.result.replace('{unlocked}', done.size).replace('{wrong}', wrong.length)
+          : form.dataset.queued;
+        if (data.warning) this.unlockResult += ' ' + data.warning;
         this.groupError = data.detail || '';
-        for (const id of wrong) this.errors[id] = input.dataset.wrong;
+        for (const id of wrong) this.errors[id] = form.dataset.wrong;
         for (const failure of data.errors || []) {
           if (failure.error !== this.groupError) this.errors[failure.file_id] = failure.error;
         }
       } catch (error) {
-        const message = error instanceof TypeError || error instanceof SyntaxError ? input.dataset.error : error.message;
+        const message = error instanceof TypeError || error instanceof SyntaxError ? form.dataset.error : error.message;
         if (batch) this.groupError = message;
         else this.errors[ids[0]] = message;
       } finally {

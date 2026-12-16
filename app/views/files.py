@@ -25,6 +25,7 @@ from app.utils.pipeline_stages import (
     normalize_stage_name,
     stage_keys_for_pipeline_steps,
 )
+from app.utils.processing_logs import visible_processing_logs
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.split_review import count_open_split_proposals
@@ -534,7 +535,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
 
         # Get processing logs
         logs = (
-            db.query(ProcessingLog)
+            visible_processing_logs(db, request)
             .filter(ProcessingLog.file_id == file_id)
             .order_by(ProcessingLog.timestamp.asc())
             .all()

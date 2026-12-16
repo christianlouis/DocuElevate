@@ -94,16 +94,37 @@ file name and size to identify possible copies. Check the entries before confirm
 
 Open **Start → Documents that failed**. Under **Password-protected PDFs**, enter the password
 and select **Unlock** next to one document. You can also enter the password in the failure box
-on the document page. DocuElevate uses it for this request only. The filed PDF will open without
-a password.
+on the document page. The filed PDF will open without a password. By default, DocuElevate
+uses the password for this request only.
 
 If several PDFs share the password, select **Unlock all**. The result tells you how many
 documents were unlocked and how many still need a different password. Successful entries leave
-the list. Each file tried counts toward the limit of 20 attempts per account every 10 minutes.
+the list. Each password tried on each file counts toward the manual limit of 20 attempts per
+account every 10 minutes.
 If you reach the limit, wait before trying the remaining files.
 
 DocuElevate keeps the encrypted file until processing succeeds. If the file was unlocked but
 processing could not start, choose **Try again**. You do not need to enter the password again.
+
+#### Save and reuse PDF passwords
+
+When unlocking your own PDF, select **Save this password for new documents**. In **What is it
+for?**, enter a label such as “Bank statements”. Keep the password out of the label. DocuElevate
+saves it once a document unlocks. On another protected PDF you can select the label or click
+**Try my saved passwords**. Both options also work on the failed list. Editors of someone
+else’s document can enter a password for that document only.
+
+Open **Manage saved PDF passwords** in either unlock form to visit `/account/pdf-passwords`.
+You can add up to 25 passwords and see when you added each one, when it last worked and how
+often it was used. Passwords are stored encrypted and never shown again. You can rename a
+label or delete an entry. To change the password, delete its entry and add it again.
+If encryption is unavailable, you can still unlock a document without saving the password.
+
+For new protected PDFs, DocuElevate automatically tries the document owner’s saved passwords,
+most recently used first. This also applies to shared intake. By default the automatic check
+skips PDFs over 50 MB and stops after 20 seconds. If it cannot unlock a PDF, use the manual
+controls above. When no password matches, retrying the same document skips the automatic
+check until you add another password.
 
 ### Your account
 

@@ -14,6 +14,7 @@ function fileSummary(fileId, initialStatus) {
     timedOut: false,
     failed: false,
     unlockError: '',
+    unlockWarning: '',
 
     destroy() {
       clearTimeout(timer);
@@ -38,18 +39,19 @@ function fileSummary(fileId, initialStatus) {
       }
     },
 
-    async unlock() {
+    async unlock(trySaved = false) {
       if (this.busy) return;
-      const input = this.$refs.unlockPassword;
+      const form = this.$refs.unlockForm;
       this.busy = true;
       this.failed = this.timedOut = false;
       this.unlockError = '';
       try {
-        const result = await submitPdfPassword(input, [fileId], false);
+        const result = await submitPdfPassword(form, [fileId], false, trySaved);
+        this.unlockWarning = result.warning || '';
         this.queued = true;
         this.watch(result.task_id);
       } catch (error) {
-        this.unlockError = error instanceof TypeError || error instanceof SyntaxError ? input.dataset.error : error.message;
+        this.unlockError = error instanceof TypeError || error instanceof SyntaxError ? form.dataset.error : error.message;
         this.busy = false;
       }
     },

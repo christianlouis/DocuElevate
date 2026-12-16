@@ -3599,6 +3599,26 @@ SETTING_METADATA = {
         "max": 100,
         "step": 1,
     },
+    "pdf_password_auto_max_mb": {
+        "category": "Core",
+        "description": "Skip automatic PDF unlocking above this size in MB.",
+        "description_key": "pdf_unlock.auto_size",
+        "type": "integer",
+        "min": 0,
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "pdf_password_auto_budget_seconds": {
+        "category": "Core",
+        "description": "Total time in seconds for automatic password checks and writing the unlocked copy.",
+        "description_key": "pdf_unlock.auto_budget",
+        "type": "float",
+        "min": 0,
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     # File upload size limits
     "max_upload_size": {
         "category": "Core",

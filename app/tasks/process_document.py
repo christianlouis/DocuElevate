@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from pypdf.errors import FileNotDecryptedError, LimitReachedError, PdfReadError
 
@@ -46,6 +46,7 @@ from app.utils.pdf_security import (
     classify_pdf_input,
     open_pdf_reader,
 )
+from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
 from app.utils.step_manager import initialize_file_steps
 from app.utils.text_quality import check_text_quality, detect_pdf_text_source
@@ -149,6 +150,27 @@ def _pdf_page_count(pdf_path: str) -> int:
             return len(open_pdf_reader(fh).pages)
     except Exception:  # noqa: BLE001 - the normal pipeline reports unreadable PDFs
         return 0
+
+
+def _read_document_pdf(path: str, owner: str | None, mode: Literal["validate", "check", "extract"]) -> str:
+    """Reopen the working copy once if an owner password unlocked it during this task."""
+
+    def read() -> str:
+        with open(path, "rb") as file:
+            reader = open_pdf_reader(file)
+            if mode == "validate":
+                return ""
+            if mode == "check":
+                return next((text for page in reader.pages if (text := page.extract_text().strip())), "")
+            return "".join(page.extract_text() + "\n" for page in reader.pages)
+
+    try:
+        return read()
+    except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+        with SessionLocal() as db:
+            if try_saved_passwords(db, owner, path) is None:
+                raise
+    return read()
 
 
 def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[str, object]:
@@ -324,7 +346,9 @@ def _complete_index_first_document(
         file_id=file_id,
     )
 
-    for path in {original_input_path, working_path}:
+    # An automatic unlock can have changed the immutable path since this task
+    # began. Only finalize_document_storage may retire the protected source.
+    for path in {working_path} if immutable_path.endswith(UNLOCKED_SUFFIX) else {original_input_path, working_path}:
         if path and path != immutable_path and os.path.exists(path):
             os.remove(path)
     return {"status": "Queued for vector indexing", "file_id": file_id, "text_chars": len(cleaned_text)}
@@ -369,7 +393,9 @@ def _mark_index_first_pending(
         f"Index-first corpus backfill deferred: {reason}",
         file_id=file_id,
     )
-    for path in {original_input_path, working_path}:
+    for path in (
+        {working_path} if (immutable_path or "").endswith(UNLOCKED_SUFFIX) else {original_input_path, working_path}
+    ):
         if path and path != immutable_path and os.path.exists(path):
             os.remove(path)
     return {"status": "Index-first pending OCR", "file_id": file_id, "detail": reason}
@@ -927,8 +953,7 @@ def process_document(
     if force_cloud_ocr:
         if is_pdf:
             try:
-                with open(new_local_path, "rb") as file:
-                    open_pdf_reader(file)
+                _read_document_pdf(new_local_path, document_owner, "validate")
             except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
                 logger.info("[%s] Stopped forced OCR for a password-protected PDF", task_id)
                 return _mark_encrypted_pdf_password_required(task_id, file_id)
@@ -1032,13 +1057,7 @@ def process_document(
     repair_attempted = False
     while True:
         try:
-            with open(new_local_path, "rb") as file:
-                pdf_reader = open_pdf_reader(file)
-                has_text = False
-                for page in pdf_reader.pages:
-                    if page.extract_text().strip():
-                        has_text = True
-                        break
+            has_text = bool(_read_document_pdf(new_local_path, document_owner, "check"))
         except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
             logger.info("[%s] Stopped processing a password-protected PDF", task_id)
             return _mark_encrypted_pdf_password_required(task_id, file_id)
@@ -1092,10 +1111,7 @@ def process_document(
         extracted_text = poppler_text or ""
         if poppler_text is None:
             try:
-                with open(new_local_path, "rb") as file:
-                    pdf_reader = open_pdf_reader(file)
-                    for page in pdf_reader.pages:
-                        extracted_text += page.extract_text() + "\n"
+                extracted_text = _read_document_pdf(new_local_path, document_owner, "extract")
             except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
                 logger.info("[%s] Stopped processing a password-protected PDF", task_id)
                 return _mark_encrypted_pdf_password_required(task_id, file_id)

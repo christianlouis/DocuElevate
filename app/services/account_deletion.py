@@ -382,6 +382,15 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             db.query(ImapMessageLedger).filter(ImapMessageLedger.owner_key == owner_id).delete(
                 synchronize_session=False
             )
+        # The mapped owner sweep includes PdfPassword in multi-user mode.
+        # The single-account vault uses a fixed key even for a named login.
+        if not settings.multi_user_enabled:
+            from app.models import PdfPassword
+            from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
+
+            dependent_deleted += (
+                db.query(PdfPassword).filter_by(owner_id=SINGLE_USER_PRIVACY_OWNER).delete(synchronize_session=False)
+            )
         dependent_deleted += _delete_mapped_owner_rows(db, owner_id)
         db.query(LocalUser).filter(LocalUser.email == owner_id).delete(synchronize_session=False)
         tombstone.status = "deleted"
