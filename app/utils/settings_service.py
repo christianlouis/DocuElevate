@@ -1115,13 +1115,32 @@ SETTING_METADATA = {
         "restart_required": False,
         "options": KNOWN_OCR_PROVIDERS,
     },
+    "scan_cleanup_enabled": {
+        "category": "OCR Engines",
+        "description": "Straighten, orient and trim scanner borders on image-only pages before OCR.",
+        "description_key": "scan_cleanup.setting_enabled",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "scan_cleanup_max_pages": {
+        "category": "OCR Engines",
+        "description": "Skip scan clean-up for documents above this page count (default 40).",
+        "description_key": "scan_cleanup.setting_max_pages",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "ocr_embed_text_layer": {
         "category": "OCR Engines",
         "description": (
-            "Run an additional ocrmypdf pass when OCR returns text without a searchable PDF. "
+            "Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding. "
             "Extracted text remains searchable inside DocuElevate when this is disabled. "
             "Enable only when output PDFs also need selectable text and the worker has enough memory."
         ),
+        "description_key": "scan_cleanup.setting_embedding",
         "type": "boolean",
         "sensitive": False,
         "required": False,

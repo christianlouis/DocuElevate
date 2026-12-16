@@ -10,7 +10,7 @@ type: application
 version: 0.2.3
 
 # Application version — kept in sync with the VERSION file.
-appVersion: "0.242.0"
+appVersion: "0.244.0"
 keywords:
   - document-management
   - ocr

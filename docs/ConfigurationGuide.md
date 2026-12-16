@@ -1218,12 +1218,80 @@ DocuElevate supports multiple OCR engines that can be used individually or in co
 |-----------------------|---------------------------------------------------------------------------------------------------|-------------|
 | `OCR_PROVIDERS`          | Comma-separated list of OCR engines to use, e.g. `tesseract`, `azure`, `azure,tesseract`.                            | `tesseract` |
 | `OCR_MERGE_STRATEGY`     | Strategy for combining results from multiple providers: `ai_merge`, `longest`, or `primary`.                        | `ai_merge`  |
-| `OCR_EMBED_TEXT_LAYER`   | Run an additional `ocrmypdf` pass when the provider returns text only, adding selectable text to the output PDF.    | `false`     |
+| `OCR_EMBED_TEXT_LAYER`   | Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding in one pass.           | `false`     |
+| `SCAN_CLEANUP_ENABLED`   | Straighten scanned pages, correct their orientation and trim dark scanner borders before OCR.                        | `true`      |
+| `SCAN_CLEANUP_MAX_PAGES` | Skip clean-up when a PDF exceeds this page count.                                                                     | `40`        |
 
 **Supported `OCR_PROVIDERS` values**: `azure`, `tesseract`, `easyocr`, `mistral`, `google_docai`, `aws_textract`
 
 When multiple providers are listed, all run in parallel and their results are merged according to `OCR_MERGE_STRATEGY`.
 The packaged image includes Tesseract, so a fresh installation can process scans without cloud credentials.
+
+#### Scan clean-up
+
+The document worker cleans image-only pages on new PDF arrivals and explicit **Process again** requests.
+It works on the temporary copy and preserves the stored original. A PDF with text on every page is unchanged.
+Unclaimed files in a multi-user quarantine continue to OCR without clean-up until they have an editor.
+Existing files are never queued for clean-up by a background job. Set `SCAN_CLEANUP_ENABLED=false` to bypass this step.
+
+Clean-up skips PDFs larger than 100 MiB or above the page limit. Its time budget is 15 seconds per page,
+with a 60-second minimum and a 300-second maximum for the document. OCRmyPDF runs with one job.
+Border detection renders one grayscale page at a time at 100 dpi and adjusts PDF page boxes without resampling
+the scan. Clean-up skips the document if this render would exceed 32 megapixels.
+If a tool fails or time runs out, the processing log records a skipped step and OCR continues on the unchanged copy.
+
+To reproduce the synthetic test on Linux, install DejaVu Sans and the English and German Tesseract language packs.
+Run `PYTHONPATH=. python scripts/benchmark_scan_cleanup.py ./benchmark-scans --synthetic --parallel 6` from the
+repository root. Omit `--synthetic` to use an existing directory of scanned PDFs. The benchmark uses local OCR
+without external AI or delivery. It reports nearest-rank p95 from admission to a free worker through OCR and
+peak resident memory per Python worker, excluding child processes.
+
+The local Linux container test used six workers, OCRmyPDF 17.15.1, Tesseract with `eng+deu` and one OpenMP
+thread. Its 50 synthetic 150 dpi invoices covered 346 pages, ranging from 1 to 60 pages per file, with five
+files over 40 pages. Scans were skewed by up to 3 degrees and every tenth page was upside down.
+
+| Clean-up | Median / doc | p95 / doc | Median / page | p95 / page | Peak worker | Skipped by limits | OCR results |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off, first run | 5.965 s | 124.992 s | 2.685 s | 3.907 s | 165.86 MiB | 0% | 50/50 |
+| Up to 60 pages | 15.459 s | 309.120 s | 7.195 s | 9.598 s | 145.13 MiB | 0% | 50/50 |
+| Off, second run | 5.182 s | 93.489 s | 2.447 s | 3.014 s | 131.46 MiB | 0% | 50/50 |
+| Up to 40 pages | 14.938 s | 123.422 s | 6.649 s | 9.405 s | 135.80 MiB | 10% | 50/50 |
+
+With the 60-page limit, p95 through OCR rose by 184.13 seconds (147.3%). A second run with
+`SCAN_CLEANUP_MAX_PAGES=40` on the same scans showed an increase of 29.93 seconds (32.0%). Both exceeded the
+targets of 20 seconds and 30%. The five longest files bypassed clean-up at 40 pages, and the two baseline
+measurements differed by 31.50 seconds. The 300-second limit applies only to clean-up and text repair.
+Regular OCR takes additional time.
+
+To control for competing work, three further pairs used the same files on six dedicated Docker guest cores
+(`--cpuset-cpus=2,4,6,8,10,12` on an Intel i7-11700K). The second pair ran the enabled variant first.
+The table shows off → on with the 40-page limit. All three pairs met both p95 targets. Every run returned
+OCR text for all 50 files. Clean-up skipped the five longest PDFs (10%) when enabled.
+
+| Pair | Median / doc | p95 / doc | p95 change | Median / page | p95 / page | Peak worker |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 4.302 → 13.459 s | 110.756 → 95.380 s | −15.376 s (−13.9%) | 2.022 → 5.705 s | 2.670 → 8.549 s | 147.35 → 134.53 MiB |
+| 2 | 4.871 → 13.183 s | 113.053 → 88.219 s | −24.834 s (−22.0%) | 2.371 → 5.662 s | 3.097 → 7.766 s | 146.92 → 134.17 MiB |
+| 3 | 5.466 → 13.095 s | 109.839 → 113.662 s | +3.823 s (+3.5%) | 2.731 → 6.173 s | 3.385 → 7.626 s | 146.75 → 134.66 MiB |
+
+These repeats support the default of 40 pages. The median of the three p95 measurements was 110.756 seconds
+off and 95.380 seconds on. The longest documents received the same OCR-only treatment in both variants, so
+their timing can vary with load. Typical short scans took longer with clean-up. Measure on representative
+scans and hardware before rollout.
+
+To track the clean-up step alone over the last week on PostgreSQL, run
+
+```sql
+SELECT status, count(*) AS documents,
+       percentile_cont(0.95) WITHIN GROUP (
+         ORDER BY (detail::jsonb ->> 'seconds')::double precision
+       ) AS p95_seconds
+FROM processing_logs
+WHERE step_name = 'clean_scan'
+  AND status IN ('success', 'skipped')
+  AND timestamp >= now() - interval '7 days'
+GROUP BY status;
+```
 
 #### Embedded Text Quality Check
 
@@ -1267,7 +1335,7 @@ Not all OCR providers embed a searchable text layer in the output PDF. The table
 | `google_docai`    | ❌ No (text only)      | Google Cloud Document AI returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
 | `aws_textract`    | ❌ No (text only)      | AWS Textract returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
 
-The extracted OCR text is always indexed and searchable inside DocuElevate. Set `OCR_EMBED_TEXT_LAYER=true` if output PDFs must also contain selectable text. For providers that do **not** return a searchable PDF, this runs an additional `ocrmypdf --skip-text` pass. The second OCR pass is more CPU- and memory-intensive, so it is disabled by default. When enabled, the step is skipped gracefully if `ocrmypdf` is unavailable on `PATH`.
+The extracted OCR text is always indexed and searchable inside DocuElevate. Set `OCR_EMBED_TEXT_LAYER=true` if output PDFs must also contain selectable text. With Tesseract as the sole provider, scan clean-up and text embedding share one OCRmyPDF call. The OCR stage reads that layer directly. Other text-only providers can require an additional `ocrmypdf --skip-text` pass. Embedding is disabled by default and skipped if OCRmyPDF is unavailable.
 
 #### Azure Document Intelligence
 

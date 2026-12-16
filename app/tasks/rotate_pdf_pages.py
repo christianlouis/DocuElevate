@@ -50,7 +50,14 @@ def determine_rotation_angle(detected_angle):
 
 
 @celery.task(base=BaseTaskWithRetry, bind=True)
-def rotate_pdf_pages(self, filename: str, extracted_text: str, rotation_data=None, file_id: int = None):
+def rotate_pdf_pages(
+    self,
+    filename: str,
+    extracted_text: str,
+    rotation_data=None,
+    file_id: int = None,
+    handled_pages: list[int] | None = None,
+):
     """
     Rotates pages in a PDF document based on detected rotation angles.
 
@@ -59,6 +66,7 @@ def rotate_pdf_pages(self, filename: str, extracted_text: str, rotation_data=Non
         extracted_text: The extracted text from the document
         rotation_data: Optional rotation data dictionary {page_index: angle}
         file_id: Optional file ID to pass through to subsequent tasks
+        handled_pages: Zero-based page indices already turned by scan clean-up.
     """
     try:
         task_id = self.request.id
@@ -90,7 +98,8 @@ def rotate_pdf_pages(self, filename: str, extracted_text: str, rotation_data=Non
         normalized_rotation_data = {}
         for key, value in rotation_data.items():
             try:
-                normalized_rotation_data[int(key)] = float(value)
+                if not handled_pages or int(key) not in handled_pages:
+                    normalized_rotation_data[int(key)] = float(value)
             except (ValueError, TypeError):
                 logger.warning(f"[{task_id}] Invalid rotation data key-value: {key}:{value}")
 
