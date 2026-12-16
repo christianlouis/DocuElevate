@@ -1172,6 +1172,10 @@ def skip_delivery(request: Request, body: SkipDeliveryRequest, db: DbSession) ->
     """Acknowledge failed uploads without changing other steps or scheduling work."""
     owner = get_current_owner_id(request)
     ids = sorted(set(body.file_ids))
+    missing = HTTPException(status_code=404, detail=translate("delivery.not_found", _metadata_locale(request)))
+    if ids[-1] > 2**63 - 1:
+        # A JSON integer can exceed the range accepted by the database driver.
+        raise missing
     records = (
         own_files(db.query(FileRecord), request, owner)
         .options(
@@ -1184,7 +1188,6 @@ def skip_delivery(request: Request, body: SkipDeliveryRequest, db: DbSession) ->
         .with_for_update()
         .all()
     )
-    missing = HTTPException(status_code=404, detail=translate("delivery.not_found", _metadata_locale(request)))
     if len(records) != len(ids) or any(
         not has_file_role(record, owner, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in records
     ):

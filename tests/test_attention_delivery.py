@@ -170,7 +170,7 @@ def test_skip_rejects_foreign_missing_and_unauthorized_documents(client: TestCli
     old = [_step(db_session, file, PERSONAL, "timeout") for file in (mine, foreign)]
     db_session.commit()
     with patch("app.api.files.invalidate_attention_counts") as invalidate:
-        for ids in ([mine.id, foreign.id], [999999]):
+        for ids in ([mine.id, foreign.id], [999999], [mine.id, 2**63]):
             assert client.post(SKIP, json={"file_ids": ids, "destination": PERSONAL}).status_code == 404
         assert client.post(SKIP, json={"file_ids": [mine.id], "destination": "upload_to_s3"}).status_code == 404
         with patch("app.api.files.has_file_role", return_value=False):
