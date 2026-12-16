@@ -17,9 +17,9 @@ from typing import Annotated, Any, List, Literal, Optional, cast
 import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 from sqlalchemy import asc, desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_login
@@ -52,7 +52,7 @@ from app.utils.input_validation import validate_search_query, validate_sort_fiel
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
-from app.utils.start_page import invalidate_attention_counts
+from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
@@ -1156,6 +1156,61 @@ def bulk_tag_files(request: Request, body: BulkTagRequest, db: DbSession):
 
 MAX_REDELIVER_FILES = 5000
 REDELIVER_PENDING_MIN_AGE_MINUTES = 60
+
+
+class SkipDeliveryRequest(BaseModel):
+    """Skip one explicit upload destination on the selected documents only."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    file_ids: list[PositiveInt] = Field(min_length=1, max_length=500)
+    destination: str = Field(max_length=100, pattern=r"^upload_to_[a-zA-Z0-9_]+$")
+
+
+@router.post("/files/skip-delivery")
+@require_login
+def skip_delivery(request: Request, body: SkipDeliveryRequest, db: DbSession) -> dict[str, list[int]]:
+    """Acknowledge failed uploads without changing other steps or scheduling work."""
+    owner = get_current_owner_id(request)
+    ids = sorted(set(body.file_ids))
+    records = (
+        own_files(db.query(FileRecord), request, owner)
+        .options(
+            load_only(
+                FileRecord.id, FileRecord.owner_id, FileRecord.tenant_id, FileRecord.tribe_id, FileRecord.is_private
+            )
+        )
+        .filter(FileRecord.id.in_(ids))
+        .order_by(FileRecord.id)
+        .with_for_update()
+        .all()
+    )
+    missing = HTTPException(status_code=404, detail=translate("delivery.not_found", _metadata_locale(request)))
+    if len(records) != len(ids) or any(
+        not has_file_role(record, owner, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in records
+    ):
+        raise missing
+    target = db.query(FileProcessingStep).filter(
+        FileProcessingStep.file_id.in_(ids), FileProcessingStep.step_name == body.destination
+    )
+    steps = target.order_by(FileProcessingStep.file_id).with_for_update().all()
+    if len(steps) != len(ids):
+        raise missing
+    changed = [step.file_id for step in steps if step.status == "failure"]
+    if changed:
+        now = datetime.now(timezone.utc)
+        message = translate(
+            "delivery_list.skipped_by", owner=owner or translate("delivery_list.local_user"), date=now.date()
+        )
+        updated = target.filter(FileProcessingStep.status == "failure", FileProcessingStep.file_id.in_(changed)).update(
+            {"status": "skipped", "error_message": message, "completed_at": now, "delivery_override": None},
+            synchronize_session=False,
+        )
+        if updated != len(changed):
+            db.rollback()
+            raise HTTPException(status_code=409, detail=translate("delivery.busy", _metadata_locale(request)))
+        db.commit()
+        invalidate_attention_counts(owner)
+    return {"skipped_ids": changed}
 
 
 class BulkRedeliverRequest(BaseModel):

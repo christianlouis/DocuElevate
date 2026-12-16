@@ -225,7 +225,7 @@
       {% endif %}
       {% if attention.delivery_incomplete %}
       {{ ui.stat_tile(_("index.attention_undelivered"), format_number_l10n(attention.delivery_incomplete), icon="fas fa-truck",
-                      tone="warning", hint=_("index.attention_undelivered_hint"), href="/files?status=delivery_incomplete") }}
+                      tone="warning", hint=_("index.attention_undelivered_hint"), href="/attention/delivery") }}
       {% endif %}
       {% if attention.paused_destinations %}
       {% set paused_names = [] %}
