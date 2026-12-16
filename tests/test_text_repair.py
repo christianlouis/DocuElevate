@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.review_queue import enqueue_low_confidence_review
 from app.config import settings
-from app.models import FileRecord
+from app.models import FileRecord, TribeMembership
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
+from app.utils.ai_consent import ai_owner_scope
 from app.utils.text_repair import repair_text, retain_repair_history
 
 GOOD = "Die Rechnung und der Betrag sind auf Seite eins. Bitte geben Sie die Nummer an. " * 5
@@ -77,6 +78,68 @@ def test_replace_once(document, db_session: Session) -> None:
     assert record.ocr_text == text and stored["ai_level"] == 1
     assert stored["text_before_repair"] == BAD and stored["text_repair"]["result"] == "replaced"
     assert retain_repair_history(record, {})["text_repair"] == stored["text_repair"]
+
+
+def test_provider_retry_reuses_repaired_pdf_and_text(document, db_session: Session) -> None:
+    """Celery can retry with the old arguments after a transient provider failure."""
+    path, record = document
+    provider = Mock()
+    provider.chat_completion.side_effect = [TimeoutError(), '{"title":"Test","confidence_score":70}']
+    module = "app.tasks.extract_metadata_with_gpt."
+    with (
+        patch(RUN, side_effect=recognize) as run,
+        patch("app.database.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+        patch(module + "get_ai_provider", return_value=provider),
+        patch(module + "ai_enabled_for_file", return_value=True),
+        patch(module + "is_ai_provider_configured", return_value=True),
+        patch(module + "log_task_progress"),
+        patch(module + "embed_metadata_into_pdf") as embed,
+        ai_owner_scope("alice"),
+    ):
+        extract_metadata_with_gpt.request.id = "job"
+        with pytest.raises(TimeoutError):
+            extract_metadata_with_gpt.__wrapped__(path.name, BAD, 1)
+        embed.delay.assert_not_called()
+        result = extract_metadata_with_gpt.__wrapped__(path.name, BAD, 1)
+        run.assert_called_once()
+        embed.delay.assert_called_once()
+        repaired, text, metadata, file_id = embed.delay.call_args.args
+        assert file_id == record.id and Path(repaired) != path and Path(repaired).is_file()
+        assert text == GOOD.strip()
+        assert result["s3_file"] == path.name and "text_repair" not in metadata and "text_before_repair" not in metadata
+        for call in provider.chat_completion.call_args_list:
+            assert call.kwargs["model"] == (settings.ai_model or settings.openai_model)
+            assert GOOD.strip() in str(call.kwargs["messages"])
+
+
+def test_retry_requires_owner_and_current_copies(
+    document, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A retry cannot read a different owner's repaired text or reuse changed working files."""
+    path, record = document
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    record.tenant_id, record.tribe_id = "test", "team"
+    for user in ("alice", "bob"):
+        db_session.add(TribeMembership(tenant_id="test", tribe_id="team", user_id=user))
+    db_session.commit()
+    with patch(RUN, side_effect=recognize) as run, ai_owner_scope("alice"):
+        output, text = repair_text(path.name, BAD, 1, "job")
+        assert text == GOOD.strip()
+        with ai_owner_scope("bob"):
+            assert repair_text(path.name, BAD, 1, "job") == (path.name, BAD)
+        assert repair_text(path.name, BAD, 1, "job") == (output, text)
+        Path(output).write_bytes(b"changed")
+        assert repair_text(path.name, BAD, 1, "job") == (path.name, BAD)
+        run.assert_called_once()
+
+
+def test_retry_rejects_replaced_source(document) -> None:
+    path, _ = document
+    with patch(RUN, side_effect=recognize) as run:
+        assert repair_text(path.name, BAD, 1, "job")[1] == GOOD.strip()
+        path.write_bytes(path.read_bytes() + b"\n% new version")
+        assert repair_text(path.name, BAD, 1, "job") == (path.name, BAD)
+        run.assert_called_once()
 
 
 def test_good_and_worse(document, db_session: Session) -> None:

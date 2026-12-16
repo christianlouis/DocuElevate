@@ -118,6 +118,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                     file_id = file_record.id
 
     # Both the native text and OCR branches converge here, before prompt construction.
+    input_name = os.path.basename(filename)
     filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
     ai_off_for_account = not ai_enabled_for_file(file_id)
     if ai_off_for_account or not is_ai_provider_configured():
@@ -136,7 +137,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         )
         existing = _metadata_for_embedding(file_id, {})
         embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
-        return {"s3_file": os.path.basename(filename), "metadata": existing, "skipped": True}
+        return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = settings.ai_model or settings.openai_model
     metadata_text, original_tokens, sampled_tokens = _sample_text_for_metadata(
@@ -250,7 +251,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         metadata = _metadata_for_embedding(file_id, metadata)
         embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id)
 
-        return {"s3_file": os.path.basename(filename), "metadata": metadata}
+        return {"s3_file": input_name, "metadata": metadata}
 
     except Exception as e:
         # Keep transient upstream failures visible to Celery's retry policy.

@@ -30,7 +30,7 @@ from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 _MAX_BYTES = 100 * 1024 * 1024
-REPAIR_FIELDS = ("text_repair", "text_before_repair", "processing_budget")
+REPAIR_FIELDS = ("text_repair", "text_before_repair", "processing_budget", "scan_cleanup_copy")
 
 
 def _left(deadline: float) -> float:
@@ -124,28 +124,61 @@ def retain_repair_history(record: FileRecord, extracted: dict[str, Any]) -> dict
     return {**public_metadata(extracted), **{key: current[key] for key in REPAIR_FIELDS if key in current}}
 
 
-def _claim(file_id: int, path: Path) -> dict[str, Any] | None:
-    """Persist the attempt before running tools so a retry cannot repeat it."""
+def _source_version(path: Path) -> list[str | int]:
+    """Identify a specific working copy without storing its absolute path."""
+    stat = path.stat()
+    return [path.name, stat.st_ino, stat.st_size, stat.st_mtime_ns]
+
+
+def _owns_source(record: FileRecord, path: Path) -> bool:
+    sources = (record.local_filename, record.processed_file_path, record.original_file_path)
+    return any(path == (Path(settings.workdir) / "tmp" / item).resolve() for item in sources if item)
+
+
+def _claim(file_id: int, path: Path) -> dict[str, Any] | tuple[str, str] | None:
+    """Claim the first attempt or resume the same repaired input after a provider retry."""
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
         if not record or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
             return None
-        sources = (record.local_filename, record.processed_file_path, record.original_file_path)
-        if not any(path == (Path(settings.workdir) / "tmp" / item).resolve() for item in sources if item):
+        if not _owns_source(record, path):
             return None
         metadata = _metadata(record)
         if "text_repair" in metadata:
+            # Celery retries the original task arguments, including the broken text.
+            previous = metadata["text_repair"]
+            if not isinstance(previous, dict) or previous.get("result") != "replaced" or not record.ocr_text:
+                return None
+            version = previous.get("working_copy")
+            name = version[0] if isinstance(version, list) and version else None
+            if not isinstance(name, str) or not re.fullmatch(rf"repair-{file_id}-[a-z0-9_]+\.pdf", name):
+                return None
+            copy = Path(settings.workdir) / "tmp" / name
+            if (
+                previous.get("source") == _source_version(path)
+                and not copy.is_symlink()
+                and copy.is_file()
+                and _source_version(copy) == version
+            ):
+                return str(copy), record.ocr_text
             return None
-        metadata["text_repair"] = {"ran": True, "at": datetime.now(timezone.utc).isoformat(), "result": "failed"}
+        metadata["text_repair"] = {
+            "ran": True,
+            "at": datetime.now(timezone.utc).isoformat(),
+            "result": "failed",
+            "source": _source_version(path),
+        }
         record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
         db.commit()
         return metadata
 
 
-def _finish(file_id: int, metadata: dict[str, Any], new_text: str | None) -> None:
+def _finish(file_id: int, path: Path, metadata: dict[str, Any], new_text: str | None) -> None:
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
         if not record or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
+            raise ValueError
+        if not _owns_source(record, path) or metadata["text_repair"]["source"] != _source_version(path):
             raise ValueError
         current = _metadata(record)
         if current.get("text_repair", {}).get("at") != metadata["text_repair"]["at"]:
@@ -173,12 +206,17 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
             return filename, text
         root = Path(settings.workdir).resolve()
         tmp = root / "tmp"
+        if tmp.is_symlink() or (tmp / filename).is_symlink():
+            return filename, text
         path = (tmp / filename).resolve()
         if not path.is_relative_to(root) or not path.is_file():
             return filename, text
-        metadata = _claim(file_id, path)
-        if not metadata:
+        claim = _claim(file_id, path)
+        if isinstance(claim, tuple):
+            return claim
+        if not claim:
             return filename, text
+        metadata = claim
         if path.stat().st_size > _MAX_BYTES:
             reason = "size_limit"
             return filename, text
@@ -211,10 +249,13 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
             if len(PdfReader(output).pages) != pages:
                 raise ValueError
             _left(deadline)
-            with tempfile.NamedTemporaryFile(dir=tmp, suffix=".pdf", delete=False) as handle:
+            with tempfile.NamedTemporaryFile(
+                dir=tmp, prefix=f"repair-{file_id}-", suffix=".pdf", delete=False
+            ) as handle:
                 repaired = Path(handle.name)
             os.replace(output, repaired)
             result = reason = "replaced"
+            metadata["text_repair"]["working_copy"] = _source_version(repaired)
             metadata["text_before_repair"] = text[:20000]
 
     except (TimeoutError, subprocess.TimeoutExpired):
@@ -229,10 +270,15 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
                 if budget:
                     budget.spend(time.monotonic() - start)
                     budget.save(metadata)
-                _finish(file_id, metadata, candidate if result == "replaced" else None)
+                _finish(file_id, path, metadata, candidate if result == "replaced" else None)
             except Exception as exc:
                 logger.warning("Could not save text repair for file %d (%s)", file_id, type(exc).__name__)
                 result = "failed"
+            if result != "replaced" and repaired:
+                try:
+                    repaired.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not remove temporary repair for file %d", file_id)
             try:
                 log_task_progress(
                     task_id, "repair_text", "success" if result == "replaced" else "skipped", reason, file_id=file_id

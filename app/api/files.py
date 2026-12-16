@@ -50,6 +50,7 @@ from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info,
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.text_repair import public_metadata
 from app.utils.user_scope import (
     apply_owner_filter,
     get_current_owner_id,
@@ -1362,7 +1363,7 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     )
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     db.commit()
-    return {"metadata": metadata, "refile_available": delivered is not None}
+    return {"metadata": public_metadata(metadata), "refile_available": delivered is not None}
 
 
 @router.post("/files/{file_id}/refile")
@@ -1614,7 +1615,7 @@ def _retry_pipeline_step(
 
         # A refile needs the existing searchable PDF. Never guess a temporary path
         # from a basename, or give this request to the AI extraction retry below.
-        metadata = stored_metadata(file_record)
+        metadata = public_metadata(stored_metadata(file_record))
         if not metadata:
             raise HTTPException(status_code=409, detail=translate("metadata.missing", locale))
         workdir = Path(settings.workdir).resolve()

@@ -176,3 +176,9 @@
 - **Vulnerability.** CodeQL flagged a path from request language preferences to translation filenames in the new metadata endpoints. Existing membership checks already restricted accepted languages.
 - **Learning.** A validated input can still carry request data into a filesystem operation.
 - **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
+
+## 2026-12-16 - OCR repair history in metadata
+
+- **Vulnerability.** A correction response and a queued refile could include the original OCR text and internal repair state.
+- **Learning.** Manual editing and refiling read the same stored metadata as the repair worker.
+- **Prevention.** Filter both outgoing payloads. Before a retry reuses repaired input, verify ownership and the versions of the source and temporary PDF.
