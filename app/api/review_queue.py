@@ -11,9 +11,9 @@ from sqlalchemy.orm import Session, defer
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
-from app.utils import start_page
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.metadata_prompt import filename_date
+from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/review-queue", tags=["review-queue"])
@@ -94,7 +94,7 @@ def review_items(
     for whitespace in ("\n", "\r", "\t", "\f"):
         text = func.replace(text, whitespace, "")
     has_text = func.length(func.trim(text)) > 0
-    query = start_page.own_files(
+    query = own_files(
         db.query(DocumentReviewItem, FileRecord, has_text.label("has_text")).join(
             FileRecord, DocumentReviewItem.file_id == FileRecord.id
         ),
@@ -152,7 +152,7 @@ def list_review_queue(
 def bulk_resolve_review_items(body: BulkReviewResolution, request: Request, db: DbSession) -> dict[str, list[int]]:
     """Close only pending items owned by the caller, without disclosing other IDs."""
     owner_id = get_current_owner_id(request)
-    query = start_page.own_files(
+    query = own_files(
         db.query(DocumentReviewItem, FileRecord).join(FileRecord, DocumentReviewItem.file_id == FileRecord.id),
         request,
         owner_id,
@@ -174,9 +174,8 @@ def bulk_resolve_review_items(body: BulkReviewResolution, request: Request, db: 
         item.resolved_by = owner_id
         changed.append(item.id)
     db.commit()
-    invalidate = getattr(start_page, "invalidate_attention_counts", None)
-    if changed and invalidate is not None:
-        invalidate(owner_id)
+    if changed:
+        invalidate_attention_counts(owner_id)
     return {"changed_ids": changed}
 
 
@@ -203,6 +202,7 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
     item.resolution_note = body.note
     item.resolved_at = datetime.now(timezone.utc)
     db.commit()
+    invalidate_attention_counts(get_current_owner_id(request))
     db.refresh(item)
     return _to_review_response(item, file_record)
 

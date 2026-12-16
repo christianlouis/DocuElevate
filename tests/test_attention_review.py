@@ -110,7 +110,7 @@ def test_bulk_changes_only_pending_owned_items(client: TestClient, db_session: S
     db_session.add(FileShare(file_id=foreign.file_id, owner_id="bob", shared_with_user_id="alice", role="editor"))
     db_session.commit()
     payload = {"item_ids": [one.id, two.id, one.id, closed.id, foreign.id, 99999], "status": status}
-    with patch("app.utils.start_page.invalidate_attention_counts", create=True) as invalidate:
+    with patch("app.api.review_queue.invalidate_attention_counts") as invalidate:
         response = client.post(QUEUE + "bulk-resolve", json=payload)
         invalidate.assert_called_once_with("alice")
     assert response.status_code == 200 and response.json()["changed_ids"] == [one.id, two.id]
@@ -119,7 +119,7 @@ def test_bulk_changes_only_pending_owned_items(client: TestClient, db_session: S
         assert item.status == status and item.resolved_by == "alice" and item.resolved_at is not None
     assert foreign.status == "pending" and foreign.resolved_by is None
     assert closed.status == "dismissed" and closed.resolved_at is None
-    with patch("app.utils.start_page.invalidate_attention_counts", create=True) as invalidate:
+    with patch("app.api.review_queue.invalidate_attention_counts") as invalidate:
         assert client.post(QUEUE + "bulk-resolve", json=payload).json()["changed_ids"] == []
         invalidate.assert_not_called()
     assert "Nothing waits for your review." in client.get(PAGE).text
