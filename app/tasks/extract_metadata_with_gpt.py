@@ -84,7 +84,9 @@ def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
-def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: int = None):
+def extract_metadata_with_gpt(
+    self, filename: str, cleaned_text: str, file_id: int = None, *, allow_text_repair: bool = True
+):
     """
     Uses OpenAI to classify document metadata.
 
@@ -92,6 +94,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         filename: Can be either a basename (e.g., "file.pdf") or a full path (e.g., "/workdir/processed/file.pdf")
         cleaned_text: The extracted text from the document
         file_id: Optional file ID for tracking
+        allow_text_repair: False for the scheduled metadata-only backfill of existing documents.
     """
     task_id = self.request.id
     logger.info(f"[{task_id}] Starting metadata extraction for: {filename}")
@@ -119,7 +122,10 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
 
     # Both the native text and OCR branches converge here, before prompt construction.
     input_name = os.path.basename(filename)
-    filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
+    if allow_text_repair:
+        filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
+    # A disposable repair filename must never become the name used for delivery.
+    embed_options = {"fallback_name": input_name} if os.path.basename(filename) != input_name else {}
     ai_off_for_account = not ai_enabled_for_file(file_id)
     if ai_off_for_account or not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
@@ -136,7 +142,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             file_id=file_id,
         )
         existing = _metadata_for_embedding(file_id, {})
-        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
+        embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id, **embed_options)
         return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = settings.ai_model or settings.openai_model
@@ -249,7 +255,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id
         )
         metadata = _metadata_for_embedding(file_id, metadata)
-        embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id)
+        embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id, **embed_options)
 
         return {"s3_file": input_name, "metadata": metadata}
 

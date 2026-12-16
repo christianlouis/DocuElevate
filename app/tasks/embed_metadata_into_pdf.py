@@ -21,7 +21,7 @@ from app.utils import get_unique_filepath_with_counter, log_task_progress, remov
 from app.utils.ai_consent import current_ai_owner
 from app.utils.file_metadata import document_title, preserve_edits, stored_metadata
 from app.utils.filename_utils import sanitize_filename
-from app.utils.text_repair import public_metadata, retain_repair_history
+from app.utils.text_repair import _source_version, public_metadata, retain_repair_history
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -211,9 +211,30 @@ def _remove_quietly(path: str, task_id: str | None) -> None:
         logger.warning("[%s] Could not remove temporary file %s: %s", task_id, path, exc)
 
 
+def _remove_superseded_input(source: Path, repaired: Path, repair: dict, task_id: str | None) -> None:
+    """Discard only the exact temporary intake replaced by this successfully embedded repair."""
+    tmp = Path(settings.workdir) / TMP_SUBDIR
+    try:
+        if tmp.is_symlink() or source.is_symlink() or repaired.is_symlink():
+            return
+        if source.parent.resolve() != tmp.resolve() or repaired.parent.resolve() != tmp.resolve():
+            return
+        if repair.get("source") == _source_version(source) and repair.get("working_copy") == _source_version(repaired):
+            source.unlink()
+    except OSError:
+        logger.warning("[%s] Could not clean up superseded scan input", task_id)
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def embed_metadata_into_pdf(
-    self, local_file_path: str, extracted_text: str, metadata: dict, file_id: int | None = None, *, refile: bool = False
+    self,
+    local_file_path: str,
+    extracted_text: str,
+    metadata: dict,
+    file_id: int | None = None,
+    *,
+    refile: bool = False,
+    fallback_name: str | None = None,
 ):
     """
     Embeds extracted metadata into the PDF's standard metadata fields.
@@ -326,7 +347,10 @@ def embed_metadata_into_pdf(
 
         # Use the suggested filename from metadata; if not provided, use the original basename.
         # SECURITY: Sanitize filename to prevent path traversal vulnerabilities
-        suggested_filename = metadata.get("filename", os.path.splitext(os.path.basename(local_file_path))[0])
+        default_name = os.path.splitext(os.path.basename(local_file_path))[0]
+        suggested_filename = metadata.get("filename", default_name)
+        if fallback_name and not metadata.get("filename"):
+            suggested_filename = os.path.basename(fallback_name)
         # Sanitize the filename to remove path separators and dangerous characters
         suggested_filename = sanitize_filename(suggested_filename)
         # Remove any extension and then add .pdf
@@ -356,6 +380,7 @@ def embed_metadata_into_pdf(
 
         # Get the original_file_path from the database
         original_file_path = None
+        superseded = None
         with SessionLocal() as db:
             if file_id:
                 file_record = db.query(FileRecord).filter_by(id=file_id).first()
@@ -367,7 +392,18 @@ def embed_metadata_into_pdf(
                 if file_record:
                     # The user may have edited again while this task waited in the queue.
                     db.refresh(file_record, with_for_update=True)
-                    metadata = preserve_edits(stored_metadata(file_record), metadata)
+                    previous = stored_metadata(file_record)
+                    metadata = preserve_edits(previous, metadata)
+                    repair = previous.get("text_repair")
+                    if (
+                        fallback_name
+                        and not refile
+                        and isinstance(repair, dict)
+                        and file_record.local_filename
+                        and file_record.local_filename != file_record.original_file_path
+                        and has_file_role(file_record, current_ai_owner(), db, minimum_role="owner")
+                    ):
+                        superseded = (Path(settings.workdir) / TMP_SUBDIR / file_record.local_filename, repair)
                     owner_id = file_record.owner_id
                     original_file_path = file_record.original_file_path
                     # Update the processed_file_path in the database
@@ -471,6 +507,8 @@ def embed_metadata_into_pdf(
             dispatch_document_destinations(final_file_path, owner_id=owner_id, file_id=file_id)
         else:
             finalize_document_storage.delay(original_file, final_file_path, metadata, file_id=file_id)
+            if superseded:
+                _remove_superseded_input(superseded[0], Path(original_file), superseded[1], task_id)
 
         # After triggering final storage, delete the original file if it is in workdir/tmp.
         # SECURITY: Use pathlib for safe path validation to prevent path traversal

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.attention import failure_details
 from app.utils.cache import cache_get, cache_set
-from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
@@ -143,13 +143,7 @@ def files_page(
         # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
         query = apply_destination_filter(query, db, storage_provider, status)
 
-        # Apply tags filter (AND logic)
-        if tags:
-            tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
-            for tag in tag_list:
-                # Escape SQL LIKE wildcards to prevent unintended pattern matching
-                escaped_tag = tag.replace("%", r"\%").replace("_", r"\_")
-                query = query.filter(FileRecord.ai_metadata.ilike(f"%{escaped_tag}%"))
+        query = apply_tag_filter(query, db, tags)
 
         # Apply OCR quality filter
         if ocr_quality == "poor":

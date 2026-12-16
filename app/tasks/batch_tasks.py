@@ -31,7 +31,10 @@ import os
 from collections.abc import Mapping
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
+from itertools import islice
 from pathlib import Path
+
+from sqlalchemy import or_
 
 from app.celery_app import celery
 from app.config import settings
@@ -48,6 +51,7 @@ from app.models import (
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.utils.pdf_security import INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE
+from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -571,6 +575,17 @@ def prune_old_notifications(retention_days: int = _NOTIFICATION_RETENTION_DAYS) 
 _METADATA_BACKFILL_BATCH_SIZE: int = 50
 
 
+def _missing_metadata(raw: str | None) -> bool:
+    """Treat scan/repair state alone as missing metadata, leaving legacy rows untouched."""
+    if not raw:
+        return True
+    try:
+        metadata = json.loads(raw)
+    except (ValueError, RecursionError):
+        return False
+    return isinstance(metadata, dict) and bool(metadata) and not public_metadata(metadata)
+
+
 @celery.task(name="app.tasks.batch_tasks.backfill_missing_metadata")
 def backfill_missing_metadata(batch_size: int = _METADATA_BACKFILL_BATCH_SIZE) -> dict:
     """
@@ -606,27 +621,44 @@ def backfill_missing_metadata(batch_size: int = _METADATA_BACKFILL_BATCH_SIZE) -
                 .subquery()
             )
 
-            candidates = (
-                db.query(FileRecord)
+            # Narrow the scan to empty rows and possible internal-only objects. Parse
+            # before applying the batch limit so completed documents cannot starve it.
+            rows = (
+                db.query(FileRecord.id, FileRecord.owner_id, FileRecord.ai_metadata)
                 .filter(FileRecord.is_duplicate.is_(False))
                 .filter(FileRecord.ocr_text.isnot(None))
                 .filter(FileRecord.ocr_text != "")
-                .filter((FileRecord.ai_metadata.is_(None)) | (FileRecord.ai_metadata == ""))
+                .filter(
+                    or_(
+                        FileRecord.ai_metadata.is_(None),
+                        FileRecord.ai_metadata == "",
+                        *(FileRecord.ai_metadata.contains(f'"{key}"', autoescape=True) for key in REPAIR_FIELDS),
+                    )
+                )
                 .filter(~FileRecord.id.in_(db.query(in_progress_file_ids.c.file_id)))
-                .limit(batch_size)
-                .all()
+                .order_by(FileRecord.id)
+                .yield_per(100)
             )
+            candidates = list(islice((row for row in rows if _missing_metadata(row.ai_metadata)), batch_size))
 
         queued = 0
         for candidate in candidates:
             with _current_file(candidate) as record:
-                if record is None:
+                if record is None or not _missing_metadata(record.ai_metadata):
                     continue
                 filename = record.local_filename or record.original_filename or f"file_{record.id}"
+                # Finalization removes both temporary copies. Embed into the existing
+                # repaired PDF rather than recovering the original's broken layer.
+                if record.ai_metadata and record.processed_file_path:
+                    processed = Path(record.processed_file_path)
+                    root = (Path(settings.workdir) / "processed").resolve()
+                    if not processed.is_symlink() and processed.resolve().is_relative_to(root) and processed.is_file():
+                        filename = str(processed)
                 extract_metadata_with_gpt.delay(
                     filename,
                     record.ocr_text,
                     file_id=record.id,
+                    allow_text_repair=False,
                 )
                 queued += 1
 

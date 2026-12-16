@@ -43,7 +43,7 @@ from app.utils.document_summary import build_document_summary, build_text_excerp
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
-from app.utils.file_queries import apply_destination_filter, apply_status_filter
+from app.utils.file_queries import apply_destination_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
@@ -442,13 +442,7 @@ def list_files_api(
     # Apply destination filter: delivered there, or (with status=delivery_incomplete) failed there
     query = apply_destination_filter(query, db, storage_provider, status)
 
-    # Apply tags filter (AND logic: all specified tags must be present in ai_metadata)
-    if tags:
-        tag_list = [t.strip().lower() for t in tags.split(",") if t.strip()]
-        for tag in tag_list:
-            # Escape SQL LIKE wildcards to prevent unintended pattern matching
-            escaped_tag = tag.replace("%", r"\%").replace("_", r"\_")
-            query = query.filter(FileRecord.ai_metadata.ilike(f"%{escaped_tag}%"))
+    query = apply_tag_filter(query, db, tags)
 
     # Apply status filter (before pagination for correct counts)
     query = apply_status_filter(query, db, status)

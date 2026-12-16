@@ -182,3 +182,9 @@
 - **Vulnerability.** A correction response and a queued refile could include the original OCR text and internal repair state.
 - **Learning.** Manual editing and refiling read the same stored metadata as the repair worker.
 - **Prevention.** Filter both outgoing payloads. Before a retry reuses repaired input, verify ownership and the versions of the source and temporary PDF.
+
+## 2026-12-16 - File filters and OCR history
+
+- **Vulnerability.** A user with a shared document could infer words from its archived text by filtering the file list by tag.
+- **Learning.** Searching the entire metadata column also searches private fields omitted from the response.
+- **Prevention.** Both file lists search only the tags field. Regression tests exercise a viewer, a malformed row and an unshared document.

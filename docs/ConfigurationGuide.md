@@ -1219,6 +1219,8 @@ Texts shorter than 200 characters pass through. The detector checks common words
 
 The original file remains intact. A replacement keeps the first 20,000 characters of the previous text in the database with the repair result. Treat this backup as document content. If confidence after an attempt is at most 10, or both parties are unknown, the review queue records `text_unreadable`.
 
+The scheduled metadata backfill uses existing text without running OCR repair. A document with only scan or repair history still qualifies for missing metadata. File tag filters exclude archived text and internal repair details.
+
 Existing documents are processed only by explicit operator action. Use a configured local application host and a personal `DOCUELEVATE_API_TOKEN` belonging to the requested account. Check the candidate IDs with `docuelevate repair-text --owner <id> --limit 10 --dry-run` before an approved run. For a live run, start a separate worker sharing the database and work directory, then omit `--dry-run`.
 
 ```sh

@@ -5,11 +5,12 @@ This module contains reusable query logic for filtering FileRecord objects
 based on their processing status using the FileProcessingStep table.
 """
 
+import json
 import logging
 from typing import Optional
 
 from fastapi import Request
-from sqlalchemy import ColumnElement, Subquery, or_
+from sqlalchemy import JSON, ColumnElement, Subquery, case, cast, func, or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
@@ -87,6 +88,39 @@ def apply_search_filter(query: Query, db: Session, request: Request, search: Opt
     if ids:
         return query.filter(or_(name_match, FileRecord.id.in_(ids)))
     return query.filter(name_match)
+
+
+def apply_tag_filter(query: Query, db: Session, tags: str | None) -> Query:
+    """Search only the tags of owner-scoped files, never private OCR history."""
+    terms = [term.strip() for term in (tags or "").split(",") if term.strip()]
+    if not terms:
+        return query
+
+    raw = FileRecord.ai_metadata
+    dialect = db.get_bind().dialect
+    if dialect.name == "postgresql" and (dialect.server_version_info or ()) < (16,):
+        # Older PostgreSQL cannot safely cast malformed legacy text to JSON.
+        ids = []
+        rows = query.with_entities(FileRecord.id, raw).filter(raw.contains('"tags"')).yield_per(200)
+        for file_id, value in rows:
+            try:
+                parsed = json.loads(value)
+            except (ValueError, RecursionError):
+                continue
+            labels = parsed.get("tags") if isinstance(parsed, dict) else None
+            if isinstance(labels, (str, list)) and all(term.casefold() in str(labels).casefold() for term in terms):
+                ids.append(file_id)
+        return query.filter(FileRecord.id.in_(ids))
+
+    valid = func.pg_input_is_valid(raw, "json") if dialect.name == "postgresql" else func.json_valid(raw)
+    safe = case((valid, raw), else_="{}")
+    if dialect.name == "postgresql":
+        labels = cast(safe, JSON)["tags"].as_string()
+    else:
+        labels = func.json_extract(safe, "$.tags")
+    for term in terms:
+        query = query.filter(labels.icontains(term, autoescape=True))
+    return query
 
 
 def _processing_failures(db: Session, processing_step: ColumnElement[bool]) -> Subquery:
