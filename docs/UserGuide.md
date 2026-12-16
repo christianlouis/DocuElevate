@@ -69,6 +69,10 @@ The main menu has three entries:
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
   account sections for mobile devices, API tokens, shared links, privacy rules, Family & Teams and your plan
 
+The Start page can reuse your failed document and incomplete delivery counts for up to 30 seconds.
+Deleting a document, retrying processing or delivery, or resolving a review clears your cached counts.
+Changes to configured providers and storage targets can take up to a minute to appear.
+
 On the right of the header you find:
 - **Upload**: the button for adding new documents, available on every page
 - Icons for **Help**, **Notifications**, the **language** and **dark mode**

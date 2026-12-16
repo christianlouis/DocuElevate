@@ -51,6 +51,7 @@ from app.utils.input_validation import validate_search_query, validate_sort_fiel
 from app.utils.pdf_delivery import discard_delivery_copies
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.start_page import invalidate_attention_counts
 from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
@@ -707,6 +708,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         # Delete the record
         db.delete(file_record)
         db.commit()
+        invalidate_attention_counts(owner_id)
         discard_delivery_copies(file_id)
 
         return {
@@ -778,6 +780,7 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         query.delete(synchronize_session=False)
 
         db.commit()
+        invalidate_attention_counts(owner_id)
         for deleted_id in deleted_ids:
             discard_delivery_copies(deleted_id)
 
@@ -866,6 +869,8 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
             result={"processed_files": processed_files, "errors": errors},
         )
         db.commit()
+        if processed_files:
+            invalidate_attention_counts(get_current_owner_id(request))
 
         return {
             "status": "success" if processed_files else "error",
@@ -1254,6 +1259,8 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
         result={"queued": queued, "errors": errors},
     )
     db.commit()
+    if queued:
+        invalidate_attention_counts(get_current_owner_id(request))
     logger.info("Bulk redelivery queued %d upload(s), %d error(s)", len(queued), len(errors))
 
     return {
@@ -1429,6 +1436,7 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
             original_filename=file_record.original_filename,
             file_id=file_record.id,
         )
+        invalidate_attention_counts(get_current_owner_id(request))
 
         logger.info(
             f"Reprocessing file: ID={file_record.id}, Filename={file_record.original_filename}, TaskID={task.id}"
@@ -1986,7 +1994,7 @@ def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSess
         raise HTTPException(status_code=409, detail=translate("delivery.busy"))
     db.commit()
     try:
-        return _queue_upload_retry(record, body.destination, db, backlog=True)
+        result = _queue_upload_retry(record, body.destination, db, backlog=True)
     except Exception as exc:
         db.rollback()
         db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=body.destination, status="pending").update(
@@ -2001,6 +2009,8 @@ def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSess
         if isinstance(exc, HTTPException) and exc.status_code == 409:
             raise
         raise HTTPException(status_code=503, detail=translate("delivery.queue_failed")) from exc
+    invalidate_attention_counts(get_current_owner_id(request))
+    return result
 
 
 @router.post("/files/{file_id}/retry-subtask")
@@ -2040,9 +2050,11 @@ def retry_subtask(
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         if subtask_name in _PIPELINE_RETRY_STEPS:
-            return _retry_pipeline_step(file_record, subtask_name, db)
-
-        return _queue_upload_retry(file_record, subtask_name, db)
+            result = _retry_pipeline_step(file_record, subtask_name, db)
+        else:
+            result = _queue_upload_retry(file_record, subtask_name, db)
+        invalidate_attention_counts(get_current_owner_id(request))
+        return result
 
     except HTTPException:
         raise
