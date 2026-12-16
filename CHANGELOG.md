@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.250.1 (2026-12-16)
+
+### Bug Fixes
+
+- **ocr**: Bundle German and French language data for worker startup
+  ([#1482](https://github.com/christianlouis/DocuElevate/pull/1482),
+  [`dbce6fc`](https://github.com/christianlouis/DocuElevate/commit/dbce6fc5ebb4941fcc990a941023473653dea62f))
+
+
 ## v0.250.0 (2026-12-16)
 
 ### Features
