@@ -1515,7 +1515,9 @@ def reprocess_with_cloud_ocr(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer using the original_file_path if available, otherwise fall back to local_filename
