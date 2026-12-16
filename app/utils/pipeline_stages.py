@@ -5,7 +5,7 @@ from collections.abc import Iterable
 PIPELINE_STEP_TO_STAGES: dict[str, list[str]] = {
     "convert_to_pdf": ["convert_to_pdf"],
     "check_duplicates": ["check_for_duplicates"],
-    "ocr": ["check_text", "extract_text", "process_with_ocr"],
+    "ocr": ["check_text", "extract_text", "clean_scan", "process_with_ocr"],
     "extract_metadata": ["extract_metadata_with_gpt"],
     "embed_metadata": ["embed_metadata_into_pdf"],
     "compute_embedding": ["compute_embedding"],
@@ -14,6 +14,9 @@ PIPELINE_STEP_TO_STAGES: dict[str, list[str]] = {
 }
 
 ALWAYS_SHOW_STAGES: frozenset[str] = frozenset({"create_file_record"})
+
+# Show these when logged, without creating a required pending step on intake.
+OPTIONAL_STAGES: frozenset[str] = frozenset({"clean_scan"})
 
 LEGACY_STAGE_ALIASES: dict[str, str] = {
     "process_with_azure_document_intelligence": "process_with_ocr",

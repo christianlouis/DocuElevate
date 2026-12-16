@@ -12,10 +12,11 @@ from urllib.parse import urlencode
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
-from app.utils.attention import failure_details
+from app.utils.attention import failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
+from app.utils.i18n import detect_language, translate
 from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
@@ -300,6 +301,24 @@ def files_page(
         )
 
 
+def _cloud_ocr_available(db: Session, file_id: int, owner_id: str | None) -> bool:
+    """Offer forced cloud OCR only where an enabled provider can process this document."""
+    from app.config import settings
+    from app.utils.ai_consent import ai_enabled_for_file
+    from app.utils.data_processors import own_ocr_entry
+
+    if not ai_enabled_for_file(file_id, db=db):
+        return False
+    providers = {name.strip().lower() for name in settings.ocr_providers.split(",")}
+    return bool(
+        ("azure" in providers and settings.azure_ai_key and settings.azure_endpoint)
+        or ("mistral" in providers and settings.mistral_api_key)
+        or ("google_docai" in providers and settings.google_docai_project_id and settings.google_docai_processor_id)
+        or ("aws_textract" in providers and settings.aws_access_key_id and settings.aws_secret_access_key)
+        or own_ocr_entry(owner_id, db=db)
+    )
+
+
 @router.get("/files/{file_id}")
 @require_login
 def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_db)):
@@ -317,7 +336,8 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
         if not file_record:
             return templates.TemplateResponse(
                 "file_summary.html",
-                {"request": request, "file": None, "error": f"File with ID {file_id} not found"},
+                {"request": request, "file": None},
+                status_code=404,
             )
 
         from app.config import settings
@@ -355,16 +375,19 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
             except Exception as e:
                 logger.warning(f"Failed to parse ai_metadata for file {file_id}: {e}")
 
-        # Quick processing status
-        try:
-            from app.utils.step_manager import get_step_summary as _get_step_summary
+        # Match the edit form on the detail page when extraction only dated the filename.
+        if isinstance(gpt_metadata, dict) and isinstance(gpt_metadata.get("filename"), str):
+            if not gpt_metadata.get("date"):
+                gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
-            step_summary = _get_step_summary(db, file_id)
-        except Exception:
-            step_summary = None
+        from app.utils.document_summary import label_destinations
 
+        failure = failure_for_file(db, file_id)
+        status = get_files_processing_status(db, [file_id])[file_id]
+        failed_destinations = [dest for dest in status["destinations"] if dest["status"] == "failure"]
         pipeline_info = _resolve_pipeline(db, file_record)
         owner_ctx = _resolve_owner_context(request, file_record, db)
+        can_edit = owner_ctx["current_user_role"] in {"owner", "editor"}
 
         return templates.TemplateResponse(
             "file_summary.html",
@@ -374,14 +397,23 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "gpt_metadata": gpt_metadata,
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
-                "step_summary": step_summary,
+                "failure": failure,
+                "status": status,
+                "failed_destinations": label_destinations(db, file_record, failed_destinations)
+                if failed_destinations
+                else [],
+                "can_edit": can_edit,
+                "allow_file_delete": settings.allow_file_delete and not file_record.legal_hold,
+                "cloud_ocr_available": can_edit and _cloud_ocr_available(db, file_id, file_record.owner_id),
                 "pipeline_info": pipeline_info,
                 **owner_ctx,
             },
         )
-    except Exception as e:
-        logger.error(f"Error retrieving file summary {file_id}: {str(e)}")
-        return templates.TemplateResponse("file_summary.html", {"request": request, "file": None, "error": str(e)})
+    except Exception as exc:
+        logger.error("Error retrieving file summary %s (%s)", file_id, type(exc).__name__)
+        return templates.TemplateResponse(
+            "file_summary.html", {"request": request, "file": None, "error": True}, status_code=500
+        )
 
 
 @router.get("/files/{file_id}/detail")
@@ -558,6 +590,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
             logs,
             pipeline_steps=pipeline_info["steps"] if pipeline_info else None,
             destination_labels=destination_labels,
+            locale=detect_language(request),
         )
 
         from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
@@ -777,7 +810,7 @@ def _resolve_pipeline(db: Session, file_record) -> dict | None:
     }
 
 
-def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None):
+def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None, locale=None):
     """
     Compute the processing flow structure from logs for visualization.
 
@@ -802,9 +835,10 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
         "create_file_record": {"label": "Create File Record", "next": ["check_text"]},
         "check_text": {
             "label": "Check Embedded Text",
-            "next": ["extract_text", "process_with_ocr"],
+            "next": ["extract_text", "clean_scan", "process_with_ocr"],
         },
         "extract_text": {"label": "Extract Text (Local)", "next": ["extract_metadata_with_gpt"]},
+        "clean_scan": {"label": translate("scan_cleanup.label", locale), "next": ["process_with_ocr"]},
         "process_with_ocr": {
             "label": "OCR Processing",
             "next": ["extract_metadata_with_gpt"],
@@ -934,6 +968,8 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
     flow = []
     for stage_key, stage_info in stages.items():
         stage_logs = step_map.get(stage_key, [])
+        if stage_key == "clean_scan" and not stage_logs:
+            continue
 
         # Determine overall status for this stage
         if stage_logs:
@@ -943,6 +979,17 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
             timestamp = latest_log["timestamp"]
             task_id = latest_log["task_id"]
             detail = latest_log["detail"]
+            if stage_key == "clean_scan":
+                if status in ("success", "in_progress"):
+                    message = translate(
+                        "scan_cleanup.success" if status == "success" else "scan_cleanup.started", locale
+                    )
+                elif status == "skipped" and detail:
+                    try:
+                        reason = json.loads(detail)["reason"]
+                        message = translate(f"scan_cleanup.{reason}", locale)
+                    except (KeyError, TypeError, ValueError):
+                        pass
         else:
             status = "not_run"
             message = None

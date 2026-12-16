@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.244.0 (2026-12-16)
+
+### Features
+
+- **ocr**: Straighten and trim scanned pages before recognition
+  ([#1475](https://github.com/christianlouis/DocuElevate/pull/1475),
+  [`c44574c`](https://github.com/christianlouis/DocuElevate/commit/c44574cb243e72e2a64dbeb111ff3daf5fa08f1d))
+
+
+## v0.243.0 (2026-12-16)
+
+### Features
+
+- **files**: Explain failures and put document actions on the summary
+  ([#1471](https://github.com/christianlouis/DocuElevate/pull/1471),
+  [`ad62ef7`](https://github.com/christianlouis/DocuElevate/commit/ad62ef7181a08a36296ee78b3ba8ea27e567108f))
+
+
+## v0.242.0 (2026-12-16)
+
+### Features
+
+- **attention**: Review and correct pending documents from the start page
+  ([#1473](https://github.com/christianlouis/DocuElevate/pull/1473),
+  [`8bf0e9d`](https://github.com/christianlouis/DocuElevate/commit/8bf0e9d53334f2617379f4b8e9c3de4eca606491))
+
+
+## v0.241.0 (2026-12-16)
+
+### Features
+
+- **delivery**: Shrink or split PDFs and retry individual destinations
+  ([#1474](https://github.com/christianlouis/DocuElevate/pull/1474),
+  [`f05ea14`](https://github.com/christianlouis/DocuElevate/commit/f05ea1402a28f7c583a68b12288d258dd1de3ec9))
+
+
 ## v0.240.0 (2026-12-16)
 
 ### Features

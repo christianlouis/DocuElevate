@@ -176,6 +176,12 @@
 - **Learning.** Membership decides who sees shared documents, so a direct add must stay with the operator and be traceable, and must never touch personal Tribes or the intake quarantine.
 - **Prevention.** `/api/admin/tribes` uses `require_admin` (through `get_current_user`); only known accounts can be added; personal Tribes and the quarantine answer 404; the last Tribe admin cannot be removed; every change is written to the audit log (`tribe.create`, `tribe.member_add`, `tribe.member_remove`). The `/tribe` page only renders for admins of that Tribe and uses the existing Tribe-scoped API.
 
+## 2026-12-16 - File summary processing and retry controls
+
+- **Vulnerability.** A viewer could submit processing or delivery retries directly to the single-file API.
+- **Learning.** Visibility in a Tribe or a named share can grant read access without editing rights.
+- **Prevention.** Require the editor role on the scoped record for processing, forced cloud OCR and subtask retries. Verify viewers get 404 even when submitting requests directly.
+
 ## 2026-12-16 - [Database outage logged users out]
 
 - **Vulnerability.** Not a hole but an availability failure of a security control: when the server-side session check could not reach the database (connections exhausted by a burst of page-thumbnail requests, each holding a lifecycle-lock connection), `get_current_user` cleared the session cookie, so every user was logged out by a short outage.
@@ -187,3 +193,9 @@
 - **Vulnerability.** CodeQL flagged a path from request language preferences to translation filenames in the new metadata endpoints. Existing membership checks already restricted accepted languages.
 - **Learning.** A validated input can still carry request data into a filesystem operation.
 - **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
+
+## 2026-12-16 - Review queue ownership
+
+- **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
+- **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
+- **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
