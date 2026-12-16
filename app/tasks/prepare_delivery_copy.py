@@ -10,7 +10,7 @@ from app.database import SessionLocal
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, ProcessingLog, UserIntegration
 from app.utils.i18n import translate
 from app.utils.logging import log_task_progress
-from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, shrink_pdf
+from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, shrink_pdf, stored_delivery_source
 from app.utils.step_manager import update_step_status
 from app.utils.step_timeout import PREPARING_DELIVERY_COPY
 from app.utils.user_scope import has_file_role
@@ -49,9 +49,10 @@ def _source(file_id: int, destination: str, integration_id: int) -> tuple[Path, 
         record = db.query(FileRecord).filter_by(id=file_id, owner_id=integration.owner_id).first()
         if not record or not has_file_role(record, integration.owner_id, db, minimum_role="owner"):
             raise ValueError
-        if not record.processed_file_path:
+        source = stored_delivery_source(record.processed_file_path)
+        if source is None:
             raise ValueError
-        return Path(record.processed_file_path), integration.owner_id, step.started_at
+        return source, integration.owner_id, step.started_at
 
 
 @celery.task(bind=True, soft_time_limit=270, time_limit=300, max_retries=0, acks_late=True)

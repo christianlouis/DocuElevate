@@ -2,6 +2,7 @@
 File-related API endpoints
 """
 
+import hashlib
 import io
 import json
 import logging
@@ -48,7 +49,7 @@ from app.utils.file_status import get_files_processing_status, pending_status_di
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
-from app.utils.pdf_delivery import discard_delivery_copies
+from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.start_page import invalidate_attention_counts
@@ -68,6 +69,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def _detach_processing_history(db: Session, file_ids: list[int]) -> None:
+    """Release processing foreign keys for entries that passed ownership and hold checks."""
+    db.query(ProcessingLog).filter(ProcessingLog.file_id.in_(file_ids)).update(
+        {ProcessingLog.file_id: None}, synchronize_session=False
+    )
+    db.query(FileProcessingStep).filter(FileProcessingStep.file_id.in_(file_ids)).delete(synchronize_session=False)
 
 
 def _delete_vector_chunks(file_records: list[FileRecord]) -> None:
@@ -706,6 +715,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         _delete_vector_chunks([file_record])
 
         # Delete the record
+        _detach_processing_history(db, [file_id])
         db.delete(file_record)
         db.commit()
         invalidate_attention_counts(owner_id)
@@ -742,7 +752,7 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        if not file_records or len(file_records) != len(set(file_ids)):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
         held_ids = [f.id for f in file_records if f.legal_hold]
         if held_ids:
@@ -777,7 +787,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         _delete_vector_chunks(file_records)
 
         # Delete the selected records in one statement after access checks.
-        query.delete(synchronize_session=False)
+        _detach_processing_history(db, deleted_ids)
+        query.filter(FileRecord.id.in_(deleted_ids)).delete(synchronize_session=False)
 
         db.commit()
         invalidate_attention_counts(owner_id)
@@ -811,9 +822,17 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        owner_id = get_current_owner_id(request)
+        if (
+            not file_records
+            or len(file_records) != len(set(file_ids))
+            or any(
+                not has_file_role(record, owner_id, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in file_records
+            )
+        ):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
 
+        work_list = request.headers.get("X-DocuElevate-Work-List") == "1"
         task_ids = []
         processed_files = []
         errors = []
@@ -832,7 +851,19 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
                     continue
 
                 # Queue the file for processing, passing file_id to skip duplicate check
-                task = process_document.delay(source_file, file_id=file_record.id)
+                if work_list:
+                    # The stored document owner shares one quota across all authorized editors.
+                    account = hashlib.sha256(
+                        str(file_record.owner_id or "single-user").encode(), usedforsecurity=False
+                    ).hexdigest()
+                    task = process_document.apply_async(
+                        args=(source_file,),
+                        kwargs={"file_id": file_record.id},
+                        priority=9,
+                        headers={"bulk_upload": True, "work_list_owner": account},
+                    )
+                else:
+                    task = process_document.delay(source_file, file_id=file_record.id)
                 task_ids.append(task.id)
                 processed_files.append(
                     {
@@ -1156,8 +1187,6 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
     """
     from datetime import timedelta
 
-    from app.models import FileProcessingStep
-
     if not body.file_ids and body.since is None and body.until is None and not body.destination:
         raise HTTPException(status_code=400, detail="Select files or set at least one filter")
     if body.destination is not None and not body.destination.startswith("upload_to_"):
@@ -1421,7 +1450,9 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer the immutable original; the tmp working copy is removed after embedding.
@@ -1869,20 +1900,12 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session,
     # 2. Hash-based path in processed dir
     # 3. Original filename with _processed suffix
     # 4. Original filename in processed dir
-    file_path = None
-    checked_paths = []
-
-    # Check 1: processed_file_path from DB
-    if file_record.processed_file_path:
-        exists = os.path.exists(file_record.processed_file_path)
-        checked_paths.append(f"processed_file_path={file_record.processed_file_path!r} (exists={exists})")
-        logger.info(f"Checking processed_file_path: {file_record.processed_file_path!r}, exists={exists}")
-        if exists:
-            file_path = file_record.processed_file_path
-
-    # Filenames and hashes are not proof of ownership in shared storage.
-    if settings.multi_user_enabled and (not file_path or not os.path.isfile(file_path) or os.path.islink(file_path)):
-        raise HTTPException(status_code=400, detail=translate("delivery.missing_copy"))
+    try:
+        stored = stored_delivery_source(file_record.processed_file_path)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=translate("delivery.missing_copy")) from exc
+    file_path = str(stored) if stored else None
+    checked_paths = [f"processed_file_path={file_record.processed_file_path!r} (exists={bool(stored)})"]
 
     # Check 2-4: Legacy path patterns in processed directory
     if not file_path:

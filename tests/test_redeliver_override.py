@@ -439,3 +439,22 @@ def test_uncertain_notion_page_is_never_replayed(
         default.assert_not_called()
     db_session.refresh(step)
     assert (step.status, step.error_message) == ("failure", previous)
+
+
+def test_multi_user_delivery_checks_the_stored_source_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.utils.pdf_delivery import stored_delivery_source
+
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    source = tmp_path / "processed" / "document.pdf"
+    source.parent.mkdir()
+    source.write_bytes(b"synthetic")
+    assert stored_delivery_source(str(source)) == source
+    outside = tmp_path / "different.pdf"
+    outside.write_bytes(b"synthetic")
+    with pytest.raises(ValueError):
+        stored_delivery_source(str(outside))
+    with pytest.raises(ValueError):
+        stored_delivery_source(None)

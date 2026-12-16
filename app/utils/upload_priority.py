@@ -6,7 +6,7 @@ from typing import Any
 
 redelivery_owner: ContextVar[str | None] = ContextVar("redelivery_owner", default=None)
 
-BULK_HEADERS = ("bulk_upload", "bulk_accepted_at", "bulk_batch_id")
+BULK_HEADERS = ("bulk_upload", "bulk_accepted_at", "bulk_batch_id", "work_list_owner")
 IMAP_HEADERS = ("imap_backlog",)
 AGE_SECONDS = 15 * 60
 

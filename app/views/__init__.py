@@ -9,6 +9,7 @@ from app.views.admin import router as admin_router
 from app.views.admin_tribes import router as admin_tribes_router
 from app.views.admin_users import router as admin_users_router
 from app.views.api_tokens import router as api_tokens_router
+from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
 from app.views.compliance import router as compliance_router
@@ -62,6 +63,7 @@ router.include_router(shared_links_router)  # Shared links management
 router.include_router(share_router)  # Public share landing pages (no auth)
 router.include_router(backup_router)  # Backup dashboard
 router.include_router(general_router)
+router.include_router(attention_router)
 router.include_router(status_router)
 router.include_router(onedrive_router)
 router.include_router(dropbox_router)

@@ -60,6 +60,20 @@ def size_message(reason: str, size: int, limit: int) -> str:
     return f"{reason} ({size / 1048576:.1f} MB, limit {limit / 1048576:.1f} MB)"
 
 
+def stored_delivery_source(filename: str | None) -> Path | None:
+    """Only single-user installations may fall back to legacy filename lookup."""
+    source = Path(filename) if filename else None
+    if source and source.is_file() and not source.is_symlink():
+        if not settings.multi_user_enabled or source.resolve().is_relative_to(
+            (Path(settings.workdir) / "processed").resolve()
+        ):
+            return source
+    if settings.multi_user_enabled or (source and source.is_symlink()):
+        # A hash or original filename cannot establish ownership in a shared directory.
+        raise ValueError("Missing or unsafe processed file")
+    return None
+
+
 def delivery_path(file_id: int, destination: str) -> Path:
     """Return a path for a disposable copy, never derived from an uploaded filename."""
     if not re.fullmatch(r"upload_to_user_integration_[0-9]+", destination):
