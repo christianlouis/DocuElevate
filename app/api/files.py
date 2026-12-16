@@ -6,8 +6,10 @@ import hashlib
 import io
 import json
 import logging
+import math
 import mimetypes
 import os
+import time
 import uuid
 import zipfile
 from datetime import datetime, timezone
@@ -16,8 +18,9 @@ from typing import Annotated, Any, List, Literal, Optional, cast
 
 import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt
+from fastapi.responses import JSONResponse, StreamingResponse
+from limits import RateLimitItemPerMinute
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, ValidationError
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
@@ -25,6 +28,7 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
+from app.middleware.rate_limit import _get_auth_limiter
 from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.models import (
     FILE_SHARE_ROLE_EDITOR,
@@ -40,6 +44,7 @@ from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
+from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
@@ -50,6 +55,15 @@ from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
+from app.utils.pdf_unlock import (
+    UNLOCKED_SUFFIX,
+    PdfNotEncryptedError,
+    UnlockQueueError,
+    WrongPdfPasswordError,
+    swap_in_unlocked_copy,
+    unlock_pdf,
+    unlocked_target,
+)
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.start_page import invalidate_attention_counts, own_files
@@ -1491,6 +1505,147 @@ async def refile_document(request: Request, file_id: int, db: DbSession) -> dict
     return await run_in_threadpool(
         _retry_pipeline_step, record, "embed_metadata_into_pdf", db, refile=True, locale=_metadata_locale(request)
     )
+
+
+_UNLOCK_LIMIT = RateLimitItemPerMinute(20, 10)
+_UNLOCK_BATCH_SIZE = 200
+
+
+class UnlockPassword(BaseModel):
+    """Keep passwords out of request representations and validation diagnostics."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class UnlockBatch(UnlockPassword):
+    """Omit the selection to use the signed-in user's password group."""
+
+    file_ids: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] | None = Field(
+        default=None, max_length=_UNLOCK_BATCH_SIZE
+    )
+
+
+def _unlock_schema(model: type[UnlockPassword]) -> dict[str, Any]:
+    return {"requestBody": {"required": True, "content": {"application/json": {"schema": model.model_json_schema()}}}}
+
+
+@require_login
+async def _read_unlock_body(request: Request) -> UnlockPassword:
+    # FastAPI normally echoes invalid input (including nested objects) in 422
+    # responses. Validate here and never return the raw Pydantic errors.
+    model = UnlockPassword if "file_id" in request.path_params else UnlockBatch
+    try:
+        return model.model_validate_json(await request.body())
+    except ValidationError:
+        raise HTTPException(422, translate("pdf_unlock.invalid_request", _metadata_locale(request))) from None
+
+
+async def _unlock_body(request: Request) -> UnlockPassword:
+    # require_login wraps sync functions in an async wrapper, so authenticate the
+    # request dependency and keep both CPU-bound endpoints on the thread pool.
+    # The decorator returns a response on denial instead of raising.
+    body = await _read_unlock_body(request)
+    if not isinstance(body, UnlockPassword) or (settings.auth_enabled and get_current_owner_id(request) is None):
+        raise HTTPException(401, translate("pdf_unlock.sign_in", _metadata_locale(request)))
+    return body
+
+
+def _count_unlock_attempt(owner_id: str | None, locale: str) -> None:
+    # All editors of the same account's files share this fixed window.
+    key = ("pdf-unlock", owner_id or "single-user")
+    try:
+        limiter = _get_auth_limiter()
+        if limiter.hit(_UNLOCK_LIMIT, *key):
+            return
+        reset = limiter.get_window_stats(_UNLOCK_LIMIT, *key).reset_time
+    except Exception:
+        raise HTTPException(503, translate("pdf_unlock.unavailable", locale)) from None
+    raise HTTPException(
+        429,
+        translate("pdf_unlock.rate_limit", locale),
+        headers={"Retry-After": str(max(1, math.ceil(reset - time.time())))},
+    )
+
+
+def _unlock_once(request: Request, db: Session, file_id: int, password: SecretStr, *, batch: bool) -> str:
+    record = _editable_file(request, file_id, db)
+    locale = _metadata_locale(request)
+    if batch and settings.multi_user_enabled and record.owner_id != get_current_owner_id(request):
+        raise HTTPException(404, translate("metadata.not_found", locale))
+    if (record.original_file_path or "").endswith(UNLOCKED_SUFFIX):
+        raise HTTPException(409, translate("pdf_unlock.already", locale))
+    try:
+        path = _reprocess_source_path(record)
+        if not path:
+            raise HTTPException(400, translate("pdf_unlock.missing", locale))
+        source = Path(path)
+        target = unlocked_target(source)
+        if source.stat().st_size > settings.max_upload_size:
+            raise HTTPException(413, translate("pdf_unlock.too_large", locale))
+        _count_unlock_attempt(record.owner_id, locale)
+        unlock_pdf(str(source), password.get_secret_value(), str(target))
+        return swap_in_unlocked_copy(db, record, str(target), batch=batch)
+    except HTTPException:
+        raise
+    except WrongPdfPasswordError:
+        raise HTTPException(422, translate("pdf_unlock.wrong", locale)) from None
+    except PdfNotEncryptedError:
+        raise HTTPException(409, translate("pdf_unlock.not_encrypted", locale)) from None
+    except FileExistsError:
+        raise HTTPException(409, translate("pdf_unlock.conflict", locale)) from None
+    except UnlockQueueError:
+        raise HTTPException(503, translate("pdf_unlock.queue_failed", locale)) from None
+    except ValueError:
+        raise HTTPException(400, translate("pdf_unlock.unreadable", locale)) from None
+    except Exception:
+        raise HTTPException(500, translate("pdf_unlock.write_failed", locale)) from None
+
+
+@router.post("/files/{file_id}/unlock", openapi_extra=_unlock_schema(UnlockPassword))
+def unlock_file(
+    request: Request, file_id: int, body: Annotated[UnlockPassword, Depends(_unlock_body)], db: DbSession
+) -> dict[str, Any]:
+    """Unlock and reprocess one editable PDF on the thread pool."""
+    task_id = _unlock_once(request, db, file_id, body.password, batch=False)
+    invalidate_attention_counts(get_current_owner_id(request))
+    return {"status": "queued", "file_id": file_id, "task_id": task_id}
+
+
+@router.post("/files/unlock-batch", openapi_extra=_unlock_schema(UnlockBatch))
+def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_body)], db: DbSession) -> JSONResponse:
+    """Try one password sequentially, then process successful copies at work-list priority."""
+    owner = get_current_owner_id(request)
+    if body.file_ids is None:
+        groups = build_failed_list(db, request, owner)["groups"]
+        ids = next((group["file_ids"] for group in groups if group["cause"] == CAUSE_PASSWORD), [])[:_UNLOCK_BATCH_SIZE]
+    else:
+        ids = list(dict.fromkeys(body.file_ids))
+        owned = own_files(db.query(FileRecord.id), request, owner)
+        if owned.filter(FileRecord.id.in_(ids)).count() != len(ids):
+            raise HTTPException(404, translate("metadata.not_found", _metadata_locale(request)))
+
+    result: dict[str, Any] = {"unlocked": [], "wrong_password": [], "errors": []}
+    for index, file_id in enumerate(ids):
+        try:
+            _unlock_once(request, db, file_id, body.password, batch=True)
+            result["unlocked"].append(file_id)
+        except HTTPException as error:
+            db.rollback()
+            if error.status_code == 429:
+                # Do not keep trying once the account's window is full. Report
+                # completed work so the browser can remove just those rows.
+                result["errors"].extend({"file_id": rest, "error": error.detail} for rest in ids[index:])
+                if result["unlocked"]:
+                    invalidate_attention_counts(owner)
+                return JSONResponse({**result, "detail": error.detail}, status_code=429, headers=error.headers)
+            if error.status_code == 422:
+                result["wrong_password"].append(file_id)
+            else:
+                result["errors"].append({"file_id": file_id, "error": error.detail})
+    if result["unlocked"]:
+        invalidate_attention_counts(owner)
+    return JSONResponse(result)
 
 
 @router.post("/files/{file_id}/reprocess")

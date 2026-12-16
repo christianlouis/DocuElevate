@@ -199,3 +199,9 @@
 - **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
 - **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
 - **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
+
+## 2026-12-16 - One-time PDF unlocking
+
+- **Vulnerability.** A password submitted to unlock a document could be reflected in a validation error, passed to a worker or retried across accounts. Removing a protected file by name alone could also destroy an unrelated original.
+- **Learning.** Input validation can echo entire invalid objects. A successful decryption does not prove that the broker accepted a job or that the filed copy was completed.
+- **Prevention.** Validate the JSON separately with redacted input errors. Require editor access, check ownership for batches and limit each owner to 20 attempts per 10 minutes, including individual batch entries. Pass only the durable copy and document identifiers to the worker. Commit the new file reference before queuing. Verify the current processed output, both file hashes, work-directory paths and legal hold before removing a protected sibling. Tests cover partial batches, credential redaction, write and broker failures, and interrupted or stale finalization.
