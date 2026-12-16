@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.246.0 (2026-12-16)
+
+### Features
+
+- **ocr**: Repair unreadable input once before extracting metadata
+  ([#1476](https://github.com/christianlouis/DocuElevate/pull/1476),
+  [`102b02c`](https://github.com/christianlouis/DocuElevate/commit/102b02c3a0f66d03ebe6ed94d3efa2db100e1ea5))
+
+
 ## v0.245.0 (2026-12-16)
 
 ### Features
