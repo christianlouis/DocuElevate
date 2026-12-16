@@ -4,6 +4,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
+bulk_reprocess: ContextVar[bool] = ContextVar("bulk_reprocess", default=False)
 redelivery_owner: ContextVar[str | None] = ContextVar("redelivery_owner", default=None)
 
 BULK_HEADERS = ("bulk_upload", "bulk_accepted_at", "bulk_batch_id", "work_list_owner")
@@ -28,6 +29,9 @@ def inherit_upload_priority(
         headers["redelivery_owner"] = owner
         properties["priority"] = 9
         return
+    if bulk_reprocess.get():
+        headers["bulk_upload"] = True
+        properties["priority"] = 9
     parent_headers = getattr(request, "headers", None) or {}
     is_bulk = bool(headers.get("bulk_upload") or parent_headers.get("bulk_upload"))
     is_imap_backlog = bool(headers.get("imap_backlog") or parent_headers.get("imap_backlog"))

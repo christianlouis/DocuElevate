@@ -22,13 +22,18 @@ function fileSummary(fileId, initialStatus) {
       controller?.abort();
     },
 
-    async queue(action) {
+    async queue(action, qualityLevel) {
       if (this.busy) return;
       this.busy = true;
       this.failed = this.timedOut = false;
       this.unlockError = '';
       try {
-        const response = await fetch(url + '/' + action, { method: 'POST' });
+        const options = { method: 'POST' };
+        if (qualityLevel) {
+          options.headers = { 'Content-Type': 'application/json' };
+          options.body = JSON.stringify({ quality_level: qualityLevel });
+        }
+        const response = await fetch(url + '/' + action, options);
         if (!response.ok) throw new Error();
         const result = await response.json();
         this.queued = true;

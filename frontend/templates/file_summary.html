@@ -22,6 +22,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
+{% import "components/ai_quality.html" as quality with context %}
 <div class="mx-auto max-w-5xl">
   <a href="/files" data-list-return="{{ _('file.back_to_list') }}"
      class="mb-5 inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
@@ -93,10 +94,19 @@
     </div>
     {% endif %}
 
+    {% set info = ai_quality.get(file.id) %}
+    {% set recognised = gpt_metadata.quality_level if gpt_metadata and gpt_metadata.quality_level in quality.levels else file.ai_quality_level %}
+    {% if info.ai_allowed and not info.uses_own_key and recognised in quality.levels %}
+      <p class="mb-2 text-sm text-gray-700">{{ _("ai_quality.recognised", level=_("ai_quality.level_" ~ recognised)) }}</p>
+    {% endif %}
     <div class="mb-6 flex flex-wrap gap-2">
       {% if can_edit %}
-        {{ ui.button(_("attention.retry") if password_failure else _("file_summary.reprocess"), icon="fas fa-rotate-right",
-                     attrs={"@click": "queue('reprocess')", ":disabled": "busy"}) }}
+        {% if password_failure and info.ai_allowed %}
+          {{ ui.button(_("attention.retry"), icon="fas fa-rotate-right",
+                       attrs={"@click": "queue('reprocess')", ":disabled": "busy"}) }}
+        {% elif not password_failure %}
+          {{ quality.quality_buttons(info, "queue('reprocess', $el.dataset.qualityLevel)", variant="primary", size="md") }}
+        {% endif %}
         {% if cloud_ocr_available %}
           {{ ui.button(_("file_summary.cloud_ocr"), variant="secondary", icon="fas fa-cloud",
                        attrs={"@click": "queue('reprocess-with-cloud-ocr')", ":disabled": "busy"}) }}

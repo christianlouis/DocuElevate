@@ -1,0 +1,25 @@
+{% import "components/ui.html" as ui %}
+{% set levels = ["standard", "gruendlich", "maximal"] %}
+
+{# The server supplies the current and adjacent levels. Only a button click requests either run. #}
+{% macro quality_buttons(info, action, disabled="busy", variant="secondary", size="sm") %}
+{% if info.ai_allowed and (info.uses_own_key or info.quality_level in levels) %}
+  <div class="col-span-2 flex flex-wrap items-center gap-2">
+    {% if info.uses_own_key %}
+      {{ ui.button(_("file_summary.reprocess"), variant=variant, icon="fas fa-rotate-right", size=size,
+                   attrs={"@click": action, ":disabled": disabled}) }}
+      <span class="text-sm text-gray-600">{{ _("ai_quality.own_key") }}</span>
+    {% else %}
+      {{ ui.button(_("ai_quality.process", level=_("ai_quality.level_" ~ info.quality_level)),
+                   variant=variant, icon="fas fa-rotate-right", size=size,
+                   attrs={"@click": action, ":disabled": disabled, "data-quality-level": info.quality_level}) }}
+      {% if info.next_quality_level in levels %}
+        {{ ui.button(_("ai_quality.step_up", level=_("ai_quality.level_" ~ info.next_quality_level)),
+                     variant="secondary", icon="fas fa-arrow-up", size=size,
+                     attrs={"@click": action, ":disabled": disabled, "data-quality-level": info.next_quality_level}) }}
+        <span class="text-sm text-gray-600">{{ _("ai_quality.hint") }}</span>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endif %}
+{% endmacro %}

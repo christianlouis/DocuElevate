@@ -7,6 +7,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
+from app.utils.ai_quality import quality_info
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
 from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
@@ -191,6 +192,11 @@ def build_failed_list(db: Session, request: Request, owner_id: str | None) -> di
             FileRecord.file_size,
             FileRecord.filehash,
             FileRecord.created_at,
+            FileRecord.ai_quality_level,
+            FileRecord.owner_id,
+            FileRecord.tribe_id,
+            FileRecord.source_integration_id,
+            FileRecord.ai_source_locked,
         ),
         request,
         owner_id,
@@ -233,4 +239,9 @@ def build_failed_list(db: Session, request: Request, owner_id: str | None) -> di
         }
         seen[key] = document
         group["documents"].append(document)
-    return {"total": total, "shown": len(files), "groups": [groups[key] for key in FAILURE_CAUSES if key in groups]}
+    return {
+        "ai_quality": quality_info(db, files),
+        "total": total,
+        "shown": len(files),
+        "groups": [groups[key] for key in FAILURE_CAUSES if key in groups],
+    }

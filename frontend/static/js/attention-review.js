@@ -44,9 +44,10 @@ function reviewList(ids) {
       if (await this.submit(path, body)) window.location.reload();
     },
 
-    async reprocess(fileId) {
+    async reprocess(fileId, qualityLevel) {
       if (this.busy || this.editing !== null || this.running.includes(fileId)) return;
-      if (await this.submit('files/' + fileId + '/reprocess')) this.running.push(fileId);
+      const body = qualityLevel ? { quality_level: qualityLevel } : undefined;
+      if (await this.submit('files/' + fileId + '/reprocess', body)) this.running.push(fileId);
     },
   };
 }

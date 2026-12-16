@@ -9,6 +9,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
+{% from "components/ai_quality.html" import quality_buttons with context %}
 {% from "components/metadata_form.html" import metadata_form with context %}
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data='reviewList({{ reviews | map(attribute="id") | list | tojson }})'
      @metadata-saved="window.location.reload()" @metadata-cancel="editing = null">
@@ -109,9 +110,9 @@
             {% endfor %}
           </dl>
           <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {% set retry = ui.button(_("review.process"), variant="primary" if nothing else "secondary", size="sm",
-                                     icon="fas fa-rotate-right", attrs={"@click": "reprocess(" ~ file.id ~ ")",
-                                     ":disabled": locked ~ " || running.includes(" ~ file.id ~ ")"}) %}
+            {% set retry = quality_buttons(ai_quality.get(file.id), "reprocess(" ~ file.id ~ ", $el.dataset.qualityLevel)",
+                                           disabled=locked ~ " || running.includes(" ~ file.id ~ ")",
+                                           variant="primary" if nothing else "secondary") %}
             {% set accept = ui.button(_("review.resolved"), variant="secondary" if nothing else "primary", size="sm",
                                       icon="fas fa-check", attrs={"@click": "resolve('resolved', " ~ item.id ~ ")",
                                       ":disabled": locked}) %}

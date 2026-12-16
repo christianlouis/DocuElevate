@@ -211,12 +211,19 @@ When a user exceeds the limit, the server returns **HTTP 429 Too Many Requests**
 
 ### Automatic PDF unlocking
 
+Apply migration `090_pdf_passwords` before updating the API and processing workers.
+Use the same stable instance encryption key on both. When rotating the key, include
+saved PDF passwords in the existing key rotation procedure.
+
 | Variable | What it controls | Default |
 |---|---|---|
 | `PDF_PASSWORD_AUTO_MAX_MB` | Maximum size of a protected PDF for automatic checks, in units of 1,048,576 bytes. | `50` |
 | `PDF_PASSWORD_AUTO_BUDGET_SECONDS` | Time in seconds for all saved passwords together, including writing the unlocked copy. | `20` |
 
 Set either value to zero to skip automatic checks. Restart the processing workers after a change.
+The manual **Try my saved passwords** action uses one shared deadline for the request, including
+all selected documents. It allows at least 20 seconds and honors a larger configured budget.
+It counts as one manual attempt per document. Selecting one label remains possible after a timeout.
 Only the document owner's saved passwords are eligible, including for a shared inbox.
 Single-user installations use the same local account as privacy rules.
 
@@ -1048,10 +1055,25 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 | `AI_PROVIDER`     | Active AI provider. See supported values below.                       | `openai`           |
 | `AI_MODEL`        | Model name for the selected provider. Falls back to `OPENAI_MODEL` when not set. | *(unset)* |
 | `OPENAI_MODEL`    | Default model name (used when `AI_MODEL` is not set).                 | `gpt-4o-mini`      |
+| `AI_QUALITY_LEVELS` | Server-only JSON list of metadata extraction levels in ascending order. | One `standard` level using `AI_MODEL` or `OPENAI_MODEL` |
+| `AI_QUALITY_DEFAULT_LEVEL` | Key used on new documents, scheduled work and retries. | `standard` when available, otherwise the first configured level |
 
 **Supported `AI_PROVIDER` values**: `openai`, `azure`, `anthropic`, `gemini`, `ollama`, `openrouter`, `portkey`, `litellm`
 
 ---
+
+#### Metadata extraction quality
+
+Apply migration `089_ai_quality_level` before updating the API and workers. With the default settings no additional model is needed. To offer all three levels, provision the gateway aliases first and configure all API and worker processes consistently.
+
+```dotenv
+AI_QUALITY_LEVELS='[{"key":"standard","model":"docuelevate-level-standard"},{"key":"gruendlich","model":"docuelevate-level-gruendlich"},{"key":"maximal","model":"docuelevate-level-maximal"}]'
+AI_QUALITY_DEFAULT_LEVEL=standard
+```
+
+Restart the API and workers after changing these settings. Use consecutive keys in the order shown. An empty, malformed, out-of-order or gapped list falls back to one Standard level. An unavailable default key selects the first configured key. Keep provider routing, reasoning settings and fallback rules in the gateway. Before enabling the two higher routes for other accounts, list Google and Anthropic on `/data-processors` for the proposed fallbacks (#1419).
+
+An editor can repeat the last level or move up one step per explicit request. A low confidence score creates a review item. It never requests more expensive processing. The AI rules for the document source, owner and Tribe still apply. Own keys use the account or Tribe configuration and hide the level selector. Text repair and OCR do not select a stronger route.
 
 #### OpenAI (default)
 

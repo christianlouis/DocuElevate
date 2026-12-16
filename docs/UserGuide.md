@@ -102,7 +102,10 @@ rows available. Refresh to see the latest status before retrying.
 On **Start**, select **Documents that failed** to open your failed documents grouped by cause.
 The list shows the newest 500 entries, including copies. Each group explains what to do next.
 Open a document to inspect it, retry one entry or use **Try all again** where a retry can help.
-Group retries run at low priority, with at most two active tasks per account.
+**Try all again** keeps each document at its current recognition level. **Process group one level higher**
+raises each eligible document by one level and reports how many were already at the highest level.
+Group retries skip documents with AI processing turned off. They run at low priority, with at most
+two active tasks per account.
 
 If deletion is enabled, you can delete one entry, the displayed group or just the extra copies.
 The newest entry represents each set of copies. When the file hash is missing, the list uses the
@@ -117,11 +120,9 @@ uses the password for this request only.
 
 If several PDFs share the password, select **Unlock all**. The result tells you how many
 documents were unlocked and how many still need a different password. Successful entries leave
-the list. Each password tried on each file counts toward the manual limit of 20 attempts per
-account every 10 minutes.
-If you reach the limit, wait before trying the remaining files. The saved-password button
-starts at the beginning each time. If you have more than 20 passwords, select the remaining
-labels individually when the limit resets.
+the list. You can make 20 manual attempts per account every 10 minutes. Checking all your
+saved passwords counts as one attempt per document. If you reach the limit, wait before
+trying the remaining files. If the check times out, select one label or try fewer documents.
 
 DocuElevate keeps the encrypted file until processing succeeds. If the file was unlocked but
 processing could not start, choose **Try again**. You do not need to enter the password again.
@@ -134,7 +135,7 @@ saves it once a document unlocks. On another protected PDF you can select the la
 **Try my saved passwords**. Both options also work on the failed list. Editors of someone
 else’s document can enter a password for that document only.
 
-Open **Manage saved PDF passwords** in either unlock form to visit `/account/pdf-passwords`.
+Open **Account → PDF passwords** or **Manage saved PDF passwords** in either unlock form to visit `/account/pdf-passwords`.
 You can add up to 25 passwords and see when you added each one, when it last worked and how
 often it was used. Passwords are stored encrypted and never shown again. You can rename a
 label or delete an entry. To change the password, delete its entry and add it again.
@@ -527,6 +528,18 @@ The back link still returns to your filtered list.
 For incomplete deliveries, choose **Send again** beside the failed destination to retry just
 that upload with the existing processed PDF. This skips recognition and metadata extraction.
 The owner can delete the entry when deletion is enabled and there is no legal hold.
+
+#### Recognition levels
+
+The summary shows the level used for recognition. On the summary, the review page and the failed
+documents list, **Process again** keeps this level. For a difficult scan, choose **Process more
+thoroughly** to try the next level. This can take longer. If all three levels are available, one
+click takes a document from **Standard** to **Thorough**. After that run, a second click can take
+it to **Maximum**. The second button appears only when a higher level is available.
+
+Automatic processing uses the configured default level. A low confidence score or a failure never
+triggers a higher level. If you use your own AI key, **Process again** uses that key and there is
+no level choice. Documents that cannot use AI have no recognition level buttons.
 
 ### File Detail View
 

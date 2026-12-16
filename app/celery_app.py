@@ -215,6 +215,10 @@ def _dispatch_user_failure_notification(sender, exception, args: list | None, kw
 
     # 3. Dispatch per-user notification
     error_msg = f"{type(exception).__name__}: {exception}" if exception else "Unknown error"
+    if task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt":
+        from app.utils.i18n import translate
+
+        error_msg = translate("ai_quality.provider_error")
     notify_user_document_failed(
         owner_id=owner_id,
         filename=os.path.basename(filename),
@@ -241,12 +245,16 @@ def task_failure_handler(
             # Import here to avoid circular imports
             from app.utils.notification import notify_celery_failure
 
+            task_name = sender.name if sender else "Unknown"
+            # Metadata task arguments contain the complete document text. An
+            # upstream exception can also include a private gateway alias.
+            metadata_task = task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt"
             notify_celery_failure(
-                task_name=sender.name if sender else "Unknown",
+                task_name=task_name,
                 task_id=task_id or "N/A",
-                exc=exception,
-                args=args or [],
-                kwargs=kwargs or {},
+                exc=RuntimeError(type(exception).__name__) if metadata_task else exception,
+                args=[] if metadata_task else (args or []),
+                kwargs={} if metadata_task else (kwargs or {}),
             )
         except Exception as e:
             logger.exception(f"Failed to send task failure notification: {e}")

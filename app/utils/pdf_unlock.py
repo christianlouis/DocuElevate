@@ -36,7 +36,7 @@ class UnlockQueueError(Exception):
     """The new original was committed, but processing could not start."""
 
 
-class _PasswordUnavailable(Exception):
+class PasswordUnavailableError(Exception):
     """Preflight failed before any candidate could be checked against the PDF."""
 
 
@@ -270,12 +270,14 @@ def record_password_use(db: Session, entry: PdfPassword, file_id: int) -> None:
     )
 
 
-def _check_candidates(source: Path, target: Path, working: Path, deadline: float, entries: list[PdfPassword]) -> int:
+def _check_candidates(
+    source: Path, target: Path, working: Path | None, deadline: float, entries: list[PdfPassword]
+) -> int:
     try:
         candidates = [read_saved_password(entry) for entry in entries]
     except ValueError:
-        raise _PasswordUnavailable from None
-    payload = json.dumps([str(source), str(target), str(working), deadline, candidates]).encode()
+        raise PasswordUnavailableError from None
+    payload = json.dumps([str(source), str(target), str(working) if working else None, deadline, candidates]).encode()
     if time.monotonic() >= deadline:
         raise TimeoutError
     # Celery prefork workers cannot spawn multiprocessing children. Use a fresh
@@ -289,12 +291,32 @@ def _check_candidates(source: Path, target: Path, working: Path, deadline: float
     ) as process:
         try:
             output, _ = process.communicate(payload, timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            raise TimeoutError from None
         finally:
             if process.poll() is None:
                 process.kill()
-    if process.returncode or time.monotonic() >= deadline:
+    if process.returncode == 3 or time.monotonic() >= deadline:
+        raise TimeoutError
+    if process.returncode == 2:
+        raise PdfNotEncryptedError
+    if process.returncode:
         raise ValueError
     return int(output)
+
+
+def check_saved_for_request(
+    source: Path, staged: Path, entries: list[PdfPassword], deadline: float
+) -> PdfPassword | None:
+    """Check one already scoped set in a child, sharing the request deadline across a batch."""
+    if not entries:
+        return None
+    index = _check_candidates(source, staged, None, deadline, entries)
+    if index == -1:
+        return None
+    if not 0 <= index < len(entries):
+        raise ValueError
+    return entries[index]
 
 
 def _attempt_details(digest: str, entries: list[PdfPassword]) -> tuple[str, str]:
@@ -359,7 +381,7 @@ def try_saved_passwords(db: Session, owner_id: str | None, pdf_path: str) -> int
                 index = _check_candidates(working, staged, work, deadline, entries)
                 if not -1 <= index < len(entries):
                     raise ValueError
-            except _PasswordUnavailable:
+            except PasswordUnavailableError:
                 # Restoring the key must allow a first attempt without editing the saved entries.
                 return None
             except Exception:

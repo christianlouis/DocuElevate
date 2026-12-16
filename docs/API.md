@@ -856,11 +856,12 @@ are queued at low priority, with at most two active work-list tasks per account.
 ```
 
 Both endpoints share a fixed window of 20 attempts per document owner every 10 minutes.
-Each candidate tried on each file consumes one attempt, including the manual saved-password button.
-A 429 response includes `Retry-After` in seconds. The button starts with the most recently
-used entries on every request. To check a password beyond the first 20, select its label
-individually after the window resets.
-The automatic processing check has its own time and size limits.
+Each file tried consumes one attempt. A single `try_saved` request checks up to 25 saved entries
+per file in order of most recent use, stopping at the first match. All such checks in one
+request share a deadline of 20 seconds or the configured automatic budget, whichever is longer.
+A timeout returns 503 for a single file or an entry in the batch error list. Select one label
+to try a specific entry. Automatic checks on new files have their own time and size limits.
+A 429 response includes `Retry-After` in seconds.
 For a batch, it also includes the three result lists above. Entries not tried because of the
 limit appear under `errors`. Only retry the remaining documents after the window resets.
 
@@ -874,7 +875,7 @@ leaves files with missing or mismatched verification data for operator review.
 
 **POST** `/api/files/{file_id}/reprocess`
 
-Reprocess a specific file. This queues the file for complete reprocessing through the entire pipeline.
+An editor can reprocess a document using its current quality level by omitting the body. To request a specific level, send a JSON body such as `{"quality_level":"gruendlich"}`. Read `quality_level` and `next_quality_level` from `GET /api/files/{file_id}` first. Only the current key and the adjacent higher key are accepted. A null next key means an upgrade is unavailable. The response exposes no model identifiers. Automatic jobs and pipeline retries use the configured default.
 
 **Response**:
 ```json
@@ -889,7 +890,8 @@ Reprocess a specific file. This queues the file for complete reprocessing throug
 
 **Error Responses**:
 - `404`: File not found
-- `400`: Local file not found on disk (cannot reprocess)
+- `400` for a missing source, unknown level, downgrade or jump
+- `409` when AI processing is disabled for this document
 
 **POST** `/api/files/{file_id}/reprocess-with-cloud-ocr`
 
@@ -951,15 +953,14 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 
 **POST** `/api/files/bulk-reprocess`
 
-Queue multiple files for full reprocessing.
-
-**Request body**: JSON array of file IDs
+Queue multiple documents at low priority. Send `{"file_ids":[1,2],"step_up":true}` to advance each document one level from its own current choice. The `at_top` array reports IDs that already had the highest level and were queued again there. A plain array of IDs and `{"file_ids":[1,2]}` keep the current levels. A missing editor grant returns 404. Any document excluded by AI policy returns 409 before the batch starts.
 
 **Response**:
 ```json
 {
   "status": "success",
   "message": "Successfully queued 2 files for reprocessing",
+  "at_top": [],
   "processed_files": [
     {"file_id": 1, "filename": "a.pdf", "task_id": "abc123"},
     {"file_id": 2, "filename": "b.pdf", "task_id": "def456"}

@@ -30,7 +30,7 @@ def save_unlocked(source: str, password: str, output: BinaryIO) -> None:
         os.fsync(output.fileno())
 
 
-def _match(source: str, target: str, working: str, deadline: float, candidates: list[str]) -> int:
+def _match(source: str, target: str, working: str | None, deadline: float, candidates: list[str]) -> int:
     for index, candidate in enumerate(candidates):
         if time.monotonic() >= deadline:
             raise TimeoutError
@@ -46,7 +46,8 @@ def _match(source: str, target: str, working: str, deadline: float, candidates: 
         with open(target, "xb") as output:
             save_unlocked(source, candidate, output)
         # OCR may mutate its working file. It must not share the archive inode.
-        shutil.copyfile(target, working)
+        if working is not None:
+            shutil.copyfile(target, working)
         return index
     return -1
 
@@ -56,6 +57,10 @@ if __name__ == "__main__":
         # Both published files stay private after leaving the staging directories.
         os.umask(0o077)
         print(_match(*json.load(sys.stdin.buffer)))
+    except PdfNotEncryptedError:
+        sys.exit(2)
+    except TimeoutError:
+        sys.exit(3)
     except Exception:
         # Child failures must never print parser diagnostics or credentials.
         sys.exit(1)

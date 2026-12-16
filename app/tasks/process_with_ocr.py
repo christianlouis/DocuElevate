@@ -25,6 +25,7 @@ from app.models import FileRecord
 from app.tasks.retry_config import OcrTaskWithRetry
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages
 from app.utils import log_task_progress, remove_nul_bytes
+from app.utils.ai_quality import quality_kwargs
 from app.utils.i18n import translate
 from app.utils.ocr_provider import OCRResult, embed_text_layer, get_ocr_providers, merge_ocr_results
 from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
@@ -137,6 +138,7 @@ def process_with_ocr(
     handled_pages: list[int] | None = None,
     scan_embedding: bool | None = None,
     scan_text: str | None = None,
+    quality_level: str | None = None,
 ):
     """Run the configured OCR providers on *filename* and continue the pipeline.
 
@@ -435,9 +437,16 @@ def process_with_ocr(
 
         # Continue pipeline: rotate pages (if needed), then extract metadata
         if handled_pages:
-            rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id, handled_pages=handled_pages)
+            rotate_pdf_pages.delay(
+                filename,
+                final_text,
+                rotation_data,
+                file_id,
+                handled_pages=handled_pages,
+                **quality_kwargs(self, quality_level),
+            )
         else:
-            rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id)
+            rotate_pdf_pages.delay(filename, final_text, rotation_data, file_id, **quality_kwargs(self, quality_level))
 
         return {
             "file": filename,

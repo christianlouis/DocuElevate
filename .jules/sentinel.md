@@ -217,6 +217,12 @@
 - **Learning.** Privacy rules must run when the new text becomes readable, including when later extraction fails.
 - **Prevention.** Check the owner's existing rules and revoke affected links in the repair transaction. Refresh derived visibility after commit and respect manual overrides.
 
+## 2026-12-16 - [Editor-selected metadata quality]
+
+- **Vulnerability.** A stored level, a replayed message or a stale batch snapshot could authorize a more expensive provider call. Gateway errors can also expose internal routes.
+- **Learning.** Some Celery retries deliberately retain their retry counter. A batch commit releases locks on other documents.
+- **Prevention.** Check editor access, consent and the adjacent level for each document at dispatch. Recheck the stored key on the worker, clear the choice on retries, and redact provider details from terminal user messages. Keep the alias map server-side.
+
 ## 2026-12-16 - One-time PDF unlocking
 
 - **Vulnerability.** A password submitted to unlock a document could be reflected in a validation error, passed to a worker or retried across accounts. Removing a protected file by name alone could also destroy an unrelated original.
@@ -227,4 +233,4 @@
 
 - **Vulnerability.** A reusable secret could leak through validation, task arguments or parser diagnostics. A shared file could expose another account's password labels or let an editor select that account's credentials.
 - **Learning.** The general encryption helper can return its input. Document access alone does not grant access to personal credentials. Processing logs can also be promoted to visible steps.
-- **Prevention.** Refuse plaintext fallback, scope every entry to its owner and return only explicit public fields. Include ciphertext in key rotation and remove entries during account deletion. Validate bodies without reflecting errors. Keep labels and attempts out of shared views and step backfills. Send automatic candidates through a private pipe, kill a stalled check at the common deadline and retain the encrypted source until successful processing. Prevent SQLite from reusing deleted password IDs, serialize per-account changes and capture the public response before commit. Remove private password logs before a document is detached or reassigned.
+- **Prevention.** Refuse plaintext fallback, scope every entry to its owner and return only explicit public fields. Include ciphertext in key rotation and remove entries during account deletion. Validate bodies without reflecting errors. Keep labels and attempts out of shared views and step backfills. Send saved sets through a private pipe, count manual requests once per document, kill a stalled check at the common deadline and retain the encrypted source until successful processing. Prevent SQLite from reusing deleted password IDs, serialize per-account changes and capture the public response before commit. Remove private password logs before a document is detached or reassigned.

@@ -34,6 +34,7 @@ from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import get_unique_filepath_with_counter, hash_file, log_task_progress, remove_nul_bytes
+from app.utils.ai_quality import quality_kwargs
 from app.utils.pdf_repair import repair_pdf
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
@@ -562,6 +563,7 @@ def process_document(
     source_integration_id: int | None = None,
     split_parent_id: int | None = None,
     split_checked: bool = False,
+    quality_level: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -924,16 +926,20 @@ def process_document(
 
     is_pdf = mime_type == "application/pdf" or os.path.splitext(new_local_path)[1].lower() == ".pdf"
 
+    quality = quality_kwargs(self, quality_level)
+
     def queue_ocr(original_text: str | None = None) -> None:
         """Only new arrivals and explicit reprocessing pass through scan clean-up."""
         # Unclaimed files in a multi-user quarantine have no editor yet.
         editable = document_owner is not None or not settings.multi_user_enabled
         if is_pdf and not index_only and editable and settings.scan_cleanup_enabled is True:
-            clean_scan_pages.delay(new_filename, file_id, original_text, language=ocr_language, owner_id=document_owner)
+            clean_scan_pages.delay(
+                new_filename, file_id, original_text, language=ocr_language, owner_id=document_owner, **quality
+            )
         elif original_text is None:
-            process_with_ocr.delay(new_filename, file_id, language=ocr_language)
+            process_with_ocr.delay(new_filename, file_id, language=ocr_language, **quality)
         else:
-            process_with_ocr.delay(new_filename, file_id, original_text, language=ocr_language)
+            process_with_ocr.delay(new_filename, file_id, original_text, language=ocr_language, **quality)
 
     if (
         is_pdf
@@ -1048,7 +1054,7 @@ def process_document(
         celery.send_task(
             "app.tasks.convert_to_pdf.convert_to_pdf",
             args=[new_local_path, original_filename],
-            kwargs={"owner_id": owner_id, "file_id": file_id},
+            kwargs={"owner_id": document_owner if not is_new_file else owner_id, "file_id": file_id, **quality},
         )
         return {"file": new_local_path, "status": "Queued for PDF conversion", "file_id": file_id}
 
@@ -1259,7 +1265,7 @@ def process_document(
             "Queued for metadata extraction",
             file_id=file_id,
         )
-        extract_metadata_with_gpt.delay(new_filename, extracted_text, file_id)
+        extract_metadata_with_gpt.delay(new_filename, extracted_text, file_id, **quality)
         return {
             "file": new_local_path,
             "status": "Text extracted locally",

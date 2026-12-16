@@ -9,6 +9,7 @@ from app.config import settings
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.ai_quality import quality_kwargs
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,7 @@ def rotate_pdf_pages(
     rotation_data=None,
     file_id: int = None,
     handled_pages: list[int] | None = None,
+    quality_level: str | None = None,
 ):
     """
     Rotates pages in a PDF document based on detected rotation angles.
@@ -91,7 +93,7 @@ def rotate_pdf_pages(
                 "No rotation needed, proceeding to metadata extraction",
                 file_id=file_id,
             )
-            extract_metadata_with_gpt.delay(filename, extracted_text, file_id)
+            extract_metadata_with_gpt.delay(filename, extracted_text, file_id, **quality_kwargs(self, quality_level))
             return {"file": filename, "status": "no_rotation_needed"}
 
         # Standardize rotation_data keys to integers
@@ -114,7 +116,7 @@ def rotate_pdf_pages(
                 "No rotation needed, proceeding to metadata extraction",
                 file_id=file_id,
             )
-            extract_metadata_with_gpt.delay(filename, extracted_text, file_id)
+            extract_metadata_with_gpt.delay(filename, extracted_text, file_id, **quality_kwargs(self, quality_level))
             return {"file": filename, "status": "no_rotation_needed"}
 
         logger.info(f"[{task_id}] Rotating {len(normalized_rotation_data)} pages in {filename}")
@@ -182,7 +184,7 @@ def rotate_pdf_pages(
         )
 
         # Continue with metadata extraction
-        extract_metadata_with_gpt.delay(filename, extracted_text, file_id)
+        extract_metadata_with_gpt.delay(filename, extracted_text, file_id, **quality_kwargs(self, quality_level))
 
         log_task_progress(
             task_id,
@@ -211,5 +213,5 @@ def rotate_pdf_pages(
             detail=json.dumps({"error": str(e), "filename": filename}),
         )
         # Continue with metadata extraction despite rotation failure
-        extract_metadata_with_gpt.delay(filename, extracted_text, file_id)
+        extract_metadata_with_gpt.delay(filename, extracted_text, file_id, **quality_kwargs(self, quality_level))
         return {"file": filename, "status": "rotation_failed", "error": str(e)}

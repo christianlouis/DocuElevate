@@ -145,7 +145,9 @@ def extract_metadata(path: str, text: str, enabled: bool, budget: ProcessingBudg
         patch.object(metadata_task, "ai_enabled_for_file", return_value=True),
         patch.object(metadata_task, "is_ai_provider_configured", return_value=True),
         patch.object(metadata_task, "get_ai_provider") as provider,
-        patch.object(metadata_task, "_metadata_for_embedding", side_effect=lambda _id, value: value),
+        # The synthetic ID must never resolve to a real account or its AI key.
+        patch.object(metadata_task, "_task_choice", return_value=(metadata_task.default_level(), None, None)),
+        patch.object(metadata_task, "_metadata_for_embedding", side_effect=lambda _id, value, observed=None: value),
         patch.object(metadata_task.embed_metadata_into_pdf, "delay"),
         # Select the task's offline sampling fallback to avoid downloading tokenizer files.
         patch.dict(sys.modules, {"tiktoken": None}),

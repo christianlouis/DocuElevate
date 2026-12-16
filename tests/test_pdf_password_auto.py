@@ -104,6 +104,7 @@ def test_unlocks_once_for_owner_and_continues(
     assert spawn.call_count == 1
     downstream.assert_called_once()
     assert downstream.call_args.args[1] == record.id
+    assert "quality_level" not in downstream.call_args.kwargs
     assert process_document.delay.call_count == 0
     assert entry.use_count == 1 and entry.last_used_at is not None
     assert foreign.use_count == unused.use_count == 0

@@ -4,6 +4,9 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
+import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from limits.storage import MemoryStorage
 from limits.strategies import FixedWindowRateLimiter
@@ -36,6 +39,35 @@ def vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     limiter = FixedWindowRateLimiter(MemoryStorage())
     monkeypatch.setattr("app.api.files._get_auth_limiter", lambda: limiter)
     monkeypatch.setattr("app.api.files.invalidate_attention_counts", Mock())
+
+
+def test_password_migration_keeps_owners_separate_and_never_recycles_deleted_ids():
+    from importlib import import_module
+
+    migration = import_module("migrations.versions.090_pdf_passwords")
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn, patch.object(migration, "op", Operations(MigrationContext.configure(conn))):
+        migration.upgrade()
+        schema = sa.inspect(conn)
+        assert [idx["column_names"] for idx in schema.get_indexes("pdf_passwords")] == [["owner_id"]]
+        assert [key["column_names"] for key in schema.get_unique_constraints("pdf_passwords")] == [
+            ["owner_id", "label"]
+        ]
+        cols = {col["name"]: col for col in schema.get_columns("pdf_passwords")}
+        assert cols.keys() == set(PdfPassword.__table__.columns.keys())
+        assert {k for k, col in cols.items() if col["nullable"]} == {"last_used_at"}
+        insert = sa.text(
+            "INSERT INTO pdf_passwords (owner_id, label, password_encrypted) VALUES (:owner, 'Bank', 'enc:fixture')"
+        )
+        conn.execute(insert, {"owner": "alice"})
+        conn.execute(insert, {"owner": "bob"})
+        first = conn.execute(sa.text("SELECT id, created_at, use_count FROM pdf_passwords WHERE owner_id='bob'")).one()
+        assert first.created_at and first.use_count == 0
+        conn.execute(sa.text("DELETE FROM pdf_passwords WHERE owner_id='bob'"))
+        assert conn.execute(insert, {"owner": "bob"}).lastrowid > first.id
+        migration.downgrade()
+        assert not sa.inspect(conn).has_table("pdf_passwords")
+    engine.dispose()
 
 
 def test_complete_lifecycle(client: TestClient, db_session: Session, caplog: pytest.LogCaptureFixture):
@@ -196,14 +228,64 @@ def test_no_ambiguous_choice_and_no_saved_password_on_shared_files(client: TestC
 
 def test_manual_saved_attempts_share_the_limit(client: TestClient, db_session: Session):
     doc = _record(db_session, "attempts.pdf", password="other")
-    for label in ["A", "B"]:
-        client.post(API, json={**ENTRY, "label": label})
+    ids = [client.post(API, json={**ENTRY, "label": label}).json()["id"] for label in ["A", "B"]]
     with patch("app.api.files.unlock_pdf", side_effect=WrongPdfPasswordError) as attempt:
         for _ in range(10):
-            assert client.post(_url(doc), json={"try_saved": True}).status_code == 422
+            for entry_id in ids:
+                assert client.post(_url(doc), json={"password_id": entry_id}).status_code == 422
         result = client.post(_url(doc), json={"password": VALUE})
         assert result.status_code == 429 and "Retry-After" in result.headers
         assert attempt.call_count == 20
+
+
+def test_saved_set_reaches_last_entry_and_counts_once_per_document(
+    client: TestClient, db_session: Session, caplog: pytest.LogCaptureFixture
+):
+    doc = _record(db_session, "last.pdf", password=VALUE)
+    entry_id = client.post(API, json=ENTRY).json()["id"]
+    for i in range(24):
+        assert client.post(API, json={"label": f"Sender {i}", "password": "unrelated"}).status_code == 201
+    assert client.get(API).json()[-1]["id"] == entry_id
+    with patch.object(process_document, "delay", return_value=Mock(id="queued")) as publish:
+        response = client.post(_url(doc), json={"try_saved": True})
+        assert response.status_code == 200
+        publish.assert_called_once()
+        assert VALUE not in str((response.text, caplog.text, publish.call_args))
+    assert client.get(API).json()[0]["id"] == entry_id
+    assert client.get(API).json()[0]["use_count"] == 1
+    other = _record(db_session, "other.pdf", password="other")
+    with patch("app.api.files.check_saved_for_request", return_value=None) as check:
+        for _ in range(19):
+            assert client.post(_url(other), json={"try_saved": True}).status_code == 422
+        assert check.call_count == 19
+        assert all(len(call.args[2]) == 25 for call in check.call_args_list)
+        denied = client.post(_url(other), json={"try_saved": True})
+        assert denied.status_code == 429 and "Retry-After" in denied.headers
+        assert check.call_count == 19
+
+
+def test_saved_batch_shares_one_deadline_and_retains_progress_on_limit(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+):
+    docs = [_record(db_session, f"bounded{i}.pdf", password=VALUE) for i in range(3)]
+    ids = [doc.id for doc in docs]
+    monkeypatch.setattr(settings, "pdf_password_auto_budget_seconds", 0)
+    assert client.post(API, json=ENTRY).status_code == 201
+    with patch("app.api.files.check_saved_for_request", side_effect=[None, TimeoutError()]) as check:
+        response = client.post(BATCH, json={"file_ids": ids[:2], "try_saved": True})
+        assert response.json()["wrong_password"] == [ids[0]]
+        assert response.json()["errors"][0]["file_id"] == ids[1]
+        assert check.call_args_list[0].args[3] == check.call_args_list[1].args[3]
+    assert all(not Path(doc.original_file_path).name.endswith(".unlocked.pdf") for doc in docs)
+    with patch("app.api.files.check_saved_for_request", return_value=None):
+        for _ in range(17):
+            assert client.post(_url(docs[0]), json={"try_saved": True}).status_code == 422
+    with patch.object(process_document, "apply_async", return_value=Mock(id="queued")) as publish:
+        response = client.post(BATCH, json={"file_ids": ids, "try_saved": True})
+    assert response.status_code == 429 and "Retry-After" in response.headers
+    assert response.json()["unlocked"] == [ids[0]]
+    assert [err["file_id"] for err in response.json()["errors"]] == ids[1:]
+    publish.assert_called_once()
 
 
 @pytest.mark.parametrize("multi", [False, True])

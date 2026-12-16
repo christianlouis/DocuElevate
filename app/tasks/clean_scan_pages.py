@@ -11,7 +11,9 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.process_with_ocr import process_with_ocr
+from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.ai_quality import quality_kwargs
 from app.utils.file_metadata import stored_metadata
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
@@ -53,7 +55,7 @@ def _update_copy(
         return True
 
 
-@celery.task(bind=True, soft_time_limit=330, time_limit=360, max_retries=0)
+@celery.task(base=BaseTaskWithRetry, bind=True, soft_time_limit=330, time_limit=360, max_retries=0, autoretry_for=())
 def clean_scan_pages(
     self: Any,
     filename: str,
@@ -62,6 +64,7 @@ def clean_scan_pages(
     *,
     language: str | None = None,
     owner_id: str | None = None,
+    quality_level: str | None = None,
 ) -> dict[str, Any]:
     """Clean an intake working copy once and continue OCR even when clean-up fails."""
     task_id = self.request.id
@@ -130,5 +133,6 @@ def clean_scan_pages(
         handled_pages=result.get("rotated"),
         scan_embedding=None if embedded_pages is None else status == "success",
         scan_text="\n".join(embedded_pages) if embedded_pages else None,
+        **quality_kwargs(self, quality_level),
     )
     return {"status": status, **detail}

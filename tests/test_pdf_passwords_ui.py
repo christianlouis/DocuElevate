@@ -31,6 +31,9 @@ def test_account_page(client: TestClient, language: str, title: str, fields: lis
     assert response.status_code == 200
     html = response.text
     assert 'id="accountSidebarNav"' in html and title in html
+    sidebar = html.split('id="accountSidebarNav"', 1)[1].split("</nav>", 1)[0]
+    link = sidebar.split('href="/account/pdf-passwords"', 1)[1].split("</a>", 1)[0]
+    assert 'aria-current="page"' in link and title in link
     assert all(field in html for field in fields)
     assert 'x-data="pdfPasswords()"' in html and 'x-text="entry.label"' in html
     assert html.count('type="password"') == 1
@@ -108,6 +111,7 @@ def test_single_user_can_reach_saved_passwords_from_the_document(
     monkeypatch.setattr("app.auth.get_current_user", lambda request: None)
     html = client.get(f"/files/{locked_id}").text
     assert 'href="/account/pdf-passwords"' in html and "Try my saved passwords" in html
+    assert 'href="/account/pdf-passwords"' in client.get("/account/profile").text
     assert 'x-data="pdfPasswords()"' in client.get("/account/pdf-passwords").text
 
 
