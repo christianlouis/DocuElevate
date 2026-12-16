@@ -25,7 +25,7 @@ from app.models import FileRecord
 from app.utils.ai_consent import current_ai_owner
 from app.utils.logging import log_task_progress
 from app.utils.pdf_repair import run_pdf_tool
-from app.utils.processing_budget import ProcessingBudget
+from app.utils.processing_budget import ProcessingBudget, remaining_time, time_limit
 from app.utils.text_quality import assess_text
 from app.utils.user_scope import has_file_role
 
@@ -34,15 +34,10 @@ _MAX_BYTES = 100 * 1024 * 1024
 REPAIR_FIELDS = ("text_repair", "text_before_repair", "processing_budget", "scan_cleanup_copy")
 
 
-def _left(deadline: float) -> float:
-    seconds = deadline - time.monotonic()
-    if seconds <= 0:
-        raise TimeoutError
-    return seconds
-
-
 def _ocr(command: list[str], deadline: float, *, capture: bool = False) -> bytes:
-    result = run_pdf_tool(command, _left(deadline), env={**os.environ, "OMP_THREAD_LIMIT": "1"}, capture=capture)
+    result = run_pdf_tool(
+        command, remaining_time(deadline), env={**os.environ, "OMP_THREAD_LIMIT": "1"}, capture=capture
+    )
     if result.returncode:
         raise RuntimeError("OCR failed")
     return result.stdout or b""
@@ -54,7 +49,9 @@ def _fallback(source: Path, output: Path, pages: int, deadline: float) -> str:
     texts = []
     for page in range(1, pages + 1):
         png = source.with_suffix(".png")
-        (image,) = convert_from_path(str(source), dpi=300, first_page=page, last_page=page, timeout=_left(deadline))
+        (image,) = convert_from_path(
+            str(source), dpi=300, first_page=page, last_page=page, timeout=remaining_time(deadline)
+        )
         with image:
             image.save(png, dpi=(300, 300))
             try:
@@ -101,6 +98,8 @@ def _recognize(source: Path, output: Path, pages: int, deadline: float) -> str:
         text = sidecar.read_text(encoding="utf-8")
         if text.strip() and "[ocr skipped" not in text.lower() and output.is_file():
             return text
+    except TimeoutError:
+        raise
     except (RuntimeError, OSError):
         pass
     return _fallback(source, output, pages, deadline)
@@ -278,47 +277,62 @@ def repair_text(
         if path.stat().st_size > _MAX_BYTES:
             reason = "size_limit"
             return filename, text
+        # Do not open a large PDF when clean-up has already spent the allowance.
+        saved = metadata.get("processing_budget")
+        known_pages = saved.get("pages") if isinstance(saved, dict) else None
+        if isinstance(known_pages, int) and known_pages > 0:
+            budget = ProcessingBudget.from_metadata(known_pages, metadata)
+        inspection_deadline = start + (budget.remaining() if budget else 60)
+        if remaining_time(inspection_deadline) < 30:
+            reason = "budget_exhausted"
+            return filename, text
         tmp.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=tmp) as folder:
             source = Path(folder) / "input.pdf"
-            if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif"}:
-                with Image.open(path) as image:
-                    image.convert("RGB").save(source, resolution=300)
-            else:
-                shutil.copyfile(path, source)
-            pages = len(PdfReader(source).pages)
+            with time_limit(inspection_deadline):
+                if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif"}:
+                    with Image.open(path) as image:
+                        image.convert("RGB").save(source, resolution=300)
+                else:
+                    shutil.copyfile(path, source)
+                pages = len(PdfReader(source).pages)
+                remaining_time(inspection_deadline)
             if pages < 1 or pages > settings.text_repair_max_pages:
                 reason = "page_limit"
                 return filename, text
             budget = ProcessingBudget.from_metadata(pages, metadata)
             deadline = start + budget.remaining()
-            if _left(deadline) < 30:
+            if remaining_time(deadline) < 30:
                 reason = "budget_exhausted"
                 return filename, text
-            output = Path(folder) / "output.pdf"
-            candidate = _recognize(source, output, pages, deadline).replace("\x00", "").strip()
-            assessment = assess_text(candidate)
-            if not candidate or (
-                not assessment.usable
-                and (assessment.common_word_ratio <= 0 or assessment.common_word_ratio < 2 * old.common_word_ratio)
-            ):
-                result = reason = "kept_old"
-                return filename, text
-            if len(PdfReader(output).pages) != pages:
-                raise ValueError
-            _left(deadline)
-            with tempfile.NamedTemporaryFile(
-                dir=tmp, prefix=f"repair-{file_id}-", suffix=".pdf", delete=False
-            ) as handle:
-                repaired = Path(handle.name)
-            os.replace(output, repaired)
-            result = reason = "replaced"
-            if not replace_processed:
-                metadata["text_repair"]["working_copy"] = _source_version(repaired)
-            metadata["text_before_repair"] = text[:20000]
+            with time_limit(deadline):
+                output = Path(folder) / "output.pdf"
+                candidate = _recognize(source, output, pages, deadline).replace("\x00", "").strip()
+                assessment = assess_text(candidate)
+                if not candidate or (
+                    not assessment.usable
+                    and (assessment.common_word_ratio <= 0 or assessment.common_word_ratio < 2 * old.common_word_ratio)
+                ):
+                    result = reason = "kept_old"
+                    return filename, text
+                if len(PdfReader(output).pages) != pages:
+                    raise ValueError
+                remaining_time(deadline)
+                with tempfile.NamedTemporaryFile(
+                    dir=tmp, prefix=f"repair-{file_id}-", suffix=".pdf", delete=False
+                ) as handle:
+                    repaired = Path(handle.name)
+                os.replace(output, repaired)
+                remaining_time(deadline)
+                result = reason = "replaced"
+                if not replace_processed:
+                    metadata["text_repair"]["working_copy"] = _source_version(repaired)
+                metadata["text_before_repair"] = text[:20000]
 
     except (TimeoutError, subprocess.TimeoutExpired):
-        reason = "budget_exhausted"
+        result, reason = "skipped", "budget_exhausted"
+        if budget:
+            budget.spend(budget.remaining())
     except Exception as exc:
         logger.warning("Text repair skipped for file %d (%s)", file_id, type(exc).__name__)
         result = "failed"

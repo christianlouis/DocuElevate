@@ -211,9 +211,10 @@ def test_shared_deadline(document, db_session: Session) -> None:
     path, record = document
     record.ai_metadata = '{"processing_budget":{"pages":1,"spent_seconds":32}}'
     db_session.commit()
-    with patch(RUN) as run:
+    with patch(RUN) as run, patch("app.utils.text_repair.shutil.copyfile") as copy:
         assert repair_text(path.name, BAD, 1, "task") == (path.name, BAD)
         run.assert_not_called()
+        copy.assert_not_called()
     db_session.refresh(record)
     assert json.loads(record.ai_metadata)["text_repair"]["reason"] == "budget_exhausted"
 
@@ -368,3 +369,17 @@ def test_sidecar_excludes_repair_backup(tmp_path: Path) -> None:
     metadata = {"text_before_repair": BAD, "text_repair": {"ran": True}, "title": "Example"}
     saved = persist_metadata(metadata, str(tmp_path / "example.pdf"))
     assert json.loads(Path(saved).read_text()) == {"title": "Example"}
+
+
+def test_pdf_inspection_shares_deadline(document, db_session: Session) -> None:
+    path, record = document
+    record.ai_metadata = '{"processing_budget":{"pages":1,"spent_seconds":12}}'
+    db_session.commit()
+    with patch("app.utils.text_repair.PdfReader", side_effect=TimeoutError), patch(RUN) as run:
+        assert repair_text(path.name, BAD, 1, "task") == (path.name, BAD)
+        run.assert_not_called()
+    db_session.refresh(record)
+    state = json.loads(record.ai_metadata)
+    assert state["processing_budget"]["spent_seconds"] == 60
+    assert state["text_repair"]["result"] == "skipped"
+    assert state["text_repair"]["reason"] == "budget_exhausted"
