@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.248.0 (2026-12-16)
+
+### Features
+
+- **ai**: Let users reprocess documents one quality level at a time
+  ([#1479](https://github.com/christianlouis/DocuElevate/pull/1479),
+  [`0a452e8`](https://github.com/christianlouis/DocuElevate/commit/0a452e842d8e6b16626b0cd88110aa1d3af11853))
+
+
 ## v0.247.0 (2026-12-16)
 
 ### Features
