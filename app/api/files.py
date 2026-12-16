@@ -820,7 +820,6 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
 
         work_list = request.headers.get("X-DocuElevate-Work-List") == "1"
-        account = hashlib.sha256(str(owner_id or "single-user").encode(), usedforsecurity=False).hexdigest()
         task_ids = []
         processed_files = []
         errors = []
@@ -840,6 +839,10 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
 
                 # Queue the file for processing, passing file_id to skip duplicate check
                 if work_list:
+                    # The stored document owner shares one quota across all authorized editors.
+                    account = hashlib.sha256(
+                        str(file_record.owner_id or "single-user").encode(), usedforsecurity=False
+                    ).hexdigest()
                     task = process_document.apply_async(
                         args=(source_file,),
                         kwargs={"file_id": file_record.id},
