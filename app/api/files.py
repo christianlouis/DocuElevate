@@ -23,7 +23,14 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.middleware.upload_rate_limit import require_upload_rate_limit
-from app.models import BulkOperation, FileRecord, PrivacyRuleModel, ProcessingLog, TribeMembership
+from app.models import (
+    FILE_SHARE_ROLE_EDITOR,
+    BulkOperation,
+    FileRecord,
+    PrivacyRuleModel,
+    ProcessingLog,
+    TribeMembership,
+)
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
@@ -42,6 +49,7 @@ from app.utils.user_scope import (
     get_current_owner_id,
     get_document_upload_owner_id,
     get_file_role,
+    has_file_role,
 )
 from app.utils.workdir_capacity import ensure_intake_capacity
 
@@ -1332,7 +1340,9 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer the immutable original; the tmp working copy is removed after embedding.
@@ -1391,7 +1401,9 @@ def reprocess_with_cloud_ocr(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer using the original_file_path if available, otherwise fall back to local_filename
@@ -1815,7 +1827,9 @@ def retry_subtask(
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         if subtask_name in _PIPELINE_RETRY_STEPS:

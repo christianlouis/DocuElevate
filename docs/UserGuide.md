@@ -438,6 +438,18 @@ Saved searches are private to your user account for now; organization-shared sma
 
 The search page is also accessible via URL with a pre-filled query: `/search?q=invoice`
 
+### Document summary
+
+Open a document to see processing failures and delivery errors above the document details.
+The summary explains the cause and shows the failed step and its error. Owners and editors
+can choose **Process again**, or **Process again with cloud OCR** when cloud OCR is available
+for this document. The page checks the queued task every five seconds for up to five minutes.
+You can refresh the page later if the task is still running.
+
+For incomplete deliveries, choose **Send again** beside the failed destination to retry just
+that upload with the existing processed PDF. This skips recognition and metadata extraction.
+The owner can delete the entry when deletion is enabled and there is no legal hold.
+
 ### File Detail View
 
 When you click on a file, you'll see a comprehensive detail view with the following sections:
