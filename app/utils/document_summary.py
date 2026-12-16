@@ -57,6 +57,16 @@ BUILTIN_DESTINATION_LABELS: dict[str, str] = {
 _USER_INTEGRATION_PREFIX = "user_integration_"
 
 
+def destination_label(key: str, own_destinations: dict[int, str]) -> str | None:
+    """Resolve destination names only from the caller's own integration labels."""
+    if key.startswith(_USER_INTEGRATION_PREFIX):
+        suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
+        if not suffix.isdecimal() or len(suffix) > 18:
+            return None
+        return own_destinations.get(int(suffix))
+    return BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
+
+
 def _clean_scalar(value: Any) -> str | None:
     """Return a trimmed string for scalar metadata values, or None if empty/unknown."""
     if value is None or isinstance(value, (dict, list, bool)):

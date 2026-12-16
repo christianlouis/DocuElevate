@@ -6,11 +6,19 @@ from sqlalchemy.orm import Session
 
 from app.api.review_queue import ReviewGroup, ReviewSort, review_items
 from app.config import settings
-from app.utils.attention import build_failed_list
+from app.utils.attention import build_delivery_list, build_failed_list
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, templates
 
 router = APIRouter()
+
+
+@router.get("/attention/delivery", include_in_schema=False)
+@require_login
+def delivery_documents(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Show incomplete deliveries by destination and cause."""
+    delivery = build_delivery_list(db, request, get_current_owner_id(request))
+    return templates.TemplateResponse("attention/delivery.html", {"request": request, "delivery": delivery})
 
 
 @router.get("/attention/failed", include_in_schema=False)
