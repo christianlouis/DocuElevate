@@ -244,3 +244,66 @@ def test_split_copy_is_complete_in_english_and_german():
     for locale in ("en", "de"):
         translations = json.loads((_ROOT / f"frontend/translations/{locale}.json").read_text(encoding="utf-8"))
         assert not sorted(keys - translations.keys()), locale
+
+
+@pytest.mark.unit
+class TestThumbnailCache:
+    def test_second_request_comes_from_disk_cache(self, tmp_path):
+        from app.api import document_splits
+
+        pdf = tmp_path / "scan.pdf"
+        pdf.write_bytes(b"%PDF-1.4 fake")
+        with (
+            patch.object(settings, "workdir", str(tmp_path)),
+            patch.object(document_splits, "_render_thumbnail", return_value=b"\x89PNG one") as render,
+        ):
+            first = document_splits._cached_thumbnail(7, str(pdf), 1, 160)
+            second = document_splits._cached_thumbnail(7, str(pdf), 1, 160)
+
+        assert first == second == b"\x89PNG one"
+        assert render.call_count == 1
+        assert list((tmp_path / "tmp" / "split-thumbs" / "7").glob("*.png"))
+
+    def test_failed_render_is_not_cached(self, tmp_path):
+        from app.api import document_splits
+
+        pdf = tmp_path / "scan.pdf"
+        pdf.write_bytes(b"%PDF-1.4 fake")
+        with (
+            patch.object(settings, "workdir", str(tmp_path)),
+            patch.object(document_splits, "_render_thumbnail", return_value=None) as render,
+        ):
+            assert document_splits._cached_thumbnail(7, str(pdf), 1, 160) is None
+            assert document_splits._cached_thumbnail(7, str(pdf), 1, 160) is None
+        assert render.call_count == 2
+
+
+@pytest.mark.integration
+def test_thumbnail_releases_db_session_before_rendering(client, db_session, scope, multi_user, tmp_path):
+    record = _file(db_session, scope, "stack", path=str(tmp_path / "stack.pdf"))
+    closed = []
+    original_close = db_session.close
+
+    def tracking_close():
+        closed.append(True)
+        original_close()
+
+    def render(*_args):
+        assert closed, "database session must be closed before rendering"
+        return b"\x89PNG"
+
+    with (
+        patch.object(db_session, "close", tracking_close),
+        patch("app.api.document_splits.source_pdf_path", return_value=str(tmp_path / "stack.pdf")),
+        patch("app.api.document_splits._cached_thumbnail", side_effect=render),
+        _as("alice"),
+    ):
+        response = client.get(f"/api/files/{record.id}/pages/1/thumbnail")
+    assert response.status_code == 200
+
+
+@pytest.mark.unit
+def test_template_throttles_thumbnail_loading():
+    template = _TEMPLATE.read_text(encoding="utf-8")
+    assert "MAX_PARALLEL_THUMBS = 3" in template
+    assert ':src="thumb(' not in template

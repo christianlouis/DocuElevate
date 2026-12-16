@@ -86,7 +86,11 @@ class TestGetCurrentUserSessionValidation:
         assert "_session_token" not in mock_request.session
 
     def test_session_validation_exception_returns_user(self):
-        """If validate_session raises, the signed session is rejected fail-closed."""
+        """If validate_session raises, the request is denied but the cookie is kept.
+
+        A short database outage must not log the user out; the next request is
+        validated again and a revoked session is still cleared then.
+        """
         from app.auth import get_current_user
 
         mock_request = MagicMock(spec=Request)
@@ -103,7 +107,8 @@ class TestGetCurrentUserSessionValidation:
             result = get_current_user(mock_request)
 
         assert result is None
-        assert "user" not in mock_request.session
+        assert mock_request.session["user"] == user
+        assert mock_request.session["_session_token"] == "token"
 
 
 # ---------------------------------------------------------------------------
