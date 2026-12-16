@@ -209,6 +209,33 @@ When a user exceeds the limit, the server returns **HTTP 429 Too Many Requests**
 
 > **Note**: The limiter fails open — if Redis is unavailable, all uploads are allowed through so that a monitoring outage never blocks document processing.
 
+### Automatic PDF unlocking
+
+Apply migrations `090_pdf_passwords` and `091_pdf_password_preference` before updating the API and processing workers.
+Use the same stable instance encryption key on both. When rotating the key, include
+saved PDF passwords in the existing key rotation procedure.
+
+| Variable | What it controls | Default |
+|---|---|---|
+| `PDF_PASSWORD_AUTO_MAX_MB` | Maximum size of a protected PDF for automatic checks, in units of 1,048,576 bytes. | `50` |
+| `PDF_PASSWORD_AUTO_BUDGET_SECONDS` | Time in seconds for all saved passwords together, including writing the unlocked copy. | `20` |
+
+Set either value to zero to skip automatic checks. Restart the processing workers after a change.
+The manual **Try my saved passwords** action uses one shared deadline for the request, including
+all selected documents. It allows at least 20 seconds and honors a larger configured budget.
+It counts as one manual attempt per document. Selecting one label remains possible after a timeout.
+Only the document owner's saved passwords are eligible, including for a shared inbox.
+Single-user installations use the same local account as privacy rules.
+
+The worker tries the owner's saved entries, most recently used first, in a time-limited child process.
+There is no fixed storage count. A large collection may not fit in the budget. The owner can also
+select a single entry. Automatic saving of successful typed inputs is off until each account opts in.
+After a complete miss, timeout or failed child process it skips repeat attempts until the document
+content or the set of saved passwords changes. Restoring an unavailable encryption key allows
+a first check without editing the saved passwords. If the file is too large, the time runs out or the check fails, the document
+stays in **Password-protected PDFs** for manual unlocking. The original directory must support
+hard links. The encrypted original remains available until successful finalization.
+
 ### File Upload Size Limits
 
 **Security Feature**: Control file upload sizes to prevent resource exhaustion attacks. See [SECURITY_AUDIT.md](../SECURITY_AUDIT.md#5-file-upload-size-limits) for security details.

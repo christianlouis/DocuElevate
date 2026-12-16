@@ -10,10 +10,10 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
-from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, ProcessingLog
 from app.utils.input_validation import validate_task_id
+from app.utils.processing_logs import visible_processing_logs
 from app.utils.user_scope import apply_owner_filter
 
 # Set up logging
@@ -56,10 +56,7 @@ def list_processing_logs(
       ...
     ]
     """
-    query = db.query(ProcessingLog)
-    if settings.multi_user_enabled:
-        accessible_ids = apply_owner_filter(db.query(FileRecord.id), request).subquery()
-        query = query.filter(ProcessingLog.file_id.in_(db.query(accessible_ids.c.id)))
+    query = visible_processing_logs(db, request)
 
     # Apply filters
     if file_id is not None:
@@ -103,7 +100,12 @@ def get_file_processing_logs(request: Request, file_id: int, db: DbSession):
         raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
     # Get all logs for this file
-    logs = db.query(ProcessingLog).filter(ProcessingLog.file_id == file_id).order_by(ProcessingLog.timestamp).all()
+    logs = (
+        visible_processing_logs(db, request)
+        .filter(ProcessingLog.file_id == file_id)
+        .order_by(ProcessingLog.timestamp)
+        .all()
+    )
 
     # Build response
     log_list = []
@@ -141,10 +143,7 @@ def get_task_processing_logs(request: Request, task_id: str, db: DbSession):
     """
     validate_task_id(task_id)
     # Get all logs for this task
-    query = db.query(ProcessingLog).filter(ProcessingLog.task_id == task_id)
-    if settings.multi_user_enabled:
-        accessible_ids = apply_owner_filter(db.query(FileRecord.id), request).subquery()
-        query = query.filter(ProcessingLog.file_id.in_(db.query(accessible_ids.c.id)))
+    query = visible_processing_logs(db, request).filter(ProcessingLog.task_id == task_id)
     logs = query.order_by(ProcessingLog.timestamp).all()
 
     if not logs:

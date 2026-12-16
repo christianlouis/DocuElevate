@@ -9,6 +9,7 @@ import logging
 import math
 import mimetypes
 import os
+import tempfile
 import time
 import uuid
 import zipfile
@@ -20,11 +21,19 @@ import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from limits import RateLimitItemPerMinute
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, StrictBool, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr, StrictBool, ValidationError
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
 
+from app.api.pdf_passwords import (
+    auto_save_enabled,
+    current_vault_account_id,
+    owned_password,
+    password_write_lock,
+    prepare_password,
+    remember_verified_password,
+)
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
@@ -59,15 +68,21 @@ from app.utils.input_validation import validate_search_query, validate_sort_fiel
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.pdf_unlock import (
     UNLOCKED_SUFFIX,
+    PasswordUnavailableError,
     PdfNotEncryptedError,
     UnlockQueueError,
     WrongPdfPasswordError,
-    swap_in_unlocked_copy,
+    check_saved_for_request,
+    publish_staged_unlock,
+    read_saved_password,
+    record_password_use,
+    saved_passwords,
     unlock_pdf,
     unlocked_target,
 )
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.processing_logs import delete_password_logs, visible_processing_logs
 from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.upload_priority import bulk_reprocess, redelivery_owner
 from app.utils.user_scope import (
@@ -89,6 +104,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 def _detach_processing_history(db: Session, file_ids: list[int]) -> None:
     """Release processing foreign keys for entries that passed ownership and hold checks."""
+    delete_password_logs(db, file_ids)
     db.query(ProcessingLog).filter(ProcessingLog.file_id.in_(file_ids)).update(
         {ProcessingLog.file_id: None}, synchronize_session=False
     )
@@ -590,7 +606,10 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
 
     # Get processing logs
     logs = (
-        db.query(ProcessingLog).filter(ProcessingLog.file_id == file_id).order_by(ProcessingLog.timestamp.desc()).all()
+        visible_processing_logs(db, request)
+        .filter(ProcessingLog.file_id == file_id)
+        .order_by(ProcessingLog.timestamp.desc())
+        .all()
     )
 
     # Build log list
@@ -1569,7 +1588,7 @@ async def refile_document(request: Request, file_id: int, db: DbSession) -> dict
     )
 
 
-_UNLOCK_LIMIT = RateLimitItemPerMinute(20, 10)
+_UNLOCK_LIMIT = RateLimitItemPerMinute(100, 5)
 _UNLOCK_BATCH_SIZE = 200
 
 
@@ -1577,7 +1596,11 @@ class UnlockPassword(BaseModel):
     """Keep passwords out of request representations and validation diagnostics."""
 
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    password: SecretStr = Field(min_length=1, max_length=256)
+    password: SecretStr | None = Field(default=None, min_length=1, max_length=256)
+    save_as: str | None = Field(default=None, min_length=1, max_length=120, repr=False)
+    password_id: int | None = Field(default=None, gt=0, le=2**63 - 1)
+    try_saved: bool = False
+    _remembered: bool = PrivateAttr(default=False)
 
 
 class UnlockBatch(UnlockPassword):
@@ -1610,12 +1633,18 @@ async def _unlock_body(request: Request) -> UnlockPassword:
     body = await _read_unlock_body(request)
     if not isinstance(body, UnlockPassword) or (settings.auth_enabled and get_current_owner_id(request) is None):
         raise HTTPException(401, translate("pdf_unlock.sign_in", _metadata_locale(request)))
+    if sum((body.password is not None, body.password_id is not None, body.try_saved)) != 1 or (
+        body.save_as is not None and body.password is None
+    ):
+        raise HTTPException(422, translate("pdf_passwords.invalid_choice", _metadata_locale(request)))
     return body
 
 
 def _count_unlock_attempt(owner_id: str | None, locale: str) -> None:
     # All editors of the same account's files share this fixed window.
-    key = ("pdf-unlock", owner_id or "single-user")
+    # A single-user instance can contain legacy files with different owner IDs.
+    account = owner_id if settings.multi_user_enabled and owner_id else SINGLE_USER_PRIVACY_OWNER
+    key = ("pdf-unlock", account)
     try:
         limiter = _get_auth_limiter()
         if limiter.hit(_UNLOCK_LIMIT, *key):
@@ -1630,10 +1659,59 @@ def _count_unlock_attempt(owner_id: str | None, locale: str) -> None:
     )
 
 
-def _unlock_once(request: Request, db: Session, file_id: int, password: SecretStr, *, batch: bool) -> str:
+def _saved_deadline() -> float:
+    # Disabling automatic checks does not disable a manual request. Use the
+    # standard budget as a minimum, including for a very small automatic budget.
+    return time.monotonic() + max(20.0, settings.pdf_password_auto_budget_seconds)
+
+
+def _unlock_with_saved(
+    request: Request,
+    db: Session,
+    record: FileRecord,
+    body: UnlockPassword,
+    source: Path,
+    target: Path,
+    locale: str,
+    deadline: float,
+) -> None:
+    owner = current_vault_account_id(request)
+    if body.password_id is not None:
+        entry = owned_password(db, owner, body.password_id, locale)
+        _count_unlock_attempt(record.owner_id, locale)
+        try:
+            password = read_saved_password(entry)
+        except ValueError:
+            raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale)) from None
+        unlock_pdf(str(source), password, str(target), stage_only=True)
+    else:
+        # Only the owner's existing credentials are eligible. Count this as
+        # one manual attempt per file, with one shared deadline for the request.
+        if time.monotonic() >= deadline:
+            raise HTTPException(503, translate("pdf_passwords.timeout", locale))
+        _count_unlock_attempt(record.owner_id, locale)
+        entries = saved_passwords(db, owner)
+        try:
+            match = check_saved_for_request(source, target, entries, deadline)
+        except PasswordUnavailableError:
+            raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale)) from None
+        except TimeoutError:
+            raise HTTPException(503, translate("pdf_passwords.timeout", locale)) from None
+        if match is None:
+            raise HTTPException(422, translate("pdf_passwords.no_match", locale))
+        entry = match
+    record_password_use(db, entry, record.id)
+
+
+def _unlock_once(
+    request: Request, db: Session, file_id: int, body: UnlockPassword, *, batch: bool, deadline: float
+) -> str:
     record = _editable_file(request, file_id, db)
     locale = _metadata_locale(request)
-    if batch and settings.multi_user_enabled and record.owner_id != get_current_owner_id(request):
+    # Shared editors can still type a one-off password. Never use a saved
+    # credential on a different account's document or disclose its label there.
+    owner_only = batch or body.password is None or body.save_as is not None
+    if owner_only and settings.multi_user_enabled and record.owner_id != get_current_owner_id(request):
         raise HTTPException(404, translate("metadata.not_found", locale))
     if (record.original_file_path or "").endswith(UNLOCKED_SUFFIX):
         raise HTTPException(409, translate("pdf_unlock.already", locale))
@@ -1645,9 +1723,41 @@ def _unlock_once(request: Request, db: Session, file_id: int, password: SecretSt
         target = unlocked_target(source)
         if source.stat().st_size > settings.max_upload_size:
             raise HTTPException(413, translate("pdf_unlock.too_large", locale))
-        _count_unlock_attempt(record.owner_id, locale)
-        unlock_pdf(str(source), password.get_secret_value(), str(target))
-        return swap_in_unlocked_copy(db, record, str(target), batch=batch)
+        with tempfile.TemporaryDirectory(dir=target.parent) as directory:
+            staged = Path(directory) / "staged.pdf"
+            if body.password is None:
+                _unlock_with_saved(request, db, record, body, source, staged, locale, deadline)
+                return publish_staged_unlock(db, record, staged, target, batch=batch)
+            own = not settings.multi_user_enabled or record.owner_id == get_current_owner_id(request)
+            owner = current_vault_account_id(request) if own else None
+            auto_save = bool(owner and not body._remembered and auto_save_enabled(db, owner))
+            if not owner or body._remembered or (not auto_save and body.save_as is None):
+                _count_unlock_attempt(record.owner_id, locale)
+                unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
+                return publish_staged_unlock(db, record, staged, target, batch=batch)
+            with password_write_lock(db, owner):
+                # Respect opt-out even if another tab changed the preference while waiting for the lock.
+                auto_save = auto_save and auto_save_enabled(db, owner)
+                pending = (
+                    prepare_password(db, owner, body.save_as, body.password, locale)
+                    if body.save_as is not None and not auto_save
+                    else None
+                )
+                _count_unlock_attempt(record.owner_id, locale)
+                unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
+                if auto_save:
+                    remember_verified_password(db, owner, record.id, body.password, locale, body.save_as)
+                elif pending is not None:
+                    db.add(pending)
+                try:
+                    task_id = publish_staged_unlock(db, record, staged, target, batch=batch)
+                except UnlockQueueError:
+                    # The record and password already committed before publication.
+                    body._remembered = True
+                    raise
+                # A batch creates its entry exactly once, on the first success.
+                body._remembered = True
+                return task_id
     except HTTPException:
         raise
     except WrongPdfPasswordError:
@@ -1669,14 +1779,15 @@ def unlock_file(
     request: Request, file_id: int, body: Annotated[UnlockPassword, Depends(_unlock_body)], db: DbSession
 ) -> dict[str, Any]:
     """Unlock and reprocess one editable PDF on the thread pool."""
-    task_id = _unlock_once(request, db, file_id, body.password, batch=False)
+    task_id = _unlock_once(request, db, file_id, body, batch=False, deadline=_saved_deadline())
     invalidate_attention_counts(get_current_owner_id(request))
     return {"status": "queued", "file_id": file_id, "task_id": task_id}
 
 
 @router.post("/files/unlock-batch", openapi_extra=_unlock_schema(UnlockBatch))
 def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_body)], db: DbSession) -> JSONResponse:
-    """Try one password sequentially, then process successful copies at work-list priority."""
+    """Try one password choice per file and queue successes at work-list priority."""
+    deadline = _saved_deadline()
     owner = get_current_owner_id(request)
     if body.file_ids is None:
         groups = build_failed_list(db, request, owner)["groups"]
@@ -1687,10 +1798,21 @@ def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_
         if owned.filter(FileRecord.id.in_(ids)).count() != len(ids):
             raise HTTPException(404, translate("metadata.not_found", _metadata_locale(request)))
 
+    # Reject foreign IDs, duplicate labels and unavailable storage for the
+    # whole request. Each write rechecks under the account lock before saving.
+    if body.password_id is not None:
+        owned_password(db, current_vault_account_id(request), body.password_id, _metadata_locale(request))
+    if ids and body.save_as is not None and body.password is not None:
+        prepare_password(db, current_vault_account_id(request), body.save_as, body.password, _metadata_locale(request))
+
     result: dict[str, Any] = {"unlocked": [], "wrong_password": [], "errors": []}
     for index, file_id in enumerate(ids):
+        if body.try_saved and time.monotonic() >= deadline:
+            message = translate("pdf_passwords.timeout", _metadata_locale(request))
+            result["errors"].extend({"file_id": rest, "error": message} for rest in ids[index:])
+            break
         try:
-            _unlock_once(request, db, file_id, body.password, batch=True)
+            _unlock_once(request, db, file_id, body, batch=True, deadline=deadline)
             result["unlocked"].append(file_id)
         except HTTPException as error:
             db.rollback()
@@ -2874,6 +2996,7 @@ def claim_file(request: Request, file_id: int, db: DbSession):
     file_record.tenant_id = tenant_id
     file_record.tribe_id = tribe_id
     try:
+        delete_password_logs(db, [file_id])
         db.commit()
     except Exception as e:
         db.rollback()
@@ -2919,6 +3042,8 @@ def bulk_claim_files(request: Request, file_ids: list[int], db: DbSession):
             skipped.append({"file_id": rec.id, "reason": "already owned"})
 
     try:
+        if claimed:
+            delete_password_logs(db, claimed)
         db.commit()
     except Exception as e:
         db.rollback()
@@ -3003,6 +3128,8 @@ def assign_owner(
     updated = len(assignable)
 
     try:
+        if assignable:
+            delete_password_logs(db, [record.id for record in assignable])
         db.commit()
     except Exception as e:
         db.rollback()

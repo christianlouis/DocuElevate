@@ -384,15 +384,15 @@ def test_attempt_limit_is_shared_by_single_and_batch(
     client: TestClient, db_session: Session, locked: FileRecord
 ) -> None:
     another = _record(db_session, "second.pdf")
-    for _ in range(19):
+    for _ in range(99):
         assert client.post(_url(locked), json={"password": "no"}).status_code == 422
     with (
-        patch.object(process_document, "apply_async", return_value=Mock(id="twentieth")) as send,
+        patch.object(process_document, "apply_async", return_value=Mock(id="hundredth")) as send,
         patch("app.api.files.invalidate_attention_counts") as invalidate,
     ):
         result = client.post(BATCH, json={**PAYLOAD, "file_ids": [locked.id, another.id]})
     invalidate.assert_called_once_with("alice")
-    assert result.status_code == 429 and 0 < int(result.headers["Retry-After"]) <= 600
+    assert result.status_code == 429 and 0 < int(result.headers["Retry-After"]) <= 300
     assert result.json()["unlocked"] == [locked.id]
     assert result.json()["errors"][0]["file_id"] == another.id
     send.assert_called_once()

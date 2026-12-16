@@ -13,7 +13,7 @@ from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.utils.ai_quality import quality_info
-from app.utils.attention import failure_details, failure_for_file
+from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
@@ -26,6 +26,7 @@ from app.utils.pipeline_stages import (
     normalize_stage_name,
     stage_keys_for_pipeline_steps,
 )
+from app.utils.processing_logs import visible_processing_logs
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.split_review import count_open_split_proposals
@@ -383,6 +384,26 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
         pipeline_info = _resolve_pipeline(db, file_record)
         owner_ctx = _resolve_owner_context(request, file_record, db)
         can_edit = owner_ctx["current_user_role"] in {"owner", "editor"}
+        pdf_protection = None
+        if (
+            failure
+            and failure["cause"] == CAUSE_PASSWORD
+            and owner_ctx["current_user_role"] == "owner"
+            and not (file_record.original_file_path or "").endswith(".unlocked.pdf")
+        ):
+            from app.models import ProcessingLog
+            from app.utils.pdf_security import protection_summary
+
+            # Never run a PDF parser in a page request. Only the most recent
+            # password failure for this already owner-scoped file is relevant.
+            code = (
+                db.query(ProcessingLog.detail)
+                .filter_by(file_id=file_record.id, step_name="pdf_protection")
+                .order_by(ProcessingLog.id.desc())
+                .limit(1)
+                .scalar()
+            )
+            pdf_protection = protection_summary(code)
 
         return templates.TemplateResponse(
             "file_summary.html",
@@ -393,6 +414,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "failure": failure,
+                "pdf_protection": pdf_protection,
                 "status": status,
                 "failed_destinations": label_destinations(db, file_record, failed_destinations)
                 if failed_destinations
@@ -530,7 +552,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
 
         # Get processing logs
         logs = (
-            db.query(ProcessingLog)
+            visible_processing_logs(db, request)
             .filter(ProcessingLog.file_id == file_id)
             .order_by(ProcessingLog.timestamp.asc())
             .all()

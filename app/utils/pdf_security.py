@@ -27,6 +27,55 @@ _MIME_HEADER_PREFIXES = (b"mime-version:", b"content-type:", b"content-transfer-
 class EncryptedPdfPasswordRequiredError(Exception):
     """Raised when a PDF cannot be opened without a user password."""
 
+    def __init__(self, message: str = ENCRYPTED_PDF_MESSAGE, *, protection: str | None = None) -> None:
+        super().__init__(message)
+        self.protection = protection
+
+
+# Only these display codes may cross the parser boundary. PDF encryption
+# dictionaries themselves contain secret material and must never be logged.
+_PROTECTION = {
+    f"{cipher}-{bits}-{metadata}": {"cipher": cipher, "bits": bits, "metadata_encrypted": encrypted}
+    for cipher, bits in (("AES", 128), ("AES", 256), ("RC4", 40), ("RC4", 128))
+    for metadata, encrypted in (("yes", True), ("no", False), ("unknown", None))
+}
+
+
+def protection_summary(code: str | None) -> dict[str, object] | None:
+    """Return display properties only. A key length never measures password strength."""
+    return _PROTECTION.get(code) if code else None
+
+
+def _protection_code(reader: pypdf.PdfReader) -> str | None:
+    """Describe the declared protection of this PDF, without opening it again."""
+    try:
+        info = reader.trailer["/Encrypt"]
+        if info.get("/Filter") != "/Standard":
+            return None
+        version = info.get("/V")
+        length = info.get("/Length", 40 if version in (1, 2) else None)
+        if version in (1, 2):
+            if length not in (40, 128) or (version == 1 and length != 40):
+                return None
+            return f"RC4-{int(length)}-yes"
+        # A document can declare different protections for text and streams.
+        # Avoid a single verdict when the declarations differ or are incomplete.
+        name = info.get("/StmF")
+        if not name or name == "/Identity" or name != info.get("/StrF") or info.get("/EFF", name) != name:
+            return None
+        method = info["/CF"][name].get("/CFM")
+        algorithms = {(4, "/AESV2"): ("AES", 128), (5, "/AESV3"): ("AES", 256), (4, "/V2"): ("RC4", 128)}
+        algorithm = algorithms.get((version, method))
+        if not algorithm or length != algorithm[1]:
+            return None
+        flag = info.get("/EncryptMetadata", True)
+        value = getattr(flag, "value", flag)
+        metadata = "yes" if value is True else "no" if value is False else "unknown"
+        return f"{algorithm[0]}-{algorithm[1]}-{metadata}"
+    except Exception:
+        # A malformed or unsupported declaration never changes the password-required state.
+        return None
+
 
 class PdfInputClassificationError(PdfReadError):
     """Raised when a file is definitively a wrapper or non-PDF payload."""
@@ -79,8 +128,8 @@ def open_pdf_reader(file_obj: BinaryIO) -> pypdf.PdfReader:
     try:
         password_type = reader.decrypt("")
     except FileNotDecryptedError as exc:
-        raise EncryptedPdfPasswordRequiredError(ENCRYPTED_PDF_MESSAGE) from exc
+        raise EncryptedPdfPasswordRequiredError(protection=_protection_code(reader)) from exc
 
     if password_type == PasswordType.NOT_DECRYPTED:
-        raise EncryptedPdfPasswordRequiredError(ENCRYPTED_PDF_MESSAGE)
+        raise EncryptedPdfPasswordRequiredError(protection=_protection_code(reader))
     return reader

@@ -8,10 +8,10 @@ deletion); the list of sections is in :mod:`app.views.account_nav`.
 from collections.abc import Awaitable, Callable
 
 from fastapi import Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.views.account_nav import ACCOUNT_HOME_PATH, MOVED_ACCOUNT_PAGES
-from app.views.base import APIRouter, redirect_to_moved_page, require_login
+from app.views.base import APIRouter, redirect_to_moved_page, require_login, templates
 
 router = APIRouter()
 
@@ -23,6 +23,13 @@ ACCOUNT_START_PATH = "/account/profile"
 async def account_home(request: Request) -> RedirectResponse:
     """Open the account area on its first section."""
     return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+
+
+@router.get("/account/pdf-passwords", include_in_schema=False)
+@require_login
+async def pdf_passwords_page(request: Request) -> HTMLResponse:
+    """Render the account frame. Only the authenticated API supplies the saved labels."""
+    return templates.TemplateResponse("account/pdf_passwords.html", {"request": request})
 
 
 def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:

@@ -48,6 +48,19 @@ DocuElevate is designed with privacy-by-design and data-minimization principles 
 
 ---
 
+### PDF protection on the document page
+
+For a password-required document, the processing history records a limited description of
+the declared method, key length and XMP metadata protection setting for the owner's document page.
+It excludes encryption dictionaries, key material and permission data. Other accounts,
+including editors of a shared PDF, cannot see this description.
+
+### Optional saved PDF passwords
+
+Users may save credentials for future protected documents. Each account can opt in to saving successful manual inputs automatically. The opt-in is off by default. It excludes failed attempts and shared editors. Disabling it keeps existing entries. DocuElevate stores this preference, the account identifier, an encrypted password, a chosen or generated label, creation and last-use times and a use counter. Labels are readable metadata. A match can leave the label in the document owner's processing history after an entry is renamed or deleted. Failed checks can retain a document digest, attempt count and information about the set of saved entries to avoid redundant work. Other accounts with access to the document cannot see those events.
+
+Passwords use the instance encryption key and participate in key rotation. Automatic checks run locally in a time-limited subprocess. Only the owning account's entries are eligible, including for shared intake. No password is passed to the task queue. The labels-only export is available at `GET /api/pdf-passwords?labels_only=true`. Delete an entry to stop future use, or delete the account to remove the entries and owned document history. Backup retention is covered by [Account deletion](AccountDeletion.md).
+
 ## Cookie Strategy
 
 ### Cookie Classification

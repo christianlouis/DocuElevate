@@ -29,6 +29,7 @@ _GUARDED_VIEWS = [
     ("app.views.account", "account_home", ACCOUNT_HOME_PATH),
     ("app.views.profile", "profile_page", "/account/profile"),
     ("app.views.privacy_rules", "privacy_rules_page", "/account/privacy"),
+    ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),
     ("app.views.tribes", "tribes_page", "/account/teams"),
     ("app.views.devices", "devices_page", "/account/devices"),
     ("app.views.api_tokens", "api_tokens_page", "/account/api-tokens"),
@@ -50,7 +51,17 @@ def _sidebar(html: str) -> str:
 def test_account_nav_lists_the_sections_in_order():
     with patch.object(settings, "multi_user_enabled", True), patch.object(settings, "stripe_secret_key", "sk_test"):
         keys = [item["key"] for group in build_account_area_nav() for item in group["items"]]
-    assert keys == ["profile", "privacy", "teams", "devices", "api_tokens", "shared_links", "plan", "delete"]
+    assert keys == [
+        "profile",
+        "privacy",
+        "pdf_passwords",
+        "teams",
+        "devices",
+        "api_tokens",
+        "shared_links",
+        "plan",
+        "delete",
+    ]
 
 
 @pytest.mark.unit
@@ -94,6 +105,7 @@ def test_active_entry_matches_section_only():
 
     assert active("/account/profile") == {"profile"}
     assert active("/account/privacy") == {"privacy"}
+    assert active("/account/pdf-passwords") == {"pdf_passwords"}
     assert active("/account/delete") == {"delete"}
     assert active("/account/profile-other") == set()
 

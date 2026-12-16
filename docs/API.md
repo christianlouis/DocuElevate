@@ -805,13 +805,36 @@ and validated metadata corrections. The endpoint returns 404 for unknown items
 and for items in another user's queue, even when the document is shared.
 Document editors can still correct metadata through the file endpoint.
 
+### Saved PDF passwords
+
+Use HTTPS and authenticate as the account owner. These routes never return passwords or ciphertext. Shared editors can still enter a one-time password, but saved credentials can only be used on the caller's own files.
+
+| Method and path | Request and result |
+|---|---|
+| `GET /api/pdf-passwords` | Array of `id`, `label`, `created_at`, `last_used_at` and `use_count`. Use `?labels_only=true` to export just a JSON array of labels. |
+| `GET /api/pdf-passwords/preferences` | Returns `{"auto_save": false}` until the account opts in. |
+| `PATCH /api/pdf-passwords/preferences` | Set `auto_save` to a boolean. Disabling it leaves existing entries intact. |
+| `POST /api/pdf-passwords` | Supply `label` (1–120 printable characters) and `password` (1–256 characters). Returns the new entry with 201. |
+| `PATCH /api/pdf-passwords/{id}` | Supply only `label`. Returns the updated entry. Delete and recreate to change the secret. |
+| `DELETE /api/pdf-passwords/{id}` | Removes the entry and returns 204. |
+
+Foreign and unknown IDs return 404. A duplicate label or unavailable encryption returns 409. Malformed input returns 422 without echoing the submitted values. Never put credentials into labels, URLs or request logs. On single-user installations the fixed account owns all saved entries.
+
 ### Process Control
 
 **POST** `/api/files/{file_id}/unlock`
 
 Send a JSON body containing `password` (a string of 1–256 characters) over HTTPS. This action
-requires editor access. The password is only used in memory for this request. A successful response
-means the unencrypted copy is durable and processing has been queued.
+requires editor access. By default a typed password is used only for this request unless you specify `save_as`.
+With automatic saving enabled, a successful typed password on your own document is saved
+under your chosen label or an automatically generated one. An existing password keeps its label.
+Failed attempts and one-time entries on documents shared with you are never saved.
+A successful response means the unencrypted copy is durable and processing has been queued.
+
+For your own documents you can include `save_as` with a descriptive label. The password is saved
+encrypted with the first successful unlock in the request, even if queue publication subsequently fails.
+Alternatively send `{"password_id": 7}` to use one of your saved entries or `{"try_saved": true}`
+to check saved entries in order of most recent use. Supply exactly one password source.
 
 ```json
 {"status": "queued", "file_id": 42, "task_id": "example-task"}
@@ -824,7 +847,7 @@ to `POST /api/files/{file_id}/reprocess`. Both files remain available and the re
 
 **POST** `/api/files/unlock-batch`
 
-Send the same `password` field and optionally `file_ids`, an array of up to 200 IDs belonging to
+Send the same password choice as for a single document and optionally `file_ids`, an array of up to 200 IDs belonging to
 the signed-in user. Missing or null `file_ids` uses up to 200 password failures from the user's
 failed work list. An empty array does nothing. Repeated IDs are tried once. Successful copies
 are queued at low priority, with at most two active work-list tasks per account.
@@ -837,8 +860,13 @@ are queued at low priority, with at most two active work-list tasks per account.
 }
 ```
 
-Both endpoints share a fixed window of 20 attempts per document owner every 10 minutes.
-Each file tried consumes one attempt. A 429 response includes `Retry-After` in seconds.
+Both endpoints share a fixed window of 100 attempts per document owner every 5 minutes.
+Each file tried consumes one attempt. A single `try_saved` request checks the owner’s saved entries
+per file in order of most recent use, stopping at the first match. All such checks in one
+request share a deadline of 20 seconds or the configured automatic budget, whichever is longer.
+A timeout returns 503 for a single file or an entry in the batch error list. Select one label
+to try a specific entry. Automatic checks on new files have their own time and size limits.
+A 429 response includes `Retry-After` in seconds.
 For a batch, it also includes the three result lists above. Entries not tried because of the
 limit appear under `errors`. Only retry the remaining documents after the window resets.
 

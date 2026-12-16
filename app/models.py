@@ -1,5 +1,7 @@
 # app/models.py
 
+from datetime import datetime, timezone
+
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -141,6 +143,36 @@ class DocumentMetadata(Base):
     recipient = Column(String)
     tags = Column(String)
     summary = Column(String)
+
+
+class PdfPasswordPreference(Base):
+    """No row means the account has not opted into saving successful manual inputs."""
+
+    __tablename__ = "pdf_password_preferences"
+
+    owner_id = Column(String, primary_key=True)
+    auto_save = Column(Boolean, nullable=False, default=False, server_default="0")
+
+
+class PdfPassword(Base):
+    """Encrypted, account-scoped password for protected incoming documents."""
+
+    __tablename__ = "pdf_passwords"
+    # Stale IDs from an open unlock form must never select a replacement password.
+    __table_args__ = (
+        UniqueConstraint("owner_id", "label", name="uq_pdf_passwords_owner_label"),
+        {"sqlite_autoincrement": True},
+    )
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    label = Column(String(120), nullable=False)
+    password_encrypted = Column(Text, nullable=False)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc), server_default=func.now()
+    )
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    use_count = Column(Integer, nullable=False, default=0, server_default="0")
 
 
 class FileRecord(Base):

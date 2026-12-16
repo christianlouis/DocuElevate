@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.config import settings
-from app.models import ApplicationSettings, SettingsAuditLog, UserImapAccount, UserIntegration
+from app.models import ApplicationSettings, PdfPassword, SettingsAuditLog, UserImapAccount, UserIntegration
 from app.utils.encryption import (
     EncryptionRotationError,
     decrypt_value,
@@ -73,18 +73,20 @@ def test_rotates_all_database_encryption_surfaces_transactionally(db_session, mo
         changed_by="rotation-test",
         action="update",
     )
-    db_session.add_all([setting, integration, mailbox, audit, redacted_legacy_audit, non_sensitive_audit])
+    saved = PdfPassword(owner_id="owner-1", label="Statements", password_encrypted=encrypt_value("test-pdf"))
+    db_session.add_all([setting, integration, mailbox, audit, redacted_legacy_audit, non_sensitive_audit, saved])
     db_session.commit()
 
     _use_keys(monkeypatch, NEW_SECRET, OLD_SECRET)
     report = rotate_database_encryption(db_session)
 
-    assert report.scanned == 5
-    assert report.rotated == 5
+    assert report.scanned == 6
+    assert report.rotated == 6
     assert report.invalid == 0
     assert value_uses_primary_key(setting.value)
     assert value_uses_primary_key(integration.credentials)
     assert value_uses_primary_key(mailbox.password)
+    assert value_uses_primary_key(saved.password_encrypted)
     assert value_uses_primary_key(audit.old_value)
     assert value_uses_primary_key(audit.new_value)
     assert non_sensitive_audit.old_value == "/old-workdir"
@@ -94,11 +96,12 @@ def test_rotates_all_database_encryption_surfaces_transactionally(db_session, mo
     assert decrypt_value(setting.value) == "operator-key"
     assert decrypt_value(integration.credentials) == '{"refresh_token":"refresh"}'
     assert decrypt_value(mailbox.password) == "mail-password"
+    assert decrypt_value(saved.password_encrypted) == "test-pdf"
     assert decrypt_value(audit.old_value) == "previous-operator-key"
     assert decrypt_value(audit.new_value) == "operator-key"
 
     verification = rotate_database_encryption(db_session, verify_only=True)
-    assert verification.scanned == 5
+    assert verification.scanned == 6
     assert verification.invalid == 0
 
 
