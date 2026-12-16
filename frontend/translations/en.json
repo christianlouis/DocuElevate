@@ -802,6 +802,8 @@
   "error.server_error_message": "Something went wrong. Please try again later.",
   "error.unauthorized": "Unauthorized",
   "error.unauthorized_message": "You need to log in to access this page.",
+  "file.back_to_documents": "Back to documents",
+  "file.back_to_list": "Back to the list",
   "files.action_delete": "Delete file",
   "files.action_details": "View details",
   "files.action_preview": "Quick preview",

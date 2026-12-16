@@ -391,6 +391,10 @@ The **Documents** page (`/files`) has one search field above the list. It finds 
 - **Saved Searches** is a dropdown next to the search field. It lists your saved searches and saves the current search and filters under a name.
 - **Advanced search** opens the dedicated search page with the current term.
 
+Open a document and choose **Back to documents** to return to the same search, filters, sort order and page.
+Each browser tab remembers its own list. From a work list, the link reads **Back to the list**.
+Without JavaScript or browser storage, the link opens the unfiltered Documents page.
+
 The status column uses plain words: **Filed** (processed and delivered), **Processing** (waiting or being processed), **Needs attention** (processing failed, or a destination did not receive the file) and **Duplicate**. Hover over a status, or move to it with the Tab key, to read the reason.
 
 If several processing steps failed, the tooltip shows the latest step with a recognized cause, such as a password-protected PDF or a missing file. If no cause is recognized, it shows the latest failed processing step and its error. Delivery errors are tracked separately.

@@ -791,6 +791,8 @@
   "error.server_error_message": "Etwas ist schiefgelaufen. Bitte versuche es später erneut.",
   "error.unauthorized": "Nicht autorisiert",
   "error.unauthorized_message": "Du musst dich anmelden, um auf diese Seite zuzugreifen.",
+  "file.back_to_documents": "Zurück zu den Dokumenten",
+  "file.back_to_list": "Zurück zur Liste",
   "files.action_delete": "Datei löschen",
   "files.action_details": "Details anzeigen",
   "files.action_preview": "Schnellvorschau",
