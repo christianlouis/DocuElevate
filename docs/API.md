@@ -738,6 +738,45 @@ Retrieve metadata for a specific file.
 }
 ```
 
+**PATCH** `/api/files/{file_id}/metadata`
+
+Owners and editors can correct one or more fields on a document.
+
+```json
+{
+  "title": "Heating bill",
+  "document_type": "Invoice",
+  "absender": "Example Utilities",
+  "empfaenger": "Alex",
+  "kommunikationsart": "Rechnung",
+  "date": "2026-11-03",
+  "tags": ["heating", "household"],
+  "filename": "2026-11-03_Heating.pdf"
+}
+```
+
+Supply only changed fields. Text is trimmed and limited to 300 characters.
+Use a real calendar date in `YYYY-MM-DD` format. The date and suggested filename can be
+corrected independently. Filenames are sanitized. Tags replace the list and allow up
+to 30 strings of 60 characters each. Use `[]` to clear tags.
+
+The response contains the merged `metadata` object and `refile_available`, which is
+true when a previous upload succeeded. The server tracks `edited_fields` and
+`edited_at`, keeps the existing confidence score, updates the JSON sidecar if present
+and resolves pending reviews. Automatic extraction preserves manually edited fields.
+The optional `metadata` object on `POST /api/review-queue/{item_id}/resolve` uses
+the same validation and also accepts the legacy name `sender` for `absender`.
+
+**POST** `/api/files/{file_id}/refile`
+
+With no request body, queue PDF metadata embedding and delivery to the document
+owner's configured destinations. This reuses the saved metadata and text without
+calling OCR or AI. It returns a task ID in `task_id`. Previous deliveries remain
+in place. A missing PDF, missing metadata or incompatible workflow returns 409.
+
+Both endpoints return 404 for an unknown document or insufficient access.
+An empty patch, unknown fields, nulls and invalid values return 422.
+
 ### Process Control
 
 **POST** `/api/files/{file_id}/reprocess`
