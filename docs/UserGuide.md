@@ -391,7 +391,13 @@ The **Documents** page (`/files`) has one search field above the list. It finds 
 - **Saved Searches** is a dropdown next to the search field. It lists your saved searches and saves the current search and filters under a name.
 - **Advanced search** opens the dedicated search page with the current term.
 
+Open a document and choose **Back to documents** to return to the same search, filters, sort order and page.
+Each browser tab remembers its own list. From a work list, the link reads **Back to the list**.
+Without JavaScript or browser storage, the link opens the unfiltered Documents page.
+
 The status column uses plain words: **Filed** (processed and delivered), **Processing** (waiting or being processed), **Needs attention** (processing failed, or a destination did not receive the file) and **Duplicate**. Hover over a status, or move to it with the Tab key, to read the reason.
+
+If several processing steps failed, the tooltip shows the latest step with a recognized cause, such as a password-protected PDF or a missing file. If no cause is recognized, it shows the latest failed processing step and its error. Delivery errors are tracked separately.
 
 ### Dedicated Search Page
 
@@ -467,6 +473,22 @@ If metadata has been extracted by GPT, this section displays structured informat
 - Debugging metadata extraction issues
 - Copying metadata for external use
 - Understanding the complete data structure
+
+#### Correcting document metadata
+
+Open the document detail page and choose **Edit** in **Document Metadata**.
+You can change the title, type, sender, recipient, communication type, date, tags
+and suggested filename. Separate tags with commas. Check the suggested filename
+too if you want it to reflect a corrected date or title.
+
+- **Save** updates the document and resolves pending reviews. Future automatic
+  processing keeps the fields you changed. The confidence score still describes
+  the original recognition.
+- **Save and file again** also creates a PDF with the saved metadata and sends
+  it to the owner's configured destinations. This skips OCR and AI. Copies already
+  delivered under the old name remain there.
+
+Owners and editors can make corrections. Viewers can read the metadata.
 
 #### Document Previews
 View your documents with type-specific viewers:

@@ -101,6 +101,13 @@ def test_options_override_and_duplicate(client: TestClient, delivery, db_session
     assert step.status == "pending"
 
 
+def test_read_only_file_cannot_retry(client: TestClient, delivery) -> None:
+    with patch("app.api.files.has_file_role", return_value=False), patch.object(upload_to_user_integration, "delay") as send:
+        assert client.post(URL, json=BODY).status_code == 404
+        assert client.post("/api/files/bulk-redeliver", json={"file_ids": [1]}).json()["queued"] == []
+        send.assert_not_called()
+
+
 def test_rejected_publication_restores_failure(client: TestClient, delivery, db_session: Session) -> None:
     with patch.object(upload_to_user_integration, "delay", side_effect=RuntimeError):
         assert client.post(URL, json=BODY).status_code == 503

@@ -12,9 +12,11 @@ from urllib.parse import urlencode
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.utils.attention import failure_details
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
+from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
 )
@@ -82,28 +84,6 @@ def _active_filter_chips(params: dict[str, str]) -> list[dict[str, str]]:
         rest = {k: v for k, v in params.items() if k != key}
         chips.append({"key": key, "value": value, "remove_url": "/files" + (f"?{urlencode(rest)}" if rest else "")})
     return chips
-
-
-def _failure_reasons(db: Session, file_ids: list[int]) -> dict[int, dict[str, str]]:
-    """Return the failed processing step and its error message for each given file."""
-    if not file_ids:
-        return {}
-    from app.models import FileProcessingStep
-
-    rows = (
-        db.query(FileProcessingStep.file_id, FileProcessingStep.step_name, FileProcessingStep.error_message)
-        .filter(
-            FileProcessingStep.file_id.in_(file_ids),
-            FileProcessingStep.status == "failure",
-            ~FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
-        )
-        .order_by(FileProcessingStep.updated_at.desc())
-        .all()
-    )
-    reasons: dict[int, dict[str, str]] = {}
-    for file_id, step_name, error_message in rows:
-        reasons.setdefault(file_id, {"step": step_name, "error": error_message or ""})
-    return reasons
 
 
 @router.get("/files")
@@ -227,7 +207,7 @@ def files_page(
 
         # Why a document needs attention (shown next to the status)
         failed_ids = [f.id for f in files_with_status if f.processing_status == "failed"]
-        failure_reasons = _failure_reasons(db, failed_ids)
+        failure_reasons = failure_details(db, failed_ids)
         for file in files_with_status:
             file.failure_reason = failure_reasons.get(file.id)
 
@@ -460,6 +440,12 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
                 gpt_metadata = json.loads(file_record.ai_metadata)
             except Exception as e:
                 logger.warning(f"Failed to parse ai_metadata for file {file_id}: {e}")
+
+        # Extraction normally encodes the date in the filename. A manual date
+        # takes precedence without changing a separately chosen filename.
+        if isinstance(gpt_metadata, dict) and isinstance(gpt_metadata.get("filename"), str):
+            if not gpt_metadata.get("date"):
+                gpt_metadata["date"] = filename_date(gpt_metadata["filename"])
 
         # Resolve the pipeline assigned to this file (explicit or inferred default)
         pipeline_info = _resolve_pipeline(db, file_record)

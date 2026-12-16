@@ -170,3 +170,9 @@
 - **Vulnerability.** Not a hole but an availability failure of a security control: when the server-side session check could not reach the database (connections exhausted by a burst of page-thumbnail requests, each holding a lifecycle-lock connection), `get_current_user` cleared the session cookie, so every user was logged out by a short outage.
 - **Learning.** Fail closed means denying the request, not destroying the credential. Revocation still holds as long as every request is validated again.
 - **Prevention.** On a validation error the request is denied (`None`) and the cookie is kept; an invalid or revoked session is still cleared. The split-review page loads at most three thumbnails at a time and only when visible, thumbnails are cached on disk, and the endpoint releases its database session before rendering.
+
+## 2026-12-16 - Metadata API translation paths
+
+- **Vulnerability.** CodeQL flagged a path from request language preferences to translation filenames in the new metadata endpoints. Existing membership checks already restricted accepted languages.
+- **Learning.** A validated input can still carry request data into a filesystem operation.
+- **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
