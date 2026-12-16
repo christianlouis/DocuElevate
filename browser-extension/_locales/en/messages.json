@@ -53,7 +53,7 @@
     "message": "Send PDF to DocuElevate"
   },
   "sendUrl": {
-    "message": "Send page URL instead"
+    "message": "Send page URL instead (server downloads it)"
   },
   "sending": {
     "message": "Sending…"
@@ -203,5 +203,31 @@
   },
   "errorDownloadNotRefetchable": {
     "message": "This download was created by the page itself and cannot be fetched again. Send the file from DocuElevate's upload page instead."
+  },
+  "sendPage": {
+    "message": "Send whole page as PDF"
+  },
+  "menuSendPage": {
+    "message": "Send this page to DocuElevate (as PDF)"
+  },
+  "sendingPage": {
+    "message": "Capturing the page…"
+  },
+  "pageSentOk": {
+    "message": "Page sent as $NAME$. DocuElevate turns it into a PDF.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyPageSentTitle": {
+    "message": "Page sent to DocuElevate"
+  },
+  "historyPage": {
+    "message": "page sent"
+  },
+  "errorPageNotSupported": {
+    "message": "This page cannot be captured (only normal web pages work)."
   }
 }

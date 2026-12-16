@@ -18,6 +18,7 @@ Send PDFs from your browser straight into DocuElevate.
 DocuElevate is a self-hosted document pipeline: it runs OCR, extracts metadata with AI and files your documents into the storage you choose. This extension is the quickest way to get a PDF from the web into it.
 
 • One click: open a PDF, click the DocuElevate icon, done. Or press Alt+Shift+D, or right-click → "Send PDF to DocuElevate".
+• Whole pages: send any web page as a searchable PDF, e.g. an online invoice or a booking confirmation.
 • Works behind logins: the PDF is downloaded with your own browser session, so statements from your bank, insurance or utility portal work too.
 • Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites except those on your exclusion list. Optionally also PDFs you download.
 • No duplicates: PDFs you already sent are skipped, and PDFs opened from DocuElevate itself are never sent back.
@@ -32,6 +33,7 @@ Schick PDFs aus deinem Browser direkt an DocuElevate.
 DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Metadaten und Ablage in dem Speicher, den du wählst. Mit dieser Erweiterung kommt ein PDF aus dem Web am schnellsten dorthin.
 
 • Ein Klick: PDF öffnen, auf das DocuElevate-Symbol klicken, fertig. Oder Alt+Shift+D drücken, oder Rechtsklick → „PDF an DocuElevate senden“.
+• Ganze Seiten: Jede Webseite als durchsuchbares PDF senden, z. B. eine Online-Rechnung oder Buchungsbestätigung.
 • Funktioniert hinter Logins: Das PDF wird mit deiner eigenen Browser-Anmeldung geladen, also klappt es auch mit Auszügen aus dem Bank-, Versicherungs- oder Stadtwerke-Portal.
 • Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten außer denen auf deiner Ausschlussliste. Auf Wunsch auch PDFs, die du herunterlädst.
 • Keine Duplikate: Schon gesendete PDFs werden übersprungen, und PDFs aus DocuElevate selbst werden nie zurückgeschickt.
@@ -56,9 +58,10 @@ Du brauchst einen eigenen DocuElevate-Server (https://github.com/christianlouis/
 Send PDF files from the browser to the user's own DocuElevate document-processing server, manually or automatically for sites the user chooses.
 
 **Permission justifications:**
-- `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab to upload it. No install-time host access is requested.
+- `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab, or captures that page when the user chooses "Send whole page as PDF", to upload it. No install-time host access is requested.
 - `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) fingerprints of already sent PDFs to avoid duplicates, and a local history of the last 50 sends shown in the popup.
-- `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate".
+- `scripting`: Used only together with activeTab, after the user clicks "Send whole page as PDF" or the matching right-click entry: runs a one-time script in that tab that copies the page as HTML (without scripts or password fields) so the user's own DocuElevate server can turn it into a PDF.
+- `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate", "Send this page to DocuElevate (as PDF)" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
 - Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
 - Optional `downloads`: requested only when the user turns on "Also send PDFs I download". Used to notice finished downloads, read their address, referrer, MIME type and file name, and decide whether it is a PDF from a site the user allowed. The file is then fetched again from its address and uploaded to the user's own server. Downloads are never changed, opened or deleted.

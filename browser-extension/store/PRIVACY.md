@@ -8,6 +8,7 @@ The DocuElevate browser extension sends PDF files from your browser to **a DocuE
 
 **What the extension handles**
 - **PDF files you send** (by clicking, by shortcut, by right-click, or automatically for the sites you chose). They are downloaded with your browser session and uploaded only to your configured DocuElevate server.
+- **Web pages you send with "Send whole page as PDF"**: a copy of that page as you see it (text, styles, images; without scripts and password fields) is uploaded only to your DocuElevate server, which turns it into a PDF. Only on your click.
 - **Your DocuElevate address and API token.** Stored only in your browser's local extension storage on this computer. They are not synced and not sent anywhere except to your DocuElevate server as the `Authorization` header.
 - **The web address of PDFs you sent and a SHA-256 fingerprint of their content** (last 500), stored locally so the same PDF is not sent twice.
 - **A history of the last 50 sends** (time, file name, web address, result), stored locally and shown only in the extension's popup. "Clear history" deletes it.
@@ -31,6 +32,7 @@ Die DocuElevate-Browser-Erweiterung sendet PDF-Dateien aus deinem Browser an **e
 
 **Was die Erweiterung verarbeitet**
 - **PDFs, die du sendest** (per Klick, Tastenkürzel, Rechtsklick oder automatisch für die Seiten, die du ausgewählt hast). Sie werden mit deiner Browser-Anmeldung geladen und nur an deinen DocuElevate-Server hochgeladen.
+- **Webseiten, die du mit „Ganze Seite als PDF senden“ schickst**: Eine Kopie der Seite, wie du sie siehst (Text, Gestaltung, Bilder; ohne Skripte und Passwortfelder), geht nur an deinen DocuElevate-Server, der ein PDF daraus macht. Nur auf deinen Klick.
 - **Deine DocuElevate-Adresse und dein API-Token.** Nur lokal im Speicher der Erweiterung auf diesem Computer. Sie werden nicht synchronisiert und nur als `Authorization`-Header an deinen DocuElevate-Server geschickt.
 - **Die Adresse gesendeter PDFs und ein SHA-256-Fingerabdruck ihres Inhalts** (die letzten 500), lokal gespeichert, damit dasselbe PDF nicht doppelt gesendet wird.
 - **Ein Verlauf der letzten 50 Sendungen** (Zeit, Dateiname, Adresse, Ergebnis), lokal gespeichert und nur im Popup der Erweiterung angezeigt. „Verlauf löschen“ entfernt ihn.

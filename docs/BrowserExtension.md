@@ -19,6 +19,9 @@ with one click, or automatically for the sites you choose.
   its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
 - **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays
   in the browser and can be cleared.
+- **Send whole page as PDF** from the popup (on pages that are not a PDF) or right-click →
+  *Send this page to DocuElevate (as PDF)*. Works behind logins, because the page is captured as
+  you see it; DocuElevate turns it into a searchable PDF.
 - **Send a URL** by right-click, for public links the server can download itself.
 - English and German interface.
 
@@ -64,5 +67,8 @@ and the [extension privacy policy](https://github.com/christianlouis/DocuElevate
 
 - Firefox is not supported yet.
 - The extension downloads the PDF a second time to upload it. PDFs that a site only delivers after a form POST, or one-time download links, cannot be re-downloaded and fail with an error.
-- Web page clipping (version 1.1) was removed: Chrome has no extension API to print a page to PDF,
-  so it never worked in Chrome.
+- **Send whole page**: the extension saves the page as one HTML file (scripts removed, readable
+  stylesheets and images inlined, `<base>` pointing at the original site) and uploads it. The server
+  renders it to PDF with Gotenberg (Chromium). Content inside web components (shadow DOM) and
+  cross-origin images or stylesheets the page cannot read are loaded by the server from their URL,
+  so they can be missing behind a login or without outbound access.

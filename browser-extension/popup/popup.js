@@ -57,6 +57,7 @@ function renderPdfCard() {
     $('send-pdf').disabled = !hasPdf;
     const canSendUrl = Boolean(currentTab && /^https?:/.test(currentTab.url || ''));
     $('send-url').classList.toggle('hidden', hasPdf || !canSendUrl);
+    $('send-page').classList.toggle('hidden', hasPdf || !canSendUrl);
 }
 
 function setStatus(message, type) {
@@ -143,6 +144,12 @@ $('send-pdf').addEventListener('click', () => runButton($('send-pdf'), async () 
     const result = await ask({ type: 'SEND_PDF', url: currentPdfUrl, title: currentTab && currentTab.title });
     const key = result.status === 'duplicate' ? 'duplicateOk' : 'sentOk';
     setStatus(t(key, [result.filename]), 'success');
+}));
+
+$('send-page').addEventListener('click', () => runButton($('send-page'), async () => {
+    setStatus(t('sendingPage'), 'info');
+    const result = await ask({ type: 'SEND_PAGE', tab: currentTab });
+    setStatus(t(result.status === 'duplicate' ? 'duplicateOk' : 'pageSentOk', [result.filename]), 'success');
 }));
 
 $('send-url').addEventListener('click', () => runButton($('send-url'), async () => {
@@ -248,7 +255,7 @@ $('exclude-site').addEventListener('click', () => {
 // --- History ----------------------------------------------------------------
 
 const HISTORY_STATUS = {
-    sent: 'historySent', duplicate: 'historyDuplicate', url: 'historyUrl', error: 'historyError',
+    sent: 'historySent', page: 'historyPage', duplicate: 'historyDuplicate', url: 'historyUrl', error: 'historyError',
 };
 
 /** Show the local upload history (newest first). Uses textContent only. */
