@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.237.0 (2026-12-16)
+
+### Features
+
+- **split**: Review page for split proposals (users and Tribe admins)
+  ([#1465](https://github.com/christianlouis/DocuElevate/pull/1465),
+  [`5568dab`](https://github.com/christianlouis/DocuElevate/commit/5568dab4df1e6d3393b104db3fceb3811bdba9e3))
+
+
 ## v0.236.2 (2026-12-15)
 
 ### Bug Fixes
