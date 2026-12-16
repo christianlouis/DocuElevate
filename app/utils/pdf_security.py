@@ -7,10 +7,7 @@ from pypdf import PasswordType
 from pypdf.errors import FileNotDecryptedError, PdfReadError
 
 ENCRYPTED_PDF_ERROR_CODE = "encrypted_pdf_password_required"
-ENCRYPTED_PDF_MESSAGE = (
-    "This PDF is password-protected. Upload an unprotected copy, then start processing again. "
-    "The original file was retained and was not sent to OCR or AI services."
-)
+ENCRYPTED_PDF_MESSAGE = "This PDF is password-protected. Enter the password to unlock it."
 
 INVALID_PDF_ERROR_CODE = "invalid_pdf_stream"
 INVALID_PDF_MESSAGE = (

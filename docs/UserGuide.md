@@ -90,6 +90,21 @@ If deletion is enabled, you can delete one entry, the displayed group or just th
 The newest entry represents each set of copies. When the file hash is missing, the list uses the
 file name and size to identify possible copies. Check the entries before confirming deletion.
 
+#### Unlock a password-protected PDF
+
+Open **Start → Documents that failed**. Under **Password-protected PDFs**, enter the password
+and select **Unlock** next to one document. You can also enter the password in the failure box
+on the document page. DocuElevate uses it for this request only. The filed PDF will open without
+a password.
+
+If several PDFs share the password, select **Unlock all**. The result tells you how many
+documents were unlocked and how many still need a different password. Successful entries leave
+the list. Each file tried counts toward the limit of 20 attempts per account every 10 minutes.
+If you reach the limit, wait before trying the remaining files.
+
+DocuElevate keeps the encrypted file until processing succeeds. If the file was unlocked but
+processing could not start, choose **Try again**. You do not need to enter the password again.
+
 ### Your account
 
 **Account** in the account menu opens the account area at `/account`. A sidebar (on small screens a

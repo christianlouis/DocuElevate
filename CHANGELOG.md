@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.245.0 (2026-12-16)
+
+### Features
+
+- **files**: Unlock protected PDFs from the failed list and document page
+  ([#1477](https://github.com/christianlouis/DocuElevate/pull/1477),
+  [`f5e6ca5`](https://github.com/christianlouis/DocuElevate/commit/f5e6ca567754c99a77db263fa2d5c33121b81fc7))
+
+
+## v0.244.0 (2026-12-16)
+
+### Features
+
+- **ocr**: Straighten and trim scanned pages before recognition
+  ([#1475](https://github.com/christianlouis/DocuElevate/pull/1475),
+  [`c44574c`](https://github.com/christianlouis/DocuElevate/commit/c44574cb243e72e2a64dbeb111ff3daf5fa08f1d))
+
+
 ## v0.243.0 (2026-12-16)
 
 ### Features

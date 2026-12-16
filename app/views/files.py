@@ -589,7 +589,9 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
 
         from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
 
-        encrypted_pdf_password_required = any(log.detail == ENCRYPTED_PDF_ERROR_CODE for log in logs)
+        encrypted_pdf_password_required = not (file_record.original_file_path or "").endswith(".unlocked.pdf") and any(
+            log.detail == ENCRYPTED_PDF_ERROR_CODE for log in logs
+        )
 
         # Compute step-aligned summary from status table (preferred) or fallback to logs
         try:

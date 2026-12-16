@@ -216,3 +216,9 @@
 - **Vulnerability.** A repaired text layer can reveal a keyword that should make a shared file private. Backlog repairs bypass the normal metadata embedding step.
 - **Learning.** Privacy rules must run when the new text becomes readable, including when later extraction fails.
 - **Prevention.** Check the owner's existing rules and revoke affected links in the repair transaction. Refresh derived visibility after commit and respect manual overrides.
+
+## 2026-12-16 - One-time PDF unlocking
+
+- **Vulnerability.** A password submitted to unlock a document could be reflected in a validation error, passed to a worker or retried across accounts. Removing a protected file by name alone could also destroy an unrelated original.
+- **Learning.** Input validation can echo entire invalid objects. A successful decryption does not prove that the broker accepted a job or that the filed copy was completed.
+- **Prevention.** Validate the JSON separately with redacted input errors. Require editor access, check ownership for batches and limit each owner to 20 attempts per 10 minutes, including individual batch entries. Pass only the durable copy and document identifiers to the worker. Commit the new file reference before queuing. Verify the current processed output, both file hashes, work-directory paths and legal hold before removing a protected sibling. Tests cover partial batches, credential redaction, write and broker failures, and interrupted or stale finalization.
