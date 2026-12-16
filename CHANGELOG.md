@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.250.0 (2026-12-16)
+
+### Features
+
+- **files**: Reuse encrypted PDF passwords for each document owner
+  ([#1480](https://github.com/christianlouis/DocuElevate/pull/1480),
+  [`2c85b65`](https://github.com/christianlouis/DocuElevate/commit/2c85b652ef31ebbcd34705ea5759578b16acea6c))
+
+
 ## v0.249.0 (2026-12-16)
 
 ### Features
