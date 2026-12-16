@@ -21,6 +21,9 @@ or let the extension send PDFs automatically for the sites you choose.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
 - **History**: the popup lists the last 50 sends with file name, web address, time and result.
+- **Send the whole page as PDF**: popup button (on pages that are not a PDF) or right-click →
+  *Send this page to DocuElevate (as PDF)*. The page is captured as you see it (also behind a login)
+  and uploaded as HTML; the server renders a searchable PDF with Gotenberg.
 - **Send a URL**: right-click → *Send URL to DocuElevate*. The server downloads the link
   (`/api/process-url`), which only works for public links.
 

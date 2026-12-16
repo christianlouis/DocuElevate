@@ -5,7 +5,7 @@
 // - Optionally send every PDF you open automatically (opt-in, domain filter, duplicate guard)
 // - Send a link or page URL so the DocuElevate server downloads it
 
-importScripts('pdf-core.js');
+importScripts('pdf-core.js', 'page-snapshot.js');
 
 const Pdf = self.DocuElevatePdf;
 const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads'];
@@ -206,6 +206,65 @@ async function sendUrlAndLog(url, filename) {
 // Sending a URL (server downloads it)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Sending the whole page (server renders the HTML snapshot to PDF)
+// ---------------------------------------------------------------------------
+
+/** Filename for a page snapshot: page title, else host, as .html. */
+function pageFilename(title, url) {
+    let host = 'page';
+    try { host = new URL(url).hostname; } catch (e) { /* keep default */ }
+    const base = String(title || host).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').trim().slice(0, 140) || host;
+    return `${base}.html`;
+}
+
+/**
+ * Snapshot the page in a tab and upload it as HTML; DocuElevate converts it to PDF.
+ * Needs activeTab (a click on the icon, the shortcut or the context menu) and "scripting".
+ */
+async function sendPage(tab) {
+    const config = await loadConfig();
+    if (!config.serverUrl || !config.apiToken) {
+        throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
+    }
+    if (!tab || !/^https?:/.test(tab.url || '')) throw new Error(chrome.i18n.getMessage('errorPageNotSupported'));
+    let snapshot;
+    try {
+        const [injection] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: snapshotPage });
+        snapshot = injection && injection.result;
+    } catch (e) {
+        throw new Error(chrome.i18n.getMessage('errorNoAccess'));
+    }
+    if (!snapshot || !snapshot.html) throw new Error(chrome.i18n.getMessage('errorPageNotSupported'));
+
+    const filename = pageFilename(snapshot.title || tab.title, snapshot.url || tab.url);
+    const form = new FormData();
+    form.append('file', new Blob([snapshot.html], { type: 'text/html' }), filename);
+    const response = await serverFetch(apiUrl(config, '/api/ui-upload'), {
+        method: 'POST',
+        headers: authHeaders(config),
+        body: form,
+        credentials: 'omit',
+    });
+    if (!response.ok) throw await errorFromResponse(response);
+    const result = await response.json().catch(() => ({}));
+    return { status: result.status === 'duplicate' ? 'duplicate' : 'sent', filename };
+}
+
+async function sendPageAndNotify(tab) {
+    const url = (tab && tab.url) || '';
+    try {
+        const result = await sendPage(tab);
+        await logHistory({ url, filename: result.filename, status: result.status === 'duplicate' ? 'duplicate' : 'page', auto: false });
+        notify(result.status === 'duplicate' ? 'notifyDuplicateTitle' : 'notifyPageSentTitle', result.filename);
+        return result;
+    } catch (error) {
+        await logHistory({ url, filename: '', status: 'error', error: error.message, auto: false });
+        notify('notifyErrorTitle', error.message);
+        throw error;
+    }
+}
+
 async function sendUrl(url, filename) {
     const config = await loadConfig();
     if (!config.serverUrl || !config.apiToken) {
@@ -346,6 +405,11 @@ chrome.runtime.onInstalled.addListener(() => {
             contexts: ['page', 'link'],
         });
         chrome.contextMenus.create({
+            id: 'send-page',
+            title: chrome.i18n.getMessage('menuSendPage'),
+            contexts: ['page'],
+        });
+        chrome.contextMenus.create({
             id: 'send-url',
             title: chrome.i18n.getMessage('menuSendUrl'),
             contexts: ['page', 'link'],
@@ -360,6 +424,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         const sameOrigin = tab && tab.url && Pdf.originPattern(tab.url) === Pdf.originPattern(target);
         if (info.linkUrl && !sameOrigin) await requestOrigin(target);
         sendPdfAndNotify(target, { title: info.linkUrl ? '' : tab && tab.title }).catch(() => {});
+    } else if (info.menuItemId === 'send-page') {
+        sendPageAndNotify(tab).catch(() => {});
     } else if (info.menuItemId === 'send-url') {
         try {
             await sendUrlAndLog(target);
@@ -389,6 +455,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 return { pdfUrl: await pdfUrlForTab(message.tab) };
             case 'SEND_PDF':
                 return sendPdfAndNotify(message.url, { title: message.title });
+            case 'SEND_PAGE':
+                return sendPageAndNotify(message.tab);
             case 'SEND_URL':
                 return sendUrlAndLog(message.url, message.filename);
             case 'TEST_CONNECTION': {

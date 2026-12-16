@@ -6,7 +6,8 @@ The extension asks for no host access at install time. It gets access to a site 
 |---|---|---|
 | `activeTab` | install | When you click the toolbar icon, press `Alt+Shift+D` or use the right-click menu, Chrome lets the extension read the PDF in **that tab only**, until you navigate away. |
 | `storage` | install | Server address, API token (local only, never synced), automatic-mode settings (allowed and excluded sites), fingerprints of PDFs already sent, history of the last 50 sends (shown in the popup). |
-| `contextMenus` | install | Right-click entries "Send PDF to DocuElevate" and "Send URL to DocuElevate". |
+| `scripting` | install (no warning) | Only with `activeTab`, when you choose **Send whole page as PDF**: copies that page as HTML (scripts and password fields removed) to upload it. |
+| `contextMenus` | install | Right-click entries "Send PDF to DocuElevate", "Send this page to DocuElevate (as PDF)" and "Send URL to DocuElevate". |
 | `notifications` | install | Shows whether a PDF was sent, was already in DocuElevate, or failed. |
 | Your DocuElevate server (optional host permission) | when you click **Save and test** | To upload PDFs to the server you entered. |
 | Sites for automatic sending (optional host permission) | when you turn on automatic sending, add a site or allow "all sites" | Only the domains you list (and their subdomains), or all sites if you choose that. When a tab on such a site finishes loading, the extension checks whether it is a PDF: `.pdf` in the URL, else a HEAD request, else (if HEAD is refused or unclear) the first 8 bytes via a range request. Results are cached per URL. |

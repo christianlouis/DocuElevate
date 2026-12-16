@@ -53,7 +53,7 @@
     "message": "PDF an DocuElevate senden"
   },
   "sendUrl": {
-    "message": "Stattdessen Seiten-URL senden"
+    "message": "Stattdessen nur die URL senden (Server lädt sie)"
   },
   "sending": {
     "message": "Wird gesendet …"
@@ -203,5 +203,31 @@
   },
   "errorDownloadNotRefetchable": {
     "message": "Diesen Download hat die Seite selbst erzeugt, er lässt sich nicht erneut laden. Lad die Datei bitte über die Upload-Seite von DocuElevate hoch."
+  },
+  "sendPage": {
+    "message": "Ganze Seite als PDF senden"
+  },
+  "menuSendPage": {
+    "message": "Diese Seite an DocuElevate senden (als PDF)"
+  },
+  "sendingPage": {
+    "message": "Seite wird erfasst…"
+  },
+  "pageSentOk": {
+    "message": "Seite als $NAME$ gesendet. DocuElevate macht ein PDF daraus.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "notifyPageSentTitle": {
+    "message": "Seite an DocuElevate gesendet"
+  },
+  "historyPage": {
+    "message": "Seite gesendet"
+  },
+  "errorPageNotSupported": {
+    "message": "Diese Seite lässt sich nicht erfassen (nur normale Webseiten)."
   }
 }
