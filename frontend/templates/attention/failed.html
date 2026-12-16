@@ -2,12 +2,14 @@
 {% block title %}{{ _("index.attention_failed") }}{% endblock %}
 {% block head_extra %}
 <script src="/static/js/list-return.js" defer></script>
+<script src="/static/js/pdf-unlock.js"></script>
 <script src="/static/js/attention.js"></script>
 {% endblock %}
 
 {% block content %}
 {% import "components/ui.html" as ui %}
 {% import "components/ai_quality.html" as quality with context %}
+{% import "components/pdf_unlock.html" as pdf_unlock with context %}
 {% macro confirmation(row) %}
 <template x-if="confirmation && confirmation.row === {{ row }}">
   <div class="mt-3 flex flex-wrap items-center justify-end gap-2" role="group">
@@ -37,6 +39,7 @@
          x-text="$el.dataset.label.replace('{count}', atTop)"></p>
     </template>
   </div>
+  <p class="mb-4 text-sm text-gray-700" role="status" x-show="unlockResult" x-text="unlockResult"></p>
   {% for group in failed.groups %}
     {% set retry_options = {} %}
     {% if group.can_retry %}
@@ -71,6 +74,7 @@
       </div>
       {% if allow_file_delete %}{{ confirmation(0) }}{% endif %}
       <p class="mt-2 text-sm text-gray-600">{{ _("attention.cause_" ~ group.cause ~ "_hint") }}</p>
+      {% if group.cause == "password" %}{{ pdf_unlock.form(group.count) }}{% endif %}
       <p class="mt-2 break-words text-sm text-red-700" role="alert" x-text="groupError"></p>
       <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">
         {% for doc in group.documents %}
@@ -97,16 +101,33 @@
               </p>
               <p class="mt-2 break-words text-sm text-gray-700" x-show="first() === {{ doc.id }}">
                 {% if doc.step %}<span class="font-medium">{{ _("attention.step") }} · {{ doc.step | replace("_", " ") }}</span>{% endif %}
-                {% if doc.error %}<span class="mt-1 block">{{ doc.error }}</span>{% endif %}
+                {% if doc.error %}
+                  <span class="mt-1 block">
+                    {% if group.cause == "password" and doc.error.startswith("This PDF is password-protected.") %}
+                      {{ _("pdf_unlock.required") }}
+                    {% else %}
+                      {{ doc.error }}
+                    {% endif %}
+                  </span>
+                {% endif %}
               </p>
             </div>
-            <div class="flex max-w-sm flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 sm:max-w-sm sm:justify-end">
+              {% if group.cause == "password" %}
+                {{ ui.button(_("pdf_unlock.unlock"), variant="secondary", size="sm", icon="fas fa-unlock",
+                             attrs={"@click": "unlock([first()])", ":disabled": "busy"}) }}
+              {% endif %}
               {# A folded copy can have a different level or AI permission from the first file. #}
               {% for file_id in [doc.id] + doc.copies %}
                 {% set info = ai_quality.get(file_id) %}
                 {% if info.ai_allowed %}
                   {% if doc.copies %}<template x-if="first() === {{ file_id }}">{% endif %}
-                    {{ quality.quality_buttons(info, "retry(first(), $el.dataset.qualityLevel)") }}
+                    {% if group.cause == "password" %}
+                      {{ ui.button(_("attention.retry"), variant="secondary", size="sm", icon="fas fa-rotate-right",
+                                   attrs={"@click": "retry(first())", ":disabled": "busy"}) }}
+                    {% else %}
+                      {{ quality.quality_buttons(info, "retry(first(), $el.dataset.qualityLevel)") }}
+                    {% endif %}
                   {% if doc.copies %}</template>{% endif %}
                 {% endif %}
               {% endfor %}

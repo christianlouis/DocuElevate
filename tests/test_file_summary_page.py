@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, FileShare, TribeMembership
 from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE
+from app.utils.pdf_unlock import WrongPdfPasswordError
 
 pytestmark = pytest.mark.integration
 
@@ -44,7 +45,7 @@ def document(db_session: Session, monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
 @pytest.mark.parametrize(
     "error,title,hint",
     [
-        (ENCRYPTED_PDF_MESSAGE, "Password-protected PDFs", "Upload an unlocked copy"),
+        (ENCRYPTED_PDF_MESSAGE, "Password-protected PDFs", "Enter the password to unlock it."),
         ("invalid_pdf_stream <script>alert(1)</script>", "Damaged or invalid PDFs", "upload it again"),
         ("parser safety limit", "PDFs too complex to read", "Print them to a new PDF"),
         ("pdf_not_found", "Missing files", "Upload it again"),
@@ -65,11 +66,49 @@ def test_failure_at_top(
     assert title in html and hint in html
     assert "check_text" in html and escape(error) in html
     assert "<script>alert(1)</script>" not in html
-    assert html.index(title) < html.index("Process again") < html.index("Document details")
+    retry = "Try again" if error == ENCRYPTED_PDF_MESSAGE else "Process again"
+    assert html.index(title) < html.index(retry) < html.index("Document details")
+    assert ('x-ref="unlockPassword"' in html) == (error == ENCRYPTED_PDF_MESSAGE)
     assert "Download original" in html
     assert "Delete" in html
     for section in ("detail", "process", "annotations"):
         assert f'href="/files/{document.id}/{section}"' in html
+
+
+@pytest.mark.parametrize("role", ["editor", "viewer"])
+def test_shared_file_password_access(
+    client: TestClient, db_session: Session, document: FileRecord, monkeypatch: pytest.MonkeyPatch, role: str
+) -> None:
+    """Keep unlock actions off read-only shares and replace old re-upload advice."""
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": role})
+    db_session.add(TribeMembership(user_id=role, tenant_id="test", tribe_id="another"))
+    db_session.add(FileShare(file_id=document.id, owner_id="owner", shared_with_user_id=role, role=role))
+    db_session.add(
+        FileProcessingStep(
+            file_id=document.id,
+            step_name="check_text",
+            status="failure",
+            error_message="This PDF is password-protected. Upload an unprotected copy.",
+        )
+    )
+    db_session.commit()
+    html = client.get(f"/files/{document.id}").text
+    assert "Password-protected PDFs" in html and "Upload an unprotected copy" not in html
+    assert ('x-ref="unlockPassword"' in html) == (role == "editor")
+    assert ("pdf-unlock.js" in html) == (role == "editor")
+    with patch("app.api.files.unlock_pdf", side_effect=WrongPdfPasswordError) as decrypt:
+        body = {"password": "test"}
+        response = client.post(f"/api/files/{document.id}/unlock", json=body)
+        if role == "viewer":
+            assert "Only the owner or an editor" in html
+            assert response.status_code == 404
+            decrypt.assert_not_called()
+        else:
+            decrypt.assert_called_once()
+            assert response.status_code == 422 and "Try again" in html
+        decrypt.reset_mock()
+        assert client.post("/api/files/unlock-batch", json={**body, "file_ids": [document.id]}).status_code == 404
+        decrypt.assert_not_called()
 
 
 def test_edit_details_keeps_list_return(client: TestClient, db_session: Session, document: FileRecord) -> None:

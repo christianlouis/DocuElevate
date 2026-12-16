@@ -1,7 +1,7 @@
 // IDs in this component come only from the signed-in user's rendered list.
 function attentionList(total, shown) {
   return {
-    total, shown, atTop: 0,
+    total, shown, atTop: 0, unlockResult: '',
     remove(count) {
       this.total -= count;
       this.shown -= count;
@@ -30,6 +30,35 @@ function attentionGroup(ids, retryOptions) {
     },
     confirmDelete(targets, row = 0) {
       this.confirmation = { targets, row };
+    },
+    async unlock(ids, batch = false) {
+      const input = this.$refs.unlockPassword;
+      if (this.busy || !input.reportValidity()) return;
+      this.busy = true;
+      this.confirmation = null;
+      this.groupError = this.unlockResult = '';
+      this.errors = {};
+      try {
+        const data = await submitPdfPassword(input, ids.slice(0, 200), batch);
+        const done = new Set(batch ? data.unlocked : [data.file_id]);
+        const wrong = data.wrong_password || [];
+        this.ids = this.ids.filter(id => !done.has(id));
+        this.remove(done.size);
+        this.unlockResult = batch
+          ? input.dataset.result.replace('{unlocked}', done.size).replace('{wrong}', wrong.length)
+          : input.dataset.queued;
+        this.groupError = data.detail || '';
+        for (const id of wrong) this.errors[id] = input.dataset.wrong;
+        for (const failure of data.errors || []) {
+          if (failure.error !== this.groupError) this.errors[failure.file_id] = failure.error;
+        }
+      } catch (error) {
+        const message = error instanceof TypeError || error instanceof SyntaxError ? input.dataset.error : error.message;
+        if (batch) this.groupError = message;
+        else this.errors[ids[0]] = message;
+      } finally {
+        this.busy = false;
+      }
     },
     async submit(action, targets, row = 0, body) {
       if (this.busy || !targets.length) return;

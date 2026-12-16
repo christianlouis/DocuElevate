@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% set password_failure = failure and failure.cause == "password" %}
+{% set unlocked = password_failure and (file.original_file_path or "").endswith(".unlocked.pdf") %}
 {% block title %}{{ file.document_title or file.original_filename or _("file_summary.document") }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
@@ -6,6 +8,9 @@
   <script src="/static/js/file-summary.js"></script>
   {% if can_edit %}
   <script src="/static/js/metadata-form.js"></script>
+  {% if password_failure and not unlocked %}
+  <script src="/static/js/pdf-unlock.js"></script>
+  {% endif %}
   {% endif %}
   {% if multi_user_enabled and file and file.owner_id is none %}
   <script src="/static/js/claim.js"></script>
@@ -41,11 +46,26 @@
     {% endcall %}
 
     {% if failure and state == "failed" %}
-    <div class="mb-4">
+    <div class="mb-4" x-show="!queued">
       {% call ui.alert(tone="danger", title=_("attention.cause_" ~ failure.cause ~ "_title")) %}
-        <p>{{ _("attention.cause_" ~ failure.cause ~ "_hint") }}</p>
+        {% if password_failure %}
+          {% if not can_edit %}
+            <p>{{ _("pdf_unlock.viewer") }}</p>
+          {% elif unlocked %}
+            <p>{{ _("pdf_unlock.already") }}</p>
+          {% else %}
+            {% import "components/pdf_unlock.html" as pdf_unlock with context %}
+            <p>{{ _("pdf_unlock.required") }}</p>
+            {{ pdf_unlock.form() }}
+            <p class="mt-2 text-sm" role="alert" x-text="unlockError"></p>
+          {% endif %}
+        {% else %}
+          <p>{{ _("attention.cause_" ~ failure.cause ~ "_hint") }}</p>
+        {% endif %}
         <p class="mt-2 text-xs">{{ _("file_summary.step") }} <code>{{ failure.step }}</code></p>
+        {% if not password_failure or not failure.error.startswith("This PDF is password-protected.") %}
         <p class="mt-1 whitespace-pre-wrap break-all text-xs">{{ failure.error }}</p>
+        {% endif %}
       {% endcall %}
     </div>
     {% endif %}
@@ -78,7 +98,12 @@
     {% endif %}
     <div class="mb-6 flex flex-wrap gap-2">
       {% if can_edit %}
-        {{ quality.quality_buttons(info, "queue('reprocess', $el.dataset.qualityLevel)", variant="primary", size="md") }}
+        {% if password_failure and info.ai_allowed %}
+          {{ ui.button(_("attention.retry"), icon="fas fa-rotate-right",
+                       attrs={"@click": "queue('reprocess')", ":disabled": "busy"}) }}
+        {% elif not password_failure %}
+          {{ quality.quality_buttons(info, "queue('reprocess', $el.dataset.qualityLevel)", variant="primary", size="md") }}
+        {% endif %}
         {% if cloud_ocr_available %}
           {{ ui.button(_("file_summary.cloud_ocr"), variant="secondary", icon="fas fa-cloud",
                        attrs={"@click": "queue('reprocess-with-cloud-ocr')", ":disabled": "busy"}) }}
