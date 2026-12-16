@@ -221,7 +221,7 @@
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {% if attention.failed %}
       {{ ui.stat_tile(_("index.attention_failed"), format_number_l10n(attention.failed), icon="fas fa-circle-xmark",
-                      tone="danger", hint=_("index.attention_failed_hint"), href="/files?status=failed") }}
+                      tone="danger", hint=_("index.attention_failed_hint"), href="/attention/failed") }}
       {% endif %}
       {% if attention.delivery_incomplete %}
       {{ ui.stat_tile(_("index.attention_undelivered"), format_number_l10n(attention.delivery_incomplete), icon="fas fa-truck",
