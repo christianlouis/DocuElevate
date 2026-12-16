@@ -127,6 +127,15 @@ trying the remaining files. If the check times out, select one label or try fewe
 DocuElevate keeps the encrypted file until processing succeeds. If the file was unlocked but
 processing could not start, choose **Try again**. You do not need to enter the password again.
 
+#### Check PDF protection
+
+When a PDF needs an opening password, its owner can check **PDF protection** on the
+document page. It shows the declared method, key length and XMP metadata protection setting when
+available. AES is a modern method. RC4 is obsolete. Ask the sender for a newer copy if
+needed. The method and key length cannot tell you whether the password is strong.
+Older processing failures have no protection details until the file is processed again.
+The display does not affect how DocuElevate handles your saved passwords.
+
 #### Save and reuse PDF passwords
 
 When unlocking your own PDF, select **Save this password for new documents**. In **What is it

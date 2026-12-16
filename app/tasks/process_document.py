@@ -26,6 +26,7 @@ from app.models import (
     IntegrationDirection,
     Pipeline,
     PipelineStep,
+    ProcessingLog,
     UserIntegration,
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
@@ -46,6 +47,7 @@ from app.utils.pdf_security import (
     EncryptedPdfPasswordRequiredError,
     classify_pdf_input,
     open_pdf_reader,
+    protection_summary,
 )
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
@@ -175,10 +177,20 @@ def _read_document_pdf(path: str, owner: str | None, mode: Literal["validate", "
     return read()
 
 
-def _mark_encrypted_pdf_password_required(task_id: str, file_id: int) -> dict[str, object]:
+def _mark_encrypted_pdf_password_required(task_id: str, file_id: int, error: Exception) -> dict[str, object]:
     """Stop processing safely and persist an actionable encrypted-PDF state."""
     with SessionLocal() as db:
         _set_index_first_source_state(db, task_id, "failed", ENCRYPTED_PDF_MESSAGE)
+        code = error.protection if isinstance(error, EncryptedPdfPasswordRequiredError) else None
+        db.add(
+            ProcessingLog(
+                file_id=file_id,
+                task_id=task_id,
+                step_name="pdf_protection",
+                status="skipped",
+                detail=code if protection_summary(code) else None,
+            )
+        )
         db.commit()
 
     log_task_progress(
@@ -968,9 +980,9 @@ def process_document(
         if is_pdf:
             try:
                 _read_document_pdf(new_local_path, document_owner, "validate")
-            except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+            except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError) as error:
                 logger.info("[%s] Stopped forced OCR for a password-protected PDF", task_id)
-                return _mark_encrypted_pdf_password_required(task_id, file_id)
+                return _mark_encrypted_pdf_password_required(task_id, file_id, error)
             except PdfReadError as exc:
                 if not _try_repair_pdf(task_id, file_id, new_local_path):
                     logger.warning("[%s] Stopped forced OCR for an invalid PDF (%s)", task_id, type(exc).__name__)
@@ -1072,9 +1084,9 @@ def process_document(
     while True:
         try:
             has_text = bool(_read_document_pdf(new_local_path, document_owner, "check"))
-        except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+        except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError) as error:
             logger.info("[%s] Stopped processing a password-protected PDF", task_id)
-            return _mark_encrypted_pdf_password_required(task_id, file_id)
+            return _mark_encrypted_pdf_password_required(task_id, file_id, error)
         except PdfReadError as exc:
             strict_text = _extract_text_with_strict_pdf_fallback(new_local_path)
             if strict_text is None:
@@ -1126,9 +1138,9 @@ def process_document(
         if poppler_text is None:
             try:
                 extracted_text = _read_document_pdf(new_local_path, document_owner, "extract")
-            except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError):
+            except (EncryptedPdfPasswordRequiredError, FileNotDecryptedError) as error:
                 logger.info("[%s] Stopped processing a password-protected PDF", task_id)
-                return _mark_encrypted_pdf_password_required(task_id, file_id)
+                return _mark_encrypted_pdf_password_required(task_id, file_id, error)
             except PdfReadError as exc:
                 strict_text = _extract_text_with_strict_pdf_fallback(new_local_path)
                 if strict_text is None:

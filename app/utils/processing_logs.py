@@ -9,7 +9,7 @@ from app.config import settings
 from app.models import FileRecord, ProcessingLog
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
-PASSWORD_LOG_STEPS = ("pdf_password_match", "pdf_password_miss")
+PASSWORD_LOG_STEPS = ("pdf_password_match", "pdf_password_miss", "pdf_protection")
 
 
 def delete_password_logs(db: Session, file_ids: list[int] | Select[tuple[int]]) -> int:
@@ -23,7 +23,10 @@ def delete_password_logs(db: Session, file_ids: list[int] | Select[tuple[int]]) 
 
 def visible_processing_logs(db: Session, request: Request) -> Query:
     """Keep password labels and attempt details private, even for editors of a shared PDF."""
-    query = db.query(ProcessingLog)
+    # The compact protection code is only for the owner's file summary.
+    query = db.query(ProcessingLog).filter(
+        or_(ProcessingLog.step_name.is_(None), ProcessingLog.step_name != "pdf_protection")
+    )
     ordinary = or_(ProcessingLog.step_name.is_(None), ProcessingLog.step_name.notin_(PASSWORD_LOG_STEPS))
     if not settings.multi_user_enabled:
         # A detached record has no remaining document owner. Preserve unrelated system logs.

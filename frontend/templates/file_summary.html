@@ -59,6 +59,39 @@
           {% else %}
             {% import "components/pdf_unlock.html" as pdf_unlock with context %}
             <p>{{ _("pdf_unlock.required") }}</p>
+            {% if current_user_role == "owner" %}
+            <section class="mt-3 rounded-lg bg-white p-3 text-sm text-gray-700" aria-labelledby="pdf-protection">
+              <h3 id="pdf-protection" class="font-semibold text-gray-900">{{ _("pdf_protection.title") }}</h3>
+              {% if pdf_protection is mapping and pdf_protection.bits is integer and
+                    ((pdf_protection.cipher == "AES" and pdf_protection.bits in [128, 256]) or
+                     (pdf_protection.cipher == "RC4" and pdf_protection.bits in [40, 128])) %}
+                <dl class="mt-2 flex flex-wrap gap-4">
+                  <div>
+                    <dt class="text-xs text-gray-600">{{ _("pdf_protection.cipher") }}</dt>
+                    <dd class="font-medium">{{ pdf_protection.cipher }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-xs text-gray-600">{{ _("pdf_protection.key_length") }}</dt>
+                    <dd class="font-medium">{{ _("pdf_protection.bits", bits=pdf_protection.bits) }}</dd>
+                  </div>
+                  {% if pdf_protection.metadata_encrypted is boolean %}
+                  <div>
+                    <dt class="text-xs text-gray-600">{{ _("pdf_protection.metadata") }}</dt>
+                    <dd class="font-medium">
+                      {{ _("pdf_protection.encrypted") if pdf_protection.metadata_encrypted else _("pdf_protection.unencrypted") }}
+                    </dd>
+                  </div>
+                  {% endif %}
+                </dl>
+                <p class="mt-2">
+                  {{ _("pdf_protection.modern") if pdf_protection.cipher == "AES" else _("pdf_protection.obsolete") }}
+                  {{ _("pdf_protection.strength_unknown") }}
+                </p>
+              {% else %}
+                <p class="mt-1">{{ _("pdf_protection.unavailable") }}</p>
+              {% endif %}
+            </section>
+            {% endif %}
             {{ pdf_unlock.form(saved=current_user_role == "owner") }}
             <p class="mt-2 text-sm" role="alert" x-text="unlockError"></p>
           {% endif %}

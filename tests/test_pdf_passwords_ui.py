@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileProcessingStep, FileRecord, FileShare, TribeMembership
+from app.models import FileProcessingStep, FileRecord, FileShare, ProcessingLog, TribeMembership
 from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE
 from app.views import account
 
@@ -115,6 +115,40 @@ def test_single_user_can_reach_saved_passwords_from_the_document(
     assert 'x-data="pdfPasswords()"' in client.get("/account/pdf-passwords").text
 
 
+@pytest.mark.parametrize(
+    ("code", "language", "labels"),
+    [
+        ("AES-256-no", "en", ["AES", "256 bits", "Unencrypted", "The password strength is unknown."]),
+        ("AES-128-yes", "de", ["PDF-Schutz", "128 Bit", "Verschlüsselt", "XMP-Metadaten"]),
+        ("RC4-128-yes", "en", ["RC4 is obsolete", "128 bits", "Encrypted"]),
+        ("RC4-40-unknown", "de", ["RC4 ist veraltet", "40 Bit"]),
+    ],
+)
+def test_owner_protection_summary(
+    client: TestClient, db_session: Session, locked_id: int, code: str, language: str, labels: list[str]
+):
+    url = f"/files/{locked_id}"
+    assert "Protection details are unavailable" in client.get(url).text
+    db_session.add(ProcessingLog(file_id=locked_id, step_name="pdf_protection", status="skipped", detail=code))
+    db_session.commit()
+    html = client.get(url, headers={"Accept-Language": language}).text
+    assert all(label in html for label in labels)
+    assert 'id="pdf-protection"' in html
+    if code.endswith("unknown"):
+        assert "XMP-Metadaten" not in html
+    for target in ["/api/logs", f"/api/logs/file/{locked_id}", f"/api/files/{locked_id}", "/attention/failed"]:
+        assert code not in client.get(target).text
+    db_session.add(
+        ProcessingLog(file_id=locked_id, step_name="pdf_protection", status="skipped", detail="malformed-test")
+    )
+    db_session.commit()
+    response = client.get(url)
+    assert "Protection details are unavailable" in response.text and "malformed-test" not in response.text
+    db_session.get(FileRecord, locked_id).original_file_path = "letter.unlocked.pdf"
+    db_session.commit()
+    assert 'id="pdf-protection"' not in client.get(url).text
+
+
 @pytest.mark.parametrize("role", ["viewer", "editor"])
 def test_shares_do_not_load_saved_password_choices(
     client: TestClient, db_session: Session, locked_id: int, monkeypatch: pytest.MonkeyPatch, role: str
@@ -125,6 +159,7 @@ def test_shares_do_not_load_saved_password_choices(
     db_session.commit()
     html = client.get(f"/files/{locked_id}").text
     assert "Password-protected PDFs" in html
+    assert 'id="pdf-protection"' not in html
     assert "pdf-passwords.js" not in html and "Try my saved passwords" not in html
     assert "Save this password for new documents" not in html
     assert ('x-ref="unlockPassword"' in html) == (role == "editor")

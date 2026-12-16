@@ -48,6 +48,13 @@ DocuElevate is designed with privacy-by-design and data-minimization principles 
 
 ---
 
+### PDF protection on the document page
+
+For a password-required document, the processing history records a limited description of
+the declared method, key length and XMP metadata protection setting for the owner's document page.
+It excludes encryption dictionaries, key material and permission data. Other accounts,
+including editors of a shared PDF, cannot see this description.
+
 ### Optional saved PDF passwords
 
 Users may save credentials for future protected documents. DocuElevate stores the account identifier, an encrypted password, a user-supplied label, creation and last-use times and a use counter. Labels are readable metadata. A match can leave the label in the document owner's processing history after an entry is renamed or deleted. Failed checks can retain a document digest, attempt count and information about the set of saved entries to avoid redundant work. Other accounts with access to the document cannot see those events.
