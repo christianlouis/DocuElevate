@@ -15,21 +15,22 @@ import logging
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import func
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import (
     DocumentReviewItem,
+    FileProcessingStep,
     FileRecord,
     IntegrationDirection,
     UserImapAccount,
     UserIntegration,
     UserProfile,
 )
-from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
+from app.utils.cache import cache_delete, cache_get, cache_set
+from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE
 from app.utils.document_summary import BUILTIN_DESTINATION_LABELS
-from app.utils.file_queries import apply_status_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.user_scope import apply_owner_filter
 
@@ -98,11 +99,62 @@ def _own_integrations(db: Session, owner_id: str | None) -> list[Any]:
     )
 
 
+def _attention_key(owner_id: str | None) -> str:
+    """Keep anonymous, single-user and multi-user counts distinct even across config changes."""
+    scope = (settings.multi_user_enabled, settings.enable_deduplication, owner_id)
+    return f"start:attention:{json.dumps(scope)}"
+
+
+def invalidate_attention_counts(owner_id: str | None) -> None:
+    """Forget the owner's cached totals after a successful work-list action."""
+    cache_delete(_attention_key(owner_id))
+
+
+def attention_counts(db: Session, request: Request, owner_id: str | None) -> dict[str, int]:
+    """Count failed and undelivered documents in one query, matching apply_status_filter."""
+    key = _attention_key(owner_id)
+    cached = cache_get(key)
+    if cached is not None:
+        return cached
+
+    steps = set(PROCESSING_STATUS_STEPS)
+    if settings.enable_deduplication:
+        steps.add("check_for_duplicates")
+    processing = FileProcessingStep.step_name.in_(steps)
+    delivery = FileProcessingStep.step_name.startswith("upload_to_", autoescape=True)
+    failure = FileProcessingStep.status == "failure"
+    running = FileProcessingStep.status == "in_progress"
+
+    # A processing failure takes precedence, even on a duplicate or a file still running.
+    # Only failed deliveries exclude duplicates, and only real steps can block them.
+    files = own_files(
+        db.query(
+            FileProcessingStep.file_id,
+            func.max(case((processing & failure, 1), else_=0)).label("has_processing_failure"),
+            func.max(case((delivery & failure & FileRecord.is_duplicate.is_(False), 1), else_=0)).label(
+                "has_delivery_failure"
+            ),
+            func.max(case((running, 1), else_=0)).label("has_in_progress"),
+        )
+        .select_from(FileProcessingStep)
+        .join(FileRecord, FileRecord.id == FileProcessingStep.file_id)
+        .filter(FileProcessingStep.status.in_(("failure", "in_progress")), or_(processing, delivery))
+        .group_by(FileProcessingStep.file_id),
+        request,
+        owner_id,
+    ).subquery()
+    undelivered = (
+        (files.c.has_delivery_failure == 1) & (files.c.has_processing_failure == 0) & (files.c.has_in_progress == 0)
+    )
+    failed, incomplete = db.query(func.sum(files.c.has_processing_failure), func.count(case((undelivered, 1)))).one()
+    counts = {"failed": int(failed or 0), STATUS_DELIVERY_INCOMPLETE: int(incomplete)}
+    cache_set(key, counts, ttl=30)
+    return counts
+
+
 def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
     """Collect what waits for the user: failures, reviews and paused destinations."""
-    own_count = own_files(db.query(func.count(FileRecord.id)), request, owner_id)
-    failed = apply_status_filter(own_count, db, "failed").scalar() or 0
-    undelivered = apply_status_filter(own_count, db, STATUS_DELIVERY_INCOMPLETE).scalar() or 0
+    counts = attention_counts(db, request, owner_id)
 
     review_query = own_files(
         db.query(
@@ -139,12 +191,11 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
         if row.direction == IntegrationDirection.DESTINATION and row.paused_at is not None
     ]
     return {
-        "failed": int(failed),
-        "delivery_incomplete": int(undelivered),
+        **counts,
         "review_count": int(review_count),
         "review_items": review_items,
         "paused_destinations": paused,
-        "total": int(failed) + int(undelivered) + int(review_count) + len(paused),
+        "total": sum(counts.values()) + int(review_count) + len(paused),
     }
 
 
