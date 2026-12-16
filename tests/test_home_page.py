@@ -4,6 +4,7 @@ import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 
@@ -19,6 +20,12 @@ from app.utils.tribe_scope import ensure_document_scope
 
 ALICE = {"preferred_username": "alice", "is_admin": False}
 BOB = {"preferred_username": "bob", "is_admin": False}
+
+
+@pytest.fixture(autouse=True)
+def _isolate_home_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each test has its own database, even when CI shares a single Redis instance."""
+    monkeypatch.setattr("app.utils.cache._KEY_PREFIX", f"test:home:{uuid4()}:")
 
 
 def _add_file(db_session, owner: str, title: str, steps: dict[str, str] | None = None) -> FileRecord:
