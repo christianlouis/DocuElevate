@@ -1409,9 +1409,9 @@ The extracted OCR text is always indexed and searchable inside DocuElevate. Set 
 
 #### Tesseract (self-hosted)
 
-Requires `tesseract-ocr` to be installed in the Docker image or on the host. The default Docker image ships with Tesseract (English language data only).
+Both Docker images include Tesseract with English (`eng`), German (`deu`), French (`fra`) and orientation and script detection (`osd`). This lets workers run the default scan cleanup and text repair offline. On bare metal, install Tesseract and these data files on every worker.
 
-**Automatic language data download**: DocuElevate automatically downloads missing Tesseract `.traineddata` files at startup using `wget` from the [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) repository. No manual installation is required — simply set `TESSERACT_LANGUAGE` to the desired language codes and the data files are fetched on first start. The container must have outbound internet access for this to work.
+At startup the API can download additional languages configured in `TESSERACT_LANGUAGE` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) using `wget`. Downloads require outbound internet access and a writable data directory. Workers in separate containers need their own copy or a shared data directory.
 
 | **Variable**           | **Description**                                                                   | **Default** |
 |------------------------|-----------------------------------------------------------------------------------|-------------|
@@ -1426,7 +1426,7 @@ TESSERACT_LANGUAGE=eng+deu
 > **Language codes**: Use ISO 639-2 codes separated by `+`, e.g. `eng+deu+fra` for English + German + French.
 > All codes supported by Tesseract are available. See the [tessdata repository](https://github.com/tesseract-ocr/tessdata_fast) for the full list.
 
-> **No internet access?** Set `TESSDATA_PREFIX` to a writable directory and pre-populate it with the required `.traineddata` files. Alternatively, build a custom Docker image that installs the needed language packages via `apt-get install tesseract-ocr-<lang>`.
+> For additional offline languages, install `tesseract-ocr-<lang>` in a custom image. If you set `TESSDATA_PREFIX`, it replaces the default data directory. Include the bundled languages, any additional `.traineddata` files and the Tesseract configuration files in that directory.
 
 #### EasyOCR (self-hosted)
 
