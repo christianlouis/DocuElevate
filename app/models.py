@@ -243,6 +243,7 @@ class FileRecord(Base):
 
     # AI-extracted metadata stored as JSON string (filename, tags, title, sender, etc.)
     ai_metadata = Column(Text, nullable=True)
+    ai_quality_level = Column(String(30), nullable=True)
 
     # Human-readable document title from AI metadata
     document_title = Column(String, nullable=True)

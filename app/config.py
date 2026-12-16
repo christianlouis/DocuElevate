@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     ai_provider: str = "openai"
     # Override model for any provider; falls back to openai_model when not set
     ai_model: Optional[str] = None
+    ai_quality_levels: str | None = None
+    ai_quality_default_level: str = "standard"
 
     # Optional distributed upstream admission control.  Zero means unlimited;
     # when enabled, Redis outages fail closed so workers cannot amplify a 429.

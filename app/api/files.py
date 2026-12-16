@@ -20,7 +20,7 @@ import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from limits import RateLimitItemPerMinute
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, StrictBool, ValidationError
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
@@ -44,6 +44,7 @@ from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils import text_repair
+from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
@@ -68,7 +69,7 @@ from app.utils.pdf_unlock import (
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.start_page import invalidate_attention_counts, own_files
-from app.utils.upload_priority import redelivery_owner
+from app.utils.upload_priority import bulk_reprocess, redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
     get_current_owner_id,
@@ -621,6 +622,7 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
 
     # User-facing view of the document: what it is and where it was delivered.
     destinations = label_destinations(db, file_record, list(processing_status.get("destinations") or []))
+    quality = quality_info(db, [file_record])[file_id]
 
     return {
         "file": {
@@ -639,6 +641,8 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
         "logs": log_list,
         "files_on_disk": files_on_disk,
         "document": build_document_summary(file_record),
+        "quality_level": quality["quality_level"],
+        "next_quality_level": quality["next_quality_level"],
         "destinations": destinations,
         **build_text_excerpt(file_record),
     }
@@ -819,17 +823,66 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         raise HTTPException(status_code=500, detail=f"Error bulk deleting file records: {str(e)}")
 
 
+class ReprocessRequest(BaseModel):
+    quality_level: str | None = None
+
+
+class BulkReprocessRequest(BaseModel):
+    file_ids: List[int]
+    step_up: StrictBool = False
+
+
+def _queue_reprocessing(
+    db: Session, record: FileRecord, path: str, level: str | None, *, bulk: bool = False, work_list: bool = False
+) -> Any:
+    """Commit the click before dispatch so even a fast worker can verify the exact level."""
+    previous = record.ai_quality_level
+    kwargs: dict[str, Any] = {"file_id": record.id}
+    # A retry with an own key must not authorize an instance upgrade if the key disappears while queued.
+    if level is not None and len(levels()) > 1:
+        kwargs["quality_level"] = level
+    changed = level is not None and previous != level
+    if changed:
+        record.ai_quality_level = level
+        db.commit()
+    try:
+        if not bulk:
+            return process_document.delay(path, original_filename=record.original_filename, **kwargs)
+        if work_list:
+            account = hashlib.sha256(str(record.owner_id or "single-user").encode(), usedforsecurity=False).hexdigest()
+            return process_document.apply_async(
+                args=(path,), kwargs=kwargs, priority=9, headers={"bulk_upload": True, "work_list_owner": account}
+            )
+        # Legacy array requests still use delay. Mark their publication as low priority too.
+        token = bulk_reprocess.set(True)
+        try:
+            return process_document.delay(path, **kwargs)
+        finally:
+            bulk_reprocess.reset(token)
+    except Exception:
+        if changed:
+            db.refresh(record, with_for_update=True)
+            if record.ai_quality_level == level:
+                record.ai_quality_level = previous
+                db.commit()
+        raise
+
+
 @router.post("/files/bulk-reprocess")
 @require_login
-def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
+def bulk_reprocess_files(request: Request, file_ids: List[int] | BulkReprocessRequest, db: DbSession):
     """
     Reprocess multiple files by queuing them for processing.
     """
     try:
-        # Find all file records
+        structured = isinstance(file_ids, BulkReprocessRequest)
+        step_up = False
+        if isinstance(file_ids, BulkReprocessRequest):
+            step_up = file_ids.step_up
+            file_ids = file_ids.file_ids
         query = db.query(FileRecord).filter(FileRecord.id.in_(file_ids))
         query = apply_owner_filter(query, request)
-        file_records = query.all()
+        file_records = query.order_by(FileRecord.id).all()
 
         owner_id = get_current_owner_id(request)
         if (
@@ -841,13 +894,24 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
         ):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
 
-        work_list = request.headers.get("X-DocuElevate-Work-List") == "1"
+        choices = quality_info(db, file_records)
+        if not all(info["ai_allowed"] for info in choices.values()):
+            raise HTTPException(status_code=409, detail=translate("ai_quality.disabled", _metadata_locale(request)))
+        at_top = []
+        work_list = structured or request.headers.get("X-DocuElevate-Work-List") == "1"
         task_ids = []
         processed_files = []
         errors = []
 
-        for file_record in file_records:
+        for record_id in choices:
             try:
+                # A previous dispatch can commit or roll back. Verify the current row under a new lock.
+                file_record = _editable_file(request, record_id, db)
+                info = quality_info(db, [file_record])[record_id]
+                if not info["ai_allowed"]:
+                    raise HTTPException(
+                        status_code=409, detail=translate("ai_quality.disabled", _metadata_locale(request))
+                    )
                 source_file = _reprocess_source_path(file_record)
                 if not source_file:
                     errors.append(
@@ -859,20 +923,12 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
                     )
                     continue
 
-                # Queue the file for processing, passing file_id to skip duplicate check
-                if work_list:
-                    # The stored document owner shares one quota across all authorized editors.
-                    account = hashlib.sha256(
-                        str(file_record.owner_id or "single-user").encode(), usedforsecurity=False
-                    ).hexdigest()
-                    task = process_document.apply_async(
-                        args=(source_file,),
-                        kwargs={"file_id": file_record.id},
-                        priority=9,
-                        headers={"bulk_upload": True, "work_list_owner": account},
-                    )
-                else:
-                    task = process_document.delay(source_file, file_id=file_record.id)
+                level = None if info["uses_own_key"] else info["quality_level"]
+                if step_up and info["next_quality_level"]:
+                    level = info["next_quality_level"]
+                task = _queue_reprocessing(db, file_record, source_file, level, bulk=True, work_list=work_list)
+                if step_up and not info["next_quality_level"] and not info["uses_own_key"]:
+                    at_top.append(file_record.id)
                 task_ids.append(task.id)
                 processed_files.append(
                     {
@@ -888,12 +944,14 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
                 )
 
             except Exception as e:
-                logger.exception(f"Error reprocessing file {file_record.id}: {str(e)}")
+                db.rollback()
+                logger.error("Error reprocessing file %s (%s)", record_id, type(e).__name__)
                 errors.append(
                     {
-                        "file_id": file_record.id,
-                        "filename": file_record.original_filename,
-                        "error": str(e),
+                        "file_id": record_id,
+                        "error": e.detail
+                        if isinstance(e, HTTPException)
+                        else translate("ai_quality.queue_error", _metadata_locale(request)),
                     }
                 )
 
@@ -915,6 +973,7 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
         return {
             "status": "success" if processed_files else "error",
             "message": f"Successfully queued {len(processed_files)} files for reprocessing",
+            "at_top": at_top,
             "processed_files": processed_files,
             "errors": errors,
             "task_ids": task_ids,
@@ -928,8 +987,10 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(f"Error bulk reprocessing files: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error bulk reprocessing files: {str(e)}")
+        logger.error("Error bulk reprocessing files (%s)", type(e).__name__)
+        raise HTTPException(
+            status_code=500, detail=translate("ai_quality.bulk_error", _metadata_locale(request))
+        ) from e
 
 
 @router.post("/files/bulk-reprocess-cloud-ocr")
@@ -1459,7 +1520,13 @@ def _metadata_locale(request: Request) -> str:
 
 
 def _editable_file(request: Request, file_id: int, db: Session) -> FileRecord:
-    record = apply_owner_filter(db.query(FileRecord), request).filter_by(id=file_id).with_for_update().first()
+    record = (
+        apply_owner_filter(db.query(FileRecord), request)
+        .filter_by(id=file_id)
+        .populate_existing()
+        .with_for_update()
+        .first()
+    )
     if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
         raise HTTPException(status_code=404, detail=translate("metadata.not_found", _metadata_locale(request)))
     return record
@@ -1645,7 +1712,7 @@ def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_
 
 @router.post("/files/{file_id}/reprocess")
 @require_login
-def reprocess_single_file(request: Request, file_id: int, db: DbSession):
+def reprocess_single_file(request: Request, file_id: int, db: DbSession, body: ReprocessRequest | None = None):
     """
     Reprocess a single file by queuing it for processing again.
 
@@ -1656,16 +1723,19 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
         Task ID and status information
     """
     try:
-        # Find the file record
-        query = db.query(FileRecord).filter(FileRecord.id == file_id)
-        query = apply_owner_filter(query, request)
-        file_record = query.first()
-
-        if not file_record or not has_file_role(
-            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
-        ):
-            raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
-
+        file_record = _editable_file(request, file_id, db)
+        info = quality_info(db, [file_record])[file_id]
+        locale = _metadata_locale(request)
+        if not info["ai_allowed"]:
+            raise HTTPException(status_code=409, detail=translate("ai_quality.disabled", locale))
+        requested = body.quality_level if body else None
+        level = info["quality_level"]
+        if requested is not None:
+            if requested not in levels():
+                raise HTTPException(status_code=400, detail=translate("ai_quality.unknown_level", locale))
+            if requested != level and requested != info["next_quality_level"]:
+                raise HTTPException(status_code=400, detail=translate("ai_quality.one_step", locale))
+            level = requested
         # Prefer the immutable original; the tmp working copy is removed after embedding.
         source_file = _reprocess_source_path(file_record)
         if not source_file:
@@ -1674,12 +1744,7 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
                 detail="File not found on disk (neither the original nor the local copy exists). Cannot reprocess.",
             )
 
-        # Queue the file for processing, passing file_id to skip duplicate check
-        task = process_document.delay(
-            source_file,
-            original_filename=file_record.original_filename,
-            file_id=file_record.id,
-        )
+        task = _queue_reprocessing(db, file_record, source_file, None if info["uses_own_key"] else level)
         invalidate_attention_counts(get_current_owner_id(request))
 
         logger.info(
@@ -1697,8 +1762,11 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
     except HTTPException:
         raise
     except Exception as e:
-        logger.exception(f"Error reprocessing file {file_id}: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error reprocessing file: {str(e)}")
+        db.rollback()
+        logger.error("Error reprocessing file %s (%s)", file_id, type(e).__name__)
+        raise HTTPException(
+            status_code=500, detail=translate("ai_quality.queue_error", _metadata_locale(request))
+        ) from e
 
 
 @router.post("/files/{file_id}/reprocess-with-cloud-ocr")

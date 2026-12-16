@@ -102,7 +102,10 @@ rows available. Refresh to see the latest status before retrying.
 On **Start**, select **Documents that failed** to open your failed documents grouped by cause.
 The list shows the newest 500 entries, including copies. Each group explains what to do next.
 Open a document to inspect it, retry one entry or use **Try all again** where a retry can help.
-Group retries run at low priority, with at most two active tasks per account.
+**Try all again** keeps each document at its current recognition level. **Process group one level higher**
+raises each eligible document by one level and reports how many were already at the highest level.
+Group retries skip documents with AI processing turned off. They run at low priority, with at most
+two active tasks per account.
 
 If deletion is enabled, you can delete one entry, the displayed group or just the extra copies.
 The newest entry represents each set of copies. When the file hash is missing, the list uses the
@@ -504,6 +507,18 @@ The back link still returns to your filtered list.
 For incomplete deliveries, choose **Send again** beside the failed destination to retry just
 that upload with the existing processed PDF. This skips recognition and metadata extraction.
 The owner can delete the entry when deletion is enabled and there is no legal hold.
+
+#### Recognition levels
+
+The summary shows the level used for recognition. On the summary, the review page and the failed
+documents list, **Process again** keeps this level. For a difficult scan, choose **Process more
+thoroughly** to try the next level. This can take longer. If all three levels are available, one
+click takes a document from **Standard** to **Thorough**. After that run, a second click can take
+it to **Maximum**. The second button appears only when a higher level is available.
+
+Automatic processing uses the configured default level. A low confidence score or a failure never
+triggers a higher level. If you use your own AI key, **Process again** uses that key and there is
+no level choice. Documents that cannot use AI have no recognition level buttons.
 
 ### File Detail View
 

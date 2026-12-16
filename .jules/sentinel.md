@@ -217,6 +217,12 @@
 - **Learning.** Privacy rules must run when the new text becomes readable, including when later extraction fails.
 - **Prevention.** Check the owner's existing rules and revoke affected links in the repair transaction. Refresh derived visibility after commit and respect manual overrides.
 
+## 2026-12-16 - [Editor-selected metadata quality]
+
+- **Vulnerability.** A stored level, a replayed message or a stale batch snapshot could authorize a more expensive provider call. Gateway errors can also expose internal routes.
+- **Learning.** Some Celery retries deliberately retain their retry counter. A batch commit releases locks on other documents.
+- **Prevention.** Check editor access, consent and the adjacent level for each document at dispatch. Recheck the stored key on the worker, clear the choice on retries, and redact provider details from terminal user messages. Keep the alias map server-side.
+
 ## 2026-12-16 - One-time PDF unlocking
 
 - **Vulnerability.** A password submitted to unlock a document could be reflected in a validation error, passed to a worker or retried across accounts. Removing a protected file by name alone could also destroy an unrelated original.
