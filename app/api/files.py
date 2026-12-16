@@ -28,8 +28,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.pdf_passwords import (
     auto_save_enabled,
+    current_vault_account_id,
     owned_password,
-    password_owner,
     password_write_lock,
     prepare_password,
     remember_verified_password,
@@ -1675,7 +1675,7 @@ def _unlock_with_saved(
     locale: str,
     deadline: float,
 ) -> None:
-    owner = password_owner(request)
+    owner = current_vault_account_id(request)
     if body.password_id is not None:
         entry = owned_password(db, owner, body.password_id, locale)
         _count_unlock_attempt(record.owner_id, locale)
@@ -1729,7 +1729,7 @@ def _unlock_once(
                 _unlock_with_saved(request, db, record, body, source, staged, locale, deadline)
                 return publish_staged_unlock(db, record, staged, target, batch=batch)
             own = not settings.multi_user_enabled or record.owner_id == get_current_owner_id(request)
-            owner = password_owner(request) if own else None
+            owner = current_vault_account_id(request) if own else None
             auto_save = bool(owner and not body._remembered and auto_save_enabled(db, owner))
             if not owner or body._remembered or (not auto_save and body.save_as is None):
                 _count_unlock_attempt(record.owner_id, locale)
@@ -1801,9 +1801,9 @@ def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_
     # Reject foreign IDs, duplicate labels and unavailable storage for the
     # whole request. Each write rechecks under the account lock before saving.
     if body.password_id is not None:
-        owned_password(db, password_owner(request), body.password_id, _metadata_locale(request))
+        owned_password(db, current_vault_account_id(request), body.password_id, _metadata_locale(request))
     if ids and body.save_as is not None and body.password is not None:
-        prepare_password(db, password_owner(request), body.save_as, body.password, _metadata_locale(request))
+        prepare_password(db, current_vault_account_id(request), body.save_as, body.password, _metadata_locale(request))
 
     result: dict[str, Any] = {"unlocked": [], "wrong_password": [], "errors": []}
     for index, file_id in enumerate(ids):

@@ -240,6 +240,24 @@ def test_no_ambiguous_choice_and_no_saved_password_on_shared_files(client: TestC
         unlock.assert_not_called()
 
 
+@pytest.mark.parametrize("multi", [False, True])
+def test_unlock_write_lock_uses_only_the_vault_account_id(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch, multi: bool
+):
+    from app.services.account_lifecycle_lock import account_lifecycle_lock
+
+    doc = _record(db_session, "lock.pdf", password=VALUE)
+    monkeypatch.setattr(settings, "multi_user_enabled", multi)
+    with (
+        patch("app.api.pdf_passwords.account_lifecycle_lock", wraps=account_lifecycle_lock) as lock,
+        patch.object(process_document, "delay", return_value=Mock(id="queued")),
+    ):
+        result = client.post(_url(doc), json={"password": VALUE, "save_as": "Private"})
+    assert result.status_code == 200
+    account = "alice" if multi else SINGLE_USER_PRIVACY_OWNER
+    lock.assert_called_once_with(db_session, "pdf-passwords\0" + account, exclusive=True)
+
+
 def test_manual_saved_attempts_share_the_limit(client: TestClient, db_session: Session):
     doc = _record(db_session, "attempts.pdf", password="other")
     ids = [client.post(API, json={**ENTRY, "label": label}).json()["id"] for label in ["A", "B"]]

@@ -47,7 +47,8 @@ def _locale(request: Request) -> str:
     return language["code"] if language else DEFAULT_LANGUAGE
 
 
-def password_owner(request: Request) -> str:
+def current_vault_account_id(request: Request) -> str:
+    """Identify the signed-in account independently of credentials submitted in the request."""
     if not settings.multi_user_enabled:
         return SINGLE_USER_PRIVACY_OWNER
     owner = get_current_owner_id(request)
@@ -157,7 +158,7 @@ def _commit(db: Session, locale: str, entry: PdfPassword | None = None) -> dict[
 @require_login
 async def get_preferences(request: Request, response: Response, db: DbSession) -> dict[str, bool]:
     response.headers["Cache-Control"] = "no-store"
-    return {"auto_save": await run_in_threadpool(auto_save_enabled, db, password_owner(request))}
+    return {"auto_save": await run_in_threadpool(auto_save_enabled, db, current_vault_account_id(request))}
 
 
 def _set_preference(db: Session, owner: str, enabled: bool, locale: str) -> dict[str, bool]:
@@ -177,7 +178,7 @@ def _set_preference(db: Session, owner: str, enabled: bool, locale: str) -> dict
 @require_login
 async def set_preferences(request: Request, db: DbSession) -> dict[str, bool]:
     locale = _locale(request)
-    owner = password_owner(request)
+    owner = current_vault_account_id(request)
     try:
         body = PasswordPreferences.model_validate_json(await request.body())
     except ValidationError:
@@ -190,7 +191,7 @@ async def set_preferences(request: Request, db: DbSession) -> dict[str, bool]:
 async def list_passwords(request: Request, response: Response, db: DbSession, labels_only: bool = False) -> list:
     """The data export contains just the labels."""
     response.headers["Cache-Control"] = "no-store"
-    return await run_in_threadpool(_list_entries, db, password_owner(request), labels_only)
+    return await run_in_threadpool(_list_entries, db, current_vault_account_id(request), labels_only)
 
 
 def _list_entries(db: Session, owner: str, labels_only: bool) -> list:
@@ -215,7 +216,7 @@ async def create_password(request: Request, db: DbSession) -> dict[str, Any]:
         body = CreatePassword.model_validate_json(await request.body())
     except ValidationError:
         raise HTTPException(422, translate("pdf_unlock.invalid_request", locale)) from None
-    return await run_in_threadpool(_create, db, password_owner(request), body, locale)
+    return await run_in_threadpool(_create, db, current_vault_account_id(request), body, locale)
 
 
 def _rename(db: Session, owner: str, password_id: int, locale: str, data: bytes) -> dict[str, Any]:
@@ -233,7 +234,7 @@ def _rename(db: Session, owner: str, password_id: int, locale: str, data: bytes)
 @require_login
 async def rename_password(request: Request, password_id: int, db: DbSession) -> dict[str, Any]:
     return await run_in_threadpool(
-        _rename, db, password_owner(request), password_id, _locale(request), await request.body()
+        _rename, db, current_vault_account_id(request), password_id, _locale(request), await request.body()
     )
 
 
@@ -246,5 +247,5 @@ def _delete(db: Session, owner: str, password_id: int, locale: str) -> None:
 @router.delete("/{password_id}", status_code=204)
 @require_login
 async def delete_password(request: Request, password_id: int, db: DbSession) -> Response:
-    await run_in_threadpool(_delete, db, password_owner(request), password_id, _locale(request))
+    await run_in_threadpool(_delete, db, current_vault_account_id(request), password_id, _locale(request))
     return Response(status_code=204)
