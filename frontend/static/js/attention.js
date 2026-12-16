@@ -1,0 +1,77 @@
+// IDs in this component come only from the signed-in user's rendered list.
+function attentionList(total, shown) {
+  return {
+    total, shown,
+    remove(count) {
+      this.total -= count;
+      this.shown -= count;
+      this.$refs.heading.querySelector('header p').textContent =
+        this.$refs.heading.dataset.subtitle.replace('{count}', this.total);
+    },
+  };
+}
+
+function attentionGroup(ids) {
+  return {
+    ids, busy: false, confirmation: null, errors: {}, groupError: '',
+    confirmDelete(targets, row = 0) {
+      this.confirmation = { targets, row };
+    },
+    async submit(action, targets, row = 0) {
+      if (this.busy || !targets.length) return;
+      this.busy = true;
+      this.confirmation = null;
+      this.groupError = '';
+      this.errors = {};
+      const bulk = action.startsWith('bulk-');
+      const path = bulk ? action : targets[0] + (action === 'delete' ? '' : '/reprocess');
+      const options = { method: action === 'delete' ? 'DELETE' : 'POST' };
+      if (bulk) {
+        options.headers = { 'Content-Type': 'application/json', 'X-DocuElevate-Work-List': '1' };
+        options.body = JSON.stringify(targets);
+      }
+      const fallback = this.$refs.list.dataset.error;
+      try {
+        const response = await fetch('/api/files/' + path, options);
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof data.detail === 'string' ? data.detail : data.error || fallback);
+        }
+        const done = new Set(bulk ? (data.deleted_ids || data.processed_files?.map(file => file.file_id)) : targets);
+        const before = this.ids.length;
+        this.ids = this.ids.filter(id => !done.has(id));
+        this.remove(before - this.ids.length);
+        for (const id of targets) {
+          if (!done.has(id)) {
+            this.errors[id] = data.errors?.find(item => item.file_id === id)?.error || fallback;
+          }
+        }
+      } catch (error) {
+        const message = error instanceof TypeError || error instanceof SyntaxError ? fallback : error.message;
+        if (row) this.errors[row] = message;
+        else this.groupError = message;
+      } finally {
+        this.busy = false;
+      }
+    },
+    deleteConfirmed() {
+      const { targets, row } = this.confirmation;
+      return this.submit(row && row === targets[0] ? 'delete' : 'bulk-delete', targets, row);
+    },
+  };
+}
+
+function attentionRow(id, copies) {
+  const all = [id, ...copies];
+  return {
+    first() {
+      return all.find(item => this.ids.includes(item));
+    },
+    remainingCopies() {
+      return all.filter(item => this.ids.includes(item)).slice(1);
+    },
+    errorText() {
+      return all.map(item => this.errors[item]).filter(Boolean).join(' · ');
+    },
+  };
+}

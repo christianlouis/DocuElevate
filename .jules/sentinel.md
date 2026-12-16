@@ -1,3 +1,8 @@
+## 2026-12-16 - Require editors for failed document retries
+**Vulnerability:** The single and bulk reprocess routes checked visibility alone, allowing a viewer to start processing.
+**Learning:** A file visible through a share or Tribe can be read without permission to modify it.
+**Prevention:** Check the editor role for every selected record before queueing work. Test both routes with a viewer.
+
 ## 2026-06-01 - [Fix XSS in status_dashboard.html]
 **Vulnerability:** A Cross-Site Scripting (XSS) vulnerability existed in `frontend/templates/status_dashboard.html` where untrusted configuration settings (`value`), external service messages (`data.message`), and token expirations (`data.token_info.expires_in_human`) were injected directly into the DOM via `.innerHTML` without sanitization.
 **Learning:** Even internal or admin-focused dashboards can be vulnerable if they display external or user-configurable data without escaping. Constructing HTML strings dynamically from unvalidated sources is a common vector for DOM-based XSS.
