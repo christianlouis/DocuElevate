@@ -2,6 +2,7 @@
 {% block title %}{{ file.document_title or file.original_filename or 'Document' }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
+  <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -160,6 +161,10 @@
   {% elif file %}
 
   <!-- ── Back + header ── -->
+  <a href="/files" data-list-return="{{ _('file.back_to_list') }}"
+     class="mb-5 mr-4 inline-flex items-center gap-2 font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+    <i class="fas fa-list" aria-hidden="true"></i><span>{{ _("file.back_to_documents") }}</span>
+  </a>
   <a href="/files/{{ file.id }}" style="display:inline-flex;align-items:center;gap:0.4rem;color:#3b82f6;font-weight:600;text-decoration:none;margin-bottom:1.25rem;" aria-label="Back to File Summary">
     <i class="fas fa-arrow-left" aria-hidden="true"></i> Back to File Summary
   </a>
