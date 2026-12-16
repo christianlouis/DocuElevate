@@ -219,8 +219,18 @@ def enqueue_low_confidence_review(
     try:
         confidence = int(metadata.get("confidence_score"))
     except (TypeError, ValueError):
-        return None
-    if confidence >= threshold:
+        confidence = None
+    repair = metadata.get("text_repair")
+    unreadable = (
+        isinstance(repair, dict)
+        and repair.get("ran") is True
+        and repair.get("result") != "skipped"
+        and (
+            (confidence is not None and confidence <= 10)
+            or all(str(metadata.get(key, "")).strip().lower() == "unknown" for key in ("absender", "empfaenger"))
+        )
+    )
+    if not unreadable and (confidence is None or confidence >= threshold):
         return None
     existing = (
         db.query(DocumentReviewItem)
@@ -228,10 +238,15 @@ def enqueue_low_confidence_review(
         .first()
     )
     if existing:
+        if unreadable:
+            existing.reason = "text_unreadable"
+            existing.confidence_score = confidence
         return existing
     item = DocumentReviewItem(
         file_id=file_record.id,
-        reason=f"Extraction confidence {confidence} is below threshold {threshold}",
+        reason="text_unreadable"
+        if unreadable
+        else f"Extraction confidence {confidence} is below threshold {threshold}",
         confidence_score=confidence,
         status="pending",
         created_by="system",

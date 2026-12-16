@@ -194,11 +194,28 @@
 - **Learning.** A validated input can still carry request data into a filesystem operation.
 - **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
 
+## 2026-12-16 - OCR repair history in metadata
+
+- **Vulnerability.** A correction response and a queued refile could include the original OCR text and internal repair state.
+- **Learning.** Manual editing and refiling read the same stored metadata as the repair worker.
+- **Prevention.** Filter both outgoing payloads. Before a retry reuses repaired input, verify ownership and the versions of the source and temporary PDF.
+
+## 2026-12-16 - File filters and OCR history
+
+- **Vulnerability.** A user with a shared document could infer words from its archived text by filtering the file list by tag.
+- **Learning.** Searching the entire metadata column also searches private fields omitted from the response.
+- **Prevention.** Both file lists search only the tags field. Regression tests exercise a viewer, a malformed row and an unshared document.
 ## 2026-12-16 - Review queue ownership
 
 - **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
 - **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
 - **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.
+
+## 2026-12-16 - Newly readable private content
+
+- **Vulnerability.** A repaired text layer can reveal a keyword that should make a shared file private. Backlog repairs bypass the normal metadata embedding step.
+- **Learning.** Privacy rules must run when the new text becomes readable, including when later extraction fails.
+- **Prevention.** Check the owner's existing rules and revoke affected links in the repair transaction. Refresh derived visibility after commit and respect manual overrides.
 
 ## 2026-12-16 - [Editor-selected metadata quality]
 

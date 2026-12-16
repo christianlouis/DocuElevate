@@ -61,6 +61,7 @@ celery.conf.broker_transport_options = {
 # Set the default queue and routing so that tasks are enqueued on "document_processor"
 celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {
+    "app.tasks.repair_text.repair_backlog_document": {"queue": "text_repair_backlog"},
     "app.tasks.clean_scan_pages.clean_scan_pages": {"queue": "document_processor"},
     "app.tasks.imap_tasks.pull_all_inboxes": {"queue": "imap_polling"},
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
@@ -244,12 +245,16 @@ def task_failure_handler(
             # Import here to avoid circular imports
             from app.utils.notification import notify_celery_failure
 
+            task_name = sender.name if sender else "Unknown"
+            # Metadata task arguments contain the complete document text. An
+            # upstream exception can also include a private gateway alias.
+            metadata_task = task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt"
             notify_celery_failure(
-                task_name=sender.name if sender else "Unknown",
+                task_name=task_name,
                 task_id=task_id or "N/A",
-                exc=exception,
-                args=args or [],
-                kwargs=kwargs or {},
+                exc=RuntimeError(type(exception).__name__) if metadata_task else exception,
+                args=[] if metadata_task else (args or []),
+                kwargs={} if metadata_task else (kwargs or {}),
             )
         except Exception as e:
             logger.exception(f"Failed to send task failure notification: {e}")

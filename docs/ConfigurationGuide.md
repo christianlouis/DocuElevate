@@ -1223,6 +1223,27 @@ curl "http://localhost:8000/api/files/42/translate?lang=fr"
 
 ---
 
+### Automatic text repair
+
+| Setting | Purpose | Default |
+|---|---|---|
+| `TEXT_REPAIR_ENABLED` | Check extracted text locally before metadata extraction and try forced OCR once on unusable input. | `true` |
+| `TEXT_REPAIR_MAX_PAGES` | Skip forced OCR above this page count. Files over 100 MiB are also skipped. | `60` |
+
+Texts shorter than 200 characters pass through. The detector checks common words and corrupt characters independently of the provider's confidence. The step uses OCRmyPDF, Poppler and Tesseract with German, English and French language data. Scan clean-up and repair share 15 seconds per page with a minimum of 60 and maximum of 300 seconds per document. With less than 30 seconds left, repair keeps the existing text. Failures do not interrupt metadata extraction or change the selected AI level.
+
+The original file remains intact. A replacement keeps the first 20,000 characters of the previous text in the database with the repair result. Treat this backup as document content. If confidence after an attempt is at most 10, or both parties are unknown, the review queue records `text_unreadable`.
+
+A normal rerun can use a previously repaired PDF when both the original and the processed copy still match the recorded file versions and owner. Forced OCR keeps its requested source. Newly readable content is checked against the owner's privacy rules before the transaction commits. The scheduled metadata backfill uses existing text without running OCR repair. A document with only scan or repair history still qualifies for missing metadata. File tag filters exclude archived text and internal repair details.
+
+Existing documents are processed only by explicit operator action. Use a configured local application host and a personal `DOCUELEVATE_API_TOKEN` belonging to the requested account. Check the candidate IDs with `docuelevate repair-text --owner <id> --limit 10 --dry-run` before an approved run. For a live run, start a separate worker sharing the database and work directory, then omit `--dry-run`.
+
+```sh
+celery -A app.celery_worker worker -Q text_repair_backlog --concurrency 1 --loglevel=info
+```
+
+The command waits for each result and pauses while more than 20 tasks await document processing or the queue cannot be read. It exits after 30 minutes of continuous queue unavailability or overload. A result timeout stops further submissions. Check the worker before resuming. No periodic job enqueues this work.
+
 ### OCR Providers
 
 DocuElevate supports multiple OCR engines that can be used individually or in combination. Configure the list of active providers with `OCR_PROVIDERS` and tune each provider with the settings below.

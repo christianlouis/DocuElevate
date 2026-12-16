@@ -360,6 +360,25 @@ def test_terminal_errors_do_not_publish_aliases(document: FileRecord, db_session
         assert "private-maximal" not in mark.call_args.args[1]
 
 
+def test_instance_failure_message_omits_document_and_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.celery_app import task_failure_handler
+
+    monkeypatch.setattr(settings, "notify_on_task_failure", True)
+    with (
+        patch("app.utils.notification.notify_celery_failure") as send,
+        patch("app.celery_app._dispatch_user_failure_notification"),
+    ):
+        task_failure_handler(
+            sender=extract_metadata_with_gpt,
+            exception=RuntimeError("private-maximal"),
+            args=["scan.pdf", "synthetic input", 1],
+            kwargs={"cleaned_text": "synthetic input"},
+        )
+    send.assert_called_once()
+    assert "private-maximal" not in str(send.call_args)
+    assert "synthetic input" not in str(send.call_args)
+
+
 def test_settings_display_never_exposes_models(configured: None) -> None:
     from app.utils.config_validator.settings_display import get_settings_for_display
 
