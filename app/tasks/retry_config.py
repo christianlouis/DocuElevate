@@ -651,7 +651,8 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         from app.utils.upload_concurrency import UploadDestinationCapacityError, acquire, release
 
-        owner = (self.request.headers or {}).get("redelivery_owner")
+        headers = self.request.headers if self.request_stack is not None else None
+        owner = (headers or {}).get("redelivery_owner")
         owner_lease = None
         try:
             if owner:

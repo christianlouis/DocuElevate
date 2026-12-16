@@ -330,3 +330,30 @@ def test_notion_split_one_page(tmp_path: Path) -> None:
     assert [c.kwargs["filename"] for c in upload.call_args_list] == ["document (1 of 2).pdf", "document (2 of 2).pdf"]
     blocks = request.call_args.kwargs["json"]["children"]
     assert [b["file"]["file_upload"]["id"] for b in blocks if b["type"] == "file"] == ["first", "second"]
+
+
+@pytest.mark.parametrize("backlog", [False, True])
+def test_redelivery_limits_only_backlog_uploads(backlog: bool) -> None:
+    from celery.app.task import Context
+    from celery.utils.threads import LocalStack
+
+    from app.tasks.retry_config import BaseTaskWithRetry, UploadTaskWithRetry
+
+    task = UploadTaskWithRetry()
+    task.name = "test_upload"
+    task.request_stack = None
+    if backlog:
+        task.request_stack = LocalStack()
+        task.request_stack.push(Context(headers={"redelivery_owner": "alice"}))
+    with (
+        patch("app.utils.upload_concurrency.acquire", side_effect=lambda name, **kwargs: name) as acquire,
+        patch("app.utils.upload_concurrency.release") as release,
+        patch.object(BaseTaskWithRetry, "__call__", return_value="sent"),
+    ):
+        assert task() == "sent"
+        assert acquire.call_count == release.call_count == (2 if backlog else 1)
+        acquire.assert_any_call("task:test_upload")
+        release.assert_any_call("task:test_upload")
+        if backlog:
+            acquire.assert_any_call("redelivery:alice", limit=2)
+            release.assert_any_call("redelivery:alice")
