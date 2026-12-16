@@ -30,7 +30,7 @@ from app.models import (
 )
 from app.utils.cache import cache_delete, cache_get, cache_set
 from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE
-from app.utils.document_summary import BUILTIN_DESTINATION_LABELS
+from app.utils.document_summary import destination_label
 from app.utils.file_status import get_files_processing_status
 from app.utils.user_scope import apply_owner_filter
 
@@ -42,7 +42,6 @@ CHECKLIST_STEPS: tuple[str, ...] = ("source", "destination", "upload", "result")
 # Key inside ``UserProfile.onboarding_journey_state`` that holds the checklist state.
 CHECKLIST_STATE_KEY = "start_checklist"
 
-_USER_INTEGRATION_PREFIX = "user_integration_"
 _KNOWN_STATUSES = {"pending", "processing", "completed", "failed", STATUS_DELIVERY_INCOMPLETE, "duplicate"}
 _PAUSE_REASONS = {"quota", "auth", "unreachable"}
 
@@ -199,15 +198,6 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
     }
 
 
-def _destination_label(key: str, own_destinations: dict[int, str]) -> str | None:
-    """Return the name to show for a destination key, or ``None`` for an unknown personal one."""
-    suffix = key.removeprefix(_USER_INTEGRATION_PREFIX)
-    if key.startswith(_USER_INTEGRATION_PREFIX) and suffix.isdigit():
-        # Only the user's own integrations are in the mapping, so no foreign name can leak.
-        return own_destinations.get(int(suffix))
-    return BUILTIN_DESTINATION_LABELS.get(key, key.replace("_", " ").title())
-
-
 def _recent_documents(
     db: Session, request: Request, owner_id: str | None, integrations: list[Any]
 ) -> list[dict[str, Any]]:
@@ -244,7 +234,7 @@ def _recent_documents(
         for dest in status.get("destinations") or []:
             if dest.get("status") != "success":
                 continue
-            label = _destination_label(str(dest.get("destination") or ""), own_destinations)
+            label = destination_label(str(dest.get("destination") or ""), own_destinations)
             if label is None:
                 unnamed += 1
             elif label not in filed_at:

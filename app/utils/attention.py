@@ -1,16 +1,20 @@
 """Classify processing and delivery errors for document lists and detail pages."""
 
+from collections import defaultdict
 from typing import Any
 
 from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.models import FileProcessingStep, FileRecord
+from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.ai_quality import quality_info
+from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
+from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
 from app.utils.start_page import own_files
 
 FAILED_LIST_LIMIT = 500
+DELIVERY_LIST_LIMIT = 500
 
 CAUSE_PASSWORD = "password"
 CAUSE_DAMAGED = "damaged"
@@ -67,6 +71,84 @@ def classify_failure(error_message: str | None) -> str:
 def classify_delivery_failure(error_message: str | None) -> str:
     """Return the delivery cause for a destination error."""
     return _classify(error_message, _DELIVERY_MARKERS)
+
+
+def build_delivery_list(db: Session, request: Request, owner_id: str | None) -> dict[str, Any]:
+    """Group failed uploads for the owner's newest incompletely delivered documents."""
+    own = own_files(
+        db.query(
+            FileRecord.id,
+            FileRecord.original_filename,
+            FileRecord.document_title,
+            FileRecord.file_size,
+            FileRecord.created_at,
+        ),
+        request,
+        owner_id,
+    )
+    incomplete = apply_status_filter(own, db, STATUS_DELIVERY_INCOMPLETE)
+    total = incomplete.count()
+    files = incomplete.order_by(FileRecord.created_at.desc(), FileRecord.id.desc()).limit(DELIVERY_LIST_LIMIT).all()
+    if not files:
+        return {"total": total, "shown": 0, "destinations": []}
+
+    integrations = {}
+    if owner_id:
+        rows = db.query(
+            UserIntegration.id, UserIntegration.name, UserIntegration.integration_type, UserIntegration.paused_at
+        ).filter_by(owner_id=owner_id, direction=IntegrationDirection.DESTINATION)
+        integrations = {f"user_integration_{row.id}": row for row in rows}
+    names = {row.id: row.name or row.integration_type for row in integrations.values()}
+    steps = (
+        db.query(FileProcessingStep.file_id, FileProcessingStep.step_name, FileProcessingStep.error_message)
+        .filter(
+            FileProcessingStep.file_id.in_([file.id for file in files]),
+            FileProcessingStep.step_name.startswith("upload_to_", autoescape=True),
+            FileProcessingStep.status == "failure",
+        )
+        .order_by(FileProcessingStep.step_name)
+    )
+    by_file = defaultdict(list)
+    for step in steps:
+        by_file[step.file_id].append(step)
+
+    destinations: dict[str, dict[str, Any]] = {}
+    for file in files:
+        for step in by_file[file.id]:
+            key = step.step_name.removeprefix("upload_to_")
+            if key not in destinations:
+                integration = integrations.get(key)
+                destinations[key] = {
+                    "key": step.step_name,
+                    "label": destination_label(key, names),
+                    "integration_id": integration.id if integration else None,
+                    "paused": bool(integration and integration.paused_at),
+                    "count": 0,
+                    "causes": {},
+                }
+            destination = destinations[key]
+            destination["count"] += 1
+            # A stale personal step may contain another account's destination name in the provider error.
+            error = (step.error_message or "") if destination["label"] else ""
+            cause = classify_delivery_failure(error)
+            group = destination["causes"].setdefault(
+                cause, {"cause": cause, "count": 0, "file_ids": [], "documents": []}
+            )
+            group["count"] += 1
+            group["file_ids"].append(file.id)
+            group["documents"].append(
+                {
+                    "id": file.id,
+                    "name": file.document_title or file.original_filename or f"#{file.id}",
+                    "file_size": file.file_size,
+                    "created_at": file.created_at,
+                    "error": error,
+                }
+            )
+    for destination in destinations.values():
+        groups = destination["causes"]
+        destination["causes"] = [groups[cause] for cause in DELIVERY_CAUSES if cause in groups]
+    return {"total": total, "shown": len(files), "destinations": list(destinations.values())}
 
 
 def failure_details(db: Session, file_ids: list[int]) -> dict[int, dict[str, str]]:

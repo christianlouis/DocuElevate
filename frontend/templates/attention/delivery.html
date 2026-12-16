@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}{{ _("index.attention_undelivered") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  <script src="/static/js/list-return.js" defer></script>
+  <script src="/static/js/attention-delivery.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% macro actions(cause, available, id=0) %}
+  {% if available and cause == "too_large" %}
+    <template x-if="optionState({{ id }}) === 'unchecked'">
+      {{ ui.button(_("delivery_list.check" if id else "delivery_list.check_all"), variant="secondary", size="sm",
+                   icon="fas fa-list", attrs={"@click": "check(" ~ id ~ ")", ":disabled": "activity.busy"}) }}
+    </template>
+    <template x-if="optionState({{ id }}) === 'failed'">
+      {{ ui.button(_("delivery_list.retry_options"), variant="secondary", size="sm", icon="fas fa-rotate-right",
+                   attrs={"@click": "check(" ~ id ~ ")", ":disabled": "activity.busy"}) }}
+    </template>
+    <template x-if="optionState({{ id }}) === 'loading'">
+      <span class="text-sm text-gray-500" role="status">{{ _("common.loading") }}</span>
+    </template>
+    {% for mode, icon in [("shrink", "fa-compress"), ("split", "fa-scissors"), ("link", "fa-link")] %}
+    <template x-if="supports('{{ mode }}', {{ id }})">
+      {{ ui.button(_("delivery_list." ~ mode), variant="primary" if mode == "shrink" else "secondary",
+                   size="sm", icon="fas " ~ icon,
+                   attrs={"@click": "submit('" ~ mode ~ "', " ~ id ~ ")", ":disabled": "activity.busy"}) }}
+    </template>
+    {% endfor %}
+    <template x-if="optionState({{ id }}) === 'none'">
+      <span class="text-sm text-gray-600">{{ _("delivery_list.no_modes" if id else "delivery_list.no_common_modes") }}</span>
+    </template>
+  {% elif available %}
+    {{ ui.button(_("delivery_list.resend" if id else "delivery_list.resend_all"), size="sm", icon="fas fa-rotate-right",
+                 attrs={"@click": "submit('retry', " ~ id ~ ")", ":disabled": "activity.busy"}) }}
+  {% endif %}
+  {{ ui.button(_("delivery_list.skip"), variant="secondary", size="sm", icon="fas fa-forward-step",
+               attrs={"@click": "submit('skip', " ~ id ~ ")", ":disabled": "activity.busy"}) }}
+{% endmacro %}
+
+<div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="{ activity: { busy: false } }">
+  {% call ui.page_header(_("index.attention_undelivered"), subtitle=_("delivery_list.intro"), icon="fas fa-truck") %}
+    {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
+  {% endcall %}
+  {% if delivery.total > delivery.shown %}
+    <p class="mb-6 text-sm text-gray-600">{{ _("attention.failed_limit", shown=delivery.shown, total=delivery.total) }}</p>
+  {% endif %}
+
+  {% for dest in delivery.destinations %}
+    {% call ui.card(extra_class="mb-6", padding="none") %}
+      <header class="flex flex-wrap items-center gap-3 border-b border-gray-200 px-4 py-4 sm:px-6">
+        <h2 class="min-w-0 break-words text-lg font-semibold text-gray-900">{{ dest.label or _("delivery_list.unknown") }}</h2>
+        {{ ui.badge(_("delivery_list.one" if dest.count == 1 else "delivery_list.count", count=dest.count), tone="info") }}
+        {% if dest.paused %}{{ ui.badge(_("delivery_list.paused"), tone="warning") }}{% endif %}
+      </header>
+      {% for group in dest.causes %}
+        <section class="border-b border-gray-200 px-4 py-5 last:border-0 sm:px-6"
+                 data-destination="{{ dest.key }}" data-ids="{{ group.file_ids | tojson }}"
+                 data-confirm="{{ _('delivery_list.confirm_skip') }}"
+                 x-data="deliveryGroup($el.dataset.destination, JSON.parse($el.dataset.ids), activity)">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold text-gray-900">{{ _("delivery_list." ~ group.cause) }}</h3>
+            {% if dest.label and group.cause == "too_large" %}
+              <a href="/integrations" class="text-sm font-semibold text-blue-600 hover:underline dark:text-blue-400">
+                {{ _("delivery_list.policy") }}
+              </a>
+            {% elif dest.label and (group.cause == "sign_in" or dest.paused) %}
+              {{ ui.button(_("delivery_list.reconnect"), variant="secondary", size="sm", href="/integrations", icon="fas fa-plug") }}
+            {% endif %}
+          </div>
+          {% if group.count > 1 %}
+          <div class="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-indigo-50 p-3" x-show="targets().length">
+            <span class="mr-1 text-sm font-semibold text-indigo-700"
+                  data-label="{{ _('delivery_list.for_group') }}"
+                  x-text="$el.dataset.label.replace('{count}', targets().length)">{{ _("delivery_list.for_group", count=group.count) }}</span>
+            {{ actions(group.cause, dest.label) }}
+          </div>
+          {% endif %}
+          <div class="mt-3" aria-live="polite">
+            <template x-if="sending">{{ ui.alert(_("delivery_list.working")) }}</template>
+            <template x-if="failed.length">
+              {% call ui.alert(tone="warning") %}
+                <p>{{ _("delivery_list.partial") }}</p>
+                <a class="font-semibold underline" href="/attention/delivery">{{ _("common.refresh") }}</a>
+              {% endcall %}
+            </template>
+          </div>
+          <ul class="divide-y divide-gray-200">
+            {% for doc in group.documents %}
+            <li class="py-4 last:pb-0" {% if group.cause == "too_large" %}data-size-id="{{ doc.id }}"{% endif %}>
+              <div class="flex flex-wrap items-baseline justify-between gap-1">
+                <a href="/files/{{ doc.id }}" class="min-w-0 break-words font-semibold text-blue-600 hover:underline dark:text-blue-400">
+                  {{ doc.name }}
+                </a>
+                <span class="text-xs text-gray-500">
+                  {% if doc.file_size >= 1048576 %}
+                    {{ _("attention.size_mb", size=format_number_l10n((doc.file_size / 1048576) | round(1))) }}
+                  {% else %}
+                    {{ _("attention.size_kb", size=format_number_l10n((doc.file_size / 1024) | round(1))) }}
+                  {% endif %}
+                  · {{ format_date_l10n(doc.created_at, short=True) }}
+                </span>
+              </div>
+              {% if doc.error %}<p class="mt-1 whitespace-pre-wrap break-words text-sm text-gray-600">{{ doc.error }}</p>{% endif %}
+              <div class="mt-3 flex flex-wrap items-center gap-2" x-show="!finished[{{ doc.id }}]">
+                {{ actions(group.cause, dest.label, doc.id) }}
+                <template x-if="failed.includes({{ doc.id }})">{{ ui.badge(_("delivery_list.failed"), tone="warning") }}</template>
+              </div>
+              <template x-if="finished[{{ doc.id }}] === 'skipped'">{{ ui.badge(_("delivery_list.skipped"), tone="success") }}</template>
+              <template x-if="finished[{{ doc.id }}] === 'queued'">{{ ui.badge(_("delivery_list.queued"), tone="success") }}</template>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endfor %}
+    {% endcall %}
+  {% else %}
+    {{ ui.empty_state(_("delivery_list.empty"), icon="fas fa-check") }}
+  {% endfor %}
+</div>
+{% endblock %}

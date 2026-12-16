@@ -1018,6 +1018,22 @@ failed step. In multi-user mode retries require the stored processed file.
 Strict personal routing also applies to retries.
 Retries use the processed file and never run OCR or metadata extraction.
 
+**POST** `/api/files/skip-delivery`
+
+Skip one failed destination for up to 500 of your own documents. Use the complete
+upload step name as the destination.
+
+```json
+{"file_ids": [15, 21], "destination": "upload_to_user_integration_7"}
+```
+
+The response `{"skipped_ids": [15]}` contains only the IDs changed by this call.
+Failed steps become `skipped` with the acting account and UTC date recorded in
+`error_message`. Other steps, pending uploads and successful deliveries are unchanged.
+Repeating a completed skip returns an empty list. Unknown documents, documents
+belonging to another account, missing destinations and insufficient editing rights
+return 404 without changing any document in the request.
+
 **POST** `/api/files/bulk-redeliver`
 
 Send failed destination uploads again without running OCR, AI extraction or embedding. The already processed file is used. Only upload steps in state `failure` are queued (with `include_pending`, also uploads stuck in `pending` for more than 60 minutes). Each queued step goes back to `pending`, so running the action twice does not queue the same delivery twice. A personal destination that already has the document is skipped with an error entry. At most 5,000 files per call.
