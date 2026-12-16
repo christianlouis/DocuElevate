@@ -304,6 +304,33 @@ class BaseTaskWithRetry(Task):
     # ------------------------------------------------------------------
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        """Limit work-list processing to two active tasks per account across workers."""
+        # Directly constructed tasks still need the lifecycle guard, even
+        # before Celery binds them to an app and initializes request_stack.
+        headers = self.request.headers if self.request_stack is not None else None
+        account = (headers or {}).get("work_list_owner")
+        if not account:
+            return self._run_guarded(*args, **kwargs)
+
+        from app.utils.upload_concurrency import UploadDestinationCapacityError, acquire, release
+
+        try:
+            lease = acquire(f"work-list:{account}", limit=2)
+        except UploadDestinationCapacityError:
+            # Capacity waits are bounded even for downstream upload tasks.
+            raise self.retry(
+                args=args,
+                kwargs=kwargs,
+                exc=RuntimeError("Work-list capacity unavailable"),
+                countdown=30,
+                max_retries=120,
+            )
+        try:
+            return self._run_guarded(*args, **kwargs)
+        finally:
+            release(lease)
+
+    def _run_guarded(self, *args: Any, **kwargs: Any) -> Any:
         """Keep account deletion from racing an active document task."""
         import inspect
 

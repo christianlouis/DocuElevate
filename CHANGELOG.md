@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.240.0 (2026-12-16)
+
+### Features
+
+- **attention**: Group failed documents by cause and offer retries
+  ([#1472](https://github.com/christianlouis/DocuElevate/pull/1472),
+  [`42519ab`](https://github.com/christianlouis/DocuElevate/commit/42519abbcd54b93aaf9c8d8acbe45f1106ca0fcd))
+
+
 ## v0.239.1 (2026-12-16)
 
 ### Performance Improvements
