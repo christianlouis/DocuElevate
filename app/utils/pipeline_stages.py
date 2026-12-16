@@ -15,6 +15,9 @@ PIPELINE_STEP_TO_STAGES: dict[str, list[str]] = {
 
 ALWAYS_SHOW_STAGES: frozenset[str] = frozenset({"create_file_record"})
 
+# Show these when logged, without creating a required pending step on intake.
+OPTIONAL_STAGES: frozenset[str] = frozenset({"repair_text"})
+
 LEGACY_STAGE_ALIASES: dict[str, str] = {
     "process_with_azure_document_intelligence": "process_with_ocr",
     # User-specific destinations are the same logical terminal distribution

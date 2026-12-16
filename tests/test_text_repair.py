@@ -383,3 +383,24 @@ def test_pdf_inspection_shares_deadline(document, db_session: Session) -> None:
     assert state["processing_budget"]["spent_seconds"] == 60
     assert state["text_repair"]["result"] == "skipped"
     assert state["text_repair"]["reason"] == "budget_exhausted"
+
+
+def test_repair_appears_only_when_logged_and_is_never_required() -> None:
+    from types import SimpleNamespace
+
+    from app.views.files import _compute_processing_flow
+
+    assert not any(step["key"] == "repair_text" for step in _compute_processing_flow([]))
+    log = SimpleNamespace(
+        step_name="repair_text",
+        status="skipped",
+        message="budget_exhausted",
+        timestamp=None,
+        task_id="job",
+        detail=None,
+    )
+    steps = _compute_processing_flow([log], locale="de")
+    repair = next(step for step in steps if step["key"] == "repair_text")
+    assert repair["label"] == "Unlesbaren Text reparieren"
+    assert "zu wenig Zeit" in repair["message"]
+    assert repair["status"] == "skipped" and not repair["can_retry"]

@@ -2782,6 +2782,7 @@ SETTING_METADATA = {
     "text_repair_enabled": {
         "category": "Processing",
         "description": "Repair unreadable text with rotation and forced OCR before metadata extraction.",
+        "description_key": "text_repair.setting_enabled",
         "type": "boolean",
         "sensitive": False,
         "required": False,
@@ -2790,6 +2791,7 @@ SETTING_METADATA = {
     "text_repair_max_pages": {
         "category": "Processing",
         "description": "Maximum pages eligible for automatic text repair (default 60).",
+        "description_key": "text_repair.setting_max_pages",
         "type": "integer",
         "sensitive": False,
         "required": False,

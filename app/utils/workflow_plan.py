@@ -6,7 +6,7 @@ import json
 from typing import TYPE_CHECKING, Any
 
 from app.models import FileRecord, Pipeline, PipelineStep
-from app.utils.pipeline_stages import PIPELINE_STEP_TO_STAGES
+from app.utils.pipeline_stages import OPTIONAL_STAGES, PIPELINE_STEP_TO_STAGES
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -66,7 +66,11 @@ def build_workflow_plan(db: Session, file_record: FileRecord) -> dict[str, Any]:
                     "label": step.label or step.step_type,
                     "position": step.position,
                     "config": config if isinstance(config, dict) else {},
-                    "stages": PIPELINE_STEP_TO_STAGES.get(step.step_type, []),
+                    "stages": [
+                        stage
+                        for stage in PIPELINE_STEP_TO_STAGES.get(step.step_type, [])
+                        if stage not in OPTIONAL_STAGES
+                    ],
                 }
             )
 
