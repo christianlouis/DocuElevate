@@ -172,6 +172,9 @@ def test_german_unlock_guidance(client: TestClient, locked: FileRecord) -> None:
     headers = {"Accept-Language": "de"}
     page = client.get("/attention/failed", headers=headers)
     assert "PDF-Passwort" in page.text and "Gib das Passwort ein" in page.text
+    summary = client.get(f"/files/{locked.id}", headers=headers)
+    assert "PDF-Passwort" in summary.text and "Entsperren" in summary.text
+    assert "Enter the password" not in summary.text
     response = client.post(_url(locked), json={"password": "no"}, headers=headers)
     assert response.status_code == 422 and response.json()["detail"] == "Das Passwort ist falsch."
 
@@ -296,6 +299,9 @@ def test_broker_failure_keeps_both_and_reprocess_uses_new_copy(
     assert source.is_file() and Path(locked.original_file_path).is_file()
     assert "unlocked.pdf" in locked.original_file_path
     assert db_session.query(FileProcessingStep).filter_by(file_id=locked.id).one().status == "failure"
+    page = client.get(f"/files/{locked.id}").text
+    assert "already unlocked" in page and "Try again" in page
+    assert 'x-ref="unlockPassword"' not in page and "pdf-unlock.js" not in page
     with patch.object(process_document, "delay", return_value=Mock(id="retry-id")) as send:
         assert client.post(f"/api/files/{locked.id}/reprocess").status_code == 200
         send.assert_called_once_with(locked.original_file_path, original_filename="letter.pdf", file_id=locked.id)
@@ -506,3 +512,12 @@ def test_shared_password_form_on_failed_list(client: TestClient, locked: FileRec
     assert 'autocomplete="off"' in html and 'maxlength="256"' in html
     assert "Unlock all 1" in html and "unlock([first()])" in html
     assert "pdf-unlock.js" in html
+
+
+def test_single_password_form_in_failure_box(client: TestClient, locked: FileRecord) -> None:
+    html = client.get(f"/files/{locked.id}").text
+    assert html.count('type="password"') == 1
+    assert 'maxlength="256" autocomplete="off"' in html and 'x-ref="unlockPassword"' in html
+    assert "pdf-unlock.js" in html and '@submit.prevent="unlock()"' in html
+    assert html.index("Password-protected PDFs") < html.index("PDF password") < html.index("Try again")
+    assert "Unlock all" not in html

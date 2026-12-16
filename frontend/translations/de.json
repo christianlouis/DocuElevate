@@ -795,6 +795,8 @@
   "attention.cause_password_hint": "Gib das Passwort ein, um ein oder mehrere PDFs zu entsperren.",
   "pdf_unlock.field": "PDF-Passwort",
   "pdf_unlock.required": "Dieses PDF ist passwortgeschützt. Gib das Passwort ein, um es zu entsperren.",
+  "pdf_unlock.viewer": "Zum Entsperren dieses PDFs brauchst du Bearbeitungsrechte.",
+  "pdf_unlock.open_document": "Öffne die Dokumentseite, um das PDF zu entsperren.",
   "pdf_unlock.unlock": "Entsperren",
   "pdf_unlock.unlock_all": "Alle {count} entsperren",
   "pdf_unlock.unlock_first": "Die ersten {count} entsperren",

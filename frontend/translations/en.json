@@ -806,6 +806,8 @@
   "attention.cause_password_hint": "Enter the password to unlock one or more PDFs.",
   "pdf_unlock.field": "PDF password",
   "pdf_unlock.required": "This PDF is password-protected. Enter the password to unlock it.",
+  "pdf_unlock.viewer": "Only the owner or an editor can unlock this PDF.",
+  "pdf_unlock.open_document": "Open the document page to unlock this PDF.",
   "pdf_unlock.unlock": "Unlock",
   "pdf_unlock.unlock_all": "Unlock all {count}",
   "pdf_unlock.unlock_first": "Unlock the first {count}",

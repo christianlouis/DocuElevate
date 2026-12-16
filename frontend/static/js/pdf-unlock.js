@@ -14,23 +14,3 @@ async function submitPdfPassword(input, ids, batch) {
   }
   return data;
 }
-
-function pdfUnlockOne(id) {
-  return {
-    busy: false, queued: false, error: '',
-    async unlock() {
-      if (this.busy) return;
-      const input = this.$refs.unlockPassword;
-      this.busy = true;
-      this.error = '';
-      try {
-        await submitPdfPassword(input, [id], false);
-        this.queued = true;
-      } catch (error) {
-        this.error = error instanceof TypeError || error instanceof SyntaxError ? input.dataset.error : error.message;
-      } finally {
-        this.busy = false;
-      }
-    },
-  };
-}
