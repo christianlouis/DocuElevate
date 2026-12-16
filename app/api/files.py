@@ -11,7 +11,8 @@ import os
 import uuid
 import zipfile
 from datetime import datetime, timezone
-from typing import Annotated, List, Literal, Optional, cast
+from pathlib import Path
+from typing import Annotated, Any, List, Literal, Optional, cast
 
 import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
@@ -19,6 +20,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_login
 from app.config import settings
@@ -27,6 +29,7 @@ from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.models import (
     FILE_SHARE_ROLE_EDITOR,
     BulkOperation,
+    DocumentReviewItem,
     FileProcessingStep,
     FileRecord,
     PrivacyRuleModel,
@@ -38,11 +41,13 @@ from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
+from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
 from app.utils.file_queries import apply_destination_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
@@ -1352,6 +1357,53 @@ def bulk_download_files(request: Request, file_ids: List[int], db: DbSession):
         raise HTTPException(status_code=500, detail=f"Error creating bulk download ZIP: {str(e)}")
 
 
+def _metadata_locale(request: Request) -> str:
+    """Use only canonical language catalog entries when selecting a translation file."""
+    language = get_language_info(detect_language(request))
+    return language["code"] if language else DEFAULT_LANGUAGE
+
+
+def _editable_file(request: Request, file_id: int, db: Session) -> FileRecord:
+    record = apply_owner_filter(db.query(FileRecord), request).filter_by(id=file_id).with_for_update().first()
+    if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+        raise HTTPException(status_code=404, detail=translate("metadata.not_found", _metadata_locale(request)))
+    return record
+
+
+@router.patch("/files/{file_id}/metadata")
+@require_login
+async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatch, db: DbSession) -> dict[str, Any]:
+    """Save manual corrections and close pending reviews without running the pipeline."""
+    record = _editable_file(request, file_id, db)
+    now = datetime.now(timezone.utc)
+    reviewer = get_current_owner_id(request)
+    pending = db.query(DocumentReviewItem).filter_by(file_id=file_id, status="pending")
+    for item in pending:
+        item.status = "resolved"
+        item.resolved_at = now
+        item.resolved_by = reviewer
+        item.resolution_note = "edited by hand"
+    delivered = (
+        db.query(FileProcessingStep.id)
+        .filter_by(file_id=file_id, status="success")
+        .filter(FileProcessingStep.step_name.startswith("upload_to_", autoescape=True))
+        .first()
+    )
+    metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
+    db.commit()
+    return {"metadata": metadata, "refile_available": delivered is not None}
+
+
+@router.post("/files/{file_id}/refile")
+@require_login
+async def refile_document(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
+    """Embed stored metadata and deliver the PDF without running OCR or AI again."""
+    record = _editable_file(request, file_id, db)
+    return await run_in_threadpool(
+        _retry_pipeline_step, record, "embed_metadata_into_pdf", db, refile=True, locale=_metadata_locale(request)
+    )
+
+
 @router.post("/files/{file_id}/reprocess")
 @require_login
 def reprocess_single_file(request: Request, file_id: int, db: DbSession):
@@ -1491,7 +1543,9 @@ def _extract_text_from_pdf(file_path: str) -> str:
     return extracted_text
 
 
-def _retry_pipeline_step(file_record: FileRecord, step_name: str, db: Session) -> dict:
+def _retry_pipeline_step(
+    file_record: FileRecord, step_name: str, db: Session, *, refile: bool = False, locale: str | None = None
+) -> dict:
     """
     Retry a specific pipeline processing step for a file.
 
@@ -1586,6 +1640,31 @@ def _retry_pipeline_step(file_record: FileRecord, step_name: str, db: Session) -
         extracted_text = _extract_text_from_pdf(file_record.local_filename)
         filename = os.path.basename(file_record.local_filename)
         task = extract_metadata_with_gpt.delay(filename, extracted_text, file_id)
+    elif step_name == "embed_metadata_into_pdf" and refile:
+        from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
+
+        # A refile needs the existing searchable PDF. Never guess a temporary path
+        # from a basename, or give this request to the AI extraction retry below.
+        metadata = stored_metadata(file_record)
+        if not metadata:
+            raise HTTPException(status_code=409, detail=translate("metadata.missing", locale))
+        workdir = Path(settings.workdir).resolve()
+        for path in (file_record.processed_file_path, file_record.local_filename, file_record.original_file_path):
+            if not path:
+                continue
+            pdf = Path(path)
+            if (
+                pdf.suffix.lower() == ".pdf"
+                and not pdf.is_symlink()
+                and pdf.resolve().is_relative_to(workdir)
+                and pdf.is_file()
+            ):
+                task = embed_metadata_into_pdf.delay(
+                    str(pdf), file_record.ocr_text or "", metadata, file_id, refile=True
+                )
+                break
+        else:
+            raise HTTPException(status_code=409, detail=translate("metadata.pdf_missing", locale))
     elif step_name == "embed_metadata_into_pdf":
         from app.tasks.extract_metadata_with_gpt import (
             extract_metadata_with_gpt as extract_metadata_task,
@@ -1663,7 +1742,7 @@ def _retry_pipeline_step(file_record: FileRecord, step_name: str, db: Session) -
 
     return {
         "status": "success",
-        "message": f"Pipeline step {step_name} queued for retry",
+        "message": translate("metadata.queued", locale) if refile else f"Pipeline step {step_name} queued for retry",
         "file_id": file_record.id,
         "subtask_name": step_name,
         "task_id": task.id,

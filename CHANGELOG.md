@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.239.0 (2026-12-16)
+
+### Features
+
+- **files**: Correct metadata and refile PDFs without OCR or AI
+  ([#1470](https://github.com/christianlouis/DocuElevate/pull/1470),
+  [`81104ac`](https://github.com/christianlouis/DocuElevate/commit/81104ac63123cc5ca598f456af634f00cfed8429))
+
+
+## v0.238.1 (2026-12-16)
+
+### Bug Fixes
+
+- **files**: Preserve filters and pagination when returning from a document
+  ([#1468](https://github.com/christianlouis/DocuElevate/pull/1468),
+  [`b69b509`](https://github.com/christianlouis/DocuElevate/commit/b69b50913c1b0474174b98a6be2bde471ed5d7fd))
+
+
 ## v0.238.0 (2026-12-16)
 
 ### Features
