@@ -90,7 +90,7 @@
                   <a :href="thumb(item.file_id, page, 1000)" target="_blank" rel="noopener"
                      class="block overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-600"
                      :title="fmt(i18n.pageTitle, page)">
-                    <img alt="" :src="thumb(item.file_id, page, 160)" loading="lazy" width="96" height="136"
+                    <img alt="" x-init="queueThumb($el, thumb(item.file_id, page, 160))" width="96" height="136"
                          class="h-36 w-24 object-contain" :alt="fmt(i18n.pageTitle, page)">
                   </a>
                 </template>
@@ -131,15 +131,45 @@ function splitReview() {
     "open": _("splits.tab_open"),
   } | tojson }};
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
-  const PAGE_SIZE = 20;
-  const PAGES_PER_PART = 6;
+  const PAGE_SIZE = 10;
+  const PAGES_PER_PART = 4;
   const COLORS = [
     'border-indigo-400', 'border-emerald-400', 'border-amber-400',
     'border-rose-400', 'border-sky-400', 'border-violet-400',
   ];
 
+  // Load page images one after another (a few at a time) and only when they come into view.
+  // Every request holds a database connection on the server, so a burst of dozens of images
+  // at once must never happen.
+  const MAX_PARALLEL_THUMBS = 3;
+  const waiting = [];
+  let inFlight = 0;
+  const pump = () => {
+    while (inFlight < MAX_PARALLEL_THUMBS && waiting.length) {
+      const { el, url } = waiting.shift();
+      if (!el.isConnected) continue;
+      inFlight += 1;
+      const done = () => { inFlight -= 1; pump(); };
+      el.addEventListener('load', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      el.src = url;
+    }
+  };
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      waiting.push({ el: entry.target, url: entry.target.dataset.thumb });
+    });
+    pump();
+  }, { rootMargin: '200px' }) : null;
+
   return {
     i18n,
+    queueThumb(el, url) {
+      el.dataset.thumb = url;
+      if (observer) { observer.observe(el); } else { waiting.push({ el, url }); pump(); }
+    },
     tabs: [
       { key: 'open', label: i18n.open },
       { key: 'correct', label: i18n.correct },

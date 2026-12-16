@@ -164,3 +164,9 @@
 - **Vulnerability.** Not a fix but a new privileged path: the instance admin can add accounts to a shared Tribe without an invitation.
 - **Learning.** Membership decides who sees shared documents, so a direct add must stay with the operator and be traceable, and must never touch personal Tribes or the intake quarantine.
 - **Prevention.** `/api/admin/tribes` uses `require_admin` (through `get_current_user`); only known accounts can be added; personal Tribes and the quarantine answer 404; the last Tribe admin cannot be removed; every change is written to the audit log (`tribe.create`, `tribe.member_add`, `tribe.member_remove`). The `/tribe` page only renders for admins of that Tribe and uses the existing Tribe-scoped API.
+
+## 2026-12-16 - [Database outage logged users out]
+
+- **Vulnerability.** Not a hole but an availability failure of a security control: when the server-side session check could not reach the database (connections exhausted by a burst of page-thumbnail requests, each holding a lifecycle-lock connection), `get_current_user` cleared the session cookie, so every user was logged out by a short outage.
+- **Learning.** Fail closed means denying the request, not destroying the credential. Revocation still holds as long as every request is validated again.
+- **Prevention.** On a validation error the request is denied (`None`) and the cookie is kept; an invalid or revoked session is still cleared. The split-review page loads at most three thumbnails at a time and only when visible, thumbnails are cached on disk, and the endpoint releases its database session before rendering.

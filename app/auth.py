@@ -388,10 +388,11 @@ def get_current_user(request: Request):
             except Exception:
                 # A session cannot be trusted when its revocation record is
                 # unavailable; fail closed instead of falling back to the
-                # signed cookie alone.
+                # signed cookie alone. Deny only this request and keep the
+                # cookie: a short database outage must not log everyone out,
+                # and the next request is validated again.
+                logger.warning("[AUTH] get_current_user: session validation unavailable, request denied")
                 logger.debug("[AUTH] get_current_user: session validation error", exc_info=True)
-                request.session.pop("user", None)
-                request.session.pop("_session_token", None)
                 return None
         logger.debug(
             "[AUTH] get_current_user: resolved from session (user=%s)",

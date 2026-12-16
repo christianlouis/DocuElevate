@@ -12,6 +12,7 @@ import logging
 import os
 import subprocess  # noqa: S404 - fixed argument list, no shell
 import tempfile
+import threading
 from datetime import datetime, timezone
 from typing import Annotated, Literal, cast
 
@@ -23,6 +24,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin, require_login
+from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentSplitProposal, FileRecord, TribeMembership
 from app.tasks.document_split import (
@@ -299,9 +301,27 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
     return _review_item(row, record, True)
 
 
+# Page thumbnails: at most this many pdftoppm runs per process at once. Every authenticated
+# request also holds a database connection for its lifecycle lock, so a page full of
+# thumbnails must stay cheap: rendered images are cached on disk and the request's own
+# database session is released before rendering.
+THUMBNAIL_MAX_PARALLEL = 2
+_thumbnail_slots = threading.BoundedSemaphore(THUMBNAIL_MAX_PARALLEL)
+
+
+def _thumbnail_cache_path(file_id: int, pdf_path: str, page: int, width: int) -> str | None:
+    """Return the cache file for one rendered page, keyed by the source file's identity."""
+    try:
+        stat = os.stat(pdf_path)
+    except OSError:
+        return None
+    key = f"{file_id}-{page}-{width}-{stat.st_size}-{int(stat.st_mtime)}"
+    return os.path.join(settings.workdir, "tmp", "split-thumbs", str(file_id), key + ".png")
+
+
 def _render_thumbnail(pdf_path: str, page: int, width: int) -> bytes | None:
     """Render one page of *pdf_path* as a PNG *width* pixels wide, or ``None`` when that fails."""
-    with tempfile.TemporaryDirectory(prefix="split-thumb-") as work_dir:
+    with _thumbnail_slots, tempfile.TemporaryDirectory(prefix="split-thumb-") as work_dir:
         prefix = os.path.join(work_dir, "page")
         command = [
             "pdftoppm",
@@ -332,6 +352,28 @@ def _render_thumbnail(pdf_path: str, page: int, width: int) -> bytes | None:
             return fh.read()
 
 
+def _cached_thumbnail(file_id: int, pdf_path: str, page: int, width: int) -> bytes | None:
+    """Return the page image from the disk cache, rendering and storing it on a miss."""
+    cache_path = _thumbnail_cache_path(file_id, pdf_path, page, width)
+    if cache_path and os.path.exists(cache_path):
+        try:
+            with open(cache_path, "rb") as fh:
+                return fh.read()
+        except OSError:
+            pass
+    image = _render_thumbnail(pdf_path, page, width)
+    if image is not None and cache_path:
+        try:
+            os.makedirs(os.path.dirname(cache_path), mode=0o700, exist_ok=True)
+            tmp_path = cache_path + ".part"
+            with open(tmp_path, "wb") as fh:
+                fh.write(image)
+            os.replace(tmp_path, cache_path)
+        except OSError:
+            logger.info("Could not cache page thumbnail for file_id=%s", file_id)
+    return image
+
+
 @router.get("/files/{file_id}/pages/{page}/thumbnail")
 @require_login
 async def page_thumbnail(
@@ -348,9 +390,11 @@ async def page_thumbnail(
     if page < 1:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
     path = source_pdf_path(record)
+    # Give the connection back before the slow part, so many thumbnails do not pin the pool.
+    db.close()
     if not path:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="PDF not found")
-    image = await run_in_threadpool(_render_thumbnail, path, page, width)
+    image = await run_in_threadpool(_cached_thumbnail, file_id, path, page, width)
     if image is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
     return Response(content=image, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
