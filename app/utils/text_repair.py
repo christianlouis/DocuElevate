@@ -17,6 +17,7 @@ from typing import Any
 from pdf2image import convert_from_path
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import SessionLocal
@@ -173,12 +174,64 @@ def _claim(file_id: int, path: Path) -> dict[str, Any] | tuple[str, str] | None:
         return metadata
 
 
-def _finish(file_id: int, path: Path, metadata: dict[str, Any], new_text: str | None) -> None:
+def _commit_replacement(db: Session, path: Path, replacement: Path) -> None:
+    """Keep the previous processed PDF available until the accompanying database commit succeeds."""
+    db.flush()
+    # Prefer a same-directory hard link to avoid copying large PDFs on the backlog worker.
+    backup = path.with_name(f".{replacement.name}.previous")
+    try:
+        os.link(path, backup)
+    except OSError:
+        # Some network volumes do not support hard links. Finish the copy before swapping.
+        with tempfile.NamedTemporaryFile(
+            dir=path.parent, prefix=".repair-", suffix=".previous", delete=False
+        ) as handle:
+            backup = Path(handle.name)
+        try:
+            shutil.copy2(path, backup)
+        except BaseException:
+            backup.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(replacement, path)
+    except BaseException:
+        backup.unlink(missing_ok=True)
+        raise
+    try:
+        db.commit()
+    except BaseException:
+        # If restoration itself fails, keep the backup available for recovery.
+        os.replace(backup, path)
+        raise
+    try:
+        backup.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Could not remove previous processed PDF after text repair")
+
+
+def _finish(
+    file_id: int,
+    path: Path,
+    metadata: dict[str, Any],
+    new_text: str | None,
+    *,
+    replacement: Path | None = None,
+    expected_text: str | None = None,
+) -> None:
     with SessionLocal() as db:
         record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
         if not record or not has_file_role(record, current_ai_owner(), db, minimum_role="owner"):
             raise ValueError
         if not _owns_source(record, path) or metadata["text_repair"]["source"] != _source_version(path):
+            raise ValueError
+        if replacement is not None and (
+            record.owner_id != current_ai_owner()
+            or record.processed_file_path != str(path)
+            or record.ocr_text != expected_text
+            or not path.is_relative_to((Path(settings.workdir) / "processed").resolve())
+            or path.resolve() != path
+            or (record.original_file_path and path == Path(record.original_file_path).resolve())
+        ):
             raise ValueError
         current = _metadata(record)
         if current.get("text_repair", {}).get("at") != metadata["text_repair"]["at"]:
@@ -187,11 +240,16 @@ def _finish(file_id: int, path: Path, metadata: dict[str, Any], new_text: str | 
         record.ai_metadata = json.dumps(current, ensure_ascii=False)
         if new_text is not None:
             record.ocr_text = new_text
-        db.commit()
+        if replacement is None:
+            db.commit()
+        else:
+            _commit_replacement(db, path, replacement)
 
 
-def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> tuple[str, str]:
-    """Return a repaired temporary PDF and text, or preserve both inputs on failure."""
+def repair_text(
+    filename: str, text: str, file_id: int | None, task_id: str, *, replace_processed: bool = False
+) -> tuple[str, str]:
+    """Repair a temporary PDF or an explicitly selected backlog copy, preserving both inputs on failure."""
     if not settings.text_repair_enabled or not file_id:
         return filename, text
     metadata = None
@@ -213,7 +271,7 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
             return filename, text
         claim = _claim(file_id, path)
         if isinstance(claim, tuple):
-            return claim
+            return (filename, text) if replace_processed else claim
         if not claim:
             return filename, text
         metadata = claim
@@ -255,7 +313,8 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
                 repaired = Path(handle.name)
             os.replace(output, repaired)
             result = reason = "replaced"
-            metadata["text_repair"]["working_copy"] = _source_version(repaired)
+            if not replace_processed:
+                metadata["text_repair"]["working_copy"] = _source_version(repaired)
             metadata["text_before_repair"] = text[:20000]
 
     except (TimeoutError, subprocess.TimeoutExpired):
@@ -270,10 +329,17 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
                 if budget:
                     budget.spend(time.monotonic() - start)
                     budget.save(metadata)
-                _finish(file_id, path, metadata, candidate if result == "replaced" else None)
+                _finish(
+                    file_id,
+                    path,
+                    metadata,
+                    candidate if result == "replaced" else None,
+                    replacement=repaired if replace_processed and result == "replaced" else None,
+                    expected_text=text if replace_processed else None,
+                )
             except Exception as exc:
                 logger.warning("Could not save text repair for file %d (%s)", file_id, type(exc).__name__)
-                result = "failed"
+                result, reason = "failed", "save_failed"
             if result != "replaced" and repaired:
                 try:
                     repaired.unlink(missing_ok=True)
@@ -286,5 +352,5 @@ def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> 
             except Exception as exc:
                 logger.warning("Could not log text repair for file %d (%s)", file_id, type(exc).__name__)
     if result == "replaced" and repaired:
-        return str(repaired), candidate
+        return (filename if replace_processed else str(repaired)), candidate
     return filename, text

@@ -1,6 +1,7 @@
 """Synthetic, offline verification of text repair before metadata extraction."""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -290,7 +291,7 @@ def test_backlog_updates_only_the_owned_processed_copy(document, db_session: Ses
     original, record = document
     path = tmp_path / "processed" / "example.pdf"
     path.parent.mkdir()
-    shutil.copyfile(original, path)
+    path.write_bytes(original.read_bytes() + b"\n% previous processed copy")
     record.original_file_path = str(original)
     record.processed_file_path = str(path)
     record.ocr_text = BAD
@@ -308,6 +309,57 @@ def test_backlog_updates_only_the_owned_processed_copy(document, db_session: Ses
     db_session.refresh(record)
     assert record.ocr_text == GOOD.strip()
     assert original.read_bytes() == before and path.is_file()
+    assert b"previous processed copy" not in path.read_bytes()
+    assert not list(path.parent.glob("*.previous"))
+    assert "working_copy" not in json.loads(record.ai_metadata)["text_repair"]
+
+
+@pytest.mark.parametrize("failure", ["swap", "commit", "commit_no_links"])
+def test_backlog_rolls_back_processed_pdf_and_text(document, db_session: Session, tmp_path: Path, failure: str) -> None:
+    """A failed file swap or subsequent DB commit leaves the old processed copy and text together."""
+    from app.tasks.repair_text import repair_backlog_document
+
+    original, record = document
+    before = original.read_bytes()
+    processed = tmp_path / "processed" / "existing.pdf"
+    processed.parent.mkdir()
+    previous = before + b"\n% previous processed copy"
+    processed.write_bytes(previous)
+    record.original_file_path = str(original)
+    record.processed_file_path = str(processed)
+    record.ocr_text = BAD
+    db_session.commit()
+    replace = os.replace
+    commit = Session.commit
+    attempted = Mock()
+
+    def fail_swap(source: Path, destination: Path) -> None:
+        if failure == "swap" and destination == processed:
+            attempted()
+            raise OSError("simulated publication failure")
+        replace(source, destination)
+
+    def fail_commit(db: Session) -> None:
+        if failure.startswith("commit") and processed.read_bytes() != previous:
+            attempted()
+            raise RuntimeError("simulated database failure")
+        commit(db)
+
+    with (
+        patch("app.tasks.repair_text.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+        patch(RUN, side_effect=recognize),
+        patch("app.utils.text_repair.os.replace", side_effect=fail_swap),
+        patch("app.utils.text_repair.os.link", side_effect=OSError() if failure == "commit_no_links" else os.link),
+        patch.object(Session, "commit", fail_commit),
+    ):
+        assert repair_backlog_document.run(1, "alice") == "unchanged"
+    attempted.assert_called_once()
+    db_session.refresh(record)
+    assert record.ocr_text == BAD and record.processed_file_path == str(processed)
+    assert json.loads(record.ai_metadata)["text_repair"]["result"] == "failed"
+    assert original.read_bytes() == before and processed.read_bytes() == previous
+    assert not list(processed.parent.glob("*.previous"))
+    assert not list(original.parent.glob("repair-*.pdf"))
 
 
 def test_sidecar_excludes_repair_backup(tmp_path: Path) -> None:

@@ -1,6 +1,5 @@
 """Manually dispatched, one-document-at-a-time repair for existing files."""
 
-import os
 from pathlib import Path
 
 from app.celery_app import celery
@@ -28,16 +27,5 @@ def repair_backlog_document(self, file_id: int, owner_id: str) -> str:
             return "skipped"
         text = record.ocr_text
     with ai_owner_scope(owner_id):
-        output, _ = repair_text(str(path), text, file_id, self.request.id)
-    if output == str(path):
-        return "unchanged"
-    with SessionLocal() as db:
-        record = db.query(FileRecord).filter_by(id=file_id, owner_id=owner_id).with_for_update().first()
-        if (
-            not record
-            or not has_file_role(record, owner_id, db, minimum_role="owner")
-            or record.processed_file_path != str(path)
-        ):
-            return "skipped"
-        os.replace(output, path)
-    return "replaced"
+        _, updated = repair_text(str(path), text, file_id, self.request.id, replace_processed=True)
+    return "replaced" if updated != text else "unchanged"
