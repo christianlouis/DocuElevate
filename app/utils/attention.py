@@ -1,8 +1,15 @@
 """Classify processing and delivery errors for document lists and detail pages."""
 
+from typing import Any
+
+from fastapi import Request
 from sqlalchemy.orm import Session
 
-from app.models import FileProcessingStep
+from app.models import FileProcessingStep, FileRecord
+from app.utils.file_queries import apply_status_filter
+from app.utils.start_page import own_files
+
+FAILED_LIST_LIMIT = 500
 
 CAUSE_PASSWORD = "password"
 CAUSE_DAMAGED = "damaged"
@@ -90,3 +97,58 @@ def failure_details(db: Session, file_ids: list[int]) -> dict[int, dict[str, str
 def failure_for_file(db: Session, file_id: int) -> dict[str, str] | None:
     """Return the processing failure for one already scoped file, if any."""
     return failure_details(db, [file_id]).get(file_id)
+
+
+def build_failed_list(db: Session, request: Request, owner_id: str | None) -> dict[str, Any]:
+    """Group the owner's newest failed documents by cause, folding copies within each cause."""
+    own = own_files(
+        db.query(
+            FileRecord.id,
+            FileRecord.original_filename,
+            FileRecord.document_title,
+            FileRecord.file_size,
+            FileRecord.filehash,
+            FileRecord.created_at,
+        ),
+        request,
+        owner_id,
+    )
+    failed = apply_status_filter(own, db, "failed")
+    total = failed.count()
+    files = failed.order_by(FileRecord.created_at.desc(), FileRecord.id.desc()).limit(FAILED_LIST_LIMIT).all()
+    details = failure_details(db, [file.id for file in files])
+    groups: dict[str, dict[str, Any]] = {}
+    seen: dict[tuple, dict[str, Any]] = {}
+    for file in files:
+        detail = details.get(file.id, {})
+        cause = detail.get("cause", CAUSE_OTHER)
+        if cause not in groups:
+            groups[cause] = {
+                "cause": cause,
+                "count": 0,
+                "file_ids": [],
+                "can_retry": cause not in (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_MISSING_FILE),
+                "documents": [],
+            }
+        group = groups[cause]
+        group["count"] += 1
+        group["file_ids"].append(file.id)
+        # A missing hash and a missing name provide no evidence that two files are copies.
+        name = file.original_filename or f"#{file.id}"
+        key = (cause, file.filehash) if file.filehash else (cause, name.lower(), file.file_size)
+        if key in seen:
+            seen[key]["copies"].append(file.id)
+            continue
+        document: dict[str, Any] = {
+            "id": file.id,
+            "name": file.document_title or name,
+            "original_filename": file.original_filename,
+            "file_size": file.file_size,
+            "created_at": file.created_at,
+            "step": detail.get("step", ""),
+            "error": detail.get("error", ""),
+            "copies": [],
+        }
+        seen[key] = document
+        group["documents"].append(document)
+    return {"total": total, "shown": len(files), "groups": [groups[key] for key in FAILURE_CAUSES if key in groups]}

@@ -69,11 +69,26 @@ The main menu has three entries:
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
   account sections for mobile devices, API tokens, shared links, privacy rules, Family & Teams and your plan
 
+The Start page can reuse your failed document and incomplete delivery counts for up to 30 seconds.
+Deleting a document, retrying processing or delivery, or resolving a review clears your cached counts.
+Changes to configured providers and storage targets can take up to a minute to appear.
+
 On the right of the header you find:
 - **Upload**: the button for adding new documents, available on every page
 - Icons for **Help**, **Notifications**, the **language** and **dark mode**
 - The **account menu** with **Account** (your personal settings, see [Your account](#your-account)) and **Sign Out**
 - **Admin** (administrators only): opens the admin area at `/admin`
+
+### Work lists
+
+On **Start**, select **Documents that failed** to open your failed documents grouped by cause.
+The list shows the newest 500 entries, including copies. Each group explains what to do next.
+Open a document to inspect it, retry one entry or use **Try all again** where a retry can help.
+Group retries run at low priority, with at most two active tasks per account.
+
+If deletion is enabled, you can delete one entry, the displayed group or just the extra copies.
+The newest entry represents each set of copies. When the file hash is missing, the list uses the
+file name and size to identify possible copies. Check the entries before confirming deletion.
 
 ### Your account
 

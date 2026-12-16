@@ -2,6 +2,7 @@
 File-related API endpoints
 """
 
+import hashlib
 import io
 import json
 import logging
@@ -50,6 +51,7 @@ from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info,
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.start_page import invalidate_attention_counts
 from app.utils.user_scope import (
     apply_owner_filter,
     get_current_owner_id,
@@ -65,6 +67,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def _detach_processing_history(db: Session, file_ids: list[int]) -> None:
+    """Release processing foreign keys for entries that passed ownership and hold checks."""
+    db.query(ProcessingLog).filter(ProcessingLog.file_id.in_(file_ids)).update(
+        {ProcessingLog.file_id: None}, synchronize_session=False
+    )
+    db.query(FileProcessingStep).filter(FileProcessingStep.file_id.in_(file_ids)).delete(synchronize_session=False)
 
 
 def _delete_vector_chunks(file_records: list[FileRecord]) -> None:
@@ -703,8 +713,10 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         _delete_vector_chunks([file_record])
 
         # Delete the record
+        _detach_processing_history(db, [file_id])
         db.delete(file_record)
         db.commit()
+        invalidate_attention_counts(owner_id)
 
         return {
             "status": "success",
@@ -737,7 +749,7 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        if not file_records or len(file_records) != len(set(file_ids)):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
         held_ids = [f.id for f in file_records if f.legal_hold]
         if held_ids:
@@ -772,9 +784,11 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         _delete_vector_chunks(file_records)
 
         # Delete the selected records in one statement after access checks.
-        query.delete(synchronize_session=False)
+        _detach_processing_history(db, deleted_ids)
+        query.filter(FileRecord.id.in_(deleted_ids)).delete(synchronize_session=False)
 
         db.commit()
+        invalidate_attention_counts(owner_id)
 
         return {
             "status": "success",
@@ -803,9 +817,17 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        owner_id = get_current_owner_id(request)
+        if (
+            not file_records
+            or len(file_records) != len(set(file_ids))
+            or any(
+                not has_file_role(record, owner_id, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in file_records
+            )
+        ):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
 
+        work_list = request.headers.get("X-DocuElevate-Work-List") == "1"
         task_ids = []
         processed_files = []
         errors = []
@@ -824,7 +846,19 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
                     continue
 
                 # Queue the file for processing, passing file_id to skip duplicate check
-                task = process_document.delay(source_file, file_id=file_record.id)
+                if work_list:
+                    # The stored document owner shares one quota across all authorized editors.
+                    account = hashlib.sha256(
+                        str(file_record.owner_id or "single-user").encode(), usedforsecurity=False
+                    ).hexdigest()
+                    task = process_document.apply_async(
+                        args=(source_file,),
+                        kwargs={"file_id": file_record.id},
+                        priority=9,
+                        headers={"bulk_upload": True, "work_list_owner": account},
+                    )
+                else:
+                    task = process_document.delay(source_file, file_id=file_record.id)
                 task_ids.append(task.id)
                 processed_files.append(
                     {
@@ -861,6 +895,8 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
             result={"processed_files": processed_files, "errors": errors},
         )
         db.commit()
+        if processed_files:
+            invalidate_attention_counts(get_current_owner_id(request))
 
         return {
             "status": "success" if processed_files else "error",
@@ -1146,8 +1182,6 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
     """
     from datetime import timedelta
 
-    from app.models import FileProcessingStep
-
     if not body.file_ids and body.since is None and body.until is None and not body.destination:
         raise HTTPException(status_code=400, detail="Select files or set at least one filter")
     if body.destination is not None and not body.destination.startswith("upload_to_"):
@@ -1235,6 +1269,8 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
         result={"queued": queued, "errors": errors},
     )
     db.commit()
+    if queued:
+        invalidate_attention_counts(get_current_owner_id(request))
     logger.info("Bulk redelivery queued %d upload(s), %d error(s)", len(queued), len(errors))
 
     return {
@@ -1412,6 +1448,7 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
             original_filename=file_record.original_filename,
             file_id=file_record.id,
         )
+        invalidate_attention_counts(get_current_owner_id(request))
 
         logger.info(
             f"Reprocessing file: ID={file_record.id}, Filename={file_record.original_filename}, TaskID={task.id}"
@@ -1913,9 +1950,11 @@ def retry_subtask(
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         if subtask_name in _PIPELINE_RETRY_STEPS:
-            return _retry_pipeline_step(file_record, subtask_name, db)
-
-        return _queue_upload_retry(file_record, subtask_name, db)
+            result = _retry_pipeline_step(file_record, subtask_name, db)
+        else:
+            result = _queue_upload_retry(file_record, subtask_name, db)
+        invalidate_attention_counts(get_current_owner_id(request))
+        return result
 
     except HTTPException:
         raise
