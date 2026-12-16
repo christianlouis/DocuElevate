@@ -46,7 +46,7 @@ from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconci
 from app.utils.file_queries import apply_destination_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
-from app.utils.i18n import detect_language, translate
+from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
@@ -1328,10 +1328,16 @@ def bulk_download_files(request: Request, file_ids: List[int], db: DbSession):
         raise HTTPException(status_code=500, detail=f"Error creating bulk download ZIP: {str(e)}")
 
 
+def _metadata_locale(request: Request) -> str:
+    """Use only canonical language catalog entries when selecting a translation file."""
+    language = get_language_info(detect_language(request))
+    return language["code"] if language else DEFAULT_LANGUAGE
+
+
 def _editable_file(request: Request, file_id: int, db: Session) -> FileRecord:
     record = apply_owner_filter(db.query(FileRecord), request).filter_by(id=file_id).with_for_update().first()
     if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
-        raise HTTPException(status_code=404, detail=translate("metadata.not_found", detect_language(request)))
+        raise HTTPException(status_code=404, detail=translate("metadata.not_found", _metadata_locale(request)))
     return record
 
 
@@ -1365,7 +1371,7 @@ async def refile_document(request: Request, file_id: int, db: DbSession) -> dict
     """Embed stored metadata and deliver the PDF without running OCR or AI again."""
     record = _editable_file(request, file_id, db)
     return await run_in_threadpool(
-        _retry_pipeline_step, record, "embed_metadata_into_pdf", db, refile=True, locale=detect_language(request)
+        _retry_pipeline_step, record, "embed_metadata_into_pdf", db, refile=True, locale=_metadata_locale(request)
     )
 
 

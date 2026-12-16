@@ -118,6 +118,17 @@ def test_invalid_edits_rejected_by_both_routes(
     assert json.loads(document.ai_metadata)["title"] == "Unknown"
 
 
+@pytest.mark.parametrize("language,expected", [("de", "de"), ("../outside", "en")])
+def test_error_locale_comes_from_catalog(client: TestClient, language: str, expected: str) -> None:
+    """Request language preferences can select only a supported catalog entry."""
+    with (
+        patch("app.api.files.detect_language", return_value=language),
+        patch("app.api.files.translate", return_value="missing") as translate,
+    ):
+        assert client.post("/api/files/999999/refile").status_code == 404
+        translate.assert_called_once_with("metadata.not_found", expected)
+
+
 @pytest.mark.parametrize("role", ["viewer", "foreign", "private"])
 def test_non_editors_see_404(
     client: TestClient, db_session: Session, document: FileRecord, role: str, monkeypatch: pytest.MonkeyPatch
