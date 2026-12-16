@@ -1018,3 +1018,47 @@ class TestCompareTextQuality:
             result = compare_text_quality(POOR_OCR_TEXT, GOOD_TEXT)
 
         assert result.ai_response_raw == ai_resp
+
+
+# Offline input check, independent of the existing provider-based quality score.
+_GOOD = "Sehr geehrte Damen und Herren, wir senden Ihnen die Rechnung für den Monat Januar. " * 5
+
+
+@pytest.mark.parametrize("text", ["qwrtypsdfg " * 30, _GOOD[::-1], "\ue001" * 250, "die seite" * 30 + "\ufffd" * 30])
+def test_unusable_text(text: str) -> None:
+    from app.utils.text_quality import assess_text
+
+    assert not assess_text(text).usable
+
+
+def test_normal_and_short_text() -> None:
+    from app.utils.text_quality import assess_text
+
+    assert assess_text(_GOOD).usable
+    assert assess_text("x" * 199).reason == "too_short"
+    assert assess_text("x" * 199).usable
+    assert not assess_text("x" * 200).usable
+
+
+@pytest.mark.parametrize("category", ["english", "french", "other", "tables", "technical", "short"])
+def test_hard_good_documents(category: str) -> None:
+    """Check ten synthetic variants from each of the six acceptance groups."""
+    from app.utils.text_quality import assess_text
+
+    other = [
+        "Estimado cliente, adjuntamos la factura con el importe total para su revisión. Muchas gracias.",
+        "Gentile cliente, la fattura per il pagamento della merce è allegata con importo e data.",
+        "Aan de klant, dit is het bedrag van uw factuur voor de maand maart. Dank voor uw betaling.",
+        "Sayın müşterimiz, bu fatura için ödeme tarihi ve toplam tutar ekte yer almaktadır.",
+    ]
+    for i in range(10):
+        samples = {
+            "english": f"Dear customer {i}, thank you for your order. Please pay the invoice by the end of the month. "
+            * 5,
+            "french": f"Madame, voici votre facture de juin numéro {i}. Merci pour votre paiement par virement. " * 5,
+            "other": (other[i % 4] + f" #{i} ") * 6,
+            "tables": "\n".join(f"{n} Artikel{n} 3 19.90 {n * i}.00 EUR" for n in range(20)),
+            "technical": "\n".join(f"Part PX-{i}-{n} type R voltage V nominal output frequency Hz" for n in range(12)),
+            "short": f"Guten Tag, Anlage {i} wie besprochen. Viele Grüße",
+        }
+        assert assess_text(samples[category]).usable

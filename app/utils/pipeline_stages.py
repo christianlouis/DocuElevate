@@ -6,7 +6,7 @@ PIPELINE_STEP_TO_STAGES: dict[str, list[str]] = {
     "convert_to_pdf": ["convert_to_pdf"],
     "check_duplicates": ["check_for_duplicates"],
     "ocr": ["check_text", "extract_text", "process_with_ocr"],
-    "extract_metadata": ["extract_metadata_with_gpt"],
+    "extract_metadata": ["repair_text", "extract_metadata_with_gpt"],
     "embed_metadata": ["embed_metadata_into_pdf"],
     "compute_embedding": ["compute_embedding"],
     "send_to_destinations": ["finalize_document_storage", "send_to_all_destinations"],

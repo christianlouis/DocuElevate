@@ -61,6 +61,7 @@ celery.conf.broker_transport_options = {
 # Set the default queue and routing so that tasks are enqueued on "document_processor"
 celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {
+    "app.tasks.repair_text.repair_backlog_document": {"queue": "text_repair_backlog"},
     "app.tasks.imap_tasks.pull_all_inboxes": {"queue": "imap_polling"},
     "app.imap_pipeline.download_imap_batch": {"queue": "imap_download_backlog"},
     "app.tasks.knowledge_research.run_knowledge_research": {"queue": "knowledge_research"},

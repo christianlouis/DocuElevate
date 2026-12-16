@@ -1,0 +1,227 @@
+"""One bounded attempt to replace unusable input before metadata extraction."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from pdf2image import convert_from_path
+from PIL import Image
+from pypdf import PdfReader, PdfWriter
+
+from app.config import settings
+from app.database import SessionLocal
+from app.models import FileRecord
+from app.utils.logging import log_task_progress
+from app.utils.pdf_repair import run_pdf_tool
+from app.utils.processing_budget import ProcessingBudget
+from app.utils.text_quality import assess_text
+from app.utils.user_scope import has_file_role
+
+logger = logging.getLogger(__name__)
+_MAX_BYTES = 100 * 1024 * 1024
+REPAIR_FIELDS = ("text_repair", "text_before_repair", "processing_budget")
+
+
+def _left(deadline: float) -> float:
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise TimeoutError
+    return seconds
+
+
+def _ocr(command: list[str], deadline: float, *, capture: bool = False) -> bytes:
+    result = run_pdf_tool(command, _left(deadline), env={**os.environ, "OMP_THREAD_LIMIT": "1"}, capture=capture)
+    if result.returncode:
+        raise RuntimeError("OCR failed")
+    return result.stdout or b""
+
+
+def _fallback(source: Path, output: Path, pages: int, deadline: float) -> str:
+    """Render one page at a time and emit text and searchable PDF in one Tesseract pass."""
+    writer = PdfWriter()
+    texts = []
+    for page in range(1, pages + 1):
+        png = source.with_suffix(".png")
+        (image,) = convert_from_path(str(source), dpi=300, first_page=page, last_page=page, timeout=_left(deadline))
+        with image:
+            image.save(png, dpi=(300, 300))
+            try:
+                orientation = _ocr(["tesseract", str(png), "-", "--psm", "0"], deadline, capture=True)
+            except RuntimeError:
+                # A page with too few words may have no orientation result.
+                orientation = b""
+            rotation = re.search(rb"Rotate:\s*(90|180|270)\b", orientation)
+            if rotation:
+                with image.rotate(-int(rotation[1]), expand=True) as upright:
+                    upright.save(png, dpi=(300, 300))
+        base = source.parent / f"page-{page}"
+        _ocr(["tesseract", str(png), str(base), "-l", "deu+eng", "--psm", "3", "txt", "pdf"], deadline)
+        texts.append(base.with_suffix(".txt").read_text(encoding="utf-8"))
+        writer.append(str(base.with_suffix(".pdf")))
+    writer.write(str(output))
+    return "\n".join(texts)
+
+
+def _recognize(source: Path, output: Path, pages: int, deadline: float) -> str:
+    sidecar = source.with_suffix(".txt")
+    try:
+        _ocr(
+            [
+                "ocrmypdf",
+                "--force-ocr",
+                "--rotate-pages",
+                "--rotate-pages-threshold",
+                "2",
+                "--deskew",
+                "--jobs",
+                "1",
+                "-l",
+                "deu+eng+fra",
+                "--sidecar",
+                str(sidecar),
+                "--output-type",
+                "pdf",
+                str(source),
+                str(output),
+            ],
+            deadline,
+        )
+        text = sidecar.read_text(encoding="utf-8")
+        if text.strip() and "[ocr skipped" not in text.lower() and output.is_file():
+            return text
+    except (RuntimeError, OSError):
+        pass
+    return _fallback(source, output, pages, deadline)
+
+
+def _metadata(record: FileRecord) -> dict[str, Any]:
+    value = json.loads(record.ai_metadata or "{}")
+    return value if isinstance(value, dict) else {}
+
+
+def retain_repair_history(record: FileRecord, extracted: dict[str, Any]) -> dict[str, Any]:
+    """Merge internal repair state only from the stored record, never from AI output."""
+    try:
+        current = _metadata(record)
+    except (TypeError, ValueError):
+        current = {}
+    return {**extracted, **{key: current[key] for key in REPAIR_FIELDS if key in current}}
+
+
+def _claim(file_id: int) -> dict[str, Any] | None:
+    """Persist the attempt before running tools so a retry cannot repeat it."""
+    with SessionLocal() as db:
+        record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
+        if not record or not has_file_role(record, record.owner_id, db, minimum_role="owner"):
+            return None
+        metadata = _metadata(record)
+        if "text_repair" in metadata:
+            return None
+        metadata["text_repair"] = {"ran": True, "at": datetime.now(timezone.utc).isoformat(), "result": "failed"}
+        record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
+        db.commit()
+        return metadata
+
+
+def _finish(file_id: int, metadata: dict[str, Any], new_text: str | None) -> None:
+    with SessionLocal() as db:
+        record = db.query(FileRecord).filter_by(id=file_id).with_for_update().first()
+        if not record or not has_file_role(record, record.owner_id, db, minimum_role="owner"):
+            raise ValueError
+        current = _metadata(record)
+        current.update({key: metadata[key] for key in REPAIR_FIELDS if key in metadata})
+        record.ai_metadata = json.dumps(current, ensure_ascii=False)
+        if new_text is not None:
+            record.ocr_text = new_text
+        db.commit()
+
+
+def repair_text(filename: str, text: str, file_id: int | None, task_id: str) -> tuple[str, str]:
+    """Return a repaired temporary PDF and text, or preserve both inputs on failure."""
+    if not settings.text_repair_enabled or not file_id:
+        return filename, text
+    metadata = None
+    budget = None
+    result = "skipped"
+    reason = "repair_failed"
+    repaired = None
+    start = time.monotonic()
+    try:
+        old = assess_text(text)
+        if old.usable:
+            return filename, text
+        root = Path(settings.workdir).resolve()
+        tmp = root / "tmp"
+        path = (tmp / filename).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            return filename, text
+        metadata = _claim(file_id)
+        if not metadata:
+            return filename, text
+        if path.stat().st_size > _MAX_BYTES:
+            reason = "size_limit"
+            return filename, text
+        tmp.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=tmp) as folder:
+            source = Path(folder) / "input.pdf"
+            if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif"}:
+                with Image.open(path) as image:
+                    image.convert("RGB").save(source, resolution=300)
+            else:
+                shutil.copyfile(path, source)
+            pages = len(PdfReader(source).pages)
+            if pages < 1 or pages > settings.text_repair_max_pages:
+                reason = "page_limit"
+                return filename, text
+            budget = ProcessingBudget.from_metadata(pages, metadata)
+            deadline = start + budget.remaining()
+            if _left(deadline) < 30:
+                reason = "budget_exhausted"
+                return filename, text
+            output = Path(folder) / "output.pdf"
+            candidate = _recognize(source, output, pages, deadline).replace("\x00", "").strip()
+            assessment = assess_text(candidate)
+            if not candidate or (
+                not assessment.usable
+                and (assessment.common_word_ratio <= 0 or assessment.common_word_ratio < 2 * old.common_word_ratio)
+            ):
+                result = reason = "kept_old"
+                return filename, text
+            if len(PdfReader(output).pages) != pages:
+                raise ValueError
+            _left(deadline)
+            with tempfile.NamedTemporaryFile(dir=tmp, suffix=".pdf", delete=False) as handle:
+                repaired = Path(handle.name)
+            os.replace(output, repaired)
+            result = reason = "replaced"
+            metadata["text_before_repair"] = text[:20000]
+            return str(repaired), candidate
+    except (TimeoutError, subprocess.TimeoutExpired):
+        reason = "budget_exhausted"
+    except Exception as exc:
+        logger.warning("Text repair skipped for file %d (%s)", file_id, type(exc).__name__)
+        result = "failed"
+    finally:
+        if metadata:
+            metadata["text_repair"].update(result=result, reason=reason)
+            try:
+                if budget:
+                    budget.spend(time.monotonic() - start)
+                    budget.save(metadata)
+                _finish(file_id, metadata, candidate if result == "replaced" else None)
+                log_task_progress(
+                    task_id, "repair_text", "success" if result == "replaced" else "skipped", reason, file_id=file_id
+                )
+            except Exception as exc:
+                logger.warning("Could not save text repair for file %d (%s)", file_id, type(exc).__name__)
+    return filename, text

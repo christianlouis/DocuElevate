@@ -355,9 +355,14 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                     file_record.processed_file_path = final_file_path
                     # Persist extracted text and AI metadata to DB for full-text search / RAG
                     file_record.ocr_text = extracted_text or None
+                    from app.utils.text_repair import REPAIR_FIELDS, retain_repair_history
+
+                    # Keep backup text private to the DB. Do not send it to providers or PDF sidecars.
+                    metadata = {k: v for k, v in (metadata or {}).items() if k not in REPAIR_FIELDS}
                     if metadata:
                         try:
-                            file_record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
+                            stored = retain_repair_history(file_record, metadata)
+                            file_record.ai_metadata = json.dumps(stored, ensure_ascii=False)
                         except Exception as json_exc:
                             logger.warning(f"[{task_id}] Could not serialise ai_metadata: {json_exc}")
                         file_record.document_title = (
@@ -368,7 +373,7 @@ def embed_metadata_into_pdf(self, local_file_path: str, extracted_text: str, met
                         enqueue_low_confidence_review(
                             db,
                             file_record,
-                            metadata,
+                            stored,
                             settings.confidence_review_threshold,
                         )
                     db.commit()

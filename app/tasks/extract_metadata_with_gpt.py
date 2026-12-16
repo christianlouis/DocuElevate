@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-import json
 import logging
 import os
 
@@ -25,6 +24,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.text_repair import repair_text
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +102,8 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 if file_record:
                     file_id = file_record.id
 
+    # Both the native text and OCR branches converge here, before prompt construction.
+    filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
     ai_off_for_account = not ai_enabled_for_file(file_id)
     if ai_off_for_account or not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
@@ -152,14 +154,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
             content = provider.chat_completion(messages=messages, model=model, temperature=0)
 
-            logger.info(f"[{task_id}] Raw classification response for {filename}: {content[:200]}...")
             log_task_progress(
                 task_id,
                 "call_ai_provider",
                 "success",
                 "Received AI provider response",
                 file_id=file_id,
-                detail=f"Raw classification response:\n{content}",
             )
 
             metadata = parse_metadata_json(content)
@@ -193,10 +193,7 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 "failure",
                 "Invalid JSON in response",
                 file_id=file_id,
-                detail=(
-                    f"Could not parse valid JSON from GPT response after {AI_JSON_MAX_ATTEMPTS} attempts.\n"
-                    f"Last raw response:\n{content}"
-                ),
+                detail=f"Could not parse valid JSON after {AI_JSON_MAX_ATTEMPTS} attempts.",
             )
             return {}
 
@@ -220,14 +217,12 @@ def extract_metadata_with_gpt(self, filename: str, cleaned_text: str, file_id: i
                 # Reset to empty to trigger fallback to original filename
                 metadata["filename"] = ""
 
-        logger.info(f"[{task_id}] Extracted metadata: {metadata}")
         log_task_progress(
             task_id,
             "parse_metadata",
             "success",
             f"Parsed metadata: {list(metadata.keys())}",
             file_id=file_id,
-            detail=f"Extracted metadata:\n{json.dumps(metadata, ensure_ascii=False, indent=2)}",
         )
 
         # Trigger the next step: embedding metadata into the PDF

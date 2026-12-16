@@ -46,16 +46,24 @@ _IMAGES_TO_PDF_SCRIPT = (
 )
 
 
+def run_pdf_tool(
+    cmd: list[str], timeout: float, *, env: dict[str, str] | None = None, capture: bool = False
+) -> subprocess.CompletedProcess[bytes]:
+    """Run a local PDF utility without a shell or logging document data."""
+    return subprocess.run(  # noqa: S603
+        cmd,
+        stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+        timeout=timeout,
+        env=env,
+    )
+
+
 def _run(cmd: list[str], timeout: float) -> bool:
     """Run *cmd* without a shell; return True on exit code 0."""
     try:
-        result = subprocess.run(  # noqa: S603
-            cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-            timeout=timeout,
-        )
+        result = run_pdf_tool(cmd, timeout)
     except (OSError, subprocess.SubprocessError) as exc:
         logger.info("PDF repair step %s did not finish: %s", os.path.basename(cmd[0]), type(exc).__name__)
         return False

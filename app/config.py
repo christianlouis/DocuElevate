@@ -1657,6 +1657,9 @@ class Settings(BaseSettings):
     )
 
     # Text quality check - AI-based assessment of embedded PDF text
+    text_repair_enabled: bool = Field(default=True, description="Repair unusable text before metadata extraction.")
+    text_repair_max_pages: int = Field(default=60, ge=1, description="Maximum pages for forced OCR text repair.")
+
     enable_text_quality_check: bool = Field(
         default=True,
         description=(
