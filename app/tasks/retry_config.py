@@ -305,7 +305,10 @@ class BaseTaskWithRetry(Task):
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         """Limit work-list processing to two active tasks per account across workers."""
-        account = (self.request.headers or {}).get("work_list_owner")
+        # Directly constructed tasks still need the lifecycle guard, even
+        # before Celery binds them to an app and initializes request_stack.
+        headers = self.request.headers if self.request_stack is not None else None
+        account = (headers or {}).get("work_list_owner")
         if not account:
             return self._run_guarded(*args, **kwargs)
 

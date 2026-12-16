@@ -9,7 +9,7 @@ from celery.exceptions import Retry
 from fastapi import Request
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, ProcessingLog
@@ -225,5 +225,22 @@ def test_bulk_retry_capacity() -> None:
         acquire.assert_called_once_with("work-list:account", limit=2)
         assert retry.call_args.kwargs["max_retries"] == 120
         run.assert_not_called()
+    finally:
+        process_document.pop_request()
+
+
+def test_bulk_retry_respects_file_lifecycle(db_session: Session) -> None:
+    """A missing file must still be rejected after acquiring a work-list lease."""
+    process_document.push_request(headers={"work_list_owner": "account"})
+    try:
+        with (
+            patch("app.database.SessionLocal", sessionmaker(bind=db_session.get_bind())),
+            patch("app.utils.upload_concurrency.acquire") as acquire,
+            patch("app.utils.upload_concurrency.release") as release,
+        ):
+            result = process_document("missing.pdf", file_id=999)
+        assert result == {"status": "skipped", "reason": "file_not_found"}
+        acquire.assert_called_once_with("work-list:account", limit=2)
+        release.assert_called_once_with(acquire.return_value)
     finally:
         process_document.pop_request()
