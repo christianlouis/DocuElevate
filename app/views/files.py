@@ -16,6 +16,7 @@ from app.utils.attention import failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status
+from app.utils.i18n import detect_language, translate
 from app.utils.metadata_prompt import filename_date
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
@@ -589,6 +590,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
             logs,
             pipeline_steps=pipeline_info["steps"] if pipeline_info else None,
             destination_labels=destination_labels,
+            locale=detect_language(request),
         )
 
         from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
@@ -808,7 +810,7 @@ def _resolve_pipeline(db: Session, file_record) -> dict | None:
     }
 
 
-def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None):
+def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None, locale=None):
     """
     Compute the processing flow structure from logs for visualization.
 
@@ -833,9 +835,10 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
         "create_file_record": {"label": "Create File Record", "next": ["check_text"]},
         "check_text": {
             "label": "Check Embedded Text",
-            "next": ["extract_text", "process_with_ocr"],
+            "next": ["extract_text", "clean_scan", "process_with_ocr"],
         },
         "extract_text": {"label": "Extract Text (Local)", "next": ["extract_metadata_with_gpt"]},
+        "clean_scan": {"label": translate("scan_cleanup.label", locale), "next": ["process_with_ocr"]},
         "process_with_ocr": {
             "label": "OCR Processing",
             "next": ["extract_metadata_with_gpt"],
@@ -965,6 +968,8 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
     flow = []
     for stage_key, stage_info in stages.items():
         stage_logs = step_map.get(stage_key, [])
+        if stage_key == "clean_scan" and not stage_logs:
+            continue
 
         # Determine overall status for this stage
         if stage_logs:
@@ -974,6 +979,17 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None)
             timestamp = latest_log["timestamp"]
             task_id = latest_log["task_id"]
             detail = latest_log["detail"]
+            if stage_key == "clean_scan":
+                if status in ("success", "in_progress"):
+                    message = translate(
+                        "scan_cleanup.success" if status == "success" else "scan_cleanup.started", locale
+                    )
+                elif status == "skipped" and detail:
+                    try:
+                        reason = json.loads(detail)["reason"]
+                        message = translate(f"scan_cleanup.{reason}", locale)
+                    except (KeyError, TypeError, ValueError):
+                        pass
         else:
             status = "not_run"
             message = None

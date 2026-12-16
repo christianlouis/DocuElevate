@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.utils.config_validator.masking import mask_database_url, mask_sensitive_value
+from app.utils.i18n import detect_language, translate
 from app.utils.settings_service import (
     SETTING_METADATA,
     get_all_settings_from_db,
@@ -102,6 +103,8 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
 
                 # Get metadata
                 metadata = get_setting_metadata(key)
+                if description_key := metadata.get("description_key"):
+                    metadata = {**metadata, "description": translate(description_key, detect_language(request))}
 
                 # Mask sensitive values
                 display_value = value
