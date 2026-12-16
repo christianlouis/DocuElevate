@@ -2,6 +2,7 @@
 File-related API endpoints
 """
 
+import hashlib
 import io
 import json
 import logging
@@ -23,7 +24,15 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.middleware.upload_rate_limit import require_upload_rate_limit
-from app.models import BulkOperation, FileRecord, PrivacyRuleModel, ProcessingLog, TribeMembership
+from app.models import (
+    FILE_SHARE_ROLE_EDITOR,
+    BulkOperation,
+    FileProcessingStep,
+    FileRecord,
+    PrivacyRuleModel,
+    ProcessingLog,
+    TribeMembership,
+)
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
@@ -42,6 +51,7 @@ from app.utils.user_scope import (
     get_current_owner_id,
     get_document_upload_owner_id,
     get_file_role,
+    has_file_role,
 )
 from app.utils.workdir_capacity import ensure_intake_capacity
 
@@ -51,6 +61,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def _detach_processing_history(db: Session, file_ids: list[int]) -> None:
+    """Release processing foreign keys for entries that passed ownership and hold checks."""
+    db.query(ProcessingLog).filter(ProcessingLog.file_id.in_(file_ids)).update(
+        {ProcessingLog.file_id: None}, synchronize_session=False
+    )
+    db.query(FileProcessingStep).filter(FileProcessingStep.file_id.in_(file_ids)).delete(synchronize_session=False)
 
 
 def _delete_vector_chunks(file_records: list[FileRecord]) -> None:
@@ -689,6 +707,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         _delete_vector_chunks([file_record])
 
         # Delete the record
+        _detach_processing_history(db, [file_id])
         db.delete(file_record)
         db.commit()
 
@@ -723,7 +742,7 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        if not file_records or len(file_records) != len(set(file_ids)):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
         held_ids = [f.id for f in file_records if f.legal_hold]
         if held_ids:
@@ -758,7 +777,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         _delete_vector_chunks(file_records)
 
         # Delete the selected records in one statement after access checks.
-        query.delete(synchronize_session=False)
+        _detach_processing_history(db, deleted_ids)
+        query.filter(FileRecord.id.in_(deleted_ids)).delete(synchronize_session=False)
 
         db.commit()
 
@@ -789,9 +809,18 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
         query = apply_owner_filter(query, request)
         file_records = query.all()
 
-        if not file_records:
+        owner_id = get_current_owner_id(request)
+        if (
+            not file_records
+            or len(file_records) != len(set(file_ids))
+            or any(
+                not has_file_role(record, owner_id, db, minimum_role=FILE_SHARE_ROLE_EDITOR) for record in file_records
+            )
+        ):
             raise HTTPException(status_code=404, detail="No files found with the provided IDs")
 
+        work_list = request.headers.get("X-DocuElevate-Work-List") == "1"
+        account = hashlib.sha256(str(owner_id or "single-user").encode(), usedforsecurity=False).hexdigest()
         task_ids = []
         processed_files = []
         errors = []
@@ -810,7 +839,15 @@ def bulk_reprocess_files(request: Request, file_ids: List[int], db: DbSession):
                     continue
 
                 # Queue the file for processing, passing file_id to skip duplicate check
-                task = process_document.delay(source_file, file_id=file_record.id)
+                if work_list:
+                    task = process_document.apply_async(
+                        args=(source_file,),
+                        kwargs={"file_id": file_record.id},
+                        priority=9,
+                        headers={"bulk_upload": True, "work_list_owner": account},
+                    )
+                else:
+                    task = process_document.delay(source_file, file_id=file_record.id)
                 task_ids.append(task.id)
                 processed_files.append(
                     {
@@ -1132,8 +1169,6 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
     """
     from datetime import timedelta
 
-    from app.models import FileProcessingStep
-
     if not body.file_ids and body.since is None and body.until is None and not body.destination:
         raise HTTPException(status_code=400, detail="Select files or set at least one filter")
     if body.destination is not None and not body.destination.startswith("upload_to_"):
@@ -1332,7 +1367,9 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession):
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         # Prefer the immutable original; the tmp working copy is removed after embedding.

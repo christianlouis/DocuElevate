@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ _("index.attention_failed") }}{% endblock %}
+{% block head_extra %}
+<script src="/static/js/list-return.js" defer></script>
+<script src="/static/js/attention.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% macro confirmation(row) %}
+<template x-if="confirmation && confirmation.row === {{ row }}">
+  <div class="mt-3 flex flex-wrap items-center justify-end gap-2" role="group">
+    {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "confirmation = null"}) }}
+    {{ ui.button(_("attention.confirm_delete_one"), variant="danger", size="sm",
+                 attrs={"@click": "deleteConfirmed()", "data-many": _("attention.confirm_delete"),
+                        "x-init": "if (confirmation.targets.length > 1) $el.textContent = $el.dataset.many.replace('{count}', confirmation.targets.length)"}) }}
+  </div>
+</template>
+{% endmacro %}
+<div class="container mx-auto max-w-5xl px-4 py-8" x-data="attentionList({{ failed.total }}, {{ failed.shown }})"
+     x-ref="list" data-error="{{ _('attention.action_error') }}">
+  <div x-ref="heading" data-subtitle="{{ _('attention.failed_count') }}" aria-live="polite">
+    {% call ui.page_header(_("index.attention_failed"), subtitle=_("attention.failed_count", count=failed.total)) %}
+      {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
+    {% endcall %}
+  </div>
+  {% if failed.total > failed.shown %}
+    <p class="mb-6 text-sm text-gray-600" x-show="shown" data-label="{{ _('attention.failed_limit') }}"
+       x-text="$el.dataset.label.replace('{shown}', shown).replace('{total}', total)">
+      {{ _("attention.failed_limit", shown=failed.shown, total=failed.total) }}
+    </p>
+  {% endif %}
+  {% for group in failed.groups %}
+    {% call ui.card(extra_class="mb-6", attrs={"x-data": "attentionGroup(" ~ (group.file_ids | tojson) ~ ")", "x-show": "ids.length"}) %}
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <h2 class="flex items-center gap-2 text-lg font-semibold text-gray-900">
+          {{ _("attention.cause_" ~ group.cause ~ "_title") }}
+          <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-sm text-indigo-800" x-text="ids.length">{{ group.count }}</span>
+        </h2>
+        <div class="flex flex-wrap gap-2">
+          {% if group.can_retry %}
+            {{ ui.button(_("attention.try_all"), icon="fas fa-rotate-right", size="sm",
+                         attrs={"@click": "submit('bulk-reprocess', ids)", ":disabled": "busy"}) }}
+          {% endif %}
+          {% if allow_file_delete %}
+            {{ ui.button(_("attention.delete_all"), icon="fas fa-trash", size="sm", variant="danger",
+                         attrs={"@click": "confirmDelete(ids)", ":disabled": "busy"}) }}
+          {% endif %}
+        </div>
+      </div>
+      {% if allow_file_delete %}{{ confirmation(0) }}{% endif %}
+      <p class="mt-2 text-sm text-gray-600">{{ _("attention.cause_" ~ group.cause ~ "_hint") }}</p>
+      <p class="mt-2 break-words text-sm text-red-700" role="alert" x-text="groupError"></p>
+      <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">
+        {% for doc in group.documents %}
+        <li class="py-4 last:pb-0" x-data="attentionRow({{ doc.id }}, {{ doc.copies | tojson }})" x-show="first()">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0 flex-1">
+              <a class="break-words font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                 href="/files/{{ doc.id }}" :href="'/files/' + first()"
+                 x-effect="if (first() !== {{ doc.id }}) $el.textContent = '#' + first()">{{ doc.name }}</a>
+              {% if doc.copies %}
+              <span class="ml-1 inline-block rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-800"
+                    x-show="remainingCopies().length" data-one="{{ _('attention.one_copy') }}" data-many="{{ _('attention.copies') }}"
+                    x-text="remainingCopies().length === 1 ? $el.dataset.one : $el.dataset.many.replace('{count}', remainingCopies().length)">
+                {{ _("attention.copies", count=doc.copies | length) }}
+              </span>
+              {% endif %}
+              <p class="mt-1 text-xs text-gray-500" x-show="first() === {{ doc.id }}">
+                {{ format_date_l10n(doc.created_at, short=True) }} ·
+                {% if doc.file_size >= 1048576 %}
+                  {{ _("attention.size_mb", size=format_number_l10n((doc.file_size / 1048576) | round(1))) }}
+                {% else %}
+                  {{ _("attention.size_kb", size=format_number_l10n((doc.file_size / 1024) | round(1))) }}
+                {% endif %}
+              </p>
+              <p class="mt-2 break-words text-sm text-gray-700" x-show="first() === {{ doc.id }}">
+                {% if doc.step %}<span class="font-medium">{{ _("attention.step") }} · {{ doc.step | replace("_", " ") }}</span>{% endif %}
+                {% if doc.error %}<span class="mt-1 block">{{ doc.error }}</span>{% endif %}
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2 sm:max-w-sm sm:justify-end">
+              {{ ui.button(_("attention.retry"), variant="secondary", size="sm", icon="fas fa-rotate-right",
+                           attrs={"@click": "submit('reprocess', [first()], first())", ":disabled": "busy"}) }}
+              {{ ui.button(_("attention.open"), variant="secondary", size="sm", href="/files/" ~ doc.id,
+                           attrs={":href": "'/files/' + first()"}) }}
+              {% if allow_file_delete %}
+                {{ ui.button(_("common.delete"), variant="danger", size="sm",
+                             attrs={"@click": "confirmDelete([first()], first())", ":disabled": "busy"}) }}
+                {% if doc.copies %}
+                  {{ ui.button(_("attention.keep_one"), variant="secondary", size="sm",
+                               attrs={"@click": "confirmDelete(remainingCopies(), first())", ":disabled": "busy", "x-show": "remainingCopies().length"}) }}
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+          {% if allow_file_delete %}{{ confirmation("first()") }}{% endif %}
+          <p class="mt-2 break-words text-sm text-red-700" role="alert" x-text="errorText()"></p>
+        </li>
+        {% endfor %}
+      </ul>
+    {% endcall %}
+  {% endfor %}
+  <div x-show="!total" {% if failed.total %}hidden :hidden="total > 0"{% endif %}>
+    {% call ui.empty_state(_("attention.failed_empty"), icon="fas fa-circle-check") %}
+      {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary") }}
+    {% endcall %}
+  </div>
+  {% if failed.total > failed.shown %}
+    <template x-if="!shown">{{ ui.button(_("attention.show_more"), href="/attention/failed") }}</template>
+  {% endif %}
+</div>
+{% endblock %}
