@@ -695,10 +695,20 @@ restored when a configuration change needs to be rolled back.
 
 AI metadata includes an extraction confidence score. Documents below
 `CONFIDENCE_REVIEW_THRESHOLD` (70 by default) are queued once for human review.
-The review API lets an authorized user correct metadata, approve or dismiss the
-item, record a note, and prevents an already resolved item from being queued or
-resolved twice. See `docs/ExtractionEvaluation.md` for the CI-friendly quality
-dataset and baseline metrics.
+On the start page, open the review heading or the link below the first three
+documents. The list shows your own pending reviews, 25 per page. Sort by date
+or confidence. **Nothing recognised** groups documents with zero confidence
+or no text. **Unsure** shows the rest.
+
+Open the document name for its summary or **Preview** to check the processed file
+in a new tab. Use **Correct** to edit the details. Saving a correction closes
+the review. **Process again** starts recognition and leaves the review open.
+
+Choose **Looks right** to confirm the result or **Not needed** to dismiss the
+review. You can apply either action to selected rows, including all documents
+on the current page. Neither action deletes the document.
+
+See `docs/ExtractionEvaluation.md` for the CI-friendly quality dataset and baseline metrics.
 
 ### Available step types
 
