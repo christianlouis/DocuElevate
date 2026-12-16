@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.243.0 (2026-12-16)
+
+### Features
+
+- **files**: Explain failures and put document actions on the summary
+  ([#1471](https://github.com/christianlouis/DocuElevate/pull/1471),
+  [`ad62ef7`](https://github.com/christianlouis/DocuElevate/commit/ad62ef7181a08a36296ee78b3ba8ea27e567108f))
+
+
 ## v0.242.0 (2026-12-16)
 
 ### Features
