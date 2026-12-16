@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.249.0 (2026-12-16)
+
+### Features
+
+- **browser-extension**: Send the whole page as PDF (v1.6.0)
+  ([#1481](https://github.com/christianlouis/DocuElevate/pull/1481),
+  [`2c30ef3`](https://github.com/christianlouis/DocuElevate/commit/2c30ef36d5f9a0acdd49ec92f8d1429e6165bbfd))
+
+
 ## v0.248.0 (2026-12-16)
 
 ### Features
