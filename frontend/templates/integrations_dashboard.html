@@ -698,11 +698,16 @@
             <select id="destination-size-policy" x-model="form.config.size_policy" class="w-full rounded-md border-gray-300 dark:bg-gray-700">
               <option value="stop">{{ _("integrations.size_stop") }}</option>
               <option value="link">{{ _("integrations.size_link") }}</option>
-              <template x-if="form.integration_type === 'EMAIL'"><option value="split">{{ _("integrations.size_split") }}</option></template>
+              <option value="split" :disabled="!canAttachPdf()">{{ _("integrations.size_split") }}</option>
             </select>
             <label class="flex items-center gap-2 text-sm">
               <input type="checkbox" x-model="form.config.optimize_pdf" /> {{ _("integrations.size_optimize") }}
             </label>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" x-model="form.config.shrink_pdf" :disabled="!canAttachPdf()" />
+              {{ _("integrations.size_shrink") }}
+            </label>
+            <p class="text-xs text-gray-500" x-show="!canAttachPdf()">{{ _("integrations.size_split_requires_pdf") }}</p>
             <p class="text-xs text-gray-500">{{ _("integrations.size_policy_hint") }}</p>
             <template x-if="form.integration_type === 'EMAIL'">
               <div>
@@ -721,10 +726,22 @@
                       <option value="">{{ _("integrations.size_inherit") }}</option>
                       <option value="stop">{{ _("integrations.size_stop") }}</option>
                       <option value="link">{{ _("integrations.size_link") }}</option>
-                      <template x-if="form.integration_type === 'EMAIL'"><option value="split">{{ _("integrations.size_split") }}</option></template>
+                      <option value="split" :disabled="!canAttachPdf()">{{ _("integrations.size_split") }}</option>
                     </select>
                     <template x-if="sourceSizePolicy(source.id)">
-                      <label class="flex items-center gap-2 text-xs"><input type="checkbox" :checked="sourceSizeOptimize(source.id)" @change="setSourceSizeOptimize(source.id, $event.target.checked)" /> {{ _("integrations.size_optimize") }}</label>
+                      <div class="space-y-1">
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="checkbox" :checked="sourceSizeFlag(source.id, 'optimize_pdf')"
+                                 @change="setSourceSizeFlag(source.id, 'optimize_pdf', $event.target.checked)" />
+                          {{ _("integrations.size_optimize") }}
+                        </label>
+                        <label class="flex items-center gap-2 text-xs">
+                          <input type="checkbox" :checked="sourceSizeFlag(source.id, 'shrink_pdf')"
+                                 :disabled="!canAttachPdf()"
+                                 @change="setSourceSizeFlag(source.id, 'shrink_pdf', $event.target.checked)" />
+                          {{ _("integrations.size_shrink") }}
+                        </label>
+                      </div>
                     </template>
                   </div>
                 </template>
@@ -1015,7 +1032,8 @@
               <p class="text-xs text-gray-500 mt-1">Defaults to the server URL and links to the authenticated /files/{id} page.</p>
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-              <input type="checkbox" x-model="form.config.attach_pdf" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              <input type="checkbox" x-model="form.config.attach_pdf" @change="if (!$event.target.checked) clearSplitPolicies()"
+                     class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
               {{ _("integrations.notion_attach_pdf") }}
             </label>
             <div>
@@ -1507,7 +1525,7 @@ function integrationsDashboard() {
         this.form.config = { folder: DEFAULT_STORAGE_PATH };
         this.form.credentials = {};
       } else if (this.form.integration_type === 'EMAIL') {
-        this.form.config = { recipient: '', size_policy: 'stop', optimize_pdf: false, size_policy_overrides: {} };
+        this.form.config = { recipient: '', size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
         this.form.credentials = {};
       } else if (this.form.integration_type === 'WATCH_FOLDER') {
         this.form.config = { source_type: 'local', folder_path: DEFAULT_STORAGE_PATH, preserve_source_files: true, delete_after_process: false };
@@ -1516,7 +1534,7 @@ function integrationsDashboard() {
         this.form.config = { url: '' };
         this.form.credentials = { api_token: '' };
       } else if (this.form.integration_type === 'NOTION') {
-        this.form.config = { data_source_id: '', database_id: '', title_property: '', document_url_base: '', attach_pdf: false, size_policy: 'stop', optimize_pdf: false, size_policy_overrides: {} };
+        this.form.config = { data_source_id: '', database_id: '', title_property: '', document_url_base: '', attach_pdf: false, size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
         this.form.credentials = { api_token: '' };
       } else if (this.form.integration_type === 'EVERNOTE') {
         this.form.config = { notebook_guid: '', default_tags: '', include_metadata: true, sandbox: false };
@@ -1595,6 +1613,7 @@ function integrationsDashboard() {
       if (['EMAIL', 'NOTION'].includes(intg.integration_type)) {
         config.size_policy ||= 'stop';
         config.optimize_pdf ??= config.lossless_optimize || false;
+        config.shrink_pdf ??= false;
         config.size_policy_overrides ||= {};
       }
       this.form = {
@@ -1618,21 +1637,37 @@ function integrationsDashboard() {
       this.formError = null;
     },
 
+    canAttachPdf() {
+      return this.form.integration_type === 'EMAIL' || this.form.config.attach_pdf === true;
+    },
+    clearSplitPolicies() {
+      const config = this.form.config;
+      if (config.size_policy === 'split') config.size_policy = 'stop';
+      for (const id of Object.keys(config.size_policy_overrides || {})) {
+        if (this.sourceSizePolicy(id) === 'split') this.setSourceSizePolicy(id, 'stop');
+      }
+    },
     sourceSizePolicy(id) {
       const value = this.form.config.size_policy_overrides?.[String(id)];
       return typeof value === 'string' ? value : (value?.size_policy || '');
     },
-    sourceSizeOptimize(id) {
-      const value = this.form.config.size_policy_overrides?.[String(id)];
-      return typeof value === 'object' ? (value.optimize_pdf ?? this.form.config.optimize_pdf) : this.form.config.optimize_pdf;
+    sourceSizeFlag(id, key) {
+      const config = this.form.config;
+      return config.size_policy_overrides?.[String(id)]?.[key] ?? config[key];
     },
     setSourceSizePolicy(id, policy) {
       this.form.config.size_policy_overrides ||= {};
       if (!policy) delete this.form.config.size_policy_overrides[String(id)];
-      else this.form.config.size_policy_overrides[String(id)] = {size_policy: policy, optimize_pdf: !!this.sourceSizeOptimize(id)};
+      else this.form.config.size_policy_overrides[String(id)] = {
+        size_policy: policy,
+        optimize_pdf: this.sourceSizeFlag(id, 'optimize_pdf'),
+        shrink_pdf: this.sourceSizeFlag(id, 'shrink_pdf'),
+      };
     },
-    setSourceSizeOptimize(id, enabled) {
-      this.form.config.size_policy_overrides[String(id)] = {size_policy: this.sourceSizePolicy(id), optimize_pdf: enabled};
+    setSourceSizeFlag(id, key, enabled) {
+      // Older configurations can store the policy as a plain string.
+      this.setSourceSizePolicy(id, this.sourceSizePolicy(id));
+      this.form.config.size_policy_overrides[String(id)][key] = enabled;
     },
     _buildPayload() {
       const payload = {

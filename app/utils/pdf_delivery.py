@@ -1,8 +1,86 @@
-"""Lossless PDF preparation for destination delivery policies."""
+"""Prepare temporary PDFs for individual destination deliveries."""
 
 from __future__ import annotations
 
+import logging
+import os
+import re
+import tempfile
+import time
 from io import BytesIO
+from pathlib import Path
+
+from app.config import settings
+from app.utils.pdf_repair import _run
+
+logger = logging.getLogger(__name__)
+
+
+def shrink_pdf(file_path: str, target_bytes: int, *, budget_seconds: float = 240) -> bytes | None:
+    """Try lower resolutions in order, sharing a single wall-clock deadline."""
+    deadline = time.monotonic() + budget_seconds
+    if target_bytes <= 0:
+        return None
+    profiles = ("screen",) if os.path.getsize(file_path) > 4 * target_bytes else ("ebook", "screen")
+    with tempfile.TemporaryDirectory() as directory:
+        for profile in profiles:
+            output = Path(directory) / f"{profile}.pdf"
+            remaining = deadline - time.monotonic()
+            if remaining < 30:
+                break
+            command = [
+                "gs",
+                "-sDEVICE=pdfwrite",
+                f"-dPDFSETTINGS=/{profile}",
+                "-dNOPAUSE",
+                "-dBATCH",
+                "-dSAFER",
+                "-dQUIET",
+                f"-sOutputFile={output}",
+                "-f",
+                os.path.abspath(file_path),
+            ]
+            if not _run(command, timeout=remaining):
+                return None
+            if output.is_file() and 0 < output.stat().st_size <= target_bytes:
+                return output.read_bytes()
+    return None
+
+
+class SmallerCopyNeeded(Exception):
+    """Signal that the upload worker must hand off a size-limited delivery."""
+
+    def __init__(self, target_bytes: int, message: str) -> None:
+        super().__init__(message)
+        self.target_bytes = target_bytes
+
+
+def size_message(reason: str, size: int, limit: int) -> str:
+    """Include the effective sizes in an oversize error."""
+    return f"{reason} ({size / 1048576:.1f} MB, limit {limit / 1048576:.1f} MB)"
+
+
+def delivery_path(file_id: int, destination: str) -> Path:
+    """Return a path for a disposable copy, never derived from an uploaded filename."""
+    if not re.fullmatch(r"upload_to_user_integration_[0-9]+", destination):
+        raise ValueError("Invalid delivery destination")
+    return Path(settings.workdir) / "tmp" / "delivery" / str(int(file_id)) / f"{destination}-shrink.pdf"
+
+
+def discard_delivery_copies(file_id: int, destination: str | None = None) -> None:
+    """Remove only prepared PDFs, after a successful delivery or file deletion."""
+    directory = Path(settings.workdir) / "tmp" / "delivery" / str(int(file_id))
+    paths = (
+        [delivery_path(file_id, destination)]
+        if destination
+        else directory.glob("upload_to_user_integration_*-shrink.pdf")
+    )
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            # Cleanup cannot turn an accepted upload into a second delivery.
+            logger.warning("Could not remove temporary delivery copy for file %d", file_id)
 
 
 def optimize_pdf_bytes(file_path: str) -> bytes | None:

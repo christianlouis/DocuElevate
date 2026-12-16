@@ -34,9 +34,12 @@ from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconci
 from app.utils.file_queries import apply_destination_filter, apply_status_filter
 from app.utils.file_status import get_files_processing_status, pending_status_dict
 from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
+from app.utils.pdf_delivery import discard_delivery_copies
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
+from app.utils.upload_priority import redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
     get_current_owner_id,
@@ -691,6 +694,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         # Delete the record
         db.delete(file_record)
         db.commit()
+        discard_delivery_copies(file_id)
 
         return {
             "status": "success",
@@ -761,6 +765,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         query.delete(synchronize_session=False)
 
         db.commit()
+        for deleted_id in deleted_ids:
+            discard_delivery_copies(deleted_id)
 
         return {
             "status": "success",
@@ -1186,7 +1192,7 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
         if record is None:
             continue
         try:
-            result = _queue_upload_retry(record, step.step_name, db)
+            result = _queue_upload_retry(record, step.step_name, db, backlog=True)
         except HTTPException as exc:
             errors.append(
                 {
@@ -1640,7 +1646,7 @@ _PIPELINE_RETRY_STEPS = {
 }
 
 
-def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session) -> dict:
+def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session, *, backlog: bool = False) -> dict:
     """Queue one upload step again for an already processed file, without OCR or AI work.
 
     Raises ``HTTPException`` when the destination or the processed file is not
@@ -1768,10 +1774,14 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
     logger.info(f"Found processed file for upload retry at: {file_path!r}")
     # Queue the specific upload task
     upload_task = task_map[subtask_name]
-    if personal_destination_id is not None:
-        task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
-    else:
-        task = upload_task.delay(file_path, file_id)
+    context = redelivery_owner.set((file_record.owner_id or "single-user") if backlog else None)
+    try:
+        if personal_destination_id is not None:
+            task = upload_task.delay(file_path, personal_destination_id, file_id=file_id)
+        else:
+            task = upload_task.delay(file_path, file_id)
+    finally:
+        redelivery_owner.reset(context)
 
     logger.info(f"Retrying upload subtask: FileID={file_record.id}, Subtask={subtask_name}, TaskID={task.id}")
 
@@ -1782,6 +1792,110 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session)
         "subtask_name": subtask_name,
         "task_id": task.id,
     }
+
+
+class RedeliverRequest(BaseModel):
+    """Select a delivery mode for one previously failed destination."""
+
+    destination: str = Field(max_length=100)
+    mode: str = Field(max_length=20)
+
+
+def _delivery_target(request: Request, file_id: int, destination: str, db: Session):
+    from app.models import (
+        FILE_SHARE_ROLE_EDITOR,
+        FileProcessingStep,
+        IntegrationDirection,
+        IntegrationType,
+        UserIntegration,
+    )
+    from app.utils.user_scope import has_file_role
+
+    record = apply_owner_filter(db.query(FileRecord), request).filter_by(id=file_id).first()
+    missing = HTTPException(status_code=404, detail=translate("delivery.not_found"))
+    if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+        raise missing
+    step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).first()
+    if not step or not destination.startswith("upload_to_"):
+        raise missing
+    modes = ["as_is"]
+    limit = None
+    if destination.startswith("upload_to_user_integration_"):
+        suffix = destination.removeprefix("upload_to_user_integration_")
+        if not suffix.isdecimal() or len(suffix) > 18:
+            raise missing
+        target = (
+            db.query(UserIntegration)
+            .filter_by(
+                id=int(suffix), owner_id=record.owner_id, direction=IntegrationDirection.DESTINATION, is_active=True
+            )
+            .first()
+        )
+        if not target:
+            raise missing
+        cfg = json.loads(target.config or "{}")
+        email = target.integration_type == IntegrationType.EMAIL
+        notion = target.integration_type == IntegrationType.NOTION and cfg.get("attach_pdf")
+        if email or notion:
+            if (record.processed_file_path or record.original_filename or "").lower().endswith(".pdf"):
+                modes.extend(["shrink", "split"])
+            from app.tasks.upload_to_notion import _document_url
+
+            try:
+                base = (cfg.get("public_url_base") if email else None) or cfg.get("document_url_base")
+                if _document_url({"document_url_base": base}, file_id):
+                    modes.append("link")
+            except ValueError:
+                pass
+            if email:
+                limit = cfg.get("max_message_size_bytes")
+    size = record.file_size
+    if record.processed_file_path and os.path.isfile(record.processed_file_path):
+        size = os.path.getsize(record.processed_file_path)
+    return record, step, {"modes": modes, "file_size": size, "limit_bytes": limit}
+
+
+@router.get("/files/{file_id}/delivery-options")
+@require_login
+def delivery_options(request: Request, file_id: int, destination: str, db: DbSession):
+    """Return modes for an authorized file and destination, without contacting providers."""
+    return _delivery_target(request, file_id, destination, db)[2]
+
+
+@router.post("/files/{file_id}/redeliver")
+@require_login
+def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSession):
+    """Reserve one failed delivery and persist its choice before publishing the upload."""
+    from app.models import FileProcessingStep
+
+    record, step, options = _delivery_target(request, file_id, body.destination, db)
+    if body.mode not in options["modes"]:
+        raise HTTPException(
+            status_code=400, detail={"message": translate("delivery.unsupported"), "modes": options["modes"]}
+        )
+    previous = step.error_message, step.delivery_override, step.completed_at
+    waiting = db.query(FileProcessingStep).filter_by(id=step.id, status="failure")
+    if not waiting.update(
+        {"delivery_override": body.mode, "status": "pending", "error_message": None, "completed_at": None}
+    ):
+        raise HTTPException(status_code=409, detail=translate("delivery.busy"))
+    db.commit()
+    try:
+        return _queue_upload_retry(record, body.destination, db, backlog=True)
+    except Exception as exc:
+        db.rollback()
+        db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=body.destination, status="pending").update(
+            {
+                "status": "failure",
+                "error_message": previous[0],
+                "delivery_override": previous[1],
+                "completed_at": previous[2],
+            }
+        )
+        db.commit()
+        if isinstance(exc, HTTPException) and exc.status_code == 409:
+            raise
+        raise HTTPException(status_code=503, detail=translate("delivery.queue_failed")) from exc
 
 
 @router.post("/files/{file_id}/retry-subtask")

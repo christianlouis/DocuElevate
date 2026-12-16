@@ -651,9 +651,18 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         from app.utils.upload_concurrency import UploadDestinationCapacityError, acquire, release
 
+        owner = (self.request.headers or {}).get("redelivery_owner")
+        owner_lease = None
         try:
+            if owner:
+                owner_lease = acquire(f"redelivery:{owner}", limit=2)
             lease = acquire(self._upload_destination_key(args, kwargs))
         except UploadDestinationCapacityError as exc:
+            if owner_lease:
+                release(owner_lease)
+            if owner:
+                # A finite wait for backlog capacity, without tying up a worker.
+                raise super().retry(args=args, kwargs=kwargs, exc=exc, countdown=30, max_retries=120)
             # __call__ runs outside Celery's autoretry wrapper. Route capacity
             # waits through the same request so they are delayed and do not
             # consume provider-failure retries.
@@ -662,5 +671,7 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
             return super().__call__(*args, **kwargs)
         finally:
             release(lease)
+            if owner_lease:
+                release(owner_lease)
 
     # Inherits DEFAULT_RETRY_DELAYS via retry_delays = None.

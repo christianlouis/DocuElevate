@@ -363,6 +363,32 @@ kubectl create secret tls docuelevate-tls \
 
 ## Scaling & Autoscaling
 
+### PDF delivery worker
+
+The chart creates a separate `worker-pdf-tools` Deployment by default.
+It consumes only `pdf_tools`, using the main worker's image, environment,
+security settings and persistent `/workdir` claim. The upload worker needs
+read and write access to that same volume. Use `ReadWriteMany` across nodes.
+
+```yaml
+pdfToolsWorker:
+  enabled: true
+  replicaCount: 1
+  concurrency: 1
+  resources:
+    limits:
+      cpu: "1"
+      memory: 1Gi
+```
+
+Deploy this worker before enabling quality reduction at a destination.
+Keep the main worker's `-Q document_processor,default,celery` unchanged.
+Check that the dedicated pod lists `pdf_tools` in
+`celery -A app.celery_worker inspect active_queues` and that the queue
+drains in **Admin → Overview**. If the worker is disabled, leave quality
+reduction off. The [stalled delivery monitor](DeploymentGuide.md#pdf-delivery-worker)
+fails a waiting preparation step after 30 minutes.
+
 ### Manual Scaling
 
 ```yaml

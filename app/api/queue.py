@@ -47,7 +47,7 @@ def _require_user_when_auth_enabled(request: Request) -> None:
 
 def _queue_names_for_monitoring() -> list[str]:
     """Return visible Celery queues, including every priority lane."""
-    base_names = ["document_processor", "default", "celery", settings.celery_upload_queue]
+    base_names = ["document_processor", "default", "celery", settings.celery_upload_queue, "pdf_tools"]
     names: list[str] = []
     for queue_name in dict.fromkeys(base_names):
         names.append(queue_name)

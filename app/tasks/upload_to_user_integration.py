@@ -72,6 +72,7 @@ from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
+from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_delivery_copies, size_message
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +138,7 @@ def _effective_size_config(cfg: dict[str, Any], file_record: FileRecord | None) 
     if not isinstance(override, dict):
         return cfg
     merged = dict(cfg)
-    for key in ("size_policy", "oversize_policy", "optimize_pdf", "lossless_optimize"):
+    for key in ("size_policy", "oversize_policy", "optimize_pdf", "lossless_optimize", "shrink_pdf"):
         if key in override:
             merged[key] = override[key]
     return merged
@@ -769,13 +770,20 @@ def _upload_email(
     if policy not in {"stop", "link", "split"}:
         raise ValueError("Email size policy must be stop, link, or split")
     optimized_bytes = None
-    if (cfg.get("lossless_optimize") or cfg.get("optimize_pdf")) and filename.lower().endswith(".pdf"):
+    prepared = cfg.get("_prepared_copy")
+    if prepared:
+        from pathlib import Path
+
+        optimized_bytes = Path(prepared).read_bytes()
+    elif (cfg.get("lossless_optimize") or cfg.get("optimize_pdf")) and filename.lower().endswith(".pdf"):
         from app.utils.pdf_delivery import optimize_pdf_bytes
 
         optimized_bytes = optimize_pdf_bytes(file_path)
     msg = _message(attach=True, attachment_bytes=optimized_bytes)
     serialized = msg.as_bytes(policy=SMTP_POLICY)
     delivery_mode = "optimized" if optimized_bytes is not None else "original"
+    if prepared:
+        delivery_mode = "shrink"
     configured_cap = cfg.get("max_message_size_bytes")
     if configured_cap is not None and (isinstance(configured_cap, bool) or not isinstance(configured_cap, int)):
         raise ValueError("Email max_message_size_bytes must be an integer")
@@ -816,13 +824,37 @@ def _upload_email(
         limit = configured_cap
         if advertised and str(advertised).isdigit() and int(advertised) > 0:
             limit = min(limit, int(advertised)) if limit else int(advertised)
-        if limit and len(serialized) > limit:
+        if (
+            limit
+            and len(serialized) > limit
+            and not prepared
+            and cfg.get("shrink_pdf")
+            and filename.lower().endswith(".pdf")
+        ):
+            if not (cfg.get("lossless_optimize") or cfg.get("optimize_pdf")):
+                from app.utils.pdf_delivery import optimize_pdf_bytes
+
+                optimized = optimize_pdf_bytes(file_path)
+                if optimized:
+                    msg = _message(attach=True, attachment_bytes=optimized)
+                    serialized = msg.as_bytes(policy=SMTP_POLICY)
+                    delivery_mode = "optimized"
+            if len(serialized) > limit:
+                # Reserve the exact MIME envelope plus CRLFs for 76-character Base64 lines.
+                envelope = len(_message(attach=True, attachment_bytes=b"").as_bytes(policy=SMTP_POLICY))
+                target = max(0, (limit - envelope) // 78 * 57)
+                raise SmallerCopyNeeded(
+                    target, size_message("Serialized email exceeds the SMTP size limit", len(serialized), limit)
+                )
+        if (limit and len(serialized) > limit) or cfg.get("_delivery_override") in ("link", "split"):
             if policy == "link":
                 msg = _message(attach=False, link=True)
                 serialized = msg.as_bytes(policy=SMTP_POLICY)
                 delivery_mode = "link"
-                if len(serialized) > limit:
-                    raise DestinationSizeLimitError("Email link message still exceeds the SMTP size limit")
+                if limit and len(serialized) > limit:
+                    raise DestinationSizeLimitError(
+                        size_message("Email link message still exceeds the SMTP size limit", len(serialized), limit)
+                    )
             elif policy == "split":
                 if not filename.lower().endswith(".pdf"):
                     raise DestinationSizeLimitError("Email splitting is supported for PDF attachments only")
@@ -844,9 +876,13 @@ def _upload_email(
                         attachment_name=f"{os.path.splitext(filename)[0]}-part-{page_number}-of-{len(reader.pages)}.pdf",
                     )
                     part_bytes = part_message.as_bytes(policy=SMTP_POLICY)
-                    if len(part_bytes) > limit:
+                    if limit and len(part_bytes) > limit:
                         raise DestinationSizeLimitError(
-                            f"Email PDF part {page_number} still exceeds the SMTP size limit"
+                            size_message(
+                                f"Email PDF part {page_number} still exceeds the SMTP size limit",
+                                len(part_bytes),
+                                limit,
+                            )
                         )
                     split_messages.append((part_message, part_bytes))
                 if not split_messages:
@@ -966,7 +1002,9 @@ def _upload_email(
                 delivery_mode = "split"
                 return limit
             else:
-                raise DestinationSizeLimitError("Serialized email exceeds the SMTP size limit")
+                raise DestinationSizeLimitError(
+                    size_message("Serialized email exceeds the SMTP size limit", len(serialized), limit)
+                )
         try:
             ledger_id = None
             if file_id is not None and integration_id is not None:
@@ -1505,6 +1543,27 @@ def upload_to_user_integration(
             raise ValueError(f"Integration {integration_id} has invalid JSON in credentials: {exc}") from exc
 
         cfg = _effective_size_config(cfg, file_record)
+        destination = f"upload_to_user_integration_{integration_id}"
+        # Never accept internal paths or a one-off override from a settings payload.
+        cfg.pop("_prepared_copy", None)
+        cfg.pop("_delivery_override", None)
+        if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
+            from app.models import FileProcessingStep
+
+            step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).first()
+            mode = step.delivery_override if step else None
+            if mode in ("as_is", "shrink", "link", "split"):
+                cfg.update(
+                    _delivery_override=mode,
+                    size_policy=mode if mode in ("link", "split") else "stop",
+                    optimize_pdf=False,
+                    lossless_optimize=False,
+                    shrink_pdf=mode == "shrink",
+                )
+            if cfg.get("shrink_pdf"):
+                copy = delivery_path(file_id, destination)
+                if copy.is_file() and copy.stat().st_mtime_ns >= os.stat(file_path).st_mtime_ns:
+                    cfg["_prepared_copy"] = str(copy)
 
     # SSRF protection at connect time: the host may have changed or now resolve to an internal address.
     blocked_host = find_blocked_integration_host(itype, cfg)
@@ -1596,10 +1655,27 @@ def upload_to_user_integration(
             progress_message,
             file_id=file_id,
         )
+        if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
+            discard_delivery_copies(file_id, destination)
+            if cfg.get("_delivery_override"):
+                with SessionLocal() as db:
+                    db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).update(
+                        {"delivery_override": None}
+                    )
+                    db.commit()
         if paused_reason:
             _resume_after_probe(integration_id, itype, int_name)
         return result
 
+    except SmallerCopyNeeded as exc:
+        from app.tasks.prepare_delivery_copy import queue_smaller_copy
+
+        if file_id is None:
+            raise DestinationSizeLimitError(str(exc)) from exc
+        queue_smaller_copy(
+            task_id, file_id, destination, exc, bool((self.request.headers or {}).get("redelivery_owner"))
+        )
+        return {"status": "Preparing"}
     except Exception as exc:
         error_msg = str(exc)[:_MAX_ERROR_LENGTH]
         public_error = _user_facing_upload_error(itype, error_msg)

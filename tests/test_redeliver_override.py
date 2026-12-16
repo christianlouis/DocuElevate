@@ -1,0 +1,203 @@
+"""One-off destination choices using synthetic PDFs and mocked providers."""
+
+import json
+from pathlib import Path
+from unittest.mock import MagicMock, Mock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.config import settings
+from app.models import FileProcessingStep, FileRecord, IntegrationType, UserIntegration
+from app.tasks.prepare_delivery_copy import prepare_delivery_copy
+from app.tasks.upload_to_notion import upload_to_notion
+from app.tasks.upload_to_user_integration import upload_to_user_integration
+from app.utils.pdf_delivery import delivery_path
+from app.utils.step_timeout import PREPARING_DELIVERY_COPY
+from app.utils.upload_priority import inherit_upload_priority
+
+DESTINATION = "upload_to_user_integration_7"
+URL = "/api/files/1/redeliver"
+BODY = {"destination": DESTINATION, "mode": "shrink"}
+UPLOAD = "app.tasks.upload_to_user_integration."
+PREPARE = "app.tasks.prepare_delivery_copy."
+
+
+@pytest.fixture
+def delivery(db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    path = tmp_path / "sample.pdf"
+    path.write_bytes(b"sample" * 1000)
+    cfg = {
+        "max_message_size_bytes": 4000,
+        "host": "smtp.example.test",
+        "use_tls": False,
+        "sender": "from@example.test",
+        "recipient": "to@example.test",
+        "size_policy": "link",
+        "public_url_base": "https://safe.test",
+    }
+    db_session.add_all(
+        [
+            FileRecord(
+                id=1,
+                owner_id="alice",
+                filehash="sample",
+                file_size=1,
+                local_filename=str(path),
+                processed_file_path=str(path),
+                original_filename=path.name,
+            ),
+            UserIntegration(
+                id=7,
+                owner_id="alice",
+                integration_type=IntegrationType.EMAIL,
+                direction="DESTINATION",
+                name="Test destination",
+                is_active=True,
+                config=json.dumps(cfg),
+            ),
+        ]
+    )
+    db_session.flush()
+    step = FileProcessingStep(file_id=1, step_name=DESTINATION, status="failure", error_message="too large")
+    db_session.add(step)
+    db_session.commit()
+    factory = sessionmaker(bind=db_session.get_bind())
+    with (
+        patch(UPLOAD + "SessionLocal", factory),
+        patch(PREPARE + "SessionLocal", factory),
+        patch("app.utils.logging.SessionLocal", factory),
+    ):
+        yield path, step
+
+
+def test_options_override_and_duplicate(client: TestClient, delivery, db_session: Session) -> None:
+    path, step = delivery
+    options = client.get("/api/files/1/delivery-options", params={"destination": DESTINATION}).json()
+    assert options == {
+        "modes": ["as_is", "shrink", "split", "link"],
+        "file_size": path.stat().st_size,
+        "limit_bytes": 4000,
+    }
+    bad = client.post(URL, json={**BODY, "mode": "ocr"})
+    assert bad.status_code == 400
+    assert bad.json()["detail"]["modes"] == options["modes"]
+
+    def queue(*args, **kwargs):
+        headers, properties = {}, {}
+        inherit_upload_priority(headers, properties, None)
+        assert headers["redelivery_owner"] == "alice"
+        assert properties["priority"] == 9
+        return Mock(id="delayed")
+
+    with patch.object(upload_to_user_integration, "delay", side_effect=queue) as send:
+        assert client.post(URL, json=BODY).status_code == 200
+        assert client.post(URL, json=BODY).status_code == 409
+        send.assert_called_once_with(str(path), 7, file_id=1)
+    db_session.refresh(step)
+    assert step.delivery_override == "shrink"
+    assert step.status == "pending"
+
+
+def test_rejected_publication_restores_failure(client: TestClient, delivery, db_session: Session) -> None:
+    with patch.object(upload_to_user_integration, "delay", side_effect=RuntimeError):
+        assert client.post(URL, json=BODY).status_code == 503
+    step = delivery[1]
+    db_session.refresh(step)
+    assert (step.status, step.error_message, step.delivery_override) == ("failure", "too large", None)
+
+
+def test_foreign_file(client: TestClient, delivery, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    with patch("app.utils.user_scope.get_current_owner_id", return_value="mallory"):
+        assert client.post(URL, json=BODY).status_code == 404
+        assert client.get("/api/files/1/delivery-options", params={"destination": DESTINATION}).status_code == 404
+
+
+@pytest.mark.parametrize("fits", [True, False])
+def test_email_handoff_and_reuse(delivery, db_session: Session, fits: bool) -> None:
+    path, step = delivery
+    step.delivery_override = "shrink"
+    db_session.commit()
+    smtp = MagicMock()
+    smtp.__enter__.return_value = smtp
+    smtp.esmtp_features = {}
+    smtp.sendmail.return_value = {}
+    with (
+        patch("smtplib.SMTP", return_value=smtp),
+        patch(UPLOAD + "find_blocked_integration_host", return_value=None),
+        patch("app.utils.pdf_delivery.optimize_pdf_bytes", return_value=None) as lossless,
+        patch.object(prepare_delivery_copy, "apply_async") as queue,
+        patch(PREPARE + "shrink_pdf", return_value=b"small" if fits else None) as shrink,
+        patch.object(upload_to_user_integration, "apply_async") as send,
+        patch(UPLOAD + "record_destination_link"),
+    ):
+        upload_to_user_integration.push_request(id="test-upload", headers={})
+        prepare_delivery_copy.push_request(id="test-preparation")
+        try:
+            assert upload_to_user_integration.run(str(path), 7, 1)["status"] == "Preparing"
+            lossless.assert_called_once()
+            shrink.assert_not_called()
+            smtp.sendmail.assert_not_called()
+            db_session.refresh(step)
+            assert (step.status, step.error_message) == ("in_progress", PREPARING_DELIVERY_COPY)
+            queue.assert_called_once()
+            kwargs = queue.call_args.kwargs
+            assert kwargs["args"] == (1, DESTINATION, "shrink")
+            assert 0 < kwargs["kwargs"]["target_bytes"] < 4000
+            status = prepare_delivery_copy.run(*kwargs["args"], **kwargs["kwargs"])["status"]
+            shrink.assert_called_once()
+            db_session.refresh(step)
+            if not fits:
+                assert status == "Failed"
+                assert step.status == "failure" and "limit" in step.error_message
+                send.assert_not_called()
+                return
+            assert status == "Queued"
+            send.assert_called_once()
+            assert prepare_delivery_copy.run(*kwargs["args"], **kwargs["kwargs"])["status"] == "Skipped"
+            copy = delivery_path(1, DESTINATION)
+            assert copy.read_bytes() == b"small"
+            assert upload_to_user_integration.run(str(path), 7, 1)["delivery_mode"] == "shrink"
+            assert not copy.exists()
+            smtp.sendmail.assert_called_once()
+            db_session.refresh(step)
+            assert step.delivery_override is None
+            assert path.read_bytes() == b"sample" * 1000
+            queue.assert_called_once()
+        finally:
+            prepare_delivery_copy.pop_request()
+            upload_to_user_integration.pop_request()
+
+
+def test_notion_split_one_page(tmp_path: Path) -> None:
+    path = tmp_path / "document.pdf"
+    path.write_bytes(b"x" * 2000)
+    parts = [tmp_path / "a.pdf", tmp_path / "b.pdf"]
+    for part in parts:
+        part.write_bytes(b"x" * 1000)
+    notion = "app.tasks.upload_to_notion."
+    page_id = "11111111-2222-3333-4444-555555555555"
+    schema = Mock(status_code=200)
+    schema.json.return_value = {"properties": {"Name": {"type": "title"}}}
+    response = Mock(status_code=200)
+    response.json.return_value = {"id": page_id}
+    with (
+        patch(notion + "_workspace_upload_limit", return_value=1000),
+        patch(notion + "_upload_pdf", side_effect=["first", "second"]) as upload,
+        patch(notion + "_request", side_effect=[schema, response]) as request,
+        patch("app.utils.file_splitting.split_pdf_by_size", return_value=[str(p) for p in parts]),
+    ):
+        result = upload_to_notion(
+            str(path),
+            {"attach_pdf": True, "data_source_id": page_id, "size_policy": "split"},
+            {"api_token": "dummy"},
+            "synthetic",
+            file_id=1,
+        )
+    assert result["delivery_mode"] == "split"
+    assert [c.kwargs["filename"] for c in upload.call_args_list] == ["document (1 of 2).pdf", "document (2 of 2).pdf"]
+    blocks = request.call_args.kwargs["json"]["children"]
+    assert [b["file"]["file_upload"]["id"] for b in blocks if b["type"] == "file"] == ["first", "second"]

@@ -102,6 +102,7 @@ This starts:
 |---------|---------|
 | `api` | FastAPI web server (port 8000) |
 | `worker` | Celery background task worker; handles document, research, and search-index queues by default |
+| `worker-pdf-tools` | Creates smaller delivery copies with Ghostscript on the dedicated `pdf_tools` queue |
 | `beat` | Single Celery scheduler instance |
 | `postgres` | Persistent application and user configuration database |
 | `redis` | Ephemeral task broker for Celery |
@@ -109,8 +110,7 @@ This starts:
 | `meilisearch` | Persistent full-text search index |
 | `qdrant` | Persistent vector index for semantic retrieval |
 
-The default stack deliberately uses one worker process for all queues so that a
-fresh installation remains reliable on modest Docker hosts. For a larger or
+The main worker handles document processing, research and indexing. For a
 busier installation, start the optional dedicated research and search workers:
 
 ```bash
@@ -120,6 +120,30 @@ docker-compose --profile scale up -d
 The `scale` profile adds `knowledge-research-worker` and
 `search-index-worker`; the default worker remains a safe fallback consumer for
 both queues.
+
+#### PDF delivery worker
+
+Before enabling **Reduce scan quality when the file is too large** on any
+destination, start `worker-pdf-tools`. Compose starts it by default with one
+process, one CPU and 1 GiB of memory. For a custom deployment, run this
+command in a separate container with the main worker's image, environment
+and shared writable `WORKDIR` volume.
+
+```bash
+celery -A app.celery_worker worker -Q pdf_tools --concurrency 1 --loglevel=info
+```
+
+Keep `pdf_tools` off the main and upload workers so that Ghostscript cannot
+delay incoming documents and mail. Check `celery -A app.celery_worker inspect
+active_queues` for a dedicated consumer. In **Admin → Overview**, check the
+`pdf_tools` count under **Waiting tasks** while sending a synthetic oversized
+scan. An empty queue alone does not establish that a worker is listening.
+
+Copies are written under `WORKDIR/tmp/delivery/` for the upload worker.
+If a step stays at **Preparing a smaller copy** for 30 minutes, the scheduled
+monitor marks it failed with **No worker is serving the PDF tools queue**.
+Check the worker, shared storage, queue backlog, Beat and the
+`upload_maintenance` consumer before retrying delivery.
 
 ### Step 4: Verify the Installation
 

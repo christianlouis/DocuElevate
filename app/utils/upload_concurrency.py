@@ -58,9 +58,10 @@ def _key(destination: str) -> str:
     return f"docuelevate:upload-destination:{fingerprint}:leases"
 
 
-def acquire(destination: str) -> UploadDestinationLease | None:
+def acquire(destination: str, *, limit: int | None = None) -> UploadDestinationLease | None:
     """Acquire one slot, or fail closed when Redis admission is unavailable."""
-    limit = int(getattr(settings, "upload_destination_concurrency", 0))
+    if limit is None:
+        limit = int(getattr(settings, "upload_destination_concurrency", 0))
     if limit <= 0:
         return None
     lease_seconds = max(1200, int(getattr(settings, "upload_destination_lease_seconds", 1200)))
