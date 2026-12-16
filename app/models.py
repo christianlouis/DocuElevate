@@ -145,6 +145,15 @@ class DocumentMetadata(Base):
     summary = Column(String)
 
 
+class PdfPasswordPreference(Base):
+    """No row means the account has not opted into saving successful manual inputs."""
+
+    __tablename__ = "pdf_password_preferences"
+
+    owner_id = Column(String, primary_key=True)
+    auto_save = Column(Boolean, nullable=False, default=False, server_default="0")
+
+
 class PdfPassword(Base):
     """Encrypted, account-scoped password for protected incoming documents."""
 

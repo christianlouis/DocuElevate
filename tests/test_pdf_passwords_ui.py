@@ -36,6 +36,10 @@ def test_account_page(client: TestClient, language: str, title: str, fields: lis
     assert 'aria-current="page"' in link and title in link
     assert all(field in html for field in fields)
     assert 'x-data="pdfPasswords()"' in html and 'x-text="entry.label"' in html
+    assert 'aria-describedby="pdf-auto-save-hint"' in html
+    assert ':checked="autoSave"' in html and '@change="setAutoSave($el)"' in html
+    assert ("Automatic saving" if language == "en" else "Automatisches Speichern") in html
+    assert "entries.length >=" not in html and "25 passwords" not in html and "25 Passwörter" not in html
     assert html.count('type="password"') == 1
     assert 'autocomplete="new-password"' in html and 'x-model="password"' not in html
     assert 'name="password"' not in html
@@ -98,8 +102,12 @@ def test_unlock_controls(
         html = client.get(path, headers={"Accept-Language": language}).text
         assert html.index(try_saved) < html.index('x-ref="unlockPassword"') < html.index(save) < html.index(label)
         assert 'href="/account/pdf-passwords"' in html
-        assert 'x-model="save"' in html and 'x-if="save && !selected"' in html
-        assert 'data-save-as required maxlength="120"' in html
+        assert 'x-model="save"' in html and 'x-show="autoSave === false && !selected"' in html
+        assert 'x-if="(save || autoSave) && !selected"' in html
+        assert 'data-save-as :required="!autoSave" maxlength="120"' in html
+        assert f"{label} (optional)" in html
+        assert ("Automatic saving is on." if language == "en" else "Automatisches Speichern ist aktiv.") in html
+        assert 'x-show="preferenceFailed && !selected"' in html
         assert 'x-text="entry.label"' in html and "new-password" in html
         assert 'name="password"' not in html
 
@@ -162,4 +170,5 @@ def test_shares_do_not_load_saved_password_choices(
     assert 'id="pdf-protection"' not in html
     assert "pdf-passwords.js" not in html and "Try my saved passwords" not in html
     assert "Save this password for new documents" not in html
+    assert "Automatic saving" not in html and "data-save-as" not in html
     assert ('x-ref="unlockPassword"' in html) == (role == "editor")

@@ -6,7 +6,7 @@
       @submit.prevent="{{ 'unlock(ids, true)' if count else 'unlock()' }}"
       data-error="{{ _('attention.action_error') }}" data-wrong="{{ _('pdf_unlock.wrong') }}"
       data-result="{{ _('pdf_unlock.result') }}" data-queued="{{ _('pdf_unlock.queued') }}">
-  <div {% if saved %}x-data="pdfUnlockChoices()" @pdf-password-saved="save = false; init()"{% else %}x-data="{ selected: '' }"{% endif %}>
+  <div {% if saved %}x-data="pdfUnlockChoices()" @pdf-password-saved="save = false; loadEntries()"{% else %}x-data="{ selected: '' }"{% endif %}>
     {% if saved %}
     <p x-cloak x-show="loadFailed" role="alert" class="mb-3 text-sm">{{ _("pdf_passwords.load_error") }}</p>
     <div x-cloak x-show="entries.length" class="mb-3">
@@ -43,15 +43,20 @@
       {% endif %}
     </div>
     {% if saved %}
-    <label x-show="!selected" class="mt-3 flex items-center gap-2 text-sm text-gray-700">
+    <p x-cloak x-show="preferenceFailed && !selected" class="mt-3 text-sm" role="alert">
+      {{ _("pdf_passwords.preference_error") }}
+    </p>
+    <label x-cloak x-show="autoSave === false && !selected" class="mt-3 flex items-center gap-2 text-sm text-gray-700">
       <input type="checkbox" class="rounded border-gray-300 text-blue-600" x-model="save" :disabled="busy" />
       {{ _("pdf_passwords.save") }}
     </label>
-    <template x-if="save && !selected">
+    <template x-if="(save || autoSave) && !selected">
       <div class="mt-3">
+        <p x-show="autoSave" role="status" class="mb-2 text-sm text-gray-700">{{ _("pdf_passwords.auto_notice") }}</p>
         <label class="block max-w-sm text-sm font-medium text-gray-700">
-          {{ _("pdf_passwords.label") }}
-          <input type="text" data-save-as required maxlength="120" pattern=".*\S.*" class="{{ field }}"
+          <span x-show="!autoSave">{{ _("pdf_passwords.label") }}</span>
+          <span x-show="autoSave">{{ _("pdf_passwords.label_optional") }}</span>
+          <input type="text" data-save-as :required="!autoSave" maxlength="120" pattern=".*\S.*" class="{{ field }}"
                  aria-describedby="pdf-label-hint" :disabled="busy" />
         </label>
         <p id="pdf-label-hint" class="mt-1 text-sm text-gray-600">{{ _("pdf_passwords.label_hint") }}</p>

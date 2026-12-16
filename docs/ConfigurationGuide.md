@@ -211,7 +211,7 @@ When a user exceeds the limit, the server returns **HTTP 429 Too Many Requests**
 
 ### Automatic PDF unlocking
 
-Apply migration `090_pdf_passwords` before updating the API and processing workers.
+Apply migrations `090_pdf_passwords` and `091_pdf_password_preference` before updating the API and processing workers.
 Use the same stable instance encryption key on both. When rotating the key, include
 saved PDF passwords in the existing key rotation procedure.
 
@@ -227,7 +227,9 @@ It counts as one manual attempt per document. Selecting one label remains possib
 Only the document owner's saved passwords are eligible, including for a shared inbox.
 Single-user installations use the same local account as privacy rules.
 
-The worker tries up to 25 entries, most recently used first, in a time-limited child process.
+The worker tries the owner's saved entries, most recently used first, in a time-limited child process.
+There is no fixed storage count. A large collection may not fit in the budget. The owner can also
+select a single entry. Automatic saving of successful typed inputs is off until each account opts in.
 After a complete miss, timeout or failed child process it skips repeat attempts until the document
 content or the set of saved passwords changes. Restoring an unavailable encryption key allows
 a first check without editing the saved passwords. If the file is too large, the time runs out or the check fails, the document

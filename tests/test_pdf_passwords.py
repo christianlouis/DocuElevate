@@ -70,6 +70,20 @@ def test_password_migration_keeps_owners_separate_and_never_recycles_deleted_ids
     engine.dispose()
 
 
+def test_saving_preference_migration_defaults_to_off():
+    from importlib import import_module
+
+    migration = import_module("migrations.versions.091_pdf_password_preference")
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as conn, patch.object(migration, "op", Operations(MigrationContext.configure(conn))):
+        migration.upgrade()
+        conn.execute(sa.text("INSERT INTO pdf_password_preferences (owner_id) VALUES ('alice')"))
+        assert conn.execute(sa.text("SELECT auto_save FROM pdf_password_preferences")).scalar() == 0
+        migration.downgrade()
+        assert not sa.inspect(conn).has_table("pdf_password_preferences")
+    engine.dispose()
+
+
 def test_complete_lifecycle(client: TestClient, db_session: Session, caplog: pytest.LogCaptureFixture):
     response = client.post(API, json=ENTRY)
     assert response.status_code == 201
@@ -114,11 +128,11 @@ def test_removed_id_cannot_be_reused_by_an_open_form(client: TestClient, db_sess
         assert client.get(API).json() == [new]
 
 
-def test_cap_and_owner_isolation(client: TestClient, db_session: Session):
+def test_storage_beyond_25_and_owner_isolation(client: TestClient, db_session: Session):
     for i in range(25):
         assert client.post(API, json={**ENTRY, "label": f"Sender {i}"}).status_code == 201
-    assert client.post(API, json=ENTRY).status_code == 409
-    assert len(client.get(API).json()) == 25
+    assert client.post(API, json=ENTRY).status_code == 201
+    assert len(client.get(API).json()) == 26
     password_id = client.get(API).json()[0]["id"]
     url = f"{API}/{password_id}"
     document = _record(db_session, "bob.pdf", owner="bob", password=VALUE)
@@ -230,12 +244,12 @@ def test_manual_saved_attempts_share_the_limit(client: TestClient, db_session: S
     doc = _record(db_session, "attempts.pdf", password="other")
     ids = [client.post(API, json={**ENTRY, "label": label}).json()["id"] for label in ["A", "B"]]
     with patch("app.api.files.unlock_pdf", side_effect=WrongPdfPasswordError) as attempt:
-        for _ in range(10):
+        for _ in range(50):
             for entry_id in ids:
                 assert client.post(_url(doc), json={"password_id": entry_id}).status_code == 422
         result = client.post(_url(doc), json={"password": VALUE})
         assert result.status_code == 429 and "Retry-After" in result.headers
-        assert attempt.call_count == 20
+        assert attempt.call_count == 100
 
 
 def test_saved_set_reaches_last_entry_and_counts_once_per_document(
@@ -255,13 +269,45 @@ def test_saved_set_reaches_last_entry_and_counts_once_per_document(
     assert client.get(API).json()[0]["use_count"] == 1
     other = _record(db_session, "other.pdf", password="other")
     with patch("app.api.files.check_saved_for_request", return_value=None) as check:
-        for _ in range(19):
+        for _ in range(99):
             assert client.post(_url(other), json={"try_saved": True}).status_code == 422
-        assert check.call_count == 19
+        assert check.call_count == 99
         assert all(len(call.args[2]) == 25 for call in check.call_args_list)
-        denied = client.post(_url(other), json={"try_saved": True})
+        with patch("app.api.files.saved_passwords") as lookup:
+            denied = client.post(_url(other), json={"try_saved": True})
+            lookup.assert_not_called()
         assert denied.status_code == 429 and "Retry-After" in denied.headers
-        assert check.call_count == 19
+        assert check.call_count == 99
+
+
+def test_legacy_and_ownerless_files_share_one_single_user_window(monkeypatch: pytest.MonkeyPatch):
+    from fastapi import HTTPException
+
+    from app.api.files import _count_unlock_attempt
+
+    monkeypatch.setattr(settings, "multi_user_enabled", False)
+    for i in range(100):
+        _count_unlock_attempt("legacy" if i % 2 else None, "en")
+    with pytest.raises(HTTPException) as limited:
+        _count_unlock_attempt("another-legacy-id", "en")
+    assert limited.value.status_code == 429
+    assert 0 < int(limited.value.headers["Retry-After"]) <= 300
+
+
+def test_expired_saved_batch_does_not_read_any_more_entries(client: TestClient, db_session: Session):
+    ids = [_record(db_session, f"expired{i}.pdf").id for i in range(2)]
+    with (
+        patch("app.api.files._saved_deadline", return_value=0),
+        patch("app.api.files.saved_passwords") as lookup,
+        patch("app.api.files._count_unlock_attempt") as count,
+        patch("app.api.files._editable_file") as open_document,
+    ):
+        result = client.post(BATCH, json={"file_ids": ids, "try_saved": True})
+    assert result.status_code == 200
+    assert [row["file_id"] for row in result.json()["errors"]] == ids
+    lookup.assert_not_called()
+    count.assert_not_called()
+    open_document.assert_not_called()
 
 
 def test_saved_batch_shares_one_deadline_and_retains_progress_on_limit(
@@ -278,7 +324,7 @@ def test_saved_batch_shares_one_deadline_and_retains_progress_on_limit(
         assert check.call_args_list[0].args[3] == check.call_args_list[1].args[3]
     assert all(not Path(doc.original_file_path).name.endswith(".unlocked.pdf") for doc in docs)
     with patch("app.api.files.check_saved_for_request", return_value=None):
-        for _ in range(17):
+        for _ in range(97):
             assert client.post(_url(docs[0]), json={"try_saved": True}).status_code == 422
     with patch.object(process_document, "apply_async", return_value=Mock(id="queued")) as publish:
         response = client.post(BATCH, json={"file_ids": ids, "try_saved": True})
@@ -305,7 +351,7 @@ def test_account_deletion_removes_only_its_passwords(
     assert db_session.query(PdfPassword).one().owner_id == "bob"
 
 
-def test_two_writers_cannot_exceed_the_cap(tmp_path: Path):
+def test_concurrent_writers_preserve_unique_labels_without_a_fixed_storage_cap(tmp_path: Path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
@@ -337,9 +383,10 @@ def test_two_writers_cannot_exceed_the_cap(tmp_path: Path):
             )
             db.commit()
         with ThreadPoolExecutor(max_workers=2) as pool:
-            assert sorted(pool.map(create, ("A", "B"))) == [201, 409]
+            assert sorted(pool.map(create, ("A", "B"))) == [201, 201]
+            assert sorted(pool.map(create, ("C", "C"))) == [201, 409]
         with Session(engine) as db:
-            assert db.query(PdfPassword).count() == 25
+            assert db.query(PdfPassword).count() == 27
     finally:
         engine.dispose()
 

@@ -23,10 +23,10 @@ function page(...responses) {
   return { context, calls };
 }
 
-function unlockForm(password = '', label = '', selected = '') {
+function unlockForm(password = '', label = null, selected = '') {
   const fields = {
     'input[type="password"]': { value: password, dispatchEvent(event) { this.event = event.type; } },
-    '[data-save-as]': label ? { value: label } : null,
+    '[data-save-as]': label !== null ? { value: label } : null,
     select: { value: selected },
   };
   return {
@@ -39,7 +39,9 @@ function unlockForm(password = '', label = '', selected = '') {
 
 test('account uses the caller endpoint and retains only public fields across all actions', async () => {
   const entry = { ...saved, label: 'Insurance' };
-  const { context, calls } = page([200, []], [201, { ...saved, password: 'synthetic' }], [200, entry], [204]);
+  const { context, calls } = page(
+    [200, []], [200, { auto_save: false }], [201, { ...saved, password: 'synthetic' }], [200, entry], [204],
+  );
   const account = context.pdfPasswords();
   account.$nextTick = () => {};
   account.$refs = {
@@ -49,24 +51,70 @@ test('account uses the caller endpoint and retains only public fields across all
   await account.init();
   assert.equal(calls[0].url, '/api/pdf-passwords');
   assert.equal(calls[0].cache, 'no-store');
+  assert.equal(calls[1].url, '/api/pdf-passwords/preferences');
+  assert.equal(calls[1].cache, 'no-store');
+  assert.equal(account.autoSave, false);
   const creating = account.add();
   assert.equal(account.$refs.password.value, '');
   await creating;
-  assert.deepEqual(calls[1].body, { label: saved.label, password: 'synthetic' });
+  assert.deepEqual(calls[2].body, { label: saved.label, password: 'synthetic' });
   assert.equal(JSON.stringify(account).includes('synthetic'), false);
   assert.equal(account.entries[0].label, saved.label);
   assert.equal(account.date(account.entries[0].last_used_at), 'Never');
   account.draft = entry.label;
   await account.rename(saved.id);
-  assert.equal(calls[2].method, 'PATCH');
-  assert.equal(calls[2].url, '/api/pdf-passwords/8');
-  assert.deepEqual(calls[2].body, { label: entry.label });
+  assert.equal(calls[3].method, 'PATCH');
+  assert.equal(calls[3].url, '/api/pdf-passwords/8');
+  assert.deepEqual(calls[3].body, { label: entry.label });
   assert.equal(account.entries[0].label, entry.label);
   await account.change('DELETE', saved.id);
-  assert.equal(calls[3].method, 'DELETE');
-  assert.equal(calls[3].body, undefined);
+  assert.equal(calls[4].method, 'DELETE');
+  assert.equal(calls[4].body, undefined);
   assert.equal(account.entries.length, 0);
   assert.equal(account.status, 'Deleted');
+});
+
+test('preferences change only on request, revert on encryption error, and retain saved entries', async () => {
+  const { context, calls } = page(
+    [200, [saved]], [200, { auto_save: false }], [409, { detail: 'Encryption unavailable' }],
+    [200, { auto_save: true }], [200, { auto_save: false }],
+  );
+  const account = context.pdfPasswords();
+  account.$refs = { messages: { dataset: { enabled: 'Enabled', disabled: 'Disabled' } } };
+  await account.init();
+  assert.equal(calls.length, 2);
+  const input = { checked: true };
+  await account.setAutoSave(input);
+  assert.equal(input.checked, false);
+  assert.equal(account.autoSave, false);
+  assert.equal(account.error, 'Encryption unavailable');
+  input.checked = true;
+  await account.setAutoSave(input);
+  assert.equal(account.status, 'Enabled');
+  assert.equal(account.autoSave, true);
+  input.checked = false;
+  await account.setAutoSave(input);
+  assert.equal(account.status, 'Disabled');
+  assert.equal(account.autoSave, false);
+  assert.equal(account.entries[0].id, saved.id);
+  for (const [index, desired] of [true, true, false].entries()) {
+    const request = calls[index + 2];
+    assert.equal(request.url, '/api/pdf-passwords/preferences');
+    assert.equal(request.method, 'PATCH');
+    assert.deepEqual(request.body, { auto_save: desired });
+  }
+});
+
+test('manual creation beyond 25 entries reaches the server', async () => {
+  const { context, calls } = page([201, { ...saved, id: 26 }]);
+  const account = context.pdfPasswords();
+  account.$nextTick = () => {};
+  account.$refs = { messages: { dataset: {} }, label: { value: 'New' }, password: { value: 'synthetic' } };
+  account.entries = Array.from({ length: 25 }, (_, id) => ({ ...saved, id: id + 1 }));
+  await account.add();
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(account.entries.length, 26);
+  assert.equal(account.$refs.password.value, '');
 });
 
 test('duplicate label keeps the form usable without retaining the password', async () => {
@@ -80,7 +128,7 @@ test('duplicate label keeps the form usable without retaining the password', asy
   assert.equal(account.$refs.label.value, 'Bank');
 });
 
-test('saving requires opt-in and a successful unlock; credential is cleared before a response', async () => {
+test('manual saving requires a successful unlock and clears the credential before a response', async () => {
   const { context, calls } = page([422, { detail: 'Incorrect' }], [200, { file_id: 3 }]);
   const once = unlockForm('synthetic');
   const pending = context.submitPdfPassword(once, [3], false);
@@ -94,6 +142,43 @@ test('saving requires opt-in and a successful unlock; credential is cleared befo
   assert.equal(save.input.event, 'pdf-password-saved');
 });
 
+test('auto-save can use an optional label or let the server choose, refreshing after success only', async () => {
+  const { context, calls } = page(
+    [200, []], [200, { auto_save: true }], [200, { unlocked: [], wrong_password: [3] }],
+    [200, { unlocked: [3], wrong_password: [4] }], [200, [saved]], [200, { file_id: 4 }],
+  );
+  const choices = context.pdfUnlockChoices();
+  await choices.init();
+  assert.equal(choices.autoSave, true);
+  const form = unlockForm('synthetic', '');
+  await context.submitPdfPassword(form, [3], true);
+  assert.equal(form.input.event, undefined);
+  form.input.value = 'synthetic';
+  await context.submitPdfPassword(form, [3, 4], true);
+  assert.deepEqual(calls[3].body, { password: 'synthetic', file_ids: [3, 4] });
+  assert.equal(form.input.event, 'pdf-password-saved');
+  assert.equal(form.input.value, '');
+  await choices.loadEntries();
+  assert.equal(choices.entries.length, 1);
+  const named = unlockForm('synthetic', ' Insurance ');
+  await context.submitPdfPassword(named, [4], false);
+  assert.deepEqual(calls[5].body, { password: 'synthetic', save_as: 'Insurance' });
+  assert.equal(named.querySelector('[data-save-as]').value, '');
+});
+
+test('unavailable preferences do not disable saved choices or manual unlocking', async () => {
+  const { context, calls } = page([200, [saved]], [503], [200, { file_id: 3 }], [200, { auto_save: 'false' }]);
+  const choices = context.pdfUnlockChoices();
+  await choices.init();
+  assert.equal(choices.preferenceFailed, true);
+  assert.equal(choices.autoSave, null);
+  assert.equal(choices.entries[0].id, saved.id);
+  await context.submitPdfPassword(unlockForm('synthetic'), [3], false);
+  assert.deepEqual(calls[2].body, { password: 'synthetic' });
+  await choices.loadPreference();
+  assert.equal(choices.autoSave, null);
+});
+
 test('editor form with no saved-password selector still unlocks manually', async () => {
   const { context, calls } = page([200, { file_id: 3 }]);
   const form = unlockForm('synthetic');
@@ -104,19 +189,22 @@ test('editor form with no saved-password selector still unlocks manually', async
 });
 
 test('saved choices submit only the ID or the explicit try-all flag, never form contents', async () => {
-  const { context, calls } = page([200, [saved]], [200, { file_id: 3 }], [200, { file_id: 3 }]);
+  const { context, calls } = page(
+    [200, [saved]], [200, { auto_save: true }], [200, { file_id: 3 }], [200, { file_id: 3 }],
+  );
   const choices = context.pdfUnlockChoices();
   await choices.init();
   assert.equal(choices.entries[0].label, saved.label);
   const form = unlockForm('unused', 'ignored', '8');
   await context.submitPdfPassword(form, [3], false);
-  assert.deepEqual(calls[1].body, { password_id: 8 });
+  assert.deepEqual(calls[2].body, { password_id: 8 });
+  assert.equal(form.input.event, undefined);
   const summary = context.fileSummary(3, 'failed');
   summary.$refs = { unlockForm: form };
   summary.watch = () => {};
   await summary.unlock(true);
-  assert.equal(calls[2].url, '/api/files/3/unlock');
-  assert.deepEqual(calls[2].body, { try_saved: true });
+  assert.equal(calls[3].url, '/api/files/3/unlock');
+  assert.deepEqual(calls[3].body, { try_saved: true });
   assert.equal(summary.queued, true);
 });
 

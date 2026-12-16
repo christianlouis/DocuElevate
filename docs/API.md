@@ -812,18 +812,23 @@ Use HTTPS and authenticate as the account owner. These routes never return passw
 | Method and path | Request and result |
 |---|---|
 | `GET /api/pdf-passwords` | Array of `id`, `label`, `created_at`, `last_used_at` and `use_count`. Use `?labels_only=true` to export just a JSON array of labels. |
+| `GET /api/pdf-passwords/preferences` | Returns `{"auto_save": false}` until the account opts in. |
+| `PATCH /api/pdf-passwords/preferences` | Set `auto_save` to a boolean. Disabling it leaves existing entries intact. |
 | `POST /api/pdf-passwords` | Supply `label` (1–120 printable characters) and `password` (1–256 characters). Returns the new entry with 201. |
 | `PATCH /api/pdf-passwords/{id}` | Supply only `label`. Returns the updated entry. Delete and recreate to change the secret. |
 | `DELETE /api/pdf-passwords/{id}` | Removes the entry and returns 204. |
 
-Foreign and unknown IDs return 404. A duplicate label, a 26th entry or unavailable encryption returns 409. Malformed input returns 422 without echoing the submitted values. Never put credentials into labels, URLs or request logs. On single-user installations the fixed account owns all saved entries.
+Foreign and unknown IDs return 404. A duplicate label or unavailable encryption returns 409. Malformed input returns 422 without echoing the submitted values. Never put credentials into labels, URLs or request logs. On single-user installations the fixed account owns all saved entries.
 
 ### Process Control
 
 **POST** `/api/files/{file_id}/unlock`
 
 Send a JSON body containing `password` (a string of 1–256 characters) over HTTPS. This action
-requires editor access. Without `save_as`, a typed password is kept only for this request.
+requires editor access. By default a typed password is used only for this request unless you specify `save_as`.
+With automatic saving enabled, a successful typed password on your own document is saved
+under your chosen label or an automatically generated one. An existing password keeps its label.
+Failed attempts and one-time entries on documents shared with you are never saved.
 A successful response means the unencrypted copy is durable and processing has been queued.
 
 For your own documents you can include `save_as` with a descriptive label. The password is saved
@@ -855,8 +860,8 @@ are queued at low priority, with at most two active work-list tasks per account.
 }
 ```
 
-Both endpoints share a fixed window of 20 attempts per document owner every 10 minutes.
-Each file tried consumes one attempt. A single `try_saved` request checks up to 25 saved entries
+Both endpoints share a fixed window of 100 attempts per document owner every 5 minutes.
+Each file tried consumes one attempt. A single `try_saved` request checks the owner’s saved entries
 per file in order of most recent use, stopping at the first match. All such checks in one
 request share a deadline of 20 seconds or the configured automatic budget, whichever is longer.
 A timeout returns 503 for a single file or an entry in the batch error list. Select one label

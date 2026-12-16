@@ -21,12 +21,19 @@ import aiofiles
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from limits import RateLimitItemPerMinute
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, SecretStr, StrictBool, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr, StrictBool, ValidationError
 from sqlalchemy import asc, desc, or_
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
 
-from app.api.pdf_passwords import owned_password, password_owner, password_write_lock, prepare_password
+from app.api.pdf_passwords import (
+    auto_save_enabled,
+    owned_password,
+    password_owner,
+    password_write_lock,
+    prepare_password,
+    remember_verified_password,
+)
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
@@ -1581,7 +1588,7 @@ async def refile_document(request: Request, file_id: int, db: DbSession) -> dict
     )
 
 
-_UNLOCK_LIMIT = RateLimitItemPerMinute(20, 10)
+_UNLOCK_LIMIT = RateLimitItemPerMinute(100, 5)
 _UNLOCK_BATCH_SIZE = 200
 
 
@@ -1593,6 +1600,7 @@ class UnlockPassword(BaseModel):
     save_as: str | None = Field(default=None, min_length=1, max_length=120, repr=False)
     password_id: int | None = Field(default=None, gt=0, le=2**63 - 1)
     try_saved: bool = False
+    _remembered: bool = PrivateAttr(default=False)
 
 
 class UnlockBatch(UnlockPassword):
@@ -1634,7 +1642,9 @@ async def _unlock_body(request: Request) -> UnlockPassword:
 
 def _count_unlock_attempt(owner_id: str | None, locale: str) -> None:
     # All editors of the same account's files share this fixed window.
-    key = ("pdf-unlock", owner_id or "single-user")
+    # A single-user instance can contain legacy files with different owner IDs.
+    account = owner_id if settings.multi_user_enabled and owner_id else SINGLE_USER_PRIVACY_OWNER
+    key = ("pdf-unlock", account)
     try:
         limiter = _get_auth_limiter()
         if limiter.hit(_UNLOCK_LIMIT, *key):
@@ -1677,10 +1687,10 @@ def _unlock_with_saved(
     else:
         # Only the owner's existing credentials are eligible. Count this as
         # one manual attempt per file, with one shared deadline for the request.
-        entries = saved_passwords(db, owner)
         if time.monotonic() >= deadline:
             raise HTTPException(503, translate("pdf_passwords.timeout", locale))
         _count_unlock_attempt(record.owner_id, locale)
+        entries = saved_passwords(db, owner)
         try:
             match = check_saved_for_request(source, target, entries, deadline)
         except PasswordUnavailableError:
@@ -1718,24 +1728,35 @@ def _unlock_once(
             if body.password is None:
                 _unlock_with_saved(request, db, record, body, source, staged, locale, deadline)
                 return publish_staged_unlock(db, record, staged, target, batch=batch)
-            if body.save_as is None:
+            own = not settings.multi_user_enabled or record.owner_id == get_current_owner_id(request)
+            owner = password_owner(request) if own else None
+            auto_save = bool(owner and not body._remembered and auto_save_enabled(db, owner))
+            if not owner or body._remembered or (not auto_save and body.save_as is None):
                 _count_unlock_attempt(record.owner_id, locale)
                 unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
                 return publish_staged_unlock(db, record, staged, target, batch=batch)
-            owner = password_owner(request)
             with password_write_lock(db, owner):
-                pending = prepare_password(db, owner, body.save_as or "", body.password, locale)
+                # Respect opt-out even if another tab changed the preference while waiting for the lock.
+                auto_save = auto_save and auto_save_enabled(db, owner)
+                pending = (
+                    prepare_password(db, owner, body.save_as, body.password, locale)
+                    if body.save_as is not None and not auto_save
+                    else None
+                )
                 _count_unlock_attempt(record.owner_id, locale)
                 unlock_pdf(str(source), body.password.get_secret_value(), str(staged), stage_only=True)
-                db.add(pending)
+                if auto_save:
+                    remember_verified_password(db, owner, record.id, body.password, locale, body.save_as)
+                elif pending is not None:
+                    db.add(pending)
                 try:
                     task_id = publish_staged_unlock(db, record, staged, target, batch=batch)
                 except UnlockQueueError:
                     # The record and password already committed before publication.
-                    body.save_as = None
+                    body._remembered = True
                     raise
                 # A batch creates its entry exactly once, on the first success.
-                body.save_as = None
+                body._remembered = True
                 return task_id
     except HTTPException:
         raise
@@ -1786,6 +1807,10 @@ def unlock_batch(request: Request, body: Annotated[UnlockBatch, Depends(_unlock_
 
     result: dict[str, Any] = {"unlocked": [], "wrong_password": [], "errors": []}
     for index, file_id in enumerate(ids):
+        if body.try_saved and time.monotonic() >= deadline:
+            message = translate("pdf_passwords.timeout", _metadata_locale(request))
+            result["errors"].extend({"file_id": rest, "error": message} for rest in ids[index:])
+            break
         try:
             _unlock_once(request, db, file_id, body, batch=True, deadline=deadline)
             result["unlocked"].append(file_id)

@@ -385,12 +385,17 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         # The mapped owner sweep includes PdfPassword in multi-user mode.
         # The single-account vault uses a fixed key even for a named login.
         if not settings.multi_user_enabled:
-            from app.models import PdfPassword
+            from app.models import PdfPassword, PdfPasswordPreference
             from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
             from app.utils.processing_logs import delete_password_logs
 
             dependent_deleted += (
                 db.query(PdfPassword).filter_by(owner_id=SINGLE_USER_PRIVACY_OWNER).delete(synchronize_session=False)
+            )
+            dependent_deleted += (
+                db.query(PdfPasswordPreference)
+                .filter_by(owner_id=SINGLE_USER_PRIVACY_OWNER)
+                .delete(synchronize_session=False)
             )
             # Single-user intake may have no named owner. Keep its documents
             # and normal history, but remove events tied to the deleted vault.

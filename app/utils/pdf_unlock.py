@@ -229,7 +229,6 @@ def saved_passwords(db: Session, owner_id: str | None) -> list[PdfPassword]:
         db.query(PdfPassword)
         .filter_by(owner_id=account)
         .order_by(PdfPassword.last_used_at.desc().nullslast(), PdfPassword.created_at.desc(), PdfPassword.id.desc())
-        .limit(25)
         .all()
     )
 
@@ -253,13 +252,14 @@ def record_password_use(db: Session, entry: PdfPassword, file_id: int) -> None:
         db.query(PdfPassword)
         .filter_by(id=entry.id, owner_id=entry.owner_id)
         .populate_existing()
-        .with_for_update(nowait=True)
+        .with_for_update()
         .one_or_none()
     )
     if not active or active.password_encrypted != expected:
         raise ValueError
     active.last_used_at = datetime.now(timezone.utc)
-    active.use_count += 1
+    # SQLite ignores FOR UPDATE, so increment in SQL even when two workers read the same count.
+    active.use_count = PdfPassword.use_count + 1
     db.add(
         ProcessingLog(
             file_id=file_id,
@@ -274,7 +274,11 @@ def _check_candidates(
     source: Path, target: Path, working: Path | None, deadline: float, entries: list[PdfPassword]
 ) -> int:
     try:
-        candidates = [read_saved_password(entry) for entry in entries]
+        candidates = []
+        for entry in entries:
+            if time.monotonic() >= deadline:
+                raise TimeoutError
+            candidates.append(read_saved_password(entry))
     except ValueError:
         raise PasswordUnavailableError from None
     payload = json.dumps([str(source), str(target), str(working) if working else None, deadline, candidates]).encode()

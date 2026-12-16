@@ -120,7 +120,7 @@ uses the password for this request only.
 
 If several PDFs share the password, select **Unlock all**. The result tells you how many
 documents were unlocked and how many still need a different password. Successful entries leave
-the list. You can make 20 manual attempts per account every 10 minutes. Checking all your
+the list. You can make 100 manual attempts per account every 5 minutes. Checking all your
 saved passwords counts as one attempt per document. If you reach the limit, wait before
 trying the remaining files. If the check times out, select one label or try fewer documents.
 
@@ -145,7 +145,12 @@ saves it once a document unlocks. On another protected PDF you can select the la
 else’s document can enter a password for that document only.
 
 Open **Account → PDF passwords** or **Manage saved PDF passwords** in either unlock form to visit `/account/pdf-passwords`.
-You can add up to 25 passwords and see when you added each one, when it last worked and how
+You can choose to automatically save successful passwords for your own documents. This is off
+by default. You can provide a label or use the suggested document number and rename it later.
+A known password keeps its existing label. Switching the option off leaves saved passwords
+in place. Wrong passwords and passwords for someone else's document are never saved.
+
+There is no fixed account limit. You can see when you added each password, when it last worked and how
 often it was used. Passwords are stored encrypted and never shown again. You can rename a
 label or delete an entry. To change the password, delete its entry and add it again.
 If encryption is unavailable, you can still unlock a document without saving the password.

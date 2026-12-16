@@ -12,11 +12,11 @@ from starlette.concurrency import run_in_threadpool
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
-from app.models import PdfPassword
+from app.models import PdfPassword, PdfPasswordPreference
 from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.utils.encryption import encrypt_value, is_encrypted, is_encryption_available
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
-from app.utils.pdf_unlock import saved_passwords
+from app.utils.pdf_unlock import read_saved_password, saved_passwords
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER
 from app.utils.user_scope import get_current_owner_id
 
@@ -33,7 +33,12 @@ class CreatePassword(RenamePassword):
     password: SecretStr = Field(min_length=1, max_length=256)
 
 
-def _schema(model: type[RenamePassword]) -> dict[str, Any]:
+class PasswordPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    auto_save: bool
+
+
+def _schema(model: type[BaseModel]) -> dict[str, Any]:
     return {"requestBody": {"required": True, "content": {"application/json": {"schema": model.model_json_schema()}}}}
 
 
@@ -59,7 +64,7 @@ def _label(value: str, locale: str) -> str:
 
 def password_write_lock(db: Session, owner: str):
     # Separate from the shared lifecycle lock held for this HTTP request. This
-    # covers the count and commit even for simultaneous first inserts on SQLite.
+    # serializes preference changes and new labels, including on SQLite.
     return account_lifecycle_lock(db, "pdf-passwords\0" + owner, exclusive=True)
 
 
@@ -71,8 +76,6 @@ def prepare_password(db: Session, owner: str, label: str, password: SecretStr, l
     owned = db.query(PdfPassword.id).filter_by(owner_id=owner)
     if owned.filter_by(label=label).first():
         raise HTTPException(409, translate("pdf_passwords.duplicate", locale))
-    if owned.count() >= 25:
-        raise HTTPException(409, translate("pdf_passwords.limit", locale))
     raw = password.get_secret_value()
     if label == raw.strip():
         raise HTTPException(422, translate("pdf_passwords.invalid_label", locale))
@@ -82,6 +85,33 @@ def prepare_password(db: Session, owner: str, label: str, password: SecretStr, l
     if not encrypted or encrypted == raw or not is_encrypted(encrypted):
         raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale))
     return PdfPassword(owner_id=owner, label=label, password_encrypted=encrypted)
+
+
+def auto_save_enabled(db: Session, owner: str) -> bool:
+    return db.query(PdfPasswordPreference.auto_save).filter_by(owner_id=owner).scalar() is True
+
+
+def remember_verified_password(
+    db: Session, owner: str, file_id: int, password: SecretStr, locale: str, label: str | None
+) -> None:
+    """Stage an opted-in owner's successful input under the write lock. Never commit before publication."""
+    # Do not keep a searchable hash of anyone's password. Compare in memory
+    # after successful decryption of the owner's document and preserve prior labels.
+    raw = password.get_secret_value()
+    for entry in db.query(PdfPassword).filter_by(owner_id=owner).yield_per(50):
+        try:
+            if read_saved_password(entry) == raw:
+                return
+        except ValueError:
+            raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale)) from None
+    if not label:
+        base = translate("pdf_passwords.auto_label", locale, file_id=file_id)
+        label = base
+        suffix = 1
+        while raw.strip() == label or db.query(PdfPassword.id).filter_by(owner_id=owner, label=label).first():
+            suffix += 1
+            label = f"{base} ({suffix})"
+    db.add(prepare_password(db, owner, label, password, locale))
 
 
 def owned_password(db: Session, owner: str, password_id: int, locale: str) -> PdfPassword:
@@ -123,12 +153,47 @@ def _commit(db: Session, locale: str, entry: PdfPassword | None = None) -> dict[
         raise HTTPException(503, translate("pdf_passwords.error", locale)) from None
 
 
+@router.get("/preferences")
+@require_login
+async def get_preferences(request: Request, response: Response, db: DbSession) -> dict[str, bool]:
+    response.headers["Cache-Control"] = "no-store"
+    return {"auto_save": await run_in_threadpool(auto_save_enabled, db, password_owner(request))}
+
+
+def _set_preference(db: Session, owner: str, enabled: bool, locale: str) -> dict[str, bool]:
+    if enabled and not is_encryption_available():
+        raise HTTPException(409, translate("pdf_passwords.encryption_unavailable", locale))
+    with password_write_lock(db, owner):
+        entry = db.query(PdfPasswordPreference).filter_by(owner_id=owner).one_or_none()
+        if entry is None:
+            db.add(PdfPasswordPreference(owner_id=owner, auto_save=enabled))
+        else:
+            entry.auto_save = enabled
+        _commit(db, locale)
+    return {"auto_save": enabled}
+
+
+@router.patch("/preferences", openapi_extra=_schema(PasswordPreferences))
+@require_login
+async def set_preferences(request: Request, db: DbSession) -> dict[str, bool]:
+    locale = _locale(request)
+    owner = password_owner(request)
+    try:
+        body = PasswordPreferences.model_validate_json(await request.body())
+    except ValidationError:
+        raise HTTPException(422, translate("pdf_unlock.invalid_request", locale)) from None
+    return await run_in_threadpool(_set_preference, db, owner, body.auto_save, locale)
+
+
 @router.get("")
 @require_login
-def list_passwords(request: Request, response: Response, db: DbSession, labels_only: bool = False) -> list:
+async def list_passwords(request: Request, response: Response, db: DbSession, labels_only: bool = False) -> list:
     """The data export contains just the labels."""
     response.headers["Cache-Control"] = "no-store"
-    owner = password_owner(request)
+    return await run_in_threadpool(_list_entries, db, password_owner(request), labels_only)
+
+
+def _list_entries(db: Session, owner: str, labels_only: bool) -> list:
     if labels_only:
         return [row.label for row in db.query(PdfPassword.label).filter_by(owner_id=owner).order_by(PdfPassword.id)]
     return [_public(row) for row in saved_passwords(db, owner)]
@@ -172,12 +237,14 @@ async def rename_password(request: Request, password_id: int, db: DbSession) -> 
     )
 
 
-@router.delete("/{password_id}", status_code=204)
-@require_login
-def delete_password(request: Request, password_id: int, db: DbSession) -> Response:
-    locale = _locale(request)
-    owner = password_owner(request)
+def _delete(db: Session, owner: str, password_id: int, locale: str) -> None:
     with password_write_lock(db, owner):
         db.delete(owned_password(db, owner, password_id, locale))
         _commit(db, locale)
+
+
+@router.delete("/{password_id}", status_code=204)
+@require_login
+async def delete_password(request: Request, password_id: int, db: DbSession) -> Response:
+    await run_in_threadpool(_delete, db, password_owner(request), password_id, _locale(request))
     return Response(status_code=204)
