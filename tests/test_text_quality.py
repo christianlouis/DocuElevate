@@ -1040,9 +1040,23 @@ def test_normal_and_short_text() -> None:
     assert not assess_text("x" * 200).usable
 
 
+def test_mirrored_technical_letter_is_unusable() -> None:
+    from app.utils.text_quality import assess_text
+
+    letter = (
+        "Dear workshop team, we have tested the replacement sensor on the original controller. "
+        "The input voltage was stable throughout the test. The output signal returned to normal after "
+        "we replaced the cable. Please record the result and the model number in the service log."
+    )
+    assert assess_text(letter).usable
+    reversed_text = assess_text(letter[::-1])
+    assert not reversed_text.usable
+    assert reversed_text.reason == "few_common_words"
+
+
 @pytest.mark.parametrize("category", ["english", "french", "other", "tables", "technical", "short"])
 def test_hard_good_documents(category: str) -> None:
-    """Check ten synthetic variants from each of the six acceptance groups."""
+    """Keep the original regressions and check ten distinct synthetic documents per group."""
     from app.utils.text_quality import assess_text
 
     other = [
@@ -1062,3 +1076,214 @@ def test_hard_good_documents(category: str) -> None:
             "short": f"Guten Tag, Anlage {i} wie besprochen. Viele Grüße",
         }
         assert assess_text(samples[category]).usable
+
+    def table(heading: str, pattern: str, items: str) -> str:
+        rows = [heading]
+        for n, label in enumerate(items.split(), 1):
+            rows.append(
+                pattern.format(
+                    label=label, n=n, amount=n * 12, balance=1000 - n * (n + 2) / 2, start=(n - 1) * 72, end=n * 72
+                )
+            )
+        return "\n".join(rows)
+
+    documents = {
+        "english": [
+            "Appointment confirmation. Your bicycle is booked for a spring service on Thursday at nine. Please "
+            "bring the key for the rear wheel and leave the lights fitted. We will call when the workshop has "
+            "checked the bearings and adjusted the brakes.",
+            "Notice of closure. Both footbridges across the canal will close for painting during the first week of "
+            "May. Follow the marked path along the west bank to the next crossing. The towpath remains open to "
+            "walkers throughout the work.",
+            "Receipt for donated books. The library has accepted two cartons of dictionaries, six atlases and a set "
+            "of gardening guides for the reading room. Volunteers will sort the books on Saturday before the "
+            "shelves open to the public.",
+            "Monthly energy statement. We calculated the charge using the meter reading from the end of June. Your "
+            "last instalment has cleared. If you have switched to a new tariff since then, the difference will "
+            "appear on the next statement.",
+            "Minutes of the garden committee meeting. The chair reported that the greenhouse roof had been "
+            "repaired. Members agreed to order a water tank before summer and asked the treasurer to obtain two "
+            "quotes for the new compost bins.",
+            "Application for a studio pass. Tick the days you wish to attend and list any tools you intend to "
+            "borrow. Access includes the shared workbench and the clay store. Keep a copy of this form until your "
+            "membership card arrives.",
+            "Shipping advice. Four crates of ceramic tiles left our warehouse this morning. The pallet will arrive "
+            "between noon and four tomorrow. Check the corners for damage before signing the receipt and keep all "
+            "packing materials for collection.",
+            "Training course outline. During our first session we will tune the instruments and learn a simple "
+            "round by ear. The second session covers reading music together. Sheet music is included in the fee and "
+            "can be collected at the door.",
+            "Change of venue for the winter fair. Heavy rain has left the field too soft for stalls. We have moved "
+            "the market to the exhibition hall near the station. Your ticket remains valid and the opening hours "
+            "are unchanged.",
+            "Warranty report. The technician found a loose seal around the door of the refrigerator. A new gasket "
+            "was fitted and the cabinet was cooled overnight. We measured four degrees on the middle shelf and "
+            "found no further leaks.",
+        ],
+        "french": [
+            "Avis de passage. Nous avons présenté votre colis au point de retrait ce matin. Pour le retirer, "
+            "veuillez apporter le bon de commande et une pièce valable. Le comptoir est ouvert du lundi au vendredi "
+            "de neuf heures à dix-huit heures.",
+            "Compte rendu de la réunion du quartier. Les habitants souhaitent planter des arbres le long du quai et "
+            "installer deux bancs près du pont. La mairie prépare un plan des travaux et présentera le budget au "
+            "prochain conseil.",
+            "Confirmation de réservation. Votre chambre donne sur le jardin et sera prête dès quinze heures. Le "
+            "petit déjeuner est servi dans la salle du rez-de-chaussée. Merci de prévenir la réception si vous "
+            "arrivez après vingt heures.",
+            "Bulletin de la médiathèque. Les documents empruntés pendant les vacances peuvent être rendus dans la "
+            "boîte près de la porte. La durée du prêt est prolongée pour les ouvrages dont la date de retour tombe "
+            "un dimanche.",
+            "Devis pour la rénovation du parquet. La première étape comprend le ponçage et le nettoyage du sol. "
+            "Nous appliquerons ensuite deux couches de vernis mat. Le montant indiqué inclut le déplacement et la "
+            "fourniture du matériel.",
+            "Attestation de présence. Nous confirmons que le groupe a participé aux trois ateliers de reliure du "
+            "mois de mars. Chaque séance a duré deux heures et les participants ont réalisé un carnet avec une "
+            "couverture en tissu.",
+            "Programme du festival des sciences. Le matin, les visiteurs découvrent les roches de la région. Une "
+            "expérience sur les couleurs est proposée à midi dans la cour. La journée se termine par une promenade "
+            "guidée au bord du lac.",
+            "Rappel de paiement. Sauf erreur de notre part, le solde de votre commande reste à régler. Le détail "
+            "des articles figure sur la deuxième page de cette lettre. Si vous avez déjà effectué le virement, "
+            "merci de ne pas tenir compte du rappel.",
+            "Demande de changement de formule. Je souhaite recevoir le journal chaque semaine au lieu de chaque "
+            "jour. Veuillez conserver mon adresse de livraison et me confirmer la date de prise en compte du "
+            "nouveau tarif par courrier.",
+            "Notice de montage du meuble. Posez les étagères sur une surface plane avant de fixer les pieds. Les "
+            "vis les plus courtes servent à assembler le tiroir. Vérifiez que la porte coulisse librement après le "
+            "réglage des charnières.",
+        ],
+        "other": [
+            "Estimados vecinos, el servicio de recogida de papel pasa al jueves por las obras del mercado. Les "
+            "pedimos que dejen las cajas dobladas junto a la entrada antes de las ocho. Muchas gracias por su "
+            "colaboración durante esta semana.",
+            "Confirmación de matrícula para el curso de dibujo. En la primera clase trabajaremos con lápices y "
+            "papel de distintos tamaños. El importe de los materiales está incluido en la cuota. Pueden recoger el "
+            "horario en nuestra oficina.",
+            "Gentile cliente, abbiamo ricevuto la sua richiesta di sostituzione delle sedie. Il corriere ritirerà "
+            "gli articoli al momento della consegna dei nuovi mobili. Grazie per aver conservato le scatole "
+            "originali con le etichette.",
+            "Programma della visita al museo. Il biglietto comprende una passeggiata nel giardino e un incontro con "
+            "gli artisti nella sala grande. Per i gruppi di oltre dieci persone è richiesta la prenotazione entro "
+            "la fine della settimana.",
+            "Bevestiging van uw inschrijving. U kunt de sleutel voor het nieuwe atelier ophalen bij de balie. Met "
+            "deze sleutel opent u ook het hek naast de ingang. Wilt u een extra kast huren, geef dit dan voor "
+            "vrijdag aan ons door.",
+            "Verslag van de onderhoudsbeurt. Onze monteur heeft het filter van de pomp vervangen en de druk in het "
+            "systeem gemeten. Bij dit verslag vindt u een overzicht van het materiaal en een voorstel voor de "
+            "volgende afspraak.",
+            "Sayın yolcularımız, yeni yaz tarifesi ile birlikte ilk tekne sabah sekizde kalkacak ve son sefer akşam "
+            "yapılacaktır. Bu değişiklik için ayrıca bilet almanız gerekmez. Hafta sonu seferleri hakkında bilgi "
+            "gişeden alınabilir.",
+            "Kütüphane üyeleri için duyuru. Bu ay çocuklar ve aileleri ile birlikte bahçede bir okuma günü "
+            "düzenliyoruz. Katılım ücretsizdir ancak oturma düzenini hazırlamak için cuma gününe kadar kayıt "
+            "yaptırmanızı rica ediyoruz.",
+            "Comunicado aos moradores. Durante as obras no telhado teremos mudanças nos horários dos elevadores. "
+            "Pedimos que mantenham os corredores livres enquanto os técnicos transportam os materiais. Agradecemos "
+            "desde já a colaboração.",
+            "Szanowni Państwo, przesyłamy potwierdzenie przyjęcia zgłoszenia dotyczącego wymiany okien. Pracownicy "
+            "skontaktują się telefonicznie w przyszłym tygodniu, aby uzgodnić dogodny termin pomiaru. Prosimy "
+            "zachować numer zamówienia.",
+        ],
+        "tables": [
+            table(
+                "Buchungstag Vorgang Ausgabe Saldo",
+                "2026-04-{n:02d} {label} -{n}.50 {balance:.2f} EUR",
+                "Miete Strom Gas Telefon Wasser Reinigung Fahrtkosten Porto",
+            ),
+            table(
+                "Item | Count | Rate | Net",
+                "{label} | {n} | 12.00 | {amount}.00 USD",
+                "Envelopes Staplers Folders Pens Fileracks Notebooks Markers Binders",
+            ),
+            table(
+                "Zählerstand Monat Anfang Ende Verbrauch",
+                "{label} {start:06d} {end:06d} 72 kWh",
+                "Januar Februar März April Mai Juni Juli August",
+            ),
+            table(
+                "Réf. Libellé Quantité Tarif TTC",
+                "F-{n:04d} {label} {n} 12,00 {amount},00 €",
+                "Rideaux Chaises Étagères Lampes Coussins Miroirs Tapis Horloges",
+            ),
+            table(
+                "Room Check-in Check-out Guests Nights",
+                "{label} 01/06/2026 03/06/2026 {n} 2",
+                "Cedar Ash Oak Maple Birch Willow Pine Hazel",
+            ),
+            table(
+                "Linie Haltestelle Ankunft Abfahrt Gleis",
+                "R{n} {label} 08:{n:02d} 08:{n:02d} {n}",
+                "Bahnhof Stadttor Rathaus Schloss Hafen Sportplatz Marktplatz Freibad",
+            ),
+            table(
+                "Produit Stock initial Entrées Sorties Stock final",
+                "{label} {amount:03d} 008 008 {amount:03d}",
+                "Abricots Artichauts Tomates Courgettes Oranges Carottes Aubergines Concombres",
+            ),
+            table(
+                "Job / Task / Hours / Team / Stage",
+                "WK-{n:03d} / {label} / {n}.5 / Studio / Done",
+                "Planning Drafting Illustration Layout Editing Proofreading Printing Binding",
+            ),
+            table(
+                "Messstelle Höhe Wind Feuchte Luftdruck",
+                "{label} {amount}m {n}km/h 64% 1013hPa",
+                "Talstation Bergstation Nordhang Schulhof Aussichtspunkt Waldweg Brücke Rathausdach",
+            ),
+            table(
+                "Fälligkeit Leistung Stunden Satz Betrag",
+                "{n:02d}.07.26 {label} {n} 12,00 {amount},00 EUR",
+                "Planung Zuschnitt Fräsen Bohren Montage Lackieren Verpacken Versand",
+            ),
+        ],
+        "technical": [
+            "Sensor MS-24 | Ambient limits −20 °C … +55 °C | Supply voltage 12–24 V DC | Typical current 12 mA | "
+            "Housing ABS | Protection class IP65 | Temperature resolution 0.1 °C | Sampling interval 500 ms | "
+            "Output signal 4–20 mA | Connector M12",
+            "Schaltplan Lüftungsgerät\nX1 Netzanschluss 230 V AC\nX2 Klemmenblock Lüfterrelais\nF1 Sicherung träge "
+            "500 mA\nM1 Gebläsemotor 35 W\nS1 Hauptschalter zweipolig\nL1 Statusleuchte grün\nP1 "
+            "Differenzdrucksensor analog\nK1 Relais Lüfterstufe",
+            "Bill of materials\nQty  Ref  Component  Footprint\n10 R1–R10 Resistor 10kΩ 0603\n4 C1–C4 Capacitor "
+            "100nF 0805\n1 U1 Voltage regulator 3.3V SOT23\n2 D1,D2 LED green 1206\n1 J1 Header 2x5 pins straight\n"
+            "1 PCB Controller revision B",
+            "def running_average(samples, width):\n    if width < 1:\n        raise ValueError('width must be "
+            "positive')\n    for index in range(width, len(samples) + 1):\n        window = samples[index - "
+            "width:index]\n        yield sum(window) / width",
+            "SELECT region, product_group, COUNT(*) AS units, SUM(net_price) AS revenue\nFROM monthly_sales\nWHERE "
+            "sale_day >= '2026-01-01' AND sale_day < '2026-04-01'\nGROUP BY region, product_group\nHAVING "
+            "SUM(net_price) > 1000\nORDER BY revenue DESC",
+            "[display]\nwidth = 1920\nheight = 1080\nrefresh_rate = 60\nbackground = navy\nfont_family = "
+            "sans-serif\n[export]\nformat = png\ncompression = medium\ntransparent = false\n[logging]\nenabled = "
+            "true\nlevel = warning\nrotate_days = 7",
+            "Guide technique du capteur optique. La distance entre la lentille et la surface à mesurer est de 35 "
+            "mm. Un voyant vert indique que le signal est stable. Pour enregistrer une nouvelle valeur, appuyez sur "
+            "la touche de mesure.",
+            "function groupByColor(swatches) {\n  const groups = new Map()\n  for (const swatch of swatches) {\n    "
+            "const group = groups.get(swatch.color) ?? []\n    group.push(swatch)\n    groups.set(swatch.color, "
+            "group)\n  }\n  return groups\n}",
+            "Calibration record\nProbe model TP-100\nReference bath accuracy ±0.02 K\nTest point 0 °C measured "
+            "+0.01 °C\nTest point 20 °C measured 20.03 °C\nTest point 50 °C measured 49.98 °C\nMaximum deviation "
+            "0.03 K\nResult within tolerance",
+            "Layout specification. The main panel uses a grid with three equal columns. At widths below 720 px the "
+            "panel switches to a single column. Images retain their aspect ratio and scale to fit the available "
+            "space in the parent element.",
+        ],
+        "short": [
+            "Hallo, die neue Skizze liegt bei. Bis morgen!",
+            "Dear team, could you confirm that the parcel arrived safely? Thanks.",
+            "Bonjour, voici le plan demandé. Bonne journée à toute l’équipe.",
+            "Bitte den alten Aushang nach der Sitzung abnehmen. Danke!",
+            "Geachte klant, uw bestelling staat klaar bij de balie. Met vriendelijke groet.",
+            "Muchas gracias por su ayuda. Nos vemos el martes en el taller.",
+            "Just a quick note to let you know the venue has changed. See the enclosed map.",
+            "Sehr geehrte Damen und Herren, hiermit bestätige ich den Eingang der Unterlagen.",
+            "Gentile cliente, la consegna è prevista per domani pomeriggio. Cordiali saluti.",
+            "Merhaba, toplantımız yarın saat onda başlayacak. Katılımınızı bekliyoruz.",
+        ],
+    }[category]
+    assert len(set(documents)) >= 10
+    assert all(len(text) < 200 if category == "short" else len(text) > 200 for text in documents)
+    flagged = {
+        index: result.reason for index, text in enumerate(documents, 1) if not (result := assess_text(text)).usable
+    }
+    assert not flagged, (category, flagged)

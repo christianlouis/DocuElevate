@@ -56,22 +56,26 @@ der die das den dem des ein eine einer einen einem und oder zu zur zum mit im in
 auf aus bei von vor für nach über durch um als bis ist sind war wird werden hat haben dass
 sie wir ihr ihre ihnen ich es sich auch nicht bitte rechnung datum seite betrag gesamt
 preis summe zahlung konto nummer betreff freundlichen grüßen sehr geehrte geehrter
+buchungstag saldo schaltplan sicherung relais
 the and of for from to with in on or by your you our we is was are as if this that it a
 an at be has have will not please invoice date page amount total price tax payment order
 number account balance reference description value data type system return code part
+item qty rate job task hours voltage current input output signal model test result
+width height format enabled true false
 le la les un une des de du dans et ou à au aux pour sur par avec en ce cette est sont
 nous vous votre notre que il elle ne pas merci facture date page montant total prix
 paiement compte numéro objet veuillez référence bonjour euros
 """.split()
 )
 _WORD_PATTERN = re.compile(r"[A-Za-zÄÖÜäöüß]{2,}")
-# Function words distinguish other Latin-script languages from random letter sequences.
+# Frequent words distinguish other Latin-script languages from random letter sequences.
 _OTHER_LANGUAGE = frozenset(
     """
 el los las del para con por factura importe fecha su una es gracias
 il gli le dei della per con fattura pagamento importo data una grazie
 het van voor een met uw deze dit factuur bedrag datum betaling
 bir ve bu için ile olan olarak fatura tarih toplam ödeme tutar
+szanowni prosimy numer aby kwota faktura oraz dla potwierdzenie
 """.split()
 )
 
