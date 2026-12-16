@@ -39,6 +39,7 @@ from app.views.settings import router as settings_router
 from app.views.setup_hub import router as setup_hub_router  # Setup hub for every user
 from app.views.share import router as share_router
 from app.views.shared_links import router as shared_links_router
+from app.views.split_review import router as split_review_router  # Split proposals of stack scans
 from app.views.status import router as status_router
 from app.views.subscriptions import router as subscriptions_router  # Pricing + subscription pages
 from app.views.system_reset import router as system_reset_router  # System reset / factory reset
@@ -50,6 +51,7 @@ from app.views.wizard import router as wizard_router
 # Create a main router that includes all the view routers
 router = APIRouter()
 router.include_router(wizard_router)  # Wizard first (for /setup)
+router.include_router(split_review_router)  # /files/splits, before any /files/{file_id} route
 router.include_router(db_wizard_router)  # Database wizard
 router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management

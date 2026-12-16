@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}{{ _("splits.page_title") }}{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-6xl px-4 py-6" x-data="splitReview()" x-init="load(true)">
+  {% call ui.page_header(_("splits.heading"), subtitle=_("splits.intro"), icon="fas fa-scissors") %}
+    {{ ui.button(_("splits.back_to_files"), variant="secondary", href="/files", icon="fas fa-arrow-left", size="sm") }}
+  {% endcall %}
+
+  <div class="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="{{ _('splits.tabs_aria') }}">
+    <template x-for="tab in tabs" :key="tab.key">
+      <button type="button" role="tab" :aria-selected="review === tab.key"
+              class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition"
+              :class="review === tab.key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200'"
+              @click="setReview(tab.key)">
+        <span x-text="tab.label"></span>
+        <span class="rounded-full bg-black/10 px-2 text-xs" x-text="counts[tab.key] ?? 0"></span>
+      </button>
+    </template>
+    <label class="ml-auto flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      <span>{{ _("splits.filter_status") }}</span>
+      <select x-model="statusFilter" @change="load(true)"
+              class="rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-800">
+        <option value="all">{{ _("splits.status_all") }}</option>
+        <option value="proposed">{{ _("splits.status_proposed") }}</option>
+        <option value="needs_review">{{ _("splits.status_needs_review") }}</option>
+      </select>
+    </label>
+  </div>
+
+  <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">{{ _("splits.what_happens") }}</p>
+
+  <template x-if="error">
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert" x-text="error"></div>
+  </template>
+
+  <template x-if="!loading && !items.length && !error">
+    <div>{{ ui.empty_state(_("splits.empty_title"), description=_("splits.empty_body"), icon="fas fa-scissors") }}</div>
+  </template>
+
+  <ul class="space-y-6">
+    <template x-for="item in items" :key="item.file_id">
+      <li class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <a :href="'/files/' + item.file_id" class="block truncate font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
+               x-text="item.filename || ('#' + item.file_id)"></a>
+            <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+              <span x-text="statusLabel(item.status)"
+                    :class="item.status === 'needs_review' ? 'font-semibold text-amber-700' : 'font-semibold text-emerald-700'"></span>
+              <span x-text="fmt(i18n.pages, item.page_count)"></span>
+              <span x-text="fmt(i18n.parts, item.part_count)"></span>
+              <span x-show="item.confidence !== null" x-text="fmt(i18n.confidence, Math.round((item.confidence || 0) * 100))"></span>
+              <span x-show="item.created_at" x-text="fmtDate(item.created_at)"></span>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <template x-if="item.review">
+              <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100"
+                    x-text="reviewLabel(item.review)"></span>
+            </template>
+            <template x-if="item.can_review">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        :disabled="busy === item.file_id" @click="judge(item, 'correct')">
+                  <i class="fas fa-check" aria-hidden="true"></i> {{ _("splits.btn_correct") }}</button>
+                <button type="button" class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                        :disabled="busy === item.file_id" @click="judge(item, 'wrong')">
+                  <i class="fas fa-xmark" aria-hidden="true"></i> {{ _("splits.btn_wrong") }}</button>
+                <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                        :disabled="busy === item.file_id" @click="judge(item, 'later')">
+                  {{ _("splits.btn_later") }}</button>
+                <button type="button" x-show="item.review" class="px-2 py-1.5 text-sm text-gray-500 hover:underline"
+                        :disabled="busy === item.file_id" @click="judge(item, null)">{{ _("splits.btn_reset") }}</button>
+              </div>
+            </template>
+            <template x-if="!item.can_review">
+              <span class="text-xs text-gray-400">{{ _("splits.read_only") }}</span>
+            </template>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap gap-4">
+          <template x-for="(part, index) in item.parts" :key="index">
+            <div class="rounded-lg border-2 p-2" :class="partColor(index)">
+              <p class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200"
+                 x-text="part.start === part.end ? fmt2(i18n.partLabelOne, index + 1, part.start) : fmt2(i18n.partLabel, index + 1, part.start + '–' + part.end)"></p>
+              <div class="flex flex-wrap gap-2">
+                <template x-for="page in pagesOf(item, part)" :key="page">
+                  <a :href="thumb(item.file_id, page, 1000)" target="_blank" rel="noopener"
+                     class="block overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-600"
+                     :title="fmt(i18n.pageTitle, page)">
+                    <img alt="" :src="thumb(item.file_id, page, 160)" loading="lazy" width="96" height="136"
+                         class="h-36 w-24 object-contain" :alt="fmt(i18n.pageTitle, page)">
+                  </a>
+                </template>
+                <template x-if="hiddenPages(item, part) > 0">
+                  <button type="button" class="flex h-36 w-24 items-center justify-center rounded border border-dashed border-gray-300 text-xs text-gray-500 hover:bg-gray-50"
+                          @click="item.expanded = true" x-text="fmt(i18n.morePages, hiddenPages(item, part))"></button>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </li>
+    </template>
+  </ul>
+
+  <div class="mt-6 flex justify-center" x-show="items.length < total">
+    {{ ui.button(_("splits.load_more"), variant="secondary", attrs={"@click": "load(false)", ":disabled": "loading"}) }}
+  </div>
+  <p class="mt-4 text-center text-sm text-gray-400" x-show="loading">{{ _("splits.loading") }}</p>
+</div>
+
+<script>
+function splitReview() {
+  const i18n = {{ {
+    "pages": _("splits.meta_pages"),
+    "parts": _("splits.meta_parts"),
+    "confidence": _("splits.meta_confidence"),
+    "partLabel": _("splits.part_label"),
+    "partLabelOne": _("splits.part_label_one"),
+    "pageTitle": _("splits.page_title_n"),
+    "morePages": _("splits.more_pages"),
+    "failed": _("splits.failed"),
+    "proposed": _("splits.status_proposed"),
+    "needs_review": _("splits.status_needs_review"),
+    "correct": _("splits.review_correct"),
+    "wrong": _("splits.review_wrong"),
+    "later": _("splits.review_later"),
+    "open": _("splits.tab_open"),
+  } | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const PAGE_SIZE = 20;
+  const PAGES_PER_PART = 6;
+  const COLORS = [
+    'border-indigo-400', 'border-emerald-400', 'border-amber-400',
+    'border-rose-400', 'border-sky-400', 'border-violet-400',
+  ];
+
+  return {
+    i18n,
+    tabs: [
+      { key: 'open', label: i18n.open },
+      { key: 'correct', label: i18n.correct },
+      { key: 'wrong', label: i18n.wrong },
+      { key: 'later', label: i18n.later },
+    ],
+    review: 'open', statusFilter: 'all',
+    items: [], total: 0, counts: {}, loading: false, error: '', busy: null,
+
+    fmt(text, n) { return String(text).replace('{n}', n); },
+    fmt2(text, n, pages) { return String(text).replace('{n}', n).replace('{pages}', pages); },
+    fmtDate(value) { try { return new Date(value).toLocaleDateString(); } catch (e) { return ''; } },
+    statusLabel(value) { return i18n[value] || value; },
+    reviewLabel(value) { return i18n[value] || value; },
+    partColor(index) { return COLORS[index % COLORS.length]; },
+    thumb(fileId, page, width) {
+      return '/api/files/' + encodeURIComponent(fileId) + '/pages/' + encodeURIComponent(page) + '/thumbnail?width=' + width;
+    },
+    pagesOf(item, part) {
+      const last = item.expanded ? part.end : Math.min(part.end, part.start + PAGES_PER_PART - 1);
+      const pages = [];
+      for (let p = part.start; p <= last; p += 1) pages.push(p);
+      return pages;
+    },
+    hiddenPages(item, part) {
+      return item.expanded ? 0 : Math.max(0, part.end - part.start + 1 - PAGES_PER_PART);
+    },
+
+    setReview(key) { this.review = key; this.load(true); },
+
+    async load(reset) {
+      this.loading = true;
+      this.error = '';
+      const offset = reset ? 0 : this.items.length;
+      const params = new URLSearchParams({ review: this.review, status: this.statusFilter, limit: PAGE_SIZE, offset });
+      try {
+        const response = await fetch('/api/document-splits?' + params.toString(), { credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = await response.json();
+        const fresh = data.items.map((item) => Object.assign({ expanded: false }, item));
+        this.items = reset ? fresh : this.items.concat(fresh);
+        this.total = data.total;
+        this.counts = data.counts;
+      } catch (err) {
+        this.error = i18n.failed;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async judge(item, verdict) {
+      this.busy = item.file_id;
+      this.error = '';
+      try {
+        const response = await fetch('/api/document-splits/' + encodeURIComponent(item.file_id) + '/review', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify({ review: verdict }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        const before = item.review || 'open';
+        const after = verdict || 'open';
+        this.counts[before] = Math.max(0, (this.counts[before] || 0) - 1);
+        this.counts[after] = (this.counts[after] || 0) + 1;
+        item.review = verdict;
+        if (this.review !== 'all' && this.review !== after) {
+          this.items = this.items.filter((other) => other.file_id !== item.file_id);
+          this.total = Math.max(0, this.total - 1);
+        }
+      } catch (err) {
+        this.error = i18n.failed;
+      } finally {
+        this.busy = null;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

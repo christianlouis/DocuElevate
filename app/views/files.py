@@ -24,6 +24,7 @@ from app.utils.pipeline_stages import (
 )
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
+from app.views.split_review import count_open_split_proposals
 
 router = APIRouter()
 
@@ -294,6 +295,7 @@ def files_page(
                 "upload_max_file_size": settings.max_upload_size,
                 "upload_queue_delay_ms": settings.upload_queue_delay_ms,
                 "upload_enable_deduplication": settings.enable_deduplication,
+                "open_split_proposals": count_open_split_proposals(db, request),
             },
         )
     except Exception as e:
