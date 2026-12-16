@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentReviewItem, FileRecord, FileShare, TribeMembership
+from app.utils.start_page import build_start_page
 
 pytestmark = pytest.mark.integration
 QUEUE = "/api/review-queue/"
@@ -126,6 +127,58 @@ def test_bulk_changes_only_pending_owned_items(client: TestClient, db_session: S
     for ids in ([], list(range(1, 202)), [True], [-1]):
         assert client.post(QUEUE + "bulk-resolve", json={"item_ids": ids, "status": status}).status_code == 422
     assert client.post(QUEUE + "bulk-resolve", json={"item_ids": [one.id], "status": "pending"}).status_code == 422
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_shared_editor_cannot_close_a_foreign_review_directly(client: TestClient, db_session: Session) -> None:
+    """Keep the editor's file permissions separate from access to the owner's queue."""
+    foreign = _review(db_session, "Shared", owner="bob")
+    db_session.add(FileShare(file_id=foreign.file_id, owner_id="bob", shared_with_user_id="alice", role="editor"))
+    db_session.commit()
+    assert client.get(QUEUE).json()["total"] == 0
+    with patch("app.api.review_queue.invalidate_attention_counts") as invalidate:
+        for item_id in (foreign.id, 99999):
+            assert client.post(QUEUE + f"{item_id}/resolve", json={"status": "dismissed"}).status_code == 404
+        invalidate.assert_not_called()
+    db_session.refresh(foreign)
+    assert foreign.status == "pending"
+    with patch("app.api.files.invalidate_attention_counts") as invalidate:
+        url = f"/api/files/{foreign.file_id}/metadata"
+        assert client.patch(url, json={"title": "Checked"}).status_code == 200
+        invalidate.assert_called_once_with("bob")
+        assert client.patch(url, json={"title": "Updated"}).status_code == 200
+        invalidate.assert_called_once_with("bob")
+    db_session.refresh(foreign)
+    assert foreign.status == "resolved" and foreign.resolved_by == "alice"
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_review_count_stays_live_and_actions_invalidate_the_owner_key(client: TestClient, db_session: Session) -> None:
+    """Reprocessing keeps a review pending. Closing it immediately updates the start page."""
+    pending = _review(db_session, "Pending")
+    _review(db_session, "Foreign", owner="bob")
+    db_session.commit()
+    request = Request({"type": "http", "headers": []})
+    cached = {"failed": 2, "delivery_incomplete": 1}
+    with (
+        patch("app.utils.start_page.cache_get", return_value=cached) as read,
+        patch("app.utils.start_page.cache_delete") as reset,
+        patch("app.api.files._reprocess_source_path", return_value="sample.pdf"),
+        patch("app.api.files.process_document.delay", return_value=Mock(id="queued")),
+    ):
+        attention = build_start_page(db_session, request, "alice", None, 1)["attention"]
+        assert attention["review_count"] == 1 and attention["total"] == 4
+        key = read.call_args.args[0]
+        assert client.post(f"/api/files/{pending.file_id}/reprocess").status_code == 200
+        reset.assert_called_once_with(key)
+        reset.reset_mock()
+        assert client.get(QUEUE).json()["total"] == 1
+        url = QUEUE + f"{pending.id}/resolve"
+        assert client.post(url, json={}).status_code == 200
+        assert client.post(url, json={}).status_code == 409
+        reset.assert_called_once_with(key)
+        attention = build_start_page(db_session, request, "alice", None, 1)["attention"]
+        assert attention["review_count"] == 0 and attention["total"] == 3
 
 
 @pytest.mark.usefixtures("signed_in")

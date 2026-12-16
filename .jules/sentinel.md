@@ -176,3 +176,9 @@
 - **Vulnerability.** CodeQL flagged a path from request language preferences to translation filenames in the new metadata endpoints. Existing membership checks already restricted accepted languages.
 - **Learning.** A validated input can still carry request data into a filesystem operation.
 - **Prevention.** Look up the preference in the supported language catalog and use the catalog's own code or the default. Tests cover a valid preference and an unsupported path.
+
+## 2026-12-16 - Review queue ownership
+
+- **Vulnerability.** A named document editor could close an item in another user's personal review queue through the single-item endpoint.
+- **Learning.** A shared document can grant editing rights while its review stays in the owner's work list.
+- **Prevention.** Limit both single and bulk resolutions to the same owned documents as the list. Test a shared editor and an unknown review ID alongside normal metadata corrections.

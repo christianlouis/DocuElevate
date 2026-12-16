@@ -1355,7 +1355,8 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     record = _editable_file(request, file_id, db)
     now = datetime.now(timezone.utc)
     reviewer = get_current_owner_id(request)
-    pending = db.query(DocumentReviewItem).filter_by(file_id=file_id, status="pending")
+    review_owner = record.owner_id if settings.multi_user_enabled else reviewer
+    pending = db.query(DocumentReviewItem).filter_by(file_id=file_id, status="pending").all()
     for item in pending:
         item.status = "resolved"
         item.resolved_at = now
@@ -1369,6 +1370,8 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     )
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     db.commit()
+    if pending:
+        await run_in_threadpool(invalidate_attention_counts, review_owner)
     return {"metadata": metadata, "refile_available": delivered is not None}
 
 

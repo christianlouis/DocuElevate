@@ -801,7 +801,9 @@ Send 1 to 200 positive review item IDs and a status of `resolved` or `dismissed`
 The response `{"changed_ids": [15]}` lists only reviews changed by this request.
 Items already closed, unknown IDs and documents belonging to other accounts are skipped.
 For a single item, `POST /api/review-queue/{item_id}/resolve` also accepts a note
-and validated metadata corrections.
+and validated metadata corrections. The endpoint returns 404 for unknown items
+and for items in another user's queue, even when the document is shared.
+Document editors can still correct metadata through the file endpoint.
 
 ### Process Control
 

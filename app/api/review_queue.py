@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, defer
 
 from app.auth import require_login
@@ -14,7 +14,7 @@ from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.metadata_prompt import filename_date
 from app.utils.start_page import invalidate_attention_counts, own_files
-from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+from app.utils.user_scope import get_current_owner_id, has_file_role
 
 router = APIRouter(prefix="/review-queue", tags=["review-queue"])
 
@@ -109,7 +109,7 @@ def review_items(
     else:
         nothing = or_(func.coalesce(DocumentReviewItem.confidence_score, -1) == 0, ~has_text)
         count = func.count(DocumentReviewItem.id)
-        all_items, unrecognised = query.with_entities(count, count.filter(nothing)).one()
+        all_items, unrecognised = query.with_entities(count, func.count(case((nothing, 1)))).one()
         counts = {"all": all_items, "nothing": unrecognised, "unsure": all_items - unrecognised}
         result["counts"] = counts
         total = counts[group]
@@ -124,8 +124,8 @@ def review_items(
     order = {
         "newest": (created.desc(), item_id.desc()),
         "oldest": (created.asc(), item_id.asc()),
-        "confidence_asc": (score.asc().nulls_last(), created.desc(), item_id.desc()),
-        "confidence_desc": (score.desc().nulls_last(), created.desc(), item_id.desc()),
+        "confidence_asc": (score.is_(None), score.asc(), created.desc(), item_id.desc()),
+        "confidence_desc": (score.is_(None), score.desc(), created.desc(), item_id.desc()),
     }
     rows = query.options(defer(FileRecord.ocr_text)).order_by(*order[sort]).offset(offset).limit(limit)
     result["items"] = [_to_review_response(item, record, present) for item, record, present in rows]
@@ -182,27 +182,28 @@ def bulk_resolve_review_items(body: BulkReviewResolution, request: Request, db: 
 @router.post("/{item_id}/resolve", summary="Edit metadata and resolve a review item")
 @require_login
 def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, db: DbSession) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
     row = (
         db.query(DocumentReviewItem, FileRecord)
         .join(FileRecord, DocumentReviewItem.file_id == FileRecord.id)
         .filter(DocumentReviewItem.id == item_id)
     )
-    row = apply_owner_filter(row, request).with_for_update().first()
+    row = own_files(row, request, owner_id).with_for_update().first()
     if not row:
         raise HTTPException(status_code=404, detail="Review item not found")
     item, file_record = row
-    if not has_file_role(file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+    if not has_file_role(file_record, owner_id, db, minimum_role=FILE_SHARE_ROLE_EDITOR):
         raise HTTPException(status_code=404, detail="Review item not found")
     if item.status != "pending":
         raise HTTPException(status_code=409, detail="Review item has already been resolved")
     if body.metadata is not None:
         apply_metadata_patch(file_record, body.metadata)
     item.status = body.status
-    item.resolved_by = get_current_owner_id(request)
+    item.resolved_by = owner_id
     item.resolution_note = body.note
     item.resolved_at = datetime.now(timezone.utc)
     db.commit()
-    invalidate_attention_counts(get_current_owner_id(request))
+    invalidate_attention_counts(owner_id)
     db.refresh(item)
     return _to_review_response(item, file_record)
 
