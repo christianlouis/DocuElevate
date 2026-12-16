@@ -14,7 +14,14 @@ from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
 from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
-from app.utils.ai_quality import default_level, model_for, quality_kwargs, resolve_level
+from app.utils.ai_quality import (
+    allow_unbound_document,
+    default_level,
+    model_for,
+    quality_kwargs,
+    resolve_level,
+    superseded_level,
+)
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
@@ -72,33 +79,46 @@ def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[s
         return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
 
 
-def _task_choice(file_id: int | None, requested: str | None) -> tuple[str, dict[str, str] | None]:
+def _task_choice(file_id: int | None, requested: str | None) -> tuple[str, dict[str, str] | None, str | None] | None:
     """Bind the click and any own key to the same scoped file, including its Tribe."""
     from app.database import SessionLocal as session_factory
 
     if file_id is not None:
         with session_factory() as db:
             record = db.get(FileRecord, file_id)
-            if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
-                return resolve_level(record, requested), effective_ai_config(
-                    record.owner_id, db=db, tribe_id=record.tribe_id
+            if record:
+                if not has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+                    return None
+                if superseded_level(requested, record.ai_quality_level):
+                    # An earlier message must not reset a later, more thorough choice.
+                    return None
+                return (
+                    resolve_level(record, requested),
+                    effective_ai_config(record.owner_id, db=db, tribe_id=record.tribe_id),
+                    record.ai_quality_level,
                 )
-    return default_level(), None
+    return (default_level(), None, None) if allow_unbound_document() else None
 
 
-def _metadata_for_embedding(file_id: int | None, extracted: dict) -> dict:
+def _metadata_for_embedding(file_id: int | None, extracted: dict, observed: str | None = None) -> dict | None:
     """Reapply manual fields under the owner context bound by the Celery task guard."""
     from app.database import SessionLocal as session_factory
 
     if file_id is not None:
         with session_factory() as db:
-            record = db.get(FileRecord, file_id)
-            if record and has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+            record = db.get(FileRecord, file_id, with_for_update=True)
+            if record:
+                if not has_file_role(record, current_ai_owner(), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+                    return None
+                if extracted and record.ai_quality_level != observed:
+                    return None
                 current = stored_metadata(record)
                 if extracted and record.ai_quality_level != extracted["quality_level"]:
                     record.ai_quality_level = extracted["quality_level"]
                     db.commit()
                 return preserve_edits(current, extracted) if extracted else current
+    if not allow_unbound_document():
+        return None
     return preserve_edits({}, extracted)
 
 
@@ -139,11 +159,17 @@ def extract_metadata_with_gpt(
                     file_id = file_record.id
 
     ai_off_for_account = not ai_enabled_for_file(file_id)
-    level, own = (
-        (default_level(), None)
+    choice = (
+        (default_level(), None, None)
         if ai_off_for_account
         else _task_choice(file_id, quality_kwargs(self, quality_level).get("quality_level"))
     )
+    if choice is None:
+        log_task_progress(
+            task_id, "extract_metadata_with_gpt", "skipped", "Document access or selection changed", file_id=file_id
+        )
+        return {"skipped": True}
+    level, own, observed = choice
     if ai_off_for_account or (own is None and not is_ai_provider_configured()):
         provider = (settings.ai_provider or "openai").lower()
         if ai_off_for_account:
@@ -159,6 +185,8 @@ def extract_metadata_with_gpt(
             file_id=file_id,
         )
         existing = _metadata_for_embedding(file_id, {})
+        if existing is None:
+            return {"skipped": True}
         embed_metadata_into_pdf.delay(filename, cleaned_text, existing, file_id)
         return {"s3_file": os.path.basename(filename), "metadata": existing, "skipped": True}
 
@@ -275,11 +303,16 @@ def extract_metadata_with_gpt(
 
         # Trigger the next step: embedding metadata into the PDF
         # Pass the filename (can be basename or full path) so embed_metadata_into_pdf can find the file on disk
+        metadata = _metadata_for_embedding(file_id, metadata, observed)
+        if metadata is None:
+            log_task_progress(
+                task_id, "extract_metadata_with_gpt", "skipped", "Document access or selection changed", file_id=file_id
+            )
+            return {"skipped": True}
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id
         )
-        metadata = _metadata_for_embedding(file_id, metadata)
         embed_metadata_into_pdf.delay(filename, cleaned_text, metadata, file_id)
 
         return {"s3_file": os.path.basename(filename), "metadata": metadata}

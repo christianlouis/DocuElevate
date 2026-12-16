@@ -1,6 +1,8 @@
 """Level choices across the document summary, confidence review and failed work list."""
 
 import json
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -84,3 +86,41 @@ def test_own_key_and_ai_opt_out(client: TestClient, db_session: Session, documen
         assert "data-quality-level" not in page and "retryAll(true)" not in page
         assert ("Your own AI key is used." in page) is own_key
         assert ("Process again" in page) is own_key
+
+
+def test_own_key_retry_never_queues_a_paid_instance_choice(
+    client: TestClient, db_session: Session, document: FileRecord, tmp_path: Path
+) -> None:
+    """Removing an own key after dispatch cannot revive a previous instance upgrade."""
+    source = tmp_path / "scan.pdf"
+    source.write_bytes(b"%PDF-1.6")
+    document.original_file_path = str(source)
+    document.ai_quality_level = "maximal"
+    db_session.add(
+        UserProfile(
+            user_id="owner",
+            ai_processing_enabled=True,
+            ai_byok_provider="openai",
+            ai_byok_model="private-alias-user",
+            ai_byok_api_key=encrypt_value("synthetic-key"),
+        )
+    )
+    db_session.commit()
+    with (
+        patch("app.api.files.process_document.delay", return_value=Mock(id="single")) as publish,
+        patch("app.api.files.process_document.apply_async", return_value=Mock(id="batch")) as bulk,
+    ):
+        for body in (None, {"quality_level": "maximal"}):
+            assert client.post(f"/api/files/{document.id}/reprocess", json=body).status_code == 200
+            publish.assert_called_once_with(str(source), original_filename="scan.pdf", file_id=document.id)
+            publish.reset_mock()
+        assert client.post("/api/files/bulk-reprocess", json=[document.id]).status_code == 200
+        publish.assert_called_once_with(str(source), file_id=document.id)
+        for step_up in (False, True):
+            response = client.post("/api/files/bulk-reprocess", json={"file_ids": [document.id], "step_up": step_up})
+            assert response.status_code == 200 and response.json()["at_top"] == []
+            bulk.assert_called_once()
+            assert bulk.call_args.kwargs["kwargs"] == {"file_id": document.id}
+            bulk.reset_mock()
+    db_session.refresh(document)
+    assert document.ai_quality_level == "maximal"

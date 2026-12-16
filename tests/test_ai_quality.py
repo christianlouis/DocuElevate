@@ -211,24 +211,33 @@ def test_consent_before_publication(
 
 
 @pytest.mark.parametrize(
-    ("explicit", "retries", "own", "expected"),
+    ("explicit", "retries", "own", "redelivered", "expected"),
     [
-        (None, 0, False, "standard"),
-        ("gruendlich", 0, False, "gruendlich"),
-        ("gruendlich", 1, False, "standard"),
-        ("maximal", 0, False, "standard"),
-        ("gruendlich", 0, True, "gruendlich"),
+        (None, 0, False, False, "standard"),
+        ("gruendlich", 0, False, False, "gruendlich"),
+        ("gruendlich", 1, False, False, "standard"),
+        ("gruendlich", 0, False, True, "standard"),
+        ("maximal", 0, False, False, "standard"),
+        ("gruendlich", 0, True, False, "gruendlich"),
     ],
 )
 def test_provider_only_uses_verified_click(
-    document: FileRecord, db_session: Session, explicit: str | None, retries: int, own: bool, expected: str
+    document: FileRecord,
+    db_session: Session,
+    explicit: str | None,
+    retries: int,
+    own: bool,
+    redelivered: bool,
+    expected: str,
 ) -> None:
     factory = sessionmaker(bind=db_session.get_bind())
     provider = Mock()
     provider._forced_model = "account-choice" if own else None
     provider.chat_completion.return_value = '{"document_type":"Invoice","quality_level":"maximal"}'
     module = "app.tasks.extract_metadata_with_gpt."
-    extract_metadata_with_gpt.push_request(retries=retries, id="quality-test")
+    extract_metadata_with_gpt.push_request(
+        retries=retries, delivery_info={"redelivered": redelivered}, id="quality-test"
+    )
     try:
         with (
             patch(module + "SessionLocal", factory),
@@ -288,16 +297,16 @@ def test_own_key_hides_upgrade(document: FileRecord, client: TestClient) -> None
         assert "test-key" not in response.text and "private-" not in response.text
 
 
-@pytest.mark.parametrize("retries", [0, 1])
-def test_rotation_handoff_strips_retries(retries: int) -> None:
-    rotate_pdf_pages.push_request(retries=retries, id="rotation")
+@pytest.mark.parametrize(("retries", "redelivered"), [(0, False), (1, False), (0, True)])
+def test_rotation_handoff_strips_retries(retries: int, redelivered: bool) -> None:
+    rotate_pdf_pages.push_request(retries=retries, delivery_info={"redelivered": redelivered}, id="rotation")
     try:
         with (
             patch("app.tasks.rotate_pdf_pages.log_task_progress"),
             patch("app.tasks.rotate_pdf_pages.extract_metadata_with_gpt.delay") as publish,
         ):
             rotate_pdf_pages.__wrapped__("x.pdf", "text", {}, 5, quality_level="gruendlich")
-            assert publish.call_args.kwargs == ({} if retries else {"quality_level": "gruendlich"})
+            assert publish.call_args.kwargs == ({} if retries or redelivered else {"quality_level": "gruendlich"})
     finally:
         rotate_pdf_pages.pop_request()
 
@@ -355,3 +364,37 @@ def test_settings_display_never_exposes_models(configured: None) -> None:
     from app.utils.config_validator.settings_display import get_settings_for_display
 
     assert "private-maximal" not in str(get_settings_for_display(show_values=True))
+
+
+@pytest.mark.parametrize("reason", ["access", "newer_click", "while_running"])
+def test_worker_rechecks_scope_and_selection(document: FileRecord, db_session: Session, reason: str):
+    factory = sessionmaker(bind=db_session.get_bind())
+    if reason == "newer_click":
+        document.ai_quality_level = "maximal"
+        db_session.commit()
+    module = "app.tasks.extract_metadata_with_gpt."
+    provider = Mock()
+
+    def next_click(*args, **kwargs):
+        document.ai_quality_level = "maximal"
+        db_session.commit()
+        return '{"document_type":"Invoice"}'
+
+    provider.chat_completion.side_effect = next_click
+    with (
+        patch(module + "SessionLocal", factory),
+        patch("app.database.SessionLocal", factory),
+        ai_owner_scope("other" if reason == "access" else "alice"),
+        patch(module + "is_ai_provider_configured", return_value=True),
+        patch(module + "get_ai_provider", return_value=provider),
+        patch(module + "log_task_progress"),
+        patch(module + "embed_metadata_into_pdf.delay") as embed,
+    ):
+        result = extract_metadata_with_gpt.__wrapped__(
+            "test.pdf", "Test document", document.id, quality_level="gruendlich"
+        )
+    assert result["skipped"] is True
+    assert provider.chat_completion.call_count == int(reason == "while_running")
+    embed.assert_not_called()
+    db_session.refresh(document)
+    assert document.ai_quality_level == ("gruendlich" if reason == "access" else "maximal")

@@ -838,14 +838,16 @@ class BulkReprocessRequest(BaseModel):
 
 
 def _queue_reprocessing(
-    db: Session, record: FileRecord, path: str, level: str, *, bulk: bool = False, work_list: bool = False
+    db: Session, record: FileRecord, path: str, level: str | None, *, bulk: bool = False, work_list: bool = False
 ) -> Any:
     """Commit the click before dispatch so even a fast worker can verify the exact level."""
     previous = record.ai_quality_level
     kwargs: dict[str, Any] = {"file_id": record.id}
-    if len(levels()) > 1:
+    # A retry with an own key must not authorize an instance upgrade if the key disappears while queued.
+    if level is not None and len(levels()) > 1:
         kwargs["quality_level"] = level
-    if previous != level:
+    changed = level is not None and previous != level
+    if changed:
         record.ai_quality_level = level
         db.commit()
     try:
@@ -863,7 +865,7 @@ def _queue_reprocessing(
         finally:
             bulk_reprocess.reset(token)
     except Exception:
-        if previous != level:
+        if changed:
             db.refresh(record, with_for_update=True)
             if record.ai_quality_level == level:
                 record.ai_quality_level = previous
@@ -926,7 +928,7 @@ def bulk_reprocess_files(request: Request, file_ids: List[int] | BulkReprocessRe
                     )
                     continue
 
-                level = info["quality_level"]
+                level = None if info["uses_own_key"] else info["quality_level"]
                 if step_up and info["next_quality_level"]:
                     level = info["next_quality_level"]
                 task = _queue_reprocessing(db, file_record, source_file, level, bulk=True, work_list=work_list)
@@ -1689,7 +1691,7 @@ def reprocess_single_file(request: Request, file_id: int, db: DbSession, body: R
                 detail="File not found on disk (neither the original nor the local copy exists). Cannot reprocess.",
             )
 
-        task = _queue_reprocessing(db, file_record, source_file, level)
+        task = _queue_reprocessing(db, file_record, source_file, None if info["uses_own_key"] else level)
         invalidate_attention_counts(get_current_owner_id(request))
 
         logger.info(

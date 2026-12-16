@@ -38,6 +38,11 @@ def levels() -> dict[str, str]:
         return fallback
 
 
+def allow_unbound_document() -> bool:
+    """Only legacy single-account jobs may process a file outside the document table."""
+    return not settings.multi_user_enabled
+
+
 def default_level() -> str:
     """Return the operator's default, or the first available level."""
     configured = levels()
@@ -58,6 +63,11 @@ def next_level(level_key: str) -> str | None:
     return keys[keys.index(level_key) + 1]
 
 
+def superseded_level(requested: str | None, stored: str | None) -> bool:
+    """An older queued click must not overwrite progress made by a later click."""
+    return bool(requested in _KEYS and stored in _KEYS and _KEYS.index(requested) < _KEYS.index(stored))
+
+
 def current_level(file_record: Any) -> str:
     """A missing or retired key is displayed as the configured default."""
     key = file_record.ai_quality_level
@@ -73,7 +83,9 @@ def resolve_level(file_record: Any, requested: str | None) -> str:
 
 def quality_kwargs(task: Any, quality_level: str | None) -> dict[str, str]:
     """Celery retries reuse kwargs. Strip the click on every retry, including intermediate steps."""
-    if quality_level and not task.request.retries:
+    # A broker can restore the original message with the retry count still
+    # at zero after a worker loss or a requeue.
+    if quality_level and not task.request.retries and not (task.request.delivery_info or {}).get("redelivered"):
         return {"quality_level": quality_level}
     return {}
 
