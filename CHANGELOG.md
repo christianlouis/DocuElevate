@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.247.0 (2026-12-16)
+
+### Features
+
+- **attention**: Resolve delivery failures by destination and cause
+  ([#1478](https://github.com/christianlouis/DocuElevate/pull/1478),
+  [`655d4af`](https://github.com/christianlouis/DocuElevate/commit/655d4af05a18531309a1c90e42ee76a69c1cb124))
+
+
 ## v0.246.0 (2026-12-16)
 
 ### Features
