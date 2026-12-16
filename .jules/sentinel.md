@@ -159,6 +159,12 @@
 - **Learning.** A key for the instance's own AI endpoint can point at any route the gateway offers, so a Tribe admin must not be able to set it; keys must never leak across Tribes or back to the browser.
 - **Prevention.** `instance` keys only by instance admins (Tribe admins can neither overwrite nor remove them); provider keys only by Tribe admins, only for offered providers/models, fixed public endpoints. A file's Tribe key is only used when the owner is a member of that Tribe. Keys are encrypted, responses carry a hint only, and an undecryptable key raises instead of falling back.
 
+## 2026-12-16 - Delivery retries
+
+- **Vulnerability.** A read-only viewer could request an upload through the subtask endpoint. Concurrent bulk requests could also queue a failed delivery twice.
+- **Learning.** A file visible through a share may be read-only. Another request may claim a failed delivery between selection and dispatch.
+- **Prevention.** Check editor permission on every retry path and claim eligible steps before publication. Keep the global Notion destination unavailable in multi-user mode.
+
 ## 2026-12-15 - [Operator page for shared Tribes]
 
 - **Vulnerability.** Not a fix but a new privileged path: the instance admin can add accounts to a shared Tribe without an invitation.

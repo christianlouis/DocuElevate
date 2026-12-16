@@ -1,6 +1,7 @@
 """One-off destination choices using synthetic PDFs and mocked providers."""
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
@@ -14,7 +15,7 @@ from app.tasks.prepare_delivery_copy import prepare_delivery_copy
 from app.tasks.upload_to_notion import upload_to_notion
 from app.tasks.upload_to_user_integration import upload_to_user_integration
 from app.utils.pdf_delivery import delivery_path
-from app.utils.step_timeout import PREPARING_DELIVERY_COPY
+from app.utils.step_timeout import PREPARING_DELIVERY_COPY, mark_stalled_steps_as_failed
 from app.utils.upload_priority import inherit_upload_priority
 
 DESTINATION = "upload_to_user_integration_7"
@@ -102,10 +103,80 @@ def test_options_override_and_duplicate(client: TestClient, delivery, db_session
 
 
 def test_read_only_file_cannot_retry(client: TestClient, delivery) -> None:
-    with patch("app.api.files.has_file_role", return_value=False), patch.object(upload_to_user_integration, "delay") as send:
+    with (
+        patch("app.api.files.has_file_role", return_value=False),
+        patch.object(upload_to_user_integration, "delay") as send,
+    ):
         assert client.post(URL, json=BODY).status_code == 404
+        assert client.post("/api/files/1/retry-subtask", params={"subtask_name": DESTINATION}).status_code == 404
         assert client.post("/api/files/bulk-redeliver", json={"file_ids": [1]}).json()["queued"] == []
         send.assert_not_called()
+
+
+@pytest.mark.parametrize("provider", ["evernote", "icloud", "notion", "sharepoint"])
+def test_global_options_match_dispatch(client: TestClient, delivery, db_session: Session, provider: str) -> None:
+    path, step = delivery
+    destination = f"upload_to_{provider}"
+    step.step_name = destination
+    db_session.commit()
+    options = client.get("/api/files/1/delivery-options", params={"destination": destination})
+    assert options.json()["modes"] == ["as_is"]
+    task = "upload_to_notion_global" if provider == "notion" else destination
+    with patch(f"app.tasks.{destination}.{task}.delay", return_value=Mock(id="queued")) as publish:
+        assert client.post(URL, json={"destination": destination, "mode": "as_is"}).status_code == 200
+        publish.assert_called_once_with(str(path), 1)
+
+
+def test_retired_destination_does_not_advertise_retry(client: TestClient, delivery, db_session: Session) -> None:
+    step = delivery[1]
+    step.step_name = "upload_to_retired"
+    db_session.commit()
+    options = client.get("/api/files/1/delivery-options", params={"destination": step.step_name})
+    assert options.status_code == 400
+    assert options.json()["detail"]["modes"] == []
+    assert client.post(URL, json={"destination": step.step_name, "mode": "as_is"}).status_code == 400
+    db_session.refresh(step)
+    assert step.status == "failure"
+
+
+def test_global_notion_unavailable_in_multi_user_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.files import _global_upload_tasks
+
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    assert "upload_to_notion" not in _global_upload_tasks()
+
+
+def test_bulk_cannot_publish_after_another_request_claims_the_step(
+    client: TestClient, delivery, db_session: Session
+) -> None:
+    """Simulate a competing claim after selection and before the role check completes."""
+    step = delivery[1]
+
+    def competing_request(*args, **kwargs):
+        db_session.query(FileProcessingStep).filter_by(id=step.id).update(
+            {"status": "pending", "delivery_override": "split"}, synchronize_session=False
+        )
+        return True
+
+    with (
+        patch("app.api.files.has_file_role", side_effect=competing_request),
+        patch.object(upload_to_user_integration, "delay") as publish,
+    ):
+        response = client.post("/api/files/bulk-redeliver", json={"file_ids": [1]})
+    assert response.json()["queued"] == []
+    publish.assert_not_called()
+    db_session.refresh(step)
+    assert step.status == "pending" and step.delivery_override == "split"
+
+
+def test_bulk_publish_failure_restores_retryable_state(client: TestClient, delivery, db_session: Session) -> None:
+    step = delivery[1]
+    with patch.object(upload_to_user_integration, "delay", side_effect=RuntimeError("private broker details")):
+        response = client.post("/api/files/bulk-redeliver", json={"file_ids": [1]})
+    assert response.json()["queued"] == [] and len(response.json()["errors"]) == 1
+    assert "private broker details" not in response.text
+    db_session.refresh(step)
+    assert (step.status, step.error_message) == ("failure", "too large")
 
 
 def test_rejected_publication_restores_failure(client: TestClient, delivery, db_session: Session) -> None:
@@ -177,6 +248,57 @@ def test_email_handoff_and_reuse(delivery, db_session: Session, fits: bool) -> N
         finally:
             prepare_delivery_copy.pop_request()
             upload_to_user_integration.pop_request()
+
+
+def test_interrupted_handoff_remains_recoverable(delivery, db_session: Session) -> None:
+    step = delivery[1]
+    step.status = "in_progress"
+    step.error_message = PREPARING_DELIVERY_COPY
+    step.started_at = datetime.now(timezone.utc)
+    db_session.commit()
+    with (
+        patch(PREPARE + "shrink_pdf", return_value=b"small"),
+        patch.object(upload_to_user_integration, "apply_async", side_effect=SystemExit) as publish,
+    ):
+        with pytest.raises(SystemExit):
+            prepare_delivery_copy.run(1, DESTINATION, "shrink", target_bytes=100, size_error="too large")
+        repeated = prepare_delivery_copy.run(1, DESTINATION, "shrink", target_bytes=100, size_error="too large")
+    assert repeated["status"] == "Skipped"
+    publish.assert_called_once()
+    db_session.refresh(step)
+    assert step.status == "in_progress" and step.error_message is None
+    step.started_at = datetime.now(timezone.utc) - timedelta(minutes=11)
+    db_session.commit()
+    assert mark_stalled_steps_as_failed(db_session, timeout_seconds=600) == 1
+    assert step.status == "failure"
+
+
+@pytest.mark.parametrize("superseded", [True, False])
+def test_changed_source_fails_only_the_current_attempt(delivery, db_session: Session, superseded: bool) -> None:
+    path, step = delivery
+    step.status = "in_progress"
+    step.error_message = PREPARING_DELIVERY_COPY
+    step.started_at = datetime.now(timezone.utc)
+    db_session.commit()
+
+    def switch_source(*args):
+        db_session.get(FileRecord, 1).processed_file_path = str(path.with_name("replacement.pdf"))
+        if superseded:
+            step.status = "success"
+            step.error_message = None
+        db_session.commit()
+        return b"small"
+
+    with (
+        patch(PREPARE + "shrink_pdf", side_effect=switch_source),
+        patch.object(upload_to_user_integration, "apply_async") as publish,
+    ):
+        result = prepare_delivery_copy.run(1, DESTINATION, "shrink", target_bytes=100, size_error="too large")
+    publish.assert_not_called()
+    assert not delivery_path(1, DESTINATION).exists()
+    db_session.refresh(step)
+    assert result["status"] == ("Skipped" if superseded else "Failed")
+    assert step.status == ("success" if superseded else "failure")
 
 
 def test_notion_split_one_page(tmp_path: Path) -> None:

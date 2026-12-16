@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.celery_app import celery
 from app.database import SessionLocal
-from app.models import FileProcessingStep, FileRecord, IntegrationDirection, UserIntegration
+from app.models import FileProcessingStep, FileRecord, IntegrationDirection, ProcessingLog, UserIntegration
 from app.utils.i18n import translate
 from app.utils.logging import log_task_progress
 from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, shrink_pdf
@@ -34,7 +34,7 @@ def queue_smaller_copy(task_id: str, file_id: int, destination: str, request: Sm
         raise
 
 
-def _source(file_id: int, destination: str, integration_id: int) -> tuple[Path, str] | None:
+def _source(file_id: int, destination: str, integration_id: int) -> tuple[Path, str, datetime | None] | None:
     with SessionLocal() as db:
         step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).first()
         if not step or step.status != "in_progress" or step.error_message != PREPARING_DELIVERY_COPY:
@@ -51,7 +51,7 @@ def _source(file_id: int, destination: str, integration_id: int) -> tuple[Path, 
             raise ValueError
         if not record.processed_file_path:
             raise ValueError
-        return Path(record.processed_file_path), integration.owner_id
+        return Path(record.processed_file_path), integration.owner_id, step.started_at
 
 
 @celery.task(bind=True, soft_time_limit=270, time_limit=300, max_retries=0, acks_late=True)
@@ -66,11 +66,13 @@ def prepare_delivery_copy(
     if mode != "shrink":
         raise ValueError("Invalid copy mode")
     error = translate("delivery.queue_failed")
+    started_at = None
+    marker: str | None = PREPARING_DELIVERY_COPY
     try:
         source = _source(file_id, destination, integration_id)
         if not source:
             return {"status": "Skipped"}
-        path, owner_id = source
+        path, owner_id, started_at = source
         original = path.stat()
         if (
             not output.is_file()
@@ -89,19 +91,29 @@ def prepare_delivery_copy(
                     _source(file_id, destination, integration_id) != source
                     or path.stat().st_mtime_ns != original.st_mtime_ns
                 ):
-                    return {"status": "Skipped"}
+                    # The source changed while Ghostscript ran. Only fail our original attempt.
+                    raise ValueError
                 os.replace(candidate, output)
         with SessionLocal() as db:
+            # Keep the handoff visible to the stall monitor even if the worker
+            # dies before publishing. Clearing the marker prevents duplicate
+            # pdf_tools deliveries from publishing the upload a second time.
+            handoff = datetime.now(timezone.utc)
             changed = (
                 db.query(FileProcessingStep)
                 .filter_by(
-                    file_id=file_id, step_name=destination, status="in_progress", error_message=PREPARING_DELIVERY_COPY
+                    file_id=file_id,
+                    step_name=destination,
+                    status="in_progress",
+                    error_message=marker,
+                    started_at=started_at,
                 )
-                .update({"status": "pending", "error_message": None})
+                .update({"error_message": None, "started_at": handoff})
             )
             db.commit()
             if not changed:
                 return {"status": "Skipped"}
+            started_at, marker = handoff, None
         upload_to_user_integration.apply_async(
             args=(str(path), integration_id),
             kwargs={"file_id": file_id},
@@ -109,6 +121,22 @@ def prepare_delivery_copy(
             headers={"redelivery_owner": owner_id} if backlog else {},
         )
     except Exception:
-        log_task_progress(self.request.id, destination, "failure", error, file_id=file_id)
+        # A concurrent upload, timeout, or deletion owns its newer state.
+        with SessionLocal() as db:
+            waiting = db.query(FileProcessingStep).filter_by(
+                file_id=file_id, step_name=destination, status="in_progress", error_message=marker
+            )
+            if started_at is not None:
+                waiting = waiting.filter_by(started_at=started_at)
+            if not waiting.update(
+                {"status": "failure", "error_message": error, "completed_at": datetime.now(timezone.utc)}
+            ):
+                return {"status": "Skipped"}
+            db.add(
+                ProcessingLog(
+                    task_id=self.request.id, file_id=file_id, step_name=destination, status="failure", message=error
+                )
+            )
+            db.commit()
         return {"status": "Failed"}
     return {"status": "Queued"}

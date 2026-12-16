@@ -1205,21 +1205,34 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
         record = records.get(step.file_id)
         if not record or not has_file_role(record, actor, db, minimum_role=FILE_SHARE_ROLE_EDITOR):
             continue
+        # Claim only if the step is still eligible. Retain the row lock until
+        # commit so another caller cannot enqueue the same delivery in parallel.
+        previous = {
+            "status": step.status,
+            "error_message": step.error_message,
+            "completed_at": step.completed_at,
+            "updated_at": step.updated_at,
+        }
+        claimed = steps_query.filter(FileProcessingStep.id == step.id).update(
+            {"status": "pending", "error_message": None, "completed_at": None}, synchronize_session=False
+        )
+        if not claimed:
+            continue
         try:
             result = _queue_upload_retry(record, step.step_name, db, backlog=True)
-        except HTTPException as exc:
+        except Exception as exc:
+            db.query(FileProcessingStep).filter_by(id=step.id, status="pending").update(
+                previous, synchronize_session=False
+            )
             errors.append(
                 {
                     "file_id": record.id,
                     "filename": record.original_filename,
                     "destination": step.step_name,
-                    "error": str(exc.detail),
+                    "error": str(exc.detail) if isinstance(exc, HTTPException) else translate("delivery.queue_failed"),
                 }
             )
             continue
-        step.status = "pending"
-        step.error_message = None
-        step.completed_at = None
         task_ids.append(result["task_id"])
         queued.append(
             {
@@ -1734,6 +1747,43 @@ _PIPELINE_RETRY_STEPS = {
 }
 
 
+def _global_upload_tasks() -> dict[str, Any]:
+    """Use one allowlist for delivery options and for retry dispatch."""
+    from app.tasks.upload_to_dropbox import upload_to_dropbox
+    from app.tasks.upload_to_email import upload_to_email
+    from app.tasks.upload_to_evernote import upload_to_evernote
+    from app.tasks.upload_to_ftp import upload_to_ftp
+    from app.tasks.upload_to_google_drive import upload_to_google_drive
+    from app.tasks.upload_to_icloud import upload_to_icloud
+    from app.tasks.upload_to_nextcloud import upload_to_nextcloud
+    from app.tasks.upload_to_notion import upload_to_notion_global
+    from app.tasks.upload_to_onedrive import upload_to_onedrive
+    from app.tasks.upload_to_paperless import upload_to_paperless
+    from app.tasks.upload_to_s3 import upload_to_s3
+    from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
+    from app.tasks.upload_to_sftp import upload_to_sftp
+    from app.tasks.upload_to_sharepoint import upload_to_sharepoint
+    from app.tasks.upload_to_webdav import upload_to_webdav
+
+    return {
+        "upload_to_dropbox": upload_to_dropbox,
+        "upload_to_nextcloud": upload_to_nextcloud,
+        "upload_to_paperless": upload_to_paperless,
+        "upload_to_google_drive": upload_to_google_drive,
+        "upload_to_onedrive": upload_to_onedrive,
+        "upload_to_s3": upload_to_s3,
+        "upload_to_s3_secondary": upload_to_s3_secondary,
+        "upload_to_webdav": upload_to_webdav,
+        "upload_to_ftp": upload_to_ftp,
+        "upload_to_sftp": upload_to_sftp,
+        "upload_to_email": upload_to_email,
+        "upload_to_evernote": upload_to_evernote,
+        "upload_to_icloud": upload_to_icloud,
+        **({} if settings.multi_user_enabled else {"upload_to_notion": upload_to_notion_global}),
+        "upload_to_sharepoint": upload_to_sharepoint,
+    }
+
+
 def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session, *, backlog: bool = False) -> dict:
     """Queue one upload step again for an already processed file, without OCR or AI work.
 
@@ -1773,33 +1823,7 @@ def _queue_upload_retry(file_record: FileRecord, subtask_name: str, db: Session,
         if parts and all(part.status == "accepted" for part in parts):
             raise HTTPException(status_code=409, detail="This document was already delivered to this destination")
 
-    # Map subtask names to their corresponding Celery tasks
-    from app.tasks.upload_to_dropbox import upload_to_dropbox
-    from app.tasks.upload_to_email import upload_to_email
-    from app.tasks.upload_to_ftp import upload_to_ftp
-    from app.tasks.upload_to_google_drive import upload_to_google_drive
-    from app.tasks.upload_to_nextcloud import upload_to_nextcloud
-    from app.tasks.upload_to_onedrive import upload_to_onedrive
-    from app.tasks.upload_to_paperless import upload_to_paperless
-    from app.tasks.upload_to_s3 import upload_to_s3
-    from app.tasks.upload_to_s3_secondary import upload_to_s3_secondary
-    from app.tasks.upload_to_sftp import upload_to_sftp
-    from app.tasks.upload_to_webdav import upload_to_webdav
-
-    task_map = {
-        "upload_to_dropbox": upload_to_dropbox,
-        "upload_to_nextcloud": upload_to_nextcloud,
-        "upload_to_paperless": upload_to_paperless,
-        "upload_to_google_drive": upload_to_google_drive,
-        "upload_to_onedrive": upload_to_onedrive,
-        "upload_to_s3": upload_to_s3,
-        "upload_to_s3_secondary": upload_to_s3_secondary,
-        "upload_to_webdav": upload_to_webdav,
-        "upload_to_ftp": upload_to_ftp,
-        "upload_to_sftp": upload_to_sftp,
-        "upload_to_email": upload_to_email,
-    }
-
+    task_map = _global_upload_tasks()
     if personal_destination_id is not None:
         task_map[subtask_name] = upload_to_user_integration
 
@@ -1930,6 +1954,8 @@ def _delivery_target(request: Request, file_id: int, destination: str, db: Sessi
                 pass
             if email:
                 limit = cfg.get("max_message_size_bytes")
+    elif destination not in _global_upload_tasks():
+        raise HTTPException(status_code=400, detail={"message": translate("delivery.unsupported"), "modes": []})
     size = record.file_size
     if record.processed_file_path and os.path.isfile(record.processed_file_path):
         size = os.path.getsize(record.processed_file_path)
@@ -2008,7 +2034,9 @@ def retry_subtask(
         query = apply_owner_filter(query, request)
         file_record = query.first()
 
-        if not file_record:
+        if not file_record or not has_file_role(
+            file_record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR
+        ):
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
 
         if subtask_name in _PIPELINE_RETRY_STEPS:
