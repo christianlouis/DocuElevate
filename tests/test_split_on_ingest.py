@@ -243,6 +243,39 @@ def test_split_check_is_skipped(db_session, tmp_path, pages, enabled, kwargs):
 
 @pytest.mark.unit
 @pytest.mark.requires_db
+def test_fresh_intake_record_goes_to_split_check(db_session, tmp_path):
+    """IMAP and bulk intake create the record first; the scan is still new and must be checked."""
+    pdf = tmp_path / "scan.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    first, _, _, _ = _run_process_document(db_session, tmp_path, pdf, enabled=False)
+    plain, split_delay, _, _ = _run_process_document(db_session, tmp_path, pdf, file_id=first["file_id"])
+    assert plain.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
+
+    fresh, split_delay, _, _ = _run_process_document(
+        db_session, tmp_path, pdf, file_id=first["file_id"], fresh_intake=True
+    )
+    assert fresh["status"] == "Queued for split check"
+    split_delay.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_fresh_intake_retry_does_not_check_twice(db_session, tmp_path):
+    pdf = tmp_path / "scan.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    first, _, _, _ = _run_process_document(db_session, tmp_path, pdf, enabled=False)
+    db_session.add(DocumentSplitProposal(file_id=first["file_id"], status="single", detector_version=2))
+    db_session.commit()
+    again, split_delay, _, _ = _run_process_document(
+        db_session, tmp_path, pdf, file_id=first["file_id"], fresh_intake=True
+    )
+    assert again.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
 def test_reprocessing_skips_split_check(db_session, tmp_path):
     pdf = tmp_path / "upload.pdf"
     _make_pdf(pdf, ["eins", "zwei"])

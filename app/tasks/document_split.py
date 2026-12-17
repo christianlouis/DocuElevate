@@ -22,7 +22,13 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
 from app.utils.ai_consent import ai_allowed_for, ai_enabled_for_file
-from app.utils.document_boundaries import DETECTOR_VERSION, SplitProposal, extract_page_texts, propose_split
+from app.utils.document_boundaries import (
+    DETECTOR_VERSION,
+    SplitProposal,
+    extract_page_texts,
+    propose_separator_split,
+    propose_split,
+)
 from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
 logger = logging.getLogger(__name__)
@@ -92,7 +98,8 @@ def analyse_pdf(
     """Propose a split for the PDF at *path* and return the row values to store.
 
     Scans without a text layer are read page by page with OCR first (when
-    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
+    ``SPLIT_PAGE_OCR_ENABLED``). When the scan contains separator sheets, it is
+    split exactly at them, without heuristics or AI. Otherwise, when the rules find more than one document or
     are unsure about a page, the AI model decides the boundaries (when
     ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). With *ai_votes* > 1 the model is
     asked that many times; when the answers disagree, the file goes to review.
@@ -115,6 +122,13 @@ def analyse_pdf(
         ocr_used = True
         if not any(t.strip() for t in texts):
             return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_after_ocr"}
+
+    separated = propose_separator_split(texts)
+    if separated is not None:
+        # Separator sheets are the scanning person's own instruction: no heuristics, no AI, no second guessing.
+        values = _rule_values(separated)
+        values["detail"] = "separator_sheets" + ("_page_ocr" if ocr_used else "")
+        return values
 
     proposal = propose_split(texts)
     values = _rule_values(proposal)
