@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- Unblock the server image from mobile checks; bump Expo patch versions
+  ([#1485](https://github.com/christianlouis/DocuElevate/pull/1485),
+  [`0c5142b`](https://github.com/christianlouis/DocuElevate/commit/0c5142b2cf9759e755dfdfce0382c86475de2153))
+
+
 ## v0.250.2 (2026-12-17)
 
 ### Bug Fixes
