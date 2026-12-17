@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.250.2 (2026-12-17)
+
+### Bug Fixes
+
+- **split**: Check scanner mails for stacks and split exactly at separator sheets
+  ([#1483](https://github.com/christianlouis/DocuElevate/pull/1483),
+  [`40ae399`](https://github.com/christianlouis/DocuElevate/commit/40ae3994688f65637683deb626173397ca1e22fb))
+
+
 ## v0.250.1 (2026-12-16)
 
 ### Bug Fixes
