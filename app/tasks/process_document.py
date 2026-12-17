@@ -563,6 +563,16 @@ def _apply_pre_processing_routing(
     )
 
 
+def _split_check_started(file_id: int | None) -> bool:
+    """True when *file_id* already went through (or is inside) the split check, e.g. on an intake retry."""
+    if file_id is None:
+        return False
+    from app.models import DocumentSplitProposal
+
+    with SessionLocal() as db:
+        return db.query(DocumentSplitProposal.id).filter(DocumentSplitProposal.file_id == file_id).first() is not None
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def process_document(
     self,
@@ -575,6 +585,7 @@ def process_document(
     source_integration_id: int | None = None,
     split_parent_id: int | None = None,
     split_checked: bool = False,
+    fresh_intake: bool = False,
     quality_level: str | None = None,
 ):
     """
@@ -594,6 +605,8 @@ def process_document(
         split_parent_id: Set when this file was cut out of a stack scan; links it to
                     that scan and skips the split check.
         split_checked: Skip the split check (the scan was already checked).
+        fresh_intake: The record was created just before by an intake (IMAP, bulk upload),
+                    so *file_id* is set but the file is still new and gets the split check.
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -955,7 +968,7 @@ def process_document(
 
     if (
         is_pdf
-        and is_new_file
+        and (is_new_file or (fresh_intake and not _split_check_started(file_id)))
         and not index_only
         and not split_checked
         and split_parent_id is None

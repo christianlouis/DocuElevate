@@ -483,6 +483,8 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
             "source_integration_id": metadata.get("source_integration_id"),
         }
         task = process_document if metadata["is_pdf"] else convert_to_pdf
+        if task is process_document:
+            kwargs["fresh_intake"] = True  # the record above is new: scanned stacks still get the split check
         delivery_options = {"headers": {"imap_backlog": True}, "priority": 6} if metadata.get("background") else {}
         if task is convert_to_pdf:
             kwargs["raise_on_error"] = True

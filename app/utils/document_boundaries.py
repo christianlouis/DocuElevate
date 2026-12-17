@@ -290,6 +290,55 @@ def _certainty(boundary: Boundary) -> float:
     return max(0.0, 0.5 - abs(boundary.score - middle))
 
 
+def propose_separator_split(page_texts: list[str]) -> SplitProposal | None:
+    """Split only at separator sheets, when the scan contains any.
+
+    A separator sheet is an explicit instruction from the person who scanned the
+    stack, so it wins over every heuristic: the documents are exactly the runs of
+    pages between separator sheets. Separator sheets and blank pages at the edges
+    of a run are left out. Returns ``None`` when the scan has no separator sheet.
+    """
+    signals = [page_signals(i, t) for i, t in enumerate(page_texts)]
+    if not any(page.separator for page in signals):
+        return None
+    parts: list[ProposedPart] = []
+    skipped: list[int] = []
+    run: list[PageSignals] = []
+
+    def close_run() -> None:
+        content = [page for page in run if not page.blank]
+        if content:
+            start, end = content[0].index, content[-1].index
+            parts.append(
+                ProposedPart(
+                    start_page=start,
+                    end_page=end,
+                    pages=[page.index for page in content],
+                    reason="separator_sheet" if parts or signals[0].separator else "first_page",
+                    confidence=1.0,
+                )
+            )
+        run.clear()
+
+    for page in signals:
+        if page.separator:
+            skipped.append(page.index)
+            close_run()
+            continue
+        if page.blank:
+            skipped.append(page.index)
+        run.append(page)
+    close_run()
+    return SplitProposal(
+        page_count=len(page_texts),
+        parts=parts,
+        boundaries=[],
+        skipped_pages=skipped,
+        confidence=1.0,
+        needs_review=False,
+    )
+
+
 def propose_split(page_texts: list[str], *, review_below: float = 0.7) -> SplitProposal:
     """Propose how to split a PDF, given the text of each page.
 
