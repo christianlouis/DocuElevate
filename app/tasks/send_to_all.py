@@ -64,12 +64,42 @@ def dispatch_document_destinations(
                 raise UserDestinationRoutingError(f"Could not resolve destinations for owner {owner_id}") from exc
 
         if destination_count > 0:
-            return user_task.delay(file_path, owner_id, file_id)
+            result = user_task.delay(file_path, owner_id, file_id)
+            _dispatch_recipient_copies(file_path, file_id, user_task)
+            return result
         if settings.strict_user_destination_routing:
             raise UserDestinationRoutingError(f"No active personal destinations for owner {owner_id}")
 
     global_kwargs = {"folder_overrides": folder_overrides} if folder_overrides else {}
-    return global_task.delay(file_path, use_validator, file_id, **global_kwargs)
+    result = global_task.delay(file_path, use_validator, file_id, **global_kwargs)
+    _dispatch_recipient_copies(file_path, file_id, user_task)
+    return result
+
+
+def _dispatch_recipient_copies(file_path: str, file_id: int | None, user_task) -> int:
+    """Queue a delivery copy to the own destinations of each recipient of *file_id* (#1487).
+
+    Recipients are additive: a failure here is logged and never stops the owner's delivery.
+    Returns the number of recipients queued.
+    """
+    if not file_id:
+        return 0
+    try:
+        from app.utils.document_recipients import delivery_recipients
+
+        with SessionLocal() as db:
+            recipients = delivery_recipients(db, file_id)
+        queued = 0
+        for recipient in recipients:
+            if get_user_destination_count(recipient) > 0:
+                user_task.delay(file_path, recipient, file_id)
+                queued += 1
+            else:
+                logger.info("Recipient of file_id=%s has no active destination; no copy queued", file_id)
+        return queued
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not queue recipient copies for file_id=%s: %s", file_id, type(exc).__name__)
+        return 0
 
 
 def _should_upload_to_dropbox():

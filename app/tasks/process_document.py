@@ -587,6 +587,7 @@ def process_document(
     split_checked: bool = False,
     fresh_intake: bool = False,
     quality_level: str | None = None,
+    recipient_sheet_id: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -607,6 +608,9 @@ def process_document(
         split_checked: Skip the split check (the scan was already checked).
         fresh_intake: The record was created just before by an intake (IMAP, bulk upload),
                     so *file_id* is set but the file is still new and gets the split check.
+        recipient_sheet_id: Separator sheet in front of this part of a stack scan. When the sheet
+                    was printed for a person in the owner's Tribe, that person becomes a recipient
+                    and gets a delivery copy (#1487).
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -817,6 +821,11 @@ def process_document(
             db.add(new_record)
             db.commit()
             db.refresh(new_record)
+            if recipient_sheet_id:
+                from app.utils.document_recipients import add_sheet_recipient
+
+                add_sheet_recipient(db, new_record.id, recipient_sheet_id, owner_id)
+                db.commit()
             logger.info(f"[{task_id}] File record created with ID: {new_record.id}")
             log_task_progress(
                 task_id,

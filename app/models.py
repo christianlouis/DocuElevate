@@ -369,6 +369,46 @@ class DocumentSplitProposal(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class SeparatorSheet(Base):
+    """A printed separator sheet that names a recipient (#1487).
+
+    The QR code on the sheet holds only ``id``; this row maps it to the person
+    the documents behind the sheet are for. Sheets without a recipient are not
+    stored. ``first_used_file_id`` records the first scan the sheet was found in.
+    """
+
+    __tablename__ = "separator_sheets"
+
+    id = Column(String(32), primary_key=True)
+    tenant_id = Column(String(64), nullable=False, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_id = Column(String, nullable=False, index=True)
+    created_by = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    first_used_file_id = Column(Integer, nullable=True)
+    first_used_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class DocumentRecipient(Base):
+    """A person a document is for, besides its owner (#1487, #1144).
+
+    Recording a recipient never changes the document's owner, Tribe or shares;
+    it only adds the recipient's own destinations to the delivery.
+    """
+
+    __tablename__ = "document_recipients"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    tribe_id = Column(String(64), nullable=False)
+    reason = Column(String(32), nullable=False)
+    sheet_id = Column(String(32), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("file_id", "user_id", name="uq_document_recipients_file_user"),)
+
+
 class DestinationDeliveryPart(Base):
     """Idempotent ledger for size-policy delivery parts."""
 

@@ -146,7 +146,7 @@ class TestAnalysePdf:
         monkeypatch.setattr(settings, "split_separator_codes_enabled", False)
         with (
             patch("app.tasks.document_split.extract_page_texts", return_value=[BODY, BODY]),
-            patch("app.tasks.document_split.find_separator_pages") as find,
+            patch("app.tasks.document_split.find_separator_codes") as find,
         ):
             analyse_pdf(str(tmp_path / "x.pdf"), use_ai=False)
         find.assert_not_called()

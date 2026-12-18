@@ -36,10 +36,26 @@ async def pdf_passwords_page(request: Request) -> HTMLResponse:
 @router.get("/account/separator-sheets", include_in_schema=False)
 @require_login
 async def separator_sheets_page(request: Request) -> HTMLResponse:
-    """Render the page that prints separator sheets with a QR code."""
+    """Render the page that prints separator sheets with a QR code, optionally for a person."""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.api.separator_sheets import recipient_choices
+    from app.database import SessionLocal
+    from app.utils.user_scope import get_current_owner_id
+
+    def _choices() -> list[dict]:
+        with SessionLocal() as db:
+            return recipient_choices(db, get_current_owner_id(request))
+
     return templates.TemplateResponse(
         "account/separator_sheets.html",
-        {"request": request, "min_sheets": MIN_SHEETS, "max_sheets": MAX_SHEETS, "default_sheets": DEFAULT_SHEETS},
+        {
+            "request": request,
+            "min_sheets": MIN_SHEETS,
+            "max_sheets": MAX_SHEETS,
+            "default_sheets": DEFAULT_SHEETS,
+            "recipients": await run_in_threadpool(_choices),
+        },
     )
 
 

@@ -14,11 +14,26 @@
                value="{{ default_sheets }}" aria-describedby="separator-count-hint"
                class="mt-1 block w-32 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" />
       </label>
+      {% if recipients %}
+        <label class="block text-sm font-medium text-gray-700">
+          {{ _("separator_sheets.recipient") }}
+          <select name="recipient" aria-describedby="separator-recipient-hint"
+                  class="mt-1 block w-64 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+            <option value="">{{ _("separator_sheets.recipient_none") }}</option>
+            {% for choice in recipients %}
+              <option value="{{ choice.tribe_id }}:{{ choice.user_id }}">{{ choice.label }} ({{ choice.tribe_name }})</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
       {{ ui.button(_("separator_sheets.print"), type="submit", icon="fas fa-print") }}
     </form>
     <p id="separator-count-hint" class="mt-2 text-sm text-gray-600">
       {{ _("separator_sheets.count_hint", min=min_sheets, max=max_sheets) }}
     </p>
+    {% if recipients %}
+      <p id="separator-recipient-hint" class="mt-2 text-sm text-gray-600">{{ _("separator_sheets.recipient_hint") }}</p>
+    {% endif %}
   {% endcall %}
 
   {% call ui.card(_("separator_sheets.how_title")) %}

@@ -29,7 +29,7 @@ from app.utils.document_boundaries import (
     propose_separator_split,
     propose_split,
 )
-from app.utils.separator_codes import find_separator_pages
+from app.utils.separator_codes import find_separator_codes
 from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
 logger = logging.getLogger(__name__)
@@ -115,9 +115,10 @@ def analyse_pdf(
 
     if len(texts) < 2:
         return {"status": STATUS_SINGLE, "page_count": len(texts), "part_count": 1, "confidence": 1.0}
-    code_pages: set[int] = set()
+    codes: dict[int, str] = {}
     if getattr(settings, "split_separator_codes_enabled", True):
-        code_pages = find_separator_pages(path, len(texts))
+        codes = find_separator_codes(path, len(texts))
+    code_pages = set(codes)
     ocr_used = False
     no_text = False
     if not any(t.strip() for t in texts):

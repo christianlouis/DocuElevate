@@ -1,0 +1,223 @@
+"""Separator sheets printed for a person route documents to that person's destinations (#1487)."""
+
+import io
+import json
+from contextlib import contextmanager
+from unittest.mock import MagicMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+from pypdf import PdfReader
+from sqlalchemy.orm import Session
+
+from app.api.separator_sheets import recipient_choices
+from app.models import (
+    DocumentRecipient,
+    FileRecord,
+    IntegrationDirection,
+    SeparatorSheet,
+    Tenant,
+    Tribe,
+    TribeMembership,
+    UserIntegration,
+    UserProfile,
+)
+from app.tasks.send_to_all import _dispatch_recipient_copies
+from app.tasks.split_on_ingest import _sheets_before_parts
+from app.utils.document_recipients import add_sheet_recipient, delivery_recipients, is_delivery_recipient
+from app.utils.separator_codes import sheet_before, sheet_id_from_payload
+from app.utils.tribe_scope import ensure_personal_scope
+
+TRIBE = "family"
+
+
+@pytest.fixture
+def family(db_session: Session) -> Session:
+    if db_session.get(Tenant, "default") is None:
+        db_session.add(Tenant(id="default", name="Default tenant"))
+    db_session.add(Tribe(id=TRIBE, tenant_id="default", name="Familie"))
+    db_session.flush()
+    db_session.add(TribeMembership(tenant_id="default", tribe_id=TRIBE, user_id="christian", role="admin"))
+    db_session.add(TribeMembership(tenant_id="default", tribe_id=TRIBE, user_id="julia", role="member"))
+    db_session.add(TribeMembership(tenant_id="default", tribe_id=TRIBE, user_id="emma", role="member"))
+    db_session.add(UserProfile(user_id="julia", display_name="Julia"))
+    ensure_personal_scope(db_session, "christian")
+    db_session.commit()
+    return db_session
+
+
+def _sheet(db: Session, sheet_id: str = "sheetJULIA01", recipient: str = "julia", by: str = "christian") -> str:
+    db.add(SeparatorSheet(id=sheet_id, tenant_id="default", tribe_id=TRIBE, recipient_id=recipient, created_by=by))
+    db.commit()
+    return sheet_id
+
+
+def _file(db: Session, owner: str = "christian", private: bool = False) -> FileRecord:
+    record = FileRecord(
+        filehash="h",
+        original_filename="brief.pdf",
+        local_filename="brief.pdf",
+        file_size=10,
+        owner_id=owner,
+        tenant_id="default",
+        tribe_id=TRIBE,
+        is_private=private,
+    )
+    db.add(record)
+    db.commit()
+    return record
+
+
+@pytest.mark.unit
+class TestChoices:
+    def test_admin_may_print_for_every_member(self, family):
+        choices = recipient_choices(family, "christian")
+        assert {(c["tribe_id"], c["user_id"]) for c in choices} == {
+            (TRIBE, "christian"),
+            (TRIBE, "julia"),
+            (TRIBE, "emma"),
+        }
+        assert next(c for c in choices if c["user_id"] == "julia")["label"] == "Julia"
+
+    def test_member_may_print_only_for_themselves(self, family):
+        assert [(c["tribe_id"], c["user_id"]) for c in recipient_choices(family, "julia")] == [(TRIBE, "julia")]
+
+    def test_anonymous_gets_nothing(self, family):
+        assert recipient_choices(family, None) == []
+
+
+@pytest.mark.unit
+class TestRecording:
+    def test_records_recipient_once_and_marks_first_use(self, family):
+        record = _file(family)
+        sheet_id = _sheet(family)
+        assert add_sheet_recipient(family, record.id, sheet_id, "christian") == "julia"
+        assert add_sheet_recipient(family, record.id, sheet_id, "christian") == "julia"
+        family.commit()
+        rows = family.query(DocumentRecipient).filter_by(file_id=record.id).all()
+        assert [(r.user_id, r.reason, r.sheet_id) for r in rows] == [("julia", "separator_sheet", sheet_id)]
+        assert family.get(SeparatorSheet, sheet_id).first_used_file_id == record.id
+
+    def test_scan_owner_outside_the_tribe_routes_nothing(self, family):
+        record = _file(family, owner="stranger")
+        assert add_sheet_recipient(family, record.id, _sheet(family), "stranger") is None
+        assert family.query(DocumentRecipient).count() == 0
+
+    def test_recipient_who_left_the_tribe_routes_nothing(self, family):
+        record = _file(family)
+        sheet_id = _sheet(family)
+        family.query(TribeMembership).filter_by(user_id="julia").delete()
+        family.commit()
+        assert add_sheet_recipient(family, record.id, sheet_id, "christian") is None
+
+    def test_unknown_sheet_routes_nothing(self, family):
+        record = _file(family)
+        assert add_sheet_recipient(family, record.id, "nope", "christian") is None
+        assert add_sheet_recipient(family, record.id, None, "christian") is None
+
+
+@pytest.mark.unit
+class TestDeliveryRecipients:
+    def test_recipient_gets_a_copy_owner_does_not_count(self, family):
+        record = _file(family)
+        add_sheet_recipient(family, record.id, _sheet(family), "christian")
+        family.add(DocumentRecipient(file_id=record.id, user_id="christian", tribe_id=TRIBE, reason="separator_sheet"))
+        family.commit()
+        assert delivery_recipients(family, record.id) == ["julia"]
+        assert is_delivery_recipient(family, record.id, "julia")
+        assert not is_delivery_recipient(family, record.id, "emma")
+
+    def test_private_document_only_for_sheets_the_owner_printed(self, family):
+        record = _file(family, private=True)
+        add_sheet_recipient(family, record.id, _sheet(family, by="christian"), "christian")
+        family.commit()
+        assert delivery_recipients(family, record.id) == ["julia"]
+
+        other = _file(family, owner="emma", private=True)
+        add_sheet_recipient(family, other.id, _sheet(family, sheet_id="sheetJULIA02", by="christian"), "emma")
+        family.commit()
+        assert delivery_recipients(family, other.id) == []
+
+    def test_dispatch_queues_recipient_with_destination(self, family):
+        record = _file(family)
+        add_sheet_recipient(family, record.id, _sheet(family), "christian")
+        family.add(
+            UserIntegration(
+                owner_id="julia",
+                direction=IntegrationDirection.DESTINATION,
+                integration_type="DROPBOX",
+                name="Julia",
+                is_active=True,
+            )
+        )
+        family.commit()
+        task = MagicMock()
+
+        @contextmanager
+        def session():
+            yield family
+
+        with (
+            patch("app.tasks.send_to_all.SessionLocal", session),
+            patch("app.tasks.send_to_all.get_user_destination_count", return_value=1),
+        ):
+            assert _dispatch_recipient_copies("/tmp/x.pdf", record.id, task) == 1
+        task.delay.assert_called_once_with("/tmp/x.pdf", "julia", record.id)
+
+    def test_dispatch_never_raises(self):
+        with patch("app.tasks.send_to_all.SessionLocal", side_effect=RuntimeError("db down")):
+            assert _dispatch_recipient_copies("/tmp/x.pdf", 1, MagicMock()) == 0
+
+
+@pytest.mark.unit
+class TestSheetsBeforeParts:
+    def test_each_part_gets_the_sheet_in_front_of_it(self):
+        codes = {0: "A", 3: "B"}
+        assert sheet_before(1, codes, [0]) == "A"
+        assert sheet_before(5, codes, [3, 4]) == "B"  # blank back of the sheet in between
+        assert sheet_before(2, codes, [0]) is None  # content page in between
+        assert sheet_before(0, codes, []) is None
+
+    def test_from_stored_values(self):
+        parts = {
+            "parts": [{"start_page": 0, "end_page": 1}, {"start_page": 3, "end_page": 4}],
+            "skipped_pages": [2],
+            "separator_codes": {"2": "B"},
+        }
+        assert _sheets_before_parts({"parts": json.dumps(parts)}) == [None, "B"]
+        assert _sheets_before_parts({"parts": json.dumps({"parts": []})}) == []
+
+    def test_payload(self):
+        assert sheet_id_from_payload("DE-SEP:1:abc") == "abc"
+        assert sheet_id_from_payload("DE-SEP:1:") == ""
+        assert sheet_id_from_payload("https://x") is None
+
+
+@pytest.mark.integration
+class TestPrintForAPerson:
+    def test_prints_and_stores_sheets(self, client: TestClient, family, monkeypatch):
+        monkeypatch.setattr("app.api.separator_sheets.get_current_owner_id", lambda request: "christian")
+        response = client.get(f"/api/separator-sheets.pdf?count=3&recipient={TRIBE}:julia")
+        assert response.status_code == 200
+        assert len(PdfReader(io.BytesIO(response.content)).pages) == 3
+        sheets = family.query(SeparatorSheet).all()
+        assert len(sheets) == 3 and {s.recipient_id for s in sheets} == {"julia"}
+        assert {s.created_by for s in sheets} == {"christian"}
+
+    def test_member_cannot_print_for_someone_else(self, client: TestClient, family, monkeypatch):
+        monkeypatch.setattr("app.api.separator_sheets.get_current_owner_id", lambda request: "julia")
+        response = client.get(f"/api/separator-sheets.pdf?count=1&recipient={TRIBE}:emma")
+        assert response.status_code == 403
+        assert family.query(SeparatorSheet).count() == 0
+
+    def test_page_lists_recipients(self, client: TestClient, family, monkeypatch):
+        monkeypatch.setattr("app.utils.user_scope.get_current_owner_id", lambda request: "christian")
+
+        @contextmanager
+        def session():
+            yield family
+
+        with patch("app.database.SessionLocal", session):
+            response = client.get("/account/separator-sheets")
+        assert response.status_code == 200
+        assert f'value="{TRIBE}:julia"' in response.text and "Julia (Familie)" in response.text

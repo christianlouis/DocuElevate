@@ -73,7 +73,9 @@ def _centered(draw: Any, y: int, text: str, font: Any) -> int:
     return y + (bottom - top)
 
 
-def render_sheet(sheet_id: str, *, footer: str, heading: str = "TRENNBLATT") -> Image.Image:
+def render_sheet(
+    sheet_id: str, *, footer: str, heading: str = "TRENNBLATT", recipient_line: str | None = None
+) -> Image.Image:
     """Render one A4 separator sheet as a black-and-white Pillow image."""
     import segno
     from PIL import Image, ImageDraw
@@ -95,22 +97,32 @@ def render_sheet(sheet_id: str, *, footer: str, heading: str = "TRENNBLATT") -> 
                 x0, y0 = left + col_no * module_px, top + row_no * module_px
                 draw.rectangle((x0, y0, x0 + module_px - 1, y0 + module_px - 1), fill=0)
 
-    y = _centered(draw, top + size + _mm(8), footer, _font(_mm(5)))
+    y = top + size + _mm(8)
+    if recipient_line:
+        y = _centered(draw, y, recipient_line, _font(_mm(9))) + _mm(6)
+    y = _centered(draw, y, footer, _font(_mm(5)))
     _centered(draw, y + _mm(4), sheet_id, _font(_mm(4)))
     # Repeat the word at the bottom: a sheet fed upside down still carries it near the top.
     _centered(draw, _PAGE_SIZE[1] - _mm(45), heading, _font(_mm(12)))
     return page.convert("1", dither=Image.Dither.NONE)
 
 
-def separator_sheets_pdf(count: int, *, footer: str) -> bytes:
+def separator_sheets_pdf(
+    count: int, *, footer: str, recipient_line: str | None = None, sheet_ids: list[str] | None = None
+) -> bytes:
     """Return a PDF with *count* separator sheets, each with its own sheet id.
+
+    *sheet_ids* lets the caller choose (and store) the ids; otherwise they are random.
 
     Raises:
         ValueError: If *count* is outside ``MIN_SHEETS``..``MAX_SHEETS``.
     """
     if not MIN_SHEETS <= count <= MAX_SHEETS:
         raise ValueError(f"count must be between {MIN_SHEETS} and {MAX_SHEETS}")
-    pages = [render_sheet(new_sheet_id(), footer=footer) for _ in range(count)]
+    ids = sheet_ids if sheet_ids is not None else [new_sheet_id() for _ in range(count)]
+    if len(ids) != count:
+        raise ValueError("one sheet id per sheet")
+    pages = [render_sheet(sheet_id, footer=footer, recipient_line=recipient_line) for sheet_id in ids]
     buffer = io.BytesIO()
     pages[0].save(
         buffer,
@@ -123,29 +135,41 @@ def separator_sheets_pdf(count: int, *, footer: str) -> bytes:
     return buffer.getvalue()
 
 
-def decode_separator_codes(image: Image.Image) -> bool:
-    """True when *image* holds a DocuElevate separator QR code."""
+def sheet_id_from_payload(text: str | None) -> str | None:
+    """Return the sheet id of a separator payload, or ``None`` for any other text."""
+    if not is_separator_payload(text):
+        return None
+    parts = str(text).split(":", 2)
+    return parts[2] if len(parts) == 3 and parts[2] else ""
+
+
+def decode_separator_code(image: Image.Image) -> str | None:
+    """Return the sheet id when *image* holds a DocuElevate separator QR code, else ``None``.
+
+    An empty string means a separator code without a readable sheet id.
+    """
     import zxingcpp
 
     for code in zxingcpp.read_barcodes(image, formats=zxingcpp.BarcodeFormat.QRCode):
-        if is_separator_payload(code.text):
-            return True
-    return False
+        sheet_id = sheet_id_from_payload(code.text)
+        if sheet_id is not None:
+            return sheet_id
+    return None
 
 
-def find_separator_pages(pdf_path: str, max_pages: int, timeout: float | None = None) -> set[int]:
-    """Return the zero-based indices of the pages of *pdf_path* that are separator sheets.
+def find_separator_codes(pdf_path: str, max_pages: int, timeout: float | None = None) -> dict[int, str]:
+    """Return ``{page index: sheet id}`` for the separator sheets in *pdf_path*.
 
     Each page is rendered in grayscale and searched for a separator QR code.
     Detection stops when *timeout* seconds (``SPLIT_SEPARATOR_CODE_TIMEOUT_SECONDS``)
     are used up; the pages found so far are dropped then, because a partial
     result would split the scan at only some of its sheets, and the caller falls
-    back to the text check. Never raises: a broken PDF returns an empty set.
+    back to the text check. Never raises: a broken PDF returns an empty result.
     """
     if timeout is None:
         timeout = float(getattr(settings, "split_separator_code_timeout_seconds", 60))
     deadline = time.monotonic() + timeout
-    found: set[int] = set()
+    found: dict[int, str] = {}
     try:
         from pdf2image import convert_from_path
 
@@ -153,7 +177,7 @@ def find_separator_pages(pdf_path: str, max_pages: int, timeout: float | None = 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 logger.info("Separator code check ran out of time after %d pages", page_no - 1)
-                return set()
+                return {}
             images = convert_from_path(
                 pdf_path,
                 dpi=_DETECT_DPI,
@@ -164,9 +188,32 @@ def find_separator_pages(pdf_path: str, max_pages: int, timeout: float | None = 
             )
             if not images:
                 break
-            if decode_separator_codes(images[0]):
-                found.add(page_no - 1)
+            sheet_id = decode_separator_code(images[0])
+            if sheet_id is not None:
+                found[page_no - 1] = sheet_id
     except Exception as exc:  # noqa: BLE001 - detection must never fail the scan
         logger.warning("Separator code check failed: %s", type(exc).__name__)
-        return set()
+        return {}
     return found
+
+
+def find_separator_pages(pdf_path: str, max_pages: int, timeout: float | None = None) -> set[int]:
+    """Return the zero-based indices of the pages of *pdf_path* that are separator sheets."""
+    return set(find_separator_codes(pdf_path, max_pages, timeout))
+
+
+def sheet_before(part_start: int, codes: dict[int, str], skipped: set[int] | list[int]) -> str | None:
+    """Return the sheet id of the separator sheet directly in front of a part.
+
+    Only blank or separator pages may lie between the sheet and the part's first
+    page; a part with content before it (or no sheet at all) has none.
+    """
+    skipped_pages = set(skipped)
+    page = part_start - 1
+    while page >= 0:
+        if page in codes:
+            return codes[page] or None
+        if page not in skipped_pages:
+            return None
+        page -= 1
+    return None
