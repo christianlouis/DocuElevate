@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import logging
 import secrets
+import shutil
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -157,10 +158,63 @@ def decode_separator_code(image: Image.Image) -> str | None:
     return None
 
 
+_MAX_EMBEDDED_SIDE = 2000
+
+
+def _embedded_images(page: Any) -> list[Image.Image]:
+    """Return the page's embedded raster images, grayscale and at most ``_MAX_EMBEDDED_SIDE`` px.
+
+    A scanned page is one embedded image, so this reads the scan directly,
+    without rendering. Unreadable images are skipped.
+    """
+    images: list[Image.Image] = []
+    try:
+        embedded = list(page.images)
+    except Exception:  # noqa: BLE001 - an odd image filter must not stop the check
+        return images
+    for item in embedded:
+        try:
+            image = item.image.convert("L")
+        except Exception:  # noqa: BLE001 - skip an image Pillow cannot decode
+            logger.debug("Skipped an unreadable embedded image")
+            continue
+        if max(image.size) > _MAX_EMBEDDED_SIDE:
+            image.thumbnail((_MAX_EMBEDDED_SIDE, _MAX_EMBEDDED_SIDE))
+        images.append(image)
+    return images
+
+
+def _rendered_page(pdf_path: str, page_no: int, remaining: float) -> list[Image.Image]:
+    """Render page *page_no* (1-based) with poppler, when it is installed."""
+    if shutil.which("pdftoppm") is None:
+        return []
+    from pdf2image import convert_from_path
+
+    return list(
+        convert_from_path(
+            pdf_path,
+            dpi=_DETECT_DPI,
+            first_page=page_no,
+            last_page=page_no,
+            grayscale=True,
+            timeout=max(int(remaining), 1),
+        )
+    )
+
+
+def _first_code(images: list[Image.Image]) -> str | None:
+    for image in images:
+        sheet_id = decode_separator_code(image)
+        if sheet_id is not None:
+            return sheet_id
+    return None
+
+
 def find_separator_codes(pdf_path: str, max_pages: int, timeout: float | None = None) -> dict[int, str]:
     """Return ``{page index: sheet id}`` for the separator sheets in *pdf_path*.
 
-    Each page is rendered in grayscale and searched for a separator QR code.
+    Each page's embedded scan image is searched for a separator QR code; pages
+    without a hit are rendered in grayscale (poppler) and searched again.
     Detection stops when *timeout* seconds (``SPLIT_SEPARATOR_CODE_TIMEOUT_SECONDS``)
     are used up; the pages found so far are dropped then, because a partial
     result would split the scan at only some of its sheets, and the caller falls
@@ -171,28 +225,25 @@ def find_separator_codes(pdf_path: str, max_pages: int, timeout: float | None = 
     deadline = time.monotonic() + timeout
     found: dict[int, str] = {}
     try:
-        from pdf2image import convert_from_path
+        from pypdf import PdfReader
 
-        for page_no in range(1, max_pages + 1):
+        reader = PdfReader(pdf_path)
+        for index, page in enumerate(reader.pages[:max_pages]):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                logger.info("Separator code check ran out of time after %d pages", page_no - 1)
+                logger.info("Separator code check ran out of time after %d pages", index)
                 return {}
-            images = convert_from_path(
-                pdf_path,
-                dpi=_DETECT_DPI,
-                first_page=page_no,
-                last_page=page_no,
-                grayscale=True,
-                timeout=max(int(remaining), 1),
-            )
-            if not images:
-                break
-            sheet_id = decode_separator_code(images[0])
+            sheet_id = _first_code(_embedded_images(page))
+            if sheet_id is None:
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    sheet_id = _first_code(_rendered_page(pdf_path, index + 1, remaining))
             if sheet_id is not None:
-                found[page_no - 1] = sheet_id
+                found[index] = sheet_id
     except Exception as exc:  # noqa: BLE001 - detection must never fail the scan
         logger.warning("Separator code check failed: %s", type(exc).__name__)
+        return {}
+    if time.monotonic() > deadline:
         return {}
     return found
 

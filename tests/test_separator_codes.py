@@ -25,11 +25,10 @@ BODY = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod 
 
 
 def _payloads(pdf: bytes) -> list[str]:
-    from pdf2image import convert_from_bytes
-
     found = []
-    for image in convert_from_bytes(pdf, dpi=100, grayscale=True):
-        found.extend(code.text for code in zxingcpp.read_barcodes(image))
+    for page in PdfReader(io.BytesIO(pdf)).pages:
+        for image in page.images:
+            found.extend(code.text for code in zxingcpp.read_barcodes(image.image))
     return found
 
 
