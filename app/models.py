@@ -409,6 +409,58 @@ class DocumentRecipient(Base):
     __table_args__ = (UniqueConstraint("file_id", "user_id", name="uq_document_recipients_file_user"),)
 
 
+class RecipientProfile(Base):
+    """Identity signals of a person or a household in a Tribe (#1143).
+
+    ``kind`` is ``person`` (``user_id`` set) or ``household`` (``member_ids``
+    lists the users a label such as "Familie Krakau" stands for). The list
+    fields are JSON arrays of strings: ``names`` and ``aliases`` (as written on
+    letters), ``emails``, ``identifiers`` (customer, contract, insurance numbers)
+    and ``addresses`` (street lines). Maintained by Tribe admins.
+    """
+
+    __tablename__ = "recipient_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False, default="person", server_default="person")
+    user_id = Column(String, nullable=True, index=True)
+    label = Column(String(255), nullable=False)
+    names = Column(Text, nullable=True)
+    aliases = Column(Text, nullable=True)
+    emails = Column(Text, nullable=True)
+    identifiers = Column(Text, nullable=True)
+    addresses = Column(Text, nullable=True)
+    member_ids = Column(Text, nullable=True)
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RecipientClassification(Base):
+    """Dry-run result of the recipient check for one document (#1143, #1145).
+
+    ``decision`` is ``auto`` (one person), ``shared`` (several), ``review`` or
+    ``unmatched``. ``recipients`` and ``evidence`` are JSON. Writing a result
+    never changes the document, its owner, shares or destinations.
+    """
+
+    __tablename__ = "recipient_classifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    tribe_id = Column(String(64), nullable=False, index=True)
+    run_by = Column(String, nullable=False)
+    decision = Column(String(16), nullable=False, index=True)
+    category = Column(String(16), nullable=False)
+    confidence = Column(Float, nullable=False)
+    recipients = Column(Text, nullable=True)
+    evidence = Column(Text, nullable=True)
+    classifier_version = Column(Integer, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("file_id", "tribe_id", name="uq_recipient_classifications_file_tribe"),)
+
+
 class DestinationDeliveryPart(Base):
     """Idempotent ledger for size-policy delivery parts."""
 

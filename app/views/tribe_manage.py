@@ -75,3 +75,18 @@ async def tribe_manage_page(request: Request, tribe_id: str, db: Session = Depen
             "byok_enabled": bool(getattr(settings, "ai_byok_enabled", False)),
         },
     )
+
+
+@router.get(TRIBE_MANAGE_PATH + "/{tribe_id}/carveout")
+@require_login
+async def tribe_carveout_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
+    """Recipient profiles and the carve-out dry run of one Tribe (#1143, #1145); Tribe admins only."""
+    owner_id = get_current_owner_id(request)
+    tribes = managed_tribes(db, owner_id) if owner_id else []
+    current = next((t for t in tribes if t["id"] == tribe_id), None)
+    if current is None:
+        return RedirectResponse(url=TRIBE_MANAGE_PATH, status_code=302)
+    return templates.TemplateResponse(
+        "tribe/carveout.html",
+        {"request": request, "app_version": settings.version, "tribe": current, "base_path": TRIBE_MANAGE_PATH},
+    )

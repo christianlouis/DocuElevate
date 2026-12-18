@@ -17,6 +17,7 @@ from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
 from app.api.billing import router as billing_router
 from app.api.bulk_upload import router as bulk_upload_router
+from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
 from app.api.compliance import router as compliance_router
@@ -121,6 +122,7 @@ router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
 router.include_router(separator_sheets_router)
+router.include_router(carveout_router)
 router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router)
 router.include_router(imap_accounts_router)

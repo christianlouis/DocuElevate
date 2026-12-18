@@ -3868,3 +3868,17 @@ Returns who a document is shared with.  Accessible to any user with at least `vi
 ## Account deletion
 
 `DELETE /api/account` requires authentication and the JSON body `{"confirmation":"DELETE MY ACCOUNT"}`. Browser requests require the session CSRF token; mobile clients use bearer authentication. The target is always the authenticated account. `GET /api/account` returns its lifecycle status. Legal holds or unsafe paths return `409`; cleanup errors return `503` and can be retried through the same endpoint. Successful completion returns `status: deleted`. See [AccountDeletion.md](AccountDeletion.md) for ownership, index cleanup and retention boundaries.
+
+### Sort by person: recipient profiles and carve-out dry run (#1143, #1145)
+
+Tribe admins only (`403` otherwise). Page: `/tribe/<tribe_id>/carveout`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET/POST /api/tribes/{tribe_id}/carveout/profiles` | List or add a profile. `kind` is `person` (`user_id` = a member) or `household` (`member_ids` = members). Lists: `names`, `aliases`, `emails`, `identifiers`, `addresses` (max 50 each). |
+| `PUT/DELETE /api/tribes/{tribe_id}/carveout/profiles/{id}` | Replace or remove a profile. |
+| `POST /api/tribes/{tribe_id}/carveout/dry-run` | Queue the check of the caller's **own** documents (`409` without profiles). Stores results only. |
+| `GET /api/tribes/{tribe_id}/carveout/report` | Counts per decision, per category (`health`, `finance`, `other`) and per person. |
+| `GET /api/tribes/{tribe_id}/carveout/results?decision=&person=` | Classified documents with the evidence for each decision. |
+
+The check is deterministic (no AI). Strong signals: a name, alias or household label in the address block, an e-mail address, a customer/contract/insurance number. Weak: a name elsewhere, an address line. Decisions: `auto` (one person, strong), `shared` (several, or a household label), `review` (only weak signals, or a health/finance document for several people), `unmatched`. Nothing is moved, shared or delivered; split stack scans are counted by their parts.
