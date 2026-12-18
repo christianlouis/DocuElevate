@@ -38,6 +38,7 @@
   "account.nav.profile": "Profile",
   "account.nav.privacy": "Privacy and AI",
   "account.nav.pdf_passwords": "PDF passwords",
+  "account.nav.separator_sheets": "Separator sheets",
   "account.nav.teams": "Family & Teams",
   "account.nav.devices": "Devices",
   "account.nav.api_tokens": "API tokens",
@@ -3317,5 +3318,17 @@
   "splits.load_more": "Load more",
   "splits.loading": "Loading…",
   "files.split_review_link": "Split proposals",
-  "splits.part_label_one": "Part {n} · page {pages}"
+  "splits.part_label_one": "Part {n} · page {pages}",
+  "separator_sheets.intro": "Put a separator sheet between the documents of a paper stack and scan the whole stack at once. DocuElevate splits the scan at every sheet.",
+  "separator_sheets.print_title": "Print separator sheets",
+  "separator_sheets.count": "Number of sheets",
+  "separator_sheets.count_hint": "Between {min} and {max} sheets. Each sheet has its own code and is used once.",
+  "separator_sheets.print": "Print separator sheets",
+  "separator_sheets.how_title": "How it works",
+  "separator_sheets.step_print": "Print the sheets single-sided and keep them in a drawer.",
+  "separator_sheets.step_stack": "Put one sheet between two documents. You don't need one before the first document.",
+  "separator_sheets.step_scan": "Scan the whole stack in one go, for example with scan-to-email. DocuElevate files each document on its own and drops the separator sheets.",
+  "separator_sheets.step_shred": "Afterwards, shred the sheets together with the paper.",
+  "separator_sheets.privacy": "The QR code only marks the page as a separator sheet. It contains no name, no account and no link.",
+  "separator_sheets.sheet_footer": "DocuElevate · Separator sheet · do not file"
 }

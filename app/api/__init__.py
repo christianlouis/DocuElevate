@@ -54,6 +54,7 @@ from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
+from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
 from app.api.shared_links import public_router as shared_links_public_router
@@ -119,6 +120,7 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(separator_sheets_router)
 router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router)
 router.include_router(imap_accounts_router)

@@ -38,6 +38,7 @@
   "account.nav.profile": "Profil",
   "account.nav.privacy": "Privatsphäre und KI",
   "account.nav.pdf_passwords": "PDF-Passwörter",
+  "account.nav.separator_sheets": "Trennblätter",
   "account.nav.teams": "Familie & Teams",
   "account.nav.devices": "Geräte",
   "account.nav.api_tokens": "API-Token",
@@ -3173,5 +3174,17 @@
   "splits.load_more": "Mehr laden",
   "splits.loading": "Lädt …",
   "files.split_review_link": "Trennvorschläge",
-  "splits.part_label_one": "Teil {n} · Seite {pages}"
+  "splits.part_label_one": "Teil {n} · Seite {pages}",
+  "separator_sheets.intro": "Leg ein Trennblatt zwischen die Dokumente eines Papierstapels und scanne den ganzen Stapel auf einmal. DocuElevate trennt den Scan an jedem Trennblatt.",
+  "separator_sheets.print_title": "Trennblätter drucken",
+  "separator_sheets.count": "Anzahl Blätter",
+  "separator_sheets.count_hint": "Zwischen {min} und {max} Blättern. Jedes Blatt hat einen eigenen Code und wird einmal benutzt.",
+  "separator_sheets.print": "Trennblätter drucken",
+  "separator_sheets.how_title": "So geht's",
+  "separator_sheets.step_print": "Druck die Blätter einseitig aus und leg sie in eine Schublade.",
+  "separator_sheets.step_stack": "Leg je ein Blatt zwischen zwei Dokumente. Vor das erste Dokument brauchst du keins.",
+  "separator_sheets.step_scan": "Scanne den ganzen Stapel in einem Rutsch, zum Beispiel per Scan-to-Mail. DocuElevate legt jedes Dokument einzeln ab und lässt die Trennblätter weg.",
+  "separator_sheets.step_shred": "Danach schredderst du die Blätter zusammen mit dem Papier.",
+  "separator_sheets.privacy": "Der QR-Code markiert die Seite nur als Trennblatt. Er enthält keinen Namen, kein Konto und keinen Link.",
+  "separator_sheets.sheet_footer": "DocuElevate · Trennblatt · nicht abheften"
 }
