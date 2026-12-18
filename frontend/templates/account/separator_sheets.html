@@ -17,11 +17,18 @@
       {% if recipients %}
         <label class="block text-sm font-medium text-gray-700">
           {{ _("separator_sheets.recipient") }}
-          <select name="recipient" aria-describedby="separator-recipient-hint"
-                  class="mt-1 block w-64 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
-            <option value="">{{ _("separator_sheets.recipient_none") }}</option>
-            {% for choice in recipients %}
-              <option value="{{ choice.tribe_id }}:{{ choice.user_id }}">{{ choice.label }} ({{ choice.tribe_name }})</option>
+          <select name="recipient" multiple size="5" aria-describedby="separator-recipient-hint"
+                  class="mt-1 block w-72 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+            {% for tribe_id, group in recipients | groupby("tribe_id") %}
+              <optgroup label="{{ group[0].tribe_name }}">
+                {% for choice in group %}
+                  {% if choice.user_id == "*" %}
+                    <option value="{{ choice.tribe_id }}:*">{{ _("separator_sheets.recipient_all") }}</option>
+                  {% else %}
+                    <option value="{{ choice.tribe_id }}:{{ choice.user_id }}">{{ choice.label }}</option>
+                  {% endif %}
+                {% endfor %}
+              </optgroup>
             {% endfor %}
           </select>
         </label>

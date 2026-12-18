@@ -1113,6 +1113,15 @@ Detection reads the text layer of each page and uses deterministic signals: sepa
 
 **Separator sheets for a person.** When the account belongs to a shared Tribe, the print page offers a **For** choice (`recipient=<tribe_id>:<user_id>` on `GET /api/separator-sheets.pdf`). Everyone may print for themselves; a Tribe admin may print for every member of the Tribe; anything else is `403`. The sheet ids are then stored in `separator_sheets` (the QR code still holds only the id) and the sheet shows "For: <name>" in plain text. When a scan is split, each part takes the sheet directly in front of it (only blank pages may lie between); a scan with one document behind one such sheet counts as a whole. The person becomes a recipient of the document (`document_recipients`) if, at that moment, both the person and the scan owner are members of the sheet's Tribe. The document's owner, Tribe, privacy and shares do not change; after the owner's delivery, the document is also delivered to the recipient's own active destinations. A private document goes only to recipients of sheets its owner printed.
 
+**Several people or the whole Tribe.** `recipient` may be repeated (up to 20 values, all of one Tribe, else `403`), and `<tribe_id>:*` means everyone in the Tribe (any member may print it). A sheet for several people stores them in `separator_sheets.recipient_ids` (`audience=person`); a sheet for everyone stores `audience=tribe` and reaches whoever is a member when the sheet is used.
+
+**Tribe sources and the Tribe inbox.** A document from a source bound to a Tribe (`"scope": "tribe"`, its owner still an admin of that Tribe) is placed in that Tribe with `tribe_intake=true`, `assignment_pending=true` and `is_private=true`, because every member can read a Tribe's non-private documents. Behind a sheet for people, the first person becomes the owner (still private) and the others become recipients; behind a sheet for everyone, the document stays with the source owner and becomes visible to all members, who all get a copy. Without a sheet it waits in the Tribe inbox and is delivered to the source owner's destinations and, as recipients, to the other Tribe admins. Split stacks are represented by their parts. Tribe admins only:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/tribes/{tribe_id}/inbox?limit=&offset=` | Waiting documents (`items`, `total`) and the Tribe's `members`. Page: `/tribe/<tribe_id>/inbox`. |
+| `POST /api/tribes/{tribe_id}/inbox/{file_id}/assign` | Body `{"user_ids": [...]}` (members; the first owns it) or `{"everyone": true}`. `404` if the document is not waiting in this Tribe, `400` for non-members. An already processed document is delivered to the people who did not have it yet. |
+
 **POST** `/api/files/{file_id}/split-proposal`
 
 Analyse one file now and store its proposal. Returns `status` (`single`, `proposed`, `needs_review`, `skipped` or `error`), `part_count`, `confidence` and `proposal` with `parts` (page ranges, reason, confidence) and `boundaries`. **GET** on the same path returns the stored proposal.

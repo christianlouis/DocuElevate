@@ -3324,8 +3324,7 @@
   "separator_sheets.count": "Number of sheets",
   "separator_sheets.count_hint": "Between {min} and {max} sheets. Each sheet has its own code and is used once.",
   "separator_sheets.recipient": "For",
-  "separator_sheets.recipient_none": "Nobody, only separate",
-  "separator_sheets.recipient_hint": "Documents behind a sheet for a person also go to that person's own destinations, for example their own Dropbox folder. The QR code still holds no name.",
+  "separator_sheets.recipient_hint": "Choose nobody to only separate. Choose one or more people (hold Ctrl or Cmd), or everyone in the Tribe. Documents behind the sheet go to their own destinations too. For a shared Tribe source the first person becomes the owner. The QR code still holds no name.",
   "separator_sheets.recipient_forbidden": "You can't print separator sheets for this person.",
   "separator_sheets.sheet_for": "For: {name}",
   "separator_sheets.print": "Print separator sheets",
@@ -3366,5 +3365,16 @@
   "carveout.decision_review": "To review",
   "carveout.decision_unmatched": "Nobody recognised",
   "carveout.results": "Documents",
-  "carveout.filter": "Show"
+  "carveout.filter": "Show",
+  "separator_sheets.recipient_all": "Everyone in the Tribe",
+  "separator_sheets.sheet_for_tribe": "For: everyone in {name}",
+  "separator_sheets.recipient_too_many": "Choose at most {max} people.",
+  "tribe_inbox.title": "Tribe inbox",
+  "tribe_inbox.intro": "Documents from the Tribe's shared sources, such as the family scanner, that came in without a separator sheet for a person. They stay private and go to the Tribe admins' destinations until you give them to someone.",
+  "tribe_inbox.waiting": "Waiting for an assignment",
+  "tribe_inbox.total": "Waiting",
+  "tribe_inbox.empty": "Nothing is waiting.",
+  "tribe_inbox.assign_to": "Give to",
+  "tribe_inbox.assign": "Give",
+  "tribe_inbox.assigned": "Done. The first person you chose owns the document, the others get a copy."
 }

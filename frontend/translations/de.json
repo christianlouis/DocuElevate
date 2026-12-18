@@ -3180,8 +3180,7 @@
   "separator_sheets.count": "Anzahl Blätter",
   "separator_sheets.count_hint": "Zwischen {min} und {max} Blättern. Jedes Blatt hat einen eigenen Code und wird einmal benutzt.",
   "separator_sheets.recipient": "Für",
-  "separator_sheets.recipient_none": "Niemanden, nur trennen",
-  "separator_sheets.recipient_hint": "Dokumente hinter einem Blatt für eine Person gehen zusätzlich an deren eigene Ablagen, zum Beispiel ihren eigenen Dropbox-Ordner. Der QR-Code enthält trotzdem keinen Namen.",
+  "separator_sheets.recipient_hint": "Wähle niemanden, wenn nur getrennt werden soll. Wähle eine oder mehrere Personen (Strg oder Cmd gedrückt halten) oder alle im Tribe. Dokumente hinter dem Blatt gehen dann auch in deren eigene Ablagen. Bei einer gemeinsamen Tribe-Quelle wird die erste Person Besitzerin. Der QR-Code enthält weiterhin keinen Namen.",
   "separator_sheets.recipient_forbidden": "Für diese Person kannst du keine Trennblätter drucken.",
   "separator_sheets.sheet_for": "Für: {name}",
   "separator_sheets.print": "Trennblätter drucken",
@@ -3222,5 +3221,16 @@
   "carveout.decision_review": "Zu prüfen",
   "carveout.decision_unmatched": "Niemand erkannt",
   "carveout.results": "Dokumente",
-  "carveout.filter": "Anzeigen"
+  "carveout.filter": "Anzeigen",
+  "separator_sheets.recipient_all": "Alle im Tribe",
+  "separator_sheets.sheet_for_tribe": "Für: alle in {name}",
+  "separator_sheets.recipient_too_many": "Wähle höchstens {max} Personen.",
+  "tribe_inbox.title": "Tribe-Eingang",
+  "tribe_inbox.intro": "Dokumente aus den gemeinsamen Quellen des Tribes, zum Beispiel dem Familienscanner, die ohne Trennblatt für eine Person ankamen. Sie bleiben privat und gehen an die Ablagen der Tribe-Admins, bis du sie jemandem gibst.",
+  "tribe_inbox.waiting": "Wartet auf Zuordnung",
+  "tribe_inbox.total": "Wartend",
+  "tribe_inbox.empty": "Nichts wartet.",
+  "tribe_inbox.assign_to": "Geben an",
+  "tribe_inbox.assign": "Zuordnen",
+  "tribe_inbox.assigned": "Erledigt. Die erste gewählte Person besitzt das Dokument, die anderen bekommen eine Kopie."
 }

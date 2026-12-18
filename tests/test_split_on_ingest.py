@@ -488,3 +488,30 @@ def test_single_document_behind_a_sheet_records_its_recipient(db_session, scan, 
     ):
         _run(scan.id)
     assert add.call_args.args[1:] == (scan.id, "S1", "owner-1")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_single_document_follows_the_owner_a_sheet_gave_it(db_session, scan, task_env):
+    """A Tribe inbox scan behind a person sheet is processed for its new owner."""
+    delay = task_env
+    values = {
+        "status": "single",
+        "page_count": 5,
+        "part_count": 1,
+        "confidence": 1.0,
+        "parts": json.dumps(
+            {"parts": [{"start_page": 1, "end_page": 4}], "skipped_pages": [0], "separator_codes": {"0": "S1"}}
+        ),
+    }
+
+    def _give_to_julia(db, file_id, sheet_id, owner):
+        db.get(FileRecord, file_id).owner_id = "julia"
+        return "julia"
+
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values),
+        patch("app.tasks.split_on_ingest.add_sheet_recipient", side_effect=_give_to_julia),
+    ):
+        _run(scan.id)
+    assert delay.call_args.kwargs["owner_id"] == "julia"

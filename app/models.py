@@ -267,6 +267,12 @@ class FileRecord(Base):
     # Set on a document that was cut out of a stack scan: the id of that scan (#1355)
     split_parent_id = Column(Integer, nullable=True, index=True)
 
+    # Tribe sources without a fixed user: ``tribe_intake`` marks a document that came
+    # in through the shared intake of its Tribe; ``assignment_pending`` keeps it in the
+    # Tribe inbox until a separator sheet or a Tribe admin names the people it is for.
+    tribe_intake = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    assignment_pending = Column(Boolean, nullable=False, default=False, server_default=sa_false(), index=True)
+
     # Full OCR/extracted text for full-text search and RAG
     ocr_text = Column(Text, nullable=True)
 
@@ -383,6 +389,10 @@ class SeparatorSheet(Base):
     tenant_id = Column(String(64), nullable=False, index=True)
     tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
     recipient_id = Column(String, nullable=False, index=True)
+    # "person": the people in ``recipient_ids`` (JSON list, first = owner of Tribe intake);
+    # "tribe": everyone who is a member of the Tribe when the sheet is used.
+    audience = Column(String(16), nullable=False, default="person", server_default="person")
+    recipient_ids = Column(Text, nullable=True)
     created_by = Column(String, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     first_used_file_id = Column(Integer, nullable=True)

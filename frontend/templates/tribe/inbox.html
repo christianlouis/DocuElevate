@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ tribe.name }} · {{ _("tribe_inbox.title") }}{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="tribeInbox()" x-init="load()">
+  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}">← {{ tribe.name }}</a></p>
+  {{ ui.page_header(_("tribe_inbox.title"), subtitle=_("tribe_inbox.intro"), icon="fas fa-inbox") }}
+  <p role="status" x-show="notice" x-text="notice" :class="noticeError ? 'text-red-700' : 'text-gray-700'" class="mb-4 text-sm" x-cloak></p>
+
+  {% call ui.card(_("tribe_inbox.waiting")) %}
+    <p class="mt-1 text-sm text-gray-600"><span>{{ _("tribe_inbox.total") }}</span>: <strong x-text="total"></strong></p>
+    <p x-show="!items.length" class="mt-3 text-sm text-gray-500">{{ _("tribe_inbox.empty") }}</p>
+    <ul class="mt-3 divide-y divide-gray-100 text-sm">
+      <template x-for="item in items" :key="item.file_id">
+        <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + item.file_id" x-text="item.title || ('#' + item.file_id)"></a>
+            <p class="text-gray-500" x-text="item.created_at ? new Date(item.created_at).toLocaleString() : ''"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="sr-only" :for="'assign-' + item.file_id">{{ _("tribe_inbox.assign_to") }}</label>
+            <select multiple size="3" :id="'assign-' + item.file_id" x-model="choice[item.file_id]"
+                    class="w-56 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900">
+              <option value="*">{{ _("separator_sheets.recipient_all") }}</option>
+              <template x-for="member in members" :key="member"><option :value="member" x-text="member"></option></template>
+            </select>
+            {{ ui.button(_("tribe_inbox.assign"), icon="fas fa-user-check", attrs={"@click": "assign(item)", ":disabled": "busy || !(choice[item.file_id] || []).length"}) }}
+          </div>
+        </li>
+      </template>
+    </ul>
+  {% endcall %}
+</div>
+<script>
+function tribeInbox() {
+  const api = '/api/tribes/' + encodeURIComponent({{ tribe.id | tojson }}) + '/inbox';
+  const i18n = {{ {"assigned": _("tribe_inbox.assigned"), "failed": _("tribe_manage.failed")} | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    items: [], members: [], total: 0, choice: {}, busy: false, notice: '', noticeError: false,
+    say(text, isError) { this.notice = text; this.noticeError = !!isError; },
+    async load() {
+      try {
+        const response = await fetch(api, { credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = await response.json();
+        this.items = data.items; this.members = data.members; this.total = data.total;
+      } catch (err) { this.say(i18n.failed, true); }
+    },
+    async assign(item) {
+      if (this.busy) return;
+      const picked = this.choice[item.file_id] || [];
+      const everyone = picked.includes('*');
+      this.busy = true;
+      try {
+        const response = await fetch(api + '/' + item.file_id + '/assign', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify({ everyone, user_ids: everyone ? [] : picked }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        this.say(i18n.assigned);
+        await this.load();
+      } catch (err) { this.say(i18n.failed, true); } finally { this.busy = false; }
+    },
+  };
+}
+</script>
+{% endblock %}
