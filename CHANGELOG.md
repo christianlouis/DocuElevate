@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.258.0 (2026-12-19)
+
+### Features
+
+- Scanner-Einrichtungsassistent mit Live-Testscan (#1533)
+  ([#1549](https://github.com/christianlouis/DocuElevate/pull/1549),
+  [`8be2d5b`](https://github.com/christianlouis/DocuElevate/commit/8be2d5b9865e671bd8fa3b7c348f486308368e16))
+
+
 ## v0.257.0 (2026-12-19)
 
 ### Features
