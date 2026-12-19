@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.263.0 (2026-12-19)
+
+### Features
+
+- Calendar subscription for due dates as ICS feed (#1526)
+  ([#1556](https://github.com/christianlouis/DocuElevate/pull/1556),
+  [`8b4274b`](https://github.com/christianlouis/DocuElevate/commit/8b4274be2fd3d647a81463e05f5c850019256dd2))
+
+
 ## v0.262.0 (2026-12-19)
 
 ### Features
