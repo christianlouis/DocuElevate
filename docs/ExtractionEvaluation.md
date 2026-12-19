@@ -101,6 +101,10 @@ A dataset is a JSON array, an object with a `cases` array, or a JSON Lines file 
 
 Rules for gold values:
 
+- `facts` is a list of the facts the document states (see [Document facts](API.md#document-facts)). Each entry has
+  `kind`, `due_date` (or `null`) and, for payments and prices, `amount_cents`. An empty list means "this document
+  has no fact". Facts are scored on their own and are not part of `field_exact_match`.
+
 - `date` is compared with the date at the start of the suggested `filename` (`YYYY-MM-DD_…`), because that is
   where DocuElevate stores the document date.
 - `null` means "the document has none". The extraction must then be empty, `"Unknown"` or similar. For `date`,
@@ -127,6 +131,8 @@ Rules for gold values:
 | `confidence_calibration_error` | Mean gap between the model's `confidence_score` and its real per-case accuracy. Lower is better. A high value means the confidence-review threshold cannot be trusted for that model. |
 | `latency_s` | Mean, median, p95 and maximum seconds per case, including a re-ask. |
 | `usage` | Mean input and output tokens per case, total cost and cost per 1,000 documents (only with `--base-url` or a chat function that reports usage). |
+
+| `facts` | Precision and recall of `(kind, date, amount)` over the cases that have gold facts, overall and per kind (`payment_due`, `deadline`, `appointment`, `contract_end`, `cancel_by`, `price_change`). The model's facts go through the same validation as in production first, and advertising or newsletters count as having none. |
 
 The Markdown report puts all models side by side and lists every mismatch with the expected and actual value.
 

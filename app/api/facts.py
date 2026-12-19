@@ -1,0 +1,132 @@
+"""Document facts (#1523): due dates, deadlines, amounts and contract terms of a document."""
+
+import datetime as dt
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from app.auth import require_login
+from app.database import get_db
+from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, DocumentFact, FileRecord
+from app.utils.document_facts import KINDS, STATUSES, fact_to_dict, valid_iban
+from app.utils.encryption import encrypt_value
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
+
+router = APIRouter(tags=["facts"])
+
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+class FactBody(BaseModel):
+    """Fields a person may set on a fact. Unknown fields are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str | None = None
+    due_date: dt.date | None = None
+    amount_cents: int | None = Field(default=None, ge=0, le=10**10)
+    currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
+    payee: str | None = Field(default=None, max_length=200)
+    iban: str | None = Field(default=None, max_length=50)
+    payment_reference: str | None = Field(default=None, max_length=200)
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    status: str | None = None
+
+
+def _file(request: Request, db: Session, file_id: int, role: str) -> FileRecord:
+    query = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request)
+    record = query.first()
+    if record is None or not has_file_role(record, get_current_owner_id(request), db, minimum_role=role):
+        raise HTTPException(status_code=404, detail="Document not found")
+    return record
+
+
+def _fact(request: Request, db: Session, fact_id: int) -> tuple[DocumentFact, FileRecord]:
+    fact = db.get(DocumentFact, fact_id)
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Fact not found")
+    return fact, _file(request, db, fact.file_id, FILE_SHARE_ROLE_EDITOR)
+
+
+def _apply(fact: DocumentFact, body: FactBody) -> None:
+    data = body.model_dump(exclude_unset=True)
+    if data.get("kind") is not None and data["kind"] not in KINDS:
+        raise HTTPException(status_code=422, detail="Unknown kind")
+    if "status" in data and data["status"] not in STATUSES:
+        raise HTTPException(status_code=422, detail="Unknown status")
+    if "iban" in data:
+        if data["iban"]:
+            clean = valid_iban(data["iban"])
+            if clean is None:
+                raise HTTPException(status_code=422, detail="Invalid IBAN")
+            data["iban"] = encrypt_value(clean)
+        else:
+            data["iban"] = None
+    if data.get("currency"):
+        data["currency"] = data["currency"].upper()
+    status = data.pop("status", None)
+    for key, value in data.items():
+        setattr(fact, key, value)
+    if status is not None and status != fact.status:
+        fact.status = status
+        fact.resolved_at = dt.datetime.now(dt.timezone.utc) if status != "open" else None
+    if data:
+        fact.source = "user"
+
+
+@router.get("/files/{file_id}/facts")
+@require_login
+def list_facts(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
+    """List the facts of one document the caller may see."""
+    _file(request, db, file_id, FILE_SHARE_ROLE_VIEWER)
+    facts = (
+        db.query(DocumentFact)
+        .filter(DocumentFact.file_id == file_id)
+        .order_by(DocumentFact.due_date.is_(None), DocumentFact.due_date, DocumentFact.id)
+        .all()
+    )
+    return {"facts": [fact_to_dict(fact) for fact in facts]}
+
+
+@router.post("/files/{file_id}/facts", status_code=201)
+@require_login
+def create_fact(request: Request, file_id: int, body: FactBody, db: DbSession) -> dict[str, Any]:
+    """Add a fact by hand."""
+    record = _file(request, db, file_id, FILE_SHARE_ROLE_EDITOR)
+    if body.kind not in KINDS or not body.label:
+        raise HTTPException(status_code=422, detail="kind and label are required")
+    if body.due_date is None and body.kind != "payment_due":
+        raise HTTPException(status_code=422, detail="due_date is required for this kind")
+    if body.amount_cents is not None and not body.currency:
+        raise HTTPException(status_code=422, detail="currency is required with an amount")
+    fact = DocumentFact(file_id=record.id, owner_id=record.owner_id, kind=body.kind, label=body.label, source="user")
+    _apply(fact, body)
+    fact.source = "user"
+    db.add(fact)
+    db.commit()
+    db.refresh(fact)
+    return fact_to_dict(fact)
+
+
+@router.patch("/facts/{fact_id}")
+@require_login
+def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -> dict[str, Any]:
+    """Edit a fact, or mark it done, dismissed or open again. Editing makes it the person's own fact."""
+    fact, _ = _fact(request, db, fact_id)
+    _apply(fact, body)
+    db.commit()
+    db.refresh(fact)
+    return fact_to_dict(fact)
+
+
+@router.delete("/facts/{fact_id}", status_code=204)
+@require_login
+def delete_fact(request: Request, fact_id: int, db: DbSession) -> None:
+    """Delete a fact the person created. Facts from extraction can only be dismissed."""
+    fact, _ = _fact(request, db, fact_id)
+    if fact.source != "user":
+        raise HTTPException(status_code=409, detail="Only facts created by hand can be deleted; dismiss it instead")
+    db.delete(fact)
+    db.commit()
