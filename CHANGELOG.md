@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.253.0 (2026-12-19)
+
+### Features
+
+- **billing**: Plans Solo, Family, Family & Friends per Tribe in EUR (#1502)
+  ([#1519](https://github.com/christianlouis/DocuElevate/pull/1519),
+  [`2a3ebca`](https://github.com/christianlouis/DocuElevate/commit/2a3ebcaa4a36c4e36376cfa2b4779cba6be69778))
+
+
 ## v0.252.0 (2026-12-19)
 
 ### Features
