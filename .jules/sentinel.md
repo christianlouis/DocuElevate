@@ -242,3 +242,15 @@ private-address check, and the upload failed with "missing host".
 **Learning:** A check keyed by field name silently passes when the form and the backend name the field differently.
 **Prevention:** `PAPERLESS` now lists both `host` and `url`, and the upload accepts either. A test sends a metadata
 address through both keys.
+
+## 2026-12-19 - Calendar feed is a public endpoint with a secret URL (#1526)
+**Vulnerability:** Calendar apps cannot log in, so `GET /calendar/{token}.ics` has no session. Anyone with the URL reads
+the owner's open due dates; a leaked URL (access log, proxy log, browser history) would expose them.
+**Learning:** A secret in a path ends up in every log line unless it is masked, and a stored plain token turns a
+database read into access to every feed.
+**Prevention:** The token is 32 random bytes, stored only as a SHA-256 hash, one per owner; a new link replaces the
+old one and "switch off" deletes it. The feed carries label, amount, correspondent and a login-protected document
+link, never document text, IBAN, evidence or file names, and only for the owner's own documents. Every failure is a
+bare 404, requests are limited to 60 per hour and client address, and the path is masked in the audit log and in the
+`uvicorn.access` log (`app/utils/log_masking.py`). The response is `no-store`. Reverse proxies in front of the
+instance still log the URL; operators should mask `/calendar/*.ics` there too.
