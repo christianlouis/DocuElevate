@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.261.0 (2026-12-19)
+
+### Features
+
+- Tägliche Erinnerungen für Termine und Zahlungen (#1525)
+  ([#1552](https://github.com/christianlouis/DocuElevate/pull/1552),
+  [`90470b9`](https://github.com/christianlouis/DocuElevate/commit/90470b947998227e100710081241a701d050e399))
+
+
 ## v0.260.0 (2026-12-19)
 
 ### Features
