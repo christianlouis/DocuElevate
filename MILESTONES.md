@@ -1,6 +1,6 @@
 # DocuElevate Milestones
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-19
 
 This document outlines the release milestones, versioning strategy, and detailed feature breakdown for DocuElevate.
 
@@ -143,18 +143,27 @@ As of February 2026, DocuElevate uses **automated semantic versioning**:
 
 ## Current Milestones
 
-Reprioritized on 2026-11-29. Scope lives in the GitHub milestones of the same
-name; the order and rationale are in [ROADMAP.md](ROADMAP.md).
+Reprioritized on 2026-11-29, extended on 2026-12-19. Scope lives in the GitHub
+milestones of the same name; the order and rationale are in
+[ROADMAP.md](ROADMAP.md).
 
 | Order | GitHub milestone | Outcome | Status |
 |---|---|---|---|
-| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Active |
-| 2 | `Trennung` | Documents are assigned to people; a copy-only carve-out per person is possible | Next |
-| 3 | `SaaS` | Hosted service: service contract, organizations, RBAC, SSO, audit, billing | Later phase |
-| 4 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
+| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Nearly done; gateway fallbacks (dated) and restore drill open |
+| 2 | `Trennung` | Stack scans are split, incomplete scans are found, documents are assigned to people; a copy-only carve-out per person is possible | Active; splitting and separator sheets built |
+| 3 | `Mobile` | The app shows what needs the user and lets them fix it; crash reporting | Active |
+| 4 | `Nach dem Ablegen` | Deadlines and payments are found and reminded, tax folder per year, contracts overview | Next |
+| 5 | `Einstieg` | From sign-up to the first filed letter in ten minutes: scanner guide, demo, measured quality | Next |
+| 6 | `Selbstbetrieb` | One container, Paperless-ngx companion, local AI documented | Next |
+| 7 | `Oberfläche` | Slim UI, account area, admin area, themes | Mostly built |
+| 8 | `SaaS` | Hosted offer in the Tribe model: plans per Tribe, trial, isolation, billing, legal | Started |
+| 9 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
+
+`Arbeitslisten` (work lists behind the start page tiles) was completed and
+closed on 2026-12-19.
 
 The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
-Constellation are closed. Their open issues were moved into the four milestones
+Constellation are closed. Their open issues were moved into the milestones
 above; nothing was deleted.
 
 ---
