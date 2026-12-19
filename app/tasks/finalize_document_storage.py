@@ -23,6 +23,7 @@ from app.tasks.send_to_all import (
 # Import database and logging utils from main
 from app.utils import log_task_progress
 from app.utils.file_privacy import apply_first_matching_privacy_rule, queue_privacy_reconciliation
+from app.utils.learned_identifiers import route_or_learn
 
 # Import notification utilities
 from app.utils.notification import notify_file_processed
@@ -76,6 +77,9 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
                     privacy_changed_file_id = cast(int, file_record.id)
     else:
         with SessionLocal() as db:
+            # Tribe inbox (#1487): route a waiting document by learned numbers, or learn from an assigned one,
+            # before the owner and recipients below decide the delivery.
+            route_or_learn(db, file_id)
             file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
             if file_record:
                 owner_id = file_record.owner_id

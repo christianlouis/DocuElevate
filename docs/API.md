@@ -1113,6 +1113,19 @@ Detection reads the text layer of each page and uses deterministic signals: sepa
 
 **Separator sheets for a person.** When the account belongs to a shared Tribe, the print page offers a **For** choice (`recipient=<tribe_id>:<user_id>` on `GET /api/separator-sheets.pdf`). Everyone may print for themselves; a Tribe admin may print for every member of the Tribe; anything else is `403`. The sheet ids are then stored in `separator_sheets` (the QR code still holds only the id) and the sheet shows "For: <name>" in plain text. When a scan is split, each part takes the sheet directly in front of it (only blank pages may lie between); a scan with one document behind one such sheet counts as a whole. The person becomes a recipient of the document (`document_recipients`) if, at that moment, both the person and the scan owner are members of the sheet's Tribe. The document's owner, Tribe, privacy and shares do not change; after the owner's delivery, the document is also delivered to the recipient's own active destinations. A private document goes only to recipients of sheets its owner printed.
 
+**Several people or the whole Tribe.** `recipient` may be repeated (up to 20 values, all of one Tribe, else `403`), and `<tribe_id>:*` means everyone in the Tribe (any member may print it). A sheet for several people stores them in `separator_sheets.recipient_ids` (`audience=person`); a sheet for everyone stores `audience=tribe` and reaches whoever is a member when the sheet is used.
+
+**Tribe sources and the Tribe inbox.** A document from a source bound to a Tribe (`"scope": "tribe"`, its owner still an admin of that Tribe) is placed in that Tribe with `tribe_intake=true`, `assignment_pending=true` and `is_private=true`, because every member can read a Tribe's non-private documents. Behind a sheet for people, the first person becomes the owner (still private) and the others become recipients; behind a sheet for everyone, the document stays with the source owner and becomes visible to all members, who all get a copy. Without a sheet it waits in the Tribe inbox and is delivered to the source owner's destinations and, as recipients, to the other Tribe admins. Split stacks are represented by their parts. Tribe admins only:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/tribes/{tribe_id}/inbox?limit=&offset=` | Waiting documents (`items`, `total`) and the Tribe's `members`. Page: `/tribe/<tribe_id>/inbox`. |
+| `POST /api/tribes/{tribe_id}/inbox/{file_id}/assign` | Body `{"user_ids": [...]}` (members; the first owns it) or `{"everyone": true}`. `404` if the document is not waiting in this Tribe, `400` for non-members. An already processed document is delivered to the people who did not have it yet. |
+| `GET /api/tribes/{tribe_id}/inbox/learned` | Numbers learned per member: `kind` (`iban`, `customer`, `contract`, `insurance`, `tax`), `hint` (last four characters), `hits`, `ambiguous`. |
+| `DELETE /api/tribes/{tribe_id}/inbox/learned/{id}` | Forget one learned number. |
+
+**Self-learning routing.** When a Tribe intake document belongs to exactly one person (sheet or inbox assignment, private, no further recipients), the labelled customer, contract, insurance and tax numbers and valid IBANs in its text are learned for that person (deterministic regexes, no AI). Only an HMAC keyed from `SESSION_SECRET` and the last four characters are stored (`learned_identifiers`); rotating `SESSION_SECRET` starts learning afresh. Before delivery (`finalize_document_storage`), a waiting document whose recognised numbers all belong to one and the same member is given to that member; a number learned for two members is ambiguous and routes nothing. Documents routed this way are not learned from. Inbox items carry a `suggestion` when the numbers point to one member.
+
 **POST** `/api/files/{file_id}/split-proposal`
 
 Analyse one file now and store its proposal. Returns `status` (`single`, `proposed`, `needs_review`, `skipped` or `error`), `part_count`, `confidence` and `proposal` with `parts` (page ranges, reason, confidence) and `boundaries`. **GET** on the same path returns the stored proposal.
@@ -3868,3 +3881,17 @@ Returns who a document is shared with.  Accessible to any user with at least `vi
 ## Account deletion
 
 `DELETE /api/account` requires authentication and the JSON body `{"confirmation":"DELETE MY ACCOUNT"}`. Browser requests require the session CSRF token; mobile clients use bearer authentication. The target is always the authenticated account. `GET /api/account` returns its lifecycle status. Legal holds or unsafe paths return `409`; cleanup errors return `503` and can be retried through the same endpoint. Successful completion returns `status: deleted`. See [AccountDeletion.md](AccountDeletion.md) for ownership, index cleanup and retention boundaries.
+
+### Sort by person: recipient profiles and carve-out dry run (#1143, #1145)
+
+Tribe admins only (`403` otherwise). Page: `/tribe/<tribe_id>/carveout`.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET/POST /api/tribes/{tribe_id}/carveout/profiles` | List or add a profile. `kind` is `person` (`user_id` = a member) or `household` (`member_ids` = members). Lists: `names`, `aliases`, `emails`, `identifiers`, `addresses` (max 50 each). |
+| `PUT/DELETE /api/tribes/{tribe_id}/carveout/profiles/{id}` | Replace or remove a profile. |
+| `POST /api/tribes/{tribe_id}/carveout/dry-run` | Queue the check of the caller's **own** documents (`409` without profiles). Stores results only. |
+| `GET /api/tribes/{tribe_id}/carveout/report` | Counts per decision, per category (`health`, `finance`, `other`) and per person. |
+| `GET /api/tribes/{tribe_id}/carveout/results?decision=&person=` | Classified documents with the evidence for each decision. |
+
+The check is deterministic (no AI). Strong signals: a name, alias or household label in the address block, an e-mail address, a customer/contract/insurance number. Weak: a name elsewhere, an address line. Decisions: `auto` (one person, strong), `shared` (several, or a household label), `review` (only weak signals, or a health/finance document for several people), `unmatched`. Nothing is moved, shared or delivered; split stack scans are counted by their parts.

@@ -38,6 +38,7 @@ from app.utils.pdf_security import (
     PDF_PARSER_LIMIT_ERROR_CODE,
     PDF_PARSER_LIMIT_MESSAGE,
 )
+from app.utils.tribe_inbox import inbox_fields, tribe_of_source
 from app.utils.tribe_scope import ensure_document_scope
 
 logger = logging.getLogger(__name__)
@@ -449,10 +450,15 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                     row.metadata_json, row.state, row.error = json.dumps(metadata), "completed", None
                     db.commit()
                     return {"status": "existing", "file_id": existing.id}
-                tenant_id, tribe_id = ensure_document_scope(db, owner)
                 source_id = _trusted_source_integration_id(
                     db, self.request.id, owner, metadata.get("source_integration_id")
                 )
+                tribe = tribe_of_source(db, source_id, owner)
+                if tribe is not None:
+                    scope = inbox_fields(tribe)
+                else:
+                    tenant_id, tribe_id = ensure_document_scope(db, owner)
+                    scope = {"tenant_id": tenant_id, "tribe_id": tribe_id}
                 record = FileRecord(
                     filehash=actual_hash,
                     original_filename=row.original_filename,
@@ -461,9 +467,8 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                     file_size=os.path.getsize(path),
                     mime_type=metadata.get("mime_type") or mimetypes.guess_type(path)[0],
                     owner_id=owner,
-                    tenant_id=tenant_id,
-                    tribe_id=tribe_id,
                     source_integration_id=source_id,
+                    **scope,
                     is_duplicate=False,
                 )
                 db.add(record)

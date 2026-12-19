@@ -267,6 +267,12 @@ class FileRecord(Base):
     # Set on a document that was cut out of a stack scan: the id of that scan (#1355)
     split_parent_id = Column(Integer, nullable=True, index=True)
 
+    # Tribe sources without a fixed user: ``tribe_intake`` marks a document that came
+    # in through the shared intake of its Tribe; ``assignment_pending`` keeps it in the
+    # Tribe inbox until a separator sheet or a Tribe admin names the people it is for.
+    tribe_intake = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    assignment_pending = Column(Boolean, nullable=False, default=False, server_default=sa_false(), index=True)
+
     # Full OCR/extracted text for full-text search and RAG
     ocr_text = Column(Text, nullable=True)
 
@@ -383,6 +389,10 @@ class SeparatorSheet(Base):
     tenant_id = Column(String(64), nullable=False, index=True)
     tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
     recipient_id = Column(String, nullable=False, index=True)
+    # "person": the people in ``recipient_ids`` (JSON list, first = owner of Tribe intake);
+    # "tribe": everyone who is a member of the Tribe when the sheet is used.
+    audience = Column(String(16), nullable=False, default="person", server_default="person")
+    recipient_ids = Column(Text, nullable=True)
     created_by = Column(String, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     first_used_file_id = Column(Integer, nullable=True)
@@ -407,6 +417,85 @@ class DocumentRecipient(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (UniqueConstraint("file_id", "user_id", name="uq_document_recipients_file_user"),)
+
+
+class RecipientProfile(Base):
+    """Identity signals of a person or a household in a Tribe (#1143).
+
+    ``kind`` is ``person`` (``user_id`` set) or ``household`` (``member_ids``
+    lists the users a label such as "Familie Krakau" stands for). The list
+    fields are JSON arrays of strings: ``names`` and ``aliases`` (as written on
+    letters), ``emails``, ``identifiers`` (customer, contract, insurance numbers)
+    and ``addresses`` (street lines). Maintained by Tribe admins.
+    """
+
+    __tablename__ = "recipient_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False, default="person", server_default="person")
+    user_id = Column(String, nullable=True, index=True)
+    label = Column(String(255), nullable=False)
+    names = Column(Text, nullable=True)
+    aliases = Column(Text, nullable=True)
+    emails = Column(Text, nullable=True)
+    identifiers = Column(Text, nullable=True)
+    addresses = Column(Text, nullable=True)
+    member_ids = Column(Text, nullable=True)
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class LearnedIdentifier(Base):
+    """A customer, contract or insurance number or IBAN learned for one Tribe member.
+
+    Learned when a document of the Tribe's shared intake goes to exactly one
+    person. Only a keyed hash (``digest``) and the last characters (``hint``)
+    are stored, never the number itself. A digest learned for more than one
+    member is ambiguous and routes nothing.
+    """
+
+    __tablename__ = "learned_identifiers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    kind = Column(String(16), nullable=False)
+    digest = Column(String(64), nullable=False, index=True)
+    hint = Column(String(16), nullable=False)
+    source_file_id = Column(Integer, nullable=True)
+    hits = Column(Integer, nullable=False, default=1, server_default="1")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("tribe_id", "kind", "digest", "user_id", name="uq_learned_identifiers_tribe_kind_digest_user"),
+    )
+
+
+class RecipientClassification(Base):
+    """Dry-run result of the recipient check for one document (#1143, #1145).
+
+    ``decision`` is ``auto`` (one person), ``shared`` (several), ``review`` or
+    ``unmatched``. ``recipients`` and ``evidence`` are JSON. Writing a result
+    never changes the document, its owner, shares or destinations.
+    """
+
+    __tablename__ = "recipient_classifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    tribe_id = Column(String(64), nullable=False, index=True)
+    run_by = Column(String, nullable=False)
+    decision = Column(String(16), nullable=False, index=True)
+    category = Column(String(16), nullable=False)
+    confidence = Column(Float, nullable=False)
+    recipients = Column(Text, nullable=True)
+    evidence = Column(Text, nullable=True)
+    classifier_version = Column(Integer, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("file_id", "tribe_id", name="uq_recipient_classifications_file_tribe"),)
 
 
 class DestinationDeliveryPart(Base):
