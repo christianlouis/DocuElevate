@@ -117,3 +117,12 @@ test("review items keep the queue item id next to the document id", () => {
   assert.equal(groups[0].files[0].id, 4);
   assert.equal(groups[0].files[0].itemId, 9);
 });
+
+test("a push names the list to open; anything else keeps the old behaviour", () => {
+  assert.equal(attention.listFromNotificationData({ list: "review", file_id: 3 }), "review");
+  assert.equal(attention.listFromNotificationData({ list: "delivery" }), "delivery");
+  assert.equal(attention.listFromNotificationData({ list: "failed" }), "failed");
+  assert.equal(attention.listFromNotificationData({ list: "other", file_id: 3 }), null);
+  assert.equal(attention.listFromNotificationData({ file_id: 3 }), null);
+  assert.equal(attention.listFromNotificationData(null), null);
+});

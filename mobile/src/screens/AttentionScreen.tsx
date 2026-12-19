@@ -8,8 +8,8 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -26,7 +26,7 @@ import {
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
-import { removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
+import { listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
 const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
@@ -37,6 +37,7 @@ const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: 
 
 export default function AttentionScreen() {
   const router = useRouter();
+  const { list } = useLocalSearchParams<{ list?: string }>();
   const { summary, refresh } = useAttention();
   const { lang } = useLocale();
   const [kind, setKind] = useState<AttentionKind | null>(null);
@@ -80,6 +81,12 @@ export default function AttentionScreen() {
     },
     [loadList]
   );
+
+  // A tapped push opens its list directly.
+  useEffect(() => {
+    const target = listFromNotificationData({ list });
+    if (target) void Promise.resolve().then(() => openKind(target));
+  }, [list, openKind]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);

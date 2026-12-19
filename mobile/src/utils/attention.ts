@@ -160,3 +160,10 @@ export function removeFile(groups: AttentionGroup[], fileId: number, key?: strin
     )
     .filter((group) => group.files.length > 0);
 }
+
+/** The list a push notification asks to open ("failed", "delivery" or "review"), or null. */
+export function listFromNotificationData(data: unknown): AttentionKind | null {
+  if (!data || typeof data !== "object") return null;
+  const raw = (data as Record<string, unknown>).list;
+  return raw === "failed" || raw === "delivery" || raw === "review" ? raw : null;
+}

@@ -3249,5 +3249,11 @@
   "tribe_inbox.kind_customer": "Kundennummer",
   "tribe_inbox.kind_contract": "Vertragsnummer",
   "tribe_inbox.kind_insurance": "Versicherungsnummer",
-  "tribe_inbox.kind_tax": "Steuernummer"
+  "tribe_inbox.kind_tax": "Steuernummer",
+  "push.needs_review_title": "Dokumente brauchen dich",
+  "push.needs_review_one": "1 Dokument braucht deine Prüfung.",
+  "push.needs_review_many": "{count} Dokumente brauchen deine Prüfung.",
+  "push.delivery_failed_title": "Ablegen hat nicht geklappt",
+  "push.delivery_failed_one": "1 Dokument konnte nicht abgelegt werden.",
+  "push.delivery_failed_many": "{count} Dokumente konnten nicht abgelegt werden."
 }
