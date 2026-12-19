@@ -7,6 +7,13 @@
  */
 
 import * as SecureStore from "expo-secure-store";
+import {
+  mapGroups,
+  mapReviewGroups,
+  mapSummary,
+  type AttentionGroup,
+  type AttentionSummary,
+} from "../utils/attention";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
 import { checkMobileSupport } from "./mobileAuth";
@@ -393,6 +400,44 @@ class DocuElevateAPI {
         document_type: hit.document_type || null,
         sender: hit.sender || null,
       }));
+  }
+
+  /**
+   * Counts of failed, undelivered and to-review documents.
+   *
+   * Returns null when the server is too old to have the endpoint (404),
+   * so the "Needs you" tab can hide itself.
+   */
+  async getAttentionSummary(): Promise<AttentionSummary | null> {
+    try {
+      return mapSummary(await this.request<AttentionSummary>("GET", "/api/attention/summary"));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Failed documents grouped by cause. */
+  async getAttentionFailed(page = 1): Promise<AttentionGroup[]> {
+    return mapGroups(
+      await this.request<Parameters<typeof mapGroups>[0]>("GET", `/api/attention/failed?page=${page}&page_size=50`)
+    );
+  }
+
+  /** Documents not delivered everywhere, grouped by destination and cause. */
+  async getAttentionDelivery(page = 1): Promise<AttentionGroup[]> {
+    return mapGroups(
+      await this.request<Parameters<typeof mapGroups>[0]>("GET", `/api/attention/delivery?page=${page}&page_size=50`)
+    );
+  }
+
+  /** Documents waiting for review, as one group with the given title and hint. */
+  async getAttentionReview(title: string, hint: string): Promise<AttentionGroup[]> {
+    const data = await this.request<Parameters<typeof mapReviewGroups>[0]>(
+      "GET",
+      "/api/review-queue/?status=pending&limit=50"
+    );
+    return mapReviewGroups(data, title, hint);
   }
 
   /** Get the processing status for a single file by its ID. */

@@ -195,7 +195,8 @@
   "tabs": {
     "upload": "Upload",
     "files": "Files",
-    "profile": "Profile"
+    "profile": "Profile",
+    "attention": "Needs you"
   },
   "errors": {
     "network": "No connection to the server. Check your internet connection and try again.",
@@ -217,5 +218,15 @@
     "confirm_msg": "Sign in to {server}?",
     "sign_in": "Sign in",
     "failed": "QR sign-in failed"
+  },
+  "attention": {
+    "failed": "Failed",
+    "delivery": "Not filed everywhere",
+    "review": "To review",
+    "nothing_title": "Nothing to do",
+    "nothing_hint": "All your documents are in order.",
+    "load_failed": "The list could not be loaded.",
+    "review_title": "Please check these documents",
+    "review_hint": "The details could not be read with confidence."
   }
 }
