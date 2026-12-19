@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.251.1 (2026-12-19)
+
+### Bug Fixes
+
+- Replace retired gpt-4o-mini default (#1511)
+  ([#1515](https://github.com/christianlouis/DocuElevate/pull/1515),
+  [`4b73064`](https://github.com/christianlouis/DocuElevate/commit/4b73064c085158b051a1752dee918c93804d0d8f))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`94eedc2`](https://github.com/christianlouis/DocuElevate/commit/94eedc2239251935ee6ca067593e67e4216ac5b1))
+
+### Testing
+
+- Tribe isolation matrix over every route (#1505)
+  ([#1518](https://github.com/christianlouis/DocuElevate/pull/1518),
+  [`f0d0fc3`](https://github.com/christianlouis/DocuElevate/commit/f0d0fc38163ee22d62ef466eaa6bdaa4b8592277))
+
+
 ## Unreleased
 
 ### Testing
