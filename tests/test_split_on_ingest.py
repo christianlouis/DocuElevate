@@ -453,3 +453,65 @@ def test_sweep_keeps_parts_until_every_child_has_its_original(db_session, scan, 
     import os
 
     assert all(os.path.exists(p["path"]) for p in ingest["parts"])
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_parts_carry_the_sheet_in_front_of_them(db_session, scan, task_env):
+    """#1487: each part is handed on with the separator sheet directly before it."""
+    delay = task_env
+    values = _proposed([(0, 1), (3, 4)])
+    data = json.loads(values["parts"])
+    data["skipped_pages"] = [2]
+    data["separator_codes"] = {"2": "sheetJULIA01"}
+    values["parts"] = json.dumps(data)
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values):
+        _run(scan.id)
+    assert [call.kwargs["recipient_sheet_id"] for call in delay.call_args_list] == [None, "sheetJULIA01"]
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_single_document_behind_a_sheet_records_its_recipient(db_session, scan, task_env):
+    values = {
+        "status": "single",
+        "page_count": 5,
+        "part_count": 1,
+        "confidence": 1.0,
+        "parts": json.dumps(
+            {"parts": [{"start_page": 1, "end_page": 4}], "skipped_pages": [0], "separator_codes": {"0": "S1"}}
+        ),
+    }
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values),
+        patch("app.tasks.split_on_ingest.add_sheet_recipient") as add,
+    ):
+        _run(scan.id)
+    assert add.call_args.args[1:] == (scan.id, "S1", "owner-1")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_single_document_follows_the_owner_a_sheet_gave_it(db_session, scan, task_env):
+    """A Tribe inbox scan behind a person sheet is processed for its new owner."""
+    delay = task_env
+    values = {
+        "status": "single",
+        "page_count": 5,
+        "part_count": 1,
+        "confidence": 1.0,
+        "parts": json.dumps(
+            {"parts": [{"start_page": 1, "end_page": 4}], "skipped_pages": [0], "separator_codes": {"0": "S1"}}
+        ),
+    }
+
+    def _give_to_julia(db, file_id, sheet_id, owner):
+        db.get(FileRecord, file_id).owner_id = "julia"
+        return "julia"
+
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values),
+        patch("app.tasks.split_on_ingest.add_sheet_recipient", side_effect=_give_to_julia),
+    ):
+        _run(scan.id)
+    assert delay.call_args.kwargs["owner_id"] == "julia"

@@ -18,6 +18,10 @@ PUBLICLY_KNOWN_SESSION_SECRETS: frozenset[str] = frozenset(
 )
 
 
+# Default model when nothing is configured (the previous default was retired by OpenAI on 2027-01-14).
+DEFAULT_AI_MODEL = "gpt-5-mini"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
@@ -87,7 +91,7 @@ class Settings(BaseSettings):
     )
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"  # Default to OpenAI's endpoint
-    openai_model: str = "gpt-4o-mini"  # Default model
+    openai_model: str = DEFAULT_AI_MODEL  # Default model
 
     # AI provider abstraction layer
     # Supported values: openai, azure, anthropic, gemini, ollama, openrouter, litellm
@@ -1471,6 +1475,22 @@ class Settings(BaseSettings):
         description=(
             "When a PDF has no text layer, read each page locally with Tesseract before looking for "
             "document boundaries. Costs CPU only. Default: True."
+        ),
+    )
+    split_separator_codes_enabled: bool = Field(
+        default=True,
+        description=(
+            "Look for DocuElevate separator sheets (QR code) on every page of a scan and split the scan "
+            "exactly at them. Runs locally, no AI. Default: True."
+        ),
+    )
+    split_separator_code_timeout_seconds: int = Field(
+        default=60,
+        ge=5,
+        le=600,
+        description=(
+            "Time budget for finding separator sheet QR codes in one scan. When it runs out, the check "
+            "falls back to the printed TRENNBLATT text. Default: 60."
         ),
     )
     split_ai_review_enabled: bool = Field(

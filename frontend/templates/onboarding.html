@@ -230,10 +230,10 @@
                   {% if tier.price_monthly == 0 %}
                     {{ _("onboarding.free") }}
                   {% else %}
-                    <span x-show="!annual">${{ tier.price_monthly }}<span class="text-xs font-normal text-gray-500">{{ _("onboarding.per_month") }}</span></span>
+                    <span x-show="!annual">{{ currency_symbol(tier.currency) }}{{ tier.price_monthly }}<span class="text-xs font-normal text-gray-500">{{ _("onboarding.per_month") }}</span></span>
                     <span x-show="annual">
                       {% if tier.price_yearly == 0 %}{{ _("onboarding.free") }}
-                      {% else %}${{ "%.2f"|format(tier.price_yearly) }}<span class="text-xs font-normal text-gray-500">{{ _("onboarding.per_year") }}</span>
+                      {% else %}{{ currency_symbol(tier.currency) }}{{ "%.2f"|format(tier.price_yearly) }}<span class="text-xs font-normal text-gray-500">{{ _("onboarding.per_year") }}</span>
                       {% endif %}
                     </span>
                   {% endif %}

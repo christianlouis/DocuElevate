@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
+from app.config import DEFAULT_AI_MODEL
 from app.models import FileRecord, UserProfile
 
 # ---------------------------------------------------------------------------
@@ -309,9 +310,9 @@ class TestTranslateToDefaultLanguageTask:
     def test_translation_fingerprint_changes_for_inputs_and_provider(self):
         from app.tasks.translate_to_default_language import _translation_fingerprint
 
-        base = _translation_fingerprint("text", "de", "en", "openai", "gpt-4o-mini")
-        assert base != _translation_fingerprint("changed", "de", "en", "openai", "gpt-4o-mini")
-        assert base != _translation_fingerprint("text", "fr", "en", "openai", "gpt-4o-mini")
+        base = _translation_fingerprint("text", "de", "en", "openai", DEFAULT_AI_MODEL)
+        assert base != _translation_fingerprint("changed", "de", "en", "openai", DEFAULT_AI_MODEL)
+        assert base != _translation_fingerprint("text", "fr", "en", "openai", DEFAULT_AI_MODEL)
         assert base != _translation_fingerprint("text", "de", "en", "litellm", "gpt-4o-mini")
         assert base != _translation_fingerprint("text", "de", "en", "openai", "other-model")
 
@@ -357,7 +358,7 @@ class TestTranslateToDefaultLanguageTask:
 
         source = file_with_translation.ocr_text
         file_id = file_with_translation.id
-        fingerprint = _translation_fingerprint(source, "fr", "en", "openai", "gpt-4o-mini")
+        fingerprint = _translation_fingerprint(source, "fr", "en", "openai", DEFAULT_AI_MODEL)
         file_with_translation.translation_checkpoint = json.dumps(
             {
                 "version": "1",
@@ -474,7 +475,7 @@ class TestTranslateToDefaultLanguageTask:
         file_with_translation.translation_checkpoint = json.dumps(
             {
                 "version": "1",
-                "fingerprint": _translation_fingerprint(source, "fr", "en", "openai", "gpt-4o-mini"),
+                "fingerprint": _translation_fingerprint(source, "fr", "en", "openai", DEFAULT_AI_MODEL),
                 "chunk_count": 1,
                 "translated_chunks": [],
                 "completed": True,

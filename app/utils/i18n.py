@@ -140,6 +140,8 @@ _translation_cache: dict[str, dict[str, str]] = {}
 
 def _load_translations(locale: str) -> dict[str, str]:
     """Load the translation JSON file for *locale*, with caching."""
+    # Take the file name from the list of supported codes, never from the request value itself.
+    locale = next((code for code in SUPPORTED_LANGUAGE_CODES if code == locale), DEFAULT_LANGUAGE)
     if locale in _translation_cache:
         return _translation_cache[locale]
 
@@ -235,9 +237,9 @@ def translate_with_ai_fallback(text: str, target_locale: str) -> str:
     try:
         from litellm import completion  # type: ignore[import-untyped]
 
-        from app.config import settings
+        from app.config import DEFAULT_AI_MODEL, settings
 
-        model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", "gpt-4o-mini")
+        model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", DEFAULT_AI_MODEL)
         response = completion(
             model=model,
             messages=[

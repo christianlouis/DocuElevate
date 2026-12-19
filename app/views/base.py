@@ -45,6 +45,10 @@ templates_dir = Path(__file__).parent.parent.parent / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
 
 # Add Python built-in functions to Jinja2 template globals
+_CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$"}
+templates.env.globals["currency_symbol"] = lambda code: _CURRENCY_SYMBOLS.get(
+    (code or "EUR").upper(), (code or "EUR") + " "
+)
 templates.env.globals["min"] = min
 templates.env.globals["max"] = max
 

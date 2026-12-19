@@ -11,6 +11,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.utils.subscription import (
+    RANK_ORDER,
     TIER_ORDER,
     apply_pending_subscription_changes,
     get_all_tiers,
@@ -79,7 +80,7 @@ async def my_subscription_page(request: Request, db: Session = Depends(get_db)):
             "all_tiers": all_tiers,
             "multi_user_enabled": settings.multi_user_enabled,
             "owner_id": owner_id,
-            "tier_order": TIER_ORDER,
+            "tier_order": RANK_ORDER,
             "pending_tier_id": pending_tier_id,
             "pending_tier": pending_tier,
             "pending_date": pending_date,

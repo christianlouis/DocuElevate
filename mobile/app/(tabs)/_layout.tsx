@@ -1,7 +1,7 @@
 /**
  * Tab navigator layout for authenticated users.
  *
- * Registers three tabs: Upload (default), Files, and Profile.
+ * Registers four tabs: Upload (default), Files, Needs you, and Profile.
  * Push notifications are initialised here so they activate as soon as the
  * user enters the authenticated area.
  */
@@ -11,10 +11,20 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useAuth } from "../../src/context/AuthContext";
+import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
 import { useLocale, t } from "../../src/i18n";
 
 export default function TabLayout() {
   const { isAuthenticated } = useAuth();
+  return (
+    <AttentionProvider enabled={isAuthenticated}>
+      <TabsWithAttention isAuthenticated={isAuthenticated} />
+    </AttentionProvider>
+  );
+}
+
+function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
+  const { supported, total } = useAttention();
   usePushNotifications(isAuthenticated);
   // Subscribe to language changes so tab labels re-render when the language
   // is switched.  The `lang` variable is intentionally unused – its only
@@ -59,6 +69,20 @@ export default function TabLayout() {
             <Ionicons name="document-text-outline" size={size} color={color as string} />
           ),
           headerTitle: t("files.title"),
+        }}
+      />
+      <Tabs.Screen
+        name="attention"
+        options={{
+          // Hidden on servers without /api/attention/summary.
+          href: supported ? undefined : null,
+          title: t("tabs.attention"),
+          tabBarLabel: t("tabs.attention"),
+          tabBarBadge: total > 0 ? total : undefined,
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="notifications-outline" size={size} color={color as string} />
+          ),
+          headerTitle: t("tabs.attention"),
         }}
       />
       <Tabs.Screen

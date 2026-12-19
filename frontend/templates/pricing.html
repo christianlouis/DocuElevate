@@ -70,7 +70,7 @@
                 {% if tier.price_monthly == 0 %}
                 <span class="text-4xl font-extrabold text-gray-900">Free</span>
                 {% else %}
-                <span class="text-4xl font-extrabold text-gray-900">${{ tier.price_monthly }}</span>
+                <span class="text-4xl font-extrabold text-gray-900">{{ currency_symbol(tier.currency) }}{{ tier.price_monthly }}</span>
                 <span class="text-gray-500 text-sm">/month</span>
                 {% endif %}
               </div>
@@ -80,15 +80,19 @@
                 {% if tier.price_yearly == 0 %}
                 <span class="text-4xl font-extrabold text-gray-900">Free</span>
                 {% else %}
-                <span class="text-4xl font-extrabold text-gray-900">${{ tier.price_yearly }}</span>
+                <span class="text-4xl font-extrabold text-gray-900">{{ currency_symbol(tier.currency) }}{{ tier.price_yearly }}</span>
                 <span class="text-gray-500 text-sm">/year</span>
                 <div class="text-xs text-green-600 font-semibold mt-0.5">
-                  ~${{ "%.2f"|format(tier.price_yearly / 12) }}/month billed annually
+                  ~{{ currency_symbol(tier.currency) }}{{ "%.2f"|format(tier.price_yearly / 12) }}/month billed annually
                 </div>
                 {% endif %}
               </div>
             </template>
           </div>
+
+          {% if tier.price_monthly > 0 %}
+          <p class="mt-1 text-xs text-gray-500">{{ _("pricing.incl_vat") }}{% if tier.get("max_seats") %} · {{ _("pricing.seats_one") if tier.max_seats == 1 else _("pricing.seats_many", count=tier.max_seats) }}{% endif %}</p>
+          {% endif %}
 
           <!-- Free trial badge for paid tiers -->
           {% if tier.trial_days > 0 %}
