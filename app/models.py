@@ -980,6 +980,11 @@ class DocumentFact(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     resolved_at = Column(DateTime(timezone=True), nullable=True)
+    # Which reminders went out (#1525); a restart or a second run on the same day sends nothing twice.
+    reminded_7d = Column(DateTime(timezone=True), nullable=True)
+    reminded_1d = Column(DateTime(timezone=True), nullable=True)
+    reminded_due = Column(DateTime(timezone=True), nullable=True)
+    reminded_overdue = Column(DateTime(timezone=True), nullable=True)
 
 
 class AutomationHook(Base):

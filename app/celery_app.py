@@ -96,6 +96,7 @@ celery.conf.task_routes = {
     "app.tasks.upload_to_webdav.upload_to_webdav": {"queue": settings.celery_upload_queue},
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
+    "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
     "app.tasks.uptime_kuma_tasks.ping_uptime_kuma": {"queue": "upload_maintenance"},
     # Backups may be isolated on a dedicated worker in production. The default
     # remains document_processor for standalone deployments.

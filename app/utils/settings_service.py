@@ -3533,6 +3533,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "reminder_time_zone": {
+        "category": "Notifications",
+        "description": (
+            "IANA time zone of this instance (for example 'Europe/Berlin'). The daily reminders for dates "
+            "and payments (fact.due) go out from 07:00 in this time zone. Default: Europe/Berlin."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_on_ingest_enabled": {
         "category": "Processing",
         "description": (

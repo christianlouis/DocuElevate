@@ -3504,5 +3504,21 @@
   "upcoming.empty_title": "Nothing is due",
   "upcoming.empty_hint": "New dates and payments appear here when a letter contains them.",
   "upcoming.load_failed": "The list could not be loaded. Reload the page to try again.",
-  "upcoming.error": "That did not work. Check your input and try again."
+  "upcoming.error": "That did not work. Check your input and try again.",
+  "reminders.title_one": "1 date needs your attention",
+  "reminders.title_many": "{count} dates need your attention",
+  "reminders.push_one": "1 date or payment is due soon or overdue. Open DocuElevate for details.",
+  "reminders.push_many": "{count} dates or payments are due soon or overdue. Open DocuElevate for details.",
+  "reminders.section_7d": "Due in 7 days",
+  "reminders.section_1d": "Due tomorrow",
+  "reminders.section_due": "Due today",
+  "reminders.section_overdue": "Overdue since yesterday",
+  "reminders.check": "please check",
+  "reminders.more": "and {count} more",
+  "reminders.link": "All dates: {url}",
+  "reminders.prefs_title": "Reminders for dates and payments",
+  "reminders.prefs_hint": "One message per day from 07:00. The push shows counts only; mail and the in-app notice show the details.",
+  "reminders.lead_7d": "Remind me 7 days before",
+  "reminders.lead_1d": "Remind me 1 day before",
+  "reminders.push": "Send a push to my phone"
 }
