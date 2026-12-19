@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.255.0 (2026-12-19)
+
+### Features
+
+- **mobile**: Act on failed and undelivered documents (#1495)
+  ([#1521](https://github.com/christianlouis/DocuElevate/pull/1521),
+  [`8f79b96`](https://github.com/christianlouis/DocuElevate/commit/8f79b960ce9923d017d7eaaa0bceee44974336a9))
+
+
 ## v0.254.0 (2026-12-19)
 
 ### Features
