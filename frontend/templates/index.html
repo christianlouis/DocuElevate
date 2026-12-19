@@ -279,6 +279,12 @@
     {% endcall %}
     {% endif %}
     {% endif %}
+    {% if upcoming_count and not start_page_error %}
+    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {{ ui.stat_tile(_("index.upcoming"), format_number_l10n(upcoming_count), icon="fas fa-calendar-check",
+                      tone="info", hint=_("index.upcoming_hint"), href="/upcoming") }}
+    </div>
+    {% endif %}
   </section>
 
   {# ── Recently received ─────────────────────────────────────────────────── #}

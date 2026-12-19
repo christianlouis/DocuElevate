@@ -156,6 +156,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "stats": stats,
             "platform_stats": platform_stats,
             "attention": start_page["attention"],
+            "upcoming_count": start_page.get("upcoming", 0),
             "recent_documents": start_page["recent"],
             "checklist": start_page["checklist"],
             "start_page_error": start_page_error,

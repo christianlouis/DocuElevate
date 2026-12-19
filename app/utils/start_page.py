@@ -309,6 +309,17 @@ def _checklist(
     }
 
 
+def _upcoming(db: Session, request: Request, owner_id: str | None) -> int:
+    """Count open facts that are overdue or due soon; a failure here never breaks the start page."""
+    from app.utils.upcoming import upcoming_count
+
+    try:
+        return upcoming_count(db, request, owner_id)
+    except Exception:  # noqa: BLE001 - the tile is optional
+        logger.warning("Could not count upcoming facts")
+        return 0
+
+
 def empty_start_page() -> dict[str, Any]:
     """Return the start page data used when the numbers cannot be read."""
     return {
@@ -320,6 +331,7 @@ def empty_start_page() -> dict[str, Any]:
             "paused_destinations": [],
             "total": 0,
         },
+        "upcoming": 0,
         "recent": [],
         "checklist": {"steps": [], "done_count": 0, "total": 0, "show": False, "server_state": False},
     }
@@ -351,6 +363,7 @@ def build_start_page(
     recent = _recent_documents(db, request, owner_id, integrations) if document_count else []
     return {
         "attention": _attention(db, request, owner_id, integrations),
+        "upcoming": _upcoming(db, request, owner_id),
         "recent": recent,
         "checklist": _checklist(
             db,
