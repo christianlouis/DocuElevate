@@ -46,6 +46,7 @@ from app.views.split_review import router as split_review_router  # Split propos
 from app.views.status import router as status_router
 from app.views.subscriptions import router as subscriptions_router  # Pricing + subscription pages
 from app.views.system_reset import router as system_reset_router  # System reset / factory reset
+from app.views.tax_folder import router as tax_folder_router  # Tax folder (#1530)
 from app.views.tribe_manage import router as tribe_manage_router
 from app.views.tribes import router as tribes_router
 from app.views.upcoming import router as upcoming_router  # What is coming up (#1524)
@@ -92,6 +93,7 @@ router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
 router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
+router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs

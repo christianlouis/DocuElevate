@@ -60,3 +60,19 @@ def certain_category(*texts: object) -> str | None:
         if marker in haystack:
             return category
     return None
+
+
+# Folder names in the export ZIP (German private return).
+FOLDER_NAMES_DE = {
+    "wage_statement": "Lohnsteuerbescheinigung",
+    "work_expenses": "Werbungskosten",
+    "donations": "Spenden",
+    "health": "Krankheitskosten",
+    "insurance_pension": "Vorsorgeaufwendungen",
+    "household_services": "Haushaltsnahe_Dienstleistungen",
+    "childcare": "Kinderbetreuung",
+    "capital_income": "Kapitalerträge",
+    "rental": "Vermietung",
+    "tax_office": "Finanzamt",
+    "other": "Sonstiges",
+}

@@ -58,6 +58,7 @@ from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
+from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
 
 # Import new send tasks
@@ -148,6 +149,12 @@ celery.conf.beat_schedule = {
     "send-fact-reminders": {
         "task": "app.tasks.fact_reminders.send_fact_reminders",
         "schedule": crontab(minute="10"),
+        "options": {"expires": 3000},
+    },
+    # Tax folder ZIP files live for 24 hours (#1530)
+    "delete-expired-tax-exports": {
+        "task": "app.tasks.tax_export.delete_expired_tax_exports",
+        "schedule": crontab(minute="25"),
         "options": {"expires": 3000},
     },
     # Check credentials every 5 minutes

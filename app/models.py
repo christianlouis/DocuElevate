@@ -1012,6 +1012,29 @@ class TaxItem(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class TaxExport(Base):
+    """A ZIP of a tax folder for one year and person, kept for 24 hours (#1530).
+
+    ``share_token_hash`` is set when the owner hands the ZIP to a tax adviser; the download link needs no account
+    and dies with the file.  The ZIP and the row are removed by the cleanup task after ``expires_at``.
+    """
+
+    __tablename__ = "tax_exports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    tax_year = Column(Integer, nullable=False)
+    person_owner_id = Column(String, nullable=True)
+    include_unchecked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
+    file_path = Column(String, nullable=True)
+    item_count = Column(Integer, nullable=True)
+    share_token_hash = Column(String(64), nullable=True, unique=True, index=True)
+    share_expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class CalendarFeedToken(Base):
     """Secret behind a user's calendar subscription URL (#1526).
 
