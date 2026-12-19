@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.subscription import (
     RANK_ORDER,
+    TIER_ORDER,
     apply_pending_subscription_changes,
     get_all_tiers,
     get_tier,
@@ -33,7 +34,7 @@ async def pricing_page(request: Request, db: Session = Depends(get_db)):
         {
             "request": request,
             "tiers": tiers,
-            "tier_order": RANK_ORDER,
+            "tier_order": TIER_ORDER,
         },
     )
 
