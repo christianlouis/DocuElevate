@@ -235,9 +235,9 @@ def translate_with_ai_fallback(text: str, target_locale: str) -> str:
     try:
         from litellm import completion  # type: ignore[import-untyped]
 
-        from app.config import settings
+        from app.config import DEFAULT_AI_MODEL, settings
 
-        model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", "gpt-4o-mini")
+        model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", DEFAULT_AI_MODEL)
         response = completion(
             model=model,
             messages=[

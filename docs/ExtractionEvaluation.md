@@ -14,7 +14,7 @@ provider, so with `OPENAI_BASE_URL` pointing at a LiteLLM gateway any LiteLLM al
 
 ```bash
 python -m app.utils.extraction_evaluation \
-  --model docuelevate-metadata --model gpt-4o-mini \
+  --model docuelevate-metadata --model gpt-5-mini \
   --output eval-report.json --markdown eval-report.md --save-results eval-answers.json
 ```
 

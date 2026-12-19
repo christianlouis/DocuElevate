@@ -19,7 +19,7 @@ import tempfile
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.config import settings
+from app.config import DEFAULT_AI_MODEL, settings
 from app.utils.document_boundaries import MAX_CHARS_PER_PAGE, MAX_PAGES
 
 logger = logging.getLogger(__name__)
@@ -200,7 +200,7 @@ def parse_response(response: str, page_count: int) -> AISplitResult:
 
 def split_model() -> str:
     """Model used for the boundary decision."""
-    return getattr(settings, "split_ai_model", None) or settings.ai_model or settings.openai_model or "gpt-4o-mini"
+    return getattr(settings, "split_ai_model", None) or settings.ai_model or settings.openai_model or DEFAULT_AI_MODEL
 
 
 def ai_split(page_texts: list[str], rule_parts: list[tuple[int, int]], model: str | None = None) -> AISplitResult:

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
-from app.config import settings
+from app.config import DEFAULT_AI_MODEL, settings
 from app.utils.ai_provider import get_ai_provider
 
 logger = logging.getLogger(__name__)
@@ -381,7 +381,7 @@ def check_text_quality(text: str, text_source: TextSource) -> TextQualityResult:
     response_text: Optional[str] = None
     try:
         provider = get_ai_provider()
-        model = settings.ai_model or settings.openai_model or "gpt-4o-mini"
+        model = settings.ai_model or settings.openai_model or DEFAULT_AI_MODEL
         response_text = provider.chat_completion(
             messages=[
                 {
@@ -499,7 +499,7 @@ def compare_text_quality(original_text: str, ocr_text: str) -> TextComparisonRes
     response_text: Optional[str] = None
     try:
         provider = get_ai_provider()
-        model = settings.ai_model or settings.openai_model or "gpt-4o-mini"
+        model = settings.ai_model or settings.openai_model or DEFAULT_AI_MODEL
         response_text = provider.chat_completion(
             messages=[
                 {
