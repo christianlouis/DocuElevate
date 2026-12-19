@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLocale, getSupportedLanguages, t } from "../i18n";
 import api from "../services/api";
 import { userMessage } from "../utils/errors";
+import { WEB_LINKS, webUrl } from "../utils/webLinks";
 
 const DEFAULT_SERVER_URL = "https://app.docuelevate.org";
 
@@ -154,6 +156,26 @@ export default function ProfileScreen() {
             </Text>
           </View>
         )}
+      </View>
+
+      {/* Setup and account pages live on the web */}
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t("profile.on_the_web")}</Text>
+        {WEB_LINKS.map((link) => (
+          <Pressable
+            key={link.key}
+            style={styles.row}
+            onPress={() => {
+              const url = webUrl(effectiveBaseUrl, link.path);
+              if (url) void WebBrowser.openBrowserAsync(url).catch(() => undefined);
+            }}
+            accessibilityRole="link"
+            accessibilityLabel={t(`profile.web_${link.key}`)}
+          >
+            <Text style={styles.rowLabel}>{t(`profile.web_${link.key}`)}</Text>
+            <Ionicons name="open-outline" size={16} color="#9ca3af" />
+          </Pressable>
+        ))}
       </View>
 
       {/* Settings */}
