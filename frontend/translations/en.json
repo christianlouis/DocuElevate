@@ -3526,5 +3526,22 @@
   "integrations.paperless_preset": "Paperless-ngx (recommended settings)",
   "integrations.paperless_create_correspondents": "Create missing correspondents (recommended: a letter always has a sender worth keeping)",
   "integrations.paperless_create_types": "Create missing document types (off: keeps your list of types tidy)",
-  "integrations.paperless_create_tags": "Create missing tags (off: unknown tags are skipped and listed in the delivery step)"
+  "integrations.paperless_create_tags": "Create missing tags (off: unknown tags are skipped and listed in the delivery step)",
+  "account.nav.calendar": "Calendar",
+  "calendar_feed.intro": "See your due dates in Apple, Google or Outlook calendar.",
+  "calendar_feed.card": "Calendar subscription",
+  "calendar_feed.privacy": "The calendar shows the title, amount and correspondent of each open due date, plus a link to the document. It never contains the document text, an IBAN or a file name. Anyone who has the link can read it, so keep it to yourself.",
+  "calendar_feed.is_off": "The calendar subscription is switched off.",
+  "calendar_feed.is_on": "The calendar subscription is on. For safety the link is shown only once, right after you create it. Create a new link if you lost it.",
+  "calendar_feed.link": "Your subscription link",
+  "calendar_feed.once": "Copy it now and add it as a calendar subscription. It will not be shown again.",
+  "calendar_feed.copy": "Copy link",
+  "calendar_feed.copied": "Copied.",
+  "calendar_feed.create": "Create link",
+  "calendar_feed.renew": "Create new link",
+  "calendar_feed.switch_off": "Switch off",
+  "calendar_feed.renew_hint": "A new link makes the old one stop working at once.",
+  "calendar_feed.created": "The link is ready.",
+  "calendar_feed.switched_off": "The subscription is switched off. The old link no longer works.",
+  "calendar_feed.error": "That did not work. Please try again."
 }

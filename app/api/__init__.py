@@ -18,6 +18,7 @@ from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
 from app.api.billing import router as billing_router
 from app.api.bulk_upload import router as bulk_upload_router
+from app.api.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
@@ -153,4 +154,5 @@ router.include_router(classification_rules_router)
 router.include_router(automation_router)
 router.include_router(comments_router)
 router.include_router(facts_router)
+router.include_router(calendar_feed_router)
 router.include_router(sharing_router)

@@ -12,6 +12,7 @@ from app.views.api_tokens import router as api_tokens_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
+from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.views.compliance import router as compliance_router
 from app.views.db_wizard import router as db_wizard_router
 from app.views.devices import router as devices_router  # Mobile devices dashboard
@@ -90,6 +91,7 @@ router.include_router(scheduled_jobs_router)  # Admin scheduled batch jobs
 router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
 router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
+router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs

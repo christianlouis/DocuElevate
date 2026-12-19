@@ -3382,5 +3382,22 @@
   "integrations.paperless_preset": "Paperless-ngx (empfohlene Einstellungen)",
   "integrations.paperless_create_correspondents": "Fehlende Korrespondenten anlegen (empfohlen: ein Absender ist immer aufhebenswert)",
   "integrations.paperless_create_types": "Fehlende Dokumenttypen anlegen (aus: hält deine Typenliste ordentlich)",
-  "integrations.paperless_create_tags": "Fehlende Tags anlegen (aus: unbekannte Tags werden übersprungen und im Zustellschritt genannt)"
+  "integrations.paperless_create_tags": "Fehlende Tags anlegen (aus: unbekannte Tags werden übersprungen und im Zustellschritt genannt)",
+  "account.nav.calendar": "Kalender",
+  "calendar_feed.intro": "Deine Fristen im Apple-, Google- oder Outlook-Kalender sehen.",
+  "calendar_feed.card": "Kalender-Abo",
+  "calendar_feed.privacy": "Der Kalender zeigt zu jeder offenen Frist Titel, Betrag und Absender sowie einen Link zum Dokument. Dokumenttext, IBAN und Dateinamen stehen nie darin. Wer den Link kennt, kann den Kalender lesen. Gib ihn deshalb nicht weiter.",
+  "calendar_feed.is_off": "Das Kalender-Abo ist ausgeschaltet.",
+  "calendar_feed.is_on": "Das Kalender-Abo ist an. Aus Sicherheitsgründen zeigen wir den Link nur einmal, direkt nach dem Erstellen. Wenn du ihn verloren hast, erstelle einen neuen.",
+  "calendar_feed.link": "Dein Abo-Link",
+  "calendar_feed.once": "Kopiere ihn jetzt und füge ihn als Kalender-Abo hinzu. Er wird nicht noch einmal angezeigt.",
+  "calendar_feed.copy": "Link kopieren",
+  "calendar_feed.copied": "Kopiert.",
+  "calendar_feed.create": "Link erstellen",
+  "calendar_feed.renew": "Neuen Link erstellen",
+  "calendar_feed.switch_off": "Ausschalten",
+  "calendar_feed.renew_hint": "Mit einem neuen Link funktioniert der alte sofort nicht mehr.",
+  "calendar_feed.created": "Der Link ist fertig.",
+  "calendar_feed.switched_off": "Das Abo ist ausgeschaltet. Der alte Link funktioniert nicht mehr.",
+  "calendar_feed.error": "Das hat nicht geklappt. Bitte versuche es noch einmal."
 }

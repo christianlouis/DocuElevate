@@ -987,6 +987,21 @@ class DocumentFact(Base):
     reminded_overdue = Column(DateTime(timezone=True), nullable=True)
 
 
+class CalendarFeedToken(Base):
+    """Secret behind a user's calendar subscription URL (#1526).
+
+    Only the SHA-256 hash of the token is stored; the URL is shown once when it is created.
+    One row per owner, so a new link replaces the old one.
+    """
+
+    __tablename__ = "calendar_feed_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class AutomationHook(Base):
     """Zapier / Make.com compatible webhook subscription for automation triggers.
 

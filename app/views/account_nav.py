@@ -59,6 +59,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
             AccountNavItem("teams", "/account/teams", "fas fa-people-roof"),
+            AccountNavItem("calendar", "/account/calendar", "fas fa-calendar-days"),
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
             AccountNavItem("shared_links", "/account/shared-links", "fas fa-share-alt"),
