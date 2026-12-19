@@ -1,7 +1,7 @@
 # DocuElevate Roadmap
 
 **Last Updated:** 2026-12-19
-**Version:** 3.1
+**Version:** 3.2
 
 ## Vision
 
@@ -19,55 +19,125 @@ For the detailed milestone breakdown and target dates, see [MILESTONES.md](MILES
 
 ## Current Focus and Delivery Order
 
-Reprioritized on 2026-11-29, extended on 2026-12-19. DocuElevate has one job:
-take in scans and mail, run OCR and AI metadata extraction, and deliver the
-result to the configured destinations. Work follows the GitHub milestones below.
-The numbers give the order; milestones 1 to 3 run side by side in small PRs.
+Last brought in line with GitHub on 2026-12-19. DocuElevate has one job: take in
+scans and mail, run OCR and AI metadata extraction, and deliver the result to
+the configured destinations. To the outside it is **Familienpost**: your mail,
+read, split and filed, where your files already are. Everything stays open
+source (Apache-2.0); the hosted offer sells operation, not locked features.
 
-1. **Kernjob — make the core job reliable.** Mostly done in December 2026:
-   status split (#1345), destination health (#1346), bulk redelivery (#1347),
-   free-space guard (#1348), unreadable PDFs (#1349), Paperless timeout (#1350),
-   Preprod credentials (#1162). Still open:
-   - Dated work: replace `gpt-4o-mini` as fallback and code default before
-     2027-01-14 (#1511).
-   - A full restore drill with a runbook (#1513), backup verification (#1191).
-   - Manual approval for production syncs (#1201), a golden set of real
-     documents for the extraction evaluation (#880), watch-folder connection
-     tests (#1045), fresh Docker install (#1134), review follow-ups.
-2. **Trennung — scans first, then people.** Christian's focus since 2026-12-14
-   is scan processing: whole mail stacks as one PDF, split automatically.
-   - Built: splitting by content and at QR separator sheets (#1355, #1484),
-     sheets per person and recipient routing (#1487, #1143, #1145).
-   - Next: the acceptance test on the real scanner (#1510), detect missing
-     pages and sort out superseded rescans (#1399), merge single-page scans
-     (#1394).
-   - Then: owner-controlled privacy inside the Tribe (#1147), per-person
-     routing of shared intake (#1144). Parent issue: #1142.
-3. **Mobile — the app shows what needs you.** The app is the way in (scan,
-   share, upload) and gets the work lists: counts and lists as JSON (#1493), a
-   "Needs you" tab (#1494), actions on failed and undelivered documents
-   (#1495), review and metadata correction (#1496), push when a document needs
-   the user (#1497), crash reporting (#1498). Setup, Tribe management and the
-   admin area stay on the web and are linked from the app (#1499). Android is
-   an open decision (#1500). Epic: #1492.
-4. **Arbeitslisten — start page tiles lead to work lists.** Built in December
-   2026 (epic #1453). Open: choose the model for each AI quality level by test
-   (#1459).
-5. **Oberfläche — slim UI and admin area.** Main navigation, account area,
-   admin overview, start page and themes are built. Open: remaining admin pages
-   under `/admin` (#1406), account detail page (#1407), setup area (#1412),
-   grouped settings (#1415), white-label branding (#1442). Epic: #1416.
-6. **SaaS — start in the Tribe model.** The Tribe is the tenant and the unit
-   that pays: Solo, Familie, Family & Friends, 30-day trial, no free plan, one
-   instance. Order: plan catalogue (#1502), subscription on the Tribe (#1503),
-   trial (#1504), Tribe isolation test (#1505), usage and cost per Tribe
-   (#1506), self-serve start (#1507), Stripe go-live (#1508), legal pages
-   (#1509), then launch readiness (#1298). Tribe AI settings (#1431), Tribe
-   tenancy (#1146) and onboarding (#1151) belong here. Epic: #1501. The older
-   enterprise issues (#866, #199, #200, #882–#884, #894, #1297) stay parked.
-7. **Später — parked.** Search ranking and Chat with Library (#871, #478),
-   local LLMs (#479), knowledge and corpus follow-ups, comfort features,
-   single-host-loss resilience (#902).
+Work follows the GitHub milestones below. `[x]` is done and merged, `[ ]` is
+open. Merged does not mean rolled out: production needs a separate approval.
+
+### 1. Kernjob — make the core job reliable (nearly done)
+
+- [x] Processing status separate from delivery status (#1345)
+- [x] Destination health: pause, notify once, redeliver (#1346, #1190)
+- [x] Bulk redelivery without reprocessing (#1347)
+- [x] Free-space guard for every intake path (#1348)
+- [x] Unreadable PDFs: one repair attempt, clear end state (#1349)
+- [x] Size-aware Paperless upload timeout (#1350)
+- [x] Preprod credentials rotated (#1162), Stripe webhook fails closed (#1351),
+      rate limiting and SSRF checks (#1352)
+- [x] Backups verified by restoring them (#1191)
+- [x] Retired `gpt-4o-mini` removed as code default (#1511)
+- [ ] **Before 2027-01-14:** gateway fallbacks for the metadata and level
+      aliases (#1545)
+- [ ] Full restore drill with a runbook (#1513)
+- [ ] Manual approval for production syncs (#1201)
+- [ ] Extraction evaluation: harness is built, a golden set of real documents
+      is missing (#880)
+- [ ] Smaller items: watch-folder connection tests (#1045), fresh Docker
+      install (#1134), Uptime Kuma acceptance (#1195), review follow-ups
+      (#1050, #1063, #1072, #1091)
+
+### 2. Trennung — scans first, then people
+
+- [x] Split stack scans by content, on ingest and for the backlog (#1355,
+      built; switched on step by step)
+- [x] QR separator sheets (#1484), sheets per person and for the whole Tribe
+      (#1487), Tribe inbox, routing learned from customer and contract numbers
+- [x] Recipient profiles and carve-out dry run, first step (#1143, #1145)
+- [ ] Acceptance test on the real scanner (#1510)
+- [ ] Detect missing pages, sort out superseded rescans (#1399)
+- [ ] Merge single-page scans of one document (#1394)
+- [ ] Review queue and copy-only export per person (#1145), owner-controlled
+      privacy in the Tribe (#1147), per-person routing of shared intake (#1144).
+      Parent issue: #1142.
+
+### 3. Mobile — the app shows what needs you
+
+- [x] Work lists as JSON (#1493), "Needs you" tab (#1494)
+- [ ] Actions on failed and undelivered documents (#1495), review and metadata
+      correction (#1496), push when a document needs the user (#1497)
+- [ ] Crash reporting (#1498), links to the web for setup and Tribe (#1499),
+      a phone folder as a source (#1520)
+- [ ] Renew the iOS certificate before 2027-03-14 (#1512)
+- Android: not for now (#1500). Setup, Tribe management and the admin area
+  stay on the web. Epic: #1492.
+
+### 4. Nach dem Ablegen — use after filing
+
+The largest functional gap to archive apps: a filed letter is forgotten.
+
+- [ ] Document facts: due dates, deadlines, amounts, contract terms (#1523)
+- [ ] "Coming up" list (#1524), reminders (#1525), calendar feed (#1526),
+      payment QR code (#1527), backfill for filed documents (#1528)
+- [ ] Tax relevance (#1529) and the tax folder per year and person with export
+      (#1530)
+- [ ] Contracts and fixed costs (#1531). Epic: #1522.
+
+### 5. Einstieg — the first filed letter in ten minutes
+
+- [ ] Scanner setup guide with a test scan (#1533)
+- [ ] Public demo with synthetic letters (#1534)
+- [ ] One measured quality figure on an open test set (#1535)
+- [ ] Mailbox receipts from Gmail and Outlook with one click (#1536)
+- [ ] Front page and README in the Familienpost story (#1537). Epic: #1532.
+
+### 6. Selbstbetrieb — the open version made easy
+
+DocuElevate is the inbox in front of an archive such as Paperless-ngx, not a
+rival archive.
+
+- [ ] One-container image (#1539)
+- [ ] Paperless-ngx companion: preset and guide (#1540)
+- [ ] Local AI tested and documented (#1541)
+- [ ] Self-hosting page (#1542). Epic: #1538.
+
+### 7. Oberfläche — slim UI and admin area (mostly done)
+
+- [x] Main navigation, account area, admin overview, start page, documents
+      page, shared components, German copy, themes
+- [ ] Remaining admin pages under `/admin` (#1406), account detail page
+      (#1407), setup area (#1412), grouped settings (#1415), white-label
+      branding (#1442). Epic: #1416.
+
+### 8. SaaS — start in the Tribe model
+
+The Tribe is the tenant and the unit that pays: Solo, Familie, Family &
+Friends, 30-day trial, no free plan, one instance.
+
+- [x] Plan catalogue per Tribe in EUR (#1502)
+- [x] Tribe isolation proven over every route (#1505)
+- [x] Tribe AI settings and keys, Tribe management page (#1431, built)
+- [ ] Subscription on the Tribe (#1503), trial (#1504), usage and cost per
+      Tribe (#1506), self-serve start (#1507), Stripe go-live (#1508), legal
+      pages (#1509), launch readiness (#1298). Tribe tenancy (#1146) and
+      onboarding (#1151) belong here. Epic: #1501.
+- The older enterprise issues (#866, #199, #200, #882–#884, #894, #1297) stay
+  parked.
+
+### Done: Arbeitslisten
+
+Start page tiles lead to work lists where things can be done: failed, delivery
+and review lists, metadata editing, PDF passwords, scan clean-up, AI quality
+levels by click (epic #1453). Milestone closed on 2026-12-19.
+
+### Später — parked
+
+Search ranking and Chat with Library (#871, #478), local embeddings (#479),
+knowledge and corpus follow-ups, emergency folder (#1543), letter mail partner
+(#1544), single-host-loss resilience (#902).
 
 ### Definition of done for the core job
 
@@ -84,7 +154,7 @@ The numbers give the order; milestones 1 to 3 run side by side in small PRs.
 Comments and annotations, GraphQL, compliance templates and knowledge search
 receive security fixes only. The mobile app and the browser extension are no
 longer frozen: the app has its own milestone (Mobile), the extension is kept
-store-ready. The DearConcierge integration stays a later goal: the REST API
+store-ready. No new destinations or intake channels are added; there are enough. The DearConcierge integration stays a later goal: the REST API
 with API tokens, webhooks and the retrieval contract (#1082, parked) are the
 only interface, with no DearConcierge-specific code paths.
 

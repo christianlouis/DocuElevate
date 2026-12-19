@@ -149,13 +149,18 @@ milestones of the same name; the order and rationale are in
 
 | Order | GitHub milestone | Outcome | Status |
 |---|---|---|---|
-| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Mostly done; dated work and restore drill open |
-| 2 | `Trennung` | Stack scans are split, incomplete scans are found, documents are assigned to people; a copy-only carve-out per person is possible | Active |
+| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Nearly done; gateway fallbacks (dated) and restore drill open |
+| 2 | `Trennung` | Stack scans are split, incomplete scans are found, documents are assigned to people; a copy-only carve-out per person is possible | Active; splitting and separator sheets built |
 | 3 | `Mobile` | The app shows what needs the user and lets them fix it; crash reporting | Active |
-| 4 | `Arbeitslisten` | Start page tiles lead to work lists where things can be done | Built; model choice per AI level open |
-| 5 | `Oberfläche` | Slim UI, account area, admin area, themes | Mostly built |
-| 6 | `SaaS` | Hosted offer in the Tribe model: plans per Tribe, trial, isolation, billing, legal | Next phase |
-| 7 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
+| 4 | `Nach dem Ablegen` | Deadlines and payments are found and reminded, tax folder per year, contracts overview | Next |
+| 5 | `Einstieg` | From sign-up to the first filed letter in ten minutes: scanner guide, demo, measured quality | Next |
+| 6 | `Selbstbetrieb` | One container, Paperless-ngx companion, local AI documented | Next |
+| 7 | `Oberfläche` | Slim UI, account area, admin area, themes | Mostly built |
+| 8 | `SaaS` | Hosted offer in the Tribe model: plans per Tribe, trial, isolation, billing, legal | Started |
+| 9 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
+
+`Arbeitslisten` (work lists behind the start page tiles) was completed and
+closed on 2026-12-19.
 
 The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
 Constellation are closed. Their open issues were moved into the milestones
