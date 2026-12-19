@@ -82,6 +82,7 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
         (
             NavItem("sources", "/integrations", "fas fa-plug"),
             NavItem("imap", "/imap-accounts", "fas fa-envelope-open-text"),
+            NavItem("scanner", "/setup/scanner", "fas fa-print"),
             NavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             NavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
         ),

@@ -1,5 +1,7 @@
 # How to Set Up Automatic Document Ingestion with an HP Enterprise Printer
 
+> **Tip:** In the app, the guide under **Setup → Scanner** (`/setup/scanner`) shows your address, the exact values for the device and a live test scan. This page keeps the model-specific details.
+
 This guide explains how to configure an HP Enterprise printer/MFP (Multi-Function Printer) to automatically send scanned documents to DocuElevate for processing and storage.
 
 ---

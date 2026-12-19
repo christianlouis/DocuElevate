@@ -34,6 +34,7 @@ from app.views.privacy_rules import router as privacy_rules_router
 from app.views.profile import router as profile_router  # User self-service profile
 from app.views.qr_login import router as qr_login_router  # QR code mobile login
 from app.views.queue import router as queue_router
+from app.views.scanner_setup import router as scanner_setup_router  # Scanner setup guide
 from app.views.scheduled_jobs import router as scheduled_jobs_router  # Scheduled batch jobs
 from app.views.search import router as search_router
 from app.views.settings import router as settings_router
@@ -87,6 +88,7 @@ router.include_router(notifications_router)  # User notification dashboard
 router.include_router(scheduled_jobs_router)  # Admin scheduled batch jobs
 router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
+router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
 router.include_router(compliance_router)  # Compliance templates dashboard

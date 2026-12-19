@@ -1,5 +1,7 @@
 # How to Set Up Fujitsu ScanSnap to Automatically Send Documents to DocuElevate
 
+> **Tip:** In the app, the guide under **Setup → Scanner** (`/setup/scanner`) shows your address, the exact values for the device and a live test scan. This page keeps the model-specific details.
+
 This guide walks you through configuring a Fujitsu ScanSnap scanner to automatically upload scanned documents to DocuElevate for AI-powered processing and storage.
 
 ---

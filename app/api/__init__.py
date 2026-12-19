@@ -54,6 +54,7 @@ from app.api.queue import router as queue_router
 from app.api.review_queue import router as review_queue_router
 from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
+from app.api.scanner_guide import router as scanner_guide_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
 from app.api.separator_sheets import router as separator_sheets_router
@@ -124,6 +125,7 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)
 router.include_router(carveout_router)
 router.include_router(tribe_inbox_router)
