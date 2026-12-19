@@ -14,6 +14,7 @@ import {
   type AttentionGroup,
   type AttentionSummary,
 } from "../utils/attention";
+import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
 import { checkMobileSupport } from "./mobileAuth";
@@ -458,6 +459,18 @@ class DocuElevateAPI {
   /** Stop sending a document to one destination. */
   async skipDelivery(fileId: number, destination: string): Promise<void> {
     await this.request("POST", "/api/files/skip-delivery", { body: { file_ids: [fileId], destination } });
+  }
+
+  /** Save corrections to a document's metadata (also closes its pending review). */
+  async patchFileMetadata(fileId: number, patch: MetadataPatch): Promise<void> {
+    await this.request("PATCH", `/api/files/${fileId}/metadata`, { body: patch });
+  }
+
+  /** Confirm a review item, with corrections or as it is. */
+  async resolveReviewItem(itemId: number, patch: MetadataPatch | null): Promise<void> {
+    await this.request("POST", `/api/review-queue/${itemId}/resolve`, {
+      body: patch ? { status: "resolved", metadata: patch } : { status: "resolved" },
+    });
   }
 
   /** Get the processing status for a single file by its ID. */

@@ -18,6 +18,8 @@ export interface AttentionFile {
   id: number;
   filename: string;
   created_at: string | null;
+  /** Review queue item, set only for documents of the review list. */
+  itemId?: number;
 }
 
 /** Buttons the app can show for a document in a work list. */
@@ -122,6 +124,7 @@ export function mapGroups(raw: { groups?: RawGroup[] } | null | undefined): Atte
 }
 
 interface RawReviewItem {
+  id?: unknown;
   file_id?: unknown;
   created_at?: unknown;
   file?: { document_title?: unknown; original_filename?: unknown } | null;
@@ -137,7 +140,10 @@ export function mapReviewGroups(
   for (const item of raw?.items ?? []) {
     const name = item.file?.document_title || item.file?.original_filename;
     const file = mapFile({ id: item.file_id, filename: name, created_at: item.created_at });
-    if (file) files.push(file);
+    if (file) {
+      if (Number.isInteger(item.id)) file.itemId = item.id as number;
+      files.push(file);
+    }
   }
   return files.length
     ? [{ key: "review", title, hint, destination: null, destinationStep: null, actions: [], files }]

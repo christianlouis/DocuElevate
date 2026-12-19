@@ -107,3 +107,13 @@ test("a finished document leaves its group and empty groups disappear", () => {
   assert.equal(next[0].files.length, 2);
   assert.equal(attention.removeFile(next, 1, next[0].key)[0].files.length, 1);
 });
+
+test("review items keep the queue item id next to the document id", () => {
+  const groups = attention.mapReviewGroups(
+    { items: [{ id: 9, file_id: 4, file: { document_title: "Brief" } }] },
+    "t",
+    "h"
+  );
+  assert.equal(groups[0].files[0].id, 4);
+  assert.equal(groups[0].files[0].itemId, 9);
+});
