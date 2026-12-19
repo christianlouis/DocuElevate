@@ -7,11 +7,13 @@ import re
 
 FEED_PATH_RE = re.compile(r"/calendar/[^/\s?\"]+\.ics")
 MASK = "/calendar/[REDACTED].ics"
+EXPORT_PATH_RE = re.compile(r"/tax-export/[^/\s?\"]+")
+EXPORT_MASK = "/tax-export/[REDACTED]"
 
 
 def mask_feed_path(text: str) -> str:
-    """Replace the secret in any ``/calendar/<token>.ics`` path inside ``text``."""
-    return FEED_PATH_RE.sub(MASK, text)
+    """Replace the secret in any ``/calendar/<token>.ics`` or ``/tax-export/<token>`` path inside ``text``."""
+    return EXPORT_PATH_RE.sub(EXPORT_MASK, FEED_PATH_RE.sub(MASK, text))
 
 
 class MaskFeedTokenFilter(logging.Filter):

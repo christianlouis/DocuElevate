@@ -1837,6 +1837,17 @@ A document can be marked as relevant for the income tax return of a year, in a c
 
 When a document has recorded recipients (QR separator sheets), every recipient gets an item for their own return; otherwise the owner does.
 
+## Tax folder
+
+The tax folder (`/tax/{year}`) shows tax items per year and person: persons as tabs, a "to check" list, categories with sums, and modest hints (a wage statement or donation receipts existed last year but not this year). You see the items on your own documents and on documents shared with you; a Tribe admin gets no extra view.
+
+- `GET /api/tax-folder?year=&person=` returns years, persons, the to-check list, categories with sums and hints.
+- `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
+- `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
+- `POST /api/tax-folder/exports/{id}/share` creates a download link for the tax adviser (`{"hours": 1-24}`), shown once. `GET /tax-export/<secret>` needs no login and returns an empty 404 for anything wrong.
+
+The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
+
 ## Calendar subscription
 
 Open due dates can be subscribed to from Apple, Google or Outlook calendar.

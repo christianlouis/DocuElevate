@@ -254,3 +254,17 @@ link, never document text, IBAN, evidence or file names, and only for the owner'
 bare 404, requests are limited to 60 per hour and client address, and the path is masked in the audit log and in the
 `uvicorn.access` log (`app/utils/log_masking.py`). The response is `no-store`. Reverse proxies in front of the
 instance still log the URL; operators should mask `/calendar/*.ics` there too.
+
+## 2026-12-19 - Tax folder export: ZIP of sensitive documents with a public download link (#1530)
+**Vulnerability:** The tax folder gathers health, donation and income documents into one ZIP, and the tax adviser
+gets a link that needs no login. A leaked link or a crafted file name inside the ZIP would be serious.
+**Learning:** `SharedLink` belongs to a single document, so the ZIP could not reuse it without becoming a fake
+document in every list. A ZIP builder that trusts stored paths or names can read files outside the work directory or
+write `../` entries.
+**Prevention:** The ZIP is a `tax_exports` row owned by one user. The download token is 32 random bytes stored only as
+a SHA-256 hash, valid for at most 24 hours and never longer than the file; the file and the row are deleted hourly
+once past that. Only files that resolve inside the work directory are read, every name in the ZIP goes through
+`sanitize_filename`, and CSV cells that start with a formula character get a leading quote. The folder shows only
+items on the user's own documents and documents shared with them, so a Tribe admin has no extra view. Failures on the
+public route are a bare 404, requests are rate limited, and `/tax-export/<token>` is masked in the audit and access
+logs. Reverse proxies in front of the instance should mask that path too.
