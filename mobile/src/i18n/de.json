@@ -224,6 +224,17 @@
     "nothing_hint": "Alle deine Dokumente sind in Ordnung.",
     "load_failed": "Die Liste konnte nicht geladen werden.",
     "review_title": "Bitte prüfe diese Dokumente",
-    "review_hint": "Die Angaben konnten nicht sicher erkannt werden."
+    "review_hint": "Die Angaben konnten nicht sicher erkannt werden.",
+    "action_retry": "Nochmal versuchen",
+    "action_unlock": "Passwort eingeben",
+    "action_resend": "Erneut senden",
+    "action_skip": "Nicht senden",
+    "action_failed": "Das hat nicht geklappt. Versuch es bitte noch einmal.",
+    "skip_title": "Dieses Dokument nicht senden?",
+    "skip_message": "Es wird nicht an {destination} gesendet. In der App kannst du das nicht rückgängig machen.",
+    "skip_confirm": "Nicht senden",
+    "unlock_title": "PDF-Passwort",
+    "unlock_placeholder": "Passwort",
+    "more_on_web": "Mehr Optionen im Web"
   }
 }

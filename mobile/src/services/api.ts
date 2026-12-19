@@ -440,6 +440,26 @@ class DocuElevateAPI {
     return mapReviewGroups(data, title, hint);
   }
 
+  /** Queue a failed document for processing again. */
+  async reprocessFile(fileId: number): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/reprocess`, { body: {} });
+  }
+
+  /** Unlock a password-protected PDF and queue it again.  The password is never stored. */
+  async unlockFile(fileId: number, password: string): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/unlock`, { body: { password } });
+  }
+
+  /** Send a document again to one destination, unchanged. */
+  async redeliverFile(fileId: number, destination: string): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/redeliver`, { body: { destination, mode: "as_is" } });
+  }
+
+  /** Stop sending a document to one destination. */
+  async skipDelivery(fileId: number, destination: string): Promise<void> {
+    await this.request("POST", "/api/files/skip-delivery", { body: { file_ids: [fileId], destination } });
+  }
+
   /** Get the processing status for a single file by its ID. */
   async getFileStatus(fileId: number): Promise<ProcessingStatus> {
     const data = await this.request<{ processing_status: ProcessingStatus }>(

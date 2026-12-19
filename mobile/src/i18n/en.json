@@ -227,6 +227,17 @@
     "nothing_hint": "All your documents are in order.",
     "load_failed": "The list could not be loaded.",
     "review_title": "Please check these documents",
-    "review_hint": "The details could not be read with confidence."
+    "review_hint": "The details could not be read with confidence.",
+    "action_retry": "Try again",
+    "action_unlock": "Enter password",
+    "action_resend": "Send again",
+    "action_skip": "Do not send",
+    "action_failed": "That did not work. Please try again.",
+    "skip_title": "Do not send this document?",
+    "skip_message": "It will not be sent to {destination}. This cannot be undone in the app.",
+    "skip_confirm": "Do not send",
+    "unlock_title": "PDF password",
+    "unlock_placeholder": "Password",
+    "more_on_web": "More options on the web"
   }
 }

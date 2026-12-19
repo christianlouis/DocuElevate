@@ -2,7 +2,9 @@
  * AttentionScreen – the "Needs you" tab.
  *
  * Shows how many documents failed, were not filed everywhere or wait for
- * review, and opens each list read-only.  Actions come in later versions.
+ * review.  In the failed and delivery lists each document has the buttons the
+ * server offers for its group: try again, enter the PDF password, send again,
+ * do not send.
  */
 
 import { Ionicons } from "@expo/vector-icons";
@@ -10,17 +12,21 @@ import { useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Linking,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
-import type { AttentionGroup, AttentionKind } from "../utils/attention";
+import { removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
 const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
@@ -38,6 +44,11 @@ export default function AttentionScreen() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [unlockTarget, setUnlockTarget] = useState<{ file: AttentionFile; groupKey: string } | null>(null);
+  const [password, setPassword] = useState("");
+  const [unlockError, setUnlockError] = useState<string | null>(null);
 
   const loadList = useCallback(
     async (target: AttentionKind) => {
@@ -81,6 +92,76 @@ export default function AttentionScreen() {
     [router]
   );
 
+  const finish = useCallback(
+    (file: AttentionFile, groupKey: string) => {
+      setGroups((current) => removeFile(current, file.id, groupKey));
+      void refresh();
+    },
+    [refresh]
+  );
+
+  /** Run one request for one document; only that button is disabled meanwhile. */
+  const run = useCallback(
+    async (file: AttentionFile, group: AttentionGroup, action: AttentionAction, call: () => Promise<void>) => {
+      const id = `${file.id}:${group.key}:${action}`;
+      setBusy(id);
+      setActionError(null);
+      try {
+        await call();
+        finish(file, group.key);
+      } catch (err: unknown) {
+        setActionError(userMessage(err, "attention.action_failed"));
+      } finally {
+        setBusy((current) => (current === id ? null : current));
+      }
+    },
+    [finish]
+  );
+
+  const onAction = useCallback(
+    (file: AttentionFile, group: AttentionGroup, action: AttentionAction) => {
+      const step = group.destinationStep;
+      if (action === "retry") {
+        void run(file, group, action, () => api.reprocessFile(file.id));
+      } else if (action === "unlock") {
+        setPassword("");
+        setUnlockError(null);
+        setUnlockTarget({ file, groupKey: group.key });
+      } else if (action === "resend" && step) {
+        void run(file, group, action, () => api.redeliverFile(file.id, step));
+      } else if (action === "skip" && step) {
+        Alert.alert(t("attention.skip_title"), t("attention.skip_message", { destination: group.destination ?? "" }), [
+          { text: t("common.cancel"), style: "cancel" },
+          {
+            text: t("attention.skip_confirm"),
+            style: "destructive",
+            onPress: () => void run(file, group, action, () => api.skipDelivery(file.id, step)),
+          },
+        ]);
+      }
+    },
+    [run]
+  );
+
+  const submitUnlock = useCallback(async () => {
+    if (!unlockTarget || !password) return;
+    const id = `${unlockTarget.file.id}:unlock`;
+    const entered = password;
+    setBusy(id);
+    setUnlockError(null);
+    try {
+      await api.unlockFile(unlockTarget.file.id, entered);
+      finish(unlockTarget.file, unlockTarget.groupKey);
+      setUnlockTarget(null);
+    } catch (err: unknown) {
+      setUnlockError(userMessage(err, "attention.action_failed"));
+    } finally {
+      // Never keep the password around once the request is over.
+      setPassword("");
+      setBusy(null);
+    }
+  }, [finish, password, unlockTarget]);
+
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />;
 
   if (kind) {
@@ -111,21 +192,96 @@ export default function AttentionScreen() {
             <Text style={styles.groupTitle}>{group.title}</Text>
             {group.hint ? <Text style={styles.hint}>{group.hint}</Text> : null}
             {group.files.map((file) => (
-              <Pressable
-                key={file.id}
-                style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
-                onPress={() => openFile(file.id)}
-                accessibilityRole="button"
-                accessibilityLabel={t("files.view_details", { filename: file.filename })}
-              >
-                <Text style={styles.fileName} numberOfLines={1}>
-                  {file.filename}
-                </Text>
-                <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
-              </Pressable>
+              <View key={file.id} style={styles.fileBlock}>
+                <Pressable
+                  style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
+                  onPress={() => openFile(file.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("files.view_details", { filename: file.filename })}
+                >
+                  <Text style={styles.fileName} numberOfLines={1}>
+                    {file.filename}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color="#9ca3af" />
+                </Pressable>
+                {group.actions.length ? (
+                  <View style={styles.actionRow}>
+                    {group.actions.map((action) => {
+                      const running = busy === `${file.id}:${group.key}:${action}`;
+                      return (
+                        <Pressable
+                          key={action}
+                          style={[styles.actionButton, action === "skip" && styles.actionSecondary, running && styles.pressed]}
+                          disabled={running}
+                          onPress={() => onAction(file, group, action)}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: running }}
+                          accessibilityLabel={`${t(`attention.action_${action}`)}: ${file.filename}`}
+                        >
+                          <Text style={[styles.actionText, action === "skip" && styles.actionSecondaryText]}>
+                            {t(`attention.action_${action}`)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
             ))}
           </View>
         ))}
+        {actionError ? <Text style={styles.actionError}>{actionError}</Text> : null}
+        {kind === "delivery" && groups.length > 0 ? (
+          <Pressable
+            style={styles.webLink}
+            onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/delivery`)}
+            accessibilityRole="link"
+          >
+            <Text style={styles.webLinkText}>{t("attention.more_on_web")}</Text>
+          </Pressable>
+        ) : null}
+        <Modal visible={unlockTarget !== null} transparent animationType="fade" onRequestClose={() => setUnlockTarget(null)}>
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.groupTitle}>{t("attention.unlock_title")}</Text>
+              <Text style={styles.hint} numberOfLines={2}>
+                {unlockTarget?.file.filename}
+              </Text>
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                textContentType="none"
+                placeholder={t("attention.unlock_placeholder")}
+                accessibilityLabel={t("attention.unlock_placeholder")}
+                onSubmitEditing={() => void submitUnlock()}
+              />
+              {unlockError ? <Text style={styles.actionError}>{unlockError}</Text> : null}
+              <View style={styles.actionRow}>
+                <Pressable
+                  style={[styles.actionButton, styles.actionSecondary]}
+                  onPress={() => setUnlockTarget(null)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.actionSecondaryText}>{t("common.cancel")}</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.actionButton, (!password || busy !== null) && styles.pressed]}
+                  disabled={!password || busy !== null}
+                  onPress={() => void submitUnlock()}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !password || busy !== null }}
+                >
+                  <Text style={styles.actionText}>{t("attention.action_unlock")}</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </ScrollView>
     );
   }
@@ -187,12 +343,37 @@ const styles = StyleSheet.create({
   destination: { fontSize: 12, color: "#6b7280", marginBottom: 2 },
   groupTitle: { fontSize: 15, fontWeight: "700", color: "#111827" },
   hint: { fontSize: 13, color: "#4b5563", marginTop: 4, marginBottom: 6, lineHeight: 18 },
+  fileBlock: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#e5e7eb" },
+  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingBottom: 10 },
+  actionButton: {
+    backgroundColor: "#1e40af",
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  actionSecondary: { backgroundColor: "#fff", borderWidth: 1, borderColor: "#d1d5db" },
+  actionText: { color: "#fff", fontWeight: "600", fontSize: 14 },
+  actionSecondaryText: { color: "#374151", fontWeight: "600", fontSize: 14 },
+  actionError: { color: "#b91c1c", fontSize: 14, marginVertical: 8, lineHeight: 20 },
+  webLink: { minHeight: 44, justifyContent: "center", alignItems: "center" },
+  webLinkText: { color: "#1e40af", fontSize: 14, textDecorationLine: "underline" },
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "center", padding: 24 },
+  modalCard: { backgroundColor: "#fff", borderRadius: 12, padding: 16 },
+  input: {
+    borderWidth: 1,
+    borderColor: "#d1d5db",
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    marginTop: 8,
+    marginBottom: 8,
+    fontSize: 16,
+  },
   fileRow: {
     flexDirection: "row",
     alignItems: "center",
     minHeight: 44,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#e5e7eb",
   },
   fileName: { flex: 1, fontSize: 14, color: "#1e40af" },
   centerBlock: { alignItems: "center", paddingVertical: 32 },
