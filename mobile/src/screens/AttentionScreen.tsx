@@ -88,7 +88,14 @@ export default function AttentionScreen() {
   }, [kind, loadList, refresh]);
 
   const openFile = useCallback(
-    (id: number) => router.push({ pathname: "/(tabs)/file-detail", params: { id: String(id) } }),
+    (file: AttentionFile) => {
+      // Review items open the edit form; other documents open their details.
+      if (file.itemId !== undefined) {
+        router.push({ pathname: "/(tabs)/metadata-edit", params: { id: String(file.id), item: String(file.itemId) } });
+      } else {
+        router.push({ pathname: "/(tabs)/file-detail", params: { id: String(file.id) } });
+      }
+    },
     [router]
   );
 
@@ -195,7 +202,7 @@ export default function AttentionScreen() {
               <View key={file.id} style={styles.fileBlock}>
                 <Pressable
                   style={({ pressed }) => [styles.fileRow, pressed && styles.pressed]}
-                  onPress={() => openFile(file.id)}
+                  onPress={() => openFile(file)}
                   accessibilityRole="button"
                   accessibilityLabel={t("files.view_details", { filename: file.filename })}
                 >

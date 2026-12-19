@@ -236,5 +236,23 @@
     "unlock_title": "PDF-Passwort",
     "unlock_placeholder": "Passwort",
     "more_on_web": "Mehr Optionen im Web"
+  },
+  "metadata": {
+    "edit": "Bearbeiten",
+    "title": "Titel",
+    "sender": "Absender",
+    "date": "Dokumentdatum",
+    "date_empty": "Datum wählen",
+    "document_type": "Dokumenttyp",
+    "tags": "Tags",
+    "tags_hint": "Mit Komma trennen",
+    "confirm": "Bestätigen",
+    "save": "Speichern",
+    "looks_fine": "Passt so",
+    "invalid_date": "Bitte wähle ein gültiges Datum.",
+    "rejected": "Der Server hat einen Wert nicht akzeptiert. Bitte prüfe deine Eingaben.",
+    "load_failed": "Das Dokument konnte nicht geladen werden.",
+    "save_failed": "Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.",
+    "more_on_web": "Mehr Optionen im Web"
   }
 }
