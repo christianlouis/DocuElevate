@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.252.0 (2026-12-19)
+
+### Features
+
+- **api**: JSON work lists for the mobile app (#1493)
+  ([#1516](https://github.com/christianlouis/DocuElevate/pull/1516),
+  [`ecbbb7b`](https://github.com/christianlouis/DocuElevate/commit/ecbbb7bb53e678e7207d9ce7aafcbfeda8068a4c))
+
+
 ## v0.251.1 (2026-12-19)
 
 ### Bug Fixes
