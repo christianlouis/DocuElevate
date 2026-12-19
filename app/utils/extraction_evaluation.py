@@ -39,6 +39,7 @@ from app.utils.metadata_prompt import (
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.tax_items import parse_tax
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +170,51 @@ def _fact_key(fact: dict[str, Any]) -> tuple[str, str | None, int | None]:
     return (str(fact.get("kind")), due.isoformat() if hasattr(due, "isoformat") else due, fact.get("amount_cents"))
 
 
+def score_tax(examples: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Precision and recall of (category, year) per tax category over the examples that have a gold ``tax``.
+
+    A document counts as found only when category and year both match.  A suggestion on a document that is not
+    tax relevant, or with the wrong category or year, is a false positive for the suggested category.  The answer
+    goes through the same validation as in production.  Returns ``None`` when no example carries a gold ``tax``.
+    """
+    counts: dict[str, list[int]] = {}
+    scored = 0
+    for example in examples:
+        gold = (example.get("expected") or {}).get("tax")
+        if gold is None:
+            continue
+        scored += 1
+        actual = example.get("actual") or {}
+        found = parse_tax(actual.get("tax"), actual)
+        want = (gold.get("category"), gold.get("year")) if gold.get("relevant") else None
+        got = (found["category"], found["tax_year"]) if found else None
+        if want and got == want:
+            counts.setdefault(want[0], [0, 0, 0])[0] += 1
+            continue
+        if got:
+            counts.setdefault(got[0], [0, 0, 0])[1] += 1
+        if want:
+            counts.setdefault(want[0], [0, 0, 0])[2] += 1
+    if not scored:
+        return None
+
+    def rates(tp: int, fp: int, fn: int) -> dict[str, Any]:
+        return {
+            "tp": tp,
+            "fp": fp,
+            "fn": fn,
+            "precision": tp / (tp + fp) if tp + fp else None,
+            "recall": tp / (tp + fn) if tp + fn else None,
+        }
+
+    total = [sum(row[i] for row in counts.values()) for i in range(3)]
+    return {
+        "cases": scored,
+        "overall": rates(*total),
+        "per_category": {category: rates(*row) for category, row in sorted(counts.items())},
+    }
+
+
 def score_facts(examples: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Precision and recall of (kind, date, amount) per fact kind over the examples that have gold facts.
 
@@ -233,8 +279,8 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
     calibration_gaps: list[float] = []
     rows: list[dict[str, Any]] = []
     for example in examples:
-        # Gold facts are scored separately (score_facts), not as a plain field.
-        expected = {key: value for key, value in example.get("expected", {}).items() if key != "facts"}
+        # Gold facts and tax are scored separately (score_facts, score_tax), not as plain fields.
+        expected = {key: value for key, value in example.get("expected", {}).items() if key not in ("facts", "tax")}
         actual = example.get("actual")
         failed = actual is None
         if failed:
@@ -293,6 +339,9 @@ def evaluate_examples(examples: list[dict[str, Any]]) -> dict[str, Any]:
     facts = score_facts(examples)
     if facts:
         report["facts"] = facts
+    tax = score_tax(examples)
+    if tax:
+        report["tax"] = tax
     usage = _usage_summary(examples)
     if usage:
         report["usage"] = usage
@@ -543,6 +592,20 @@ def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
                 stats = getter(r)
                 cells.append("–" if not stats else f"P {pct(stats['precision'])} / R {pct(stats['recall'])}")
             lines.append(f"| Facts {label} (precision / recall) | " + " | ".join(cells) + " |")
+    tax_categories = sorted({c for r in reports.values() for c in (r.get("tax") or {}).get("per_category", {})})
+    if tax_categories:
+        for label, getter in (
+            ("all categories", lambda r: (r.get("tax") or {}).get("overall")),
+            *(
+                (f"`{c}`", lambda r, c=c: ((r.get("tax") or {}).get("per_category") or {}).get(c))
+                for c in tax_categories
+            ),
+        ):
+            cells = []
+            for r in reports.values():
+                stats = getter(r)
+                cells.append("–" if not stats else f"P {pct(stats['precision'])} / R {pct(stats['recall'])}")
+            lines.append(f"| Tax {label} (precision / recall) | " + " | ".join(cells) + " |")
     lines.append("")
     for model, report in reports.items():
         misses = [row for row in report["details"] if row.get("mismatches")]

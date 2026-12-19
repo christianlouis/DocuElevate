@@ -987,6 +987,31 @@ class DocumentFact(Base):
     reminded_overdue = Column(DateTime(timezone=True), nullable=True)
 
 
+class TaxItem(Base):
+    """A document that belongs in the income tax return of a year (#1529).
+
+    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai`` or ``user``;
+    items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is;
+    ``None`` means the household.  A tax item never changes who may see the document.
+    """
+
+    __tablename__ = "tax_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String, nullable=True, index=True)
+    tax_year = Column(Integer, nullable=False, index=True)
+    person_owner_id = Column(String, nullable=True, index=True)
+    category = Column(String(32), nullable=False)
+    amount_cents = Column(Integer, nullable=True)
+    note = Column(String(300), nullable=True)
+    confidence = Column(Integer, nullable=True)
+    source = Column(String(4), nullable=False, default="ai")
+    status = Column(String(12), nullable=False, default="suggested", index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class CalendarFeedToken(Base):
     """Secret behind a user's calendar subscription URL (#1526).
 

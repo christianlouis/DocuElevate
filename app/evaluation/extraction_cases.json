@@ -466,6 +466,190 @@
         "language": "de",
         "facts": []
       }
+    },
+    {
+      "id": "tax-wage-statement",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Ausdruck der elektronischen Lohnsteuerbescheinigung 2025\nArbeitgeber: Beispiel Maschinenbau GmbH, Musterstadt\nArbeitnehmer: Max Beispiel\nBescheinigungszeitraum: 01.01.2025 – 31.12.2025\nBruttoarbeitslohn: 52.400,00 EUR\nEinbehaltene Lohnsteuer: 8.912,00 EUR\nSolidaritätszuschlag: 0,00 EUR\nAusgestellt am 28.02.2026.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "wage_statement"
+        }
+      }
+    },
+    {
+      "id": "tax-donation",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Zuwendungsbestätigung (Spendenbescheinigung)\nTierhilfe Musterstadt e.V.\nSpender: Max Beispiel\nBetrag der Zuwendung: 120,00 EUR (einhundertzwanzig Euro)\nTag der Spende: 12.05.2026\nDer Verein ist wegen Förderung des Tierschutzes als gemeinnützig anerkannt.\nMusterstadt, 15.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "donations"
+        }
+      }
+    },
+    {
+      "id": "tax-bank-certificate",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Jahressteuerbescheinigung 2026 nach § 45a EStG\nBeispielbank AG\nKunde: Max Beispiel, Depot 55-1234\nKapitalerträge 2026: 412,80 EUR\nEinbehaltene Kapitalertragsteuer: 103,20 EUR\nErstellt am 10.01.2027.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "capital_income"
+        }
+      }
+    },
+    {
+      "id": "tax-health-invoice",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Praxis Dr. Muster · Zahnärztin\nRechnung Nr. 2026-0388\nPatient: Max Beispiel\nBehandlung am 03.09.2026: Zahnersatz (Brücke)\nEigenanteil nach Kassenleistung: 842,50 EUR\nBitte zahlen Sie bis 30.09.2026.\nRechnungsdatum: 10.09.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "health"
+        }
+      }
+    },
+    {
+      "id": "tax-craftsman",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Elektro Beispiel e.K.\nRechnung 4711 vom 14.07.2026\nLeistungsort: Lindenweg 7, Musterstadt\nArbeitsleistung (Austausch Verteilerkasten): 640,00 EUR\nMaterial: 210,00 EUR\nSumme brutto: 1.011,50 EUR\nZahlung per Überweisung.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "household_services"
+        }
+      }
+    },
+    {
+      "id": "tax-childcare",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Kita Sonnenschein gGmbH\nBeitragsbescheinigung 2026\nKind: Anna Beispiel\nElternbeiträge Januar bis Dezember 2026: 3.480,00 EUR\nDavon Verpflegungsanteil: 540,00 EUR\nMusterstadt, 12.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "childcare"
+        }
+      }
+    },
+    {
+      "id": "tax-insurance",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Beispiel Versicherung AG\nBeitragsbescheinigung zur Berufsunfähigkeitsversicherung\nVersicherungsnehmer: Max Beispiel\nBeiträge 2026: 1.236,00 EUR\nZur Vorlage beim Finanzamt.\nDatum: 05.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "insurance_pension"
+        }
+      }
+    },
+    {
+      "id": "tax-work-expenses",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Büromöbel Beispiel GmbH\nRechnung vom 21.03.2026\nHöhenverstellbarer Schreibtisch für das häusliche Arbeitszimmer\nKunde: Max Beispiel\nBetrag brutto: 489,00 EUR\nBereits bezahlt per Karte.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "work_expenses"
+        }
+      }
+    },
+    {
+      "id": "tax-rental",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Hausverwaltung Beispiel GmbH\nJahresabrechnung Mietobjekt Gartenstraße 12, Wohnung 3\nEigentümer: Max Beispiel\nAbrechnungsjahr 2026\nMieteinnahmen: 9.600,00 EUR\nBewirtschaftungskosten: 2.140,00 EUR\nErstellt am 20.02.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "rental"
+        }
+      }
+    },
+    {
+      "id": "tax-tax-office",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Finanzamt Musterstadt\nEinkommensteuerbescheid 2025\nSteuernummer 12/345/67890\nFestgesetzte Einkommensteuer: 7.215,00 EUR\nBereits geleistete Vorauszahlungen: 6.800,00 EUR\nNachzahlung: 415,00 EUR, fällig am 18.12.2026\nBescheid vom 14.11.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "tax_office"
+        }
+      }
+    },
+    {
+      "id": "tax-health-pharmacy",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Apotheke am Markt\nBeleg 88231 vom 02.04.2026\nRezeptpflichtige Arznei (Privatrezept) für Max Beispiel: 64,90 EUR\nBar bezahlt.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "health"
+        }
+      }
+    },
+    {
+      "id": "tax-donation-old-year",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Wir danken Ihnen für Ihre Spende!\nKinderhilfe Beispiel e.V.\nSpendenbescheinigung für das Jahr 2025\nGesamtsumme Ihrer Spenden 2025: 75,00 EUR\nDiese Bescheinigung gilt als Zuwendungsbestätigung. Ausgestellt: 20.01.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "donations"
+        }
+      }
+    },
+    {
+      "id": "tax-none-newsletter",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Beispiel Shop Newsletter\nHerbst-Angebote: bis zu 30 % auf Gartenmöbel!\nJetzt zugreifen bis 31.10.2026.\nAbmelden",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-restaurant",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Restaurant Zur Linde\nRechnung vom 08.08.2026\nTisch 4: 2 Hauptgerichte, 2 Getränke\nSumme: 54,60 EUR\nPrivater Besuch, bar bezahlt.",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-private-letter",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Liebe Anna,\nvielen Dank für die schöne Karte zum Geburtstag. Wir sehen uns am 12. Dezember bei euch.\nViele Grüße\nMax",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-electricity",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Stadtwerke Musterstadt GmbH\nAbschlagsrechnung Dezember 2026\nRechnungsbetrag: 94,21 EUR\nBitte überweisen Sie bis 17.12.2026.\nRechnungsdatum 03.12.2026",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
     }
   ]
 }
