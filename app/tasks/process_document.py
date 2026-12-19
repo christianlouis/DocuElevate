@@ -563,6 +563,16 @@ def _apply_pre_processing_routing(
     )
 
 
+def _split_check_started(file_id: int | None) -> bool:
+    """True when *file_id* already went through (or is inside) the split check, e.g. on an intake retry."""
+    if file_id is None:
+        return False
+    from app.models import DocumentSplitProposal
+
+    with SessionLocal() as db:
+        return db.query(DocumentSplitProposal.id).filter(DocumentSplitProposal.file_id == file_id).first() is not None
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def process_document(
     self,
@@ -575,7 +585,9 @@ def process_document(
     source_integration_id: int | None = None,
     split_parent_id: int | None = None,
     split_checked: bool = False,
+    fresh_intake: bool = False,
     quality_level: str | None = None,
+    recipient_sheet_id: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -594,6 +606,11 @@ def process_document(
         split_parent_id: Set when this file was cut out of a stack scan; links it to
                     that scan and skips the split check.
         split_checked: Skip the split check (the scan was already checked).
+        fresh_intake: The record was created just before by an intake (IMAP, bulk upload),
+                    so *file_id* is set but the file is still new and gets the split check.
+        recipient_sheet_id: Separator sheet in front of this part of a stack scan. When the sheet
+                    was printed for a person in the owner's Tribe, that person becomes a recipient
+                    and gets a delivery copy (#1487).
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -722,9 +739,9 @@ def process_document(
             # (not its own hash when reprocessing)
             if existing and existing.id != file_id and settings.enable_deduplication:
                 logger.info(f"[{task_id}] Duplicate file detected (hash={filehash[:10]}...) Skipping processing.")
-                from app.utils.tribe_scope import ensure_document_scope
+                from app.utils.tribe_inbox import document_scope
 
-                tenant_id, tribe_id = ensure_document_scope(db, owner_id)
+                scope = document_scope(db, owner_id, source_integration_id)
                 duplicate_record = FileRecord(
                     filehash=filehash,
                     original_filename=original_filename,
@@ -734,9 +751,8 @@ def process_document(
                     is_duplicate=True,
                     duplicate_of_id=existing.id,
                     owner_id=owner_id,
-                    tenant_id=tenant_id,
-                    tribe_id=tribe_id,
                     source_integration_id=source_integration_id,
+                    **scope,
                 )
                 db.add(duplicate_record)
                 db.commit()
@@ -785,9 +801,9 @@ def process_document(
             # Not a duplicate (or deduplication disabled) -> insert a new record
             logger.info(f"[{task_id}] Creating new file record in database")
             log_task_progress(task_id, "create_file_record", "in_progress", "Creating file record")
-            from app.utils.tribe_scope import ensure_document_scope
+            from app.utils.tribe_inbox import document_scope
 
-            tenant_id, tribe_id = ensure_document_scope(db, owner_id)
+            scope = document_scope(db, owner_id, source_integration_id)
             new_record = FileRecord(
                 filehash=filehash,
                 original_filename=original_filename,
@@ -796,14 +812,20 @@ def process_document(
                 mime_type=mime_type,
                 is_duplicate=False,
                 owner_id=owner_id,
-                tenant_id=tenant_id,
-                tribe_id=tribe_id,
                 source_integration_id=source_integration_id,
                 split_parent_id=split_parent_id,
+                **scope,
             )
             db.add(new_record)
             db.commit()
             db.refresh(new_record)
+            if recipient_sheet_id:
+                from app.utils.document_recipients import add_sheet_recipient
+
+                add_sheet_recipient(db, new_record.id, recipient_sheet_id, owner_id)
+                db.commit()
+                # A sheet can hand a Tribe inbox document to a person: follow the new owner.
+                owner_id = new_record.owner_id
             logger.info(f"[{task_id}] File record created with ID: {new_record.id}")
             log_task_progress(
                 task_id,
@@ -955,7 +977,7 @@ def process_document(
 
     if (
         is_pdf
-        and is_new_file
+        and (is_new_file or (fresh_intake and not _split_check_started(file_id)))
         and not index_only
         and not split_checked
         and split_parent_id is None

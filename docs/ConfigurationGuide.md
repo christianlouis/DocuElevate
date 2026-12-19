@@ -1485,6 +1485,8 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `PDF_REPAIR_ENABLED`              | Try one local repair (qpdf, then Ghostscript) before marking an unparseable PDF as invalid.                                                          | `true`      |
 | `PDF_RASTERIZE_FALLBACK_ENABLED`  | If the repair fails, render the pages that are still readable to images (Poppler, 200 dpi, at most 200 pages) and continue with OCR. Costs an OCR run per page. | `false`     |
 | `SPLIT_PAGE_OCR_ENABLED`          | When a PDF has no text layer, read each page with Tesseract before looking for document boundaries (multi-document scans). | `true`      |
+| `SPLIT_SEPARATOR_CODES_ENABLED`   | Look for DocuElevate separator sheets (QR code, printed from **Account → Separator sheets**) on every page of a scan and split exactly at them. Local, no AI. | `true`      |
+| `SPLIT_SEPARATOR_CODE_TIMEOUT_SECONDS` | Time budget (5–600 s) for finding separator sheet QR codes in one scan. When it runs out, the check falls back to the printed TRENNBLATT text. | `60`        |
 | `AI_PROCESSING_DEFAULT_ENABLED`   | AI processing for accounts that have not chosen in their profile. Each account can turn AI off; then no text or page image of its documents goes to an AI or cloud OCR provider (see [AI processing per account](#ai-processing-per-account)). | `true`      |
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
@@ -1520,7 +1522,7 @@ When an account belongs to several Tribes with a key, the file's Tribe wins, the
 
 When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
 
-A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins.
+A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins. Documents from a Tribe source belong to the Tribe, not to the admin who set it up: a separator sheet for people gives them to those people, otherwise they wait in the Tribe inbox (`/tribe/<tribe_id>/inbox`) and go to the Tribe admins' destinations until an admin assigns them.
 
 ### Own AI key per account (bring your own key)
 

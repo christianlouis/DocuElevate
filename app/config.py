@@ -1477,6 +1477,22 @@ class Settings(BaseSettings):
             "document boundaries. Costs CPU only. Default: True."
         ),
     )
+    split_separator_codes_enabled: bool = Field(
+        default=True,
+        description=(
+            "Look for DocuElevate separator sheets (QR code) on every page of a scan and split the scan "
+            "exactly at them. Runs locally, no AI. Default: True."
+        ),
+    )
+    split_separator_code_timeout_seconds: int = Field(
+        default=60,
+        ge=5,
+        le=600,
+        description=(
+            "Time budget for finding separator sheet QR codes in one scan. When it runs out, the check "
+            "falls back to the printed TRENNBLATT text. Default: 60."
+        ),
+    )
     split_ai_review_enabled: bool = Field(
         default=False,
         description=(

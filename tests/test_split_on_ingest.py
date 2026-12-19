@@ -243,6 +243,39 @@ def test_split_check_is_skipped(db_session, tmp_path, pages, enabled, kwargs):
 
 @pytest.mark.unit
 @pytest.mark.requires_db
+def test_fresh_intake_record_goes_to_split_check(db_session, tmp_path):
+    """IMAP and bulk intake create the record first; the scan is still new and must be checked."""
+    pdf = tmp_path / "scan.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    first, _, _, _ = _run_process_document(db_session, tmp_path, pdf, enabled=False)
+    plain, split_delay, _, _ = _run_process_document(db_session, tmp_path, pdf, file_id=first["file_id"])
+    assert plain.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
+
+    fresh, split_delay, _, _ = _run_process_document(
+        db_session, tmp_path, pdf, file_id=first["file_id"], fresh_intake=True
+    )
+    assert fresh["status"] == "Queued for split check"
+    split_delay.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_fresh_intake_retry_does_not_check_twice(db_session, tmp_path):
+    pdf = tmp_path / "scan.pdf"
+    _make_pdf(pdf, ["eins", "zwei"])
+    first, _, _, _ = _run_process_document(db_session, tmp_path, pdf, enabled=False)
+    db_session.add(DocumentSplitProposal(file_id=first["file_id"], status="single", detector_version=2))
+    db_session.commit()
+    again, split_delay, _, _ = _run_process_document(
+        db_session, tmp_path, pdf, file_id=first["file_id"], fresh_intake=True
+    )
+    assert again.get("status") != "Queued for split check"
+    split_delay.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
 def test_reprocessing_skips_split_check(db_session, tmp_path):
     pdf = tmp_path / "upload.pdf"
     _make_pdf(pdf, ["eins", "zwei"])
@@ -420,3 +453,65 @@ def test_sweep_keeps_parts_until_every_child_has_its_original(db_session, scan, 
     import os
 
     assert all(os.path.exists(p["path"]) for p in ingest["parts"])
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_parts_carry_the_sheet_in_front_of_them(db_session, scan, task_env):
+    """#1487: each part is handed on with the separator sheet directly before it."""
+    delay = task_env
+    values = _proposed([(0, 1), (3, 4)])
+    data = json.loads(values["parts"])
+    data["skipped_pages"] = [2]
+    data["separator_codes"] = {"2": "sheetJULIA01"}
+    values["parts"] = json.dumps(data)
+    with patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values):
+        _run(scan.id)
+    assert [call.kwargs["recipient_sheet_id"] for call in delay.call_args_list] == [None, "sheetJULIA01"]
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_single_document_behind_a_sheet_records_its_recipient(db_session, scan, task_env):
+    values = {
+        "status": "single",
+        "page_count": 5,
+        "part_count": 1,
+        "confidence": 1.0,
+        "parts": json.dumps(
+            {"parts": [{"start_page": 1, "end_page": 4}], "skipped_pages": [0], "separator_codes": {"0": "S1"}}
+        ),
+    }
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values),
+        patch("app.tasks.split_on_ingest.add_sheet_recipient") as add,
+    ):
+        _run(scan.id)
+    assert add.call_args.args[1:] == (scan.id, "S1", "owner-1")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+def test_single_document_follows_the_owner_a_sheet_gave_it(db_session, scan, task_env):
+    """A Tribe inbox scan behind a person sheet is processed for its new owner."""
+    delay = task_env
+    values = {
+        "status": "single",
+        "page_count": 5,
+        "part_count": 1,
+        "confidence": 1.0,
+        "parts": json.dumps(
+            {"parts": [{"start_page": 1, "end_page": 4}], "skipped_pages": [0], "separator_codes": {"0": "S1"}}
+        ),
+    }
+
+    def _give_to_julia(db, file_id, sheet_id, owner):
+        db.get(FileRecord, file_id).owner_id = "julia"
+        return "julia"
+
+    with (
+        patch("app.tasks.split_on_ingest.analyse_pdf", return_value=values),
+        patch("app.tasks.split_on_ingest.add_sheet_recipient", side_effect=_give_to_julia),
+    ):
+        _run(scan.id)
+    assert delay.call_args.kwargs["owner_id"] == "julia"

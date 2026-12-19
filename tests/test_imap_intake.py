@@ -64,6 +64,7 @@ def test_repeated_delivery_and_failed_stage_reuse_one_record(intake_env):
         assert imap_intake.process_imap_intake.run(intake_id)["status"] == "already_completed"
         assert run.call_count == 1
         assert run.call_args.kwargs["kwargs"]["file_id"] == result["file_id"]
+        assert run.call_args.kwargs["kwargs"]["fresh_intake"] is True
     with factory() as db:
         assert db.query(FileRecord).count() == 1
 

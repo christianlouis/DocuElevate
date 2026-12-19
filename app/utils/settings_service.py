@@ -3455,6 +3455,28 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "split_separator_codes_enabled": {
+        "category": "Processing",
+        "description": (
+            "Look for DocuElevate separator sheets (QR code) on every page of a scan and split the scan "
+            "exactly at them. Runs locally, no AI. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "split_separator_code_timeout_seconds": {
+        "category": "Processing",
+        "description": (
+            "Time budget for finding separator sheet QR codes in one scan. When it runs out, the check "
+            "falls back to the printed TRENNBLATT text. Default: 60."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "data_processors_extra": {
         "category": "Processing",
         "description": (

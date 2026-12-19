@@ -22,7 +22,14 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
 from app.utils.ai_consent import ai_allowed_for, ai_enabled_for_file
-from app.utils.document_boundaries import DETECTOR_VERSION, SplitProposal, extract_page_texts, propose_split
+from app.utils.document_boundaries import (
+    DETECTOR_VERSION,
+    SplitProposal,
+    extract_page_texts,
+    propose_separator_split,
+    propose_split,
+)
+from app.utils.separator_codes import find_separator_codes
 from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
 
 logger = logging.getLogger(__name__)
@@ -92,7 +99,8 @@ def analyse_pdf(
     """Propose a split for the PDF at *path* and return the row values to store.
 
     Scans without a text layer are read page by page with OCR first (when
-    ``SPLIT_PAGE_OCR_ENABLED``). When the rules find more than one document or
+    ``SPLIT_PAGE_OCR_ENABLED``). When the scan contains separator sheets, it is
+    split exactly at them, without heuristics or AI. Otherwise, when the rules find more than one document or
     are unsure about a page, the AI model decides the boundaries (when
     ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). With *ai_votes* > 1 the model is
     asked that many times; when the answers disagree, the file goes to review.
@@ -107,14 +115,27 @@ def analyse_pdf(
 
     if len(texts) < 2:
         return {"status": STATUS_SINGLE, "page_count": len(texts), "part_count": 1, "confidence": 1.0}
+    codes: dict[int, str] = {}
+    if getattr(settings, "split_separator_codes_enabled", True):
+        codes = find_separator_codes(path, len(texts))
+    code_pages = set(codes)
     ocr_used = False
+    no_text = False
     if not any(t.strip() for t in texts):
-        if not getattr(settings, "split_page_ocr_enabled", True):
-            return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_layer"}
-        texts = ocr_page_texts(path)
-        ocr_used = True
-        if not any(t.strip() for t in texts):
-            return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": "no_text_after_ocr"}
+        if getattr(settings, "split_page_ocr_enabled", True):
+            texts = ocr_page_texts(path)
+            ocr_used = True
+        no_text = not any(t.strip() for t in texts)
+        if no_text and not code_pages:
+            detail = "no_text_after_ocr" if ocr_used else "no_text_layer"
+            return {"status": STATUS_SKIPPED, "page_count": len(texts), "detail": detail}
+
+    separated = propose_separator_split(texts, code_pages, keep_empty_pages=no_text)
+    if separated is not None:
+        # Separator sheets are the scanning person's own instruction: no heuristics, no AI, no second guessing.
+        values = _rule_values(separated)
+        values["detail"] = ("separator_codes" if code_pages else "separator_sheets") + ("_page_ocr" if ocr_used else "")
+        return values
 
     proposal = propose_split(texts)
     values = _rule_values(proposal)

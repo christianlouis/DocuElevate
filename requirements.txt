@@ -75,3 +75,4 @@ strawberry-graphql[fastapi]>=0.323.2,<1.0.0
 
 aiofiles>=25.1.0  # Asynchronous file I/O support
 segno>=1.6.6  # Pure-Python QR code generator (server-side rendering, no Pillow dependency)
+zxing-cpp>=3.2.2  # QR code reader for DocuElevate separator sheets in scans (Apache-2.0)
