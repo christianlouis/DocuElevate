@@ -97,7 +97,7 @@ Navigate to `/admin/plans` (admin only) to:
 3. **Edit** any plan's pricing, limits, overage buffer, features, and display settings.
 4. **Reorder** plans using the up/down arrows (order reflects pricing page display order).
 5. **Delete** a plan (does not affect existing users assigned to it).
-6. **Restore Defaults** — seeds the four built-in plans (no-op if plans already exist).
+6. **Restore Defaults** — adds the three catalogue plans that are missing and retires unused former plans.
 
 ### Overage Designer
 
