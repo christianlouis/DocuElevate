@@ -3232,5 +3232,16 @@
   "tribe_inbox.empty": "Nichts wartet.",
   "tribe_inbox.assign_to": "Geben an",
   "tribe_inbox.assign": "Zuordnen",
-  "tribe_inbox.assigned": "Erledigt. Die erste gewählte Person besitzt das Dokument, die anderen bekommen eine Kopie."
+  "tribe_inbox.assigned": "Erledigt. Die erste gewählte Person besitzt das Dokument, die anderen bekommen eine Kopie.",
+  "tribe_inbox.suggestion": "Erkannt aus früheren Dokumenten",
+  "tribe_inbox.learned": "Gelernte Nummern",
+  "tribe_inbox.learned_intro": "Jedes Mal, wenn ein Dokument aus einer gemeinsamen Quelle an genau eine Person geht, merkt sich DocuElevate seine Kunden-, Vertrags-, Versicherungs- und Steuernummern und IBANs für diese Person. Ein späteres Dokument, das nur Nummern dieser Person trägt, geht direkt an sie. Gespeichert werden nur ein Fingerabdruck und die letzten vier Zeichen. Entferne eine Nummer, die nichts über die Person sagt, zum Beispiel die IBAN einer Firma.",
+  "tribe_inbox.learned_empty": "Noch nichts gelernt.",
+  "tribe_inbox.ambiguous": "gehört mehreren Personen, wird nicht genutzt",
+  "tribe_inbox.forget": "Vergessen",
+  "tribe_inbox.kind_iban": "IBAN",
+  "tribe_inbox.kind_customer": "Kundennummer",
+  "tribe_inbox.kind_contract": "Vertragsnummer",
+  "tribe_inbox.kind_insurance": "Versicherungsnummer",
+  "tribe_inbox.kind_tax": "Steuernummer"
 }

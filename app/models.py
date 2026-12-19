@@ -446,6 +446,33 @@ class RecipientProfile(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class LearnedIdentifier(Base):
+    """A customer, contract or insurance number or IBAN learned for one Tribe member.
+
+    Learned when a document of the Tribe's shared intake goes to exactly one
+    person. Only a keyed hash (``digest``) and the last characters (``hint``)
+    are stored, never the number itself. A digest learned for more than one
+    member is ambiguous and routes nothing.
+    """
+
+    __tablename__ = "learned_identifiers"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    kind = Column(String(16), nullable=False)
+    digest = Column(String(64), nullable=False, index=True)
+    hint = Column(String(16), nullable=False)
+    source_file_id = Column(Integer, nullable=True)
+    hits = Column(Integer, nullable=False, default=1, server_default="1")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    last_seen_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("tribe_id", "kind", "digest", "user_id", name="uq_learned_identifiers_tribe_kind_digest_user"),
+    )
+
+
 class RecipientClassification(Base):
     """Dry-run result of the recipient check for one document (#1143, #1145).
 
