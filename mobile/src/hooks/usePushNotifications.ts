@@ -16,6 +16,7 @@ import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import api from "../services/api";
+import { listFromNotificationData } from "../utils/attention";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -38,9 +39,18 @@ export function fileIdFromNotificationData(data: unknown): number | null {
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
 }
 
-/** Open the document a tapped notification is about. */
+/**
+ * Open what a tapped notification is about: the "Needs you" list when the
+ * push names one, otherwise the document.
+ */
 function openNotification(response: Notifications.NotificationResponse): void {
-  const fileId = fileIdFromNotificationData(response.notification.request.content.data);
+  const data = response.notification.request.content.data;
+  const list = listFromNotificationData(data);
+  if (list !== null) {
+    router.push({ pathname: "/(tabs)/attention", params: { list } });
+    return;
+  }
+  const fileId = fileIdFromNotificationData(data);
   if (fileId === null) return;
   router.push({ pathname: "/(tabs)/file-detail", params: { id: String(fileId) } });
 }

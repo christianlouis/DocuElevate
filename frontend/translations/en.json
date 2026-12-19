@@ -3393,5 +3393,11 @@
   "tribe_inbox.kind_customer": "Customer number",
   "tribe_inbox.kind_contract": "Contract number",
   "tribe_inbox.kind_insurance": "Insurance number",
-  "tribe_inbox.kind_tax": "Tax number"
+  "tribe_inbox.kind_tax": "Tax number",
+  "push.needs_review_title": "Documents need you",
+  "push.needs_review_one": "1 document needs your review.",
+  "push.needs_review_many": "{count} documents need your review.",
+  "push.delivery_failed_title": "Filing did not work",
+  "push.delivery_failed_one": "1 document could not be filed.",
+  "push.delivery_failed_many": "{count} documents could not be filed."
 }

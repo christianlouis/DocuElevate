@@ -141,6 +141,8 @@ Push notifications are delivered via the **Expo Push Notification** service, whi
 3. The token is registered with the backend via `POST /api/mobile/register-device`.
 4. When a document finishes processing, the server sends a push notification to all registered devices for that user.
 5. Tapping the notification opens the document's details in the app (the payload carries `file_id`).
+6. Two more events tell you when a document needs you: `document.needs_review` (a review item was created) and `document.delivery_failed` (a destination upload ended in a final failure; a destination that is only paused sends nothing). The text holds counts only ("3 documents need your review"), never a filename or sender. There is at most **one push per user, event type and 15 minutes**, so a stack scan with 30 review items sends one push. Without Redis nothing is sent. The payload carries `list` (`review` or `delivery`), and a tap opens that list under *Needs you*.
+7. Push for the two new events is on by default. Turn one off with a preference on the channel `push`: `PUT /api/user-notifications/preferences` with `{"event_type": "document.needs_review", "channel_type": "push", "is_enabled": false}`. E-mail and webhook stay off until you add a target for them.
 
 ### Managing registered devices
 
