@@ -19,7 +19,7 @@ For the detailed milestone breakdown and target dates, see [MILESTONES.md](MILES
 
 ## Current Focus and Delivery Order
 
-Last brought in line with GitHub on 2026-12-19. DocuElevate has one job: take in
+Last brought in line with GitHub on 2026-12-19 (evening). DocuElevate has one job: take in
 scans and mail, run OCR and AI metadata extraction, and deliver the result to
 the configured destinations. To the outside it is **Familienpost**: your mail,
 read, split and filed, where your files already are. Everything stays open
@@ -27,6 +27,12 @@ source (Apache-2.0); the hosted offer sells operation, not locked features.
 
 Work follows the GitHub milestones below. `[x]` is done and merged, `[ ]` is
 open. Merged does not mean rolled out: production needs a separate approval.
+
+Next, in this order (set on 2026-12-19): the small items #1553, #1566, #1567
+and #1568; then the next module, one container (#1539) and local AI (#1541);
+then e-invoices (#1559), the own mail address (#1557), the MCP server (#1560)
+and the rest of tax during the year (#1563); projects, AI key per person and
+protection levels (#1564, #1555, #1565) after Christian's review.
 
 ### 1. Kernjob — make the core job reliable (nearly done)
 
@@ -40,8 +46,13 @@ open. Merged does not mean rolled out: production needs a separate approval.
       rate limiting and SSRF checks (#1352)
 - [x] Backups verified by restoring them (#1191)
 - [x] Retired `gpt-4o-mini` removed as code default (#1511)
-- [ ] **Before 2027-01-14:** gateway fallbacks for the metadata and level
-      aliases (#1545)
+- [x] Gateway fallbacks for the metadata and level aliases, before the
+      `gpt-4o-mini` shutdown on 2027-01-14 (#1545)
+- [ ] Finish the junk clean-up: delete quarantine and clean-up folders on
+      Nextcloud, SFTP and S3 (#1553, approved)
+- [ ] Remove Evernote as a destination (#1566)
+- [ ] Count documents per year and the rest of the wrong October 2023 dates
+      (#1568)
 - [ ] Full restore drill with a runbook (#1513)
 - [ ] Manual approval for production syncs (#1201)
 - [ ] Extraction evaluation: harness is built, a golden set of real documents
@@ -63,14 +74,20 @@ open. Merged does not mean rolled out: production needs a separate approval.
 - [ ] Review queue and copy-only export per person (#1145), owner-controlled
       privacy in the Tribe (#1147), per-person routing of shared intake (#1144).
       Parent issue: #1142.
+- [ ] Projects as a third axis next to person and domain, learned from
+      identifiers, embeddings and examples; extra project destinations only as
+      copies (#1564)
+- [ ] AI key per person: only Christian's own documents use the key with
+      training opt-in (#1555, waiting for review)
+- [ ] Protection levels A–E and data classes (#1565, concept under review)
 
 ### 3. Mobile — the app shows what needs you
 
 - [x] Work lists as JSON (#1493), "Needs you" tab (#1494)
-- [ ] Actions on failed and undelivered documents (#1495), review and metadata
-      correction (#1496), push when a document needs the user (#1497)
-- [ ] Crash reporting (#1498), links to the web for setup and Tribe (#1499),
-      a phone folder as a source (#1520)
+- [x] Actions on failed and undelivered documents (#1495), review and metadata
+      correction (#1496), push when a document needs the user (#1497), links
+      to the web for setup and Tribe (#1499)
+- [ ] Crash reporting (#1498), a phone folder as a source (#1520)
 - [ ] Renew the iOS certificate before 2027-03-14 (#1512)
 - Android: not for now (#1500). Setup, Tribe management and the admin area
   stay on the web. Epic: #1492.
@@ -79,16 +96,25 @@ open. Merged does not mean rolled out: production needs a separate approval.
 
 The largest functional gap to archive apps: a filed letter is forgotten.
 
-- [ ] Document facts: due dates, deadlines, amounts, contract terms (#1523)
-- [ ] "Coming up" list (#1524), reminders (#1525), calendar feed (#1526),
-      payment QR code (#1527), backfill for filed documents (#1528)
-- [ ] Tax relevance (#1529) and the tax folder per year and person with export
+- [x] Document facts: due dates, deadlines, amounts, contract terms (#1523)
+- [x] "Coming up" list (#1524), reminders (#1525), calendar feed (#1526)
+- [x] Tax relevance (#1529) and the tax folder per year and person with export
       (#1530)
-- [ ] Contracts and fixed costs (#1531). Epic: #1522.
+- [ ] E-invoices: read ZUGFeRD, Factur-X and XRechnung (also plain XML) before
+      OCR and AI, so amounts and due dates are exact (#1559)
+- [ ] MCP server for agents and second brains: extend the existing
+      `app/mcp_server.py`, action notes and condensed notes (#1560, takes over
+      #1082)
+- [ ] Tax during the year: report missing receipts against bank transactions
+      through MCP (#1563)
+- [ ] Payment QR code (#1527), backfill for filed documents (#1528), contracts
+      and fixed costs (#1531). Epic: #1522.
 
 ### 5. Einstieg — the first filed letter in ten minutes
 
-- [ ] Scanner setup guide with a test scan (#1533)
+- [x] Scanner setup guide with a test scan (#1533)
+- [ ] Own mail address without a mail server: inbound webhooks from mail
+      providers, allowed senders, unknown senders wait for review (#1557)
 - [ ] Public demo with synthetic letters (#1534)
 - [ ] One measured quality figure on an open test set (#1535)
 - [ ] Mailbox receipts from Gmail and Outlook with one click (#1536)
@@ -111,6 +137,8 @@ rival archive.
 - [ ] Remaining admin pages under `/admin` (#1406), account detail page
       (#1407), setup area (#1412), grouped settings (#1415), white-label
       branding (#1442). Epic: #1416.
+- [ ] Menu item "Quellen und Ziele", duplicates per person, compliance page
+      removed (#1567)
 
 ### 8. SaaS — start in the Tribe model
 
@@ -124,8 +152,8 @@ Friends, 30-day trial, no free plan, one instance.
       Tribe (#1506), self-serve start (#1507), Stripe go-live (#1508), legal
       pages (#1509), launch readiness (#1298). Tribe tenancy (#1146) and
       onboarding (#1151) belong here. Epic: #1501.
-- The older enterprise issues (#866, #199, #200, #882–#884, #894, #1297) stay
-  parked.
+- The older enterprise issues (#866, #199, #200, #882–#884, #1297) stay
+  parked. #894 went into #1558.
 
 ### Done: Arbeitslisten
 
@@ -135,9 +163,10 @@ levels by click (epic #1453). Milestone closed on 2026-12-19.
 
 ### Später — parked
 
-Search ranking and Chat with Library (#871, #478), local embeddings (#479),
-knowledge and corpus follow-ups, emergency folder (#1543), letter mail partner
-(#1544), single-host-loss resilience (#902).
+Search ranking and Chat with Library (#871, #478), knowledge and corpus
+follow-ups, emergency folder (#1543), letter mail partner (#1544),
+single-host-loss resilience (#902), a configurable outgoing webhook destination
+(#1558). Local AI is covered by #1541 (#479 closed).
 
 ### Definition of done for the core job
 
@@ -154,9 +183,12 @@ knowledge and corpus follow-ups, emergency folder (#1543), letter mail partner
 Comments and annotations, GraphQL, compliance templates and knowledge search
 receive security fixes only. The mobile app and the browser extension are no
 longer frozen: the app has its own milestone (Mobile), the extension is kept
-store-ready. No new destinations or intake channels are added; there are enough. The DearConcierge integration stays a later goal: the REST API
-with API tokens, webhooks and the retrieval contract (#1082, parked) are the
-only interface, with no DearConcierge-specific code paths.
+store-ready. No new native destinations are added; there are enough. The exceptions decided
+on 2026-12-19 are the inbound mail webhook (#1557), e-invoices (#1559) and one
+generic outgoing webhook destination (#1558, parked). The DearConcierge
+integration stays a later goal: the REST API with API tokens, webhooks and the
+MCP server with its retrieval contract (#1560, takes over #1082) are the only
+interface, with no DearConcierge-specific code paths.
 
 GitHub issues and milestones are the source of truth for executable scope. This
 document explains sequencing and product intent; it should not duplicate a sprint
@@ -347,8 +379,8 @@ provider-operated service, not a rebranding of the self-hosted deployment.
 - **Launch gate:** do not market hosted multi-customer isolation until [#199](https://github.com/christianlouis/DocuElevate/issues/199), [#1134](https://github.com/christianlouis/DocuElevate/issues/1134), [#1151](https://github.com/christianlouis/DocuElevate/issues/1151), and the tenant/Tribe privacy work ([#1142](https://github.com/christianlouis/DocuElevate/issues/1142), [#1146](https://github.com/christianlouis/DocuElevate/issues/1146), [#1147](https://github.com/christianlouis/DocuElevate/issues/1147)) are accepted with browser/API/worker evidence.
 - **Connector gate:** [#1040](https://github.com/christianlouis/DocuElevate/issues/1040) provides the common OAuth folder-picker and reconnect contract; user grants remain encrypted and user/Tribe scoped.
 - **Commercial gate:** [#884](https://github.com/christianlouis/DocuElevate/issues/884) provides tenant-scoped quotas and usage/billing hooks. Stripe UI alone is not the hosted entitlement contract.
-- **Trust gate:** [#1082](https://github.com/christianlouis/DocuElevate/issues/1082) and [#882](https://github.com/christianlouis/DocuElevate/issues/882) cover the retrieval and audit contracts required for a supportable service; [#883](https://github.com/christianlouis/DocuElevate/issues/883) remains the enterprise SSO path.
-- **Product boundary:** hosted Personal/Team packaging is the first commercial slice. Enterprise SSO, durable eventing ([#894](https://github.com/christianlouis/DocuElevate/issues/894)), SCIM, compliance evidence, and multi-region operations remain later gates and must not be implied by the first launch.
+- **Trust gate:** [#1560](https://github.com/christianlouis/DocuElevate/issues/1560) (retrieval contract, formerly #1082) and [#882](https://github.com/christianlouis/DocuElevate/issues/882) cover the retrieval and audit contracts required for a supportable service; [#883](https://github.com/christianlouis/DocuElevate/issues/883) remains the enterprise SSO path.
+- **Product boundary:** hosted Personal/Team packaging is the first commercial slice. Enterprise SSO, durable eventing ([#1558](https://github.com/christianlouis/DocuElevate/issues/1558), formerly #894), SCIM, compliance evidence, and multi-region operations remain later gates and must not be implied by the first launch.
 - **Release alignment:** the current `v0.191.x` line remains the incremental product release line. The hosted SaaS MVP is tracked under GitHub milestone `v1.0.0 - Enterprise Edition`; [#1298](https://github.com/christianlouis/DocuElevate/issues/1298) owns the release-readiness checklist. No SaaS launch release is cut until the umbrella acceptance criteria and launch gates have evidence. Once accepted, publish the hosted offer as a separately named GitHub release with its own notes and support boundary.
 
 The detailed product boundary, package proposal, and acceptance criteria live in
