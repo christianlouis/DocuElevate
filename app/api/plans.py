@@ -55,6 +55,8 @@ class PlanUpsert(BaseModel):
     tagline: str | None = None
     price_monthly: float = 0.0
     price_yearly: float = 0.0
+    currency: str = Field(default="EUR", min_length=3, max_length=3)
+    max_seats: int = Field(default=1, ge=1, le=1000)
     trial_days: int = 0
     lifetime_file_limit: int = 0
     daily_upload_limit: int = 0
@@ -103,6 +105,8 @@ def _plan_to_response(plan: SubscriptionPlan) -> dict[str, Any]:
         "tagline": plan.tagline,
         "price_monthly": plan.price_monthly,
         "price_yearly": plan.price_yearly,
+        "currency": plan.currency or "EUR",
+        "max_seats": plan.max_seats or 1,
         "trial_days": plan.trial_days,
         "lifetime_file_limit": plan.lifetime_file_limit,
         "daily_upload_limit": plan.daily_upload_limit,
@@ -135,6 +139,8 @@ def _apply_body(plan: SubscriptionPlan, body: PlanUpsert) -> None:
     plan.tagline = body.tagline
     plan.price_monthly = body.price_monthly
     plan.price_yearly = body.price_yearly
+    plan.currency = body.currency.upper()
+    plan.max_seats = body.max_seats
     plan.trial_days = body.trial_days
     plan.lifetime_file_limit = body.lifetime_file_limit
     plan.daily_upload_limit = body.daily_upload_limit

@@ -202,14 +202,14 @@ class TestListTiers:
         assert "tiers" in data
         assert "order" in data
         assert data["default"] == "free"
-        assert len(data["tiers"]) == 4
+        assert len(data["tiers"]) == 3
 
     @pytest.mark.integration
     def test_order_matches_tier_keys(self, anon_client):
-        """The 'order' list should contain exactly the four tier IDs."""
+        """The 'order' list contains exactly the three sold plans."""
         resp = anon_client.get("/api/subscriptions/tiers")
         data = resp.json()
-        assert set(data["order"]) == {"free", "starter", "professional", "business"}
+        assert data["order"] == ["solo", "family", "friends"]
 
 
 # ---------------------------------------------------------------------------
@@ -503,12 +503,12 @@ class TestPlatformStats:
 
     @pytest.mark.integration
     def test_platform_stats_tier_distribution_has_all_tiers(self, admin_client):
-        """tier_distribution should include all four tiers even when zero users."""
+        """tier_distribution should include the internal free id and the three plans even when zero users."""
         with _patch_multi_user(True):
             resp = admin_client.get("/api/subscriptions/platform")
         data = resp.json()
         dist = data["users"]["tier_distribution"]
-        for tid in ["free", "starter", "professional", "business"]:
+        for tid in ["free", "solo", "family", "friends"]:
             assert tid in dist
 
     @pytest.mark.integration

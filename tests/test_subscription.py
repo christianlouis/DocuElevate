@@ -26,16 +26,16 @@ from app.utils.subscription import (
 
 @pytest.mark.unit
 def test_all_tiers_present():
-    """All four tier IDs must exist."""
-    for tid in ["free", "starter", "professional", "business"]:
+    """The three plans, the internal free id and the former plans must exist."""
+    for tid in ["free", "solo", "family", "friends", "starter", "professional", "business"]:
         assert tid in TIERS, f"Missing tier: {tid}"
 
 
 @pytest.mark.unit
 def test_tier_order_is_complete():
-    """TIER_ORDER must contain exactly the four expected tiers."""
-    assert set(TIER_ORDER) == set(TIERS.keys())
-    assert len(TIER_ORDER) == 4
+    """TIER_ORDER lists exactly the three sold plans; the internal free id is never listed."""
+    assert TIER_ORDER == ["solo", "family", "friends"]
+    assert set(TIER_ORDER) <= set(TIERS.keys())
 
 
 @pytest.mark.unit
@@ -58,9 +58,15 @@ def test_get_tier_fallback_for_unknown():
 
 
 @pytest.mark.unit
-def test_get_all_tiers_returns_four():
+def test_get_all_tiers_returns_three():
     tiers = get_all_tiers()
-    assert len(tiers) == 4
+    assert [t["id"] for t in tiers] == ["solo", "family", "friends"]
+    assert [(t["max_seats"], t["currency"], t["monthly_upload_limit"]) for t in tiers] == [
+        (1, "EUR", 75),
+        (5, "EUR", 200),
+        (10, "EUR", 400),
+    ]
+    assert [(t["price_monthly"], t["price_yearly"]) for t in tiers] == [(2.99, 29), (5.99, 59), (9.99, 99)]
 
 
 @pytest.mark.unit
@@ -469,8 +475,10 @@ def test_get_user_usage_includes_year_to_date_for_yearly():
 
 @pytest.mark.unit
 def test_tiers_is_alias_for_tier_defaults():
-    """TIERS must be the same object as TIER_DEFAULTS (backward compat alias)."""
-    assert TIERS is TIER_DEFAULTS
+    """TIERS holds the current catalogue plus the former plans, so old accounts keep their limits."""
+    assert set(TIER_DEFAULTS) <= set(TIERS)
+    assert TIERS["starter"]["currency"] == "USD"
+    assert TIERS["solo"] is TIER_DEFAULTS["solo"]
 
 
 # ---------------------------------------------------------------------------
@@ -480,17 +488,12 @@ def test_tiers_is_alias_for_tier_defaults():
 
 @pytest.mark.unit
 def test_list_tiers_api(client):
-    """GET /api/subscriptions/tiers must return all four tiers."""
+    """GET /api/subscriptions/tiers returns the three sold plans, not the internal free id."""
     resp = client.get("/api/subscriptions/tiers")
     assert resp.status_code == 200
     data = resp.json()
     assert "tiers" in data
-    assert len(data["tiers"]) == 4
-    ids = [t["id"] for t in data["tiers"]]
-    assert "free" in ids
-    assert "starter" in ids
-    assert "professional" in ids
-    assert "business" in ids
+    assert [t["id"] for t in data["tiers"]] == ["solo", "family", "friends"]
 
 
 # ---------------------------------------------------------------------------
@@ -511,10 +514,8 @@ from app.utils.subscription import (
 
 @pytest.mark.unit
 def test_tier_rank_known_tiers():
-    assert _tier_rank("free") == 0
-    assert _tier_rank("starter") == 1
-    assert _tier_rank("professional") == 2
-    assert _tier_rank("business") == 3
+    ranks = [_tier_rank(t) for t in ("free", "starter", "solo", "professional", "family", "business", "friends")]
+    assert ranks == sorted(ranks) and len(set(ranks)) == 7
 
 
 @pytest.mark.unit
@@ -560,7 +561,7 @@ def test_apply_pending_due_date_applies_change():
 
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "starter"
+    profile.subscription_tier = "solo"
     profile.subscription_change_pending_tier = "free"
     past = datetime.now(timezone.utc) - timedelta(days=1)
     profile.subscription_change_pending_date = past
@@ -582,7 +583,7 @@ def test_apply_pending_commit_failure_returns_false():
 
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "starter"
+    profile.subscription_tier = "solo"
     profile.subscription_change_pending_tier = "free"
     profile.subscription_change_pending_date = datetime.now(timezone.utc) - timedelta(days=1)
     db.query.return_value.filter.return_value.first.return_value = profile
@@ -600,7 +601,7 @@ def test_apply_pending_commit_failure_returns_false():
 @pytest.mark.unit
 def test_request_change_invalid_plan_raises():
     db = MagicMock()
-    with patch("app.utils.subscription.get_all_tiers", return_value=[{"id": "free"}, {"id": "starter"}]):
+    with patch("app.utils.subscription.get_all_tiers", return_value=[{"id": "free"}, {"id": "solo"}]):
         with pytest.raises(SubscriptionChangeError, match="Unknown subscription plan"):
             request_subscription_change(db, "user1", "galaxy_tier")
 
@@ -610,13 +611,13 @@ def test_request_change_same_plan_no_pending_raises():
     """Requesting the active plan when no pending change exists should raise."""
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "starter"
+    profile.subscription_tier = "solo"
     profile.subscription_change_pending_tier = None
     db.query.return_value.filter.return_value.first.return_value = profile
 
     with patch("app.utils.subscription.get_all_tiers", return_value=[{"id": t} for t in TIER_ORDER]):
         with pytest.raises(SubscriptionChangeError, match="already on this plan"):
-            request_subscription_change(db, "user1", "starter")
+            request_subscription_change(db, "user1", "solo")
 
 
 @pytest.mark.unit
@@ -624,15 +625,15 @@ def test_request_change_same_plan_cancels_pending():
     """Requesting the active plan when a downgrade is pending should cancel it."""
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "starter"
+    profile.subscription_tier = "solo"
     profile.subscription_change_pending_tier = "free"
     db.query.return_value.filter.return_value.first.return_value = profile
 
     with patch("app.utils.subscription.get_all_tiers", return_value=[{"id": t} for t in TIER_ORDER]):
-        result = request_subscription_change(db, "user1", "starter")
+        result = request_subscription_change(db, "user1", "solo")
 
     assert result["immediate"] is True
-    assert result["new_tier"] == "starter"
+    assert result["new_tier"] == "solo"
     assert "cancelled" in result["message"].lower()
     assert profile.subscription_change_pending_tier is None
     assert profile.subscription_change_pending_date is None
@@ -650,13 +651,13 @@ def test_request_upgrade_is_immediate():
 
     with (
         patch("app.utils.subscription.get_all_tiers", return_value=[{"id": t} for t in TIER_ORDER]),
-        patch("app.utils.subscription.get_tier", return_value={"id": "starter", "name": "Starter"}),
+        patch("app.utils.subscription.get_tier", return_value={"id": "solo", "name": "Starter"}),
     ):
-        result = request_subscription_change(db, "user1", "starter")
+        result = request_subscription_change(db, "user1", "solo")
 
     assert result["immediate"] is True
-    assert result["new_tier"] == "starter"
-    assert profile.subscription_tier == "starter"
+    assert result["new_tier"] == "solo"
+    assert profile.subscription_tier == "solo"
     # Period start should be set to approximately now
     assert profile.subscription_period_start is not None
     # Pending should be cleared
@@ -671,7 +672,7 @@ def test_request_downgrade_schedules_for_future():
 
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "professional"
+    profile.subscription_tier = "family"
     profile.subscription_change_pending_tier = None
     # Period started 10 days ago — we're mid-month
     profile.subscription_period_start = datetime.now(timezone.utc) - timedelta(days=10)
@@ -680,16 +681,16 @@ def test_request_downgrade_schedules_for_future():
 
     with (
         patch("app.utils.subscription.get_all_tiers", return_value=[{"id": t} for t in TIER_ORDER]),
-        patch("app.utils.subscription.get_tier", return_value={"id": "starter", "name": "Starter"}),
+        patch("app.utils.subscription.get_tier", return_value={"id": "solo", "name": "Starter"}),
     ):
-        result = request_subscription_change(db, "user1", "starter")
+        result = request_subscription_change(db, "user1", "solo")
 
     assert result["immediate"] is False
     assert result["effective_date"] is not None
     # The effective date should be in the future
     effective = datetime.fromisoformat(result["effective_date"])
     assert effective > datetime.now(timezone.utc)
-    assert profile.subscription_change_pending_tier == "starter"
+    assert profile.subscription_change_pending_tier == "solo"
     db.commit.assert_called_once()
 
 
@@ -700,7 +701,7 @@ def test_request_downgrade_immediate_when_period_elapsed():
 
     db = MagicMock()
     profile = MagicMock()
-    profile.subscription_tier = "professional"
+    profile.subscription_tier = "family"
     profile.subscription_change_pending_tier = None
     # Period started more than 1 month ago
     profile.subscription_period_start = datetime.now(timezone.utc) - timedelta(days=40)
@@ -709,12 +710,12 @@ def test_request_downgrade_immediate_when_period_elapsed():
 
     with (
         patch("app.utils.subscription.get_all_tiers", return_value=[{"id": t} for t in TIER_ORDER]),
-        patch("app.utils.subscription.get_tier", return_value={"id": "starter", "name": "Starter"}),
+        patch("app.utils.subscription.get_tier", return_value={"id": "solo", "name": "Starter"}),
     ):
-        result = request_subscription_change(db, "user1", "starter")
+        result = request_subscription_change(db, "user1", "solo")
 
     assert result["immediate"] is True
-    assert profile.subscription_tier == "starter"
+    assert profile.subscription_tier == "solo"
     db.commit.assert_called_once()
 
 
@@ -782,17 +783,17 @@ def test_api_change_subscription_upgrade(db_session):
         ):
             resp = tc.post(
                 "/api/subscriptions/change",
-                json={"plan_id": "starter", "billing_cycle": "monthly"},
+                json={"plan_id": "solo", "billing_cycle": "monthly"},
             )
     app.dependency_overrides.pop(get_db, None)
 
     assert resp.status_code == 200, resp.text
     data = resp.json()
     assert data["immediate"] is True
-    assert data["new_tier"] == "starter"
+    assert data["new_tier"] == "solo"
 
     db_session.refresh(profile)
-    assert profile.subscription_tier == "starter"
+    assert profile.subscription_tier == "solo"
 
 
 @pytest.mark.integration
@@ -804,7 +805,7 @@ def test_api_cancel_pending_change_no_pending_returns_404(db_session):
     from app.main import app
     from app.models import UserProfile
 
-    profile = UserProfile(user_id="testuser2", subscription_tier="starter")
+    profile = UserProfile(user_id="testuser2", subscription_tier="solo")
     db_session.add(profile)
     db_session.commit()
 
@@ -836,7 +837,7 @@ def test_api_cancel_pending_change_success(db_session):
 
     profile = UserProfile(
         user_id="testuser3",
-        subscription_tier="starter",
+        subscription_tier="solo",
         subscription_change_pending_tier="free",
         subscription_change_pending_date=datetime.now(timezone.utc) + timedelta(days=20),
     )

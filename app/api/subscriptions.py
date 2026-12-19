@@ -251,7 +251,7 @@ def platform_stats(request: Request, db: DbSession, _admin: AdminUser) -> dict[s
     tier_distribution: dict[str, int] = {row[0] or "free": row[1] for row in profiles}
 
     # Fill in zeros for tiers with no users
-    for tid in TIER_ORDER:
+    for tid in ["free", *TIER_ORDER]:
         tier_distribution.setdefault(tid, 0)
 
     return {

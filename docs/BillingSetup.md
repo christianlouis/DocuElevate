@@ -115,7 +115,7 @@ Response:
 {
   "results": [
     {
-      "plan_id": "starter",
+      "plan_id": "solo",
       "name": "Starter",
       "status": "created",
       "stripe_price_id_monthly": "price_1OtAbc...",
@@ -136,7 +136,7 @@ Possible `status` values:
 |--------|---------|
 | `created` | Stripe product and price(s) were created and saved |
 | `already_synced` | Plan already had a price ID — no changes made |
-| `skipped_free` | Free plan (price is $0) — no Stripe price needed |
+| `skipped_free` | Internal free plan (price is 0) — no Stripe price needed |
 | `error` | Stripe API call failed — `detail` contains the error message |
 
 #### Stripe connection status API

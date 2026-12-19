@@ -1,4 +1,10 @@
 {
+  "admin_users.modal_plan_family": "Familie — 5,99 €/Monat (5 Personen, 200 Dokumente/Monat)",
+  "admin_users.modal_plan_friends": "Family & Friends — 9,99 €/Monat (10 Personen, 400 Dokumente/Monat)",
+  "admin_users.modal_plan_solo": "Solo — 2,99 €/Monat (1 Person, 75 Dokumente/Monat)",
+  "pricing.incl_vat": "inkl. MwSt.",
+  "pricing.seats_many": "bis zu {count} Personen",
+  "pricing.seats_one": "1 Person",
   "text_repair.label": "Unlesbaren Text reparieren",
   "text_repair.setting_enabled": "Repariere unlesbaren Text vor der Metadatenerkennung durch Drehen und erneute Texterkennung.",
   "text_repair.setting_max_pages": "Bis zu dieser Seitenzahl wird Text automatisch repariert (Standardwert 60).",
