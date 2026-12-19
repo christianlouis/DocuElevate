@@ -126,7 +126,7 @@ _INTEGRATION_HOST_KEYS: dict[str, tuple[str, ...]] = {
     "FTP": ("host",),
     "SFTP": ("host",),
     "EMAIL": ("host",),
-    "PAPERLESS": ("host",),
+    "PAPERLESS": ("host", "url"),
 }
 # Watch-folder sources whose config carries a user-supplied endpoint.
 _WATCH_FOLDER_HOST_KEYS: dict[str, tuple[str, ...]] = {

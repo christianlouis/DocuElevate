@@ -555,7 +555,8 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
         wait_for_document_by_checksum,
     )
 
-    host = (cfg.get("host") or "").rstrip("/")
+    # The destination form stores the address as "url"; older configs use "host".
+    host = (cfg.get("host") or cfg.get("url") or "").rstrip("/")
     api_token = creds.get("api_token") or ""
     filename = os.path.basename(file_path)
 
@@ -591,13 +592,16 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     upload_timeout = paperless_upload_timeout(file_size)
     doc_id = None
     raw_task_id = ""
+    from app.tasks.upload_to_paperless import _handover
+
+    handover = _handover(metadata, filename, task_id, cfg=cfg, host=host, headers=headers)
     try:
         with open(file_path, "rb") as fh:
             resp = _requests.post(
                 post_url,
                 headers=headers,
                 files={"document": (filename, fh, "application/pdf")},
-                data={"title": filename},
+                data=handover.data,
                 timeout=upload_timeout,
             )
         resp.raise_for_status()
@@ -682,7 +686,10 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
             patch_resp.raise_for_status()
 
     logger.info("[%s] Paperless upload complete: doc_id=%s", task_id, doc_id)
-    return {"status": "Completed", "paperless_host": host, "paperless_document_id": doc_id}
+    result = {"status": "Completed", "paperless_host": host, "paperless_document_id": doc_id}
+    if handover.note:
+        result["note"] = handover.note
+    return result
 
 
 def _upload_email(
