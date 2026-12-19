@@ -805,6 +805,25 @@ and validated metadata corrections. The endpoint returns 404 for unknown items
 and for items in another user's queue, even when the document is shared.
 Document editors can still correct metadata through the file endpoint.
 
+### Work lists (attention)
+
+Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
+return the signed-in owner's documents.
+
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4}`, the same numbers as the start page tiles.
+
+**GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
+Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
+`title` and `hint` (translated for the request language), `actions` (`unlock`, `retry`, `reprocess`),
+`count` (all files of the cause) and `files` (`id`, `filename`, `created_at`) for the requested page.
+Copies of the same document are folded into one entry, as on the web page.
+
+**GET** `/api/attention/delivery?page=1&page_size=25` returns undelivered documents grouped by
+destination and cause (`too_large`, `sign_in`, `unreachable`, `other`) with the same fields plus
+`destination` (`id`, `name`, `type`). `hint` is empty and `actions` is `resend`, `skip`.
+
+`page_size` is capped at 100. The lists show at most the newest 500 documents, like the web pages.
+
 ### Saved PDF passwords
 
 Use HTTPS and authenticate as the account owner. These routes never return passwords or ciphertext. Shared editors can still enter a one-time password, but saved credentials can only be used on the caller's own files.
