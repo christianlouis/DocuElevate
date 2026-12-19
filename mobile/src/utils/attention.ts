@@ -20,12 +20,19 @@ export interface AttentionFile {
   created_at: string | null;
 }
 
+/** Buttons the app can show for a document in a work list. */
+export type AttentionAction = "retry" | "unlock" | "resend" | "skip";
+
 /** One group of documents with a common cause, ready to render. */
 export interface AttentionGroup {
   key: string;
   title: string;
   hint: string;
   destination: string | null;
+  /** Upload step name such as "upload_to_dropbox", needed to resend or skip. */
+  destinationStep: string | null;
+  /** Buttons for each document of the group, in display order. */
+  actions: AttentionAction[];
   files: AttentionFile[];
 }
 
@@ -39,8 +46,28 @@ interface RawGroup {
   cause?: unknown;
   title?: unknown;
   hint?: unknown;
-  destination?: { name?: unknown } | null;
+  actions?: unknown;
+  destination?: { name?: unknown; type?: unknown } | null;
   files?: RawFile[];
+}
+
+/**
+ * Map the server's action keys to app buttons.  `retry` and `reprocess` both
+ * mean "try again"; keys this app does not know are ignored.
+ */
+export function mapActions(raw: unknown): AttentionAction[] {
+  if (!Array.isArray(raw)) return [];
+  const result: AttentionAction[] = [];
+  const add = (action: AttentionAction) => {
+    if (!result.includes(action)) result.push(action);
+  };
+  for (const key of raw) {
+    if (key === "retry" || key === "reprocess") add("retry");
+    else if (key === "unlock") add("unlock");
+    else if (key === "resend") add("resend");
+    else if (key === "skip") add("skip");
+  }
+  return result;
 }
 
 function toCount(value: unknown): number {
@@ -75,11 +102,19 @@ export function mapGroups(raw: { groups?: RawGroup[] } | null | undefined): Atte
     if (files.length === 0) continue;
     const destination = typeof group.destination?.name === "string" ? group.destination.name : null;
     const cause = typeof group.cause === "string" ? group.cause : "other";
+    const type = group.destination?.type;
+    const destinationStep = typeof type === "string" && /^[a-zA-Z0-9_]+$/.test(type) ? `upload_to_${type}` : null;
+    // Resending and skipping need the destination; without it show no button.
+    const actions = mapActions(group.actions).filter(
+      (action) => destinationStep !== null || (action !== "resend" && action !== "skip")
+    );
     groups.push({
       key: `${destination ?? ""}:${cause}`,
       title: typeof group.title === "string" ? group.title : cause,
       hint: typeof group.hint === "string" ? group.hint : "",
       destination,
+      destinationStep,
+      actions,
       files,
     });
   }
@@ -104,5 +139,18 @@ export function mapReviewGroups(
     const file = mapFile({ id: item.file_id, filename: name, created_at: item.created_at });
     if (file) files.push(file);
   }
-  return files.length ? [{ key: "review", title, hint, destination: null, files }] : [];
+  return files.length
+    ? [{ key: "review", title, hint, destination: null, destinationStep: null, actions: [], files }]
+    : [];
+}
+
+/** Remove one document from every group and drop groups that become empty. */
+export function removeFile(groups: AttentionGroup[], fileId: number, key?: string): AttentionGroup[] {
+  return groups
+    .map((group) =>
+      key === undefined || group.key === key
+        ? { ...group, files: group.files.filter((file) => file.id !== fileId) }
+        : group
+    )
+    .filter((group) => group.files.length > 0);
 }
