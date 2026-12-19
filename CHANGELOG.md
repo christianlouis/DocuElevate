@@ -10,6 +10,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.251.0 (2026-12-19)
+
+### Bug Fixes
+
+- **split**: Read separator codes from the scan image first, render only as fallback
+  ([`93216b2`](https://github.com/christianlouis/DocuElevate/commit/93216b25544b9564a3aed9ce57739f003aae71e3))
+
+- **trennung**: Add the inbox columns without a batch table copy; use du in the Tribe inbox intro
+  ([`6471be3`](https://github.com/christianlouis/DocuElevate/commit/6471be309ceb7322c9f3516012d54b670e66981d))
+
+- **trennung**: An IBAN alone only suggests a person in the Tribe inbox, it never routes
+  ([`717888f`](https://github.com/christianlouis/DocuElevate/commit/717888f592873dea2c8846eb4570cb1833caa390))
+
+- **trennung**: Do not log the source id when a Tribe source is ignored
+  ([`3adf82c`](https://github.com/christianlouis/DocuElevate/commit/3adf82c20c841d1d48bcb986fdf3bb460544ddf8))
+
+### Continuous Integration
+
+- Unblock the server image from mobile checks; bump Expo patch versions
+  ([#1485](https://github.com/christianlouis/DocuElevate/pull/1485),
+  [`0c5142b`](https://github.com/christianlouis/DocuElevate/commit/0c5142b2cf9759e755dfdfce0382c86475de2153))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`d7e0d28`](https://github.com/christianlouis/DocuElevate/commit/d7e0d280bde2f57bcd3580f47d6d0eff6c1b01dc))
+
+### Features
+
+- **split**: Print QR separator sheets from the account and split scans at them
+  ([#1484](https://github.com/christianlouis/DocuElevate/pull/1484),
+  [`aa29100`](https://github.com/christianlouis/DocuElevate/commit/aa291006e063bbefb0ba954825ec8d5591f46a4d))
+
+- **split**: Separator sheets for a person route documents to their destinations
+  ([#1487](https://github.com/christianlouis/DocuElevate/pull/1487),
+  [`af1bc23`](https://github.com/christianlouis/DocuElevate/commit/af1bc2378159ace7c72e9ecb45ceca743c805767))
+
+- **trennung**: Learn customer, contract, insurance, tax numbers and IBANs per person to route the
+  Tribe inbox
+  ([`12abddf`](https://github.com/christianlouis/DocuElevate/commit/12abddf27c13a76f3e61be20fbe64d68b15081bb))
+
+- **trennung**: Recipient profiles and carve-out dry run for Tribe admins (#1143, #1145)
+  ([`e86df73`](https://github.com/christianlouis/DocuElevate/commit/e86df731bd3eaae90b7d18c6e7116259220871db))
+
+- **trennung**: Tribe inbox for Tribe sources, separator sheets for several people or the whole
+  Tribe
+  ([`fada069`](https://github.com/christianlouis/DocuElevate/commit/fada0690d99219e0df9591bc8f9c80f0ee66beeb))
+
+
+## Unreleased
+
+### Continuous Integration
+
+- Unblock the server image from mobile checks; bump Expo patch versions
+  ([#1485](https://github.com/christianlouis/DocuElevate/pull/1485),
+  [`0c5142b`](https://github.com/christianlouis/DocuElevate/commit/0c5142b2cf9759e755dfdfce0382c86475de2153))
+
+
+## v0.250.2 (2026-12-17)
+
+### Bug Fixes
+
+- **split**: Check scanner mails for stacks and split exactly at separator sheets
+  ([#1483](https://github.com/christianlouis/DocuElevate/pull/1483),
+  [`40ae399`](https://github.com/christianlouis/DocuElevate/commit/40ae3994688f65637683deb626173397ca1e22fb))
+
+
 ## v0.250.1 (2026-12-16)
 
 ### Bug Fixes

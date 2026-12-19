@@ -61,7 +61,7 @@ def dispatch_upload_item(self, outbox_id: int, claim_token: str) -> dict[str, ob
             if record.mime_type == "application/pdf" or extension == "pdf":
                 task = process_document.apply_async(
                     args=[record.original_file_path or record.local_filename],
-                    kwargs=kwargs,
+                    kwargs={**kwargs, "fresh_intake": True},
                     priority=_priority(batch),
                     headers=headers,
                     task_id=f"bulk-upload-{outbox.id}",
