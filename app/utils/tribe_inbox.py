@@ -82,7 +82,7 @@ def tribe_of_source(db: Session, source_integration_id: int | None, owner_id: st
     if config.get("scope") != "tribe" or not isinstance(tribe_id, str) or not tribe_id:
         return None
     if owner_id not in admins(db, tribe_id):
-        logger.info("Tribe source %s ignored: its owner is no longer an admin of the Tribe", source_integration_id)
+        logger.info("Tribe source ignored: its owner is no longer an admin of the Tribe")
         return None
     return db.get(Tribe, tribe_id)
 
