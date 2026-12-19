@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ tribe.name }} · {{ _("carveout.title") }}{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="carveout()" x-init="load()">
+  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}">← {{ tribe.name }}</a></p>
+  {{ ui.page_header(_("carveout.title"), subtitle=_("carveout.intro"), icon="fas fa-people-arrows") }}
+  <p role="status" x-show="notice" x-text="notice" :class="noticeError ? 'text-red-700' : 'text-gray-700'" class="mb-4 text-sm" x-cloak></p>
+
+  {% call ui.card(_("carveout.profiles"), extra_class="mb-6") %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("carveout.profiles_intro") }}</p>
+    <ul class="mt-4 divide-y divide-gray-100">
+      <template x-for="profile in profiles" :key="profile.id">
+        <li class="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="text-sm">
+            <p class="font-medium text-gray-900" x-text="profile.label"></p>
+            <p class="text-gray-600" x-text="summary(profile)"></p>
+          </div>
+          <div class="flex gap-3 text-sm">
+            <button type="button" class="text-blue-700 hover:underline" @click="edit(profile)">{{ _("common.edit") }}</button>
+            <button type="button" class="text-red-600 hover:underline" @click="remove(profile)" :disabled="busy">{{ _("carveout.remove") }}</button>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <p x-show="!profiles.length" class="mt-3 text-sm text-gray-500">{{ _("carveout.no_profiles") }}</p>
+
+    <form class="mt-6 grid gap-4 sm:grid-cols-2" @submit.prevent="save()">
+      <label class="block text-sm font-medium text-gray-700">{{ _("carveout.kind") }}
+        <select class="{{ field }}" x-model="draft.kind">
+          <option value="person">{{ _("carveout.kind_person") }}</option>
+          <option value="household">{{ _("carveout.kind_household") }}</option>
+        </select>
+      </label>
+      <label class="block text-sm font-medium text-gray-700">{{ _("carveout.label") }}
+        <input class="{{ field }}" x-model="draft.label" maxlength="255" required>
+      </label>
+      <label class="block text-sm font-medium text-gray-700" x-show="draft.kind === 'person'">{{ _("carveout.person") }}
+        <select class="{{ field }}" x-model="draft.user_id">
+          <option value="">–</option>
+          <template x-for="member in members" :key="member"><option :value="member" x-text="member"></option></template>
+        </select>
+      </label>
+      <fieldset class="text-sm" x-show="draft.kind === 'household'">
+        <legend class="font-medium text-gray-700">{{ _("carveout.members") }}</legend>
+        <template x-for="member in members" :key="member">
+          <label class="mt-1 flex items-center gap-2"><input type="checkbox" :value="member" x-model="draft.member_ids"><span x-text="member"></span></label>
+        </template>
+      </fieldset>
+      {% for key in ["names", "aliases", "emails", "identifiers", "addresses"] %}
+        <label class="block text-sm font-medium text-gray-700">{{ _("carveout." ~ key) }}
+          <textarea class="{{ field }}" rows="2" x-model="text.{{ key }}" placeholder="{{ _('carveout.one_per_line') }}"></textarea>
+        </label>
+      {% endfor %}
+      <div class="flex items-end gap-3 sm:col-span-2">
+        {{ ui.button(_("common.save"), type="submit", icon="fas fa-check", attrs={":disabled": "busy"}) }}
+        <button type="button" class="text-sm text-gray-600 hover:underline" x-show="draft.id" @click="reset()">{{ _("common.cancel") }}</button>
+      </div>
+    </form>
+  {% endcall %}
+
+  {% call ui.card(_("carveout.dry_run"), extra_class="mb-6") %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("carveout.dry_run_intro") }}</p>
+    <div class="mt-3 flex flex-wrap gap-3">
+      {{ ui.button(_("carveout.start"), icon="fas fa-play", attrs={"@click": "start()", ":disabled": "busy || !profiles.length"}) }}
+      {{ ui.button(_("carveout.refresh"), variant="secondary", icon="fas fa-rotate", attrs={"@click": "loadReport()"}) }}
+    </div>
+    <template x-if="report">
+      <div class="mt-4 text-sm text-gray-800">
+        <p><span>{{ _("carveout.total") }}</span>: <strong x-text="report.total"></strong></p>
+        <table class="mt-3 w-full text-left">
+          <thead><tr class="text-gray-500">
+            <th scope="col" class="py-1">{{ _("carveout.person") }}</th>
+            <th scope="col">{{ _("carveout.decision_auto") }}</th><th scope="col">{{ _("carveout.decision_shared") }}</th>
+            <th scope="col">{{ _("carveout.decision_review") }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="(counts, person) in report.per_person" :key="person">
+              <tr class="border-t border-gray-100"><td class="py-1" x-text="person"></td>
+                <td x-text="counts.auto || 0"></td><td x-text="counts.shared || 0"></td><td x-text="counts.review || 0"></td></tr>
+            </template>
+          </tbody>
+        </table>
+        <p class="mt-3 text-gray-600"><span>{{ _("carveout.decision_unmatched") }}</span>: <span x-text="report.by_decision.unmatched || 0"></span></p>
+        <template x-for="(counts, category) in report.by_category" :key="category">
+          <p class="text-gray-600"><span x-text="category"></span>: <span x-text="JSON.stringify(counts)"></span></p>
+        </template>
+      </div>
+    </template>
+  {% endcall %}
+
+  {% call ui.card(_("carveout.results")) %}
+    <label class="mt-2 block text-sm font-medium text-gray-700">{{ _("carveout.filter") }}
+      <select class="{{ field }} sm:w-64" x-model="filter" @change="loadResults()">
+        <option value="review">{{ _("carveout.decision_review") }}</option>
+        <option value="shared">{{ _("carveout.decision_shared") }}</option>
+        <option value="auto">{{ _("carveout.decision_auto") }}</option>
+        <option value="unmatched">{{ _("carveout.decision_unmatched") }}</option>
+      </select>
+    </label>
+    <ul class="mt-3 divide-y divide-gray-100 text-sm">
+      <template x-for="row in results" :key="row.file_id">
+        <li class="py-2">
+          <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + row.file_id" x-text="row.title || ('#' + row.file_id)"></a>
+          <span class="text-gray-500" x-text="' · ' + row.category + ' · ' + row.recipients.join(', ')"></span>
+          <p class="text-gray-600" x-text="row.evidence.map(e => e.profile + ': ' + e.value + ' (' + e.signal + ')').join('; ')"></p>
+        </li>
+      </template>
+    </ul>
+  {% endcall %}
+</div>
+<script>
+function carveout() {
+  const api = '/api/tribes/' + encodeURIComponent({{ tribe.id | tojson }});
+  const i18n = {{ {"saved": _("tribe_manage.saved"), "failed": _("tribe_manage.failed"), "queued": _("carveout.queued"),
+                    "confirmRemove": _("carveout.confirm_remove")} | tojson }};
+  const lists = ['names', 'aliases', 'emails', 'identifiers', 'addresses'];
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const empty = () => ({ id: null, kind: 'person', label: '', user_id: '', member_ids: [] });
+  return {
+    profiles: [], members: [], report: null, results: [], filter: 'review', busy: false, notice: '', noticeError: false,
+    draft: empty(), text: Object.fromEntries(lists.map(k => [k, ''])),
+    async request(url, options) {
+      const opts = Object.assign({ credentials: 'same-origin' }, options || {});
+      opts.headers = { 'X-CSRF-Token': csrf() };
+      if (opts.body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(opts.body); }
+      const response = await fetch(url, opts);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === 'string' ? data.detail : String(response.status));
+      }
+      return response.status === 204 ? null : response.json();
+    },
+    say(text, isError) { this.notice = text; this.noticeError = !!isError; },
+    summary(p) { return lists.flatMap(k => p[k] || []).concat(p.member_ids || []).join(', '); },
+    async load() {
+      try {
+        this.members = (await this.request(api + '/members')).map(m => m.user_id);
+        this.profiles = await this.request(api + '/carveout/profiles');
+        await this.loadReport();
+        await this.loadResults();
+      } catch (err) { this.say(err.message || i18n.failed, true); }
+    },
+    async loadReport() { try { this.report = await this.request(api + '/carveout/report'); } catch (err) { this.say(err.message, true); } },
+    async loadResults() {
+      try { this.results = await this.request(api + '/carveout/results?decision=' + encodeURIComponent(this.filter)); }
+      catch (err) { this.say(err.message, true); }
+    },
+    reset() { this.draft = empty(); lists.forEach(k => { this.text[k] = ''; }); },
+    edit(p) {
+      this.draft = { id: p.id, kind: p.kind, label: p.label, user_id: p.user_id || '', member_ids: [...(p.member_ids || [])] };
+      lists.forEach(k => { this.text[k] = (p[k] || []).join('\n'); });
+    },
+    async save() {
+      if (this.busy) return;
+      this.busy = true;
+      const body = { kind: this.draft.kind, label: this.draft.label, user_id: this.draft.kind === 'person' ? this.draft.user_id || null : null,
+                     member_ids: this.draft.kind === 'household' ? this.draft.member_ids : [] };
+      lists.forEach(k => { body[k] = this.text[k].split('\n').map(v => v.trim()).filter(Boolean); });
+      try {
+        const url = api + '/carveout/profiles' + (this.draft.id ? '/' + this.draft.id : '');
+        await this.request(url, { method: this.draft.id ? 'PUT' : 'POST', body });
+        this.profiles = await this.request(api + '/carveout/profiles');
+        this.reset();
+        this.say(i18n.saved);
+      } catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
+    },
+    async remove(p) {
+      if (!window.confirm(i18n.confirmRemove)) return;
+      try { await this.request(api + '/carveout/profiles/' + p.id, { method: 'DELETE' }); this.profiles = this.profiles.filter(x => x.id !== p.id); }
+      catch (err) { this.say(err.message || i18n.failed, true); }
+    },
+    async start() {
+      try { await this.request(api + '/carveout/dry-run', { method: 'POST' }); this.say(i18n.queued); }
+      catch (err) { this.say(err.message || i18n.failed, true); }
+    },
+  };
+}
+</script>
+{% endblock %}

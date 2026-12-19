@@ -17,6 +17,7 @@ from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
 from app.api.billing import router as billing_router
 from app.api.bulk_upload import router as bulk_upload_router
+from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
 from app.api.compliance import router as compliance_router
@@ -54,6 +55,7 @@ from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
+from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
 from app.api.shared_links import public_router as shared_links_public_router
@@ -63,6 +65,7 @@ from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.system_reset import router as system_reset_router
 from app.api.translation import router as translation_router
+from app.api.tribe_inbox import router as tribe_inbox_router
 from app.api.tribes import router as tribes_router
 from app.api.url_upload import router as url_upload_router
 
@@ -119,6 +122,9 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(separator_sheets_router)
+router.include_router(carveout_router)
+router.include_router(tribe_inbox_router)
 router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router)
 router.include_router(imap_accounts_router)

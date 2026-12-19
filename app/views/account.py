@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app.utils.separator_codes import DEFAULT_SHEETS, MAX_SHEETS, MIN_SHEETS
 from app.views.account_nav import ACCOUNT_HOME_PATH, MOVED_ACCOUNT_PAGES
 from app.views.base import APIRouter, redirect_to_moved_page, require_login, templates
 
@@ -30,6 +31,32 @@ async def account_home(request: Request) -> RedirectResponse:
 async def pdf_passwords_page(request: Request) -> HTMLResponse:
     """Render the account frame. Only the authenticated API supplies the saved labels."""
     return templates.TemplateResponse("account/pdf_passwords.html", {"request": request})
+
+
+@router.get("/account/separator-sheets", include_in_schema=False)
+@require_login
+async def separator_sheets_page(request: Request) -> HTMLResponse:
+    """Render the page that prints separator sheets with a QR code, optionally for a person."""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.api.separator_sheets import recipient_choices
+    from app.database import SessionLocal
+    from app.utils.user_scope import get_current_owner_id
+
+    def _choices() -> list[dict]:
+        with SessionLocal() as db:
+            return recipient_choices(db, get_current_owner_id(request))
+
+    return templates.TemplateResponse(
+        "account/separator_sheets.html",
+        {
+            "request": request,
+            "min_sheets": MIN_SHEETS,
+            "max_sheets": MAX_SHEETS,
+            "default_sheets": DEFAULT_SHEETS,
+            "recipients": await run_in_threadpool(_choices),
+        },
+    )
 
 
 def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:
