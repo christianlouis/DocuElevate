@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.260.0 (2026-12-19)
+
+### Features
+
+- Seite „Das steht an“, Startseiten-Kachel und Fakten am Dokument (#1524)
+  ([#1551](https://github.com/christianlouis/DocuElevate/pull/1551),
+  [`adb60b8`](https://github.com/christianlouis/DocuElevate/commit/adb60b81b4c6152b5b77ecf680c74500b398bdd2))
+
+
 ## v0.259.0 (2026-12-19)
 
 ### Features
