@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.265.0 (2026-12-19)
+
+### Features
+
+- Tax folder per year and person with ZIP export for the tax adviser (#1530)
+  ([#1562](https://github.com/christianlouis/DocuElevate/pull/1562),
+  [`07284c9`](https://github.com/christianlouis/DocuElevate/commit/07284c9178aa2cba54c89c96599dce3bd578e21f))
+
+
 ## v0.264.0 (2026-12-19)
 
 ### Features
