@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.256.0 (2026-12-19)
+
+### Features
+
+- **mobile**: Review a document and correct its metadata (#1496)
+  ([#1546](https://github.com/christianlouis/DocuElevate/pull/1546),
+  [`154ff4f`](https://github.com/christianlouis/DocuElevate/commit/154ff4f506f6c44406c6fe6c33a2c1ee0c2be4ce))
+
+
 ## v0.255.0 (2026-12-19)
 
 ### Features
