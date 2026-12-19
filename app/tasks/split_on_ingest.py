@@ -290,6 +290,10 @@ def _check_and_hand_on(
             with SessionLocal() as db:
                 add_sheet_recipient(db, file_id, sheet_ids[0], owner_id)
                 db.commit()
+                # A sheet can hand a Tribe inbox document to a person: follow the new owner.
+                record = db.get(FileRecord, file_id)
+                if record is not None and record.owner_id:
+                    owner_id = record.owner_id
         # Hand on first, then record the result: if the record is lost, the sweep hands the scan on again,
         # which at worst processes it twice instead of never.
         _continue_in_one_piece(file_id, path, name, owner_id, source_integration_id)

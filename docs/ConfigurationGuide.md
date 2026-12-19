@@ -1522,7 +1522,7 @@ When an account belongs to several Tribes with a key, the file's Tribe wins, the
 
 When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
 
-A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins.
+A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins. Documents from a Tribe source belong to the Tribe, not to the admin who set it up: a separator sheet for people gives them to those people, otherwise they wait in the Tribe inbox (`/tribe/<tribe_id>/inbox`) and go to the Tribe admins' destinations until an admin assigns them.
 
 ### Own AI key per account (bring your own key)
 

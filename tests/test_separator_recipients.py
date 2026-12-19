@@ -73,14 +73,18 @@ class TestChoices:
     def test_admin_may_print_for_every_member(self, family):
         choices = recipient_choices(family, "christian")
         assert {(c["tribe_id"], c["user_id"]) for c in choices} == {
+            (TRIBE, "*"),
             (TRIBE, "christian"),
             (TRIBE, "julia"),
             (TRIBE, "emma"),
         }
         assert next(c for c in choices if c["user_id"] == "julia")["label"] == "Julia"
 
-    def test_member_may_print_only_for_themselves(self, family):
-        assert [(c["tribe_id"], c["user_id"]) for c in recipient_choices(family, "julia")] == [(TRIBE, "julia")]
+    def test_member_may_print_for_themselves_or_everyone(self, family):
+        assert [(c["tribe_id"], c["user_id"]) for c in recipient_choices(family, "julia")] == [
+            (TRIBE, "*"),
+            (TRIBE, "julia"),
+        ]
 
     def test_anonymous_gets_nothing(self, family):
         assert recipient_choices(family, None) == []
@@ -220,4 +224,5 @@ class TestPrintForAPerson:
         with patch("app.database.SessionLocal", session):
             response = client.get("/account/separator-sheets")
         assert response.status_code == 200
-        assert f'value="{TRIBE}:julia"' in response.text and "Julia (Familie)" in response.text
+        assert f'value="{TRIBE}:julia"' in response.text and 'label="Familie"' in response.text
+        assert f'value="{TRIBE}:*"' in response.text
