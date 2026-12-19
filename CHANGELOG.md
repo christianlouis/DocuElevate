@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- Tribe isolation matrix over every route (#1505)
+  ([#1518](https://github.com/christianlouis/DocuElevate/pull/1518),
+  [`f0d0fc3`](https://github.com/christianlouis/DocuElevate/commit/f0d0fc38163ee22d62ef466eaa6bdaa4b8592277))
+
+
 ## v0.251.0 (2026-12-19)
 
 ### Bug Fixes
