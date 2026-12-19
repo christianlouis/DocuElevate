@@ -11,13 +11,12 @@ depends_on = None
 
 def upgrade() -> None:
     """Add the inbox flags to files and the audience to separator sheets; nothing moves."""
-    with op.batch_alter_table("files") as batch:
-        batch.add_column(sa.Column("tribe_intake", sa.Boolean(), nullable=False, server_default=sa.false()))
-        batch.add_column(sa.Column("assignment_pending", sa.Boolean(), nullable=False, server_default=sa.false()))
+    # Plain ADD COLUMN (no batch copy of the files table) works on SQLite and PostgreSQL alike.
+    op.add_column("files", sa.Column("tribe_intake", sa.Boolean(), nullable=False, server_default=sa.false()))
+    op.add_column("files", sa.Column("assignment_pending", sa.Boolean(), nullable=False, server_default=sa.false()))
     op.create_index("ix_files_assignment_pending", "files", ["assignment_pending"])
-    with op.batch_alter_table("separator_sheets") as batch:
-        batch.add_column(sa.Column("audience", sa.String(16), nullable=False, server_default="person"))
-        batch.add_column(sa.Column("recipient_ids", sa.Text(), nullable=True))
+    op.add_column("separator_sheets", sa.Column("audience", sa.String(16), nullable=False, server_default="person"))
+    op.add_column("separator_sheets", sa.Column("recipient_ids", sa.Text(), nullable=True))
 
 
 def downgrade() -> None:

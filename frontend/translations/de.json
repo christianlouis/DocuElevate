@@ -3226,7 +3226,7 @@
   "separator_sheets.sheet_for_tribe": "Für: alle in {name}",
   "separator_sheets.recipient_too_many": "Wähle höchstens {max} Personen.",
   "tribe_inbox.title": "Tribe-Eingang",
-  "tribe_inbox.intro": "Dokumente aus den gemeinsamen Quellen des Tribes, zum Beispiel dem Familienscanner, die ohne Trennblatt für eine Person ankamen. Sie bleiben privat und gehen an die Ablagen der Tribe-Admins, bis du sie jemandem gibst.",
+  "tribe_inbox.intro": "Dokumente aus den gemeinsamen Quellen des Tribes, zum Beispiel dem Familienscanner, die ohne Trennblatt für eine Person ankamen. Bis du sie jemandem gibst, bleiben diese Dokumente privat und gehen an die Ablagen der Tribe-Admins.",
   "tribe_inbox.waiting": "Wartet auf Zuordnung",
   "tribe_inbox.total": "Wartend",
   "tribe_inbox.empty": "Nichts wartet.",
