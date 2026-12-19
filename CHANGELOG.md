@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.257.0 (2026-12-19)
+
+### Features
+
+- Push when a document needs review or delivery failed (#1497)
+  ([#1547](https://github.com/christianlouis/DocuElevate/pull/1547),
+  [`72e1695`](https://github.com/christianlouis/DocuElevate/commit/72e16955596f8634439ffdcac7369fd298168073))
+
+- **mobile**: Link to the web pages for setup, account and Tribe (#1499)
+  ([#1548](https://github.com/christianlouis/DocuElevate/pull/1548),
+  [`69a2188`](https://github.com/christianlouis/DocuElevate/commit/69a21881bdaa715c711758a3b140b257be5ff843))
+
+
 ## v0.256.0 (2026-12-19)
 
 ### Features
