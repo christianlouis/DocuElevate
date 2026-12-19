@@ -1,7 +1,7 @@
 # DocuElevate Roadmap
 
-**Last Updated:** 2026-11-29
-**Version:** 3.0
+**Last Updated:** 2026-12-19
+**Version:** 3.1
 
 ## Vision
 
@@ -19,40 +19,55 @@ For the detailed milestone breakdown and target dates, see [MILESTONES.md](MILES
 
 ## Current Focus and Delivery Order
 
-Reprioritized on 2026-11-29. DocuElevate has one job: take in scans and mail,
-run OCR and AI metadata extraction, and deliver the result to the configured
-destinations. The building blocks exist. What is missing is reliability on that
-path, not features next to it. Work therefore follows four GitHub milestones, in
-this order. Nothing outside the first two milestones gets new features.
+Reprioritized on 2026-11-29, extended on 2026-12-19. DocuElevate has one job:
+take in scans and mail, run OCR and AI metadata extraction, and deliver the
+result to the configured destinations. Work follows the GitHub milestones below.
+The numbers give the order; milestones 1 to 3 run side by side in small PRs.
 
-1. **Kernjob — make the core job reliable.**
-   - Security first: rotate the exposed Preprod credentials (#1162), enforce
-     manual approval for production syncs (#1201), fail closed on the Stripe
-     webhook (#1351), apply rate limiting and SSRF checks (#1352).
-   - Separate processing status from delivery status so a failed destination no
-     longer marks a document as failed (#1345).
-   - Destination health: pause a destination that is full, unauthorized or
-     unreachable, notify once, redeliver after recovery (#1346, builds on #1190).
-   - Bulk redelivery without reprocessing (#1347), workdir free-space guard for
-     every intake path (#1348), a terminal state for unreadable PDFs (#1349), a
-     size-aware Paperless upload timeout (#1350), watch-folder connection tests
-     (#1045).
-   - Measure metadata quality on a small golden set of real documents (#880).
-   - Operations: verify backups before counting them as recovery points (#1191),
-     keep a fresh Docker install working (#1134).
-2. **Trennung — assign documents to people and prepare the carve-out.**
-   Recipient profiles and an explainable multi-recipient match (#1143), then a
-   dry-run report over the existing corpus, a review queue for ambiguous items
-   and a copy-only export per person (#1145). After that, owner-controlled
-   privacy inside the Tribe (#1147) and per-person routing of new shared intake
-   (#1144). Parent issue: #1142.
-3. **SaaS — later phase.** Hosted service contract and launch readiness (#1297,
-   #1298), organization management and RBAC (#199, #200), SSO, audit, quotas and
-   billing hooks (#882–#884, #894, epic #866). Billing code stays in the
-   codebase and is only hardened until this phase starts.
-4. **Später — parked.** Search ranking and Chat with Library (#871, #478),
+1. **Kernjob — make the core job reliable.** Mostly done in December 2026:
+   status split (#1345), destination health (#1346), bulk redelivery (#1347),
+   free-space guard (#1348), unreadable PDFs (#1349), Paperless timeout (#1350),
+   Preprod credentials (#1162). Still open:
+   - Dated work: replace `gpt-4o-mini` as fallback and code default before
+     2027-01-14 (#1511).
+   - A full restore drill with a runbook (#1513), backup verification (#1191).
+   - Manual approval for production syncs (#1201), a golden set of real
+     documents for the extraction evaluation (#880), watch-folder connection
+     tests (#1045), fresh Docker install (#1134), review follow-ups.
+2. **Trennung — scans first, then people.** Christian's focus since 2026-12-14
+   is scan processing: whole mail stacks as one PDF, split automatically.
+   - Built: splitting by content and at QR separator sheets (#1355, #1484),
+     sheets per person and recipient routing (#1487, #1143, #1145).
+   - Next: the acceptance test on the real scanner (#1510), detect missing
+     pages and sort out superseded rescans (#1399), merge single-page scans
+     (#1394).
+   - Then: owner-controlled privacy inside the Tribe (#1147), per-person
+     routing of shared intake (#1144). Parent issue: #1142.
+3. **Mobile — the app shows what needs you.** The app is the way in (scan,
+   share, upload) and gets the work lists: counts and lists as JSON (#1493), a
+   "Needs you" tab (#1494), actions on failed and undelivered documents
+   (#1495), review and metadata correction (#1496), push when a document needs
+   the user (#1497), crash reporting (#1498). Setup, Tribe management and the
+   admin area stay on the web and are linked from the app (#1499). Android is
+   an open decision (#1500). Epic: #1492.
+4. **Arbeitslisten — start page tiles lead to work lists.** Built in December
+   2026 (epic #1453). Open: choose the model for each AI quality level by test
+   (#1459).
+5. **Oberfläche — slim UI and admin area.** Main navigation, account area,
+   admin overview, start page and themes are built. Open: remaining admin pages
+   under `/admin` (#1406), account detail page (#1407), setup area (#1412),
+   grouped settings (#1415), white-label branding (#1442). Epic: #1416.
+6. **SaaS — start in the Tribe model.** The Tribe is the tenant and the unit
+   that pays: Solo, Familie, Family & Friends, 30-day trial, no free plan, one
+   instance. Order: plan catalogue (#1502), subscription on the Tribe (#1503),
+   trial (#1504), Tribe isolation test (#1505), usage and cost per Tribe
+   (#1506), self-serve start (#1507), Stripe go-live (#1508), legal pages
+   (#1509), then launch readiness (#1298). Tribe AI settings (#1431), Tribe
+   tenancy (#1146) and onboarding (#1151) belong here. Epic: #1501. The older
+   enterprise issues (#866, #199, #200, #882–#884, #894, #1297) stay parked.
+7. **Später — parked.** Search ranking and Chat with Library (#871, #478),
    local LLMs (#479), knowledge and corpus follow-ups, comfort features,
-   delegated Tribe administration (#1146), single-host-loss resilience (#902).
+   single-host-loss resilience (#902).
 
 ### Definition of done for the core job
 
@@ -62,15 +77,16 @@ this order. Nothing outside the first two milestones gets new features.
 3. A 24-hour destination outage loses nothing and duplicates nothing.
 4. Metadata quality is measured on the golden set and re-measured on every
    prompt or model change.
-5. Restore from backup is tested (#1062, #1102).
+5. Restore from backup is tested (#1062, #1102, full drill #1513).
 
 ### Frozen areas
 
-The mobile app, browser extension, comments and annotations, GraphQL, compliance
-templates and knowledge search receive security fixes only. The DearConcierge
-integration stays a later goal: the REST API with API tokens, webhooks and the
-retrieval contract (#1082, parked) are the only interface, with no
-DearConcierge-specific code paths.
+Comments and annotations, GraphQL, compliance templates and knowledge search
+receive security fixes only. The mobile app and the browser extension are no
+longer frozen: the app has its own milestone (Mobile), the extension is kept
+store-ready. The DearConcierge integration stays a later goal: the REST API
+with API tokens, webhooks and the retrieval contract (#1082, parked) are the
+only interface, with no DearConcierge-specific code paths.
 
 GitHub issues and milestones are the source of truth for executable scope. This
 document explains sequencing and product intent; it should not duplicate a sprint
