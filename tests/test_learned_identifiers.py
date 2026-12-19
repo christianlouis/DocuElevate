@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, LearnedIdentifier, Tenant, Tribe, TribeMembership
-from app.utils.learned_identifiers import extract, learn, match, route_or_learn, route_waiting
+from app.utils.learned_identifiers import extract, learn, match, route_or_learn, route_waiting, suggest
 
 TRIBE = "family"
 JULIA_LETTER = "Allianz\nIhre Versicherungsnummer 12 345678 A 901\nKundennummer: 4711-0815\nDatum 01.02.2024"
@@ -124,6 +124,13 @@ class TestLearnAndRoute:
         family.commit()
         waiting = _doc(family, JULIA_LETTER)
         assert route_waiting(family, waiting) is None and waiting.owner_id == "christian"
+
+    def test_iban_alone_only_suggests(self, family):
+        learn(family, _doc(family, COMPANY_IBAN, owner="julia", pending=False))
+        family.commit()
+        waiting = _doc(family, COMPANY_IBAN)
+        assert suggest(family, waiting) == "julia"
+        assert route_waiting(family, waiting) is None and waiting.assignment_pending
 
     def test_route_or_learn_never_raises(self, family):
         with patch("app.utils.learned_identifiers.route_waiting", side_effect=RuntimeError("boom")):

@@ -3379,7 +3379,7 @@
   "tribe_inbox.assigned": "Done. The first person you chose owns the document, the others get a copy.",
   "tribe_inbox.suggestion": "Recognised from earlier documents",
   "tribe_inbox.learned": "Learned numbers",
-  "tribe_inbox.learned_intro": "Each time a document from a shared source goes to exactly one person, DocuElevate remembers its customer, contract, insurance and tax numbers and IBANs for that person. A later document with only that person's numbers goes to them directly. Only a fingerprint and the last four characters are stored. Remove a number that says nothing about the person, such as a company's IBAN.",
+  "tribe_inbox.learned_intro": "Each time a document from a shared source goes to exactly one person, DocuElevate remembers its customer, contract, insurance and tax numbers and IBANs for that person. A later document with only that person's numbers goes to them directly; an IBAN alone only gives a suggestion, because an account says who pays, not whom a letter is about. Only a fingerprint and the last four characters are stored. Remove a number that says nothing about the person, such as a company's IBAN.",
   "tribe_inbox.learned_empty": "Nothing learned yet.",
   "tribe_inbox.ambiguous": "belongs to several people, not used",
   "tribe_inbox.forget": "Forget",

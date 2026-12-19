@@ -3,7 +3,9 @@
 When a document of a Tribe's shared intake goes to exactly one person, the
 customer, contract, insurance and tax numbers and IBANs in its text are
 learned for that person. A later document that waits in the inbox and carries
-only numbers learned for one and the same person is given to that person.
+only numbers learned for one and the same person is given to that person, if at
+least one of them is not an IBAN: an account only says who pays (a parent may pay
+for a child), so an IBAN alone yields a suggestion in the inbox, never a routing.
 
 Deterministic, no AI. Only an HMAC of each normalised number (keyed from
 ``SESSION_SECRET``) and its last four characters are stored. A number learned
@@ -28,6 +30,8 @@ from app.models import DocumentRecipient, FileRecord, LearnedIdentifier
 logger = logging.getLogger(__name__)
 
 REASON_LEARNED = "learned_identifier"
+# Kinds that only suggest a person in the inbox and never route a document on their own.
+WEAK_KINDS = frozenset({"iban"})
 MAX_TEXT = 200_000
 MAX_IDENTIFIERS = 30
 
@@ -216,8 +220,12 @@ def route_waiting(db: Session, record: FileRecord) -> str | None:
 
     if not record.tribe_intake or not record.assignment_pending:
         return None
-    person = suggest(db, record)
-    if person is None:
+    matches = match(db, record.tribe_id, record.ocr_text)
+    if len(matches) != 1:
+        return None
+    person, idents = next(iter(matches.items()))
+    if not any(i.kind not in WEAK_KINDS for i in idents):
+        # An IBAN only says who pays, not whom the letter is about: suggest, never route on it alone.
         return None
     if not assign(db, record, audience="person", people=[person], reason=REASON_LEARNED):
         return None

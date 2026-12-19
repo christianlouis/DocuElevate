@@ -3235,7 +3235,7 @@
   "tribe_inbox.assigned": "Erledigt. Die erste gewählte Person besitzt das Dokument, die anderen bekommen eine Kopie.",
   "tribe_inbox.suggestion": "Erkannt aus früheren Dokumenten",
   "tribe_inbox.learned": "Gelernte Nummern",
-  "tribe_inbox.learned_intro": "Jedes Mal, wenn ein Dokument aus einer gemeinsamen Quelle an genau eine Person geht, merkt sich DocuElevate seine Kunden-, Vertrags-, Versicherungs- und Steuernummern und IBANs für diese Person. Ein späteres Dokument, das nur Nummern dieser Person trägt, geht direkt an sie. Gespeichert werden nur ein Fingerabdruck und die letzten vier Zeichen. Entferne eine Nummer, die nichts über die Person sagt, zum Beispiel die IBAN einer Firma.",
+  "tribe_inbox.learned_intro": "Jedes Mal, wenn ein Dokument aus einer gemeinsamen Quelle an genau eine Person geht, merkt sich DocuElevate seine Kunden-, Vertrags-, Versicherungs- und Steuernummern und IBANs für diese Person. Ein späteres Dokument, das nur Nummern dieser Person trägt, geht direkt an sie. Eine IBAN allein ergibt nur einen Vorschlag, weil ein Konto zeigt, wer zahlt, nicht für wen ein Brief ist. Gespeichert werden nur ein Fingerabdruck und die letzten vier Zeichen. Entferne eine Nummer, die nichts über die Person sagt, zum Beispiel die IBAN einer Firma.",
   "tribe_inbox.learned_empty": "Noch nichts gelernt.",
   "tribe_inbox.ambiguous": "gehört mehreren Personen, wird nicht genutzt",
   "tribe_inbox.forget": "Vergessen",
