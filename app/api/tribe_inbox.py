@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+from collections import Counter
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -18,7 +19,8 @@ from sqlalchemy.orm import Session, aliased
 
 from app.api.tribes import _current_user_id, _require_admin
 from app.database import get_db
-from app.models import FileRecord
+from app.models import FileRecord, LearnedIdentifier
+from app.utils.learned_identifiers import learn, suggest
 from app.utils.tribe_inbox import AUDIENCE_TRIBE, REASON_TRIBE_ASSIGNMENT, assign, members, pending_admins
 
 logger = logging.getLogger(__name__)
@@ -66,6 +68,7 @@ def list_inbox(
                 "title": row.document_title or row.original_filename,
                 "original_filename": row.original_filename,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
+                "suggestion": suggest(db, row),
             }
             for row in rows
         ],
@@ -93,6 +96,12 @@ def assign_document(request: Request, tribe_id: str, file_id: int, body: AssignB
     )
     db.commit()
     logger.info("Tribe inbox document %s assigned to %d people", file_id, len(targets))
+    try:
+        if learn(db, record):
+            db.commit()
+    except Exception as exc:  # noqa: BLE001 - learning is a bonus, the assignment stands
+        db.rollback()
+        logger.warning("Could not learn identifiers from file_id=%s: %s", file_id, type(exc).__name__)
     queued = _deliver_now(record, [t for t in targets if t not in already])
     return {"file_id": file_id, "owner_id": record.owner_id, "recipients": targets, "deliveries_queued": queued}
 
@@ -117,3 +126,40 @@ def _deliver_now(record: FileRecord, people: list[str]) -> int:
         except Exception as exc:  # noqa: BLE001 - the assignment stands, delivery can be repeated
             logger.warning("Could not queue delivery for assigned file_id=%s: %s", record.id, type(exc).__name__)
     return queued
+
+
+@router.get("/learned")
+def list_learned(request: Request, tribe_id: str, db: DbSession) -> list[dict[str, Any]]:
+    """Numbers the Tribe learned per member: kind and last four characters only (Tribe admins only)."""
+    _require_admin(db, tribe_id, _current_user_id(request))
+    rows = (
+        db.query(LearnedIdentifier)
+        .filter(LearnedIdentifier.tribe_id == tribe_id)
+        .order_by(LearnedIdentifier.user_id, LearnedIdentifier.kind, LearnedIdentifier.id)
+        .all()
+    )
+    counts = Counter(r.digest for r in rows)
+    shared = {d for d, n in counts.items() if n > 1}
+    return [
+        {
+            "id": r.id,
+            "user_id": r.user_id,
+            "kind": r.kind,
+            "hint": r.hint,
+            "hits": r.hits,
+            "ambiguous": r.digest in shared,
+            "source_file_id": r.source_file_id,
+        }
+        for r in rows
+    ]
+
+
+@router.delete("/learned/{learned_id}", status_code=status.HTTP_204_NO_CONTENT)
+def forget_learned(request: Request, tribe_id: str, learned_id: int, db: DbSession) -> None:
+    """Forget one learned number, for example a company IBAN that says nothing about the person."""
+    _require_admin(db, tribe_id, _current_user_id(request))
+    row = db.get(LearnedIdentifier, learned_id)
+    if row is None or row.tribe_id != tribe_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    db.delete(row)
+    db.commit()
