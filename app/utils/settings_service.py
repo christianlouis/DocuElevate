@@ -764,14 +764,13 @@ SETTING_METADATA = {
     },
     "openai_model": {
         "category": "AI Services",
-        "description": "Fallback model name used when AI_MODEL is not set (e.g. gpt-4o-mini)",
+        "description": "Fallback model name used when AI_MODEL is not set (e.g. gpt-5-mini)",
         "type": "model_picker",
         "sensitive": False,
         "required": False,
         "restart_required": False,
         "suggested_models": [
             "gpt-4o",
-            "gpt-4o-mini",
             "gpt-4-turbo",
             "gpt-4",
             "gpt-3.5-turbo",
@@ -831,7 +830,6 @@ SETTING_METADATA = {
         "restart_required": False,
         "suggested_models": [
             "gpt-4o",
-            "gpt-4o-mini",
             "gpt-4-turbo",
             "gpt-4",
             "gpt-3.5-turbo",
@@ -936,7 +934,6 @@ SETTING_METADATA = {
             "gpt-5-nano",
             "gpt-5-mini",
             "gpt-5",
-            "gpt-4o-mini",
             "gpt-4o",
             "claude-3-5-haiku-20241022",
             "claude-3-5-sonnet-20241022",
@@ -952,7 +949,7 @@ SETTING_METADATA = {
         "sensitive": False,
         "required": False,
         "restart_required": False,
-        "suggested_models": ["gpt-5-nano", "gpt-5-mini", "gpt-4o-mini", "gpt-4o"],
+        "suggested_models": ["gpt-5-nano", "gpt-5-mini", "gpt-4o"],
     },
     "rag_research_target_seconds": {
         "category": "AI Services",

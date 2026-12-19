@@ -2,7 +2,7 @@
 Module for handling provider status information
 """
 
-from app.config import settings
+from app.config import DEFAULT_AI_MODEL, settings
 from app.utils.config_validator.masking import mask_sensitive_value
 from app.utils.s3_config import is_valid_s3_endpoint
 
@@ -60,7 +60,7 @@ def get_provider_status() -> dict[str, dict[str, object]]:
 
     # Add AI provider (dynamic – reflects whichever provider is configured)
     ai_provider_name = getattr(settings, "ai_provider", "openai").lower()
-    model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", "gpt-4o-mini")
+    model = getattr(settings, "ai_model", None) or getattr(settings, "openai_model", DEFAULT_AI_MODEL)
 
     # Determine whether the active provider has its required credentials set
     def _ai_configured() -> bool:

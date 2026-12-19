@@ -226,7 +226,7 @@ image:
 env:
   WORKDIR: /workdir
   AI_PROVIDER: openai
-  OPENAI_MODEL: gpt-4o-mini
+  OPENAI_MODEL: gpt-5-mini
   AZURE_REGION: eastus
   AZURE_ENDPOINT: "https://my-resource.cognitiveservices.azure.com/"
   MEILISEARCH_URL: http://docuelevate-meilisearch:7700  # auto-resolved from service name

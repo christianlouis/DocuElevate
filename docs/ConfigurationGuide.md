@@ -1056,7 +1056,7 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 |-------------------|-----------------------------------------------------------------------|--------------------|
 | `AI_PROVIDER`     | Active AI provider. See supported values below.                       | `openai`           |
 | `AI_MODEL`        | Model name for the selected provider. Falls back to `OPENAI_MODEL` when not set. | *(unset)* |
-| `OPENAI_MODEL`    | Default model name (used when `AI_MODEL` is not set).                 | `gpt-4o-mini`      |
+| `OPENAI_MODEL`    | Default model name (used when `AI_MODEL` is not set).                 | `gpt-5-mini`      |
 | `AI_QUALITY_LEVELS` | Server-only JSON list of metadata extraction levels in ascending order. | One `standard` level using `AI_MODEL` or `OPENAI_MODEL` |
 | `AI_QUALITY_DEFAULT_LEVEL` | Key used on new documents, scheduled work and retries. | `standard` when available, otherwise the first configured level |
 
@@ -1087,7 +1087,7 @@ An editor can repeat the last level or move up one step per explicit request. A 
 ```bash
 AI_PROVIDER=openai
 OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_MODEL=gpt-5-mini
 ```
 
 #### Azure OpenAI

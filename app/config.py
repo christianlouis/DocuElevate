@@ -18,6 +18,10 @@ PUBLICLY_KNOWN_SESSION_SECRETS: frozenset[str] = frozenset(
 )
 
 
+# Default model when nothing is configured (the previous default was retired by OpenAI on 2027-01-14).
+DEFAULT_AI_MODEL = "gpt-5-mini"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env")
 
@@ -87,7 +91,7 @@ class Settings(BaseSettings):
     )
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"  # Default to OpenAI's endpoint
-    openai_model: str = "gpt-4o-mini"  # Default model
+    openai_model: str = DEFAULT_AI_MODEL  # Default model
 
     # AI provider abstraction layer
     # Supported values: openai, azure, anthropic, gemini, ollama, openrouter, litellm
