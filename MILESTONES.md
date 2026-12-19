@@ -161,16 +161,6 @@ The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
 Constellation are closed. Their open issues were moved into the milestones
 above; nothing was deleted.
 
----|---|---|---|
-| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Active |
-| 2 | `Trennung` | Documents are assigned to people; a copy-only carve-out per person is possible | Next |
-| 3 | `SaaS` | Hosted service: service contract, organizations, RBAC, SSO, audit, billing | Later phase |
-| 4 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
-
-The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
-Constellation are closed. Their open issues were moved into the four milestones
-above; nothing was deleted.
-
 ---
 
 ## Release Process
