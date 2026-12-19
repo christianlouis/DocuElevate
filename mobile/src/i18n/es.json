@@ -129,7 +129,8 @@
   "tabs": {
     "upload": "Subir",
     "files": "Archivos",
-    "profile": "Perfil"
+    "profile": "Perfil",
+    "attention": "Needs you"
   },
   "errors": {
     "network": "Sin conexión con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.",
@@ -189,5 +190,15 @@
     "local_only": "Usar solo almacenamiento local",
     "configure_cloud": "Configurar integraciones en el navegador",
     "status_failed": "No se pudo comprobar la configuración de la cuenta."
+  },
+  "attention": {
+    "failed": "Failed",
+    "delivery": "Not filed everywhere",
+    "review": "To review",
+    "nothing_title": "Nothing to do",
+    "nothing_hint": "All your documents are in order.",
+    "load_failed": "The list could not be loaded.",
+    "review_title": "Please check these documents",
+    "review_hint": "The details could not be read with confidence."
   }
 }

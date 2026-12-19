@@ -192,7 +192,8 @@
   "tabs": {
     "upload": "Hochladen",
     "files": "Dateien",
-    "profile": "Profil"
+    "profile": "Profil",
+    "attention": "Braucht dich"
   },
   "errors": {
     "network": "Keine Verbindung zum Server. Bitte prüf deine Internetverbindung und versuch es erneut.",
@@ -214,5 +215,15 @@
     "confirm_msg": "Bei {server} anmelden?",
     "sign_in": "Anmelden",
     "failed": "QR-Anmeldung fehlgeschlagen"
+  },
+  "attention": {
+    "failed": "Fehlgeschlagen",
+    "delivery": "Nicht überall abgelegt",
+    "review": "Zu prüfen",
+    "nothing_title": "Nichts zu tun",
+    "nothing_hint": "Alle deine Dokumente sind in Ordnung.",
+    "load_failed": "Die Liste konnte nicht geladen werden.",
+    "review_title": "Bitte prüfe diese Dokumente",
+    "review_hint": "Die Angaben konnten nicht sicher erkannt werden."
   }
 }
