@@ -34,6 +34,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.tax_items import parse_tax, replace_ai_items
 from app.utils.text_repair import public_metadata, repair_text
 from app.utils.user_ai import build_user_provider, effective_ai_config
 from app.utils.user_scope import has_file_role
@@ -135,6 +136,20 @@ def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None
                 replace_ai_facts(db, record, facts)
     except Exception as exc:  # noqa: BLE001 - facts are optional
         logger.warning("Could not store document facts for file %s (%s)", file_id, type(exc).__name__)
+
+
+def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
+    """Validate and store the tax suggestion. A failure here never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        suggestion = parse_tax(raw_tax, metadata)
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None:
+                replace_ai_items(db, record, suggestion, metadata)
+    except Exception as exc:  # noqa: BLE001 - tax items are optional
+        logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
@@ -299,6 +314,7 @@ def extract_metadata_with_gpt(
         metadata["quality_level"] = level
         # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
         raw_facts = metadata.pop("facts", None)
+        raw_tax = metadata.pop("tax", None)  # kept in its own table too (#1529)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores
@@ -333,6 +349,7 @@ def extract_metadata_with_gpt(
             )
             return {"skipped": True}
         _store_facts(file_id, metadata, raw_facts)
+        _store_tax(file_id, metadata, raw_tax)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

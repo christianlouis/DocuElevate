@@ -68,6 +68,7 @@ from app.api.sharing import router as sharing_router
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.system_reset import router as system_reset_router
+from app.api.tax_items import router as tax_items_router  # Tax relevance (#1529)
 from app.api.translation import router as translation_router
 from app.api.tribe_inbox import router as tribe_inbox_router
 from app.api.tribes import router as tribes_router
@@ -154,5 +155,6 @@ router.include_router(classification_rules_router)
 router.include_router(automation_router)
 router.include_router(comments_router)
 router.include_router(facts_router)
+router.include_router(tax_items_router)
 router.include_router(calendar_feed_router)
 router.include_router(sharing_router)
