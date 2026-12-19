@@ -3360,5 +3360,21 @@
   "upcoming.empty_title": "Es steht nichts an",
   "upcoming.empty_hint": "Neue Termine und Zahlungen erscheinen hier, sobald ein Brief welche enthält.",
   "upcoming.load_failed": "Die Liste konnte nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
-  "upcoming.error": "Das hat nicht geklappt. Prüfe deine Eingabe und versuche es noch einmal."
+  "upcoming.error": "Das hat nicht geklappt. Prüfe deine Eingabe und versuche es noch einmal.",
+  "reminders.title_one": "1 Termin braucht deine Aufmerksamkeit",
+  "reminders.title_many": "{count} Termine brauchen deine Aufmerksamkeit",
+  "reminders.push_one": "1 Termin oder Zahlung ist bald fällig oder überfällig. Details findest du in DocuElevate.",
+  "reminders.push_many": "{count} Termine oder Zahlungen sind bald fällig oder überfällig. Details findest du in DocuElevate.",
+  "reminders.section_7d": "In 7 Tagen fällig",
+  "reminders.section_1d": "Morgen fällig",
+  "reminders.section_due": "Heute fällig",
+  "reminders.section_overdue": "Seit gestern überfällig",
+  "reminders.check": "bitte prüfen",
+  "reminders.more": "und {count} weitere",
+  "reminders.link": "Alle Termine: {url}",
+  "reminders.prefs_title": "Erinnerungen für Termine und Zahlungen",
+  "reminders.prefs_hint": "Eine Nachricht pro Tag ab 07:00 Uhr. Die Push-Nachricht zeigt nur Zahlen; E-Mail und die Mitteilung in der App zeigen die Einzelheiten.",
+  "reminders.lead_7d": "7 Tage vorher erinnern",
+  "reminders.lead_1d": "1 Tag vorher erinnern",
+  "reminders.push": "Push aufs Handy senden"
 }

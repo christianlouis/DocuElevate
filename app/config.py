@@ -1500,6 +1500,13 @@ class Settings(BaseSettings):
             "one document or is unsure about a page. Default: False."
         ),
     )
+    reminder_time_zone: str = Field(
+        default="Europe/Berlin",
+        description=(
+            "IANA time zone of this instance (for example 'Europe/Berlin'). The daily reminders for dates "
+            "and payments (fact.due) go out from 07:00 in this time zone. Default: Europe/Berlin."
+        ),
+    )
     split_on_ingest_enabled: bool = Field(
         default=False,
         description=(

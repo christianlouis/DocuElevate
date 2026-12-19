@@ -27,12 +27,14 @@ EVENT_DOCUMENT_PROCESSED = "document.processed"
 EVENT_DOCUMENT_FAILED = "document.failed"
 EVENT_NEEDS_REVIEW = "document.needs_review"
 EVENT_DELIVERY_FAILED = "document.delivery_failed"
+EVENT_FACT_DUE = "fact.due"
 
 USER_EVENT_LABELS: dict[str, str] = {
     EVENT_DOCUMENT_PROCESSED: "Document Processed",
     EVENT_DOCUMENT_FAILED: "Document Processing Failed",
     EVENT_NEEDS_REVIEW: "Document Needs Review",
     EVENT_DELIVERY_FAILED: "Document Delivery Failed",
+    EVENT_FACT_DUE: "Date or Payment Due",
 }
 METADATA_ENDPOINTS = {
     "169.254.169.254",
