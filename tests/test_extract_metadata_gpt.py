@@ -256,7 +256,10 @@ class TestExtractMetadataWithGpt:
         mock_db.query.return_value.filter_by.return_value.first.return_value = mock_file_record
 
         # Mock file existence
-        with patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True):
+        with (
+            patch("app.tasks.extract_metadata_with_gpt._store_facts"),
+            patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
+        ):
             with patch("app.tasks.extract_metadata_with_gpt.settings.workdir", "/tmp"):
                 extract_metadata_with_gpt.request.id = "test-task-id"
 
@@ -397,7 +400,10 @@ class TestExtractMetadataWithGpt:
         mock_db.query.return_value.filter_by.return_value.first.return_value = mock_file_record
 
         # Mock file existence check
-        with patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True):
+        with (
+            patch("app.tasks.extract_metadata_with_gpt._store_facts"),
+            patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
+        ):
             with patch("app.tasks.extract_metadata_with_gpt.os.path.isabs", return_value=False):
                 with patch("app.tasks.extract_metadata_with_gpt.settings.workdir", "/tmp"):
                     extract_metadata_with_gpt.request.id = "test-task-id"
@@ -430,7 +436,10 @@ class TestExtractMetadataWithGpt:
         mock_file_record.id = 777
         mock_db.query.return_value.filter_by.return_value.first.return_value = mock_file_record
 
-        with patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True):
+        with (
+            patch("app.tasks.extract_metadata_with_gpt._store_facts"),
+            patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
+        ):
             extract_metadata_with_gpt.request.id = "test-task-id"
 
             result = extract_metadata_with_gpt.__wrapped__(
@@ -486,7 +495,10 @@ class TestExtractMetadataWithGpt:
         # Simulate no matching record in DB
         mock_db.query.return_value.filter_by.return_value.first.return_value = None
 
-        with patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True):
+        with (
+            patch("app.tasks.extract_metadata_with_gpt._store_facts"),
+            patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
+        ):
             with patch("app.tasks.extract_metadata_with_gpt.settings.workdir", "/tmp"):
                 extract_metadata_with_gpt.request.id = "test-task-id"
 
