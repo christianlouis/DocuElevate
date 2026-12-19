@@ -119,7 +119,13 @@
     "delete_account_confirm": "Eliminar definitivamente",
     "delete_account_done": "Tu cuenta se ha eliminado y se ha cerrado la sesión.",
     "delete_account_failed": "No se pudo eliminar. Tu cuenta sigue activa; inténtalo de nuevo.",
-    "advanced": "Avanzado"
+    "advanced": "Avanzado",
+    "on_the_web": "On the web",
+    "web_setup": "Sources and destinations",
+    "web_privacy": "Privacy and AI",
+    "web_pdf_passwords": "PDF passwords",
+    "web_teams": "Family / Tribe",
+    "web_separator_sheets": "Separator sheets"
   },
   "legal": {
     "privacy_policy": "Privacidad",

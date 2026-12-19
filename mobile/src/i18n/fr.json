@@ -119,7 +119,13 @@
     "delete_account_confirm": "Supprimer définitivement",
     "delete_account_done": "Votre compte a été supprimé. Vous avez été déconnecté.",
     "delete_account_failed": "La suppression a échoué. Votre compte est toujours actif ; veuillez réessayer.",
-    "advanced": "Avancé"
+    "advanced": "Avancé",
+    "on_the_web": "On the web",
+    "web_setup": "Sources and destinations",
+    "web_privacy": "Privacy and AI",
+    "web_pdf_passwords": "PDF passwords",
+    "web_teams": "Family / Tribe",
+    "web_separator_sheets": "Separator sheets"
   },
   "legal": {
     "privacy_policy": "Confidentialité",

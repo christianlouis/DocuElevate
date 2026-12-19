@@ -119,7 +119,13 @@
     "delete_account_confirm": "Elimina definitivamente",
     "delete_account_done": "Il tuo account è stato eliminato ed è stata effettuata la disconnessione.",
     "delete_account_failed": "Eliminazione non riuscita. Il tuo account è ancora attivo; riprova.",
-    "advanced": "Avanzate"
+    "advanced": "Avanzate",
+    "on_the_web": "On the web",
+    "web_setup": "Sources and destinations",
+    "web_privacy": "Privacy and AI",
+    "web_pdf_passwords": "PDF passwords",
+    "web_teams": "Family / Tribe",
+    "web_separator_sheets": "Separator sheets"
   },
   "legal": {
     "privacy_policy": "Privacy",

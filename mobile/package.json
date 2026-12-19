@@ -22,7 +22,8 @@
     "build:all": "eas build --platform all",
     "submit:ios": "eas submit --platform ios",
     "submit:android": "eas submit --platform android",
-    "test:metadata": "node --test scripts/metadata.test.mjs"
+    "test:metadata": "node --test scripts/metadata.test.mjs",
+    "test:web-links": "node --test scripts/web-links.test.mjs"
   },
   "overrides": {
     "postcss": "8.5.23",

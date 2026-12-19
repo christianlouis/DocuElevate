@@ -144,7 +144,13 @@
     "settings": "Einstellungen",
     "language": "Sprache",
     "version": "Version {version} ({build})",
-    "advanced": "Erweitert"
+    "advanced": "Erweitert",
+    "on_the_web": "Im Web",
+    "web_setup": "Quellen und Ziele",
+    "web_privacy": "Datenschutz und KI",
+    "web_pdf_passwords": "PDF-Passwörter",
+    "web_teams": "Familie / Tribe",
+    "web_separator_sheets": "Trennblätter"
   },
   "legal": {
     "privacy_policy": "Datenschutz",
