@@ -357,7 +357,7 @@ class TestMySubscriptionPageUnit:
         self, mock_templates, mock_get_all_tiers, mock_get_tier
     ):
         """subscription.html context must include all required fields."""
-        from app.views.subscriptions import TIER_ORDER, my_subscription_page
+        from app.views.subscriptions import RANK_ORDER, my_subscription_page
 
         mock_get_all_tiers.return_value = [{"id": "free"}]
         mock_get_tier.return_value = {"id": "business"}
@@ -389,7 +389,7 @@ class TestMySubscriptionPageUnit:
         ]
         for key in required_keys:
             assert key in context, f"Missing context key: {key}"
-        assert context["tier_order"] == TIER_ORDER
+        assert context["tier_order"] == RANK_ORDER
 
     @patch("app.views.subscriptions.get_tier")
     @patch("app.views.subscriptions.get_all_tiers")

@@ -1,29 +1,19 @@
 """
 Subscription tier definitions and enforcement utilities for DocuElevate SaaS.
 
-All plans are priced per user per month (or per year with ~20 % discount).
-Four tiers (prices ex-VAT; German customers +19 % MwSt):
-  - free         $0/mo    — 50 lifetime docs, 150 lifetime OCR pages, 1 dest
-  - starter      $2.99/mo — 50/mo, 300 OCR pp/mo, 2 dests, 1 mailbox
-  - professional $5.99/mo — 150/mo, 750 OCR pp/mo, 5 dests, 3 mailboxes
-  - power        $7.99/mo — 300/mo, 1500 OCR pp/mo, 10 dests, unlimited mailboxes
+The offer is sold per Tribe in EUR (gross, VAT included), see issue #1502 and docs/SubscriptionTiers.md:
+
+  - solo     1 seat,   2.99/mo or 29/yr,  75 documents/mo
+  - family   5 seats,  5.99/mo or 59/yr, 200 documents/mo
+  - friends 10 seats,  9.99/mo or 99/yr, 400 documents/mo
+
+All three include a 30-day trial. Document counts are fair-use limits.
+
+``free`` is an internal id for accounts without a subscription (self-hosted installs without billing).
+It is never shown on the pricing page. The former per-user USD plans (starter, professional, business)
+live on in ``LEGACY_TIER_DEFAULTS`` so accounts that still use them keep their limits.
 
 Limits use 0 to represent "unlimited".
-All paid tiers include a 30-day free trial (trial_days field).
-
---- Cost analysis at maximum usage (Hetzner Option-A infra, Azure Read + GPT-4o mini) ---
-Infrastructure: CX32 (app+Redis €7.59) + CX22 (worker €3.79) + BX21 (storage €7.22) ≈ $24/mo
-At 100 users infra share ≈ $0.24/user/mo.
-
-  Starter     : OCR $0.45 + AI $0.012 + infra $0.24 + Stripe $0.34 = $1.04 → 65 % gross margin
-  Professional: OCR $1.13 + AI $0.035 + infra $0.24 + Stripe $0.42 = $1.82 → 70 % gross margin
-  Power       : OCR $2.25 + AI $0.069 + infra $0.24 + Stripe $0.48 = $3.04 → 62 % gross margin
-
-After ~30 % German corporate tax: Starter 45 %, Professional 49 %, Power 43 %.
-At average usage (~40 % of quota) margins improve to 55-65 % after tax.
-
-⚠ If GPT-4o (not mini) is configured, Power AI cost at max rises to ~$1.92/user,
-  reducing after-tax margin to ~33 %. Recommend GPT-4o mini as default in production.
 """
 
 from __future__ import annotations
@@ -73,6 +63,97 @@ TIER_DEFAULTS: dict[str, dict[str, Any]] = {
         "cta": "Get started free",
         "badge": None,
     },
+    "solo": {
+        "id": "solo",
+        "name": "Solo",
+        "tagline": "For one person who wants their paperwork in order",
+        "price_monthly": 2.99,
+        "price_yearly": 29,
+        "currency": "EUR",
+        "max_seats": 1,
+        "trial_days": 30,
+        "highlight": False,
+        "lifetime_file_limit": 0,
+        "daily_upload_limit": 0,
+        "monthly_upload_limit": 75,
+        "max_storage_destinations": 3,
+        "max_ocr_pages_monthly": 450,
+        "max_file_size_mb": 50,
+        "max_mailboxes": 1,
+        "api_access": True,
+        "features": [
+            "1 user",
+            "75 documents / month (fair use)",
+            "3 storage destinations",
+            "Full AI metadata extraction",
+            "1 email ingestion mailbox",
+            "30-day free trial",
+        ],
+        "cta": "Start free trial",
+        "badge": None,
+    },
+    "family": {
+        "id": "family",
+        "name": "Family",
+        "tagline": "For a household that shares one archive",
+        "price_monthly": 5.99,
+        "price_yearly": 59,
+        "currency": "EUR",
+        "max_seats": 5,
+        "trial_days": 30,
+        "highlight": True,
+        "lifetime_file_limit": 0,
+        "daily_upload_limit": 0,
+        "monthly_upload_limit": 200,
+        "max_storage_destinations": 5,
+        "max_ocr_pages_monthly": 1200,
+        "max_file_size_mb": 100,
+        "max_mailboxes": 3,
+        "api_access": True,
+        "features": [
+            "Up to 5 users",
+            "200 documents / month (fair use)",
+            "5 storage destinations",
+            "Full AI metadata extraction",
+            "3 email ingestion mailboxes",
+            "30-day free trial",
+        ],
+        "cta": "Start free trial",
+        "badge": "Most Popular",
+    },
+    "friends": {
+        "id": "friends",
+        "name": "Family & Friends",
+        "tagline": "For a bigger circle that files together",
+        "price_monthly": 9.99,
+        "price_yearly": 99,
+        "currency": "EUR",
+        "max_seats": 10,
+        "trial_days": 30,
+        "highlight": False,
+        "lifetime_file_limit": 0,
+        "daily_upload_limit": 0,
+        "monthly_upload_limit": 400,
+        "max_storage_destinations": 10,
+        "max_ocr_pages_monthly": 2400,
+        "max_file_size_mb": 100,
+        "max_mailboxes": 5,
+        "api_access": True,
+        "features": [
+            "Up to 10 users",
+            "400 documents / month (fair use)",
+            "10 storage destinations",
+            "Full AI metadata extraction",
+            "5 email ingestion mailboxes",
+            "30-day free trial",
+        ],
+        "cta": "Start free trial",
+        "badge": None,
+    },
+}
+
+# Former per-user plans (USD). Kept so accounts that still use them keep their limits.
+LEGACY_TIER_DEFAULTS: dict[str, dict[str, Any]] = {
     "starter": {
         "id": "starter",
         "name": "Starter",
@@ -167,11 +248,21 @@ TIER_DEFAULTS: dict[str, dict[str, Any]] = {
     },
 }
 
-# Backward-compatible alias
-TIERS = TIER_DEFAULTS
+TIER_DEFAULTS["free"].update({"currency": "EUR", "max_seats": 1})
+for _legacy in LEGACY_TIER_DEFAULTS.values():
+    _legacy.update({"currency": "USD", "max_seats": 1})
 
-# Display order for the pricing page
-TIER_ORDER = ["free", "starter", "professional", "business"]
+# Every plan id that is valid for an account (current catalogue plus former plans)
+TIERS = {**LEGACY_TIER_DEFAULTS, **TIER_DEFAULTS}
+
+# Display order for the pricing page. "free" is internal and never listed.
+TIER_ORDER = ["solo", "family", "friends"]
+
+# Plans that stay valid for existing accounts but are never offered
+HIDDEN_PLAN_IDS = ["free", *LEGACY_TIER_DEFAULTS]
+
+# Rank used to tell upgrades from downgrades, cheapest first (former plans included)
+RANK_ORDER = ["free", "starter", "solo", "professional", "family", "business", "friends"]
 
 # Default tier assigned to new users
 DEFAULT_TIER = "free"
@@ -207,6 +298,8 @@ def _plan_to_dict(plan: Any) -> dict[str, Any]:
         "max_ocr_pages_monthly": plan.max_ocr_pages_monthly,
         "max_file_size_mb": plan.max_file_size_mb,
         "max_mailboxes": plan.max_mailboxes,
+        "max_seats": plan.max_seats,
+        "currency": plan.currency or "EUR",
         "api_access": plan.api_access,
         "features": features,
         "cta": plan.cta_text or "Get started",
@@ -236,7 +329,7 @@ def get_tier(tier_id: str, db: Session | None = None) -> dict[str, Any]:
         )
         if plan is not None:
             return _plan_to_dict(plan)
-    return TIER_DEFAULTS.get(tier_id, TIER_DEFAULTS["free"])
+    return TIERS.get(tier_id, TIER_DEFAULTS["free"])
 
 
 def get_all_tiers(db: Session | None = None) -> list[dict[str, Any]]:
@@ -246,7 +339,7 @@ def get_all_tiers(db: Session | None = None) -> list[dict[str, Any]]:
 
         plans = (
             db.query(SubscriptionPlan)
-            .filter(SubscriptionPlan.is_active.is_(True))
+            .filter(SubscriptionPlan.is_active.is_(True), SubscriptionPlan.plan_id.notin_(HIDDEN_PLAN_IDS))
             .order_by(SubscriptionPlan.sort_order)
             .all()
         )
@@ -255,52 +348,81 @@ def get_all_tiers(db: Session | None = None) -> list[dict[str, Any]]:
     return [TIER_DEFAULTS[tid] for tid in TIER_ORDER]
 
 
-def seed_default_plans(db: Session) -> int:
-    """Seed subscription_plans table from TIER_DEFAULTS if the table is empty.
-
-    Called at application startup. Returns the number of plans inserted (0 if already seeded).
-    """
+def _plan_from_tier(tier: dict[str, Any], sort_order: int) -> Any:
+    """Build a SubscriptionPlan row from a catalogue entry."""
     import json
 
     from app.models import SubscriptionPlan
 
+    return SubscriptionPlan(
+        plan_id=tier["id"],
+        name=tier["name"],
+        tagline=tier.get("tagline", ""),
+        price_monthly=tier["price_monthly"],
+        price_yearly=tier["price_yearly"],
+        currency=tier.get("currency", "EUR"),
+        max_seats=tier.get("max_seats", 1),
+        trial_days=tier.get("trial_days", 0),
+        is_highlighted=tier.get("highlight", False),
+        badge_text=tier.get("badge"),
+        cta_text=tier.get("cta", "Get started"),
+        lifetime_file_limit=tier["lifetime_file_limit"],
+        daily_upload_limit=tier["daily_upload_limit"],
+        monthly_upload_limit=tier["monthly_upload_limit"],
+        max_storage_destinations=tier["max_storage_destinations"],
+        max_ocr_pages_monthly=tier["max_ocr_pages_monthly"],
+        max_file_size_mb=tier["max_file_size_mb"],
+        max_mailboxes=tier.get("max_mailboxes", 0),
+        api_access=tier.get("api_access", False),
+        features=json.dumps(tier.get("features", [])),
+        overage_percent=20,
+        allow_overage_billing=False,
+        sort_order=sort_order,
+        is_active=True,
+    )
+
+
+def seed_default_plans(db: Session) -> int:
+    """Add the catalogue plans that are missing and retire unused former plans.
+
+    Called at application startup. Plans an operator edited are never changed. A former plan
+    (free, starter, professional, business) is set inactive only when no account uses it; accounts
+    on a former plan keep it. Returns the number of plans inserted.
+    """
+    from app.models import SubscriptionPlan, UserProfile
+
     try:
-        if db.query(SubscriptionPlan).count() > 0:
-            return 0
+        existing = {plan.plan_id: plan for plan in db.query(SubscriptionPlan).all()}
     except Exception:
         return 0  # table may not exist yet during first migration
 
     inserted = 0
-    for sort_order, (_, tier) in enumerate(TIER_DEFAULTS.items()):
-        plan = SubscriptionPlan(
-            plan_id=tier["id"],
-            name=tier["name"],
-            tagline=tier.get("tagline", ""),
-            price_monthly=tier["price_monthly"],
-            price_yearly=tier["price_yearly"],
-            trial_days=tier.get("trial_days", 0),
-            is_highlighted=tier.get("highlight", False),
-            badge_text=tier.get("badge"),
-            cta_text=tier.get("cta", "Get started"),
-            lifetime_file_limit=tier["lifetime_file_limit"],
-            daily_upload_limit=tier["daily_upload_limit"],
-            monthly_upload_limit=tier["monthly_upload_limit"],
-            max_storage_destinations=tier["max_storage_destinations"],
-            max_ocr_pages_monthly=tier["max_ocr_pages_monthly"],
-            max_file_size_mb=tier["max_file_size_mb"],
-            max_mailboxes=tier.get("max_mailboxes", 0),
-            api_access=tier.get("api_access", False),
-            features=json.dumps(tier.get("features", [])),
-            overage_percent=20,
-            allow_overage_billing=False,
-            sort_order=sort_order,
-            is_active=True,
-        )
-        db.add(plan)
-        inserted += 1
+    for sort_order, tier_id in enumerate(TIER_ORDER, start=1):
+        if tier_id not in existing:
+            db.add(_plan_from_tier(TIER_DEFAULTS[tier_id], sort_order))
+            inserted += 1
+
+    retired: list[str] = []
+    kept = 0
+    for plan_id in ("free", *LEGACY_TIER_DEFAULTS):
+        plan = existing.get(plan_id)
+        if plan is None or not plan.is_active:
+            continue
+        in_use = db.query(UserProfile.id).filter(UserProfile.subscription_tier == plan_id).first() is not None
+        if in_use:
+            kept += 1
+        else:
+            plan.is_active = False
+            retired.append(plan_id)
     try:
         db.commit()
-        logger.info("Seeded %d default subscription plans", inserted)
+        if inserted or retired or kept:
+            logger.info(
+                "Subscription plans: inserted %d, retired unused %s, kept %d former plans that accounts still use",
+                inserted,
+                retired,
+                kept,
+            )
     except Exception as exc:
         db.rollback()
         logger.error("Failed to seed subscription plans: %s", exc)
@@ -530,12 +652,12 @@ class SubscriptionChangeError(Exception):
 
 
 def _tier_rank(tier_id: str) -> int:
-    """Return the numeric rank of *tier_id* (0 = free … 3 = business).
+    """Return the numeric rank of *tier_id* (0 = free, then by price).
 
     Unknown tier IDs are treated as rank 0 (free).
     """
     try:
-        return TIER_ORDER.index(tier_id)
+        return RANK_ORDER.index(tier_id)
     except ValueError:
         return 0
 
@@ -640,7 +762,8 @@ def request_subscription_change(
     now = datetime.now(timezone.utc)
 
     # Validate target tier
-    valid_ids = [t["id"] for t in get_all_tiers(db)]
+    # "free" stays a valid target: it is how an account goes back to no subscription.
+    valid_ids = [t["id"] for t in get_all_tiers(db)] + [DEFAULT_TIER]
     if new_tier_id not in valid_ids:
         raise SubscriptionChangeError(f"Unknown subscription plan: {new_tier_id!r}")
 

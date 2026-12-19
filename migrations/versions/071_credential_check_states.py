@@ -20,9 +20,7 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.UniqueConstraint("service_name", name="uq_credential_check_states_service"),
     )
-    op.create_index(
-        "ix_credential_check_states_service_name", "credential_check_states", ["service_name"]
-    )
+    op.create_index("ix_credential_check_states_service_name", "credential_check_states", ["service_name"])
 
 
 def downgrade() -> None:

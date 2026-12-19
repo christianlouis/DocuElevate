@@ -1,4 +1,10 @@
 {
+  "admin_users.modal_plan_family": "Family — €5.99/mo (5 users, 200 documents/mo)",
+  "admin_users.modal_plan_friends": "Family & Friends — €9.99/mo (10 users, 400 documents/mo)",
+  "admin_users.modal_plan_solo": "Solo — €2.99/mo (1 user, 75 documents/mo)",
+  "pricing.incl_vat": "incl. VAT",
+  "pricing.seats_many": "up to {count} users",
+  "pricing.seats_one": "1 user",
   "text_repair.label": "Repair unreadable text",
   "text_repair.setting_enabled": "Repair unreadable text with rotation and forced OCR before metadata extraction.",
   "text_repair.setting_max_pages": "Maximum pages eligible for automatic text repair (default 60).",

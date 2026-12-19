@@ -23,7 +23,9 @@ def upgrade() -> None:
         sa.Column("hits", sa.Integer(), nullable=False, server_default="1"),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column("last_seen_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.UniqueConstraint("tribe_id", "kind", "digest", "user_id", name="uq_learned_identifiers_tribe_kind_digest_user"),
+        sa.UniqueConstraint(
+            "tribe_id", "kind", "digest", "user_id", name="uq_learned_identifiers_tribe_kind_digest_user"
+        ),
     )
     for column in ("id", "tribe_id", "user_id", "digest"):
         op.create_index(f"ix_learned_identifiers_{column}", "learned_identifiers", [column])

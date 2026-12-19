@@ -1144,7 +1144,7 @@ class SubscriptionPlan(Base):
 
     Plans are shown on the public /pricing page and assigned to users via
     UserProfile.subscription_tier (which stores plan_id).  On first start the
-    four default plans are seeded from TIER_DEFAULTS in app/utils/subscription.py.
+    default plans are seeded from TIER_DEFAULTS in app/utils/subscription.py.
     """
 
     __tablename__ = "subscription_plans"
@@ -1157,6 +1157,8 @@ class SubscriptionPlan(Base):
     # Pricing
     price_monthly = Column(Float, nullable=False, default=0.0)
     price_yearly = Column(Float, nullable=False, default=0.0)
+    currency = Column(String(3), nullable=False, default="EUR", server_default="EUR")
+    max_seats = Column(Integer, nullable=False, default=1, server_default="1")
     trial_days = Column(Integer, nullable=False, default=0)
 
     # Volume limits (0 = unlimited)

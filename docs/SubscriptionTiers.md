@@ -1,34 +1,27 @@
 # Subscription Tiers
 
-DocuElevate uses database-backed subscription plans that are fully configurable by admins via the **Plan Designer** at `/admin/plans`. Four default tiers are seeded automatically on first startup.
+DocuElevate uses database-backed subscription plans that are fully configurable by admins via the **Plan Designer** at `/admin/plans`. Three default plans are seeded automatically on startup.
 
-All plans are priced **per user, per month** (or per year with ~20 % discount). There are no team, business, or enterprise tiers — every plan is a single-user subscription.
+Plans are sold **per Tribe** in **EUR**, prices are gross (VAT included, "inkl. MwSt."). Document counts are fair-use limits. All plans include a **30-day free trial**; there is no free plan.
 
 ## Default Plans
 
-| Plan | Monthly | Yearly | Docs/Month | Lifetime Docs | OCR Pages/Mo | Max File | Mailboxes | Destinations |
-|------|---------|--------|-----------|---------------|--------------|----------|-----------|--------------|
-| **Free** | $0 | $0 | — | 50 total | 150 total | 5 MB | 0 | 1 |
-| **Starter** | $2.99 | $28.99 | 50 | — | 300 | 25 MB | 1 | 2 |
-| **Professional** | $5.99 | $57.99 | 150 | — | 750 | 100 MB | 3 | 5 |
-| **Power** | $7.99 | $76.99 | 300 | — | 1,500 | Unlimited | Unlimited | 10 |
+| Plan | Seats | Monthly | Yearly | Docs/Month (fair use) | OCR Pages/Mo | Max File | Mailboxes | Destinations |
+|------|-------|---------|--------|-----------------------|--------------|----------|-----------|--------------|
+| **Solo** (`solo`) | 1 | €2.99 | €29 | 75 | 450 | 50 MB | 1 | 3 |
+| **Family / Familie** (`family`) | 5 | €5.99 | €59 | 200 | 1,200 | 100 MB | 3 | 5 |
+| **Family & Friends** (`friends`) | 10 | €9.99 | €99 | 400 | 2,400 | 100 MB | 5 | 10 |
 
-> Prices ex-VAT. German customers add 19% MwSt.
+The OCR, file size, mailbox and destination limits are starting values chosen with the document counts; operators can change them in the Plan Designer.
 
-All paid plans include a **30-day free trial**.
+### Internal and former plans
 
-### Intended Use Cases
-
-- **Free** — Try DocuElevate with no commitment. Good for one-off experiments or evaluating the service.
-- **Starter** — Freelancers and side-project owners sending ~50 invoices, contracts, or scanned receipts a month.
-- **Professional** — Knowledge workers (consultants, paralegals, accountants) handling ~150 multi-page documents a month across several cloud destinations.
-- **Power** — Power users with heavy daily workloads: real estate agents, bookkeepers, or researchers processing ~10 documents a day (≈ 300/month) with no file-size restrictions.
-
-> The **plan_id** in the database remains `"business"` for the Power tier to preserve backwards compatibility. The display name shown to users is "Power".
+- `free` is an internal id for accounts without a subscription (for example self-hosted installs without billing). It keeps its old limits (50 documents lifetime) and is never shown on the pricing page.
+- The former per-user USD plans `starter`, `professional` and `business` ("Power") are no longer offered. Accounts that still use one keep it with its old limits. On startup an unused former plan is set inactive; a plan that an account uses stays active. Nothing an operator edited is changed.
 
 ## How Plans Are Stored
 
-Plans are stored in the `subscription_plans` database table. On application startup, `seed_default_plans()` is called automatically — if the table is empty, the four built-in defaults are inserted. If plans already exist, the seed is a no-op.
+Plans are stored in the `subscription_plans` database table. On application startup, `seed_default_plans()` is called automatically — it inserts the catalogue plans that are missing and retires unused former plans (see above). Plans an operator edited are never changed.
 
 Users are assigned a plan via `UserProfile.subscription_tier` (stores the `plan_id` string). The subscription utility functions (`get_tier`, `get_all_tiers`) query the database first and fall back to the hard-coded `TIER_DEFAULTS` dict if the database is unavailable or the plan doesn't exist.
 
@@ -104,7 +97,7 @@ Navigate to `/admin/plans` (admin only) to:
 3. **Edit** any plan's pricing, limits, overage buffer, features, and display settings.
 4. **Reorder** plans using the up/down arrows (order reflects pricing page display order).
 5. **Delete** a plan (does not affect existing users assigned to it).
-6. **Restore Defaults** — seeds the four built-in plans (no-op if plans already exist).
+6. **Restore Defaults** — adds the three catalogue plans that are missing and retires unused former plans.
 
 ### Overage Designer
 
