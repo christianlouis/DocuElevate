@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.262.0 (2026-12-19)
+
+### Features
+
+- Paperless-ngx Begleiter: Felder übergeben, Voreinstellung, Anleitung (#1540)
+  ([#1554](https://github.com/christianlouis/DocuElevate/pull/1554),
+  [`153dcdc`](https://github.com/christianlouis/DocuElevate/commit/153dcdc4189f947aee39484929b4d84bab136514))
+
+
 ## v0.261.0 (2026-12-19)
 
 ### Features
