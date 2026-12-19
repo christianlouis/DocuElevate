@@ -151,11 +151,9 @@ def attention_counts(db: Session, request: Request, owner_id: str | None) -> dic
     return counts
 
 
-def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
-    """Collect what waits for the user: failures, reviews and paused destinations."""
-    counts = attention_counts(db, request, owner_id)
-
-    review_query = own_files(
+def _pending_review_query(db: Session, request: Request, owner_id: str | None) -> Query:
+    """Pending review items of the owner's own documents."""
+    return own_files(
         db.query(
             DocumentReviewItem.id,
             DocumentReviewItem.confidence_score,
@@ -166,6 +164,20 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
         request,
         owner_id,
     ).filter(DocumentReviewItem.status == "pending")
+
+
+def pending_review_count(db: Session, request: Request, owner_id: str | None) -> int:
+    """Count the owner's pending reviews, exactly as the start page does."""
+    return int(
+        _pending_review_query(db, request, owner_id).with_entities(func.count(DocumentReviewItem.id)).scalar() or 0
+    )
+
+
+def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
+    """Collect what waits for the user: failures, reviews and paused destinations."""
+    counts = attention_counts(db, request, owner_id)
+
+    review_query = _pending_review_query(db, request, owner_id)
     review_count = review_query.with_entities(func.count(DocumentReviewItem.id)).scalar() or 0
     review_items = []
     if review_count:
