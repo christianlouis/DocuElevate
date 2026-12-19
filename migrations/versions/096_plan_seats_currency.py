@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "092_plan_seats_currency"
-down_revision = "091_pdf_password_preference"
+revision = "096_plan_seats_currency"
+down_revision = "095_learned_identifiers"
 branch_labels = None
 depends_on = None
 
