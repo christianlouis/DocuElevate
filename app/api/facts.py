@@ -3,7 +3,7 @@
 import datetime as dt
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, DocumentFact, FileRecord
 from app.utils.document_facts import KINDS, STATUSES, fact_to_dict, valid_iban
 from app.utils.encryption import encrypt_value
+from app.utils.upcoming import invalidate_upcoming_counts, upcoming_list
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 router = APIRouter(tags=["facts"])
@@ -76,6 +77,29 @@ def _apply(fact: DocumentFact, body: FactBody) -> None:
         fact.source = "user"
 
 
+def _changed(request: Request, record_owner: str | None) -> None:
+    """Forget the cached start page counts of everyone whose list this change touches."""
+    invalidate_upcoming_counts(get_current_owner_id(request))
+    if record_owner:
+        invalidate_upcoming_counts(record_owner)
+
+
+@router.get("/facts")
+@require_login
+def list_open_facts(
+    request: Request,
+    db: DbSession,
+    status: str = "open",
+    until: dt.date | None = None,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """List the caller's own facts by status, soonest first, grouped for the "what is coming up" page."""
+    if status not in STATUSES:
+        raise HTTPException(status_code=422, detail="Unknown status")
+    return upcoming_list(db, request, get_current_owner_id(request), status, until, limit, offset)
+
+
 @router.get("/files/{file_id}/facts")
 @require_login
 def list_facts(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
@@ -107,6 +131,7 @@ def create_fact(request: Request, file_id: int, body: FactBody, db: DbSession) -
     db.add(fact)
     db.commit()
     db.refresh(fact)
+    _changed(request, record.owner_id)
     return fact_to_dict(fact)
 
 
@@ -114,10 +139,11 @@ def create_fact(request: Request, file_id: int, body: FactBody, db: DbSession) -
 @require_login
 def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -> dict[str, Any]:
     """Edit a fact, or mark it done, dismissed or open again. Editing makes it the person's own fact."""
-    fact, _ = _fact(request, db, fact_id)
+    fact, record = _fact(request, db, fact_id)
     _apply(fact, body)
     db.commit()
     db.refresh(fact)
+    _changed(request, record.owner_id)
     return fact_to_dict(fact)
 
 
@@ -125,8 +151,9 @@ def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -
 @require_login
 def delete_fact(request: Request, fact_id: int, db: DbSession) -> None:
     """Delete a fact the person created. Facts from extraction can only be dismissed."""
-    fact, _ = _fact(request, db, fact_id)
+    fact, record = _fact(request, db, fact_id)
     if fact.source != "user":
         raise HTTPException(status_code=409, detail="Only facts created by hand can be deleted; dismiss it instead")
     db.delete(fact)
     db.commit()
+    _changed(request, record.owner_id)

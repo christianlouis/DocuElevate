@@ -183,6 +183,9 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
         )
         added += 1
     db.commit()
+    from app.utils.upcoming import invalidate_upcoming_counts
+
+    invalidate_upcoming_counts(record.owner_id)
     return added
 
 
