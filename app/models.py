@@ -953,6 +953,35 @@ class DocumentReviewItem(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class DocumentFact(Base):
+    """Something the reader must do or know by a date, taken from a document (#1523).
+
+    ``source`` is ``ai`` for facts the extraction found and ``user`` for facts a person created or edited.
+    Only open ``ai`` facts are replaced when extraction runs again.
+    """
+
+    __tablename__ = "document_facts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String, nullable=True, index=True)
+    kind = Column(String(24), nullable=False)
+    due_date = Column(Date, nullable=True, index=True)
+    amount_cents = Column(Integer, nullable=True)
+    currency = Column(String(3), nullable=True)
+    payee = Column(String(200), nullable=True)
+    iban = Column(Text, nullable=True)  # stored encrypted (app.utils.encryption)
+    payment_reference = Column(String(200), nullable=True)
+    label = Column(String(200), nullable=False)
+    evidence = Column(String(300), nullable=True)
+    confidence = Column(Integer, nullable=True)
+    status = Column(String(12), nullable=False, default="open", index=True)
+    source = Column(String(4), nullable=False, default="ai")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class AutomationHook(Base):
     """Zapier / Make.com compatible webhook subscription for automation triggers.
 

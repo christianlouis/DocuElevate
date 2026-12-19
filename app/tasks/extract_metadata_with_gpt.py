@@ -21,6 +21,7 @@ from app.utils.ai_quality import (
     resolve_level,
     superseded_level,
 )
+from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
@@ -120,6 +121,20 @@ def _metadata_for_embedding(file_id: int | None, extracted: dict, observed: str 
     if not allow_unbound_document():
         return None
     return public_metadata(preserve_edits({}, extracted))
+
+
+def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None:
+    """Validate and store the facts of this extraction. A failure here never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        facts = parse_facts(raw_facts) if facts_allowed(metadata) else []
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None:
+                replace_ai_facts(db, record, facts)
+    except Exception as exc:  # noqa: BLE001 - facts are optional
+        logger.warning("Could not store document facts for file %s (%s)", file_id, type(exc).__name__)
 
 
 @celery.task(base=ProviderTaskWithRetry, bind=True)
@@ -282,6 +297,8 @@ def extract_metadata_with_gpt(
         # (models write a default such as 2023-10-01 when a document has no date).
         normalize_metadata(metadata, cleaned_text)
         metadata["quality_level"] = level
+        # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
+        raw_facts = metadata.pop("facts", None)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores
@@ -315,6 +332,7 @@ def extract_metadata_with_gpt(
                 task_id, "extract_metadata_with_gpt", "skipped", "Document access or selection changed", file_id=file_id
             )
             return {"skipped": True}
+        _store_facts(file_id, metadata, raw_facts)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

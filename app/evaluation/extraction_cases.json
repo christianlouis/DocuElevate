@@ -12,7 +12,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "SW-2026-104577"
+        "reference_number": "SW-2026-104577",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-11-17",
+            "amount_cents": 9421
+          }
+        ]
       }
     },
     {
@@ -40,7 +47,8 @@
         "correspondent": "Musterbank",
         "kommunikationsart": "Kontoauszug",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -56,6 +64,12 @@
         "reference_number": [
           "123/456/78901",
           null
+        ],
+        "facts": [
+          {
+            "kind": "deadline",
+            "due_date": "2026-08-21"
+          }
         ]
       }
     },
@@ -68,7 +82,8 @@
         "correspondent": "Hausverwaltung Sonnenhof",
         "kommunikationsart": "Vertrag",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -80,7 +95,8 @@
         "correspondent": "Bäckerei Korn",
         "kommunikationsart": "Quittung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -93,7 +109,8 @@
         "kommunikationsart": "Newsletter",
         "kommunikationskategorie": "Sonstige_Informationen",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -106,7 +123,8 @@
         "kommunikationsart": "Werbung",
         "kommunikationskategorie": "Sonstige_Informationen",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -118,7 +136,8 @@
         "kommunikationsart": "Privater_Brief",
         "kommunikationskategorie": "Private_Korrespondenz",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -130,7 +149,8 @@
         "kommunikationsart": "Privater_Brief",
         "kommunikationskategorie": "Private_Korrespondenz",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -145,7 +165,13 @@
           "Geschaeftliche_Kommunikation",
           "Finanz_und_Vertragsdokumente"
         ],
-        "language": "de"
+        "language": "de",
+        "facts": [
+          {
+            "kind": "appointment",
+            "due_date": "2026-11-05"
+          }
+        ]
       }
     },
     {
@@ -184,7 +210,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "HV-55-031-992"
+        "reference_number": "HV-55-031-992",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2027-01-02",
+            "amount_cents": 7854
+          }
+        ]
       }
     },
     {
@@ -203,7 +236,13 @@
           "Finanz_und_Vertragsdokumente"
         ],
         "language": "de",
-        "reference_number": "77812"
+        "reference_number": "77812",
+        "facts": [
+          {
+            "kind": "contract_end",
+            "due_date": "2026-12-31"
+          }
+        ]
       }
     },
     {
@@ -219,7 +258,14 @@
         "kommunikationsart": "Behoerdlicher_Brief",
         "kommunikationskategorie": "Amtliche_Postbehoerdliche_Dokumente",
         "language": "de",
-        "reference_number": "OA-32.1-2026-004417"
+        "reference_number": "OA-32.1-2026-004417",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-05-05",
+            "amount_cents": 2500
+          }
+        ]
       }
     },
     {
@@ -236,7 +282,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "PS-26-1189"
+        "reference_number": "PS-26-1189",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": null,
+            "amount_cents": 2564
+          }
+        ]
       }
     },
     {
@@ -254,7 +307,8 @@
           "Gewerbliche_Korrespondenz"
         ],
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -296,7 +350,8 @@
         "date": null,
         "correspondent": "Versandhaus Nordlicht",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -322,7 +377,94 @@
           "Finanz_und_Vertragsdokumente"
         ],
         "language": "de",
-        "reference_number": "SN-26-118204"
+        "reference_number": "SN-26-118204",
+        "facts": []
+      }
+    },
+    {
+      "id": "dunning-letter-de",
+      "note": "Dunning letter with a hard payment date and an IBAN.",
+      "text": "Versandhaus Nordlicht GmbH · Hafenweg 12 · 20000 Beispielstadt\n\nHerrn\nMax Beispiel\nLindenweg 7\n12345 Musterstadt\n\nBeispielstadt, 12.11.2026\n\nZahlungserinnerung zur Rechnung RE-77120\n\nSehr geehrter Herr Beispiel,\n\nleider konnten wir zu unserer Rechnung vom 15.10.2026 keinen Zahlungseingang feststellen. Bitte überweisen Sie den offenen Betrag von 129,90 EUR bis zum 20.11.2026 an:\nVersandhaus Nordlicht GmbH, IBAN DE89 3704 0044 0532 0130 00, Verwendungszweck RE-77120.\n\nMit freundlichen Grüßen\nIhre Buchhaltung",
+      "expected": {
+        "date": "2026-11-12",
+        "correspondent": "Versandhaus Nordlicht",
+        "language": "de",
+        "reference_number": "RE-77120",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-11-20",
+            "amount_cents": 12990
+          }
+        ]
+      }
+    },
+    {
+      "id": "invoice-due-immediately-de",
+      "note": "Invoice payable immediately: a payment fact without a date.",
+      "text": "Tischlerei Holzwurm\nWerkstattweg 3 · 12345 Musterstadt\n\nRechnung Nr. 2026-311\nDatum: 05.12.2026\n\nReparatur Gartentor, Arbeitszeit und Material\nRechnungsbetrag: 245,00 EUR\n\nDer Betrag ist sofort fällig. Bitte überweisen Sie auf das Konto der Tischlerei Holzwurm.",
+      "expected": {
+        "date": "2026-12-05",
+        "correspondent": "Tischlerei Holzwurm",
+        "kommunikationsart": "Rechnung",
+        "language": "de",
+        "reference_number": "2026-311",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": null,
+            "amount_cents": 24500
+          }
+        ]
+      }
+    },
+    {
+      "id": "insurance-renewal-cancel-by-de",
+      "note": "Renewal notice with the last day to cancel and a price change.",
+      "text": "Beispiel Versicherung AG · 80000 Musterburg\n\nFrau Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nMusterburg, 02.11.2026\n\nVerlängerung Ihrer Hausratversicherung HR-44-120-771\n\nIhr Vertrag verlängert sich zum 01.01.2027 um ein weiteres Jahr. Der Jahresbeitrag steigt ab dann von 96,00 EUR auf 108,00 EUR. Sie können den Vertrag bis zum 30.11.2026 in Textform kündigen.\n\nMit freundlichen Grüßen\nIhre Beispiel Versicherung",
+      "expected": {
+        "date": "2026-11-02",
+        "correspondent": "Beispiel Versicherung",
+        "language": "de",
+        "reference_number": "HR-44-120-771",
+        "facts": [
+          {
+            "kind": "cancel_by",
+            "due_date": "2026-11-30"
+          },
+          {
+            "kind": "price_change",
+            "due_date": "2027-01-01",
+            "amount_cents": 10800
+          }
+        ]
+      }
+    },
+    {
+      "id": "appointment-dentist-de",
+      "note": "Appointment confirmation.",
+      "text": "Zahnarztpraxis Dr. Lindner\nBahnhofstraße 8 · 12345 Musterstadt\n\nMusterstadt, 20.11.2026\n\nTerminbestätigung\n\nSehr geehrter Herr Beispiel,\n\nwir bestätigen Ihren Termin zur Kontrolle am Dienstag, 12.01.2027, um 09:15 Uhr. Bitte bringen Sie Ihr Bonusheft mit. Eine Absage ist bis 24 Stunden vorher kostenfrei möglich.\n\nIhr Praxisteam",
+      "expected": {
+        "date": "2026-11-20",
+        "correspondent": "Zahnarztpraxis Dr. Lindner",
+        "language": "de",
+        "facts": [
+          {
+            "kind": "appointment",
+            "due_date": "2027-01-12"
+          }
+        ]
+      }
+    },
+    {
+      "id": "information-letter-no-fact-de",
+      "note": "Plain information letter: the empty list is the right answer.",
+      "text": "Stadtwerke Musterstadt GmbH\nAm Wasserturm 4 · 12345 Musterstadt\n\nMusterstadt, 03.12.2026\n\nInformation zu unseren neuen Öffnungszeiten\n\nSehr geehrte Kundinnen und Kunden,\n\nunser Kundencenter ist ab sofort auch samstags von 9 bis 12 Uhr für Sie da. Wir freuen uns auf Ihren Besuch.\n\nIhr Stadtwerke-Team",
+      "expected": {
+        "date": "2026-12-03",
+        "correspondent": "Stadtwerke Musterstadt",
+        "language": "de",
+        "facts": []
       }
     }
   ]

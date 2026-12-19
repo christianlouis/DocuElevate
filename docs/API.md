@@ -1805,6 +1805,25 @@ Send a processed file to Google Drive.
 }
 ```
 
+## Document facts
+
+A processed document can carry facts: things the reader must do or know by a date. Extraction finds them
+(`source` is `ai`); a person can add, edit, finish or dismiss them (`source` becomes `user` after an edit).
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/files/{id}/facts` | List the facts of a document, sorted by due date. |
+| `POST /api/files/{id}/facts` | Add a fact by hand. Needs `kind` and `label`; `due_date` is required except for `payment_due`; an amount needs `currency`. |
+| `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. |
+| `DELETE /api/facts/{id}` | Delete a fact that was created by hand. Facts from extraction can only be dismissed (`409`). |
+
+`kind` is one of `payment_due`, `deadline`, `appointment`, `contract_end`, `cancel_by`, `price_change`. Dates are
+`YYYY-MM-DD`, amounts are integer cents. The IBAN is checked (mod 97) and stored encrypted. Reading needs
+viewer access to the document, changing needs editor access. When a document is processed again, open facts
+from extraction are replaced; facts a person edited, finished or dismissed stay. A due date more than 30 days in
+the past is stored as `done`. Advertising and newsletters never get facts, and nothing is extracted while AI is
+switched off for the account.
+
 ## Integrations
 
 Manage per-user integrations (sources and destinations). All endpoints require authentication and are scoped to the current user's integrations. Subscription-tier quota enforcement is applied on creation.
