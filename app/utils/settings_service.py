@@ -3533,6 +3533,36 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "paperless_create_correspondents": {
+        "category": "Storage Providers",
+        "description": (
+            "Create a correspondent in Paperless-ngx when the extracted one does not exist yet. Existing ones are matched by name, ignoring case. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "paperless_create_document_types": {
+        "category": "Storage Providers",
+        "description": (
+            "Create a document type in Paperless-ngx when the extracted one does not exist yet. When off, the document arrives without a type and the delivery step says so. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "paperless_create_tags": {
+        "category": "Storage Providers",
+        "description": (
+            "Create tags in Paperless-ngx when an extracted tag does not exist yet. When off, unknown tags are left out and listed in the delivery step. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "reminder_time_zone": {
         "category": "Notifications",
         "description": (

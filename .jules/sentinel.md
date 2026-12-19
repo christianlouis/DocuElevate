@@ -234,3 +234,11 @@
 - **Vulnerability.** A reusable secret could leak through validation, task arguments or parser diagnostics. A shared file could expose another account's password labels or let an editor select that account's credentials.
 - **Learning.** The general encryption helper can return its input. Document access alone does not grant access to personal credentials. Processing logs can also be promoted to visible steps.
 - **Prevention.** Refuse plaintext fallback, scope every entry to its owner and return only explicit public fields. Include ciphertext in key rotation and remove entries during account deletion. Validate bodies without reflecting errors. Keep labels and attempts out of shared views and step backfills. Send saved sets through a private pipe, count manual requests once per document, kill a stalled check at the common deadline and retain the encrypted source until successful processing. Require account opt-in for automatic saving. Save only after successful owner unlocks, never on a shared editor’s behalf. Prevent SQLite from reusing deleted password IDs, serialize per-account changes and capture the public response before commit. Remove private password logs before a document is detached or reassigned. Show only allowlisted protection properties on the owner’s file page. Never retain the PDF encryption dictionary or key material.
+
+## 2026-12-19 - Paperless destination address was not checked when saved from the form
+**Vulnerability:** The destination form stores a Paperless address as `url`, but the host check
+(`_INTEGRATION_HOST_KEYS`) and the upload both read `host`. An integration saved from the form skipped the
+private-address check, and the upload failed with "missing host".
+**Learning:** A check keyed by field name silently passes when the form and the backend name the field differently.
+**Prevention:** `PAPERLESS` now lists both `host` and `url`, and the upload accepts either. A test sends a metadata
+address through both keys.

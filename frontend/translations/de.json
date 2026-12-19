@@ -3376,5 +3376,11 @@
   "reminders.prefs_hint": "Eine Nachricht pro Tag ab 07:00 Uhr. Die Push-Nachricht zeigt nur Zahlen; E-Mail und die Mitteilung in der App zeigen die Einzelheiten.",
   "reminders.lead_7d": "7 Tage vorher erinnern",
   "reminders.lead_1d": "1 Tag vorher erinnern",
-  "reminders.push": "Push aufs Handy senden"
+  "reminders.push": "Push aufs Handy senden",
+  "integrations.paperless_handover": "Was DocuElevate mitgibt",
+  "integrations.paperless_handover_hint": "Titel, Datum, Korrespondent, Dokumenttyp und Tags gehen mit jedem Dokument mit. Vorhandene Einträge werden über den Namen gefunden.",
+  "integrations.paperless_preset": "Paperless-ngx (empfohlene Einstellungen)",
+  "integrations.paperless_create_correspondents": "Fehlende Korrespondenten anlegen (empfohlen: ein Absender ist immer aufhebenswert)",
+  "integrations.paperless_create_types": "Fehlende Dokumenttypen anlegen (aus: hält deine Typenliste ordentlich)",
+  "integrations.paperless_create_tags": "Fehlende Tags anlegen (aus: unbekannte Tags werden übersprungen und im Zustellschritt genannt)"
 }
