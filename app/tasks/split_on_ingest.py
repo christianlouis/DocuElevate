@@ -34,8 +34,10 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord
 from app.tasks.document_split import STATUS_NEEDS_REVIEW, STATUS_PROPOSED, analyse_pdf, store_proposal
+from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
+from app.utils.separator_codes import sheet_before
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +77,19 @@ def write_parts(pdf_path: str, parts: list[tuple[int, int]], out_dir: str, stem:
 def _parts_from_values(values: dict) -> list[tuple[int, int]]:
     data = json.loads(values.get("parts") or "{}")
     return [(int(p["start_page"]), int(p["end_page"])) for p in data.get("parts", [])]
+
+
+def _sheets_before_parts(values: dict) -> list[str | None]:
+    """Return, per proposed part, the id of the separator sheet directly in front of it (#1487)."""
+    try:
+        data = json.loads(values.get("parts") or "{}")
+    except ValueError:
+        return []
+    codes = {int(page): str(sheet) for page, sheet in (data.get("separator_codes") or {}).items()}
+    if not codes:
+        return []
+    skipped = data.get("skipped_pages") or []
+    return [sheet_before(int(part["start_page"]), codes, skipped) for part in data.get("parts", [])]
 
 
 def _close_parent_steps(db, file_id: int, message: str) -> None:
@@ -155,6 +170,7 @@ def _hand_on_parts(task_id: str, file_id: int) -> dict:
                 owner_id=ingest.get("owner_id"),
                 source_integration_id=ingest.get("source_integration_id"),
                 split_parent_id=file_id,
+                recipient_sheet_id=part.get("sheet_id"),
             )
         with SessionLocal() as db:
             row, data = _load_outbox(db, file_id)
@@ -267,7 +283,17 @@ def _check_and_hand_on(
             values = {**values, "status": STATUS_NEEDS_REVIEW, "detail": f"write_failed:{type(exc).__name__}"}
             written = []
 
+    sheet_ids = _sheets_before_parts(values)
     if len(written) < 2:
+        if len(sheet_ids) == 1 and sheet_ids[0]:
+            # One document behind a sheet printed for a person: the whole scan goes to that person too.
+            with SessionLocal() as db:
+                add_sheet_recipient(db, file_id, sheet_ids[0], owner_id)
+                db.commit()
+                # A sheet can hand a Tribe inbox document to a person: follow the new owner.
+                record = db.get(FileRecord, file_id)
+                if record is not None and record.owner_id:
+                    owner_id = record.owner_id
         # Hand on first, then record the result: if the record is lost, the sweep hands the scan on again,
         # which at worst processes it twice instead of never.
         _continue_in_one_piece(file_id, path, name, owner_id, source_integration_id)
@@ -289,7 +315,10 @@ def _check_and_hand_on(
         "owner_id": owner_id,
         "source_integration_id": source_integration_id,
         "dir": _split_dir(file_id),
-        "parts": [{"path": p, "name": n, "queued": False} for p, n in written],
+        "parts": [
+            {"path": p, "name": n, "queued": False, "sheet_id": sheet_ids[i] if i < len(sheet_ids) else None}
+            for i, (p, n) in enumerate(written)
+        ],
     }
     with SessionLocal() as db:
         store_proposal(db, file_id, {**values, "status": STATUS_APPLYING, "parts": json.dumps(decided)})

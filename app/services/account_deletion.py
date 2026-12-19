@@ -382,6 +382,15 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             db.query(ImapMessageLedger).filter(ImapMessageLedger.owner_key == owner_id).delete(
                 synchronize_session=False
             )
+        # Separator sheets printed by or for the account (#1487); the mapped sweep
+        # only knows owner/user columns.
+        from app.models import SeparatorSheet
+
+        dependent_deleted += (
+            db.query(SeparatorSheet)
+            .filter((SeparatorSheet.recipient_id == owner_id) | (SeparatorSheet.created_by == owner_id))
+            .delete(synchronize_session=False)
+        )
         # The mapped owner sweep includes PdfPassword in multi-user mode.
         # The single-account vault uses a fixed key even for a named login.
         if not settings.multi_user_enabled:

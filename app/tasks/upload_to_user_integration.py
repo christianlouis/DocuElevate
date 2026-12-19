@@ -1528,7 +1528,11 @@ def upload_to_user_integration(
         if file_id is not None and file_record is None:
             raise ValueError(f"FileRecord {file_id} not found")
         if file_record is not None and file_record.owner_id != owner_id:
-            raise ValueError("File does not belong to the destination owner")
+            from app.utils.document_recipients import is_delivery_recipient
+
+            # A recipient of the document (#1487) gets a copy in their own destination.
+            if not is_delivery_recipient(db, int(file_record.id), owner_id):
+                raise ValueError("File does not belong to the destination owner")
 
         # Parse config (non-sensitive) and decrypt credentials (sensitive)
         try:
