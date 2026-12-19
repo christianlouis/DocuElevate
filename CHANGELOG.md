@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.264.0 (2026-12-19)
+
+### Features
+
+- Tax relevance of documents with year and category (#1529)
+  ([#1561](https://github.com/christianlouis/DocuElevate/pull/1561),
+  [`632b9d1`](https://github.com/christianlouis/DocuElevate/commit/632b9d1a2b64a20603601e652c7f40d0724e7e32))
+
+
 ## v0.263.0 (2026-12-19)
 
 ### Features
