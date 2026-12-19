@@ -10,6 +10,109 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.265.0 (2026-12-19)
+
+### Features
+
+- Tax folder per year and person with ZIP export for the tax adviser (#1530)
+  ([#1562](https://github.com/christianlouis/DocuElevate/pull/1562),
+  [`07284c9`](https://github.com/christianlouis/DocuElevate/commit/07284c9178aa2cba54c89c96599dce3bd578e21f))
+
+
+## v0.264.0 (2026-12-19)
+
+### Features
+
+- Tax relevance of documents with year and category (#1529)
+  ([#1561](https://github.com/christianlouis/DocuElevate/pull/1561),
+  [`632b9d1`](https://github.com/christianlouis/DocuElevate/commit/632b9d1a2b64a20603601e652c7f40d0724e7e32))
+
+
+## v0.263.0 (2026-12-19)
+
+### Features
+
+- Calendar subscription for due dates as ICS feed (#1526)
+  ([#1556](https://github.com/christianlouis/DocuElevate/pull/1556),
+  [`8b4274b`](https://github.com/christianlouis/DocuElevate/commit/8b4274be2fd3d647a81463e05f5c850019256dd2))
+
+
+## v0.262.0 (2026-12-19)
+
+### Features
+
+- Paperless-ngx Begleiter: Felder übergeben, Voreinstellung, Anleitung (#1540)
+  ([#1554](https://github.com/christianlouis/DocuElevate/pull/1554),
+  [`153dcdc`](https://github.com/christianlouis/DocuElevate/commit/153dcdc4189f947aee39484929b4d84bab136514))
+
+
+## v0.261.0 (2026-12-19)
+
+### Features
+
+- Tägliche Erinnerungen für Termine und Zahlungen (#1525)
+  ([#1552](https://github.com/christianlouis/DocuElevate/pull/1552),
+  [`90470b9`](https://github.com/christianlouis/DocuElevate/commit/90470b947998227e100710081241a701d050e399))
+
+
+## v0.260.0 (2026-12-19)
+
+### Features
+
+- Seite „Das steht an“, Startseiten-Kachel und Fakten am Dokument (#1524)
+  ([#1551](https://github.com/christianlouis/DocuElevate/pull/1551),
+  [`adb60b8`](https://github.com/christianlouis/DocuElevate/commit/adb60b81b4c6152b5b77ecf680c74500b398bdd2))
+
+
+## v0.259.0 (2026-12-19)
+
+### Features
+
+- Fakten zum Dokument: Fristen, Zahlungen, Vertragsdaten (#1523)
+  ([#1550](https://github.com/christianlouis/DocuElevate/pull/1550),
+  [`3b6dd98`](https://github.com/christianlouis/DocuElevate/commit/3b6dd98471cf530fc7cb3a0fcef6249c3f18da01))
+
+
+## v0.258.0 (2026-12-19)
+
+### Features
+
+- Scanner-Einrichtungsassistent mit Live-Testscan (#1533)
+  ([#1549](https://github.com/christianlouis/DocuElevate/pull/1549),
+  [`8be2d5b`](https://github.com/christianlouis/DocuElevate/commit/8be2d5b9865e671bd8fa3b7c348f486308368e16))
+
+
+## v0.257.0 (2026-12-19)
+
+### Features
+
+- Push when a document needs review or delivery failed (#1497)
+  ([#1547](https://github.com/christianlouis/DocuElevate/pull/1547),
+  [`72e1695`](https://github.com/christianlouis/DocuElevate/commit/72e16955596f8634439ffdcac7369fd298168073))
+
+- **mobile**: Link to the web pages for setup, account and Tribe (#1499)
+  ([#1548](https://github.com/christianlouis/DocuElevate/pull/1548),
+  [`69a2188`](https://github.com/christianlouis/DocuElevate/commit/69a21881bdaa715c711758a3b140b257be5ff843))
+
+
+## v0.256.0 (2026-12-19)
+
+### Features
+
+- **mobile**: Review a document and correct its metadata (#1496)
+  ([#1546](https://github.com/christianlouis/DocuElevate/pull/1546),
+  [`154ff4f`](https://github.com/christianlouis/DocuElevate/commit/154ff4f506f6c44406c6fe6c33a2c1ee0c2be4ce))
+
+
+## v0.255.0 (2026-12-19)
+
+### Features
+
+- **mobile**: Act on failed and undelivered documents (#1495)
+  ([#1521](https://github.com/christianlouis/DocuElevate/pull/1521),
+  [`8f79b96`](https://github.com/christianlouis/DocuElevate/commit/8f79b960ce9923d017d7eaaa0bceee44974336a9))
+
+
 ## v0.254.0 (2026-12-19)
 
 ### Features

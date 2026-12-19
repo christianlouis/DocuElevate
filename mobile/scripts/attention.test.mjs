@@ -67,3 +67,62 @@ test("review items become one group named by the caller", () => {
   assert.equal(groups[0].files[0].filename, "scan.pdf");
   assert.deepEqual(attention.mapReviewGroups({ items: [] }, "a", "b"), []);
 });
+
+test("action keys map to app buttons, retry and reprocess collapse, unknown keys are ignored", () => {
+  assert.deepEqual(attention.mapActions(["retry", "reprocess"]), ["retry"]);
+  assert.deepEqual(attention.mapActions(["unlock"]), ["unlock"]);
+  assert.deepEqual(attention.mapActions(["resend", "skip", "bulk_magic"]), ["resend", "skip"]);
+  assert.deepEqual(attention.mapActions(undefined), []);
+});
+
+test("delivery buttons need a destination, failed groups carry theirs through", () => {
+  const groups = attention.mapGroups({
+    groups: [
+      {
+        cause: "sign_in",
+        title: "t",
+        actions: ["resend", "skip"],
+        destination: { name: "Dropbox", type: "dropbox" },
+        files: [{ id: 1, filename: "a" }],
+      },
+      { cause: "sign_in", title: "t", actions: ["resend", "skip"], destination: null, files: [{ id: 2, filename: "b" }] },
+      { cause: "password", title: "p", actions: ["unlock"], files: [{ id: 3, filename: "c" }] },
+    ],
+  });
+  assert.equal(groups[0].destinationStep, "upload_to_dropbox");
+  assert.deepEqual(groups[0].actions, ["resend", "skip"]);
+  assert.deepEqual(groups[1].actions, []);
+  assert.deepEqual(groups[2].actions, ["unlock"]);
+});
+
+test("a finished document leaves its group and empty groups disappear", () => {
+  const groups = attention.mapGroups({
+    groups: [
+      { cause: "a", title: "a", files: [{ id: 1, filename: "x" }, { id: 2, filename: "y" }] },
+      { cause: "b", title: "b", files: [{ id: 1, filename: "x" }] },
+    ],
+  });
+  const next = attention.removeFile(groups, 1, groups[1].key);
+  assert.equal(next.length, 1);
+  assert.equal(next[0].files.length, 2);
+  assert.equal(attention.removeFile(next, 1, next[0].key)[0].files.length, 1);
+});
+
+test("review items keep the queue item id next to the document id", () => {
+  const groups = attention.mapReviewGroups(
+    { items: [{ id: 9, file_id: 4, file: { document_title: "Brief" } }] },
+    "t",
+    "h"
+  );
+  assert.equal(groups[0].files[0].id, 4);
+  assert.equal(groups[0].files[0].itemId, 9);
+});
+
+test("a push names the list to open; anything else keeps the old behaviour", () => {
+  assert.equal(attention.listFromNotificationData({ list: "review", file_id: 3 }), "review");
+  assert.equal(attention.listFromNotificationData({ list: "delivery" }), "delivery");
+  assert.equal(attention.listFromNotificationData({ list: "failed" }), "failed");
+  assert.equal(attention.listFromNotificationData({ list: "other", file_id: 3 }), null);
+  assert.equal(attention.listFromNotificationData({ file_id: 3 }), null);
+  assert.equal(attention.listFromNotificationData(null), null);
+});

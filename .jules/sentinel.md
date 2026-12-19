@@ -234,3 +234,37 @@
 - **Vulnerability.** A reusable secret could leak through validation, task arguments or parser diagnostics. A shared file could expose another account's password labels or let an editor select that account's credentials.
 - **Learning.** The general encryption helper can return its input. Document access alone does not grant access to personal credentials. Processing logs can also be promoted to visible steps.
 - **Prevention.** Refuse plaintext fallback, scope every entry to its owner and return only explicit public fields. Include ciphertext in key rotation and remove entries during account deletion. Validate bodies without reflecting errors. Keep labels and attempts out of shared views and step backfills. Send saved sets through a private pipe, count manual requests once per document, kill a stalled check at the common deadline and retain the encrypted source until successful processing. Require account opt-in for automatic saving. Save only after successful owner unlocks, never on a shared editor’s behalf. Prevent SQLite from reusing deleted password IDs, serialize per-account changes and capture the public response before commit. Remove private password logs before a document is detached or reassigned. Show only allowlisted protection properties on the owner’s file page. Never retain the PDF encryption dictionary or key material.
+
+## 2026-12-19 - Paperless destination address was not checked when saved from the form
+**Vulnerability:** The destination form stores a Paperless address as `url`, but the host check
+(`_INTEGRATION_HOST_KEYS`) and the upload both read `host`. An integration saved from the form skipped the
+private-address check, and the upload failed with "missing host".
+**Learning:** A check keyed by field name silently passes when the form and the backend name the field differently.
+**Prevention:** `PAPERLESS` now lists both `host` and `url`, and the upload accepts either. A test sends a metadata
+address through both keys.
+
+## 2026-12-19 - Calendar feed is a public endpoint with a secret URL (#1526)
+**Vulnerability:** Calendar apps cannot log in, so `GET /calendar/{token}.ics` has no session. Anyone with the URL reads
+the owner's open due dates; a leaked URL (access log, proxy log, browser history) would expose them.
+**Learning:** A secret in a path ends up in every log line unless it is masked, and a stored plain token turns a
+database read into access to every feed.
+**Prevention:** The token is 32 random bytes, stored only as a SHA-256 hash, one per owner; a new link replaces the
+old one and "switch off" deletes it. The feed carries label, amount, correspondent and a login-protected document
+link, never document text, IBAN, evidence or file names, and only for the owner's own documents. Every failure is a
+bare 404, requests are limited to 60 per hour and client address, and the path is masked in the audit log and in the
+`uvicorn.access` log (`app/utils/log_masking.py`). The response is `no-store`. Reverse proxies in front of the
+instance still log the URL; operators should mask `/calendar/*.ics` there too.
+
+## 2026-12-19 - Tax folder export: ZIP of sensitive documents with a public download link (#1530)
+**Vulnerability:** The tax folder gathers health, donation and income documents into one ZIP, and the tax adviser
+gets a link that needs no login. A leaked link or a crafted file name inside the ZIP would be serious.
+**Learning:** `SharedLink` belongs to a single document, so the ZIP could not reuse it without becoming a fake
+document in every list. A ZIP builder that trusts stored paths or names can read files outside the work directory or
+write `../` entries.
+**Prevention:** The ZIP is a `tax_exports` row owned by one user. The download token is 32 random bytes stored only as
+a SHA-256 hash, valid for at most 24 hours and never longer than the file; the file and the row are deleted hourly
+once past that. Only files that resolve inside the work directory are read, every name in the ZIP goes through
+`sanitize_filename`, and CSV cells that start with a formula character get a leading quote. The folder shows only
+items on the user's own documents and documents shared with them, so a Tribe admin has no extra view. Failures on the
+public route are a bare 404, requests are rate limited, and `/tax-export/<token>` is masked in the audit and access
+logs. Reverse proxies in front of the instance should mask that path too.

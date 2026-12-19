@@ -40,6 +40,7 @@ from app.tasks.document_split import scan_split_candidates  # noqa: F401
 from app.tasks.dropbox_corpus_import import run_dropbox_corpus_import  # noqa: F401
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf  # noqa: F401
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt  # noqa: F401
+from app.tasks.fact_reminders import send_fact_reminders  # noqa: F401
 from app.tasks.finalize_document_storage import finalize_document_storage  # noqa: F401
 from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
@@ -57,6 +58,7 @@ from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
+from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
 
 # Import new send tasks
@@ -141,6 +143,19 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.upload_to_user_integration.probe_paused_destinations",
         "schedule": crontab(minute="*/10"),
         "options": {"expires": 540},
+    },
+    # Dates and payments (#1525): hourly, the task itself waits for 07:00 in the instance time zone and marks
+    # what it sent, so a late worker still sends once and a second run sends nothing.
+    "send-fact-reminders": {
+        "task": "app.tasks.fact_reminders.send_fact_reminders",
+        "schedule": crontab(minute="10"),
+        "options": {"expires": 3000},
+    },
+    # Tax folder ZIP files live for 24 hours (#1530)
+    "delete-expired-tax-exports": {
+        "task": "app.tasks.tax_export.delete_expired_tax_exports",
+        "schedule": crontab(minute="25"),
+        "options": {"expires": 3000},
     },
     # Check credentials every 5 minutes
     "check-credentials-regularly": {

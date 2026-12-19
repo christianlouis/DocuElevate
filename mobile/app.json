@@ -90,6 +90,7 @@
       ],
       "./plugins/withShareExtension",
       "react-native-document-scanner-plugin",
+      "@react-native-community/datetimepicker",
       [
         "expo-build-properties",
         {

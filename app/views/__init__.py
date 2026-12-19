@@ -12,6 +12,7 @@ from app.views.api_tokens import router as api_tokens_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
+from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.views.compliance import router as compliance_router
 from app.views.db_wizard import router as db_wizard_router
 from app.views.devices import router as devices_router  # Mobile devices dashboard
@@ -34,6 +35,7 @@ from app.views.privacy_rules import router as privacy_rules_router
 from app.views.profile import router as profile_router  # User self-service profile
 from app.views.qr_login import router as qr_login_router  # QR code mobile login
 from app.views.queue import router as queue_router
+from app.views.scanner_setup import router as scanner_setup_router  # Scanner setup guide
 from app.views.scheduled_jobs import router as scheduled_jobs_router  # Scheduled batch jobs
 from app.views.search import router as search_router
 from app.views.settings import router as settings_router
@@ -44,8 +46,10 @@ from app.views.split_review import router as split_review_router  # Split propos
 from app.views.status import router as status_router
 from app.views.subscriptions import router as subscriptions_router  # Pricing + subscription pages
 from app.views.system_reset import router as system_reset_router  # System reset / factory reset
+from app.views.tax_folder import router as tax_folder_router  # Tax folder (#1530)
 from app.views.tribe_manage import router as tribe_manage_router
 from app.views.tribes import router as tribes_router
+from app.views.upcoming import router as upcoming_router  # What is coming up (#1524)
 from app.views.webhooks import router as webhooks_router
 from app.views.wizard import router as wizard_router
 
@@ -87,6 +91,10 @@ router.include_router(notifications_router)  # User notification dashboard
 router.include_router(scheduled_jobs_router)  # Admin scheduled batch jobs
 router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
+router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
+router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
+router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
+router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
 router.include_router(compliance_router)  # Compliance templates dashboard

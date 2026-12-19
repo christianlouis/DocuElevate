@@ -1,0 +1,45 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.calendar") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  {{ super() }}
+  <script src="/static/js/calendar-feed.js"></script>
+{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-3xl" x-data="calendarFeed()">
+  {{ ui.page_header(_("account.nav.calendar"), subtitle=_("calendar_feed.intro"), icon="fas fa-calendar-days") }}
+  <div x-ref="messages" data-error="{{ _('calendar_feed.error') }}" data-created="{{ _('calendar_feed.created') }}"
+       data-off="{{ _('calendar_feed.switched_off') }}">
+    <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
+    <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+  </div>
+  {% call ui.card(_("calendar_feed.card")) %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("calendar_feed.privacy") }}</p>
+    <p class="mt-3 text-sm text-gray-700" x-show="enabled === false" x-cloak>{{ _("calendar_feed.is_off") }}</p>
+    <p class="mt-3 text-sm text-gray-700" x-show="enabled && !url" x-cloak>{{ _("calendar_feed.is_on") }}</p>
+    <div class="mt-4" x-show="url" x-cloak>
+      <label class="block text-sm font-medium text-gray-700" for="calendar-feed-url">{{ _("calendar_feed.link") }}</label>
+      <input id="calendar-feed-url" x-ref="link" type="text" readonly :value="url"
+             class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" />
+      <p class="mt-2 text-sm text-gray-600">{{ _("calendar_feed.once") }}</p>
+      <div class="mt-2">
+        {{ ui.button(_("calendar_feed.copy"), size="sm", variant="secondary", icon="fas fa-copy", attrs={"@click": "copy()"}) }}
+        <span role="status" class="ml-2 text-sm text-green-700" x-show="copied" x-cloak>{{ _("calendar_feed.copied") }}</span>
+      </div>
+    </div>
+    <div class="mt-5 flex flex-wrap gap-3">
+      <template x-if="enabled === false">
+        {{ ui.button(_("calendar_feed.create"), icon="fas fa-link", attrs={"@click": "create()", ":disabled": "busy"}) }}
+      </template>
+      <template x-if="enabled">
+        {{ ui.button(_("calendar_feed.renew"), variant="secondary", icon="fas fa-rotate", attrs={"@click": "create()", ":disabled": "busy"}) }}
+      </template>
+      <template x-if="enabled">
+        {{ ui.button(_("calendar_feed.switch_off"), variant="secondary", icon="fas fa-ban", attrs={"@click": "switchOff()", ":disabled": "busy"}) }}
+      </template>
+    </div>
+    <p class="mt-4 text-sm text-gray-600">{{ _("calendar_feed.renew_hint") }}</p>
+  {% endcall %}
+</div>
+{% endblock %}

@@ -12,7 +12,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "SW-2026-104577"
+        "reference_number": "SW-2026-104577",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-11-17",
+            "amount_cents": 9421
+          }
+        ]
       }
     },
     {
@@ -40,7 +47,8 @@
         "correspondent": "Musterbank",
         "kommunikationsart": "Kontoauszug",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -56,6 +64,12 @@
         "reference_number": [
           "123/456/78901",
           null
+        ],
+        "facts": [
+          {
+            "kind": "deadline",
+            "due_date": "2026-08-21"
+          }
         ]
       }
     },
@@ -68,7 +82,8 @@
         "correspondent": "Hausverwaltung Sonnenhof",
         "kommunikationsart": "Vertrag",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -80,7 +95,8 @@
         "correspondent": "Bäckerei Korn",
         "kommunikationsart": "Quittung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -93,7 +109,8 @@
         "kommunikationsart": "Newsletter",
         "kommunikationskategorie": "Sonstige_Informationen",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -106,7 +123,8 @@
         "kommunikationsart": "Werbung",
         "kommunikationskategorie": "Sonstige_Informationen",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -118,7 +136,8 @@
         "kommunikationsart": "Privater_Brief",
         "kommunikationskategorie": "Private_Korrespondenz",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -130,7 +149,8 @@
         "kommunikationsart": "Privater_Brief",
         "kommunikationskategorie": "Private_Korrespondenz",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -145,7 +165,13 @@
           "Geschaeftliche_Kommunikation",
           "Finanz_und_Vertragsdokumente"
         ],
-        "language": "de"
+        "language": "de",
+        "facts": [
+          {
+            "kind": "appointment",
+            "due_date": "2026-11-05"
+          }
+        ]
       }
     },
     {
@@ -184,7 +210,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "HV-55-031-992"
+        "reference_number": "HV-55-031-992",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2027-01-02",
+            "amount_cents": 7854
+          }
+        ]
       }
     },
     {
@@ -203,7 +236,13 @@
           "Finanz_und_Vertragsdokumente"
         ],
         "language": "de",
-        "reference_number": "77812"
+        "reference_number": "77812",
+        "facts": [
+          {
+            "kind": "contract_end",
+            "due_date": "2026-12-31"
+          }
+        ]
       }
     },
     {
@@ -219,7 +258,14 @@
         "kommunikationsart": "Behoerdlicher_Brief",
         "kommunikationskategorie": "Amtliche_Postbehoerdliche_Dokumente",
         "language": "de",
-        "reference_number": "OA-32.1-2026-004417"
+        "reference_number": "OA-32.1-2026-004417",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-05-05",
+            "amount_cents": 2500
+          }
+        ]
       }
     },
     {
@@ -236,7 +282,14 @@
         "kommunikationsart": "Rechnung",
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
         "language": "de",
-        "reference_number": "PS-26-1189"
+        "reference_number": "PS-26-1189",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": null,
+            "amount_cents": 2564
+          }
+        ]
       }
     },
     {
@@ -254,7 +307,8 @@
           "Gewerbliche_Korrespondenz"
         ],
         "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
-        "language": "de"
+        "language": "de",
+        "facts": []
       }
     },
     {
@@ -296,7 +350,8 @@
         "date": null,
         "correspondent": "Versandhaus Nordlicht",
         "language": "de",
-        "reference_number": null
+        "reference_number": null,
+        "facts": []
       }
     },
     {
@@ -322,7 +377,278 @@
           "Finanz_und_Vertragsdokumente"
         ],
         "language": "de",
-        "reference_number": "SN-26-118204"
+        "reference_number": "SN-26-118204",
+        "facts": []
+      }
+    },
+    {
+      "id": "dunning-letter-de",
+      "note": "Dunning letter with a hard payment date and an IBAN.",
+      "text": "Versandhaus Nordlicht GmbH · Hafenweg 12 · 20000 Beispielstadt\n\nHerrn\nMax Beispiel\nLindenweg 7\n12345 Musterstadt\n\nBeispielstadt, 12.11.2026\n\nZahlungserinnerung zur Rechnung RE-77120\n\nSehr geehrter Herr Beispiel,\n\nleider konnten wir zu unserer Rechnung vom 15.10.2026 keinen Zahlungseingang feststellen. Bitte überweisen Sie den offenen Betrag von 129,90 EUR bis zum 20.11.2026 an:\nVersandhaus Nordlicht GmbH, IBAN DE89 3704 0044 0532 0130 00, Verwendungszweck RE-77120.\n\nMit freundlichen Grüßen\nIhre Buchhaltung",
+      "expected": {
+        "date": "2026-11-12",
+        "correspondent": "Versandhaus Nordlicht",
+        "language": "de",
+        "reference_number": "RE-77120",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": "2026-11-20",
+            "amount_cents": 12990
+          }
+        ]
+      }
+    },
+    {
+      "id": "invoice-due-immediately-de",
+      "note": "Invoice payable immediately: a payment fact without a date.",
+      "text": "Tischlerei Holzwurm\nWerkstattweg 3 · 12345 Musterstadt\n\nRechnung Nr. 2026-311\nDatum: 05.12.2026\n\nReparatur Gartentor, Arbeitszeit und Material\nRechnungsbetrag: 245,00 EUR\n\nDer Betrag ist sofort fällig. Bitte überweisen Sie auf das Konto der Tischlerei Holzwurm.",
+      "expected": {
+        "date": "2026-12-05",
+        "correspondent": "Tischlerei Holzwurm",
+        "kommunikationsart": "Rechnung",
+        "language": "de",
+        "reference_number": "2026-311",
+        "facts": [
+          {
+            "kind": "payment_due",
+            "due_date": null,
+            "amount_cents": 24500
+          }
+        ]
+      }
+    },
+    {
+      "id": "insurance-renewal-cancel-by-de",
+      "note": "Renewal notice with the last day to cancel and a price change.",
+      "text": "Beispiel Versicherung AG · 80000 Musterburg\n\nFrau Erika Beispiel\nLindenweg 7\n12345 Musterstadt\n\nMusterburg, 02.11.2026\n\nVerlängerung Ihrer Hausratversicherung HR-44-120-771\n\nIhr Vertrag verlängert sich zum 01.01.2027 um ein weiteres Jahr. Der Jahresbeitrag steigt ab dann von 96,00 EUR auf 108,00 EUR. Sie können den Vertrag bis zum 30.11.2026 in Textform kündigen.\n\nMit freundlichen Grüßen\nIhre Beispiel Versicherung",
+      "expected": {
+        "date": "2026-11-02",
+        "correspondent": "Beispiel Versicherung",
+        "language": "de",
+        "reference_number": "HR-44-120-771",
+        "facts": [
+          {
+            "kind": "cancel_by",
+            "due_date": "2026-11-30"
+          },
+          {
+            "kind": "price_change",
+            "due_date": "2027-01-01",
+            "amount_cents": 10800
+          }
+        ]
+      }
+    },
+    {
+      "id": "appointment-dentist-de",
+      "note": "Appointment confirmation.",
+      "text": "Zahnarztpraxis Dr. Lindner\nBahnhofstraße 8 · 12345 Musterstadt\n\nMusterstadt, 20.11.2026\n\nTerminbestätigung\n\nSehr geehrter Herr Beispiel,\n\nwir bestätigen Ihren Termin zur Kontrolle am Dienstag, 12.01.2027, um 09:15 Uhr. Bitte bringen Sie Ihr Bonusheft mit. Eine Absage ist bis 24 Stunden vorher kostenfrei möglich.\n\nIhr Praxisteam",
+      "expected": {
+        "date": "2026-11-20",
+        "correspondent": "Zahnarztpraxis Dr. Lindner",
+        "language": "de",
+        "facts": [
+          {
+            "kind": "appointment",
+            "due_date": "2027-01-12"
+          }
+        ]
+      }
+    },
+    {
+      "id": "information-letter-no-fact-de",
+      "note": "Plain information letter: the empty list is the right answer.",
+      "text": "Stadtwerke Musterstadt GmbH\nAm Wasserturm 4 · 12345 Musterstadt\n\nMusterstadt, 03.12.2026\n\nInformation zu unseren neuen Öffnungszeiten\n\nSehr geehrte Kundinnen und Kunden,\n\nunser Kundencenter ist ab sofort auch samstags von 9 bis 12 Uhr für Sie da. Wir freuen uns auf Ihren Besuch.\n\nIhr Stadtwerke-Team",
+      "expected": {
+        "date": "2026-12-03",
+        "correspondent": "Stadtwerke Musterstadt",
+        "language": "de",
+        "facts": []
+      }
+    },
+    {
+      "id": "tax-wage-statement",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Ausdruck der elektronischen Lohnsteuerbescheinigung 2025\nArbeitgeber: Beispiel Maschinenbau GmbH, Musterstadt\nArbeitnehmer: Max Beispiel\nBescheinigungszeitraum: 01.01.2025 – 31.12.2025\nBruttoarbeitslohn: 52.400,00 EUR\nEinbehaltene Lohnsteuer: 8.912,00 EUR\nSolidaritätszuschlag: 0,00 EUR\nAusgestellt am 28.02.2026.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "wage_statement"
+        }
+      }
+    },
+    {
+      "id": "tax-donation",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Zuwendungsbestätigung (Spendenbescheinigung)\nTierhilfe Musterstadt e.V.\nSpender: Max Beispiel\nBetrag der Zuwendung: 120,00 EUR (einhundertzwanzig Euro)\nTag der Spende: 12.05.2026\nDer Verein ist wegen Förderung des Tierschutzes als gemeinnützig anerkannt.\nMusterstadt, 15.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "donations"
+        }
+      }
+    },
+    {
+      "id": "tax-bank-certificate",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Jahressteuerbescheinigung 2026 nach § 45a EStG\nBeispielbank AG\nKunde: Max Beispiel, Depot 55-1234\nKapitalerträge 2026: 412,80 EUR\nEinbehaltene Kapitalertragsteuer: 103,20 EUR\nErstellt am 10.01.2027.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "capital_income"
+        }
+      }
+    },
+    {
+      "id": "tax-health-invoice",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Praxis Dr. Muster · Zahnärztin\nRechnung Nr. 2026-0388\nPatient: Max Beispiel\nBehandlung am 03.09.2026: Zahnersatz (Brücke)\nEigenanteil nach Kassenleistung: 842,50 EUR\nBitte zahlen Sie bis 30.09.2026.\nRechnungsdatum: 10.09.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "health"
+        }
+      }
+    },
+    {
+      "id": "tax-craftsman",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Elektro Beispiel e.K.\nRechnung 4711 vom 14.07.2026\nLeistungsort: Lindenweg 7, Musterstadt\nArbeitsleistung (Austausch Verteilerkasten): 640,00 EUR\nMaterial: 210,00 EUR\nSumme brutto: 1.011,50 EUR\nZahlung per Überweisung.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "household_services"
+        }
+      }
+    },
+    {
+      "id": "tax-childcare",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Kita Sonnenschein gGmbH\nBeitragsbescheinigung 2026\nKind: Anna Beispiel\nElternbeiträge Januar bis Dezember 2026: 3.480,00 EUR\nDavon Verpflegungsanteil: 540,00 EUR\nMusterstadt, 12.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "childcare"
+        }
+      }
+    },
+    {
+      "id": "tax-insurance",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Beispiel Versicherung AG\nBeitragsbescheinigung zur Berufsunfähigkeitsversicherung\nVersicherungsnehmer: Max Beispiel\nBeiträge 2026: 1.236,00 EUR\nZur Vorlage beim Finanzamt.\nDatum: 05.01.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "insurance_pension"
+        }
+      }
+    },
+    {
+      "id": "tax-work-expenses",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Büromöbel Beispiel GmbH\nRechnung vom 21.03.2026\nHöhenverstellbarer Schreibtisch für das häusliche Arbeitszimmer\nKunde: Max Beispiel\nBetrag brutto: 489,00 EUR\nBereits bezahlt per Karte.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "work_expenses"
+        }
+      }
+    },
+    {
+      "id": "tax-rental",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Hausverwaltung Beispiel GmbH\nJahresabrechnung Mietobjekt Gartenstraße 12, Wohnung 3\nEigentümer: Max Beispiel\nAbrechnungsjahr 2026\nMieteinnahmen: 9.600,00 EUR\nBewirtschaftungskosten: 2.140,00 EUR\nErstellt am 20.02.2027",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "rental"
+        }
+      }
+    },
+    {
+      "id": "tax-tax-office",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Finanzamt Musterstadt\nEinkommensteuerbescheid 2025\nSteuernummer 12/345/67890\nFestgesetzte Einkommensteuer: 7.215,00 EUR\nBereits geleistete Vorauszahlungen: 6.800,00 EUR\nNachzahlung: 415,00 EUR, fällig am 18.12.2026\nBescheid vom 14.11.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "tax_office"
+        }
+      }
+    },
+    {
+      "id": "tax-health-pharmacy",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Apotheke am Markt\nBeleg 88231 vom 02.04.2026\nRezeptpflichtige Arznei (Privatrezept) für Max Beispiel: 64,90 EUR\nBar bezahlt.",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "health"
+        }
+      }
+    },
+    {
+      "id": "tax-donation-old-year",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Wir danken Ihnen für Ihre Spende!\nKinderhilfe Beispiel e.V.\nSpendenbescheinigung für das Jahr 2025\nGesamtsumme Ihrer Spenden 2025: 75,00 EUR\nDiese Bescheinigung gilt als Zuwendungsbestätigung. Ausgestellt: 20.01.2026",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2025,
+          "category": "donations"
+        }
+      }
+    },
+    {
+      "id": "tax-none-newsletter",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Beispiel Shop Newsletter\nHerbst-Angebote: bis zu 30 % auf Gartenmöbel!\nJetzt zugreifen bis 31.10.2026.\nAbmelden",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-restaurant",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Restaurant Zur Linde\nRechnung vom 08.08.2026\nTisch 4: 2 Hauptgerichte, 2 Getränke\nSumme: 54,60 EUR\nPrivater Besuch, bar bezahlt.",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-private-letter",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Liebe Anna,\nvielen Dank für die schöne Karte zum Geburtstag. Wir sehen uns am 12. Dezember bei euch.\nViele Grüße\nMax",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
+      }
+    },
+    {
+      "id": "tax-none-electricity",
+      "note": "Tax relevance (#1529). Synthetic, invented people and numbers.",
+      "text": "Stadtwerke Musterstadt GmbH\nAbschlagsrechnung Dezember 2026\nRechnungsbetrag: 94,21 EUR\nBitte überweisen Sie bis 17.12.2026.\nRechnungsdatum 03.12.2026",
+      "expected": {
+        "tax": {
+          "relevant": false
+        }
       }
     }
   ]

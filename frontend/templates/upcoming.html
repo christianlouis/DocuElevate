@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ _("upcoming.title") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  <script src="/static/js/facts.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% from "components/facts.html" import fact_row with context %}
+{% set group_titles = {
+  "overdue": _("upcoming.group_overdue"),
+  "this_week": _("upcoming.group_this_week"),
+  "this_month": _("upcoming.group_this_month"),
+  "later": _("upcoming.group_later"),
+  "undated": _("upcoming.group_undated"),
+} %}
+<div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="upcomingPage({{ (current_locale | default('en')) | tojson }})">
+  {% call ui.page_header(_("upcoming.title"), subtitle=_("upcoming.intro"), icon="fas fa-calendar-check") %}
+    {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
+  {% endcall %}
+
+  <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="{{ _('upcoming.filter') }}">
+    {{ ui.button(_("upcoming.filter_open"), size="sm", attrs={"@click": "show('open')", ":class": "status === 'open' ? '' : 'opacity-70'", ":aria-pressed": "status === 'open'"}) }}
+    {{ ui.button(_("upcoming.filter_done"), variant="secondary", size="sm", attrs={"@click": "show('done')", ":class": "status === 'done' ? '' : 'opacity-70'", ":aria-pressed": "status === 'done'"}) }}
+    {{ ui.button(_("upcoming.filter_dismissed"), variant="secondary", size="sm", attrs={"@click": "show('dismissed')", ":class": "status === 'dismissed' ? '' : 'opacity-70'", ":aria-pressed": "status === 'dismissed'"}) }}
+  </div>
+
+  <p class="text-sm text-gray-500" x-show="!loaded" role="status">{{ _("common.loading") }}</p>
+  <div x-show="loadFailed" style="display: none">{{ ui.alert(_("upcoming.load_failed"), tone="danger") }}</div>
+  <p class="mb-4 text-sm text-red-800" role="alert" x-show="error" style="display: none">{{ _("upcoming.error") }}</p>
+
+  <div x-show="loaded && !loadFailed && !groups.length" style="display: none">
+    {{ ui.empty_state(_("upcoming.empty_title"), _("upcoming.empty_hint"), icon="fas fa-calendar-check") }}
+  </div>
+
+  <template x-for="group in groups" :key="group.key">
+    <section class="mb-6">
+      <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"
+          x-text="({{ group_titles | tojson }})[group.key]"></h2>
+      <ul class="divide-y divide-gray-100 rounded-lg bg-white shadow">
+        <template x-for="fact in group.items" :key="fact.id">
+          {{ fact_row(show_document=True, can_edit=True) }}
+        </template>
+      </ul>
+    </section>
+  </template>
+</div>
+{% endblock %}

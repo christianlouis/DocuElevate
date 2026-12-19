@@ -424,18 +424,26 @@ def embed_metadata_into_pdf(
                             file_record.ai_metadata = json.dumps(stored, ensure_ascii=False)
                         except Exception as json_exc:
                             logger.warning(f"[{task_id}] Could not serialise ai_metadata: {json_exc}")
+                    new_review_item = False
                     if metadata:
                         file_record.document_title = document_title(metadata, file_record.original_filename)
                         if not refile:
                             from app.api.review_queue import enqueue_low_confidence_review
 
-                            enqueue_low_confidence_review(
+                            review_item = enqueue_low_confidence_review(
                                 db,
                                 file_record,
                                 stored,
                                 settings.confidence_review_threshold,
                             )
+                            # A row without an id is new; an existing pending item keeps its id.
+                            new_review_item = review_item is not None and review_item.id is None
                     db.commit()
+                    if new_review_item:
+                        from app.utils.attention_push import notify_attention
+                        from app.utils.user_notification import EVENT_NEEDS_REVIEW
+
+                        notify_attention(owner_id, EVENT_NEEDS_REVIEW, file_id)
                     logger.info(f"[{task_id}] Updated database with processed_file_path and search fields")
 
                     _dispatch_metadata_updated_webhook(file_record, metadata, task_id)

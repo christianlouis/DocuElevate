@@ -14,6 +14,7 @@ import {
   type AttentionGroup,
   type AttentionSummary,
 } from "../utils/attention";
+import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
 import { checkMobileSupport } from "./mobileAuth";
@@ -438,6 +439,38 @@ class DocuElevateAPI {
       "/api/review-queue/?status=pending&limit=50"
     );
     return mapReviewGroups(data, title, hint);
+  }
+
+  /** Queue a failed document for processing again. */
+  async reprocessFile(fileId: number): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/reprocess`, { body: {} });
+  }
+
+  /** Unlock a password-protected PDF and queue it again.  The password is never stored. */
+  async unlockFile(fileId: number, password: string): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/unlock`, { body: { password } });
+  }
+
+  /** Send a document again to one destination, unchanged. */
+  async redeliverFile(fileId: number, destination: string): Promise<void> {
+    await this.request("POST", `/api/files/${fileId}/redeliver`, { body: { destination, mode: "as_is" } });
+  }
+
+  /** Stop sending a document to one destination. */
+  async skipDelivery(fileId: number, destination: string): Promise<void> {
+    await this.request("POST", "/api/files/skip-delivery", { body: { file_ids: [fileId], destination } });
+  }
+
+  /** Save corrections to a document's metadata (also closes its pending review). */
+  async patchFileMetadata(fileId: number, patch: MetadataPatch): Promise<void> {
+    await this.request("PATCH", `/api/files/${fileId}/metadata`, { body: patch });
+  }
+
+  /** Confirm a review item, with corrections or as it is. */
+  async resolveReviewItem(itemId: number, patch: MetadataPatch | null): Promise<void> {
+    await this.request("POST", `/api/review-queue/${itemId}/resolve`, {
+      body: patch ? { status: "resolved", metadata: patch } : { status: "resolved" },
+    });
   }
 
   /** Get the processing status for a single file by its ID. */

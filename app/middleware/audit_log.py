@@ -32,6 +32,8 @@ from typing import Callable
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.utils.log_masking import mask_feed_path
+
 logger = logging.getLogger(__name__)
 
 # Query-parameter / form-field names whose *values* must never appear in logs.
@@ -192,7 +194,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
 
     def _build_path_with_masked_query(self, request: Request) -> str:
         """Return the request path with sensitive query-param values masked."""
-        path = request.url.path
+        path = mask_feed_path(request.url.path)
         raw_query = request.url.query
         if raw_query:
             masked = mask_query_string(raw_query)

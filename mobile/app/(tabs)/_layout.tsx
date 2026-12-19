@@ -105,6 +105,14 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
           headerTitle: t("file_detail.title"),
         }}
       />
+      <Tabs.Screen
+        name="metadata-edit"
+        options={{
+          href: null,
+          title: t("metadata.edit"),
+          headerTitle: t("metadata.edit"),
+        }}
+      />
     </Tabs>
   );
 }

@@ -953,6 +953,103 @@ class DocumentReviewItem(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class DocumentFact(Base):
+    """Something the reader must do or know by a date, taken from a document (#1523).
+
+    ``source`` is ``ai`` for facts the extraction found and ``user`` for facts a person created or edited.
+    Only open ``ai`` facts are replaced when extraction runs again.
+    """
+
+    __tablename__ = "document_facts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String, nullable=True, index=True)
+    kind = Column(String(24), nullable=False)
+    due_date = Column(Date, nullable=True, index=True)
+    amount_cents = Column(Integer, nullable=True)
+    currency = Column(String(3), nullable=True)
+    payee = Column(String(200), nullable=True)
+    iban = Column(Text, nullable=True)  # stored encrypted (app.utils.encryption)
+    payment_reference = Column(String(200), nullable=True)
+    label = Column(String(200), nullable=False)
+    evidence = Column(String(300), nullable=True)
+    confidence = Column(Integer, nullable=True)
+    status = Column(String(12), nullable=False, default="open", index=True)
+    source = Column(String(4), nullable=False, default="ai")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    # Which reminders went out (#1525); a restart or a second run on the same day sends nothing twice.
+    reminded_7d = Column(DateTime(timezone=True), nullable=True)
+    reminded_1d = Column(DateTime(timezone=True), nullable=True)
+    reminded_due = Column(DateTime(timezone=True), nullable=True)
+    reminded_overdue = Column(DateTime(timezone=True), nullable=True)
+
+
+class TaxItem(Base):
+    """A document that belongs in the income tax return of a year (#1529).
+
+    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai`` or ``user``;
+    items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is;
+    ``None`` means the household.  A tax item never changes who may see the document.
+    """
+
+    __tablename__ = "tax_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String, nullable=True, index=True)
+    tax_year = Column(Integer, nullable=False, index=True)
+    person_owner_id = Column(String, nullable=True, index=True)
+    category = Column(String(32), nullable=False)
+    amount_cents = Column(Integer, nullable=True)
+    note = Column(String(300), nullable=True)
+    confidence = Column(Integer, nullable=True)
+    source = Column(String(4), nullable=False, default="ai")
+    status = Column(String(12), nullable=False, default="suggested", index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class TaxExport(Base):
+    """A ZIP of a tax folder for one year and person, kept for 24 hours (#1530).
+
+    ``share_token_hash`` is set when the owner hands the ZIP to a tax adviser; the download link needs no account
+    and dies with the file.  The ZIP and the row are removed by the cleanup task after ``expires_at``.
+    """
+
+    __tablename__ = "tax_exports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    tax_year = Column(Integer, nullable=False)
+    person_owner_id = Column(String, nullable=True)
+    include_unchecked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
+    file_path = Column(String, nullable=True)
+    item_count = Column(Integer, nullable=True)
+    share_token_hash = Column(String(64), nullable=True, unique=True, index=True)
+    share_expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class CalendarFeedToken(Base):
+    """Secret behind a user's calendar subscription URL (#1526).
+
+    Only the SHA-256 hash of the token is stored; the URL is shown once when it is created.
+    One row per owner, so a new link replaces the old one.
+    """
+
+    __tablename__ = "calendar_feed_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class AutomationHook(Base):
     """Zapier / Make.com compatible webhook subscription for automation triggers.
 

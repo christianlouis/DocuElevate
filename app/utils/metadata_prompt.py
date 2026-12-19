@@ -57,7 +57,19 @@ def build_metadata_prompt(text: str) -> str:
         "11. **confidence_score**: A numeric value (0-100) indicating the confidence level "
         "of the extracted metadata.\n"
         "12. **reference_number**: Extracted invoice/order/reference number if available.\n"
-        "13. **monetary_amounts**: A list of key monetary values detected in the document.\n\n"
+        "13. **monetary_amounts**: A list of key monetary values detected in the document.\n"
+        "14. **facts**: A list of things the reader must do or know by a date. Each entry is an object with "
+        '"kind" (one of payment_due, deadline, appointment, contract_end, cancel_by, price_change), '
+        '"due_date" (YYYY-MM-DD, may be null only for payment_due without a date), '
+        '"amount_cents" (integer, for payments and prices) with "currency" (ISO 4217), '
+        '"payee", "iban", "payment_reference", "label" (one short line in the document\'s language), '
+        '"evidence" (the sentence from the document, max 300 characters) and "confidence" (0-100). '
+        "An empty list is the normal case.\n"
+        '15. **tax**: Whether the document belongs in a private income tax return: an object with "relevant" '
+        '(true or false), "year" (the year the cost or income belongs to), "category" (one of wage_statement, '
+        "work_expenses, donations, health, insurance_pension, household_services, childcare, capital_income, "
+        'rental, tax_office, other), "amount_cents" (integer, optional), "note" (one short line, optional) and '
+        '"confidence" (0-100).\n\n'
         "### Important Rules:\n"
         "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
         "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
@@ -71,6 +83,12 @@ def build_metadata_prompt(text: str) -> str:
         "state a date with a year, leave the date out of the filename.\n"
         "- **Document Parties**: Extract sender and recipient only from document-level authorship or "
         "addressing. Do not use a report title, scope, or arbitrary person from a table as a party.\n"
+        "- **Facts**: Only include facts the text states. Write dates as YYYY-MM-DD. Resolve a relative "
+        'deadline (for example "within one month of notification") from the document date and give it a lower '
+        "confidence. Never invent a date or an IBAN. Advertising and newsletters have no facts.\n"
+        "- **Tax**: The year is the year the cost or income belongs to (usually the invoice or statement year), "
+        'never the scan date. When unsure, answer {"relevant": false}. Advertising and newsletters are never '
+        "tax relevant. This is a hint for the reader, not tax advice.\n"
         "- **Output Language**: Maintain the document's original language.\n\n"
         f"Extracted text:\n{text}\n\n"
         "Return only valid JSON with no additional commentary.\n"

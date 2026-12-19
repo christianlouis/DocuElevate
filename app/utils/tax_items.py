@@ -1,0 +1,138 @@
+"""Tax relevance of documents (#1529): validate the model's suggestion and keep one item per person.
+
+The model proposes ``tax`` inside the metadata JSON.  Everything it writes is checked here.  A suggestion is only
+``suggested``; nothing is ``confirmed`` without the user, except documents whose type names the category
+unmistakably (wage statement, bank tax certificate, donation receipt) when the document states the year.
+A tax item never changes who can see the document.  No amounts or notes are written to a log line.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import DocumentRecipient, FileRecord, TaxItem
+from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, normalize_category
+
+logger = logging.getLogger(__name__)
+
+STATUSES = ("suggested", "confirmed", "rejected")
+MAX_AMOUNT_CENTS = 10**10
+NO_TAX_COMMUNICATION = {"werbung", "newsletter"}
+
+
+def _int(value: Any) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_tax(raw: Any, metadata: dict[str, Any] | None = None, today: dt.date | None = None) -> dict[str, Any] | None:
+    """Return the validated suggestion of a model answer, or ``None`` when the document is not tax relevant.
+
+    The year must be plausible and not in the future, and the category must be a known key.  Advertising and
+    newsletters are never tax relevant.
+    """
+    metadata = metadata or {}
+    if str(metadata.get("kommunikationsart") or "").strip().lower() in NO_TAX_COMMUNICATION:
+        return None
+    if not isinstance(raw, dict) or raw.get("relevant") is not True:
+        return None
+    today = today or dt.date.today()
+    year = _int(raw.get("year"))
+    if year is None or not (MIN_YEAR <= year <= min(MAX_YEAR, today.year)):
+        return None
+    category = normalize_category(raw.get("category"))
+    if category is None:
+        return None
+    cents = _int(raw.get("amount_cents"))
+    if cents is not None and not (0 <= cents <= MAX_AMOUNT_CENTS):
+        cents = None
+    confidence = _int(raw.get("confidence"))
+    note = raw.get("note")
+    return {
+        "tax_year": year,
+        "category": category,
+        "amount_cents": cents,
+        "confidence": min(max(confidence, 0), 100) if confidence is not None else None,
+        "note": " ".join(note.split())[:300] if isinstance(note, str) and note.strip() else None,
+    }
+
+
+def persons_for(db: Session, record: FileRecord) -> list[str | None]:
+    """Whose return the document belongs to: its recipients when recorded (Trennung), else the owner."""
+    recipients = [
+        row.user_id
+        for row in db.query(DocumentRecipient)
+        .filter(DocumentRecipient.file_id == record.id)
+        .order_by(DocumentRecipient.id)
+        .all()
+    ]
+    owner: str | None = str(record.owner_id) if record.owner_id else None
+    return list(dict.fromkeys(recipients)) or [owner]
+
+
+def replace_ai_items(
+    db: Session, record: FileRecord, suggestion: dict[str, Any] | None, metadata: dict[str, Any] | None = None
+) -> int:
+    """Store the suggestion of a fresh extraction and return how many items were added.
+
+    Open ``ai`` suggestions are replaced.  Items a person created, confirmed or rejected stay as they are, and the
+    model's version of them is not added again.
+    """
+    metadata = metadata or {}
+    db.query(TaxItem).filter(
+        TaxItem.file_id == record.id, TaxItem.source == "ai", TaxItem.status == "suggested"
+    ).delete(synchronize_session=False)
+    if suggestion is None:
+        db.commit()
+        return 0
+    certain = certain_category(metadata.get("document_type"), metadata.get("title"))
+    category = certain or suggestion["category"]
+    status = "confirmed" if certain else "suggested"
+    known: set[tuple[Any, ...]] = {
+        (i.tax_year, i.category, i.person_owner_id) for i in db.query(TaxItem).filter_by(file_id=record.id)
+    }
+    added = 0
+    for person in persons_for(db, record):
+        if (suggestion["tax_year"], category, person) in known:
+            continue
+        db.add(
+            TaxItem(
+                file_id=record.id,
+                owner_id=record.owner_id,
+                person_owner_id=person,
+                tax_year=suggestion["tax_year"],
+                category=category,
+                amount_cents=suggestion["amount_cents"],
+                note=suggestion["note"],
+                confidence=suggestion["confidence"],
+                source="ai",
+                status=status,
+            )
+        )
+        added += 1
+    db.commit()
+    return added
+
+
+def item_to_dict(item: TaxItem) -> dict[str, Any]:
+    """Return the JSON shape the API uses."""
+    return {
+        "id": item.id,
+        "file_id": item.file_id,
+        "tax_year": item.tax_year,
+        "person_owner_id": item.person_owner_id,
+        "category": item.category,
+        "amount_cents": item.amount_cents,
+        "note": item.note,
+        "confidence": item.confidence,
+        "source": item.source,
+        "status": item.status,
+    }

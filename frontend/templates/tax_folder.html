@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ _("tax_folder.title") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  <script src="/static/js/tax-folder.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% set labels = {
+  "me": _("tax_folder.me"), "household": _("tax_folder.household"),
+  "hint_wage_statement": _("tax_folder.hint_wage_statement"), "hint_donations": _("tax_folder.hint_donations"),
+  "wage_statement": _("tax.category.wage_statement"), "work_expenses": _("tax.category.work_expenses"),
+  "donations": _("tax.category.donations"), "health": _("tax.category.health"),
+  "insurance_pension": _("tax.category.insurance_pension"), "household_services": _("tax.category.household_services"),
+  "childcare": _("tax.category.childcare"), "capital_income": _("tax.category.capital_income"),
+  "rental": _("tax.category.rental"), "tax_office": _("tax.category.tax_office"), "other": _("tax.category.other")
+} %}
+<div class="mx-auto max-w-5xl px-4 py-6" x-data="taxFolder({{ year }}, {{ (current_locale | default('en')) | tojson }}, {{ labels | tojson }})">
+  {{ ui.page_header(_("tax_folder.title"), subtitle=_("tax_folder.intro"), icon="fas fa-folder-open") }}
+  <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" style="display: none">{{ _("tax_folder.error") }}</p>
+  <p class="text-sm text-gray-500" x-show="loading">{{ _("common.loading") }}</p>
+
+  <template x-if="data">
+    <div>
+      <div class="mb-4 flex flex-wrap items-end gap-4">
+        <label class="block text-sm">
+          <span class="text-gray-700">{{ _("tax_folder.year") }}</span>
+          <select class="mt-1 block rounded border border-gray-300 px-2 py-1" x-model.number="year" @change="load()">
+            <template x-for="y in (data.years.includes(year) ? data.years : [year, ...data.years])" :key="y">
+              <option :value="y" :selected="y === year" x-text="y"></option>
+            </template>
+          </select>
+        </label>
+        <div role="tablist" class="flex flex-wrap gap-2" x-show="data.persons.length > 1">
+          <template x-for="p in data.persons" :key="p.key">
+            <button type="button" role="tab" class="rounded border px-3 py-1 text-sm"
+                    :class="p.key === person ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-300 text-gray-700'"
+                    :aria-selected="p.key === person" @click="person = p.key; load()" x-text="personLabel(p)"></button>
+          </template>
+        </div>
+      </div>
+
+      <template x-for="hint in data.hints" :key="hint.kind">
+        <p class="mb-2 rounded bg-yellow-50 px-3 py-2 text-sm text-yellow-900" x-text="hintText(hint)"></p>
+      </template>
+
+      <p class="mt-6 text-sm text-gray-500" x-show="!data.categories.length && !data.to_check.length">{{ _("tax_folder.empty") }}</p>
+
+      <section class="mb-6" x-show="data.to_check.length" style="display: none">
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="text-lg font-semibold text-gray-900">{{ _("tax_folder.to_check") }}</h2>
+          {{ ui.button(_("tax_folder.confirm_all"), size="sm", icon="fas fa-check-double", attrs={"@click": "confirmAll(null)", ":disabled": "busy"}) }}
+        </div>
+        <ul class="mt-2 divide-y divide-gray-100 rounded border border-gray-200">
+          <template x-for="item in data.to_check" :key="item.id">
+            <li class="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center">
+              <p class="min-w-0 flex-1 text-sm text-gray-900">
+                <a class="text-blue-600 hover:underline" :href="'/files/' + item.file_id" x-text="item.title"></a>
+                <span class="text-gray-500" x-text="' · ' + label(item.category)"></span>
+                <span class="text-gray-500" x-show="item.correspondent" x-text="' · ' + item.correspondent"></span>
+              </p>
+              <span class="flex gap-2">
+                {{ ui.button(_("tax.confirm"), size="sm", icon="fas fa-check", attrs={"@click": "patch(item, 'confirmed')", ":disabled": "busy"}) }}
+                {{ ui.button(_("tax.reject"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "patch(item, 'rejected')", ":disabled": "busy"}) }}
+              </span>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <template x-for="section in data.categories" :key="section.category">
+        <section class="mb-6">
+          <div class="flex flex-wrap items-baseline gap-3">
+            <h2 class="text-lg font-semibold text-gray-900" x-text="label(section.category)"></h2>
+            <span class="text-sm text-gray-600" x-text="money(section.confirmed_cents)"></span>
+            <span class="text-xs text-gray-500" x-show="section.suggested_cents" x-text="'+ ' + money(section.suggested_cents) + ' {{ _('tax.suggested') }}'"></span>
+          </div>
+          <ul class="mt-2 divide-y divide-gray-100 rounded border border-gray-200">
+            <template x-for="item in section.items" :key="item.id">
+              <li class="flex flex-wrap items-center gap-x-3 px-3 py-2 text-sm">
+                <span class="w-24 text-gray-600" x-text="date(item.date)"></span>
+                <span class="w-40 truncate text-gray-700" x-text="item.correspondent || ''"></span>
+                <a class="min-w-0 flex-1 truncate text-blue-600 hover:underline" :href="'/files/' + item.file_id" x-text="item.title"></a>
+                <span class="text-gray-900" x-text="item.amount_cents === null ? '' : money(item.amount_cents)"></span>
+                <span class="text-xs text-gray-500" x-show="item.status === 'suggested'">{{ _("tax.suggested") }}</span>
+              </li>
+            </template>
+          </ul>
+        </section>
+      </template>
+
+      <section class="rounded border border-gray-200 p-4" x-show="data.categories.length">
+        <h2 class="text-lg font-semibold text-gray-900">{{ _("tax_folder.export") }}</h2>
+        <p class="mt-1 text-sm text-gray-600">{{ _("tax_folder.export_hint") }}</p>
+        <label class="mt-3 flex items-center gap-2 text-sm text-gray-800">
+          <input type="checkbox" class="rounded border-gray-300" x-model="includeUnchecked"> {{ _("tax_folder.include_unchecked") }}
+        </label>
+        <div class="mt-3">
+          {{ ui.button(_("tax_folder.make_zip"), icon="fas fa-file-zipper", attrs={"@click": "startExport()", ":disabled": "busy || (exportState && exportState.status === 'pending')"}) }}
+        </div>
+        <template x-if="exportState">
+          <div class="mt-3 text-sm">
+            <p x-show="exportState.status === 'pending'" role="status">{{ _("tax_folder.building") }}</p>
+            <p x-show="exportState.status === 'failed'" role="alert" class="text-red-700">{{ _("tax_folder.failed") }}</p>
+            <div x-show="exportState.status === 'ready'" class="space-y-3">
+              <p>{{ _("tax_folder.ready") }}</p>
+              <a class="inline-block rounded bg-blue-600 px-3 py-1.5 text-white" :href="'/api/tax-folder/exports/' + exportState.id + '/download'">{{ _("tax_folder.download") }}</a>
+              <div>
+                <label class="text-gray-700">{{ _("tax_folder.link_hours") }}
+                  <select class="ml-2 rounded border border-gray-300 px-2 py-1" x-model.number="hours">
+                    <option value="1">1</option><option value="6">6</option><option value="24">24</option>
+                  </select>
+                </label>
+                {{ ui.button(_("tax_folder.make_link"), variant="secondary", size="sm", icon="fas fa-link", attrs={"@click": "share()", ":disabled": "busy"}) }}
+              </div>
+              <div x-show="shareUrl">
+                <input x-ref="link" type="text" readonly :value="shareUrl" class="block w-full rounded border border-gray-300 px-2 py-1 text-sm">
+                <p class="mt-1 text-gray-600">{{ _("tax_folder.link_once") }}</p>
+                {{ ui.button(_("calendar_feed.copy"), size="sm", variant="secondary", icon="fas fa-copy", attrs={"@click": "copy()"}) }}
+              </div>
+            </div>
+          </div>
+        </template>
+      </section>
+    </div>
+  </template>
+</div>
+{% endblock %}

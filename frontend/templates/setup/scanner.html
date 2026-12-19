@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}{{ _("scanner_guide.title") }} - DocuElevate{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="container mx-auto max-w-3xl px-4 py-8" x-data="scannerGuide({{ poll_seconds }}, {{ timeout_seconds }})">
+  {{ ui.page_header(_("scanner_guide.title"), subtitle=_("scanner_guide.intro"), icon="fas fa-print") }}
+
+  {# 1. The way in #}
+  {% call ui.card(_("scanner_guide.step_way"), extra_class="mb-6") %}
+    <div class="mt-3 space-y-2" role="radiogroup" aria-label="{{ _('scanner_guide.step_way') }}">
+      {% for way in ways %}
+      <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 text-sm">
+        <input type="radio" name="way" value="{{ way }}" x-model="way" class="mt-1" />
+        <span>
+          <span class="block font-semibold text-gray-900">{{ _("scanner_guide.way." ~ way) }}</span>
+          <span class="block text-gray-600">{{ _("scanner_guide.way." ~ way ~ "_hint") }}</span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+  {% endcall %}
+
+  {# 2. The address and the values for the device #}
+  <div x-show="way === 'email'" x-cloak>
+    {% call ui.card(_("scanner_guide.step_address"), extra_class="mb-6") %}
+      {% if mailboxes %}
+        <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.address_intro") }}</p>
+        <ul class="mt-2 space-y-1">
+          {% for address in mailboxes %}
+          <li><code class="rounded bg-gray-100 px-2 py-1 text-sm" data-testid="intake-address">{{ address }}</code></li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.no_mailbox") }}</p>
+        <p class="mt-2">{{ ui.button(_("scanner_guide.add_mailbox"), href="/imap-accounts", icon="fas fa-envelope-open-text") }}</p>
+      {% endif %}
+      {% if tribe_admin %}
+        <p class="mt-3 text-sm text-gray-600">{{ _("scanner_guide.tribe_note") }}</p>
+      {% endif %}
+      <h3 class="mt-5 text-sm font-semibold text-gray-900">{{ _("scanner_guide.values_title") }}</h3>
+      <dl class="mt-2 divide-y divide-gray-100 text-sm">
+        {% for setting in email_settings %}
+        <div class="flex justify-between gap-4 py-2">
+          <dt class="text-gray-600">{{ _("scanner_guide.setting." ~ setting.key) }}</dt>
+          <dd class="font-medium text-gray-900">{{ _(setting.value) if setting.translate_value else setting.value }}</dd>
+        </div>
+        {% endfor %}
+        <div class="flex justify-between gap-4 py-2">
+          <dt class="text-gray-600">{{ _("scanner_guide.setting.max_size") }}</dt>
+          <dd class="font-medium text-gray-900" data-testid="size-limit">{{ max_upload_mb }} MB</dd>
+        </div>
+      </dl>
+      <p class="mt-3 text-sm text-gray-600">{{ _("scanner_guide.size_note", limit=max_upload_mb) }}</p>
+    {% endcall %}
+
+    {# 3. Device hints #}
+    {% call ui.card(_("scanner_guide.step_devices"), extra_class="mb-6") %}
+      <div class="mt-3 space-y-2">
+        {% for vendor in vendors %}
+        <details class="rounded-lg border border-gray-200 p-3 text-sm">
+          <summary class="cursor-pointer font-semibold text-gray-900">{{ _("scanner_guide.vendor." ~ vendor.key ~ ".name") }}</summary>
+          <p class="mt-2 text-gray-700">{{ _("scanner_guide.vendor." ~ vendor.key ~ ".where") }}</p>
+          <p class="mt-2 text-gray-700"><strong>{{ _("scanner_guide.trap") }}</strong> {{ _("scanner_guide.vendor." ~ vendor.key ~ ".trap") }}</p>
+          {% if vendor.howto %}
+          <p class="mt-2"><a class="text-blue-700 underline" href="https://github.com/christianlouis/DocuElevate/blob/main/docs/howto/{{ vendor.howto }}">{{ _("scanner_guide.long_howto") }}</a></p>
+          {% endif %}
+        </details>
+        {% endfor %}
+      </div>
+    {% endcall %}
+  </div>
+
+  <div x-show="way === 'folder'" x-cloak>
+    {% call ui.card(_("scanner_guide.step_address"), extra_class="mb-6") %}
+      <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.folder_text") }}</p>
+      <p class="mt-2">{{ ui.button(_("scanner_guide.open_sources"), href="/integrations", icon="fas fa-plug") }}</p>
+    {% endcall %}
+  </div>
+
+  <div x-show="way === 'phone'" x-cloak>
+    {% call ui.card(_("scanner_guide.step_address"), extra_class="mb-6") %}
+      <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.phone_text") }}</p>
+      <p class="mt-2">{{ ui.button(_("scanner_guide.open_devices"), href="/account/devices", icon="fas fa-mobile-alt") }}</p>
+    {% endcall %}
+  </div>
+
+  {# 4. Separator sheets #}
+  {% call ui.card(_("scanner_guide.step_sheets"), extra_class="mb-6") %}
+    <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.sheets_text") }}</p>
+    <p class="mt-2">{{ ui.button(_("scanner_guide.sheets_button"), href="/account/separator-sheets", icon="fas fa-qrcode", variant="secondary") }}</p>
+  {% endcall %}
+
+  {# 5. Test scan #}
+  {% call ui.card(_("scanner_guide.step_test"), extra_class="mb-6") %}
+    <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.test_text") }}</p>
+    <p class="mt-2" x-show="state === 'idle'">
+      <button type="button" @click="start()" data-testid="start-test"
+              class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">{{ _("scanner_guide.test_start") }}</button>
+    </p>
+    <div x-show="state === 'waiting'" x-cloak role="status" class="mt-3 text-sm text-gray-700" data-testid="waiting">
+      <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i> {{ _("scanner_guide.test_waiting") }}
+    </div>
+    <div x-show="state === 'arrived'" x-cloak role="status" class="mt-3 rounded-lg bg-green-50 p-3 text-sm text-green-800" data-testid="arrived">
+      <p class="font-semibold">{{ _("scanner_guide.test_arrived") }}</p>
+      <template x-for="item in items" :key="item.id">
+        <p class="mt-1">
+          <a class="underline" :href="'/files/' + item.id" x-text="item.title || item.filename"></a>
+          <span x-show="item.sender" x-text="' · ' + item.sender"></span>
+          <span x-show="!item.recognised" class="text-green-700"> · {{ _("scanner_guide.test_reading") }}</span>
+        </p>
+      </template>
+    </div>
+    <div x-show="state === 'timeout'" x-cloak class="mt-3 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-900" data-testid="timeout">
+      <p class="font-semibold">{{ _("scanner_guide.test_timeout") }}</p>
+      <ul class="mt-2 list-disc space-y-1 pl-5">
+        <li>{{ _("scanner_guide.cause_address") }}</li>
+        <li>{{ _("scanner_guide.cause_size", limit=max_upload_mb) }}</li>
+        <li>{{ _("scanner_guide.cause_mail_server") }}</li>
+      </ul>
+      <p class="mt-3">
+        <button type="button" @click="start()" class="rounded-lg border border-yellow-700 px-3 py-1 text-sm font-semibold">{{ _("scanner_guide.test_again") }}</button>
+      </p>
+    </div>
+  {% endcall %}
+</div>
+
+<script>
+function scannerGuide(pollSeconds, timeoutSeconds) {
+  return {
+    way: 'email',
+    state: 'idle',
+    items: [],
+    since: null,
+    timer: null,
+    deadline: 0,
+    start() {
+      this.since = new Date().toISOString();
+      this.deadline = Date.now() + timeoutSeconds * 1000;
+      this.items = [];
+      this.state = 'waiting';
+      this.stop();
+      // Poll only while the page is visible: a hidden tab must not keep calling the server.
+      this.timer = setInterval(() => this.poll(), pollSeconds * 1000);
+      document.addEventListener('visibilitychange', this.onVisibility = () => {
+        if (document.hidden) { this.stop(); }
+        else if (this.state === 'waiting' && !this.timer) { this.timer = setInterval(() => this.poll(), pollSeconds * 1000); this.poll(); }
+      });
+    },
+    stop() {
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
+    },
+    async poll() {
+      if (document.hidden || this.state !== 'waiting') return;
+      if (Date.now() > this.deadline) { this.state = 'timeout'; this.stop(); return; }
+      try {
+        const response = await fetch('/api/scanner-guide/arrivals?since=' + encodeURIComponent(this.since));
+        if (!response.ok) return;
+        const data = await response.json();
+        if (data.arrived) { this.items = data.items; this.state = 'arrived'; this.stop(); }
+      } catch (error) { /* try again at the next tick */ }
+    },
+  };
+}
+</script>
+{% endblock %}

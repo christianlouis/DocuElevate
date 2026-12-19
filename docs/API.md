@@ -1805,6 +1805,60 @@ Send a processed file to Google Drive.
 }
 ```
 
+## Document facts
+
+A processed document can carry facts: things the reader must do or know by a date. Extraction finds them
+(`source` is `ai`); a person can add, edit, finish or dismiss them (`source` becomes `user` after an edit).
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/files/{id}/facts` | List the facts of a document, sorted by due date. |
+| `POST /api/files/{id}/facts` | Add a fact by hand. Needs `kind` and `label`; `due_date` is required except for `payment_due`; an amount needs `currency`. |
+| `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. |
+| `DELETE /api/facts/{id}` | Delete a fact that was created by hand. Facts from extraction can only be dismissed (`409`). |
+
+`kind` is one of `payment_due`, `deadline`, `appointment`, `contract_end`, `cancel_by`, `price_change`. Dates are
+`YYYY-MM-DD`, amounts are integer cents. The IBAN is checked (mod 97) and stored encrypted. Reading needs
+viewer access to the document, changing needs editor access. When a document is processed again, open facts
+from extraction are replaced; facts a person edited, finished or dismissed stay. A due date more than 30 days in
+the past is stored as `done`. Advertising and newsletters never get facts, and nothing is extracted while AI is
+switched off for the account.
+
+
+## Tax relevance
+
+A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.
+
+- `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
+- `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
+- `PATCH /api/tax-items/{id}` confirms (`status: confirmed`), rejects (`rejected`) or changes an item. A changed item belongs to the user and later extractions leave it alone.
+- `DELETE /api/tax-items/{id}` removes an item.
+- `GET /api/tax-items?year=&status=` lists the items on your own documents.
+
+When a document has recorded recipients (QR separator sheets), every recipient gets an item for their own return; otherwise the owner does.
+
+## Tax folder
+
+The tax folder (`/tax/{year}`) shows tax items per year and person: persons as tabs, a "to check" list, categories with sums, and modest hints (a wage statement or donation receipts existed last year but not this year). You see the items on your own documents and on documents shared with you; a Tribe admin gets no extra view.
+
+- `GET /api/tax-folder?year=&person=` returns years, persons, the to-check list, categories with sums and hints.
+- `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
+- `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
+- `POST /api/tax-folder/exports/{id}/share` creates a download link for the tax adviser (`{"hours": 1-24}`), shown once. `GET /tax-export/<secret>` needs no login and returns an empty 404 for anything wrong.
+
+The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
+
+## Calendar subscription
+
+Open due dates can be subscribed to from Apple, Google or Outlook calendar.
+
+- `GET /api/calendar-feed` returns `{"enabled": bool}`.
+- `POST /api/calendar-feed` creates a link, or replaces the old one (which stops working at once). The response holds the URL once: `{"enabled": true, "url": "https://…/calendar/<secret>.ics"}`. Only a hash of the secret is stored, so the URL cannot be shown again.
+- `DELETE /api/calendar-feed` switches the feed off.
+- `GET /calendar/<secret>.ics` is the feed (iCalendar, all-day events). It needs no login; the secret is the only authentication. It holds the label, amount and correspondent of each open, dated fact and a link to the document page, but no document text, IBAN or file name. A wrong secret returns an empty 404. Requests are limited to 60 per hour and client address.
+
+The same switch is on the account page **Calendar** (`/account/calendar`). The feed is off until a link is created. If you run a reverse proxy, mask `/calendar/*.ics` in its access log.
+
 ## Integrations
 
 Manage per-user integrations (sources and destinations). All endpoints require authentication and are scoped to the current user's integrations. Subscription-tier quota enforcement is applied on creation.

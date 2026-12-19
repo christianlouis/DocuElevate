@@ -403,6 +403,31 @@
           </table>
         </div>
       </div>
+
+      <fieldset class="mt-6 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+        <legend class="px-1 text-sm font-semibold text-gray-900 dark:text-white">{{ _("reminders.prefs_title") }}</legend>
+        <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">{{ _("reminders.prefs_hint") }}</p>
+        <div class="flex flex-col gap-2">
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" class="h-4 w-4 rounded text-blue-600"
+                   :checked="isPrefEnabled('fact.due', 'lead_7d', null)"
+                   @change="togglePref('fact.due', 'lead_7d', null, $event.target.checked)">
+            <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("reminders.lead_7d") }}</span>
+          </label>
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" class="h-4 w-4 rounded text-blue-600"
+                   :checked="isPrefEnabled('fact.due', 'lead_1d', null)"
+                   @change="togglePref('fact.due', 'lead_1d', null, $event.target.checked)">
+            <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("reminders.lead_1d") }}</span>
+          </label>
+          <label class="inline-flex items-center gap-2">
+            <input type="checkbox" class="h-4 w-4 rounded text-blue-600"
+                   :checked="isPrefEnabled('fact.due', 'push', null)"
+                   @change="togglePref('fact.due', 'push', null, $event.target.checked)">
+            <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("reminders.push") }}</span>
+          </label>
+        </div>
+      </fieldset>
     </section>
   </div>
 
@@ -910,7 +935,9 @@ function notificationsDashboard() {
 
     isPrefEnabled(eventType, channelType, targetId) {
       const entry = this._prefKey(eventType, channelType, targetId);
-      return entry ? entry.is_enabled : false;
+      if (entry) return entry.is_enabled;
+      // Reminders for dates (#1525) are on by default: mail, push and both lead times.
+      return eventType === 'fact.due' && ['email', 'push', 'lead_7d', 'lead_1d'].includes(channelType);
     },
 
     _prefKey(eventType, channelType, targetId) {

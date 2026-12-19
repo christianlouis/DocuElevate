@@ -21,7 +21,9 @@
     "build:android": "eas build --platform android",
     "build:all": "eas build --platform all",
     "submit:ios": "eas submit --platform ios",
-    "submit:android": "eas submit --platform android"
+    "submit:android": "eas submit --platform android",
+    "test:metadata": "node --test scripts/metadata.test.mjs",
+    "test:web-links": "node --test scripts/web-links.test.mjs"
   },
   "overrides": {
     "postcss": "8.5.23",
@@ -56,6 +58,7 @@
     "@docuelevate/auth-bridge": "file:./modules/docuelevate-auth",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/datetimepicker": "9.2.1",
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/native": "^7.1.8",
     "@react-navigation/native-stack": "^7.2.0",

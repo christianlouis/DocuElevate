@@ -144,7 +144,13 @@
     "settings": "Einstellungen",
     "language": "Sprache",
     "version": "Version {version} ({build})",
-    "advanced": "Erweitert"
+    "advanced": "Erweitert",
+    "on_the_web": "Im Web",
+    "web_setup": "Quellen und Ziele",
+    "web_privacy": "Datenschutz und KI",
+    "web_pdf_passwords": "PDF-Passwörter",
+    "web_teams": "Familie / Tribe",
+    "web_separator_sheets": "Trennblätter"
   },
   "legal": {
     "privacy_policy": "Datenschutz",
@@ -224,6 +230,35 @@
     "nothing_hint": "Alle deine Dokumente sind in Ordnung.",
     "load_failed": "Die Liste konnte nicht geladen werden.",
     "review_title": "Bitte prüfe diese Dokumente",
-    "review_hint": "Die Angaben konnten nicht sicher erkannt werden."
+    "review_hint": "Die Angaben konnten nicht sicher erkannt werden.",
+    "action_retry": "Nochmal versuchen",
+    "action_unlock": "Passwort eingeben",
+    "action_resend": "Erneut senden",
+    "action_skip": "Nicht senden",
+    "action_failed": "Das hat nicht geklappt. Versuch es bitte noch einmal.",
+    "skip_title": "Dieses Dokument nicht senden?",
+    "skip_message": "Es wird nicht an {destination} gesendet. In der App kannst du das nicht rückgängig machen.",
+    "skip_confirm": "Nicht senden",
+    "unlock_title": "PDF-Passwort",
+    "unlock_placeholder": "Passwort",
+    "more_on_web": "Mehr Optionen im Web"
+  },
+  "metadata": {
+    "edit": "Bearbeiten",
+    "title": "Titel",
+    "sender": "Absender",
+    "date": "Dokumentdatum",
+    "date_empty": "Datum wählen",
+    "document_type": "Dokumenttyp",
+    "tags": "Tags",
+    "tags_hint": "Mit Komma trennen",
+    "confirm": "Bestätigen",
+    "save": "Speichern",
+    "looks_fine": "Passt so",
+    "invalid_date": "Bitte wähle ein gültiges Datum.",
+    "rejected": "Der Server hat einen Wert nicht akzeptiert. Bitte prüfe deine Eingaben.",
+    "load_failed": "Das Dokument konnte nicht geladen werden.",
+    "save_failed": "Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.",
+    "more_on_web": "Mehr Optionen im Web"
   }
 }

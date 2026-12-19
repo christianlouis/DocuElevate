@@ -2,9 +2,10 @@ import logging
 import threading
 from collections import defaultdict
 from datetime import datetime, timezone
+from typing import Any
 
 from app.database import SessionLocal
-from app.models import FileProcessingStep, ProcessingLog
+from app.models import FileProcessingStep, FileRecord, ProcessingLog
 
 
 class TaskLogCollector(logging.Handler):
@@ -175,8 +176,22 @@ def log_task_progress(
             db.add(log_entry)
 
             db.commit()
+            if status == "failure" and file_id and step_name.startswith("upload_to_"):
+                _push_delivery_failed(db, file_id)
     except Exception:
         # Database errors in logging should never crash the calling task
         logging.getLogger(__name__).debug(
             f"Failed to log task progress to database: {step_name} - {status}", exc_info=True
         )
+
+
+def _push_delivery_failed(db: Any, file_id: int) -> None:
+    """Tell the owner once per window that a delivery ended in a failure. Never raises."""
+    try:
+        from app.utils.attention_push import notify_attention
+        from app.utils.user_notification import EVENT_DELIVERY_FAILED
+
+        owner_id = db.query(FileRecord.owner_id).filter(FileRecord.id == file_id).scalar()
+        notify_attention(owner_id, EVENT_DELIVERY_FAILED, file_id)
+    except Exception:
+        logging.getLogger(__name__).debug("Delivery failure push skipped", exc_info=True)

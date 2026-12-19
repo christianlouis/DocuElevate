@@ -18,6 +18,7 @@ from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
 from app.api.billing import router as billing_router
 from app.api.bulk_upload import router as bulk_upload_router
+from app.api.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
@@ -29,6 +30,7 @@ from app.api.document_splits import router as document_splits_router
 from app.api.dropbox import router as dropbox_router
 from app.api.dropbox_imports import router as dropbox_imports_router
 from app.api.duplicates import router as duplicates_router
+from app.api.facts import router as facts_router
 from app.api.files import router as files_router
 from app.api.google_drive import router as google_drive_router
 from app.api.i18n import router as i18n_router
@@ -54,6 +56,7 @@ from app.api.queue import router as queue_router
 from app.api.review_queue import router as review_queue_router
 from app.api.routing_rules import router as routing_rules_router
 from app.api.saved_searches import router as saved_searches_router
+from app.api.scanner_guide import router as scanner_guide_router
 from app.api.scheduled_jobs import router as scheduled_jobs_router
 from app.api.search import router as search_router
 from app.api.separator_sheets import router as separator_sheets_router
@@ -65,6 +68,8 @@ from app.api.sharing import router as sharing_router
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
 from app.api.system_reset import router as system_reset_router
+from app.api.tax_folder import router as tax_folder_router  # Tax folder (#1530)
+from app.api.tax_items import router as tax_items_router  # Tax relevance (#1529)
 from app.api.translation import router as translation_router
 from app.api.tribe_inbox import router as tribe_inbox_router
 from app.api.tribes import router as tribes_router
@@ -124,6 +129,7 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)
 router.include_router(carveout_router)
 router.include_router(tribe_inbox_router)
@@ -149,4 +155,8 @@ router.include_router(tribes_router)
 router.include_router(classification_rules_router)
 router.include_router(automation_router)
 router.include_router(comments_router)
+router.include_router(facts_router)
+router.include_router(tax_items_router)
+router.include_router(tax_folder_router)
+router.include_router(calendar_feed_router)
 router.include_router(sharing_router)

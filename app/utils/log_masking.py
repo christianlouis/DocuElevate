@@ -1,0 +1,35 @@
+"""Keep secret URL parts out of log lines (#1526)."""
+
+from __future__ import annotations
+
+import logging
+import re
+
+FEED_PATH_RE = re.compile(r"/calendar/[^/\s?\"]+\.ics")
+MASK = "/calendar/[REDACTED].ics"
+EXPORT_PATH_RE = re.compile(r"/tax-export/[^/\s?\"]+")
+EXPORT_MASK = "/tax-export/[REDACTED]"
+
+
+def mask_feed_path(text: str) -> str:
+    """Replace the secret in any ``/calendar/<token>.ics`` or ``/tax-export/<token>`` path inside ``text``."""
+    return EXPORT_PATH_RE.sub(EXPORT_MASK, FEED_PATH_RE.sub(MASK, text))
+
+
+class MaskFeedTokenFilter(logging.Filter):
+    """Logging filter for the server's access log: masks the calendar token in the request line."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Mask the path argument (and the message) before the record is written."""
+        if isinstance(record.args, tuple):
+            record.args = tuple(mask_feed_path(a) if isinstance(a, str) else a for a in record.args)
+        if isinstance(record.msg, str):
+            record.msg = mask_feed_path(record.msg)
+        return True
+
+
+def install_access_log_filter() -> None:
+    """Attach the filter to the uvicorn access log once."""
+    target = logging.getLogger("uvicorn.access")
+    if not any(isinstance(f, MaskFeedTokenFilter) for f in target.filters):
+        target.addFilter(MaskFeedTokenFilter())

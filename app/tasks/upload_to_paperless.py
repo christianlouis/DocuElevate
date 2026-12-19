@@ -13,6 +13,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
+from app.utils.paperless_fields import HandoverResult, PaperlessLookup, build_handover, resolve_handover
 
 logger = logging.getLogger(__name__)
 
@@ -314,6 +315,29 @@ def set_document_custom_fields(doc_id: int, custom_fields: dict, task_id: str) -
         logger.error(f"[{task_id}] Response: {getattr(exc.response, 'text', '<no response>')}")
 
 
+def _handover(
+    metadata: dict,
+    filename: str,
+    task_id: str | None,
+    cfg: dict | None = None,
+    host: str | None = None,
+    headers: dict | None = None,
+) -> HandoverResult:
+    """Resolve title, date, correspondent, type and tags for the upload. Never raises."""
+    try:
+        lookup = PaperlessLookup(
+            host or settings.paperless_host, headers or _get_headers(), timeout=settings.http_request_timeout
+        )
+        return resolve_handover(build_handover(metadata, filename), lookup, cfg)
+    except Exception as exc:  # noqa: BLE001 - the upload matters more than the extra fields
+        logger.warning(
+            "[%s] Paperless field handover failed (%s); uploading with the file name as title",
+            task_id,
+            type(exc).__name__,
+        )
+        return HandoverResult(data={"title": filename})
+
+
 @celery.task(base=UploadTaskWithRetry, bind=True)
 def upload_to_paperless(self, file_path: str, file_id: int = None):
     """
@@ -373,11 +397,12 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
         file_size = None
     upload_timeout = paperless_upload_timeout(file_size)
     timed_out_doc_id: int | None = None
+    handover = _handover(metadata, filename, task_id)
     with open(file_path, "rb") as f:
         files = {
             "document": (filename, f, "application/pdf"),
         }
-        data = {"title": filename}  # Title = Filename (no additional metadata)
+        data = handover.data
 
         try:
             logger.debug("Posting document to Paperless: file=%s", filename)
@@ -455,8 +480,9 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
         }
 
     logger.info(f"[{task_id}] Document {file_path} successfully ingested => ID={doc_id}")
+    note = f" ({handover.note})" if handover.note else ""
     log_task_progress(
-        task_id, "upload_to_paperless", "success", f"Uploaded to Paperless: Doc ID {doc_id}", file_id=file_id
+        task_id, "upload_to_paperless", "success", f"Uploaded to Paperless: Doc ID {doc_id}{note}", file_id=file_id
     )
 
     # Set custom fields if configured and metadata available

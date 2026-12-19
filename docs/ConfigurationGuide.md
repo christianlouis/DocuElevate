@@ -1490,6 +1490,10 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `AI_PROCESSING_DEFAULT_ENABLED`   | AI processing for accounts that have not chosen in their profile. Each account can turn AI off; then no text or page image of its documents goes to an AI or cloud OCR provider (see [AI processing per account](#ai-processing-per-account)). | `true`      |
 | `SPLIT_AI_REVIEW_ENABLED`         | Let the AI model decide the document boundaries when the rule-based check finds more than one document or is unsure about a page. | `false`     |
 | `SPLIT_AI_MODEL`                  | Model for that boundary decision. Empty uses `AI_MODEL` / `OPENAI_MODEL`.                                                  | *(empty)*   |
+| `PAPERLESS_CREATE_CORRESPONDENTS` | Create a correspondent in Paperless-ngx when the extracted one does not exist yet. Existing ones are matched by name, ignoring case. | `true` |
+| `PAPERLESS_CREATE_DOCUMENT_TYPES` | Create a document type in Paperless-ngx when the extracted one does not exist yet. When off, the document arrives without a type and the delivery step says so. | `false` |
+| `PAPERLESS_CREATE_TAGS`           | Create tags in Paperless-ngx when an extracted tag does not exist yet. When off, unknown tags are left out and listed in the delivery step. | `false` |
+| `REMINDER_TIME_ZONE`              | IANA time zone of the instance. The daily reminders for dates and payments go out from 07:00 in this time zone. | `Europe/Berlin` |
 | `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
 | `SPLIT_ON_INGEST_MIN_CONFIDENCE`  | Minimum confidence (0–1) for splitting a new scan automatically. Below it the scan stays in one piece and its proposal is kept as `needs_review`. | `0.6`       |
 | `SPLIT_ON_INGEST_AI_VOTES`        | How often (1–5) the AI is asked before a new scan is split on ingest. The split is applied only when all answers agree; otherwise the scan stays whole as `needs_review` (detail `ai_disagree`). | `2`         |

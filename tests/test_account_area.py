@@ -58,6 +58,7 @@ def test_account_nav_lists_the_sections_in_order():
         "pdf_passwords",
         "separator_sheets",
         "teams",
+        "calendar",
         "devices",
         "api_tokens",
         "shared_links",

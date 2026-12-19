@@ -119,7 +119,13 @@
     "delete_account_confirm": "Supprimer définitivement",
     "delete_account_done": "Votre compte a été supprimé. Vous avez été déconnecté.",
     "delete_account_failed": "La suppression a échoué. Votre compte est toujours actif ; veuillez réessayer.",
-    "advanced": "Avancé"
+    "advanced": "Avancé",
+    "on_the_web": "On the web",
+    "web_setup": "Sources and destinations",
+    "web_privacy": "Privacy and AI",
+    "web_pdf_passwords": "PDF passwords",
+    "web_teams": "Family / Tribe",
+    "web_separator_sheets": "Separator sheets"
   },
   "legal": {
     "privacy_policy": "Confidentialité",
@@ -199,6 +205,35 @@
     "nothing_hint": "All your documents are in order.",
     "load_failed": "The list could not be loaded.",
     "review_title": "Please check these documents",
-    "review_hint": "The details could not be read with confidence."
+    "review_hint": "The details could not be read with confidence.",
+    "action_retry": "Try again",
+    "action_unlock": "Enter password",
+    "action_resend": "Send again",
+    "action_skip": "Do not send",
+    "action_failed": "That did not work. Please try again.",
+    "skip_title": "Do not send this document?",
+    "skip_message": "It will not be sent to {destination}. This cannot be undone in the app.",
+    "skip_confirm": "Do not send",
+    "unlock_title": "PDF password",
+    "unlock_placeholder": "Password",
+    "more_on_web": "More options on the web"
+  },
+  "metadata": {
+    "edit": "Edit",
+    "title": "Title",
+    "sender": "Sender",
+    "date": "Document date",
+    "date_empty": "Choose a date",
+    "document_type": "Document type",
+    "tags": "Tags",
+    "tags_hint": "Separate with commas",
+    "confirm": "Confirm",
+    "save": "Save",
+    "looks_fine": "Looks fine",
+    "invalid_date": "Please choose a valid date.",
+    "rejected": "The server did not accept one of the values. Please check your entries.",
+    "load_failed": "The document could not be loaded.",
+    "save_failed": "Saving did not work. Please try again.",
+    "more_on_web": "More options on the web"
   }
 }
