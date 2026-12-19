@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.254.0 (2026-12-19)
+
+### Features
+
+- **mobile**: Needs you tab with work lists (#1494)
+  ([#1517](https://github.com/christianlouis/DocuElevate/pull/1517),
+  [`241ff37`](https://github.com/christianlouis/DocuElevate/commit/241ff37859a09031e650a54afa25337624eefb67))
+
+
 ## v0.253.0 (2026-12-19)
 
 ### Features
