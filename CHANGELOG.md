@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.259.0 (2026-12-19)
+
+### Features
+
+- Fakten zum Dokument: Fristen, Zahlungen, Vertragsdaten (#1523)
+  ([#1550](https://github.com/christianlouis/DocuElevate/pull/1550),
+  [`3b6dd98`](https://github.com/christianlouis/DocuElevate/commit/3b6dd98471cf530fc7cb3a0fcef6249c3f18da01))
+
+
 ## v0.258.0 (2026-12-19)
 
 ### Features
