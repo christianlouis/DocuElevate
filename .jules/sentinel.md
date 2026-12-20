@@ -304,3 +304,10 @@ usernames can differ for one person, and revoked sessions still establish a prio
 retained sessions and successful login events separately, and check membership within each Tribe.
 Warn without disclosing identities. Test that document lists and totals stay isolated across Tribes
 in multi-user mode. Operators should verify document ownership before changing the setting.
+
+## 2026-12-20 - Unclaimed document access across Tribes (#1592)
+**Vulnerability:** With unowned visibility enabled, a direct role check could grant viewer access to
+an unclaimed document in another Tribe of the same tenant even when the document list hid it.
+**Learning:** Tenant membership alone cannot establish access to a Tribe's unclaimed documents.
+**Prevention:** Require the same Tribe or an explicit same-tenant share for non-private documents.
+Compare list visibility and file roles with unowned visibility both enabled and disabled.

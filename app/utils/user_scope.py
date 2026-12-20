@@ -125,17 +125,9 @@ def get_document_upload_owner_id(request: Request) -> str | None:
 def apply_owner_filter(query: Query, request: Request) -> Query:
     """Conditionally filter a ``FileRecord`` query by the current user.
 
-    When multi-user mode is enabled, only files whose ``owner_id``
-    matches the authenticated user are returned, **plus** any files that
-    have been explicitly shared with the user via ``FileShare``.  Admin
-    users may see non-private documents, but never another owner's private
-    documents.
-
-    When ``unowned_docs_visible_to_all`` is ``True``, documents with
-    ``owner_id IS NULL`` (unclaimed) are also included for every authenticated
-    user so they can be discovered and claimed.  Bundled authenticated
-    deployments set it to ``False`` so an absent owner never widens access
-    accidentally.
+    In multi-user mode users see their own documents and non-private
+    documents in their Tribes. Explicit shares grant access to non-private
+    documents within the same tenant. An absent owner never widens access.
 
     When multi-user mode is disabled the query is returned unchanged.
 
@@ -216,9 +208,8 @@ def get_file_role(file_record: FileRecord, user_id: str | None, db: Session) -> 
                     or multi-user mode is disabled (everyone is effectively an
                     owner in single-user mode).
     ``"editor"``  — the user has an explicit ``FileShare`` with role=editor.
-    ``"viewer"``  — the user has an explicit ``FileShare`` with role=viewer,
-                    or the file is unclaimed (``owner_id IS NULL``) and
-                    ``unowned_docs_visible_to_all`` is True.
+    ``"viewer"``  — a non-private file in the user's Tribe or an explicit
+                    viewer share of a non-private file in the same tenant.
     ``None``      — no access.
 
     Args:
@@ -274,12 +265,9 @@ def get_file_role(file_record: FileRecord, user_id: str | None, db: Session) -> 
     if share:
         return share.role
 
-    # Every non-private document is visible to authorised Tribe members.
-    if tribe_membership is not None and not file_record.is_private:
-        return FILE_SHARE_ROLE_VIEWER
-
-    # Unclaimed document — limited access when setting allows it
-    if file_record.owner_id is None and settings.unowned_docs_visible_to_all:
+    # Match apply_owner_filter: even unclaimed documents require membership
+    # in the exact Tribe unless explicitly shared above.
+    if tribe_membership is not None:
         return FILE_SHARE_ROLE_VIEWER
 
     return None

@@ -484,10 +484,9 @@ class Settings(BaseSettings):
     unowned_docs_visible_to_all: bool = Field(
         default=False,
         description=(
-            "In multi-user mode, controls whether documents without an owner (owner_id is NULL) "
-            "are visible to all authenticated users. When True, unowned documents appear in every "
-            "user's file list alongside their own files. When False, only admins can see unowned "
-            "documents. Default: False."
+            "Include unclaimed documents in discovery within the user's Tribes. "
+            "This setting never grants access across Tribes. Members can already view "
+            "non-private documents in their own Tribes. Default: False."
         ),
     )
     default_owner_id: Optional[str] = Field(

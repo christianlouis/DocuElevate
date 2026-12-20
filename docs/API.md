@@ -1214,7 +1214,10 @@ curl -X POST "http://<your-instance>/api/files/bulk-download" \
 
 ### Document Ownership (Multi-User Mode)
 
-These endpoints are available when `MULTI_USER_ENABLED=true`.
+These endpoints are available when `MULTI_USER_ENABLED=true`. Claiming requires existing
+access to the non-private document through Tribe membership or an explicit same-tenant share.
+The claim moves the document into the caller's personal Tribe. Neither instance admin status
+nor `UNOWNED_DOCS_VISIBLE_TO_ALL` grants access to unshared documents in another Tribe.
 
 ---
 
@@ -1270,37 +1273,33 @@ curl -X POST "http://<your-instance>/api/files/bulk-claim" \
 
 **POST** `/api/files/assign-owner`
 
-**Admin only.** Assign an owner to documents. If `file_ids` body is omitted, assigns all
-currently unclaimed documents to the specified owner.
+**Tribe admins only.** Assign non-private, unclaimed documents to an existing member of
+each document's Tribe. The documents stay in that Tribe. Omitting `file_ids` assigns all
+eligible documents in every Tribe where the caller is an admin and the recipient is a member.
 
 **Query Parameters**:
 - `owner_id` (required): The user identifier to assign
-
-**Request body** (optional): JSON array of specific file IDs
+- `file_ids` (optional): Repeat this query parameter for each document to assign.
 
 ```bash
-# Assign all unclaimed documents to a user
-curl -X POST "http://<your-instance>/api/files/assign-owner?owner_id=alice@example.com"
-
 # Assign specific files
-curl -X POST "http://<your-instance>/api/files/assign-owner?owner_id=alice@example.com" \
-  -H "Content-Type: application/json" \
-  -d '[1, 2, 3]'
+curl -X POST "http://<your-instance>/api/files/assign-owner?owner_id=alice@example.com&file_ids=1&file_ids=2"
 ```
 
 **Response**:
 ```json
 {
   "status": "success",
-  "message": "Assigned owner to 5 document(s)",
-  "updated_count": 5,
+  "message": "Assigned owner to 2 document(s)",
+  "updated_count": 2,
   "owner_id": "alice@example.com"
 }
 ```
 
 **Error Responses**:
 - `400`: Multi-user mode is not enabled
-- `403`: Only admins can assign document owners
+- `403`: The caller has no Tribe administrator role
+- `404`: At least one requested file is ineligible. No files are assigned.
 
 ---
 
