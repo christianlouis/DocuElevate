@@ -44,7 +44,10 @@ class CompareRequest(BaseModel):
     """Re-describe documents that already have a description with another level. Stores nothing."""
 
     file_ids: list[int] = Field(min_length=1, max_length=20)
-    level: str
+    level: str = "standard"
+    model: str | None = Field(
+        None, max_length=100, description="Instance gateway model to compare with; stores nothing"
+    )
 
 
 def _check_level(level: str) -> None:
@@ -77,7 +80,7 @@ def compare(body: CompareRequest, _admin: AdminUser, db: DbSession) -> dict:
         import json
 
         stored = json.loads(record.ai_metadata or "{}")
-        fresh = generate_summary(record, body.level)
+        fresh = generate_summary(record, body.level, body.model)
         items.append(
             {
                 "id": record.id,

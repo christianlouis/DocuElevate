@@ -41,10 +41,12 @@ def clean_summary(raw: str | None) -> str:
     return " ".join(text.split())[:700]
 
 
-def generate_summary(record: Any, level: str) -> tuple[str, str] | None:
+def generate_summary(record: Any, level: str, model_override: str | None = None) -> tuple[str, str] | None:
     """Return ``(summary, model)`` for *record* at quality *level*, or ``None`` if AI may not be used.
 
     An account's own key (or its Tribe's) is used as configured; *level* then does not matter.
+    *model_override* names another model of the instance gateway. It is only for the admin comparison, which
+    stores nothing, and is ignored for accounts with their own key.
     """
     if level not in levels():
         raise ValueError(f"Unknown quality level: {level}")
@@ -57,7 +59,7 @@ def generate_summary(record: Any, level: str) -> tuple[str, str] | None:
         else:
             from app.utils.ai_provider import instance_provider
 
-            provider, model = instance_provider(), model_for(level)
+            provider, model = instance_provider(), model_override or model_for(level)
         answer = provider.chat_completion(messages=build_summary_messages(record.ocr_text), model=model, temperature=0)
     summary = clean_summary(answer)
     return (summary, model) if summary else None
