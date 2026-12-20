@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.10 (2026-12-20)
+
+### Bug Fixes
+
+- Stop retrying failed documents forever and read oversized or /Fl PDFs
+  ([#1668](https://github.com/christianlouis/DocuElevate/pull/1668),
+  [`a0e8739`](https://github.com/christianlouis/DocuElevate/commit/a0e873966e4f834ced3d132af2563b1a740afb10))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`993390e`](https://github.com/christianlouis/DocuElevate/commit/993390e5b3ce6fd2b4a1ec8811ffa342fa5f26a9))
+
+### Testing
+
+- **settings**: Isolate settings versions for each API test client
+  ([#1667](https://github.com/christianlouis/DocuElevate/pull/1667),
+  [`9bdf46c`](https://github.com/christianlouis/DocuElevate/commit/9bdf46c9e1c061ac1e2dbff39336c1e1dc723160))
+
+
 ## Unreleased
 
 ### Testing
