@@ -2628,14 +2628,15 @@ def download_file(
         file_record = query.first()
 
         if version == "scan-archive":
-            from app.utils.scan_archive import archive_path
+            from app.utils.scan_archive import archive_download_path
 
             unavailable = HTTPException(
                 status_code=404, detail=translate("scan_archive.unavailable", _metadata_locale(request))
             )
-            if not file_record or get_file_role(file_record, get_current_owner_id(request), db) != "owner":
+            requester = get_current_owner_id(request)
+            if not file_record or get_file_role(file_record, requester, db) != "owner":
                 raise unavailable
-            archive = archive_path(file_record)
+            archive = archive_download_path(file_record, requester)
             if not archive:
                 raise unavailable
             return FileResponse(

@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from itertools import groupby, pairwise
 from math import ceil
 from pathlib import Path
+from statistics import median
 
 from defusedxml.ElementTree import fromstring
 from fpdf import FPDF
@@ -31,7 +32,7 @@ Line = tuple[Word, ...]
 
 @dataclass(frozen=True)
 class Page:
-    """Lossless RGB raster and horizontal lines in reading order."""
+    """Lossless RGB raster and OCR lines in reading order."""
 
     image: Path
     width: int
@@ -124,37 +125,133 @@ def page_text(page: Page) -> str:
     return "\n".join(" ".join(word.text for word in line) for line in page.lines)
 
 
-def _draw_line(pdf: FPDF, line: Line) -> None:
+@dataclass(frozen=True)
+class _Box:
+    """A selection rectangle in the raster's top-left coordinate system."""
+
+    left: float
+    top: float
+    right: float
+    bottom: float
+    vertical: bool = False
+
+
+def _line_boxes(lines: tuple[Line, ...]) -> list[_Box]:
+    """Fit the typical word height and separate nearby rows in reading order."""
+    boxes: list[_Box] = []
+    for line in lines:
+        left, right = min(w.left for w in line), max(w.right for w in line)
+        top, bottom = min(w.top for w in line), max(w.bottom for w in line)
+        if bottom - top > 3 * (right - left) and sum(len(word.text) for word in line) > 5:
+            boxes.append(_Box(left, top, right, bottom, vertical=True))
+            continue
+        height = max(3, median(w.bottom - w.top for w in line))
+        # A logo or a large stamp can inflate OCR height well beyond the
+        # amount of readable text. Cap its aspect ratio to retain word spaces.
+        average_width = (right - left) / len(" ".join(w.text for w in line))
+        if height > 4 * average_width:
+            height = max(3, 2 * average_width)
+        middle = median((w.top + w.bottom) / 2 for w in line)
+        boxes.append(_Box(left, middle - height / 2, right, middle + height / 2))
+
+    for i in range(1, len(boxes)):
+        previous, current = boxes[i - 1], boxes[i]
+        if current.vertical or previous.vertical:
+            if current.vertical and previous.vertical:
+                overlap = min(previous.right, current.right) - max(previous.left, current.left)
+                if overlap > 0.7 * (current.right - current.left):
+                    boxes[i - 1] = replace(previous, right=previous.left + 0.55 * (previous.right - previous.left))
+                    boxes[i] = replace(current, left=current.right - 0.55 * (current.right - current.left))
+            continue
+        if current.top >= previous.bottom or current.bottom <= previous.top:
+            continue
+        # Ascenders, descenders or neighbouring columns may overlap. Readers
+        # otherwise combine two rows and silently remove the line break.
+        edge = (max(previous.top, current.top) + min(previous.bottom, current.bottom)) / 2
+        boxes[i - 1] = replace(previous, top=min(previous.top, edge - 12), bottom=edge - 7)
+        boxes[i] = replace(current, top=edge + 7, bottom=max(current.bottom, edge + 12))
+    # Tiny print touching a larger line needs enough separation for browser
+    # readers to recognize the line break. Revisit after both rows are fitted.
+    for i, (previous, current) in enumerate(pairwise(boxes)):
+        if not (current.vertical or previous.vertical) and current.top >= previous.bottom:
+            if current.bottom - current.top < (previous.bottom - previous.top) / 4:
+                gap = (previous.bottom - previous.top) / 2
+                boxes[i] = replace(previous, bottom=min(previous.bottom, current.top - gap))
+    return boxes
+
+
+def _literal_break(pdf: FPDF, text: str, x: float, y: float, size: float, stretch: float) -> None:
+    """Preserve the visible hyphen instead of letting readers join the next word."""
+    from fpdf.fonts import Glyph
+
+    font = pdf.current_font
+    if not font or font.ttfont.getGlyphOrder()[1] != ".null":
+        raise ValueError("Font has no zero-advance glyph")
+    # DejaVu Sans reserves glyph 1 for a zero-advance blank. Mapping it to
+    # the explicit newline retains the literal hyphen in PDFium as well.
+    line_break = font.subset.pick_glyph(Glyph(1, (10,), ".null", 0))
+    codes = "".join(f"{font.subset.pick(ord(c)):04X}" for c in text)
+    pdf._out(
+        f"q BT /F{font.i} {size:.8f} Tf 3 Tr {stretch:.8f} 0 0 1 "
+        f"{x:.7f} {pdf.h - y:.7f} Tm <{codes}{line_break:04X}> Tj ET Q"
+    )
+
+
+def _draw_line(pdf: FPDF, line: Line, box: _Box, before_word: bool) -> None:
     scale = 72 / DPI
-    left, right = min(w.left for w in line), max(w.right for w in line)
-    top, bottom = min(w.top for w in line), max(w.bottom for w in line)
-    height = bottom - top
     text = " ".join(w.text for w in line)
-    if any(a.left > b.left for a, b in pairwise(line)) or height > 3 * (right - left):
-        raise ValueError("Unsupported reading direction")
-    pdf.set_font("Archive", size=height * scale)
+    pdf.set_font("Archive", size=12)
     if not pdf.current_font or any(ord(char) not in pdf.current_font.cmap for char in text):
         raise ValueError("Missing Unicode glyph")
-    # Fit the font's full selection rectangle to the OCR line. A point size
-    # equal to the ink height makes adjacent lines overlap in some viewers.
+    height = box.right - box.left if box.vertical else box.bottom - box.top
     metrics = pdf.current_font.desc
     size = height * scale * 1000 / (metrics.ascent - metrics.descent)
-    baseline = top * scale + size * metrics.ascent / 1000
+    ascent = size * metrics.ascent / 1000
     pdf.set_font_size(size)
+    pdf.set_stretching(100)
+    # ActualText expresses the same Unicode sequence as the glyphs. It keeps
+    # vertical text and separated columns together as a single logical line.
+    if box.vertical:
+        # Marginal text usually runs bottom-to-top. Use the actual word
+        # sequence to detect the opposite direction when available.
+        down = line[0].top < line[-1].top
+        x = box.right * scale - ascent if down else box.left * scale + ascent
+        y = (box.top if down else box.bottom) * scale
+        actual = text.encode("utf-16-be").hex()
+        pdf._out(f"/Span << /ActualText <FEFF{actual}> >> BDC")
+        with pdf.rotation(-90 if down else 90, x=x, y=y):
+            pdf.set_stretching(100 * (box.bottom - box.top) * scale / pdf.get_string_width(text))
+            pdf.text(x, y, text)
+        pdf._out("EMC")
+        return
+    baseline = box.top * scale + ascent
+    width = box.right - box.left
     # Keep ordinary lines intact for selection. Fit unusually wide column gaps
     # word by word without depending on readers to synthesize whitespace.
-    columns = (right - left) > 3 * len(text) * height and any(
-        b.left - a.right > (right - left) / 3 for a, b in pairwise(line)
+    columns = (
+        width > 3 * len(text) * height
+        and any(b.left - a.right > width / 3 for a, b in pairwise(line))
+        and all(a.right <= b.left for a, b in pairwise(line))
     )
-    chunks = [(text, left, right)]
+    chunks = [(text, box.left, box.right)]
     if columns:
-        chunks = [
-            (word.text + (" " if i + 1 < len(line) else ""), word.left, word.right) for i, word in enumerate(line)
-        ]
+        chunks = []
+        for word, following in pairwise(line):
+            gap = (word.right - word.left) * pdf.get_string_width(" ") / pdf.get_string_width(word.text)
+            chunks.append((word.text + " ", word.left, min(word.right + gap, following.left)))
+        chunks.append((line[-1].text, line[-1].left, line[-1].right))
+        actual = text.encode("utf-16-be").hex()
+        pdf._out(f"/Span << /ActualText <FEFF{actual}> >> BDC")
     for part, x, end in chunks:
         pdf.set_stretching(100)
-        pdf.set_stretching(100 * (end - x) * scale / pdf.get_string_width(part))
-        pdf.text(x * scale, baseline, part)
+        stretch = (end - x) * scale / pdf.get_string_width(part)
+        if before_word and part.endswith("-"):
+            _literal_break(pdf, part, x * scale, baseline, size, stretch)
+        else:
+            pdf.set_stretching(100 * stretch)
+            pdf.text(x * scale, baseline, part)
+    if columns:
+        pdf._out("EMC")
 
 
 def write_candidate(pages: list[Page], output: Path) -> None:
@@ -172,7 +269,8 @@ def write_candidate(pages: list[Page], output: Path) -> None:
         width, height = page.width * 72 / DPI, page.height * 72 / DPI
         pdf.add_page(format=(width, height))
         pdf.image(str(page.image), x=0, y=0, w=width, h=height)
-        for line in page.lines:
-            _draw_line(pdf, line)
+        for i, (line, box) in enumerate(zip(page.lines, _line_boxes(page.lines), strict=True)):
+            before_word = i + 1 < len(page.lines) and page.lines[i + 1][0].text[0].isalpha()
+            _draw_line(pdf, line, box, before_word)
     with output.open("xb") as target:
         pdf.output(target)

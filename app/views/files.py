@@ -389,9 +389,9 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
         can_edit = owner_ctx["current_user_role"] in {"owner", "editor"}
         scan_archive_available = False
         if owner_ctx["current_user_role"] == "owner" and file_record.scan_archive_path:
-            from app.utils.scan_archive import archive_path
+            from app.utils.scan_archive import archive_download_path
 
-            scan_archive_available = archive_path(file_record) is not None
+            scan_archive_available = archive_download_path(file_record, get_current_owner_id(request)) is not None
         pdf_protection = None
         if (
             failure

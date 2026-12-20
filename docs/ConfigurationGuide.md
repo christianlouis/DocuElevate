@@ -2250,7 +2250,10 @@ text used for indexing, sends a copy to a destination or starts another AI reque
    and enable `SCAN_ARCHIVE_ENABLED` for the worker. Existing files are unchanged.
 3. Process a new image-only PDF. On its summary page, the owner can select **Download PDF/A-2u scan**
    after verification. The endpoint is `GET /api/files/{id}/download?version=scan-archive`. Shares and administrators
-   of other accounts cannot download it. The first verified copy stays under `WORKDIR/pdfa/scan-2u/` across retries.
+   of other accounts cannot download it. Assigned archives require the same signed-in account even in single-user
+   mode. Unassigned scans remain accessible in single-user mode, including offline installations without logins.
+   Enable multi-user mode before giving several people access to the instance. The first verified copy stays under
+   `WORKDIR/pdfa/scan-2u/` across retries.
 
 The archive uses the 300 dpi RGB pages seen by Tesseract before downstream rotation and metadata extraction.
 Its invisible Unicode layer records explicit spaces. If multiple providers already produced a permitted AI merge,
@@ -2267,6 +2270,10 @@ from the start of capture through verification. In the combined scan clean-up an
 The worker skips the copy if those positions or words cannot be matched. It never repeats OCR to recover them.
 Index-only jobs and workflows without local Tesseract skip this copy. Passing the checks does
 not certify recognition accuracy, legal suitability or long-term retention.
+
+For plain-text export in the stored OCR reading order, use `pdftotext -raw -enc UTF-8 archive.pdf -`.
+The writer preserves literal spaces, hyphens at line breaks and words in vertical margin labels. PDF readers can
+still infer a different order when they reconstruct columns from the positions of the words.
 
 ### Storage Layout
 

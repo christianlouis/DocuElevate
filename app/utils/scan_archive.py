@@ -50,6 +50,16 @@ def _prefix(record: FileRecord) -> str:
     return hashlib.sha256(key.encode()).hexdigest() + "-"
 
 
+def archive_download_path(record: FileRecord, requester: str | None) -> Path | None:
+    """Require the assigned account even if single-user mode treats every login as an owner."""
+    if record.owner_id is None:
+        if settings.multi_user_enabled:
+            return None
+    elif not requester or requester != record.owner_id:
+        return None
+    return archive_path(record)
+
+
 def archive_path(record: FileRecord) -> Path | None:
     """Check a stored pointer after the caller has verified the owner's role."""
     if not record.scan_archive_path:
