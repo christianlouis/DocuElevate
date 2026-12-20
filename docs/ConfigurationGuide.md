@@ -6,6 +6,35 @@ DocuElevate is designed to be highly configurable through environment variables.
 
 Settings saved through the web UI are stored in the database and take effect without a restart. The process that handles the save reloads them right away. Every other process notices the change through the Redis key `docuelevate:settings_version`. Celery workers reload before their next task, and other API replicas check every 5 seconds. With several API replicas, a change can therefore take up to about 5 seconds to reach all of them.
 
+## Optional features
+
+Optional features use one boolean setting per installation. A switch applies to every account and Tribe.
+When a feature is off, its links disappear and requests to its pages and API return HTTP 404.
+Switching it off keeps the stored data. An undeclared switch is off.
+
+To add a switch, declare a boolean field named `feature_<name>` in `app/config.py` with the intended default.
+Register its metadata in `app/utils/settings_service.py` and document the environment variable and default here.
+For example, a hypothetical `feature_example` field would use `FEATURE_EXAMPLE` in the environment.
+Adding an environment variable alone cannot enable an undeclared feature.
+
+Use the short name consistently in all three places.
+
+- **Menus** use `enabled=lambda: feature_enabled("example")` on the navigation entry.
+- **Links** in shared Jinja templates go inside `{% if feature_enabled("example") %}…{% endif %}`.
+- **Pages and APIs** use a FastAPI dependency on each relevant route or on the entire feature router.
+  Keep the existing login, permission and document ownership checks.
+
+```python
+from fastapi import Depends
+
+from app.utils.features import feature_enabled, require_feature
+
+router.include_router(example_router, dependencies=[Depends(require_feature("example"))])
+```
+
+In tests, request the `set_feature` fixture and call `set_feature("example", True)` or
+`set_feature("example", False)`. The previous setting is restored after the test.
+
 ## Environment Variables
 
 The lite image (one container) adds a few container-level variables (`PUID`, `PGID`, `LITE_WORKER_CONCURRENCY`, `DOCUELEVATE_DATA_DIR`) and changes some defaults. They are listed in [One-container install (lite)](SingleContainer.md#container-settings).

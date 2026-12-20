@@ -4,6 +4,7 @@ Pytest configuration and shared fixtures for DocuElevate tests.
 
 import os
 import tempfile
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Dict, Generator, Optional
 from unittest.mock import Mock, patch
@@ -93,6 +94,18 @@ from app.models import (  # noqa: F401, E402
     WebhookConfig,
     WebhookDeliveryAttempt,
 )
+
+
+@pytest.fixture
+def set_feature(monkeypatch: pytest.MonkeyPatch) -> Callable[[str, bool], None]:
+    """Override a feature for this test and restore the previous setting afterwards."""
+    from app.config import settings
+
+    def set_switch(name: str, enabled: bool) -> None:
+        # Also support test-only switches without declaring synthetic Pydantic fields.
+        monkeypatch.setitem(vars(settings), f"feature_{name}", enabled)
+
+    return set_switch
 
 
 @pytest.fixture(scope="session")
