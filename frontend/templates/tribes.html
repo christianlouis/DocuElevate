@@ -7,16 +7,6 @@
 <div x-data="tribeJourney()" x-init="init()" class="max-w-6xl">
   {{ ui.page_header(_("tribes.heading"), subtitle=_("tribes.subtitle"), icon="fas fa-people-roof") }}
 
-  <aside class="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-100">
-    <div class="flex gap-3">
-      <i class="fas fa-shield-halved mt-0.5" aria-hidden="true"></i>
-      <div>
-        <p class="font-semibold">{{ _("tribes.boundary_title") }}</p>
-        <p class="mt-1">{{ _("tribes.boundary_body") }}</p>
-      </div>
-    </div>
-  </aside>
-
   <section x-show="inviteToken" x-cloak class="mb-6 rounded-lg border border-blue-300 bg-white p-5 shadow dark:border-blue-800 dark:bg-gray-800" aria-labelledby="invite-heading">
     <h2 id="invite-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribes.invite_heading") }}</h2>
     <p class="mt-2 text-sm text-gray-600 dark:text-gray-300">{{ _("tribes.invite_consent") }}</p>
@@ -73,16 +63,15 @@
           <header class="flex flex-col justify-between gap-3 border-b border-gray-200 px-5 py-4 sm:flex-row sm:items-center dark:border-gray-700">
             <div>
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white" x-text="tribe.name"></h3>
-              <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p x-show="!tribe.personal" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 <span class="rounded-full bg-indigo-100 px-2 py-0.5 font-medium text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200" x-text="roleLabel(tribe.role)"></span>
-                <span class="ml-2">{{ _("tribes.one_tenant_only") }}</span>
               </p>
             </div>
             <div class="flex gap-2">
             <a x-show="tribe.role === 'admin' && !tribe.personal" :href="'/tribe/' + encodeURIComponent(tribe.tribe_id)"
                class="min-h-10 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{{ _("tribe_manage.open") }}</a>
-            <button type="button" @click="toggle(tribe)" class="min-h-10 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-              <span x-text="tribe.expanded ? i18n.hideDetails : i18n.manage"></span>
+            <button x-show="tribe.role !== 'admin' && !tribe.personal" type="button" @click="toggle(tribe)" class="min-h-10 rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
+              <span x-text="tribe.expanded ? i18n.hideDetails : i18n.showMembers"></span>
             </button>
             </div>
           </header>
@@ -168,7 +157,8 @@
 const tribeI18n = {
   accept: {{ _("tribes.accept") | tojson }},
   working: {{ _("tribes.working") | tojson }},
-  manage: {{ _("tribes.manage") | tojson }},
+  showMembers: {{ _("tribes.show_members") | tojson }},
+  personalSpace: {{ _("tribes.personal_space") | tojson }},
   hideDetails: {{ _("tribes.hide_details") | tojson }},
   removeMember: {{ _("tribes.remove_member") | tojson }},
   copied: {{ _("tribes.copied") | tojson }},
@@ -214,7 +204,7 @@ function tribeJourney() {
           this.request('/api/tribes/invitations/pending')
         ]);
         this.pending = pending;
-        this.tribes = tribes.map(tribe => ({...tribe, expanded: false, members: [], invitations: [], inviteLink: '', draft: {invitee_id: '', role: 'member'}}));
+        this.tribes = tribes.map(tribe => ({...tribe, name: tribe.personal ? this.i18n.personalSpace : tribe.name, expanded: false, members: [], invitations: [], inviteLink: '', draft: {invitee_id: '', role: 'member'}}));
       } catch (error) { this.error = error.message || this.i18n.loadFailed; }
       finally { this.loading = false; }
     },

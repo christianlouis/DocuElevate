@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}File Details{% endblock %}
+{% block title %}{{ _("file_processing.title") }}{% endblock %}
 
 {% block head_extra %}
   <script src="/static/js/list-return.js" defer></script>
@@ -957,12 +957,6 @@
     // Load PDFs when page loads
     document.addEventListener('DOMContentLoaded', function() {
       const fileId = {{ file.id | tojson }};
-      {% if original_file_exists and (file.mime_type == 'application/pdf' or (file.original_filename and file.original_filename.lower().endswith('.pdf'))) %}
-      loadPDF('original', fileId);
-      {% endif %}
-      {% if processed_file_exists %}
-      loadPDF('processed', fileId);
-      {% endif %}
 
       // Load similar documents and embedding status
       loadSimilarDocuments(fileId);
@@ -1115,7 +1109,7 @@
     {% if file %}
     <a href="/files/{{ file.id }}" class="back-button" style="margin-bottom:0;" aria-label="View document for {{ file.original_filename }}">
       <i class="fas fa-eye" aria-hidden="true"></i>
-      View Document
+      {{ _("file_processing.open_document") }}
     </a>
     {% endif %}
   </div>
@@ -1305,103 +1299,103 @@
   </style>
   {% endif %}
 
-  <!-- File Information Card -->
+  <!-- Process Flow Visualization Card -->
+  {% if flow_data %}
   <div class="detail-card">
-    <h3>File Information</h3>
-    <div class="detail-grid">
-      <div class="detail-item">
-        <span class="detail-label">File ID</span>
-        <span class="detail-value">{{ file.id }}</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Original Filename</span>
-        <span class="detail-value">{{ file.original_filename }}</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">File Hash</span>
-        <span class="detail-value" style="font-family: monospace; font-size: 0.875rem;">{{ file.filehash }}</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">File Size</span>
-        <span class="detail-value">{{ (file.file_size / 1024) | round(2) }} KB ({{ file.file_size }} bytes)</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">MIME Type</span>
-        <span class="detail-value">{{ file.mime_type or 'N/A' }}</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Created At</span>
-        <span class="detail-value">{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else 'N/A' }}</span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Processing Pipeline</span>
-        <span class="detail-value">
-          {% if pipeline_info %}
-          <a href="/pipelines" style="text-decoration: none; color: inherit; font-weight: 500;" aria-label="View pipeline management for {{ pipeline_info.name }}">{{ pipeline_info.name }}</a>
-          {% if pipeline_info.selection_label in ["System Default", "Routing Rule"] %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #ede9fe; color: #5b21b6;" title="{{ pipeline_info.selection_reason }}">{{ pipeline_info.selection_label }}</span>
-          {% elif pipeline_info.selection_label == "User Default" %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #fef3c7; color: #92400e;" title="{{ pipeline_info.selection_reason }}">User Default</span>
-          {% elif pipeline_info.selection_label == "Manual" %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Manual</span>
-          {% elif pipeline_info.is_system %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #dbeafe; color: #1e40af;" title="{{ pipeline_info.selection_reason }}">System</span>
-          {% else %}
-          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Custom</span>
+    <h3>{{ _("file_processing.steps_heading") }}</h3>
+    <div style="padding: 1rem 0;">
+      {% for stage in flow_data %}
+      <div class="flow-stage">
+        <!-- Status indicator -->
+        <div class="flow-indicator {{ stage.status.lower().replace(' ', '_') }}">
+          {% if stage.status == 'success' %}<i class="fas fa-check"></i>
+          {% elif stage.status == 'failure' %}<i class="fas fa-times"></i>
+          {% elif stage.status == 'in_progress' %}<i class="fas fa-spinner fa-spin"></i>
+          {% elif stage.status in ['pending', 'queued'] %}<i class="fas fa-clock"></i>
+          {% else %}<i class="fas fa-circle"></i>{% endif %}
+        </div>
+
+        <!-- Stage content -->
+        <div class="flow-content {{ stage.status.lower().replace(' ', '_') }}">
+          <div class="flow-title">{{ stage.label }}</div>
+          {% if stage.message %}
+          <div class="flow-message">{{ stage.message }}</div>
           {% endif %}
-          {% else %}
-          <span style="color: #9ca3af; font-style: italic;">Standard (legacy)</span>
+          {% if stage.status == 'not_run' %}
+          <div style="color: #718096; font-size: 0.875rem; font-style: italic;">{{ _("file_processing.not_needed") }}</div>
           {% endif %}
-        </span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Original File Path</span>
-        <span class="detail-value" style="font-family: monospace; font-size: 0.875rem;">
-          {{ file.original_file_path if file.original_file_path else 'N/A' }}
-        </span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Original File Status</span>
-        <span class="detail-value">
-          {% if original_file_exists %}
-          <span class="file-status-indicator exists">
-            <i class="fas fa-check-circle" aria-hidden="true"></i> File exists
-          </span>
-          {% else %}
-          <span class="file-status-indicator missing">
-            <i class="fas fa-times-circle" aria-hidden="true"></i> File not found
-          </span>
+          {% if stage.can_retry and stage.status == 'failure' %}
+          <button type="button"
+            id="retry-btn-{{ stage.key }}"
+            class="retry-btn"
+            onclick="retrySubtask('{{ stage.key }}', 'retry-btn-{{ stage.key }}')"
+            style="margin-top: 0.5rem;">
+            <i class="fas fa-redo"></i> {{ _("file_processing.retry_step") }}
+          </button>
           {% endif %}
-        </span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Processed File Path</span>
-        <span class="detail-value" style="font-family: monospace; font-size: 0.875rem;">
-          {{ file.processed_file_path if file.processed_file_path else 'N/A' }}
-        </span>
-      </div>
-      <div class="detail-item">
-        <span class="detail-label">Processed File Status</span>
-        <span class="detail-value">
-          {% if processed_file_exists %}
-          <span class="file-status-indicator exists">
-            <i class="fas fa-check-circle" aria-hidden="true"></i> File exists
-          </span>
-          {% else %}
-          <span class="file-status-indicator missing">
-            <i class="fas fa-times-circle" aria-hidden="true"></i> File not found
-          </span>
+          {% if stage.timestamp %}
+          <div class="flow-timestamp">
+            {{ stage.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+          </div>
           {% endif %}
-        </span>
+        </div>
       </div>
+
+      <!-- Upload branches (if this stage has them) -->
+      {% if stage.is_branch_parent and stage.branches %}
+      <div class="flow-branches">
+        {% for branch in stage.branches %}
+        <div class="branch-item">
+          <div class="branch-indicator {{ branch.status.lower().replace(' ', '_') }}">
+            {% if branch.status == 'success' %}<i class="fas fa-check"></i>
+            {% elif branch.status == 'failure' %}<i class="fas fa-times"></i>
+            {% elif branch.status == 'in_progress' %}<i class="fas fa-spinner fa-spin"></i>
+            {% else %}<i class="fas fa-clock"></i>{% endif %}
+          </div>
+          <div class="branch-content {% if branch.status == 'failure' %}failure{% endif %}">
+            <div class="branch-title">
+              <span>{{ branch.label }}</span>
+              {% if branch.can_retry and branch.status == 'failure' %}
+              <button type="button"
+                id="retry-btn-{{ branch.key }}"
+                class="retry-btn"
+                onclick="retrySubtask('{{ branch.key }}', 'retry-btn-{{ branch.key }}')">
+                <i class="fas fa-redo"></i> Retry
+              </button>
+              {% endif %}
+            </div>
+            {% if branch.message %}
+            <div class="branch-message">{{ branch.message }}</div>
+            {% endif %}
+            {% if branch.timestamp %}
+            <div style="color: #718096; font-size: 0.65rem; margin-top: 0.25rem;">
+              {{ branch.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+            </div>
+            {% endif %}
+            <div id="subtask-status-{{ branch.key }}"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Connector line (except for last item) -->
+      {% if not loop.last %}
+      <div class="flow-connector"></div>
+      {% endif %}
+      {% endfor %}
     </div>
   </div>
+  {% endif %}
 
+
+  <details class="detail-card" style="margin-bottom:1rem;">
+    <summary style="cursor:pointer;font-weight:600;">{{ _("file_processing.metadata_heading") }}</summary>
   <!-- GPT Metadata Card -->
   {% if gpt_metadata %}
   <div class="detail-card">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h3 style="margin: 0;">Extracted Metadata (GPT)</h3>
+      
       <button type="button" id="metadata-toggle-btn" onclick="toggleMetadata()" style="background-color: #4299e1; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;">
         <i id="metadata-toggle-icon" class="fas fa-chevron-down"></i> Show JSON
       </button>
@@ -1478,93 +1472,142 @@
   </div>
   {% endif %}
 
-  <!-- PDF Preview Card -->
+  </details>
+
+  <details class="detail-card" style="margin-bottom:1rem;">
+    <summary style="cursor:pointer;font-weight:600;">{{ _("file_processing.technical_heading") }}</summary>
+  <!-- File Information Card -->
   <div class="detail-card">
-    <h3>Document Previews</h3>
-
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1rem;">
-      <!-- Original PDF Preview -->
-      <div>
-        <h4 style="font-weight: 600; color: #2d3748; margin-bottom: 0.5rem;">Original Document</h4>
-        {% if original_file_exists %}
-        {% set original_is_pdf = file.mime_type == 'application/pdf' or (file.original_filename and file.original_filename.lower().endswith('.pdf')) %}
-        {% if original_is_pdf %}
-        <div class="pdf-viewer-container" id="original-pdf-container">
-          <div class="pdf-controls">
-            <button type="button" class="pdf-nav-btn" onclick="changePage('original', -1)" id="original-prev-btn">← Previous</button>
-            <span id="original-page-info">Loading...</span>
-            <button type="button" class="pdf-nav-btn" onclick="changePage('original', 1)" id="original-next-btn">Next →</button>
-          </div>
-          <div class="pdf-canvas-wrapper" id="original-canvas-wrapper">
-            <div class="pdf-loading">
-              <i class="fas fa-spinner fa-spin" aria-hidden="true" style="font-size: 2rem; margin-bottom: 1rem;"></i>
-              <p>Loading PDF...</p>
-            </div>
-          </div>
-        </div>
-        {% elif file.mime_type in ['image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/tiff', 'image/webp'] %}
-        <div class="pdf-viewer-container" id="original-image-container" style="display:flex;align-items:center;justify-content:center;padding:1rem;min-height:18rem;">
-          <img src="/files/{{ file.id }}/preview/original"
-               alt="{{ file.original_filename }}"
-               style="display:block;max-width:100%;max-height:42rem;object-fit:contain;border-radius:0.375rem;">
-        </div>
-        {% elif file.mime_type and file.mime_type.startswith('text/') %}
-        <iframe src="/files/{{ file.id }}/preview/original"
-                title="{{ file.original_filename }}"
-                style="width:100%;height:34rem;border:1px solid #e2e8f0;border-radius:0.5rem;background:#fff;"></iframe>
-        {% else %}
-        <div class="pdf-viewer-container" id="original-format-container" style="display:flex;align-items:center;justify-content:center;padding:2rem;min-height:18rem;text-align:center;">
-          <div>
-            <i class="fas fa-file" aria-hidden="true" style="font-size:2.5rem;color:#64748b;margin-bottom:1rem;"></i>
-            <p style="font-weight:600;color:#334155;">{{ _("file_processing.original_format_preserved") }}</p>
-            <p style="font-size:0.875rem;color:#64748b;margin-top:0.4rem;">{{ _("file_processing.original_format_preview_help") }}</p>
-          </div>
-        </div>
-        {% endif %}
-        <button type="button"
-          onclick="loadAndShowText('original', {{ file.id }})"
-          style="margin-top: 0.5rem; background-color: #4299e1; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; width: 100%;"
-        >
-          <i class="fas fa-file-alt" aria-hidden="true"></i> View Extracted Text
-        </button>
-        {% else %}
-        <div style="text-align: center; padding: 3rem; background-color: #f7fafc; border-radius: 0.5rem; color: #718096;">
-          <i class="fas fa-file-pdf" aria-hidden="true" style="font-size: 3rem; opacity: 0.5; margin-bottom: 1rem;"></i>
-          <p>Original file not available</p>
-        </div>
-        {% endif %}
+    
+    <div class="detail-grid">
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_id") }}</span>
+        <span class="detail-value">{{ file.id }}</span>
       </div>
-
-      <!-- Processed PDF Preview -->
-      <div>
-        <h4 style="font-weight: 600; color: #2d3748; margin-bottom: 0.5rem;">Processed Document</h4>
-        {% if processed_file_exists %}
-        <div class="pdf-viewer-container" id="processed-pdf-container">
-          <div class="pdf-controls">
-            <button type="button" class="pdf-nav-btn" onclick="changePage('processed', -1)" id="processed-prev-btn">← Previous</button>
-            <span id="processed-page-info">Loading...</span>
-            <button type="button" class="pdf-nav-btn" onclick="changePage('processed', 1)" id="processed-next-btn">Next →</button>
-          </div>
-          <div class="pdf-canvas-wrapper" id="processed-canvas-wrapper">
-            <div class="pdf-loading">
-              <i class="fas fa-spinner fa-spin" aria-hidden="true" style="font-size: 2rem; margin-bottom: 1rem;"></i>
-              <p>Loading PDF...</p>
-            </div>
-          </div>
-        </div>
-        <button type="button"
-          onclick="loadAndShowText('processed', {{ file.id }})"
-          style="margin-top: 0.5rem; background-color: #48bb78; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; width: 100%;"
-        >
-          <i class="fas fa-file-alt" aria-hidden="true"></i> View Extracted Text
-        </button>
-        {% else %}
-        <div style="text-align: center; padding: 3rem; background-color: #f7fafc; border-radius: 0.5rem; color: #718096;">
-          <i class="fas fa-file-pdf" aria-hidden="true" style="font-size: 3rem; opacity: 0.5; margin-bottom: 1rem;"></i>
-          <p>Processed file not available yet</p>
-        </div>
-        {% endif %}
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_name") }}</span>
+        <span class="detail-value">{{ file.original_filename }}</span>
       </div>
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_size") }}</span>
+        <span class="detail-value">{{ (file.file_size / 1024) | round(2) }} KB ({{ file.file_size }} bytes)</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_mime") }}</span>
+        <span class="detail-value">{{ file.mime_type or 'N/A' }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_created") }}</span>
+        <span class="detail-value">{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else 'N/A' }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">{{ _("file_processing.f_pipeline") }}</span>
+        <span class="detail-value">
+          {% if pipeline_info %}
+          <a href="/pipelines" style="text-decoration: none; color: inherit; font-weight: 500;" aria-label="View pipeline management for {{ pipeline_info.name }}">{{ pipeline_info.name }}</a>
+          {% if pipeline_info.selection_label in ["System Default", "Routing Rule"] %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #ede9fe; color: #5b21b6;" title="{{ pipeline_info.selection_reason }}">{{ pipeline_info.selection_label }}</span>
+          {% elif pipeline_info.selection_label == "User Default" %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #fef3c7; color: #92400e;" title="{{ pipeline_info.selection_reason }}">User Default</span>
+          {% elif pipeline_info.selection_label == "Manual" %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Manual</span>
+          {% elif pipeline_info.is_system %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #dbeafe; color: #1e40af;" title="{{ pipeline_info.selection_reason }}">System</span>
+          {% else %}
+          <span style="display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.45rem; font-size: 0.7rem; font-weight: 600; border-radius: 0.25rem; background: #d1fae5; color: #065f46;" title="{{ pipeline_info.selection_reason }}">Custom</span>
+          {% endif %}
+          {% else %}
+          <span style="color: #9ca3af; font-style: italic;">Standard (legacy)</span>
+          {% endif %}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  </details>
+
+  <details class="detail-card" style="margin-bottom:1rem;">
+    <summary style="cursor:pointer;font-weight:600;">{{ _("file_processing.history_heading") }}</summary>
+  <!-- Processing History Card (Collapsible) -->
+  <div id="processing-history" class="detail-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      
+      {% if file_exists %}
+      <button type="button" id="reprocess-btn" onclick="reprocessFile()" style="background-color: #3182ce; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;">
+        <i class="fas fa-redo"></i> {{ _("file_processing.retry_processing") }}
+      </button>
+      {% endif %}
+    </div>
+    <div id="reprocess-status"></div>
+    {% if logs %}
+    <div class="logs-toggle" onclick="toggleLogs()">
+      <i id="logs-toggle-icon" class="fas fa-chevron-down"></i>
+      <span>{{ _("file_processing.view_logs") }} ({{ logs|length }} entries)</span>
+    </div>
+    <div id="logs-content" class="logs-content">
+      <div class="timeline">
+        {% for log in logs %}
+        <div class="timeline-item">
+          <div class="timeline-marker {{ log.status.lower().replace(' ', '_') }}"></div>
+          <div class="timeline-content {{ log.status.lower().replace(' ', '_') }}">
+            <div class="timeline-title">
+              {{ log.step_name }} - <span style="text-transform: capitalize;">{{ log.status }}</span>
+            </div>
+            {% if log.message %}
+            <div class="timeline-message">{{ log.message }}</div>
+            {% endif %}
+            <div class="timeline-meta">
+              <span>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else 'N/A' }}</span>
+              {% if log.task_id %}
+              <span class="timeline-task-id">Task: {{ log.task_id[:16] }}...</span>
+              {% endif %}
+            </div>
+            {% if log.detail %}
+            <div class="timeline-detail-toggle" onclick="toggleDetail({{ loop.index }})">
+              <i id="detail-icon-{{ loop.index }}" class="fas fa-chevron-right"></i>
+              <span>Show worker log detail</span>
+            </div>
+            <div id="detail-{{ loop.index }}" class="timeline-detail">{{ log.detail }}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="no-logs">
+      <i class="fas fa-clipboard-list"></i>
+      <p>{{ _("file_processing.no_logs") }}</p>
+      <p style="margin-top: 0.5rem; font-size: 0.875rem;"></p>
+    </div>
+    {% endif %}
+  </div>
+
+  </details>
+
+  <!-- Similar Documents Card -->
+  <div class="detail-card" id="similar-documents-card">
+    <h3><i class="fas fa-copy" aria-hidden="true"></i> Similar Documents</h3>
+    <!-- Embedding debug info -->
+    <div id="embedding-status" style="display: none; padding: 0.5rem 1rem; margin-bottom: 0.75rem; border-radius: 0.375rem; font-size: 0.8rem;"></div>
+    <div id="similar-documents-loading" style="text-align: center; padding: 2rem; color: #718096;">
+      <i class="fas fa-spinner fa-spin" aria-hidden="true" style="font-size: 1.5rem; margin-bottom: 0.5rem;"></i>
+      <p>Searching for similar documents…</p>
+    </div>
+    <div id="similar-documents-content" style="display: none;"></div>
+    <div id="similar-documents-empty" style="display: none; text-align: center; padding: 2rem; color: #718096;">
+      <i class="fas fa-search" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;"></i>
+      <p>No similar documents found.</p>
+    </div>
+    <div id="similar-documents-error" style="display: none; text-align: center; padding: 2rem; color: #991B1B;">
+      <i class="fas fa-exclamation-triangle" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
+      <p id="similar-documents-error-msg">Failed to load similar documents.</p>
+    </div>
+    <!-- Recompute embedding button -->
+    <div id="embedding-actions" style="display: none; text-align: right; margin-top: 0.75rem;">
+      <button type="button" id="recompute-embedding-btn" onclick="recomputeEmbedding({{ file.id | tojson }})" style="background-color: #4299e1; color: white; border: none; padding: 0.4rem 0.75rem; border-radius: 0.375rem; font-size: 0.8rem; cursor: pointer;" aria-label="Recompute document embedding for similarity analysis">
+        <i class="fas fa-redo" aria-hidden="true"></i> Recompute Embedding
+      </button>
     </div>
   </div>
 
@@ -1646,327 +1689,6 @@
   </div>
   {% endif %}
 
-  <!-- Step Summary Card -->
-  {% if step_summary %}
-  <div class="detail-card">
-    <h3>{{ _("file_processing.status_summary") }}</h3>
-    <div class="step-summary">
-      <div class="summary-card main-steps">
-        <div class="summary-title">{{ _("file_processing.main_processing_steps") }}</div>
-        <div class="summary-counts">
-          {% if step_summary.main.success > 0 %}
-          <div class="summary-count">
-            <span class="count-badge success">{{ step_summary.main.success }}</span>
-            <span>{{ _("file_processing.success") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.main.skipped > 0 %}
-          <div class="summary-count">
-            <span class="count-badge skipped">{{ step_summary.main.skipped }}</span>
-            <span>{{ _("file_processing.skipped") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.main.failure > 0 %}
-          <div class="summary-count">
-            <span class="count-badge failure">{{ step_summary.main.failure }}</span>
-            <span>{{ _("file_processing.failed") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.main.in_progress > 0 %}
-          <div class="summary-count">
-            <span class="count-badge in-progress">{{ step_summary.main.in_progress }}</span>
-            <span>{{ _("file_processing.in_progress") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.main.queued > 0 %}
-          <div class="summary-count">
-            <span class="count-badge queued">{{ step_summary.main.queued }}</span>
-            <span>{{ _("file_processing.queued") }}</span>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-
-      {% if step_summary.total_upload_tasks > 0 %}
-      <div class="summary-card upload-steps">
-        <div class="summary-title">{{ _("file_processing.upload_destinations") }}</div>
-        <div class="summary-counts">
-          {% if step_summary.uploads.success > 0 %}
-          <div class="summary-count">
-            <span class="count-badge success">{{ step_summary.uploads.success }}</span>
-            <span>{{ _("file_processing.success") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.uploads.skipped > 0 %}
-          <div class="summary-count">
-            <span class="count-badge skipped">{{ step_summary.uploads.skipped }}</span>
-            <span>{{ _("file_processing.skipped") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.uploads.failure > 0 %}
-          <div class="summary-count">
-            <span class="count-badge failure">{{ step_summary.uploads.failure }}</span>
-            <span>{{ _("file_processing.failed") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.uploads.in_progress > 0 %}
-          <div class="summary-count">
-            <span class="count-badge in-progress">{{ step_summary.uploads.in_progress }}</span>
-            <span>{{ _("file_processing.in_progress") }}</span>
-          </div>
-          {% endif %}
-          {% if step_summary.uploads.queued > 0 %}
-          <div class="summary-count">
-            <span class="count-badge queued">{{ step_summary.uploads.queued }}</span>
-            <span>{{ _("file_processing.queued") }}</span>
-          </div>
-          {% endif %}
-        </div>
-      </div>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Processing History Card (Collapsible) -->
-  <div id="processing-history" class="detail-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h3 style="margin: 0;">Processing History</h3>
-      {% if file_exists %}
-      <button type="button" id="reprocess-btn" onclick="reprocessFile()" style="background-color: #3182ce; color: white; padding: 0.5rem 1rem; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600;">
-        <i class="fas fa-redo"></i> Retry Processing
-      </button>
-      {% endif %}
-    </div>
-    <div id="reprocess-status"></div>
-    {% if logs %}
-    <div class="logs-toggle" onclick="toggleLogs()">
-      <i id="logs-toggle-icon" class="fas fa-chevron-down"></i>
-      <span>View Full Processing Logs ({{ logs|length }} entries)</span>
-    </div>
-    <div id="logs-content" class="logs-content">
-      <div class="timeline">
-        {% for log in logs %}
-        <div class="timeline-item">
-          <div class="timeline-marker {{ log.status.lower().replace(' ', '_') }}"></div>
-          <div class="timeline-content {{ log.status.lower().replace(' ', '_') }}">
-            <div class="timeline-title">
-              {{ log.step_name }} - <span style="text-transform: capitalize;">{{ log.status }}</span>
-            </div>
-            {% if log.message %}
-            <div class="timeline-message">{{ log.message }}</div>
-            {% endif %}
-            <div class="timeline-meta">
-              <span>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else 'N/A' }}</span>
-              {% if log.task_id %}
-              <span class="timeline-task-id">Task: {{ log.task_id[:16] }}...</span>
-              {% endif %}
-            </div>
-            {% if log.detail %}
-            <div class="timeline-detail-toggle" onclick="toggleDetail({{ loop.index }})">
-              <i id="detail-icon-{{ loop.index }}" class="fas fa-chevron-right"></i>
-              <span>Show worker log detail</span>
-            </div>
-            <div id="detail-{{ loop.index }}" class="timeline-detail">{{ log.detail }}</div>
-            {% endif %}
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% else %}
-    <div class="no-logs">
-      <i class="fas fa-clipboard-list"></i>
-      <p>No processing logs found for this file.</p>
-      <p style="margin-top: 0.5rem; font-size: 0.875rem;">The file may not have been processed yet.</p>
-    </div>
-    {% endif %}
-  </div>
-
-  <!-- Process Flow Visualization Card -->
-  {% if flow_data %}
-  <div class="detail-card">
-    <h3>Process Flow Visualization</h3>
-    <div style="padding: 1rem 0;">
-      {% for stage in flow_data %}
-      <div class="flow-stage">
-        <!-- Status indicator -->
-        <div class="flow-indicator {{ stage.status.lower().replace(' ', '_') }}">
-          {% if stage.status == 'success' %}<i class="fas fa-check"></i>
-          {% elif stage.status == 'failure' %}<i class="fas fa-times"></i>
-          {% elif stage.status == 'in_progress' %}<i class="fas fa-spinner fa-spin"></i>
-          {% elif stage.status in ['pending', 'queued'] %}<i class="fas fa-clock"></i>
-          {% else %}<i class="fas fa-circle"></i>{% endif %}
-        </div>
-
-        <!-- Stage content -->
-        <div class="flow-content {{ stage.status.lower().replace(' ', '_') }}">
-          <div class="flow-title">{{ stage.label }}</div>
-          {% if stage.message %}
-          <div class="flow-message">{{ stage.message }}</div>
-          {% endif %}
-          {% if stage.status == 'not_run' %}
-          <div style="color: #718096; font-size: 0.875rem; font-style: italic;">Not executed</div>
-          {% endif %}
-          {% if stage.can_retry and stage.status == 'failure' %}
-          <button type="button"
-            id="retry-btn-{{ stage.key }}"
-            class="retry-btn"
-            onclick="retrySubtask('{{ stage.key }}', 'retry-btn-{{ stage.key }}')"
-            style="margin-top: 0.5rem;">
-            <i class="fas fa-redo"></i> Retry from this step
-          </button>
-          {% endif %}
-          {% if stage.timestamp %}
-          <div class="flow-timestamp">
-            {{ stage.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
-          </div>
-          {% endif %}
-        </div>
-      </div>
-
-      <!-- Upload branches (if this stage has them) -->
-      {% if stage.is_branch_parent and stage.branches %}
-      <div class="flow-branches">
-        {% for branch in stage.branches %}
-        <div class="branch-item">
-          <div class="branch-indicator {{ branch.status.lower().replace(' ', '_') }}">
-            {% if branch.status == 'success' %}<i class="fas fa-check"></i>
-            {% elif branch.status == 'failure' %}<i class="fas fa-times"></i>
-            {% elif branch.status == 'in_progress' %}<i class="fas fa-spinner fa-spin"></i>
-            {% else %}<i class="fas fa-clock"></i>{% endif %}
-          </div>
-          <div class="branch-content {% if branch.status == 'failure' %}failure{% endif %}">
-            <div class="branch-title">
-              <span>{{ branch.label }}</span>
-              {% if branch.can_retry and branch.status == 'failure' %}
-              <button type="button"
-                id="retry-btn-{{ branch.key }}"
-                class="retry-btn"
-                onclick="retrySubtask('{{ branch.key }}', 'retry-btn-{{ branch.key }}')">
-                <i class="fas fa-redo"></i> Retry
-              </button>
-              {% endif %}
-            </div>
-            {% if branch.message %}
-            <div class="branch-message">{{ branch.message }}</div>
-            {% endif %}
-            {% if branch.timestamp %}
-            <div style="color: #718096; font-size: 0.65rem; margin-top: 0.25rem;">
-              {{ branch.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
-            </div>
-            {% endif %}
-            <div id="subtask-status-{{ branch.key }}"></div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      <!-- Connector line (except for last item) -->
-      {% if not loop.last %}
-      <div class="flow-connector"></div>
-      {% endif %}
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Similar Documents Card -->
-  <div class="detail-card" id="similar-documents-card">
-    <h3><i class="fas fa-copy" aria-hidden="true"></i> Similar Documents</h3>
-    <!-- Embedding debug info -->
-    <div id="embedding-status" style="display: none; padding: 0.5rem 1rem; margin-bottom: 0.75rem; border-radius: 0.375rem; font-size: 0.8rem;"></div>
-    <div id="similar-documents-loading" style="text-align: center; padding: 2rem; color: #718096;">
-      <i class="fas fa-spinner fa-spin" aria-hidden="true" style="font-size: 1.5rem; margin-bottom: 0.5rem;"></i>
-      <p>Searching for similar documents…</p>
-    </div>
-    <div id="similar-documents-content" style="display: none;"></div>
-    <div id="similar-documents-empty" style="display: none; text-align: center; padding: 2rem; color: #718096;">
-      <i class="fas fa-search" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;"></i>
-      <p>No similar documents found.</p>
-    </div>
-    <div id="similar-documents-error" style="display: none; text-align: center; padding: 2rem; color: #991B1B;">
-      <i class="fas fa-exclamation-triangle" aria-hidden="true" style="font-size: 2rem; margin-bottom: 0.5rem;"></i>
-      <p id="similar-documents-error-msg">Failed to load similar documents.</p>
-    </div>
-    <!-- Recompute embedding button -->
-    <div id="embedding-actions" style="display: none; text-align: right; margin-top: 0.75rem;">
-      <button type="button" id="recompute-embedding-btn" onclick="recomputeEmbedding({{ file.id | tojson }})" style="background-color: #4299e1; color: white; border: none; padding: 0.4rem 0.75rem; border-radius: 0.375rem; font-size: 0.8rem; cursor: pointer;" aria-label="Recompute document embedding for similarity analysis">
-        <i class="fas fa-redo" aria-hidden="true"></i> Recompute Embedding
-      </button>
-    </div>
-  </div>
-
-  <!-- File Preview Card -->
-  {% if original_file_exists or processed_file_exists %}
-  <div class="detail-card">
-    <h3>File Previews</h3>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 2rem;">
-      {% if original_file_exists %}
-      <div>
-        <h4 style="font-weight: 600; color: #2d3748; margin-bottom: 1rem;">Original File</h4>
-        <div style="border: 2px solid #e2e8f0; border-radius: 0.5rem; overflow: hidden; background-color: #f7fafc;">
-          {% if file.mime_type in ['image/bmp', 'image/gif', 'image/jpeg', 'image/png', 'image/tiff', 'image/webp'] %}
-          <!-- Image preview -->
-          <img src="/api/files/{{ file.id }}/preview?version=original" alt="{{ file.original_filename }}" style="width: 100%; height: auto; display: block;">
-          {% elif file.mime_type and file.mime_type.startswith('text/') %}
-          <!-- Text file preview -->
-          <iframe src="/api/files/{{ file.id }}/preview?version=original" title="Original text file preview" style="width: 100%; height: 600px; border: none;"></iframe>
-          {% elif file.mime_type == 'application/pdf' or (file.original_filename and file.original_filename.lower().endswith('.pdf')) %}
-          <!-- PDF via pdf.js (rendered by loadPDF above) — fallback canvas container -->
-          <div id="detail-original-canvas" class="pdf-canvas-wrapper" style="min-height: 400px; display: flex; justify-content: center; align-items: center; padding: 0.5rem;">
-            <div class="pdf-loading">
-              <i class="fas fa-file-pdf" aria-hidden="true" style="font-size: 2rem; margin-bottom: 1rem; color: #94a3b8;"></i>
-              <p>This PDF is displayed in the Document Previews section at the top of the page.</p>
-            </div>
-          </div>
-          {% else %}
-          <div style="min-height:400px;display:flex;justify-content:center;align-items:center;padding:2rem;text-align:center;">
-            <div>
-              <i class="fas fa-file" aria-hidden="true" style="font-size:2rem;margin-bottom:1rem;color:#94a3b8;"></i>
-              <p style="font-weight:600;color:#475569;">{{ _("file_processing.original_format_preserved") }}</p>
-              <p style="font-size:0.875rem;color:#64748b;margin-top:0.4rem;">{{ _("file_processing.original_format_preview_help") }}</p>
-            </div>
-          </div>
-          {% endif %}
-        </div>
-        <div style="margin-top: 0.5rem; text-align: center; display: flex; gap: 1rem; justify-content: center;">
-          <a href="/api/files/{{ file.id }}/preview?version=original" target="_blank" style="color: #3182ce; text-decoration: none; font-size: 0.875rem;">
-            <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open in new tab
-          </a>
-          <a href="/api/files/{{ file.id }}/download?version=original" style="color: #3182ce; text-decoration: none; font-size: 0.875rem;">
-            <i class="fas fa-download" aria-hidden="true"></i> Download
-          </a>
-        </div>
-      </div>
-      {% endif %}
-
-      {% if processed_file_exists %}
-      <div>
-        <h4 style="font-weight: 600; color: #2d3748; margin-bottom: 1rem;">Processed File</h4>
-        <div style="border: 2px solid #e2e8f0; border-radius: 0.5rem; overflow: hidden; background-color: #f7fafc;">
-          <!-- Processed files are typically PDFs — rendered by pdf.js above -->
-          <div style="min-height: 400px; display: flex; justify-content: center; align-items: center; padding: 0.5rem;">
-            <div class="pdf-loading">
-              <i class="fas fa-file-pdf" aria-hidden="true" style="font-size: 2rem; margin-bottom: 1rem; color: #94a3b8;"></i>
-              <p>This PDF is displayed in the Document Previews section at the top of the page.</p>
-            </div>
-          </div>
-        </div>
-        <div style="margin-top: 0.5rem; text-align: center; display: flex; gap: 1rem; justify-content: center;">
-          <a href="/api/files/{{ file.id }}/preview?version=processed" target="_blank" style="color: #3182ce; text-decoration: none; font-size: 0.875rem;">
-            <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open in new tab
-          </a>
-          <a href="/api/files/{{ file.id }}/download?version=processed" style="color: #3182ce; text-decoration: none; font-size: 0.875rem;">
-            <i class="fas fa-download" aria-hidden="true"></i> Download
-          </a>
-        </div>
-      </div>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
 
   {% endif %}
 </div>

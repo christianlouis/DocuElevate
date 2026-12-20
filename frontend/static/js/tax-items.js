@@ -1,8 +1,12 @@
 // "Tax" line on the document page (#1529). Values are written with x-text only.
+// Fallback so the category list is never empty, even when the list request fails. The server list wins when it loads.
+const DEFAULT_TAX_CATEGORIES = ['wage_statement', 'work_expenses', 'donations', 'health', 'insurance_pension',
+  'household_services', 'childcare', 'capital_income', 'rental', 'tax_office', 'other'];
+
 function documentTax(fileId, canEdit) {
   return {
-    fileId, canEdit, items: [], categories: [], loaded: false, busy: false, error: false, adding: false,
-    form: { category: 'other', tax_year: new Date().getFullYear() - 1 },
+    fileId, canEdit, items: [], categories: DEFAULT_TAX_CATEGORIES.slice(), loaded: false, busy: false, error: false, adding: false,
+    form: { category: 'other', tax_year: new Date().getFullYear() },
 
     async init() { await this.reload(); },
 
@@ -12,7 +16,7 @@ function documentTax(fileId, canEdit) {
         if (response.ok) {
           const data = await response.json();
           this.items = data.items;
-          this.categories = data.categories;
+          if (Array.isArray(data.categories) && data.categories.length) this.categories = data.categories;
         }
       } catch {
         this.error = true;

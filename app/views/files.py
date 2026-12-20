@@ -530,6 +530,24 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
         return templates.TemplateResponse("file_view.html", {"request": request, "file": None, "error": str(e)})
 
 
+def _settle_finished_summary(step_summary: dict | None, processed_file_exists: bool) -> None:
+    """Treat steps that were never recorded as done once the document is finished.
+
+    Documents that were imported or migrated have a processed file and delivered uploads, but no status rows for the
+    early steps (record, conversion, duplicate check). Those would keep the page on "pending" forever.
+    """
+    if not step_summary or not processed_file_exists:
+        return
+    main, uploads = step_summary["main"], step_summary["uploads"]
+    if main["failure"] or main["in_progress"] or uploads["failure"] or uploads["in_progress"] or uploads["queued"]:
+        return
+    if not uploads["success"]:
+        return
+    main["success"] += main["queued"]
+    main["queued"] = 0
+    step_summary["total_main_steps"] = max(step_summary.get("total_main_steps", 0), main["success"] + main["skipped"])
+
+
 @router.get("/files/{file_id}/process")
 @require_login
 def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_db)):
@@ -627,6 +645,8 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
         except Exception:
             # Fallback to log-based computation if status table not available
             step_summary = _compute_step_summary(logs, pipeline_steps=pipeline_info["steps"] if pipeline_info else None)
+
+        _settle_finished_summary(step_summary, processed_file_exists)
 
         return templates.TemplateResponse(
             "file_detail.html",
