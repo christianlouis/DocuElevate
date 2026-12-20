@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.271.0 (2026-12-20)
+
+### Features
+
+- **tribes**: Hand your documents to another Tribe member
+  ([#1576](https://github.com/christianlouis/DocuElevate/pull/1576),
+  [`d4bee3f`](https://github.com/christianlouis/DocuElevate/commit/d4bee3f566789474b526a3f7a39220556ebe4935))
+
+
 ## v0.270.0 (2026-12-20)
 
 ### Features
