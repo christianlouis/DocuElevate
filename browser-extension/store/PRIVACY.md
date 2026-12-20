@@ -1,6 +1,6 @@
 # Privacy policy – DocuElevate browser extension
 
-*Last updated: 15 December 2026*
+*Last updated: 20 December 2026*
 
 ## English
 
@@ -17,14 +17,14 @@ The DocuElevate browser extension sends PDF files from your browser to **a DocuE
 
 **What it does not do**
 - It does not send data to the extension's developer or to any third party. There is no analytics, tracking or advertising.
-- It does not read the content of normal web pages and does not inject scripts into pages.
+- It does not read the content of web pages in the background. Only when you choose "Send whole page as PDF" does it run a one-time script in that tab to copy the page; it never injects scripts otherwise.
 - It does not sell or transfer data, and does not use it for anything other than sending your PDFs to your DocuElevate server.
 
 What happens to documents on your DocuElevate server is governed by that server's operator and privacy policy.
 
 **Deleting data**: remove the extension, or clear its data under `chrome://extensions` → DocuElevate → Details → Site settings / clear storage.
 
-**Contact**: open an issue at https://github.com/christianlouis/DocuElevate/issues
+**Contact**: support@docuelevate.org, or open an issue at https://github.com/christianlouis/DocuElevate/issues
 
 ## Deutsch
 
@@ -41,11 +41,11 @@ Die DocuElevate-Browser-Erweiterung sendet PDF-Dateien aus deinem Browser an **e
 
 **Was sie nicht tut**
 - Sie sendet keine Daten an den Entwickler oder an Dritte. Keine Analyse, kein Tracking, keine Werbung.
-- Sie liest keine Inhalte normaler Webseiten und fügt keine Skripte in Seiten ein.
+- Sie liest keine Webseiten im Hintergrund mit. Nur wenn du „Ganze Seite als PDF senden“ wählst, läuft in diesem Tab einmalig ein Skript, das die Seite kopiert; sonst fügt sie keine Skripte in Seiten ein.
 - Sie verkauft oder überträgt keine Daten und nutzt sie nur, um deine PDFs an deinen DocuElevate-Server zu senden.
 
 Was mit Dokumenten auf deinem DocuElevate-Server passiert, regelt dessen Betreiber und dessen Datenschutzerklärung.
 
 **Daten löschen**: Erweiterung entfernen oder ihre Daten unter `chrome://extensions` löschen.
 
-**Kontakt**: Issue unter https://github.com/christianlouis/DocuElevate/issues
+**Kontakt**: support@docuelevate.org oder ein Issue unter https://github.com/christianlouis/DocuElevate/issues
