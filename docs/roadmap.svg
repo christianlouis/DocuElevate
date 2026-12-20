@@ -32,8 +32,8 @@
 <text x="60" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Every document is read and ends</text>
 <text x="60" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">in a clear state</text>
 <rect x="60" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="60" y="346" width="150" height="6" rx="3" fill="#0f766e"/>
-<text x="400" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">15 of 22 done</text>
+<rect x="60" y="346" width="97" height="6" rx="3" fill="#0f766e"/>
+<text x="400" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">15 of 34 done</text>
 <rect x="40" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="40" y="394" width="5" height="76" rx="2.5" fill="#0f766e"/>
 <circle cx="74" cy="408" r="13" fill="#1f2a37"/>
@@ -56,7 +56,8 @@
 <text x="60" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">One container for NAS, Raspberry Pi</text>
 <text x="60" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">or a small VM, with local AI</text>
 <rect x="60" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 10 done</text>
+<rect x="60" y="582" width="22" height="6" rx="3" fill="#b45309"/>
+<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 of 10 done</text>
 <rect x="40" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="40" y="630" width="5" height="76" rx="2.5" fill="#b45309"/>
 <circle cx="74" cy="644" r="13" fill="#1f2a37"/>
@@ -80,7 +81,7 @@
 <text x="470" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">From a box of receipts to a file</text>
 <text x="470" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">your tax adviser and tools can use</text>
 <rect x="470" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="810" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 15 done</text>
+<text x="810" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 16 done</text>
 <rect x="450" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="394" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="408" r="13" fill="#1f2a37"/>
@@ -102,8 +103,8 @@
 <text x="470" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Answer questions by link, mail,</text>
 <text x="470" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">push or your assistant</text>
 <rect x="470" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="470" y="582" width="28" height="6" rx="3" fill="#3b6fb6"/>
-<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 of 8 done</text>
+<rect x="470" y="582" width="24" height="6" rx="3" fill="#3b6fb6"/>
+<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 of 9 done</text>
 <rect x="450" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="630" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="644" r="13" fill="#1f2a37"/>
@@ -140,8 +141,8 @@
 <text x="880" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">First filed letter in ten minutes,</text>
 <text x="880" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">own mail address, measured quality</text>
 <rect x="880" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="880" y="464" width="49" height="6" rx="3" fill="#3b6fb6"/>
-<text x="1220" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">2 of 9 done</text>
+<rect x="880" y="464" width="44" height="6" rx="3" fill="#3b6fb6"/>
+<text x="1220" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">2 of 10 done</text>
 <rect x="860" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="860" y="512" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="894" cy="526" r="13" fill="#1f2a37"/>
