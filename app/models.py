@@ -1050,6 +1050,22 @@ class CalendarFeedToken(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class DemoAccount(Base):
+    """A throwaway visitor account of a public demo instance (#1534).
+
+    The row says when the account expires; the cleanup task deletes the account and all its data after that.
+    ``client_hash`` is a SHA-256 of the visitor address, used only to limit how many demos one address can start.
+    """
+
+    __tablename__ = "demo_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    client_hash = Column(String(64), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class AutomationHook(Base):
     """Zapier / Make.com compatible webhook subscription for automation triggers.
 

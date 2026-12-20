@@ -2989,6 +2989,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "demo_mode": {
+        "category": "Feature Flags",
+        "description": (
+            "Run this instance as a public demo (#1534). Visitors get a throwaway account for 60 minutes and can "
+            "replay prepared sample stacks; uploads, destinations, sources, AI keys and API tokens are refused. "
+            "Only for a separate demo instance. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     "webhook_enabled": {
         "category": "Feature Flags",
         "description": "Enable webhook delivery for document events. Default: True.",

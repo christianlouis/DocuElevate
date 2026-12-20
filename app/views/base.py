@@ -49,6 +49,7 @@ _CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$"}
 templates.env.globals["currency_symbol"] = lambda code: _CURRENCY_SYMBOLS.get(
     (code or "EUR").upper(), (code or "EUR") + " "
 )
+templates.env.globals["demo_instance"] = lambda: bool(getattr(settings, "demo_mode", False))
 templates.env.globals["min"] = min
 templates.env.globals["max"] = max
 

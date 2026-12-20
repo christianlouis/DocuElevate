@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "stacks": [
+    {
+      "key": "mixed",
+      "title": "Gemischter Stapel mit Trennblättern",
+      "separator_sheets": true,
+      "rotated": false,
+      "total_pages": 14,
+      "steps": [
+        "Upload",
+        "Seiten erkennen",
+        "Stapel trennen",
+        "Texterkennung",
+        "Metadaten",
+        "Ablegen"
+      ],
+      "letters": [
+        {
+          "sender": "Stadtwerke Musterstadt",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Rechnung",
+          "date": "2026-11-03",
+          "title": "Stromrechnung November",
+          "filename": "2026-11-03_Stadtwerke_Musterstadt_Stromrechnung_November",
+          "pages": [
+            1,
+            2
+          ],
+          "amount_cents": 9421,
+          "due_date": "2026-11-17",
+          "text": [
+            "Stadtwerke Musterstadt",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-03",
+            "Betreff: Stromrechnung November",
+            "Betrag: 94,21 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00",
+            "Zahlbar bis: 2026-11-17"
+          ]
+        },
+        {
+          "sender": "Finanzamt Beispielstadt",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Behoerdlicher_Brief",
+          "date": "2026-11-05",
+          "title": "Bescheid Einkommensteuer 2025",
+          "filename": "2026-11-05_Finanzamt_Beispielstadt_Bescheid_Einkommensteuer_2025",
+          "pages": [
+            4,
+            6
+          ],
+          "amount_cents": null,
+          "due_date": null,
+          "text": [
+            "Finanzamt Beispielstadt",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-05",
+            "Betreff: Bescheid Einkommensteuer 2025"
+          ]
+        },
+        {
+          "sender": "Dr. Muster, Zahnarztpraxis",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Rechnung",
+          "date": "2026-11-07",
+          "title": "Zahnarztrechnung Brücke",
+          "filename": "2026-11-07_Dr_Muster_Zahnarztpraxis_Zahnarztrechnung_Bruecke",
+          "pages": [
+            8,
+            8
+          ],
+          "amount_cents": 84250,
+          "due_date": "2026-11-30",
+          "text": [
+            "Dr. Muster, Zahnarztpraxis",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-07",
+            "Betreff: Zahnarztrechnung Brücke",
+            "Betrag: 842,50 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00",
+            "Zahlbar bis: 2026-11-30"
+          ]
+        },
+        {
+          "sender": "Beispiel Versicherung AG",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Vertrag",
+          "date": "2026-11-09",
+          "title": "Beitragsanpassung Hausrat",
+          "filename": "2026-11-09_Beispiel_Versicherung_AG_Beitragsanpassung_Hausrat",
+          "pages": [
+            10,
+            11
+          ],
+          "amount_cents": null,
+          "due_date": null,
+          "text": [
+            "Beispiel Versicherung AG",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-09",
+            "Betreff: Beitragsanpassung Hausrat"
+          ]
+        },
+        {
+          "sender": "Tierhilfe Musterstadt e.V.",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Quittung",
+          "date": "2026-11-11",
+          "title": "Spendenbescheinigung 2026",
+          "filename": "2026-11-11_Tierhilfe_Musterstadt_e_V_Spendenbescheinigung_2026",
+          "pages": [
+            13,
+            13
+          ],
+          "amount_cents": 12000,
+          "due_date": null,
+          "text": [
+            "Tierhilfe Musterstadt e.V.",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-11",
+            "Betreff: Spendenbescheinigung 2026",
+            "Betrag: 120,00 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "no_sheets",
+      "title": "Stapel ohne Trennblätter",
+      "separator_sheets": false,
+      "rotated": false,
+      "total_pages": 8,
+      "steps": [
+        "Upload",
+        "Seiten erkennen",
+        "Stapel trennen",
+        "Texterkennung",
+        "Metadaten",
+        "Ablegen"
+      ],
+      "letters": [
+        {
+          "sender": "Telekom Beispiel GmbH",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Rechnung",
+          "date": "2026-10-28",
+          "title": "Mobilfunkrechnung Oktober",
+          "filename": "2026-10-28_Telekom_Beispiel_GmbH_Mobilfunkrechnung_Oktober",
+          "pages": [
+            1,
+            2
+          ],
+          "amount_cents": 3999,
+          "due_date": "2026-11-12",
+          "text": [
+            "Telekom Beispiel GmbH",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-10-28",
+            "Betreff: Mobilfunkrechnung Oktober",
+            "Betrag: 39,99 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00",
+            "Zahlbar bis: 2026-11-12"
+          ]
+        },
+        {
+          "sender": "Hausverwaltung Muster",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Gewerbliche_Korrespondenz",
+          "date": "2026-10-30",
+          "title": "Nebenkostenabrechnung 2025",
+          "filename": "2026-10-30_Hausverwaltung_Muster_Nebenkostenabrechnung_2025",
+          "pages": [
+            3,
+            5
+          ],
+          "amount_cents": 21430,
+          "due_date": "2026-12-01",
+          "text": [
+            "Hausverwaltung Muster",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-10-30",
+            "Betreff: Nebenkostenabrechnung 2025",
+            "Betrag: 214,30 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00",
+            "Zahlbar bis: 2026-12-01"
+          ]
+        },
+        {
+          "sender": "Stadtbibliothek Musterstadt",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Behoerdlicher_Brief",
+          "date": "2026-11-02",
+          "title": "Erinnerung Medienrückgabe",
+          "filename": "2026-11-02_Stadtbibliothek_Musterstadt_Erinnerung_Medienrueckgabe",
+          "pages": [
+            6,
+            6
+          ],
+          "amount_cents": null,
+          "due_date": "2026-11-20",
+          "text": [
+            "Stadtbibliothek Musterstadt",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-02",
+            "Betreff: Erinnerung Medienrückgabe",
+            "Zahlbar bis: 2026-11-20"
+          ]
+        },
+        {
+          "sender": "Beispiel Bank AG",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Kontoauszug",
+          "date": "2026-11-03",
+          "title": "Kontoauszug Oktober",
+          "filename": "2026-11-03_Beispiel_Bank_AG_Kontoauszug_Oktober",
+          "pages": [
+            7,
+            8
+          ],
+          "amount_cents": null,
+          "due_date": null,
+          "text": [
+            "Beispiel Bank AG",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-11-03",
+            "Betreff: Kontoauszug Oktober"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "skewed",
+      "title": "Stapel mit gedrehter und schiefer Seite",
+      "separator_sheets": true,
+      "rotated": true,
+      "total_pages": 7,
+      "steps": [
+        "Upload",
+        "Seiten erkennen",
+        "Seite drehen und geraderichten",
+        "Stapel trennen",
+        "Texterkennung",
+        "Metadaten",
+        "Ablegen"
+      ],
+      "letters": [
+        {
+          "sender": "Elektro Beispiel e.K.",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Rechnung",
+          "date": "2026-09-14",
+          "title": "Rechnung Austausch Verteilerkasten",
+          "filename": "2026-09-14_Elektro_Beispiel_e_K_Rechnung_Austausch_Verteilerkasten",
+          "pages": [
+            1,
+            2
+          ],
+          "amount_cents": 101150,
+          "due_date": "2026-09-28",
+          "text": [
+            "Elektro Beispiel e.K.",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-09-14",
+            "Betreff: Rechnung Austausch Verteilerkasten",
+            "Betrag: 1011,50 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00",
+            "Zahlbar bis: 2026-09-28"
+          ]
+        },
+        {
+          "sender": "Kita Sonnenschein gGmbH",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Gewerbliche_Korrespondenz",
+          "date": "2026-09-20",
+          "title": "Beitragsbescheinigung",
+          "filename": "2026-09-20_Kita_Sonnenschein_gGmbH_Beitragsbescheinigung",
+          "pages": [
+            4,
+            4
+          ],
+          "amount_cents": null,
+          "due_date": null,
+          "text": [
+            "Kita Sonnenschein gGmbH",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-09-20",
+            "Betreff: Beitragsbescheinigung"
+          ]
+        },
+        {
+          "sender": "Apotheke am Markt",
+          "empfaenger": "Erika Musterfrau",
+          "kommunikationsart": "Quittung",
+          "date": "2026-09-22",
+          "title": "Beleg Privatrezept",
+          "filename": "2026-09-22_Apotheke_am_Markt_Beleg_Privatrezept",
+          "pages": [
+            6,
+            6
+          ],
+          "amount_cents": 6490,
+          "due_date": null,
+          "text": [
+            "Apotheke am Markt",
+            "",
+            "An: Erika Musterfrau",
+            "Beispielweg 1, 12345 Musterstadt",
+            "",
+            "Datum: 2026-09-22",
+            "Betreff: Beleg Privatrezept",
+            "Betrag: 64,90 EUR",
+            "IBAN: DE89 3704 0044 0532 0130 00"
+          ]
+        }
+      ]
+    }
+  ]
+}

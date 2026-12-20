@@ -86,6 +86,11 @@
         data-allow-signup="{{ 'true' if allow_signup else 'false' }}">
     <!-- Skip to main content link for keyboard/screen reader users -->
     <a href="#main-content" class="skip-link">{{ _("nav.skip_to_content") }}</a>
+    {% if demo_instance is defined and demo_instance() %}
+    <div role="status" class="bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+      {{ _("demo.banner") }} <a class="font-semibold underline" href="/demo">{{ _("demo.banner_link") }}</a>
+    </div>
+    {% endif %}
     {% if is_logged_in and upload_queue_owner %}
     <div id="globalUploadQueue" class="hidden fixed bottom-4 right-4 z-[1100] w-[min(30rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-blue-200 bg-white shadow-2xl" role="dialog" aria-labelledby="globalUploadQueueTitle" aria-live="polite">
       <div class="flex items-center justify-between gap-3 border-b border-blue-100 bg-blue-600 px-4 py-3 text-white"><h2 id="globalUploadQueueTitle" class="font-semibold">Dateien hochladen</h2>
