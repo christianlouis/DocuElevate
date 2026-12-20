@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.3 (2026-12-20)
+
+### Bug Fixes
+
+- **ingest**: Preserve recipient routing through QR separator splits
+  ([#1656](https://github.com/christianlouis/DocuElevate/pull/1656),
+  [`edd21b9`](https://github.com/christianlouis/DocuElevate/commit/edd21b987d2077550b52bb7da719d2c956055df0))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`318d0d7`](https://github.com/christianlouis/DocuElevate/commit/318d0d7d46ed9bd279bcb1f346070e380f4f7f81))
+
+### Testing
+
+- Speed up the test suite fixtures
+  ([#1659](https://github.com/christianlouis/DocuElevate/pull/1659),
+  [`a1cc50d`](https://github.com/christianlouis/DocuElevate/commit/a1cc50d82cef03c0fd80eb8a256aad72c727346a))
+
+
 ## Unreleased
 
 ### Testing
