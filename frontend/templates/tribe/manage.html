@@ -304,7 +304,7 @@ function tribeManage() {
       let mailed = false;
       return this.run(async () => {
         const invitation = await this.request(api + '/invitations', { method: 'POST', body: this.draft });
-        this.inviteLink = window.location.origin + '/account/teams#invite=' + encodeURIComponent(invitation.token);
+        this.inviteLink = window.location.origin + '/account/tribes#invite=' + encodeURIComponent(invitation.token);
         this.draft = { invitee_id: '', role: 'member' };
         mailed = !!invitation.email_sent;
       }, () => (mailed ? i18n.mailSent : i18n.mailNotSent));

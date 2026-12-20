@@ -31,7 +31,7 @@ _GUARDED_VIEWS = [
     ("app.views.privacy_rules", "privacy_rules_page", "/account/privacy"),
     ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),
     ("app.views.account", "separator_sheets_page", "/account/separator-sheets"),
-    ("app.views.tribes", "tribes_page", "/account/teams"),
+    ("app.views.tribes", "tribes_page", "/account/tribes"),
     ("app.views.devices", "devices_page", "/account/devices"),
     ("app.views.api_tokens", "api_tokens_page", "/account/api-tokens"),
     ("app.views.shared_links", "shared_links_page", "/account/shared-links"),
@@ -57,7 +57,7 @@ def test_account_nav_lists_the_sections_in_order():
         "privacy",
         "pdf_passwords",
         "separator_sheets",
-        "teams",
+        "tribes",
         "calendar",
         "devices",
         "api_tokens",
@@ -268,3 +268,11 @@ async def test_account_pages_send_visitors_to_the_login_page(module_name, handle
         assert response.headers["location"] == "/login"
     finally:
         importlib.reload(module)
+
+
+@pytest.mark.unit
+def test_old_teams_page_redirects_to_tribes(client):
+    """The former /account/teams address (also used in old invitation links) moves to /account/tribes."""
+    response = client.get("/account/teams", follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == "/account/tribes"

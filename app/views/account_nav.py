@@ -58,7 +58,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
-            AccountNavItem("teams", "/account/teams", "fas fa-people-roof"),
+            AccountNavItem("tribes", "/account/tribes", "fas fa-people-roof"),
             AccountNavItem("calendar", "/account/calendar", "fas fa-calendar-days"),
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
@@ -76,7 +76,8 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
 MOVED_ACCOUNT_PAGES: dict[str, str] = {
     "/profile": "/account/profile",
     "/privacy-rules": "/account/privacy",
-    "/tribes": "/account/teams",
+    "/tribes": "/account/tribes",
+    "/account/teams": "/account/tribes",
     "/devices": "/account/devices",
     "/api-tokens": "/account/api-tokens",
     "/shared-links": "/account/shared-links",

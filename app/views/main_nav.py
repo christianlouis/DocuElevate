@@ -106,7 +106,7 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
     SetupGroup(
         "people",
         (
-            NavItem("tribes", "/account/teams", "fas fa-people-roof"),
+            NavItem("tribes", "/account/tribes", "fas fa-people-roof"),
             NavItem("subscription", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
         ),
     ),
