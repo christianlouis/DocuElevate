@@ -3608,5 +3608,6 @@
   "file_processing.metadata_heading": "Recognised data",
   "file_processing.technical_heading": "Technical details",
   "file_processing.history_heading": "Log",
-  "file_processing.open_document": "Open document"
+  "file_processing.open_document": "Open document",
+  "files.table_document": "Document"
 }

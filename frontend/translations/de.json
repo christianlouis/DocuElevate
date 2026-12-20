@@ -3464,5 +3464,6 @@
   "file_processing.metadata_heading": "Erkannte Daten",
   "file_processing.technical_heading": "Technische Details",
   "file_processing.history_heading": "Protokoll",
-  "file_processing.open_document": "Dokument öffnen"
+  "file_processing.open_document": "Dokument öffnen",
+  "files.table_document": "Dokument"
 }
