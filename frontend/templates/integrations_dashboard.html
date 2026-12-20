@@ -752,7 +752,8 @@
 
         <!-- Watch Folder fields -->
         <template x-if="form.integration_type === 'WATCH_FOLDER'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3"
+               @input="watchRevision++; testResult = null">
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.watch_folder_settings") }}</p>
             <div>
               <label for="wf-source-type" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.source_type_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
@@ -1174,7 +1175,9 @@ print(response.json())</code></pre>
             :class="testResult.success ? 'bg-green-50 border-green-400 text-green-800 dark:bg-opacity-10' : 'bg-red-50 border-red-400 text-red-800 dark:bg-opacity-10'"
             role="status"
           >
-            <p class="font-medium" x-text="testResult.success ? '{{ _('integrations.connection_success') }}' : '{{ _('integrations.connection_failed') }}'"></p>
+            <p class="font-medium"
+               x-text="testResult.code === 'local_valid' ? integrationI18n.localSource :
+                 (testResult.success ? integrationI18n.connectionSuccess : integrationI18n.connectionFailed)"></p>
             <p class="text-xs mt-0.5" x-text="testResult.message"></p>
           </div>
         </template>
@@ -1190,7 +1193,7 @@ print(response.json())</code></pre>
         <!-- Actions -->
         <div class="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
           <button
-            x-show="!needsDropboxAuthorization()"
+            x-show="form.integration_type === 'WATCH_FOLDER' || !needsDropboxAuthorization()"
             type="button"
             @click="testFromForm()"
             :disabled="testing || !form.integration_type"
@@ -1293,7 +1296,9 @@ const integrationI18n = {
   vectorEmbeddingFailed: {{ _("integrations.vector_embedding_check_failed") | tojson }},
   vectorIndexingFailed: {{ _("integrations.vector_indexing_failed") | tojson }},
   connectionOk: {{ _("integrations.connection_ok") | tojson }},
+  connectionSuccess: {{ _("integrations.connection_success") | tojson }},
   connectionFailed: {{ _("integrations.connection_failed") | tojson }},
+  localSource: {{ _("integrations.source_local") | tojson }},
   testFailed: {{ _("integrations.test_failed") | tojson }},
   networkError: {{ _("integrations.network_error") | tojson }}
 };
@@ -1377,6 +1382,7 @@ function integrationsDashboard() {
     showPassword: false,
     saving: false,
     testing: false,
+    watchRevision: 0,
     testResult: null,
     formError: null,
 
@@ -1566,6 +1572,7 @@ function integrationsDashboard() {
     },
 
     onWatchFolderSourceTypeChange() {
+      this.testResult = null;
       const st = this.form.config.source_type;
       const dap = this.form.config.delete_after_process || false;
       const preserve = this.form.config.preserve_source_files !== false;
@@ -1767,6 +1774,7 @@ function integrationsDashboard() {
     },
 
     async testFromForm() {
+      const watchRevision = this.watchRevision;
       this.testing = true;
       this.testResult = null;
       try {
@@ -1775,12 +1783,26 @@ function integrationsDashboard() {
           config: this.form.config,
           credentials: Object.keys(this.form.credentials).length > 0 ? this.form.credentials : null,
         };
+        const saved = this.editingIntegration;
+        if (this.form.integration_type === 'WATCH_FOLDER' && saved?.has_credentials &&
+            saved.config?.source_type === this.form.config.source_type &&
+            !Object.values(this.form.credentials).some(Boolean)) {
+          payload.integration_id = saved.id;
+          payload.credentials = null;
+        }
         const resp = await fetch('/api/integrations/test', {
           method: 'POST',
           headers: authHeaders(true),
           body: JSON.stringify(payload),
         });
-        this.testResult = await resp.json();
+        const result = await resp.json();
+        if (payload.integration_type === 'WATCH_FOLDER' &&
+            (this.form.config !== payload.config || watchRevision !== this.watchRevision)) return;
+        this.testResult = result;
+        if (!resp.ok) {
+          const message = typeof result.detail === 'string' ? result.detail : integrationI18n.testFailed;
+          this.testResult = { success: false, message };
+        }
         if (this.form.integration_type === 'VECTOR_DATABASE' && this.testResult.success) {
           this.testResult.message = integrationI18n.vectorReady;
         } else if (this.testResult.code === 'embedding_provider_not_configured') {
@@ -1806,7 +1828,8 @@ function integrationsDashboard() {
         const data = await resp.json();
         if (data.success) {
           const message = intg.integration_type === 'VECTOR_DATABASE' ? integrationI18n.vectorReady : data.message;
-          this.showAlert('success', `${intg.name}: ${integrationI18n.connectionOk}`, message);
+          const title = data.code === 'local_valid' ? integrationI18n.localSource : integrationI18n.connectionOk;
+          this.showAlert('success', `${intg.name}: ${title}`, message);
         } else {
           const message = data.code === 'embedding_provider_not_configured'
             ? integrationI18n.vectorEmbeddingMissing
