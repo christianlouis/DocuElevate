@@ -5,6 +5,17 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      bump:
+        description: >-
+          Release level. "auto" = patch from commits. "minor" = a milestone is done.
+          "major" = a release target is done (see AGENTS.md, "Versions and releases").
+        type: choice
+        options:
+          - auto
+          - minor
+          - major
+        default: auto
 
 concurrency:
   group: semantic-release-${{ github.ref }}
@@ -75,9 +86,31 @@ jobs:
       - name: Run Semantic Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUMP: ${{ github.event_name == 'workflow_dispatch' && inputs.bump || 'auto' }}
         run: |
-          semantic-release version --print
-          semantic-release version
+          case "${BUMP}" in
+            auto) FORCE_FLAG="" ;;
+            minor) FORCE_FLAG="--minor" ;;
+            major) FORCE_FLAG="--major" ;;
+            *) echo "::error::Unknown bump level: ${BUMP}"; exit 1 ;;
+          esac
+
+          CURRENT="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n 1)"
+          CURRENT="${CURRENT#v}"
+          NEXT="$(semantic-release version --print ${FORCE_FLAG} | tail -n 1)"
+          echo "Current release: ${CURRENT:-none}; next: ${NEXT}; level: ${BUMP}"
+
+          # Only a deliberate minor or major run may change the first two numbers.
+          # This blocks an automatic jump from a "feat!:" or "BREAKING CHANGE:" commit.
+          if [[ "${BUMP}" == "auto" && -n "${CURRENT}" && "${NEXT}" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            if [[ "${NEXT%.*}" != "${CURRENT%.*}" ]]; then
+              echo "::error::Automatic release would move ${CURRENT} to ${NEXT}." \
+                "Remove the breaking marker from the commit, or run this workflow with bump=minor or bump=major."
+              exit 1
+            fi
+          fi
+
+          semantic-release version ${FORCE_FLAG}
           semantic-release publish
 
       - name: Update changelog if no new version was released
