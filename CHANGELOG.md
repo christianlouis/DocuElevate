@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.267.1 (2026-12-20)
+
+### Bug Fixes
+
+- **ui**: Tidy Family & Teams, tax form defaults, preview on click, processing page
+  ([#1570](https://github.com/christianlouis/DocuElevate/pull/1570),
+  [`e922480`](https://github.com/christianlouis/DocuElevate/commit/e9224800bdbb104a1bd4c1913d9d24211e50e1ec))
+
+
 ## v0.267.0 (2026-12-20)
 
 ### Features
