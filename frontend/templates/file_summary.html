@@ -196,7 +196,7 @@
     {% call ui.card(_("upcoming.in_this_letter"), extra_class="mb-6", attrs={
       "x-data": "documentFacts(" ~ file.id ~ ", " ~ (can_edit | tojson) ~ ", " ~ (current_locale | default('en') | tojson) ~ ")",
       "id": "document-facts",
-      "x-show": ("loaded && (items.length || adding)" if not can_edit else "true"),
+      "x-show": "items.length || adding",
     }) %}
       <p class="text-sm text-gray-500" x-show="loaded && !items.length">{{ _("upcoming.none_in_letter") }}</p>
       <ul class="-mx-4 divide-y divide-gray-100" x-show="items.length">
