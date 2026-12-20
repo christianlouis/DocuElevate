@@ -266,7 +266,13 @@
   <div class="search-container">
     <h1 class="text-3xl font-bold mb-6"><i class="fas fa-search text-blue-500" aria-hidden="true"></i> {{ _("search.heading") }}</h1>
 
-    <div class="search-mode-tabs" role="tablist" aria-label="{{ _('search.mode_aria') }}">
+    {# Document chat is an optional feature (FEATURE_DOCUMENT_CHAT); while it is off the
+       tabs and the chat panel stay in the page, hidden, so the script below needs no checks. #}
+    {% set document_chat_on = feature_enabled("document_chat") %}
+    <div class="search-mode-tabs"
+         role="tablist"
+         aria-label="{{ _('search.mode_aria') }}"
+         {% if not document_chat_on %}hidden{% endif %}>
       <button type="button" id="search-mode-btn" class="active" role="tab" aria-selected="true">
         <i class="fas fa-search" aria-hidden="true"></i> {{ _("search.mode_search") }}
       </button>
@@ -275,7 +281,10 @@
       </button>
     </div>
 
-    <section class="knowledge-chat" id="knowledge-chat" aria-label="{{ _('search.chat_heading') }}">
+    <section class="knowledge-chat"
+             id="knowledge-chat"
+             aria-label="{{ _('search.chat_heading') }}"
+             {% if not document_chat_on %}hidden{% endif %}>
       <div id="knowledge-chat-log" class="knowledge-chat-log" aria-live="polite">
         <div class="knowledge-chat-empty" id="knowledge-chat-empty">
           <i class="fas fa-book-open fa-2x" aria-hidden="true"></i>
@@ -369,7 +378,9 @@
     </div>
 
     <!-- Saved Searches -->
-    <div class="search-saved-bar" id="saved-searches-bar">
+    {# Saved searches are an optional feature (FEATURE_SAVED_SEARCHES). #}
+    {% set saved_searches_on = feature_enabled("saved_searches") %}
+    <div class="search-saved-bar" id="saved-searches-bar" {% if not saved_searches_on %}hidden{% endif %}>
       <span class="saved-label"><i class="fas fa-bookmark" aria-hidden="true"></i> {{ _("search.saved_label") }}:</span>
       <span id="saved-searches-list" aria-live="polite" style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
         <span style="color: #9ca3af; font-size: 0.85rem;">{{ _("search.saved_loading") }}</span>
@@ -679,7 +690,9 @@
   }
 
   searchModeBtn.addEventListener('click', function() { setSearchMode('search'); });
-  chatModeBtn.addEventListener('click', function() { setSearchMode('chat'); });
+  if ({{ document_chat_on | tojson }}) {
+    chatModeBtn.addEventListener('click', function() { setSearchMode('chat'); });
+  }
   chatForm.addEventListener('submit', function(event) {
     event.preventDefault();
     const message = chatInput.value.trim();
@@ -1299,6 +1312,7 @@
   });
 
   // ---- Saved searches functionality ----
+  const SAVED_SEARCHES_ON = {{ saved_searches_on | tojson }};
   function loadSavedSearches() {
     fetch('/api/saved-searches')
       .then(function(response) { return response.json(); })
@@ -1411,8 +1425,8 @@
     if (urlParams.get('date_to')) filterDateTo.value = urlParams.get('date_to');
     applyFiltersToUI(Object.fromEntries(urlParams.entries()));
 
-    // Load saved searches
-    loadSavedSearches();
+    // Load saved searches (only while the optional feature is on)
+    if (SAVED_SEARCHES_ON) loadSavedSearches();
     loadBulkRoutePipelines();
     restoreBulkOperation();
 

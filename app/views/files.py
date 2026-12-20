@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
+from app.utils.features import require_feature
 from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
@@ -671,7 +672,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
         return templates.TemplateResponse("file_detail.html", {"request": request, "file": None, "error": str(e)})
 
 
-@router.get("/files/{file_id}/annotations")
+@router.get("/files/{file_id}/annotations", dependencies=[Depends(require_feature("comments_annotations"))])
 @require_login
 def file_annotations_page(request: Request, file_id: int, db: Session = Depends(get_db)):
     """
@@ -731,7 +732,7 @@ def file_annotations_page(request: Request, file_id: int, db: Session = Depends(
         return templates.TemplateResponse("file_annotations.html", {"request": request, "file": None, "error": str(e)})
 
 
-@router.get("/files/{file_id}/comments")
+@router.get("/files/{file_id}/comments", dependencies=[Depends(require_feature("comments_annotations"))])
 @require_login
 def file_comments_redirect(request: Request, file_id: int):
     """

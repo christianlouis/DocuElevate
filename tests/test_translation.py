@@ -141,6 +141,13 @@ class TestUserProfileDefaultLanguage:
 class TestTranslateToDefaultLanguageTask:
     """Tests for the translate_to_default_language Celery task."""
 
+    @pytest.fixture(autouse=True)
+    def _auto_translate_on(self, monkeypatch):
+        """These tests exercise automatic translation, which is off by default."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "auto_translate_enabled", True)
+
     @pytest.mark.unit
     @patch("app.tasks.translate_to_default_language.get_ai_provider")
     def test_translate_stores_result(self, mock_provider_fn, db_session, file_with_ocr):

@@ -26,6 +26,7 @@ import time
 from typing import Any
 from urllib.parse import ParseResult, urlparse
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models import WebhookConfig
 
@@ -303,9 +304,10 @@ def dispatch_webhook_event(event: str, data: dict[str, Any]) -> None:
         logger.warning("Ignoring unknown webhook event: %s", event)
         return
 
-    webhooks = get_active_webhooks_for_event(event)
+    # Outgoing webhooks are an optional feature (WEBHOOK_ENABLED, off by default).
+    webhooks = get_active_webhooks_for_event(event) if settings.webhook_enabled else []
     if not webhooks:
-        logger.debug("No active webhooks for event %s", event)
+        logger.debug("No active webhooks for event %s (webhooks enabled: %s)", event, settings.webhook_enabled)
     else:
         payload = build_payload(event, data)
 

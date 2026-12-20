@@ -495,9 +495,12 @@ class TestAutomationAPI:
 
     # ── Auth required ────────────────────────────────────────────────
 
-    def test_requires_auth(self, client):
-        """Endpoints return 401 without authentication."""
+    def test_requires_auth(self, client, monkeypatch):
+        """Endpoints return 401 without authentication (automation hooks switched on)."""
         from app.api.automation import _require_api_user
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "automation_hooks_enabled", True)
 
         client.app.dependency_overrides.pop(_require_api_user, None)
 

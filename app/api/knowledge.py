@@ -20,6 +20,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
 from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
+from app.utils.features import require_feature
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -773,7 +774,7 @@ def _cited_sources(answer: str, sources: list[dict[str, Any]]) -> list[dict[str,
     return [source for source in sources if source["number"] in cited_numbers]
 
 
-@router.post("/chat")
+@router.post("/chat", dependencies=[Depends(require_feature("document_chat"))])
 @require_login
 def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSession) -> Any:
     """Answer a question from owner-scoped document evidence with citations."""
@@ -844,7 +845,7 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
     }
 
 
-@router.get("/research/{job_id}")
+@router.get("/research/{job_id}", dependencies=[Depends(require_feature("document_chat"))])
 @require_login
 def get_research_job(request: Request, job_id: str, db: DbSession) -> dict[str, Any]:
     """Return progress or a completed result only to the job owner."""
@@ -861,7 +862,11 @@ def get_research_job(request: Request, job_id: str, db: DbSession) -> dict[str, 
     return _research_job_payload(job)
 
 
-@router.post("/research/{job_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/research/{job_id}/cancel",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(require_feature("document_chat"))],
+)
 @require_login
 def cancel_research_job(request: Request, job_id: str, db: DbSession) -> dict[str, Any]:
     """Request cooperative cancellation between bounded map batches."""

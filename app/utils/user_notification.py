@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.config import settings
 from app.database import SessionLocal
 from app.models import InAppNotification, UserNotificationPreference, UserNotificationTarget
 from app.utils.network import is_private_ip
@@ -179,11 +180,12 @@ def dispatch_user_notification(
     title: str,
     message: str,
     file_id: int | None = None,
+    in_app: bool = True,
 ) -> None:
     """Dispatch a user notification for the given event.
 
-    Always creates an in-app notification. Also sends via email/webhook
-    targets if the user has configured and enabled them for this event.
+    Creates an in-app notification unless *in_app* is ``False``. Also sends via
+    email/webhook targets if the user has configured and enabled them for this event.
 
     Args:
         owner_id: The user's stable identifier.
@@ -191,15 +193,17 @@ def dispatch_user_notification(
         title: Short notification title.
         message: Longer notification body.
         file_id: Optional FileRecord.id to link.
+        in_app: Whether to create the in-app notification.
     """
-    # 1. Always create an in-app notification
-    create_in_app_notification(
-        owner_id=owner_id,
-        event_type=event_type,
-        title=title,
-        message=message,
-        file_id=file_id,
-    )
+    # 1. Create the in-app notification
+    if in_app:
+        create_in_app_notification(
+            owner_id=owner_id,
+            event_type=event_type,
+            title=title,
+            message=message,
+            file_id=file_id,
+        )
 
     # 2. Check for configured email/webhook preferences
     db = SessionLocal()
@@ -252,13 +256,19 @@ def dispatch_user_notification(
 
 
 def notify_user_document_processed(owner_id: str, filename: str, file_id: int | None = None) -> None:
-    """Notify a user that their document was successfully processed."""
+    """Notify a user that their document was successfully processed.
+
+    The in-app notification is only created when ``NOTIFY_ON_DOCUMENT_PROCESSED`` is on
+    (off by default: one notification per document is noise).  Channels the user chose
+    explicitly (email, webhook, push) are not affected.
+    """
     dispatch_user_notification(
         owner_id=owner_id,
         event_type=EVENT_DOCUMENT_PROCESSED,
         title=f"Document processed: {filename}",
         message=f"Your document '{filename}' has been successfully processed and uploaded.",
         file_id=file_id,
+        in_app=bool(settings.notify_on_document_processed),
     )
 
 

@@ -193,7 +193,9 @@
     <nav class="mb-6 grid gap-4 md:grid-cols-3" aria-label="{{ _('file_summary.sections') }}">
       {{ ui.link_card("/files/" ~ file.id ~ "/detail", _("file_summary.detail"), icon="fas fa-file-alt") }}
       {{ ui.link_card("/files/" ~ file.id ~ "/process", _("file_summary.processing"), icon="fas fa-cogs") }}
-      {{ ui.link_card("/files/" ~ file.id ~ "/annotations", _("file_summary.comments"), icon="fas fa-comments") }}
+      {% if feature_enabled("comments_annotations") %}
+        {{ ui.link_card("/files/" ~ file.id ~ "/annotations", _("file_summary.comments"), icon="fas fa-comments") }}
+      {% endif %}
     </nav>
 
     {% from "components/facts.html" import fact_row with context %}

@@ -82,7 +82,10 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
             AdminNavItem("settings", "/admin/settings", "fas fa-cog"),
             AdminNavItem("credentials", "/admin/credentials", "fas fa-key"),
             AdminNavItem("connections", "/admin/connections", "fas fa-plug"),
-            AdminNavItem("webhooks", "/admin/webhooks", "fas fa-satellite-dish"),
+            AdminNavItem("pipelines", "/pipelines", "fas fa-project-diagram"),
+            AdminNavItem(
+                "webhooks", "/admin/webhooks", "fas fa-satellite-dish", enabled=lambda: bool(settings.webhook_enabled)
+            ),
         ),
     ),
     AdminNavGroup(

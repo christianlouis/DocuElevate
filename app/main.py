@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime as _dt
 from datetime import timezone as _tz
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +32,7 @@ from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_ha
 from app.middleware.request_size_limit import RequestSizeLimitMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.utils.config_validator import check_all_configs
+from app.utils.features import require_feature
 from app.utils.log_safety import restrict_sensitive_provider_logging
 from app.utils.notification import init_apprise, notify_shutdown, notify_startup
 from app.utils.sentry import init_sentry
@@ -506,4 +507,4 @@ app.include_router(files_router)  # Explicitly include the files router
 app.include_router(auth_router)
 app.include_router(local_auth_router)
 app.include_router(api_router, prefix="/api")
-app.include_router(graphql_router, prefix="/graphql")
+app.include_router(graphql_router, prefix="/graphql", dependencies=[Depends(require_feature("graphql"))])
