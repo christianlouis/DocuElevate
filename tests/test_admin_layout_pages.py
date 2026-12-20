@@ -19,7 +19,6 @@ ADMIN_FRAME_PAGES = [
     "/admin/files",
     "/admin/queue",
     "/admin/scheduled-jobs",
-    "/admin/compliance",
     "/admin/backup",
     "/admin/audit-logs",
     "/admin/settings/audit-log",

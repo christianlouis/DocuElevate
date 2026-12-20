@@ -13,7 +13,6 @@ from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
 from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
-from app.views.compliance import router as compliance_router
 from app.views.db_wizard import router as db_wizard_router
 from app.views.demo import router as demo_router  # Public demo (#1534)
 from app.views.devices import router as devices_router  # Mobile devices dashboard
@@ -99,7 +98,6 @@ router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
-router.include_router(compliance_router)  # Compliance templates dashboard
 router.include_router(devices_router)  # Mobile devices dashboard
 router.include_router(account_router)  # Account area entry and redirects from former addresses
 router.include_router(system_reset_router)  # System reset / factory reset

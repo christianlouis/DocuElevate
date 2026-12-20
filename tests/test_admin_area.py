@@ -54,13 +54,11 @@ def test_admin_nav_keys_and_paths_are_unique():
 def test_switched_off_entries_and_empty_groups_are_hidden():
     with (
         patch.object(settings, "enable_factory_reset", False),
-        patch.object(settings, "compliance_enabled", False),
         patch.object(settings, "multi_user_enabled", False),
     ):
         nav = build_admin_nav("/admin")
     keys = {item["key"] for group in nav for item in group["items"]}
     assert "system_reset" not in keys
-    assert "compliance" not in keys
     assert "plans" not in keys
     assert "danger" not in {group["key"] for group in nav}
 

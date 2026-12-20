@@ -40,7 +40,6 @@ operations remain at-least-once: an ambiguous provider result is not an exactly-
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
 | `ALLOW_FILE_DELETE`    | Enable file deletion in the web interface (`true`/`false`). | `true`                      |
-| `COMPLIANCE_ENABLED`   | Enable the compliance templates dashboard (GDPR, HIPAA, SOC 2). | `true`                      |
 | `FACTORY_RESET_ON_STARTUP` | Wipe all user data on every startup (demo/testing). | `false` |
 | `ENABLE_FACTORY_RESET` | Show the System Reset page in the admin UI.         | `false` |
 

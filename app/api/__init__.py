@@ -22,7 +22,6 @@ from app.api.calendar_feed import router as calendar_feed_router  # Calendar sub
 from app.api.carveout import router as carveout_router
 from app.api.classification_rules import router as classification_rules_router
 from app.api.comments import router as comments_router
-from app.api.compliance import router as compliance_router
 from app.api.data_processors import router as data_processors_router
 from app.api.database import router as database_router
 from app.api.diagnostic import router as diagnostic_router
@@ -148,7 +147,6 @@ router.include_router(i18n_router)
 router.include_router(mobile_router)
 router.include_router(sessions_router)
 router.include_router(qr_auth_router)
-router.include_router(compliance_router)
 router.include_router(system_reset_router)
 router.include_router(translation_router)
 router.include_router(tribes_router)

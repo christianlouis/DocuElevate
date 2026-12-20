@@ -73,7 +73,6 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
         "documents",
         (
             AdminNavItem("files", "/admin/files", "fas fa-folder-open"),
-            AdminNavItem("duplicates", "/duplicates", "fas fa-clone"),
             AdminNavItem("similarity", "/similarity", "fas fa-project-diagram"),
         ),
     ),
@@ -88,15 +87,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
     ),
     AdminNavGroup(
         "security",
-        (
-            AdminNavItem("audit_logs", "/admin/audit-logs", "fas fa-shield-alt"),
-            AdminNavItem(
-                "compliance",
-                "/admin/compliance",
-                "fas fa-clipboard-check",
-                enabled=lambda: bool(settings.compliance_enabled),
-            ),
-        ),
+        (AdminNavItem("audit_logs", "/admin/audit-logs", "fas fa-shield-alt"),),
     ),
     AdminNavGroup(
         "developers",
