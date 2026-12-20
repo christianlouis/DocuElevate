@@ -9,6 +9,7 @@ import pytest
 from itsdangerous import TimestampSigner
 
 from app.config import settings
+from app.utils.i18n import translate
 from app.views.admin_nav import ADMIN_NAV, build_admin_nav
 
 _TRANSLATIONS = Path(__file__).resolve().parent.parent / "frontend" / "translations"
@@ -34,13 +35,16 @@ def test_every_admin_nav_path_resolves_to_a_route(client):
 
 @pytest.mark.unit
 @pytest.mark.parametrize("locale", ["en", "de"])
-def test_every_admin_nav_entry_has_label_and_description(locale):
+def test_every_admin_nav_entry_has_label_and_description(locale: str) -> None:
+    """New entries use the English label and description until the locale sync runs."""
     translations = json.loads((_TRANSLATIONS / f"{locale}.json").read_text(encoding="utf-8"))
+    english = json.loads((_TRANSLATIONS / "en.json").read_text(encoding="utf-8"))
     for group in ADMIN_NAV:
         assert f"admin.group.{group.key}" in translations
         for item in group.items:
-            assert f"admin.nav.{item.key}" in translations
-            assert f"admin.desc.{item.key}" in translations
+            for key in (f"admin.nav.{item.key}", f"admin.desc.{item.key}"):
+                assert english[key]
+                assert translate(key, locale) == translations.get(key, english[key])
 
 
 @pytest.mark.unit

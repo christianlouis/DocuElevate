@@ -79,6 +79,23 @@ On the right of the header you find:
 - The **account menu** with **Account** (your personal settings, see [Your account](#your-account)) and **Sign Out**
 - **Admin** (administrators only): opens the admin area at `/admin`
 
+### Document statistics
+
+As an administrator, open **Admin → Documents → Document statistics** (`/admin/statistics`).
+The page counts documents you can see, including duplicates. Counts can take up to a minute to refresh.
+
+- **Intake year** uses the time DocuElevate received the document. Importing an old archive can put many
+  documents in the same intake year.
+- **Document year** uses the `YYYY-MM-DD_` prefix of the AI-suggested filename or a date alone.
+  A missing or invalid date goes in **Without a date**. Documents dated `2023-10-01` count toward 2023 and appear in a
+  separate count because older extractions sometimes used this date as a placeholder.
+- **Without AI metadata** counts missing or blank metadata. A document with metadata can still lack a date.
+  **Without an embedding** counts missing or blank vectors, including `null` and `[]`, and shows their share
+  of all visible documents. These counts can overlap.
+
+On PostgreSQL versions before 16, the page looks for a filename in the stored text. Malformed or nested
+metadata can give an incorrect document date on those versions.
+
 ### Work lists
 
 On **Start**, open **Documents not filed everywhere** to see your newest 500 affected documents,
