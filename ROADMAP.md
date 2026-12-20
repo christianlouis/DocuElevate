@@ -90,7 +90,7 @@ without login.
 | 2 | #1510 Acceptance test on the real scanner | Hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
 | 3 | #1399 Detect missing pages and sort out superseded rescans | The maintainer's first wish for scan handling |
 | 4 | #1145 Carve-out: review results and deliver copies | The main use case of 1.0 |
-| 5 | #1566 Remove Evernote, plus the issues from the unused-features review | Clear out, so nothing below builds on parts that go away |
+| 5 | #1636 Central feature switch, then #1637 to #1646 (switch off what nobody uses) and #1566 Remove Evernote | Clear out, so nothing below builds on parts that go away. Nothing is deleted before 2027-03-20 (#1647) |
 | 6 | #1539 One-container image (in progress, PR 1584), then its follow-ups | One `docker run` on a NAS, a Raspberry Pi or a small VM |
 | 7 | #1599 Folder templates, #1609 Own topic folders | Needed before 1 January for year folders; both are the base of the filing tree |
 | 8 | #1578 Companion file, #1579 Context profile | The base of `Kontext für Agenten` and of `Belege und Steuer`: properties and business are entries in the profile, the index is a companion file |
@@ -191,13 +191,25 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 3 ready, 4 needs decision.
+Open: 14 ready, 1 blocked, 4 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1566 | Remove Evernote as a destination | ready | high |
+| #1636 | Add a central switch for optional features (default-off support) | ready | high |
+| #1637 | Switch document chat and research off by default | ready | high |
 | #1045 | Add provider-aware connection tests for Watch Folder integrations | ready | medium |
+| #1638 | Switch document comments and annotations off by default | ready | medium |
+| #1639 | Switch file shares and public shared links off by default | ready | medium |
+| #1642 | Switch the GraphQL endpoint off by default | ready | medium |
+| #1643 | Move the pipeline editor and rule editors to the admin area | ready | medium |
+| #1644 | Turn automatic translation off by default | ready | medium |
+| #1645 | Stop the per-document 'processed' notification by default | ready | medium |
 | #1195 | Handle configured Uptime Kuma ping failures without noisy worker errors | ready | low |
+| #1640 | Switch saved searches off by default | ready | low |
+| #1641 | Switch webhooks and automation hooks off by default | ready | low |
+| #1646 | Hide tax folder, deadlines and calendar feed pages until they hold data | ready | low |
+| #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
 | #1592 | Verify that production runs in multi-user mode before anyone else gets a login | needs decision | critical |
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | needs decision | high |
 | #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
@@ -266,7 +278,7 @@ Epic: #1624. Open: 2 ready, 7 blocked, 5 needs concept.
 | #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
 | #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
-| #1622 | Export for accounting software: hand receipts with their structure to DATEV, Lexware and others | needs concept | medium |
+| #1622 | Export for accounting and tax software: hand receipts with their structure to WISO (Buhl), DATEV, Lexware and others | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
 ### Mitglieder an Bord
