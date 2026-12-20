@@ -272,7 +272,11 @@
           <span class="info-key">Pipeline</span>
           <span class="info-val">
             {% if pipeline_info %}
+            {% if feature_enabled("user_pipelines") or (nav_user and nav_user.is_admin) %}
             <a href="/pipelines" style="text-decoration:none;color:inherit;font-weight:500;" aria-label="View pipeline management for {{ pipeline_info.name }}">{{ pipeline_info.name }}</a>
+            {% else %}
+            <span>{{ pipeline_info.name }}</span>
+            {% endif %}
             {% if pipeline_info.selection_label %}
             {% set pipeline_badge_color = "#059669" if pipeline_info.selection_label == "Manual" else "#7c3aed" %}
             <span style="font-size:0.7em;color:{{ pipeline_badge_color }};" title="{{ pipeline_info.selection_reason }}">({{ pipeline_info.selection_label | lower }})</span>
@@ -320,7 +324,7 @@
             <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open original
           </a>
           {% endif %}
-          {% if multi_user_enabled and current_user_role == "owner" %}
+          {% if multi_user_enabled and current_user_role == "owner" and feature_enabled("sharing") %}
           <a href="/account/shared-links?file_id={{ file.id }}" class="action-btn btn-secondary">
             <i class="fas fa-share-alt" aria-hidden="true"></i> Share
           </a>

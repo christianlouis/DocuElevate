@@ -557,6 +557,7 @@
         <span class="sr-only">{{ _("files.filter_active_count", count=active_filters | length) }}</span>
         {% endif %}
       </button>
+      {% if feature_enabled("saved_searches") %}
       <div class="relative" id="savedSearches">
         <button type="button" id="savedSearchesToggle" aria-expanded="false" aria-controls="savedSearchesMenu"
                 class="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
@@ -577,6 +578,7 @@
           </div>
         </div>
       </div>
+      {% endif %}
       <a href="/search{% if search %}?{{ {'q': search} | urlencode }}{% endif %}" id="advancedSearchLink"
          class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("files.advanced_search") }}</a>
     </div>
@@ -1227,6 +1229,7 @@
       return btn;
     }
 
+    {% if feature_enabled("saved_searches") %}
     function loadSavedSearches() {
       const list = document.getElementById('saved-searches-list');
       if (!list) return;
@@ -1272,6 +1275,7 @@
         .catch(() => _savedSearchNote(list, __i18n.loadSavedSearchesError));
     }
 
+    {% endif %}
     // Open and close the filter panel and the saved-searches dropdown
     (function () {
       const filterToggle = document.getElementById('filterToggle');
@@ -1299,6 +1303,7 @@
         });
       }
 
+      {% if feature_enabled("saved_searches") %}
       const savedToggle = document.getElementById('savedSearchesToggle');
       const savedMenu = document.getElementById('savedSearchesMenu');
       const savedWrap = document.getElementById('savedSearches');
@@ -1318,8 +1323,10 @@
           savedToggle.focus();
         }
       });
+      {% endif %}
     })();
 
+    {% if feature_enabled("saved_searches") %}
     function saveCurrentFilters() {
       const urlParams = new URLSearchParams(window.location.search);
       const filters = {};
@@ -1372,6 +1379,7 @@
 
     // Load saved searches on page load
     document.addEventListener('DOMContentLoaded', loadSavedSearches);
+    {% endif %}
 
     // Bulk selection functionality
     function toggleSelectAll() {

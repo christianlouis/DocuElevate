@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.config import settings
+from app.utils.features import feature_switch
 
 ACCOUNT_HOME_PATH = "/account"
 
@@ -59,10 +60,14 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
             AccountNavItem("tribes", "/account/tribes", "fas fa-people-roof"),
-            AccountNavItem("calendar", "/account/calendar", "fas fa-calendar-days"),
+            AccountNavItem(
+                "calendar", "/account/calendar", "fas fa-calendar-days", enabled=feature_switch("tax_and_deadlines")
+            ),
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
-            AccountNavItem("shared_links", "/account/shared-links", "fas fa-share-alt"),
+            AccountNavItem(
+                "shared_links", "/account/shared-links", "fas fa-share-alt", enabled=feature_switch("sharing")
+            ),
             AccountNavItem("plan", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
         ),
     ),

@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from jinja2 import Environment
 
+from app.utils.features import feature_enabled, feature_switch
 from app.views.account_nav import ACCOUNT_HOME_PATH, billing_configured
 
 # ``GET /setup`` is the first-run configuration wizard (app/views/wizard.py), so the hub lives below it.
@@ -92,13 +93,13 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
         (
             # Sources and destinations are managed on the same page.
             NavItem("destinations", "/integrations", "fas fa-cloud-arrow-up"),
-            NavItem("shared_links", "/account/shared-links", "fas fa-share-alt"),
+            NavItem("shared_links", "/account/shared-links", "fas fa-share-alt", enabled=feature_switch("sharing")),
         ),
     ),
     SetupGroup(
         "processing",
         (
-            NavItem("pipelines", "/pipelines", "fas fa-project-diagram"),
+            NavItem("pipelines", "/pipelines", "fas fa-project-diagram", enabled=feature_switch("user_pipelines")),
             NavItem("privacy_rules", "/account/privacy", "fas fa-user-shield"),
             NavItem("duplicates", "/duplicates", "fas fa-clone"),
         ),
@@ -204,6 +205,7 @@ def register_nav_globals(env: Environment) -> None:
     Args:
         env: The Jinja2 environment to add the globals to.
     """
+    env.globals["feature_enabled"] = feature_enabled
     env.globals["main_nav"] = build_main_nav
     env.globals["account_nav"] = build_account_nav
     env.globals["setup_nav"] = build_setup_nav

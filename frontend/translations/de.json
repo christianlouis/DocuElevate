@@ -3481,5 +3481,7 @@
   "demo.col_kind": "Art",
   "demo.error": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
   "setup_hub.nav.duplicates": "Duplikate",
-  "setup_hub.desc.duplicates": "Deine Dokumente, die doppelt hochgeladen wurden. Tribe-Admins sehen alle Duplikate ihres Tribes."
+  "setup_hub.desc.duplicates": "Deine Dokumente, die doppelt hochgeladen wurden. Tribe-Admins sehen alle Duplikate ihres Tribes.",
+  "admin.nav.pipelines": "Pipelines und Regeln",
+  "admin.desc.pipelines": "Verarbeitungs-Pipelines, Klassifizierungs- und Routing-Regeln."
 }

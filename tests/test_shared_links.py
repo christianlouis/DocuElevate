@@ -381,7 +381,7 @@ class TestPublicInfo:
     """Tests for GET /api/share/{token}/info."""
 
     @pytest.mark.unit
-    def test_info_for_valid_link(self, sl_engine, sl_session):
+    def test_info_for_valid_link(self, sl_engine, sl_session, monkeypatch):
         """Public info endpoint returns metadata for a valid link."""
         from app.main import app
 
@@ -419,6 +419,16 @@ class TestPublicInfo:
             assert data["original_filename"] == "report.pdf"
             assert data["label"] == "For Bob"
             assert data["has_password"] is False
+            # The same valid link must stop working on every public API without revoking it.
+            from app.config import settings
+
+            monkeypatch.setattr(settings, "feature_sharing", False)
+            path = f"/api/share/{token}"
+            assert pub_client.get(f"{path}/info").status_code == 404
+            assert pub_client.get(f"{path}/download").status_code == 404
+            assert pub_client.post(f"{path}/download", json={"password": "sample"}).status_code == 404
+            monkeypatch.setattr(settings, "feature_sharing", True)
+            assert pub_client.get(f"{path}/info").json()["is_valid"] is True
         finally:
             main_app.dependency_overrides.clear()
 

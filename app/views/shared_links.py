@@ -6,12 +6,13 @@ create, view, and revoke their document share links.
 
 import logging
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
+from app.utils.features import require_feature
 from app.views.base import require_login, templates
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_feature("sharing"))])
 
 
 @router.get("/account/shared-links", include_in_schema=False)
