@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.4 (2026-12-20)
+
+### Bug Fixes
+
+- **security**: Warn about multiple sign-ins in single-user mode
+  ([#1653](https://github.com/christianlouis/DocuElevate/pull/1653),
+  [`a4a37e4`](https://github.com/christianlouis/DocuElevate/commit/a4a37e4d17a9ad0ea84af85f801bda1306054a46))
+
+
 ## v0.272.3 (2026-12-20)
 
 ### Bug Fixes
