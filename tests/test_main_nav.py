@@ -34,7 +34,7 @@ _MOVED_TO_SETUP = (
     "/pipelines",
     "/integrations",
     "/account/privacy",
-    "/account/teams",
+    "/account/tribes",
     "/account/api-tokens",
     "/account/devices",
     "/account/shared-links",
