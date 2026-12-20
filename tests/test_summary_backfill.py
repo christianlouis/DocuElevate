@@ -106,3 +106,25 @@ def test_compare_returns_pairs(client, db_session, admin_via_auth_helper) -> Non
     assert response.status_code == 200
     item = response.json()["items"][0]
     assert (item["stored"], item["compare"], item["compare_model"]) == ("Alt.", "Neu.", "m2")
+
+
+def test_compare_passes_model_override(client, db_session, admin_via_auth_helper) -> None:
+    record = FileRecord(
+        filehash="h-sum-3",
+        original_filename="c.pdf",
+        local_filename="/tmp/c.pdf",
+        file_size=1,
+        mime_type="application/pdf",
+        ocr_text="Text",
+        ai_metadata=json.dumps({"summary": "Alt."}),
+    )
+    db_session.add(record)
+    db_session.commit()
+    with patch("app.api.summary_backfill.generate_summary", return_value=("Neu.", "big")) as gen:
+        response = client.post(
+            "/api/admin/summary-backfill/compare",
+            json={"file_ids": [record.id], "model": "docuelevate-level-gruendlich"},
+        )
+    assert response.status_code == 200
+    gen.assert_called_once()
+    assert gen.call_args.args[2] == "docuelevate-level-gruendlich"
