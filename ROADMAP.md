@@ -90,7 +90,7 @@ without login.
 | 2 | #1510 Acceptance test on the real scanner | Hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
 | 3 | #1399 Detect missing pages and sort out superseded rescans | The maintainer's first wish for scan handling |
 | 4 | #1145 Carve-out: review results and deliver copies | The main use case of 1.0 |
-| 5 | #1636 Central feature switch, then #1637 to #1646 (switch off what nobody uses) and #1566 Remove Evernote | Clear out, so nothing below builds on parts that go away. Nothing is deleted before 2027-03-20 (#1647) |
+| 5 | #1566 Remove Evernote | Optional feature switches (#1636 to #1646) merged in #1650. Keep code and data until the separate review in #1647, no earlier than 2027-03-20. |
 | 6 | #1539 One-container image (in progress, PR 1584), then its follow-ups | One `docker run` on a NAS, a Raspberry Pi or a small VM |
 | 7 | #1599 Folder templates, #1609 Own topic folders | Needed before 1 January for year folders; both are the base of the filing tree |
 | 8 | #1578 Companion file, #1579 Context profile | The base of `Kontext für Agenten` and of `Belege und Steuer`: properties and business are entries in the profile, the index is a companion file |
@@ -140,15 +140,14 @@ is.
 |---|---|---|---|
 | #1592 | Verify that production runs in multi-user mode before anyone else gets a login | Kernjob | critical |
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | Kernjob | high |
+| #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
-| #1513 | Restore drill: bring production back from backup once, and time it | Kernjob | high |
 | #1593 | Give a login to a Tribe member who exists only as a profile | Mitglieder an Bord | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | Kernjob | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
-| #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
 <!-- /generated:waiting -->
 
@@ -192,28 +191,17 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 1 in progress, 13 ready, 1 blocked, 4 needs decision.
+Open: 1 in progress, 3 ready, 1 blocked, 3 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1636 | Add a central switch for optional features (default-off support) | in progress | high |
+| #1513 | Restore drill: bring production back from backup once, and time it | in progress | high |
 | #1566 | Remove Evernote as a destination | ready | high |
-| #1637 | Switch document chat and research off by default | ready | high |
 | #1045 | Add provider-aware connection tests for Watch Folder integrations | ready | medium |
-| #1638 | Switch document comments and annotations off by default | ready | medium |
-| #1639 | Switch file shares and public shared links off by default | ready | medium |
-| #1642 | Switch the GraphQL endpoint off by default | ready | medium |
-| #1643 | Move the pipeline editor and rule editors to the admin area | ready | medium |
-| #1644 | Turn automatic translation off by default | ready | medium |
-| #1645 | Stop the per-document 'processed' notification by default | ready | medium |
 | #1195 | Handle configured Uptime Kuma ping failures without noisy worker errors | ready | low |
-| #1640 | Switch saved searches off by default | ready | low |
-| #1641 | Switch webhooks and automation hooks off by default | ready | low |
-| #1646 | Hide tax folder, deadlines and calendar feed pages until they hold data | ready | low |
 | #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
 | #1592 | Verify that production runs in multi-user mode before anyone else gets a login | needs decision | critical |
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | needs decision | high |
-| #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | needs decision | high |
 
 ### Trennung
@@ -246,7 +234,7 @@ Epic: #1538. Open: 5 ready, 1 blocked, 1 needs decision, 1 needs concept.
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
+Epic: #1583. Open: 4 ready, 4 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -258,7 +246,6 @@ Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
 | #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
 | #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
-| #1565 | Decide protection levels A–E and data classes (concept under review) | needs decision | medium |
 | #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | needs concept | medium |
 
 ### Belege und Steuer
@@ -330,11 +317,11 @@ Epic: #1522. Open: 4 ready.
 
 ### Mobile
 
-Epic: #1492. Open: 1 ready, 2 needs decision.
+Epic: #1492. Open: 3 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1498 | App: crash and error reporting | ready | high |
+| #1498 | App: crash and error reporting | needs decision | high |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | needs decision | medium |
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | needs decision | medium |
 
