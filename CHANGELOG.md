@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.7 (2026-12-20)
+
+### Continuous Integration
+
+- Run the test suite in parallel with pytest-xdist
+  ([#1660](https://github.com/christianlouis/DocuElevate/pull/1660),
+  [`9507b30`](https://github.com/christianlouis/DocuElevate/commit/9507b300e678173de88f629a98b3eaf8d8ad483c))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`ba82030`](https://github.com/christianlouis/DocuElevate/commit/ba82030c5fd31ec30d2d91abe6663a957c4bc09e))
+
+- **changelog**: Update changelog [skip ci]
+  ([`37605a4`](https://github.com/christianlouis/DocuElevate/commit/37605a46c79920bae8143cf3b737ae18b3aa84ab))
+
+- **roadmap**: Refresh open work after the optional feature switches
+  ([#1662](https://github.com/christianlouis/DocuElevate/pull/1662),
+  [`f82ee13`](https://github.com/christianlouis/DocuElevate/commit/f82ee13a425fa6b9c2c17dce953ef27f3d37c5a7))
+
+### Features
+
+- **ai**: Compare endpoint accepts a gateway model
+  ([#1661](https://github.com/christianlouis/DocuElevate/pull/1661),
+  [`2c750c7`](https://github.com/christianlouis/DocuElevate/commit/2c750c7cf2bcfeac646267a4b5fce193aaf75361))
+
+
 ## Unreleased
 
 ### Continuous Integration
