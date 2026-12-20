@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.9 (2026-12-20)
+
+### Bug Fixes
+
+- **auth**: Apply Tribe membership consistently to unclaimed documents
+  ([#1665](https://github.com/christianlouis/DocuElevate/pull/1665),
+  [`eba7d10`](https://github.com/christianlouis/DocuElevate/commit/eba7d104a826a7ad5d5589d7f442f1cffe7e5660))
+
+
 ## v0.272.8 (2026-12-20)
 
 ### Features
