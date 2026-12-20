@@ -15,6 +15,7 @@ from app.views.backup import router as backup_router
 from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.views.compliance import router as compliance_router
 from app.views.db_wizard import router as db_wizard_router
+from app.views.demo import router as demo_router  # Public demo (#1534)
 from app.views.devices import router as devices_router  # Mobile devices dashboard
 from app.views.dropbox import router as dropbox_router
 from app.views.filemanager import router as filemanager_router
@@ -93,6 +94,7 @@ router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
 router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
+router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
