@@ -60,6 +60,16 @@ class TestDetection:
         assert "Sentry (Functional Software)" in names
         assert "Stripe" in names
 
+    @pytest.mark.parametrize("dsn", [None, "https://example@sentry.invalid/1"])
+    def test_mobile_disclosure_is_independent_of_server_sentry(self, dsn):
+        with patch.object(dp, "settings", _settings(sentry_dsn=dsn)):
+            rows = dp.processors_for_display(lambda key: f"T:{key}", owner_ai_enabled=None)
+        assert sum(row["key"] == "sentry" for row in rows) == int(bool(dsn))
+        (mobile,) = [row for row in rows if row["key"] == "sentry_mobile"]
+        assert mobile["url"] == "https://sentry.io/privacy/"
+        assert mobile["source"] == "mobile"
+        assert mobile["note"] == "T:processors.note_mobile_sentry"
+
     def test_extras_add_and_replace(self):
         extra = json.dumps(
             [
@@ -94,10 +104,12 @@ class TestPageAndApi:
         response = client.get("/data-processors")
         assert response.status_code == 200
         assert "data-processors" in response.text or "processors" in response.text
+        assert "Sentry (DocuElevate Mobile)" in response.text
 
     def test_api(self, client):
         response = client.get("/api/data-processors")
         assert response.status_code == 200
         body = response.json()
         assert "processors" in body
+        assert any(row["key"] == "sentry_mobile" and row["data"] for row in body["processors"])
         assert all("purpose_key" not in row for row in body["processors"])

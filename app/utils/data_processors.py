@@ -249,6 +249,18 @@ def processors_for_display(
     """Resolve translation keys and mark AI services that are not used for the current account."""
     rows = []
     entries = list_data_processors()
+    # Mobile builds choose their own DSN. Disclose this conditional use on
+    # the public page and API even if the server itself has Sentry disabled.
+    mobile = _entry(
+        "sentry",
+        "processors.purpose_mobile_sentry",
+        "processors.data_mobile_sentry",
+        ai=False,
+        name="Sentry (DocuElevate Mobile)",
+        note="processors.note_mobile_sentry",
+    )
+    mobile.update(key="sentry_mobile", source="mobile")
+    entries.append(mobile)
     if own_ocr is not None:
         # The account's documents go to its own OCR account instead of the instance's cloud OCR.
         cloud_ocr = {"azure_ocr", "mistral_ocr", "google_docai", "aws_textract"}

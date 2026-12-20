@@ -32,6 +32,9 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private let titleLabel = UILabel(), serverLabel = UILabel(), fileCard = UIView(), fileList = UIStackView()
 
   override func viewDidLoad() {
+    #if DOCUELEVATE_SENTRY
+    _ = startCrashReporting
+    #endif
     super.viewDidLoad(); view.backgroundColor = .systemGroupedBackground; view.tintColor = accent
 
     let icon = UIImageView(image: UIImage(systemName: "folder.badge.gearshape", withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)))

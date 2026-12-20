@@ -23,6 +23,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useLocale, getSupportedLanguages, t } from "../i18n";
 import api from "../services/api";
+import { sendTestError } from "../services/crashReporting";
 import { userMessage } from "../utils/errors";
 import { WEB_LINKS, webUrl } from "../utils/webLinks";
 
@@ -265,7 +266,10 @@ export default function ProfileScreen() {
       </View>
 
       {/* App version */}
-      <Text style={styles.versionText}>
+      <Text
+        style={styles.versionText}
+        onLongPress={process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ? sendTestError : undefined}
+      >
         DocuElevate · {t("profile.version", { version: appVersion, build: buildNumber })}
       </Text>
     </ScrollView>

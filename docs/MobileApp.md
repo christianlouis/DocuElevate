@@ -185,8 +185,8 @@ builds the multipart body natively from the file on disk. They do not use `fetch
 native code and is not affected.
 
 If an upload fails, the upload list shows a short technical reason in grey under the error message (for example
-`HTTP 413` or `TypeError: Network request timed out`). The app has no crash reporting, so this reason is what to
-look for in a screenshot.
+`HTTP 413` or `TypeError: Network request timed out`). Include this reason when reporting a failed upload.
+Handled upload failures are outside the scope of crash reporting.
 
 ### Photo Library
 
@@ -414,6 +414,38 @@ then the device locale when it is `null` or unsupported.
 No server-side configuration is required to enable the mobile app.  The Expo push notification routing does not need FCM or APNs credentials on the server.
 
 If you wish to use **direct FCM/APNs** without Expo's relay, replace the `send_expo_push_notification` function in `app/utils/push_notification.py` with your own implementation.
+
+### Optional mobile crash reports
+
+Crash reporting is off unless the app is built with `EXPO_PUBLIC_SENTRY_DSN`. This is independent of the
+server's `SENTRY_DSN`. The app reports unhandled JavaScript errors and native crashes. The iOS Share and Action
+extensions each start the native SDK in their own process. They can report crashes even if the app is closed.
+
+1. Use the public HTTPS DSN from the `docuelevate-mobile` Sentry project as `EXPO_PUBLIC_SENTRY_DSN`.
+   It is compiled into the app. For automated releases, supply it as a repository secret to the release step.
+2. To symbolicate reports, give that build step a separate `SENTRY_AUTH_TOKEN` secret with permission to
+   upload artifacts and supply the organization slug as `SENTRY_ORG`. Never prefix the token with
+   `EXPO_PUBLIC_`. With both the DSN and token set, Fastlane enables the Sentry Xcode build phases for the
+   archive's JavaScript source map and native debug symbols (dSYMs). Without the token, uploads are disabled.
+3. Use a clean native build whenever you add, remove or change the DSN. Fastlane already runs
+   `npx expo prebuild --platform ios --clean`. The SDK version follows
+   [Expo SDK 58's compatibility list](https://raw.githubusercontent.com/expo/expo/sdk-58/packages/expo/bundledNativeModules.json).
+   See [Sentry's Expo guide](https://docs.sentry.io/platforms/react-native/guides/expo/sourcemaps/uploading/expo/)
+   for details on the build phases.
+
+The app and extensions use the same release, for example `org.docuelevate.mobile@1.2.3+51` for version 1.2.3,
+build 51. Reports retain stack locations and build details. They omit request data, document names, account
+details and breadcrumbs. Session replay, screenshots and performance tracing are disabled. The public
+[`/data-processors`](https://app.docuelevate.org/data-processors) page lists this optional use separately.
+Before distributing an enabled build, update the App Store privacy label to declare crash data for app
+functionality, unlinked to identity and unused for tracking.
+
+**Device check.** In an enabled TestFlight build, long-press the version at the bottom of **Profile**.
+Check for `DocuElevate mobile test error` in the mobile Sentry project. Match the release to the installed
+version and build, verify the stack is symbolicated and check that no document or account information appears.
+Use only synthetic files for separate native crash checks in a disposable development build with the debugger
+detached. Reopen the affected app or extension so it can send a pending report. Check both share sheet entries
+and the app separately. A profile test verifies JavaScript reporting only.
 
 ## Project Structure (mobile/)
 

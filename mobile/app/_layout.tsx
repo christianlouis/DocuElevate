@@ -14,6 +14,7 @@
  * routes, and `+not-found.tsx` redirects any other unmatched URL to "/".
  */
 
+import * as Sentry from "@sentry/react-native";
 import * as Linking from "expo-linking";
 import { Stack, useRouter, useSegments } from "expo-router";
 import React, { useEffect } from "react";
@@ -24,6 +25,9 @@ import { ShareProvider, useShare } from "../src/context/ShareContext";
 import { LocaleProvider, useLocale, isLanguageSupported, t } from "../src/i18n";
 import { mimeTypeFromFilename } from "../src/utils/mimeTypes";
 import api from "../src/services/api";
+import { initCrashReporting } from "../src/services/crashReporting";
+
+const crashReporting = initCrashReporting();
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -184,7 +188,9 @@ function AuthGuard() {
 // Root layout export
 // ---------------------------------------------------------------------------
 
-export default function RootLayout() {
+export default crashReporting ? Sentry.wrap(RootLayout) : RootLayout;
+
+function RootLayout() {
   return (
     <SafeAreaProvider>
       <LocaleProvider>

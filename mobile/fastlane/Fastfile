@@ -13,6 +13,7 @@
 # none is valid, creates) the App Store profile for each of the three bundle
 # IDs through the API key.
 require "base64"
+require "json"
 require "tmpdir"
 
 default_platform(:ios)
@@ -56,6 +57,17 @@ platform :ios do
     # extensions so all three bundles carry the same CFBundleVersion.
     # Prebuild also runs `pod install`.
     ENV["DOCUELEVATE_IOS_BUILD_NUMBER"] = build_number.to_s
+    # The Expo plugin installs sentry-xcode.sh (the archive's Hermes map)
+    # and sentry-xcode-debug-files.sh (dSYMs) as build phases of build_app.
+    # Keep the upload token exclusively in the build environment.
+    upload_symbols = !ENV["EXPO_PUBLIC_SENTRY_DSN"].to_s.strip.empty? && !ENV["SENTRY_AUTH_TOKEN"].to_s.strip.empty?
+    ENV["SENTRY_DISABLE_AUTO_UPLOAD"] = upload_symbols ? "false" : "true"
+    if upload_symbols
+      version = JSON.parse(File.read(File.join(MOBILE_DIR, "app.json"))).fetch("expo").fetch("version")
+      ENV["SENTRY_RELEASE"] = "#{TARGETS.fetch('DocuElevate')}@#{version}+#{build_number}"
+      ENV["SENTRY_DIST"] = build_number.to_s
+      ENV["SENTRY_PROJECT"] = "docuelevate-mobile"
+    end
     Dir.chdir(MOBILE_DIR) do
       sh("npx --no-install expo prebuild --platform ios --clean")
     end
