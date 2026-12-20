@@ -65,7 +65,7 @@ The main menu has three entries:
   review, destinations to reconnect), your most recent documents with status and where they were filed, your own
   numbers, and a setup checklist for new accounts that disappears once it is complete or you hide it
 - **Documents**: For viewing, searching and managing processed documents
-- **Setup**: Everything you set up once, grouped on one page (`/setup/overview`):
+- **Sources and destinations**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
   account sections for mobile devices, API tokens, shared links, privacy rules, Family & Teams and your plan
 
@@ -242,7 +242,7 @@ In addition to the system-wide IMAP mailboxes configured by the administrator vi
 
 **To add a personal IMAP account:**
 
-1. Click **Setup** in the main menu and open **Email import** (`/imap-accounts`).
+1. Click **Sources and destinations** in the main menu and open **Email import** (`/imap-accounts`).
 2. Click **Add Account**.
 3. Fill in:
    - **Label** — a friendly name for this account (e.g. "Work Gmail", "Scanner inbox")
@@ -278,7 +278,7 @@ delivery. To search and retrieve documents from an assistant, use the
 
 The **Integrations** page (`/integrations`) provides a unified view of all your configured ingestion sources and storage destinations. Instead of managing each integration type separately, you can create, edit, test, and delete any integration from a single dashboard.
 
-**Opening the dashboard:** Click **Setup** in the main menu, then **Sources** or **Storage destinations**. Both open the Integrations page.
+**Opening the dashboard:** Click **Sources and destinations** in the main menu, then **Sources** or **Storage destinations**. Both open the Integrations page.
 
 **Quota indicators** at the top of the page show your current usage:
 - **Mailbox Sources** — how many IMAP ingestion accounts you have vs. your plan limit
@@ -779,7 +779,7 @@ Other step entries, ordering, and enabled flags determine the saved status/retry
 
 ### Managing your pipelines
 
-1. Click **Setup** in the main menu and open **Pipelines**.
+1. Click **Sources and destinations** in the main menu and open **Pipelines**.
 2. Click **New Pipeline** to create a profile, give it a name and optional description.
 3. Expand the profile card and add an OCR setting when you need per-profile OCR behavior.
 4. Mark a profile as **Default** so new documents use it automatically.

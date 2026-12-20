@@ -1380,10 +1380,11 @@ def duplicates_page(
     """
     from app.config import settings
     from app.models import FileRecord
+    from app.utils.duplicate_scope import apply_duplicate_scope
 
     try:
         # Find hashes that have at least one is_duplicate=True record
-        dup_hashes_query = apply_owner_filter(
+        dup_hashes_query = apply_duplicate_scope(
             db.query(FileRecord.filehash).filter(FileRecord.is_duplicate.is_(True)), request
         ).distinct()
         total_groups = dup_hashes_query.count()
@@ -1396,13 +1397,13 @@ def duplicates_page(
 
         for filehash in dup_hashes:
             original = (
-                apply_owner_filter(db.query(FileRecord), request)
+                apply_duplicate_scope(db.query(FileRecord), request)
                 .filter(FileRecord.filehash == filehash, FileRecord.is_duplicate.is_(False))
                 .order_by(FileRecord.id.asc())
                 .first()
             )
             duplicates = (
-                apply_owner_filter(db.query(FileRecord), request)
+                apply_duplicate_scope(db.query(FileRecord), request)
                 .filter(FileRecord.filehash == filehash, FileRecord.is_duplicate.is_(True))
                 .order_by(FileRecord.id.asc())
                 .all()

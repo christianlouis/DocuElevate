@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.267.0 (2026-12-20)
+
+### Features
+
+- **ui**: Sources and destinations menu, duplicates per person, remove compliance page
+  ([#1573](https://github.com/christianlouis/DocuElevate/pull/1573),
+  [`6381473`](https://github.com/christianlouis/DocuElevate/commit/638147373c380edb8acbe6ec91d92514a8d85c6a))
+
+
 ## v0.266.0 (2026-12-20)
 
 ### Documentation

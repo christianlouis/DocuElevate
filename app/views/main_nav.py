@@ -100,6 +100,7 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
         (
             NavItem("pipelines", "/pipelines", "fas fa-project-diagram"),
             NavItem("privacy_rules", "/account/privacy", "fas fa-user-shield"),
+            NavItem("duplicates", "/duplicates", "fas fa-clone"),
         ),
     ),
     SetupGroup(
