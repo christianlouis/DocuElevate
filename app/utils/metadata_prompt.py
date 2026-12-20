@@ -69,7 +69,10 @@ def build_metadata_prompt(text: str) -> str:
         '(true or false), "year" (the year the cost or income belongs to), "category" (one of wage_statement, '
         "work_expenses, donations, health, insurance_pension, household_services, childcare, capital_income, "
         'rental, tax_office, other), "amount_cents" (integer, optional), "note" (one short line, optional) and '
-        '"confidence" (0-100).\n\n'
+        '"confidence" (0-100).\n'
+        "16. **summary**: Two to three plain sentences in the document's language that say what this document is "
+        "and what it is about, for a reader who has not opened it. No addresses, account numbers or other "
+        "personal identifiers.\n\n"
         "### Important Rules:\n"
         "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
         "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
