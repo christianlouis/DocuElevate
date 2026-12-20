@@ -367,8 +367,13 @@ def client(db_session) -> TestClient:
 
     fastapi_app.dependency_overrides[require_upload_rate_limit] = _no_rate_limit
 
-    # Use base_url to satisfy TrustedHostMiddleware
-    with TestClient(fastapi_app, base_url="http://localhost") as test_client:
+    # Each client starts with a fresh database. Let the real settings poller
+    # learn its initial Redis version instead of reloading another test's
+    # settings in a second session on the fixture's single SQLite connection.
+    with (
+        patch("app.utils.settings_sync._last_seen_version", ""),
+        TestClient(fastapi_app, base_url="http://localhost") as test_client,
+    ):
         yield test_client
 
     # Clean up

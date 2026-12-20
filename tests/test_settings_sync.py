@@ -1,3 +1,4 @@
+from threading import Event
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -8,6 +9,34 @@ from app.utils.settings_sync import (
     notify_settings_updated,
     register_settings_reload_signal,
 )
+
+
+@pytest.mark.integration
+def test_fresh_client_learns_settings_version_on_first_poll(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A previous client's version cannot cause a background reload during fixture writes."""
+    sync = app.utils.settings_sync
+    redis = MagicMock()
+    redis.from_url.return_value.get.return_value = b"current"
+    monkeypatch.setattr(sync, "redis", redis)
+    monkeypatch.setattr(sync, "_last_seen_version", "previous")
+    first_poll = Event()
+    seen: list[tuple[str, bool]] = []
+    poll = sync.reload_api_settings_if_stale
+
+    def observe_poll() -> bool:
+        initial = sync._last_seen_version
+        changed = poll()
+        seen.append((initial, changed))
+        first_poll.set()
+        return changed
+
+    monkeypatch.setattr(sync, "reload_api_settings_if_stale", observe_poll)
+    request.getfixturevalue("client")
+    assert first_poll.wait(timeout=5)
+    assert seen[0] == ("", False)
+    assert sync._last_seen_version == "current"
 
 
 @pytest.fixture

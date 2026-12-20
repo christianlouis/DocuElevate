@@ -857,10 +857,9 @@ class TestSettingsSyncAdditional:
         with patch("app.utils.settings_sync.redis") as mock_redis_mod:
             mock_redis_mod.from_url.return_value = mock_redis
             with patch("app.utils.config_loader.reload_settings_from_db") as mock_reload:
-                # Set last seen to same version
-                sync_module._last_seen_version = version
-                handler_fn(sender=None)
-                mock_reload.assert_not_called()
+                with patch.object(sync_module, "_last_seen_version", version):
+                    handler_fn(sender=None)
+                    mock_reload.assert_not_called()
 
     def test_signal_handler_handles_redis_failure(self):
         """Test that signal handler skips gracefully on Redis failure."""
