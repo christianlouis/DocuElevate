@@ -14,7 +14,7 @@ from app.celery_app import celery
 from app.database import SessionLocal
 from app.models import FileRecord
 from app.utils.ai_consent import ai_enabled_file_condition
-from app.utils.summary_ai import generate_summary, has_summary, store_summary
+from app.utils.summary_ai import generate_summary, has_summary, store_summary, summary_language_mismatch
 
 logger = logging.getLogger(__name__)
 
@@ -22,8 +22,11 @@ logger = logging.getLogger(__name__)
 SPACING_SECONDS = 3
 
 
-def candidate_ids(db, days: int | None, limit: int) -> list[int]:
-    """Newest first: documents with text, no description yet, AI allowed, within the last *days* days."""
+def candidate_ids(db, days: int | None, limit: int, fix_language: bool = False) -> list[int]:
+    """Newest first: documents with text, no description yet, AI allowed, within the last *days* days.
+
+    With *fix_language*, documents whose description is in the wrong language (German vs English) come too.
+    """
     query = (
         db.query(FileRecord)
         .filter(FileRecord.is_duplicate.is_(False))
@@ -34,7 +37,7 @@ def candidate_ids(db, days: int | None, limit: int) -> list[int]:
         query = query.filter(FileRecord.created_at >= datetime.now(timezone.utc) - timedelta(days=days))
     ids: list[int] = []
     for record in query.order_by(FileRecord.id.desc()).yield_per(200):
-        if not has_summary(record):
+        if not has_summary(record) or (fix_language and summary_language_mismatch(record)):
             ids.append(record.id)
             if len(ids) >= limit:
                 break
@@ -42,22 +45,24 @@ def candidate_ids(db, days: int | None, limit: int) -> list[int]:
 
 
 @celery.task(name="app.tasks.summary_backfill.start_summary_backfill")
-def start_summary_backfill(days: int | None = 90, limit: int = 500, level: str = "standard") -> dict:
+def start_summary_backfill(
+    days: int | None = 90, limit: int = 500, level: str = "standard", fix_language: bool = False
+) -> dict:
     """Queue one throttled task per document that still lacks a description."""
     with SessionLocal() as db:
-        ids = candidate_ids(db, days, limit)
+        ids = candidate_ids(db, days, limit, fix_language)
     for position, file_id in enumerate(ids):
-        summarize_document.apply_async(args=[file_id, level], countdown=position * SPACING_SECONDS)
+        summarize_document.apply_async(args=[file_id, level, fix_language], countdown=position * SPACING_SECONDS)
     logger.info("[summary-backfill] queued %d document(s), level=%s, days=%s", len(ids), level, days)
     return {"queued": len(ids), "level": level, "days": days}
 
 
 @celery.task(name="app.tasks.summary_backfill.summarize_document", soft_time_limit=90, time_limit=120)
-def summarize_document(file_id: int, level: str = "standard") -> dict:
-    """Write the description of one document. Idempotent: a document that has one is left alone."""
+def summarize_document(file_id: int, level: str = "standard", fix_language: bool = False) -> dict:
+    """Write the description of one document. Idempotent: a document with a fitting one is left alone."""
     with SessionLocal() as db:
         record = db.get(FileRecord, file_id)
-        if record is None or has_summary(record):
+        if record is None or (has_summary(record) and not (fix_language and summary_language_mismatch(record))):
             return {"skipped": True}
         result = generate_summary(record, level)
         if result is None:

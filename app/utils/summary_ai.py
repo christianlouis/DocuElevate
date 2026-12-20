@@ -23,10 +23,52 @@ MAX_INPUT_CHARS = 6000
 SUMMARY_SYSTEM_PROMPT = "You describe documents briefly and accurately. You never invent facts."
 
 
-def build_summary_messages(text: str) -> list[dict[str, str]]:
-    """Return the chat messages for one description request."""
+LANGUAGE_NAMES = {"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it": "Italian", "nl": "Dutch"}
+
+_DE_WORDS = frozenset("der die das und ist ein eine für mit von zu den dem des auf im über nicht sich bei".split())
+_EN_WORDS = frozenset("the and is a an for with of to in on this that it its are was by from".split())
+
+
+def guess_language(text: str) -> str | None:
+    """Return ``"de"`` or ``"en"`` when a text clearly is one of them, else ``None`` (stop-word count)."""
+    words = [w.strip(".,;:!?()\"'").lower() for w in (text or "").split()]
+    german = sum(w in _DE_WORDS for w in words)
+    english = sum(w in _EN_WORDS for w in words)
+    if german >= 2 and german >= 2 * english:
+        return "de"
+    if english >= 2 and english >= 2 * german:
+        return "en"
+    return None
+
+
+def document_language(record: Any) -> str | None:
+    """Return the language code recognised for the document (``language`` in the stored metadata)."""
+    try:
+        metadata = json.loads(record.ai_metadata or "{}")
+    except ValueError:
+        return None
+    code = str(metadata.get("language") or "").strip().lower()[:2] if isinstance(metadata, dict) else ""
+    return code or None
+
+
+def summary_language_mismatch(record: Any) -> bool:
+    """Return whether the stored description is clearly German or English but the document is the other."""
+    try:
+        metadata = json.loads(record.ai_metadata or "{}")
+    except ValueError:
+        return False
+    if not isinstance(metadata, dict):
+        return False
+    wanted = document_language(record)
+    found = guess_language(str(metadata.get("summary") or ""))
+    return wanted in ("de", "en") and found is not None and found != wanted
+
+
+def build_summary_messages(text: str, language: str | None = None) -> list[dict[str, str]]:
+    """Return the chat messages for one description request, naming the document language when it is known."""
+    where = f"in {LANGUAGE_NAMES[language]}" if language in LANGUAGE_NAMES else "in the document's own language"
     prompt = (
-        "Describe the document below in two to three plain sentences, in the document's own language. "
+        f"Describe the document below in two to three plain sentences, {where}. "
         "Say what kind of document it is, who it is from and what it is about or asks for. "
         "Use only what the text states. No addresses, account numbers or other personal identifiers. "
         "Return only the sentences, no heading, no list.\n\n"
@@ -60,7 +102,9 @@ def generate_summary(record: Any, level: str, model_override: str | None = None)
             from app.utils.ai_provider import instance_provider
 
             provider, model = instance_provider(), model_override or model_for(level)
-        answer = provider.chat_completion(messages=build_summary_messages(record.ocr_text), model=model, temperature=0)
+        answer = provider.chat_completion(
+            messages=build_summary_messages(record.ocr_text, document_language(record)), model=model, temperature=0
+        )
     summary = clean_summary(answer)
     return (summary, model) if summary else None
 

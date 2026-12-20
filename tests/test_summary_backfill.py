@@ -38,7 +38,7 @@ def test_generate_summary_skipped_when_ai_off() -> None:
 
 
 def test_generate_summary_uses_level_model() -> None:
-    record = SimpleNamespace(id=1, ocr_text="Rechnung Hotel", owner_id="u", tribe_id=None)
+    record = SimpleNamespace(id=1, ocr_text="Rechnung Hotel", owner_id="u", tribe_id=None, ai_metadata="{}")
     provider = MagicMock()
     provider.chat_completion.return_value = '"Eine Hotelrechnung."'
     with (
@@ -84,7 +84,7 @@ def test_start_rejects_unknown_level_and_queues_known(client, admin_via_auth_hel
     with patch("app.api.summary_backfill.start_summary_backfill.delay", return_value=SimpleNamespace(id="t1")) as delay:
         ok = client.post("/api/admin/summary-backfill", json={"days": 90, "limit": 10, "level": "standard"})
     assert ok.status_code == 200 and ok.json()["task_id"] == "t1"
-    delay.assert_called_once_with(days=90, limit=10, level="standard")
+    delay.assert_called_once_with(days=90, limit=10, level="standard", fix_language=False)
 
 
 def test_compare_returns_pairs(client, db_session, admin_via_auth_helper) -> None:
@@ -128,3 +128,20 @@ def test_compare_passes_model_override(client, db_session, admin_via_auth_helper
     assert response.status_code == 200
     gen.assert_called_once()
     assert gen.call_args.args[2] == "docuelevate-level-gruendlich"
+
+
+def test_language_guess_and_mismatch() -> None:
+    assert summary_ai.guess_language("This is a receipt for a purchase of food and drinks.") == "en"
+    assert summary_ai.guess_language("Dies ist eine Quittung für den Kauf von Speisen und Getränken.") == "de"
+    assert summary_ai.guess_language("Visa 14,77") is None
+    wrong = SimpleNamespace(ai_metadata=json.dumps({"language": "de", "summary": "This is a receipt for the food."}))
+    right = SimpleNamespace(
+        ai_metadata=json.dumps({"language": "de", "summary": "Dies ist eine Quittung für das Essen."})
+    )
+    assert summary_ai.summary_language_mismatch(wrong)
+    assert not summary_ai.summary_language_mismatch(right)
+
+
+def test_prompt_names_language() -> None:
+    assert "in German" in summary_ai.build_summary_messages("x", "de")[1]["content"]
+    assert "document's own language" in summary_ai.build_summary_messages("x", None)[1]["content"]
