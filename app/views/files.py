@@ -12,10 +12,10 @@ from urllib.parse import urlencode
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
-from app.utils.file_labels import document_list_labels
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
+from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language, translate

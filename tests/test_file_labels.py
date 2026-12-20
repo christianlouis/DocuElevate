@@ -12,7 +12,13 @@ def test_labels_use_recognised_data() -> None:
         ai_metadata='{"document_type": "Rechnung", "absender": "Hotel X", "tags": ["Hotel", "Unknown"]}',
     )
     labels = document_list_labels(record)
-    assert labels == {"title": "Hotelrechnung", "type": "Rechnung", "sender": "Hotel X", "tags": ["Hotel"]}
+    assert labels == {
+        "title": "Hotelrechnung",
+        "type": "Rechnung",
+        "sender": "Hotel X",
+        "tags": ["Hotel"],
+        "summary": None,
+    }
 
 
 def test_labels_fall_back_to_original_name() -> None:

@@ -50,6 +50,10 @@
       </template>
     {% endcall %}
 
+    {% if metadata.summary %}
+    <p class="mb-4 rounded-lg bg-indigo-50 p-4 text-sm text-gray-800" id="document-summary">{{ metadata.summary }}</p>
+    {% endif %}
+
     {% if failure and state == "failed" %}
     <div class="mb-4" x-show="!queued">
       {% call ui.alert(tone="danger", title=_("attention.cause_" ~ failure.cause ~ "_title")) %}

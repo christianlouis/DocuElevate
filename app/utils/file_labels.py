@@ -38,4 +38,5 @@ def document_list_labels(record: Any) -> dict[str, Any]:
         "type": _clean(meta.get("document_type")),
         "sender": _clean(meta.get("absender")) or _clean(meta.get("correspondent")),
         "tags": _tags(meta.get("tags")),
+        "summary": _clean(meta.get("summary")),
     }
