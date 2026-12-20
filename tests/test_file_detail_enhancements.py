@@ -57,7 +57,7 @@ def test_file_detail_page_with_metadata(client: TestClient, db_session, sample_p
     # Check for file info display
     assert "File Information" in html
     assert "test_invoice.pdf" in html
-    assert "Original File Path" in html
+    assert "Original File Path" not in html  # technical paths are not shown
 
 
 @pytest.mark.integration
@@ -90,7 +90,7 @@ def test_file_detail_with_gpt_metadata(client: TestClient, db_session, sample_pd
 
     html = response.text
     # Check for metadata display
-    assert "Extracted Metadata (GPT)" in html
+    assert "Recognised data" in html
     assert "Invoice" in html  # document_type
     assert "2024-01-15_Company_Invoice" in html  # filename
     assert "Test Company GmbH" in html  # absender
@@ -195,12 +195,8 @@ def test_file_detail_shows_file_status_indicators(client: TestClient, db_session
 
     html = response.text
     # Check for status indicators
-    assert "Original File Status" in html
-    assert "Processed File Status" in html
-    # Original should show as exists
-    assert html.count("File exists") >= 1
-    # Processed should show as not found
-    assert "File not found" in html
+    assert "Original File Status" not in html
+    assert "Technical details" in html
 
 
 @pytest.mark.unit

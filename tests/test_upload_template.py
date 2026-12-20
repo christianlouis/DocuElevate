@@ -104,14 +104,11 @@ def test_first_document_pipeline_has_live_elapsed_terminal_journey_copy():
 
 @pytest.mark.unit
 def test_original_non_pdf_preview_does_not_invoke_pdfjs():
-    """Images render natively and only actual PDFs are passed to PDF.js."""
+    """The processing page no longer embeds previews, so it never starts PDF.js."""
     template = Path("frontend/templates/file_detail.html").read_text(encoding="utf-8")
 
-    assert "original_file_exists and (file.mime_type == 'application/pdf'" in template
-    assert 'id="original-image-container"' in template
-    assert 'src="/files/{{ file.id }}/preview/original"' in template
-    assert "'image/png'" in template
-    assert "file.mime_type.startswith('image/')" not in template
+    assert "loadPDF('original'" not in template
+    assert 'id="original-image-container"' not in template
 
 
 @pytest.mark.security
