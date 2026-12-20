@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- Speed up the test suite fixtures
+  ([#1659](https://github.com/christianlouis/DocuElevate/pull/1659),
+  [`a1cc50d`](https://github.com/christianlouis/DocuElevate/commit/a1cc50d82cef03c0fd80eb8a256aad72c727346a))
+
+
 ## v0.272.2 (2026-12-20)
 
 ### Continuous Integration
