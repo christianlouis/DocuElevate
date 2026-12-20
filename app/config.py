@@ -1306,7 +1306,7 @@ class Settings(BaseSettings):
     notify_on_document_processed: bool = Field(
         default=False,
         description=(
-            "Create an in-app notification for every processed document. Failure notifications are always created."
+            "Send in-app and push notifications for each processed document. Failure notifications stay enabled."
         ),
     )
 

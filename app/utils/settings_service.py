@@ -3094,8 +3094,8 @@ SETTING_METADATA = {
     "notify_on_document_processed": {
         "category": "Feature Flags",
         "description": (
-            "Create an in-app notification for every processed document. Failure notifications are always "
-            "created. Default: False."
+            "Send in-app and push notifications for each processed document. Failure notifications stay enabled. "
+            "Default: False."
         ),
         "type": "boolean",
         "sensitive": False,

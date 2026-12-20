@@ -161,6 +161,7 @@ OPTIONAL_FEATURE_SETTINGS = (
     "feature_user_pipelines",
     "feature_tax_and_deadlines",
     "webhook_enabled",
+    "automation_hooks_enabled",
     "notify_on_document_processed",
 )
 

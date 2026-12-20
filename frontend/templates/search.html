@@ -883,7 +883,9 @@
         '<a href="' + escapeHtml(fileUrl) + '" aria-label="Open ' + escapeHtml(filename || title) + '"><i class="fas fa-external-link-alt" aria-hidden="true"></i> Open</a>' +
         '<a href="' + escapeHtml(downloadUrl) + '" aria-label="Download ' + escapeHtml(filename || title) + '"><i class="fas fa-download" aria-hidden="true"></i> Download</a>' +
         (docType ? '<button type="button" onclick="searchByDocumentType(decodeURIComponent(\'' + encodeActionValue(docType) + '\'))" aria-label="Search document type ' + escapeHtml(docType) + '"><i class="fas fa-tags" aria-hidden="true"></i> Tag</button>' : '') +
+        {% if feature_enabled("user_pipelines") or (nav_user and nav_user.is_admin) %}
         '<a href="/pipelines?file_id=' + encodeURIComponent(hit.file_id) + '" aria-label="Route ' + escapeHtml(filename || title) + '"><i class="fas fa-route" aria-hidden="true"></i> Route</a>' +
+        {% endif %}
         '<button type="button" onclick="exportSearchResult(' + hit.file_id + ')" aria-label="Export metadata for ' + escapeHtml(filename || title) + '"><i class="fas fa-file-export" aria-hidden="true"></i> Export</button>' +
         '</div>';
 

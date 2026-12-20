@@ -180,11 +180,11 @@ def dispatch_user_notification(
     title: str,
     message: str,
     file_id: int | None = None,
-    in_app: bool = True,
+    default_notify: bool = True,
 ) -> None:
     """Dispatch a user notification for the given event.
 
-    Creates an in-app notification unless *in_app* is ``False``. Also sends via
+    Creates an in-app notification and push unless *default_notify* is ``False``. Also sends via
     email/webhook targets if the user has configured and enabled them for this event.
 
     Args:
@@ -193,10 +193,10 @@ def dispatch_user_notification(
         title: Short notification title.
         message: Longer notification body.
         file_id: Optional FileRecord.id to link.
-        in_app: Whether to create the in-app notification.
+        default_notify: Whether to send in-app and push notifications without an explicit preference.
     """
     # 1. Create the in-app notification
-    if in_app:
+    if default_notify:
         create_in_app_notification(
             owner_id=owner_id,
             event_type=event_type,
@@ -205,7 +205,9 @@ def dispatch_user_notification(
             file_id=file_id,
         )
 
-    # 2. Check for configured email/webhook preferences
+    # 2. Honor event-specific opt-ins even when automatic success notifications are off.
+    send_push = default_notify
+    send_in_app = False
     db = SessionLocal()
     try:
         prefs = (
@@ -214,12 +216,16 @@ def dispatch_user_notification(
                 UserNotificationPreference.owner_id == owner_id,
                 UserNotificationPreference.event_type == event_type,
                 UserNotificationPreference.is_enabled == True,  # noqa: E712
-                UserNotificationPreference.channel_type.in_(["email", "webhook"]),
+                UserNotificationPreference.channel_type.in_(["email", "webhook", "in_app", "push"]),
             )
             .all()
         )
 
         for pref in prefs:
+            if pref.channel_type == "in_app" and pref.target_id is None:
+                send_in_app = not default_notify
+            if pref.channel_type == "push" and pref.target_id is None:
+                send_push = True
             if not pref.target_id:
                 continue
             target = db.get(UserNotificationTarget, pref.target_id)
@@ -241,6 +247,13 @@ def dispatch_user_notification(
     finally:
         db.close()
 
+    if send_in_app:
+        create_in_app_notification(
+            owner_id=owner_id, event_type=event_type, title=title, message=message, file_id=file_id
+        )
+    if not send_push:
+        return
+
     # 3. Send push notifications to registered mobile devices
     try:
         from app.utils.push_notification import send_push_to_owner
@@ -258,9 +271,8 @@ def dispatch_user_notification(
 def notify_user_document_processed(owner_id: str, filename: str, file_id: int | None = None) -> None:
     """Notify a user that their document was successfully processed.
 
-    The in-app notification is only created when ``NOTIFY_ON_DOCUMENT_PROCESSED`` is on
-    (off by default: one notification per document is noise).  Channels the user chose
-    explicitly (email, webhook, push) are not affected.
+    Automatic in-app and push notifications require ``NOTIFY_ON_DOCUMENT_PROCESSED``.
+    Event-specific channel opt-ins still apply.
     """
     dispatch_user_notification(
         owner_id=owner_id,
@@ -268,7 +280,7 @@ def notify_user_document_processed(owner_id: str, filename: str, file_id: int | 
         title=f"Document processed: {filename}",
         message=f"Your document '{filename}' has been successfully processed and uploaded.",
         file_id=file_id,
-        in_app=bool(settings.notify_on_document_processed),
+        default_notify=bool(settings.notify_on_document_processed),
     )
 
 

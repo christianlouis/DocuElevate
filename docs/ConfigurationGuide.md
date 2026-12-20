@@ -1868,7 +1868,7 @@ no secondary task is queued and the AWS destination is unchanged.
 | `NOTIFY_ON_TASK_FAILURE`   | Send notifications on task failures (`True`/`False`)     |
 | `NOTIFY_ON_CREDENTIAL_FAILURE` | Send notifications on credential failures (`True`/`False`) |
 | `NOTIFY_ON_STARTUP`        | Send notification when system starts (`True`/`False`)    |
-| `NOTIFY_ON_DOCUMENT_PROCESSED` | Create an in-app notification for every processed document (`True`/`False`, default `False`). Failure notifications are always created; email, webhook and push channels a user chose are not affected. |
+| `NOTIFY_ON_DOCUMENT_PROCESSED` | Send in-app and push notifications for each processed document (default `False`). Explicit event subscriptions still work on the chosen channels. Failures still notify. |
 | `NOTIFY_ON_SHUTDOWN`       | Send notification when system shuts down (`True`/`False`)|
 | `NOTIFY_ON_FILE_PROCESSED` | Send notification when a file is successfully processed (`True`/`False`) |
 | `NOTIFY_ON_USER_SIGNUP`    | Send admin notification when a new user signs up (`True`/`False`, default `True`) |
@@ -1956,11 +1956,17 @@ with an environment variable or on the settings page (category "Feature Flags").
 |--------------------------------|---------------------------------------------------------------------------------------------------------------------------|-------------|
 | `FEATURE_DOCUMENT_CHAT`        | Chat and research mode on the search page (`/api/knowledge/chat`, `/api/knowledge/research/…`). Plain search and `/api/knowledge/search` always work. | `False`     |
 | `FEATURE_COMMENTS_ANNOTATIONS` | Comments and annotations on documents (`/files/{id}/annotations`, `/api/files/{id}/comments`, `/api/files/{id}/annotations`). | `False`     |
-| `FEATURE_SHARING`              | Sharing documents with named users and public shared links (`/api/files/{id}/shares`, `/api/shared-links/`, `/share/{token}`). Handing documents to a Tribe member is not affected. | `False`     |
+| `FEATURE_SHARING`              | Named shares, public links and their information and download APIs. Disabling hides existing links without revoking them. Unexpired links can work again when enabled. Tribe transfers stay available. | `False`     |
 | `FEATURE_SAVED_SEARCHES`       | Saved searches on the search page (`/api/saved-searches`).                                                                 | `False`     |
 | `FEATURE_GRAPHQL`              | The GraphQL API at `/graphql`. The REST API and the MCP server are not affected.                                          | `False`     |
 | `FEATURE_USER_PIPELINES`       | Every user may edit pipelines, classification rules and routing rules and start Dropbox bulk imports. When off, only administrators can (the pipeline page is listed in the admin area); reading and processing are not affected. | `False`     |
 | `FEATURE_TAX_AND_DEADLINES`    | The tax folder (`/tax`), upcoming deadlines (`/upcoming`) and calendar feed (`/account/calendar`) pages and their menu entries. Their API routes, the `.ics` feed and stored data are not affected. | `False`     |
+
+For a new switch, declare a boolean `feature_example` in `app/config.py` and register its metadata
+in `app/utils/settings_service.py`. Use `enabled=feature_switch("example")` for menus and
+`{% if feature_enabled("example") %}…{% endif %}` for links. Mount each affected router with
+`dependencies=[Depends(require_feature("example"))]`, including any separately registered public
+routers. Keep all authentication and ownership checks. Test both states with the same client.
 
 Outgoing webhooks, automation hooks, automatic translation and per-document notifications have their
 own switches (`WEBHOOK_ENABLED`, `AUTOMATION_HOOKS_ENABLED`, `AUTO_TRANSLATE_ENABLED`,
@@ -1987,7 +1993,7 @@ Automation hooks enable integration with external automation platforms such as
 
 | **Variable**               | **Description**                                                                                | **Default** |
 |----------------------------|------------------------------------------------------------------------------------------------|-------------|
-| `AUTOMATION_HOOKS_ENABLED` | Enable or disable Zapier / Make.com automation hook subscriptions and delivery (`True`/`False`) | `False`     |
+| `AUTOMATION_HOOKS_ENABLED` | Enable Zapier / Make.com subscriptions and delivery. While disabled the `/api/automation` endpoints return 404, including the upload action. | `False`     |
 
 When enabled, external platforms can:
 

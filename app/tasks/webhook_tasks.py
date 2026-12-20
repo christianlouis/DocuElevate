@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.celery_app import celery
+from app.config import settings
 from app.database import SessionLocal
 from app.models import WebhookDeliveryAttempt
 from app.tasks.retry_config import BaseTaskWithRetry
@@ -129,6 +130,19 @@ def deliver_webhook_task(
     """
     attempt_number = self.request.retries + 1
     task_id = getattr(self.request, "id", None)
+    if not settings.webhook_enabled:
+        if delivery_id is not None:
+            _record_delivery_attempt(
+                url=url,
+                payload=payload,
+                status="skipped",
+                attempt_number=attempt_number,
+                task_id=task_id,
+                webhook_config_id=webhook_config_id,
+                delivery_id=delivery_id,
+            )
+        return {"status": "skipped"}
+
     logger.info("Delivering webhook to %s (attempt %d/%d)", url, attempt_number, self.max_retries + 1)
 
     persisted_id = _record_delivery_attempt(

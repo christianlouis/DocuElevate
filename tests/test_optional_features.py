@@ -131,6 +131,19 @@ def test_feature_enabled_is_a_template_global() -> None:
     assert templates.env.globals["feature_enabled"] is features.feature_enabled
 
 
+@pytest.mark.unit
+def test_template_link_tracks_feature(features_off) -> None:
+    """Re-render the same template after switching sharing off, including on error pages."""
+    from app.main import _error_templates
+    from app.views.base import templates
+
+    source = '{% if feature_enabled("sharing") %}<a href="/account/shared-links">Links</a>{% endif %}'
+    links = [env.from_string(source) for env in (templates.env, _error_templates.env)]
+    assert all("/account/shared-links" in link.render() for link in links)
+    features_off("sharing")
+    assert all(link.render() == "" for link in links)
+
+
 # ---------------------------------------------------------------------------
 # Routes answer 404 while their feature is off
 # ---------------------------------------------------------------------------
@@ -151,10 +164,14 @@ def test_feature_enabled_is_a_template_global() -> None:
         ("sharing", "get", "/share/some-token"),
         ("saved_searches", "get", "/api/saved-searches"),
         ("graphql", "get", "/graphql"),
+        ("graphql", "post", "/graphql"),
         ("tax_and_deadlines", "get", "/tax"),
         ("tax_and_deadlines", "get", "/upcoming"),
         ("tax_and_deadlines", "get", "/account/calendar"),
         ("webhook_enabled", "get", "/api/webhooks/"),
+        ("automation_hooks_enabled", "get", "/api/automation/hooks"),
+        ("automation_hooks_enabled", "get", "/api/automation/events"),
+        ("automation_hooks_enabled", "delete", "/api/automation/hooks/1"),
     ],
 )
 def test_route_is_gone_while_feature_is_off(client, features_off, feature: str, method: str, path: str) -> None:
@@ -206,6 +223,27 @@ def test_search_page_hides_chat_and_saved_searches(client, features_off) -> None
     bar = html.split('id="saved-searches-bar"', 1)[1].split(">", 1)[0]
     assert "hidden" in bar
     assert "const SAVED_SEARCHES_ON = false;" in html
+
+
+@pytest.mark.integration
+def test_file_list_does_not_request_disabled_saved_searches(client, features_off) -> None:
+    """Keep normal filters available even when the saved-search menu is off."""
+    features_off("saved_searches")
+    response = client.get("/files")
+    assert response.status_code == 200
+    assert 'id="filterPanel"' in response.text
+    assert 'id="savedSearches"' not in response.text
+    assert "/api/saved-searches" not in response.text
+    assert "loadSavedSearches()" not in response.text
+
+
+@pytest.mark.integration
+def test_search_hides_pipeline_editor_link(client, features_off) -> None:
+    """Keep the editor link out of search results for non-admins while the switch is off."""
+    features_off("user_pipelines")
+    response = client.get("/search")
+    assert response.status_code == 200
+    assert "/pipelines?file_id=" not in response.text
 
 
 @pytest.mark.integration
@@ -265,6 +303,26 @@ def test_webhook_events_are_not_delivered_while_off(features_off) -> None:
 
 
 @pytest.mark.unit
+def test_queued_deliveries_recheck_switches(features_off) -> None:
+    """Disabled delivery must also stop work already queued and preserve replay history."""
+    from app.tasks import automation_tasks, webhook_tasks
+
+    features_off("webhook_enabled", "automation_hooks_enabled")
+    with (
+        patch.object(webhook_tasks, "deliver_webhook_with_status") as send,
+        patch.object(webhook_tasks, "_record_delivery_attempt") as record,
+        patch.object(automation_tasks, "deliver_webhook") as automate,
+    ):
+        args = ("https://example.org/hook", {"event": "document.processed"})
+        assert webhook_tasks.deliver_webhook_task.run(*args, delivery_id=12) == {"status": "skipped"}
+        assert record.call_args.kwargs["status"] == "skipped"
+        assert record.call_args.kwargs["delivery_id"] == 12
+        assert automation_tasks.deliver_automation_hook_task.run(*args) == {"status": "skipped"}
+    send.assert_not_called()
+    automate.assert_not_called()
+
+
+@pytest.mark.unit
 def test_processed_document_creates_no_in_app_notification_by_default(features_off) -> None:
     """One notification per processed document is noise; failures still notify."""
     from app.utils import user_notification
@@ -275,12 +333,41 @@ def test_processed_document_creates_no_in_app_notification_by_default(features_o
     with (
         patch.object(user_notification, "create_in_app_notification") as create,
         patch.object(user_notification, "SessionLocal", return_value=db),
-        patch("app.utils.push_notification.send_push_to_owner"),
+        patch("app.utils.push_notification.send_push_to_owner") as push,
     ):
         user_notification.notify_user_document_processed("owner", "a.pdf", file_id=1)
         create.assert_not_called()
+        push.assert_not_called()
         user_notification.notify_user_document_failed("owner", "a.pdf", "boom", file_id=1)
         create.assert_called_once()
+        push.assert_called_once()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("channel", ["in_app", "email", "webhook", "push"])
+def test_processed_notification_respects_explicit_opt_in(features_off, channel: str) -> None:
+    """An event-specific preference enables only that recipient's chosen channel."""
+    from app.utils import user_notification
+
+    features_off("notify_on_document_processed")
+    db = MagicMock()
+    target_id = 1 if channel in ("email", "webhook") else None
+    db.query.return_value.filter.return_value.all.return_value = [
+        SimpleNamespace(channel_type=channel, target_id=target_id)
+    ]
+    db.get.return_value = SimpleNamespace(is_active=True, config="{}", owner_id="owner")
+    with (
+        patch.object(user_notification, "create_in_app_notification") as create,
+        patch.object(user_notification, "SessionLocal", return_value=db),
+        patch.object(user_notification, "_send_email_notification") as email,
+        patch.object(user_notification, "_send_webhook_notification") as webhook,
+        patch("app.utils.push_notification.send_push_to_owner") as push,
+    ):
+        user_notification.notify_user_document_processed("owner", "a.pdf", file_id=1)
+    assert create.called == (channel == "in_app")
+    assert push.called == (channel == "push")
+    assert email.called == (channel == "email")
+    assert webhook.called == (channel == "webhook")
 
 
 @pytest.mark.integration

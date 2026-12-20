@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from jinja2 import Environment
 
-from app.utils.features import feature_switch
+from app.utils.features import feature_enabled, feature_switch
 from app.views.account_nav import ACCOUNT_HOME_PATH, billing_configured
 
 # ``GET /setup`` is the first-run configuration wizard (app/views/wizard.py), so the hub lives below it.
@@ -205,6 +205,7 @@ def register_nav_globals(env: Environment) -> None:
     Args:
         env: The Jinja2 environment to add the globals to.
     """
+    env.globals["feature_enabled"] = feature_enabled
     env.globals["main_nav"] = build_main_nav
     env.globals["account_nav"] = build_account_nav
     env.globals["setup_nav"] = build_setup_nav

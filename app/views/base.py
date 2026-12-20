@@ -15,7 +15,6 @@ from app.auth import require_login  # noqa: F401
 from app.config import settings
 from app.database import SessionLocal, get_db  # noqa: F401
 from app.models import UserProfile
-from app.utils.features import feature_enabled
 from app.utils.i18n import (
     SUPPORTED_LANGUAGES,
     detect_language,
@@ -53,7 +52,6 @@ templates.env.globals["currency_symbol"] = lambda code: _CURRENCY_SYMBOLS.get(
 templates.env.globals["demo_instance"] = lambda: bool(getattr(settings, "demo_mode", False))
 templates.env.globals["min"] = min
 templates.env.globals["max"] = max
-templates.env.globals["feature_enabled"] = feature_enabled
 
 # ---------------------------------------------------------------------------
 # i18n Jinja2 integration
