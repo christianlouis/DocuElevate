@@ -99,16 +99,19 @@ without login.
 | 9 | #1617 Recommended filing tree | Year files and permanent files, private and business, one folder per property; after row 7 |
 | 10 | #1581 Tax entry: purpose, property, share | Employment, capital, business, rental; after #1579 |
 | 11 | #1610 Sort an unsorted archive as copies, #1620 Monthly receipts session | Both need a design first; the design can start now |
-| 12 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
-| 13 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
-| 14 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
+| 12 | #1629 Accounts list learned from filed documents | Ready now; the base for the monthly fetch checklist (#1630) and for bank lines (#1632) |
+| 13 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
+| 14 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
+| 15 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
 
 ### Next
 
 | Issue | Note |
 |---|---|
 | #1621 Property year file for external tools | After #1578, #1579, #1617 and #1581 |
-| #1606 Bank statements as a source, #1618 Tax adviser package | #1606 needs a design and the decision on the bank data source; #1618 builds on it |
+| #1630 Monthly fetch checklist per account, #1632 Bank lines from statement PDFs and CSV | After #1629. PDF and CSV work for every bank and card |
+| #1631 Browser extension guides the monthly download, #1633 Direct bank connection (FinTS) | #1631 needs a design; #1633 waits for three decisions, one of them a registration only the maintainer can do |
+| #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design; #1618 builds on it |
 | #1622 Export for accounting software (DATEV, Lexware) | Needs research and the decision on the first target; moves forward as soon as a tax office confirms the import format |
 | #1619 Print a year file as a binder | Can start any time; sections follow #1617 |
 | #1394 Merge single-page scans | After #1399 |
@@ -148,8 +151,7 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
-| #1626 | Let a Tribe admin connect the app for a member without a password | Ohne Login | medium |
-| #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | Mitglieder an Bord | low |
+| #1633 | Connect a bank account directly: FinTS first, an account data service with the user's own key second | Belege und Steuer | medium |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -252,23 +254,28 @@ Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 1 ready, 4 blocked, 4 needs concept.
+Epic: #1624. Open: 2 ready, 6 blocked, 1 needs decision, 5 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1629 | Accounts list: learn from filed documents which bank accounts and cards a person has | ready | high |
 | #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
 | #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | blocked | high |
 | #1621 | Property year file: complete and checkable, so an external tool can do the statement | blocked | high |
+| #1630 | Monthly fetch checklist: per account, where to go and what to download | blocked | high |
 | #1581 | Tax entry: purpose, object, share and reason | blocked | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
+| #1632 | Read bank lines from statement PDFs and CSV exports | blocked | medium |
+| #1633 | Connect a bank account directly: FinTS first, an account data service with the user's own key second | needs decision | medium |
 | #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
 | #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
 | #1622 | Export for accounting software: hand receipts with their structure to DATEV, Lexware and others | needs concept | medium |
+| #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 9 ready, 2 needs decision, 2 needs concept.
+Epic: #1603. Open: 10 ready, 1 needs decision, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -276,28 +283,28 @@ Epic: #1603. Open: 9 ready, 2 needs decision, 2 needs concept.
 | #1596 | Stop members from redirecting a destination that uses someone else's cloud account | ready | high |
 | #1597 | Show invited members a three-card welcome instead of the eight-step setup wizard | ready | high |
 | #1599 | Add folder templates to destinations, starting with {Eingangsjahr}ff (year folders that switch on 1 January) | ready | high |
-| #1595 | Rewrite the Tribe invitation mail so a non-technical person knows what it is and what to do | ready | medium |
+| #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | ready | medium |
 | #1598 | Tell every user in plain words where their documents are stored | ready | medium |
 | #1600 | Check the folder structure when a destination is created and suggest a template | ready | medium |
 | #1609 | Let users define their own topic folders and file into them with a {Bereich} placeholder | ready | medium |
 | #1601 | Warn in December when a destination still writes into a fixed year folder | ready | low |
+| #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | ready | low |
 | #1593 | Give a login to a Tribe member who exists only as a profile | needs decision | high |
-| #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | needs decision | low |
 | #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login
 
-Epic: #1591. Open: 1 ready, 4 blocked, 1 needs decision.
+Epic: #1591. Open: 2 ready, 4 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1585 | Answer every "Needs you" item through one question model with fixed answers | ready | high |
+| #1626 | Let a Tribe admin connect the app for a member without a password | ready | medium |
 | #1586 | Answer a single open question from a link without signing in | blocked | high |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
 | #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 | #1589 | Answer questions from webhooks, API tokens and the calendar feed | blocked | low |
-| #1626 | Let a Tribe admin connect the app for a member without a password | needs decision | medium |
 
 ### Nach dem Ablegen
 
