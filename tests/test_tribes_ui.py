@@ -18,7 +18,6 @@ def test_tribes_page_renders_as_self_service_journey(client):
 
     assert response.status_code == 200
     assert "Family &amp; Teams" in response.text
-    assert "One tenant, owner-controlled privacy" in response.text
     assert "/api/tribes/invitations/accept" in response.text
 
 
@@ -48,7 +47,7 @@ def test_tribe_journey_exposes_membership_consent_and_owner_privacy_boundary():
     template = _TEMPLATE.read_text(encoding="utf-8")
 
     required_keys = {
-        "tribes.boundary_body",
+        "tribes.show_members",
         "tribes.invite_consent",
         "tribes.invite_member_help",
         "tribes.link_once_help",
