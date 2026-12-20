@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.13 (2026-12-20)
+
+### Features
+
+- **watch-folders**: Provider-aware connection tests
+  ([#1671](https://github.com/christianlouis/DocuElevate/pull/1671),
+  [`7749f2e`](https://github.com/christianlouis/DocuElevate/commit/7749f2e41730ca895a78d2efe0d655ffe50d3aef))
+
+
 ## v0.272.12 (2026-12-20)
 
 ### Bug Fixes
