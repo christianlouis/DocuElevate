@@ -2763,6 +2763,8 @@
   "status.not_configured": "Not Configured",
   "status.notification_config_missing": "Notification Configuration Missing",
   "status.open": "Open",
+  "status.owner_mode_unavailable": "Multi-user mode is off. DocuElevate could not check sign-ins and Tribe membership. Verify document access before anyone else signs in.",
+  "status.owner_mode_warning": "Multi-user mode is off. Multiple accounts have signed in or a Tribe has multiple members. Anyone who signs in can see all documents. Check document ownership before enabling multi-user mode.",
   "status.page_title": "System Status",
   "status.parsed_json_label": "Parsed JSON",
   "status.provider_config_details": "{name} Configuration Details",

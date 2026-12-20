@@ -251,6 +251,19 @@ def test_graphql_control_owner_sees_documents(
     assert f"{MARK}-private.pdf" not in text
 
 
+def test_second_user_sees_no_documents_from_first_users_tribe(
+    client: TestClient, two_tribes: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With multi-user mode on, the list and its total include no documents from the other Tribe."""
+    for user, expected in (("a2", {"shared", "private"}), ("b1", {"own_b"})):
+        _login(monkeypatch, user)
+        response = client.get("/api/files?per_page=100")
+        assert response.status_code == 200
+        listing = response.json()
+        assert listing["pagination"]["total"] == len(expected)
+        assert {file["id"] for file in listing["files"]} == {two_tribes[key].id for key in expected}
+
+
 def test_private_documents_stay_hidden_inside_a_tribe(
     client: TestClient, two_tribes: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:

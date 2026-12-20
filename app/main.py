@@ -185,6 +185,7 @@ async def lifespan(app: FastAPI):
     # Load settings from database after DB initialization
     from app.database import SessionLocal
     from app.utils.config_loader import load_settings_from_db
+    from app.utils.owner_mode import owner_mode_warning
 
     db = SessionLocal()
     try:
@@ -194,6 +195,15 @@ async def lifespan(app: FastAPI):
         logging.error(f"Failed to load database settings: {e}")
     finally:
         db.close()
+
+    warning = owner_mode_warning()
+    if warning == "multiple_identities":
+        _startup_logger.warning(
+            "MULTI_USER_ENABLED is false and multiple identities have signed in or a Tribe has multiple members. "
+            "Anyone who signs in can see all documents. Check document ownership before enabling multi-user mode."
+        )
+    elif warning == "unavailable":
+        _startup_logger.warning("MULTI_USER_ENABLED is false. Could not check sign-ins and Tribe membership.")
 
     # Re-register OAuth / social-login providers now that DB settings are
     # loaded.  auth.py runs its initial registration at import time (before

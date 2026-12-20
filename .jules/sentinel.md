@@ -278,3 +278,12 @@ once past that. Only files that resolve inside the work directory are read, ever
 items on the user's own documents and documents shared with them, so a Tribe admin has no extra view. Failures on the
 public route are a bare 404, requests are rate limited, and `/tax-export/<token>` is masked in the audit and access
 logs. Reverse proxies in front of the instance should mask that path too.
+
+## 2026-12-20 - Multiple sign-ins in single-user mode (#1592)
+**Vulnerability:** Anyone who signs in can see all documents when owner filtering is off.
+**Learning:** A saved database setting can override the environment. Session subject IDs and audit
+usernames can differ for one person, and revoked sessions still establish a prior login.
+**Prevention:** Check the effective mode after settings load and on the admin status page. Check
+retained sessions and successful login events separately, and check membership within each Tribe.
+Warn without disclosing identities. Test that document lists and totals stay isolated across Tribes
+in multi-user mode. Operators should verify document ownership before changing the setting.

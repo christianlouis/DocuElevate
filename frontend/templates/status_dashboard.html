@@ -1,4 +1,5 @@
 {% extends "admin/_layout.html" %}
+{% import "components/ui.html" as ui %}
 {% block title %}{{ _("status.page_title") }}{% endblock %}
 
 {% block head %}
@@ -36,6 +37,11 @@
       </p>
       {% endif %}
     </div>
+    {% if owner_mode_warning == "multiple_identities" %}
+      {{ ui.alert(_("status.owner_mode_warning"), tone="warning") }}
+    {% elif owner_mode_warning == "unavailable" %}
+      {{ ui.alert(_("status.owner_mode_unavailable"), tone="warning") }}
+    {% endif %}
   </div>
 
   <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
