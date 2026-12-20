@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.6 (2026-12-20)
+
+### Features
+
+- **mobile**: Add opt-in crash reports for the app and iOS extensions
+  ([#1658](https://github.com/christianlouis/DocuElevate/pull/1658),
+  [`c44760e`](https://github.com/christianlouis/DocuElevate/commit/c44760e4f8158f119a2385f7895eee843228cf97))
+
+
 ## v0.272.5 (2026-12-20)
 
 ### Features
