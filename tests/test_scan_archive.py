@@ -70,9 +70,9 @@ def test_overlay_has_real_spaces_unicode_and_invisible_glyphs(tmp_path: Path) ->
     for result in pdf.pages:
         assert result.extract_text() == TEXT
         operators = result.get_contents().operations
-        assert [args[0] for args, op in operators if op == b"Tr"] == [3]
+        assert [args[0] for args, op in operators if op == b"Tr"] == [3] * 5
         strings = [args[0].original_bytes for args, op in operators if op == b"Tj"]
-        assert len(strings) == 1 and strings[0].count(b"\x00 ") == 4
+        assert [part.count(b"\x00 ") for part in strings] == [1, 1, 1, 1, 0]
         font = result["/Resources"]["/Font"]["/F1"]
         assert "/ToUnicode" in font
         assert "/FontFile2" in font["/DescendantFonts"][0].get_object()["/FontDescriptor"]
@@ -378,7 +378,7 @@ def test_spacing_correction_keeps_line_order_positions_and_literal_spaces(
     pdf_page = PdfReader(candidate).pages[0]
     assert pdf_page.extract_text() == page_text(pages[0])
     strings = [args[0].original_bytes for args, op in pdf_page.get_contents().operations if op == b"Tj"]
-    assert strings[1].count(b"\x00 ") == 2
+    assert [part.count(b"\x00 ") for part in strings] == [0, 2, 0, 1, 0]
 
 
 @requires_font

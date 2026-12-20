@@ -2253,7 +2253,9 @@ text used for indexing or sends a copy to a destination. Additional AI correctio
    `WORKDIR/pdfa/scan-2u/` across retries.
 
 The archive uses the 300 dpi RGB pages seen by Tesseract before downstream rotation and metadata extraction.
-Its invisible Unicode layer records explicit spaces. If multiple providers already produced a permitted AI merge,
+Its invisible Unicode layer records explicit spaces. The writer positions groups of words using their OCR boxes.
+Close or overlapping words stay together so readers can preserve spaces. Selection boundaries and column order
+can still vary across viewers, especially for skewed lines. If multiple providers already produced a permitted AI merge,
 the archive can reuse an aligned correction such as `rnit` to `mit`. The overlay never paints visible glyphs.
 This raster copy does not preserve the source's signatures, interactive elements or vector objects.
 

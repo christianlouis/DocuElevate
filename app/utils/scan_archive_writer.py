@@ -197,6 +197,43 @@ def _literal_break(pdf: FPDF, text: str, x: float, y: float, size: float, stretc
     )
 
 
+def _selection_runs(pdf: FPDF, line: Line, box: _Box, text: str) -> list[tuple[str, float, float]]:
+    """Align the cursor with word boundaries without asking readers to infer spaces."""
+    whole = [(text, box.left, box.right)]
+    height = box.bottom - box.top
+    if (
+        len(line) < 2
+        or text.endswith("-")
+        # A steep baseline or an outlier can make a reader reorder the runs.
+        or max(w.bottom for w in line) - min(w.top for w in line) > 1.5 * height
+        or any(a.right > b.left for a, b in pairwise(line))
+    ):
+        return whole
+
+    runs: list[tuple[str, float, float]] = []
+    start, x = 0, box.left
+    for index, (word, following) in enumerate(pairwise(line)):
+        room = following.left - word.right
+        # Keep close neighbours in one run. A separate position here can
+        # make a reader drop the literal space or introduce another one.
+        if room < max(4, height * 0.25):
+            continue
+        segment = " ".join(w.text for w in line[start : index + 1])
+        advance = pdf.get_string_width(segment)
+        if advance <= 0:
+            continue
+        gap = (word.right - x) * pdf.get_string_width(" ") / advance
+        # Start up to two pixels before the ink to catch the leading edge.
+        next_x = following.left - min(2, room / 4)
+        runs.append((segment + " ", x, min(word.right + gap, next_x)))
+        start, x = index + 1, next_x
+    last = " ".join(w.text for w in line[start:])
+    if pdf.get_string_width(last) <= 0:
+        return whole
+    runs.append((last, x, line[-1].right))
+    return runs
+
+
 def _draw_line(pdf: FPDF, line: Line, box: _Box, before_word: bool) -> None:
     scale = 72 / DPI
     text = " ".join(w.text for w in line)
@@ -226,14 +263,14 @@ def _draw_line(pdf: FPDF, line: Line, box: _Box, before_word: bool) -> None:
         return
     baseline = box.top * scale + ascent
     width = box.right - box.left
-    # Keep ordinary lines intact for selection. Fit unusually wide column gaps
-    # word by word without depending on readers to synthesize whitespace.
+    # Fit unusually wide column gaps separately to keep the columns together
+    # without depending on readers to synthesize whitespace.
     columns = (
         width > 3 * len(text) * height
         and any(b.left - a.right > width / 3 for a, b in pairwise(line))
         and all(a.right <= b.left for a, b in pairwise(line))
     )
-    chunks = [(text, box.left, box.right)]
+    chunks: list[tuple[str, float, float]]
     if columns:
         chunks = []
         for word, following in pairwise(line):
@@ -242,6 +279,8 @@ def _draw_line(pdf: FPDF, line: Line, box: _Box, before_word: bool) -> None:
         chunks.append((line[-1].text, line[-1].left, line[-1].right))
         actual = text.encode("utf-16-be").hex()
         pdf._out(f"/Span << /ActualText <FEFF{actual}> >> BDC")
+    else:
+        chunks = _selection_runs(pdf, line, box, text)
     for part, x, end in chunks:
         pdf.set_stretching(100)
         stretch = (end - x) * scale / pdf.get_string_width(part)
