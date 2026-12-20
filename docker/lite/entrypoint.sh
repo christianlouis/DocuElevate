@@ -34,7 +34,7 @@ as_app() {
 }
 
 # ── /data layout and ownership ──────────────────────────────────────────────
-mkdir -p "$SECRETS_DIR" "$DATA_DIR/db" "$DATA_DIR/workdir" "$DATA_DIR/redis"
+mkdir -p "$SECRETS_DIR" "$DATA_DIR/db" "$DATA_DIR/workdir"
 chmod 0700 "$SECRETS_DIR"
 if [ "$run_as_root" = true ] && [ "$(stat -c '%u:%g' "$DATA_DIR")" != "$PUID:$PGID" ]; then
   # Only when the owner is wrong, so large volumes start quickly.

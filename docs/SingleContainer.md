@@ -38,7 +38,7 @@ On start the container prints which features are on and off.
 
 ### Why Redis is still inside
 
-The code uses Redis for more than the task queue: locks, rate limits, the upload dispatcher, the settings cache and health markers. A Redis server is a few megabytes and needs no code change, so lite runs one internally instead of replacing it. Its data (append-only file) lives in `/data/redis`, so queued tasks survive a restart.
+The code uses Redis for more than the task queue: locks, rate limits, the upload dispatcher, the settings cache and health markers. A Redis server is a few megabytes and needs no code change, so lite runs one internally instead of replacing it. Like in the full setup it keeps nothing on disk; uploads that were waiting survive a restart through the database outbox.
 
 ## The `/data` volume
 
@@ -47,7 +47,6 @@ The code uses Redis for more than the task queue: locks, rate limits, the upload
 | `/data/db/` | SQLite database |
 | `/data/workdir/` | documents, previews, database backups (`backups/`) |
 | `/data/secrets/` | `session_secret` (also the key for stored credentials) and the bootstrap `admin_password` |
-| `/data/redis/` | queue state |
 
 **Back up all of `/data`.** If you lose `/data/secrets/session_secret`, stored integration credentials (Dropbox, IMAP, ...) cannot be decrypted any more. You can set `SESSION_SECRET` and `ADMIN_PASSWORD` yourself; then nothing is generated.
 
