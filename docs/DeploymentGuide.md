@@ -495,6 +495,16 @@ The Helm chart deploys a separate **beat** pod (always 1 replica, `Recreate` str
 
 ---
 
+## Public demo instance
+
+A demo lets visitors watch a mail stack being split, named and filed without an account or an installation (#1534). Run it as its own small instance, never next to real data:
+
+- Own namespace and own database. Set `DEMO_MODE=true`, `MULTI_USER_ENABLED=true`, `AUTH_ENABLED=true`, and set no storage, AI or OCR credentials. Also set `ENABLE_SEARCH=false`, `VECTOR_INDEX_ENABLED=false`, `MEILISEARCH_DELETION_MODE=never_used` and `VECTOR_INDEX_DELETION_MODE=never_used`, so deleting an expired account needs no search or vector service. `.env.demo` is a starting point.
+- `/demo` creates a throwaway account (limited to 5 per hour per IP address) that lasts 60 minutes. A beat task removes expired accounts with all their data every 5 minutes, and a nightly task removes every demo account that is left.
+- "Scanning" a sample stack replays results that were prepared when the sample files were generated. It makes no AI or OCR call and no network call.
+- A guard in front of the app refuses every change by a demo visitor (upload, destinations, sources, AI keys, API tokens) with 403. Only `/demo/...` and logging out are allowed.
+- Rolling this out as a separate instance is a GitOps change in `k8s-cluster-state` (namespace, database, ingress, `DEMO_MODE`) and is not part of this repository.
+
 ## Monitoring
 
 - **Docker Compose**: `docker-compose logs -f`, `docker stats`

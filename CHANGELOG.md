@@ -10,6 +10,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.266.0 (2026-12-20)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`af03bb7`](https://github.com/christianlouis/DocuElevate/commit/af03bb7b759c3af82f3f681c05387c310d7f0626))
+
+- **changelog**: Update changelog [skip ci]
+  ([`99db545`](https://github.com/christianlouis/DocuElevate/commit/99db545360d6a13e998abb0780220c19549f1fd9))
+
+- **roadmap**: Add the 2026-12-19 voice-chat issues and set the next order
+  ([#1569](https://github.com/christianlouis/DocuElevate/pull/1569),
+  [`4924ceb`](https://github.com/christianlouis/DocuElevate/commit/4924cebded9cc0a5272895730af0954628ef806c))
+
+- **roadmap**: Tick off finished work and add the new milestones
+  ([#1514](https://github.com/christianlouis/DocuElevate/pull/1514),
+  [`181c1fb`](https://github.com/christianlouis/DocuElevate/commit/181c1fb9a8cfa84e08de66d3eed5424782531b1e))
+
+### Features
+
+- **demo**: Public demo mode with throwaway accounts and replayed sample stacks
+  ([#1572](https://github.com/christianlouis/DocuElevate/pull/1572),
+  [`a0a4051`](https://github.com/christianlouis/DocuElevate/commit/a0a4051c6bd55889e7575ee18433efdd29eae1dd))
+
+
 ## Unreleased
 
 ### Documentation
