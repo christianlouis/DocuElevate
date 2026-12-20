@@ -22,6 +22,7 @@ from app.utils.ai_quality import (
     superseded_level,
 )
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
+from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
@@ -122,6 +123,31 @@ def _metadata_for_embedding(file_id: int | None, extracted: dict, observed: str 
     if not allow_unbound_document():
         return None
     return public_metadata(preserve_edits({}, extracted))
+
+
+def _apply_einvoice(file_id: int | None, filename: str, metadata: dict, raw_facts: object) -> object:
+    """Overlay the structured values of an e-invoice (#1559) on the AI metadata; return the facts to store.
+
+    Structured values win over the AI's.  Any problem leaves the AI's result untouched.
+    """
+    try:
+        paths = [filename] if os.path.isabs(filename) else []
+        if file_id is not None:
+            with SessionLocal() as db:
+                record = db.get(FileRecord, file_id)
+                if record is not None:
+                    paths += [str(p) for p in (record.original_file_path, record.processed_file_path) if p]
+        for path in paths:
+            if not path.lower().endswith(".pdf") or not os.path.exists(path):
+                continue
+            xml = extract_embedded_xml(path)
+            invoice = parse_invoice(xml) if xml else None
+            if invoice:
+                facts = apply_to_metadata(invoice, metadata)
+                return raw_facts if facts is None else facts
+    except Exception as exc:  # noqa: BLE001 - e-invoice reading is optional
+        logger.warning("Could not read an e-invoice for file %s (%s)", file_id, type(exc).__name__)
+    return raw_facts
 
 
 def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None:
@@ -315,6 +341,7 @@ def extract_metadata_with_gpt(
         # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
         raw_facts = metadata.pop("facts", None)
         raw_tax = metadata.pop("tax", None)  # kept in its own table too (#1529)
+        raw_facts = _apply_einvoice(file_id, filename, metadata, raw_facts)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores
