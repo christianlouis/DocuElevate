@@ -7,7 +7,7 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine, exc
+from sqlalchemy import create_engine, event, exc
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool, QueuePool
@@ -49,6 +49,33 @@ else:
     )
 
 engine = create_engine(DB_URL, connect_args=_connect_args, **_engine_kwargs)
+
+#: Milliseconds a SQLite connection waits for a lock before failing.
+SQLITE_BUSY_TIMEOUT_MS = 30_000
+
+
+def _configure_sqlite_connection(dbapi_connection: Any, _connection_record: Any) -> None:
+    """Make a file-based SQLite database safe for several processes.
+
+    The lite image runs the web server, a Celery worker and Celery Beat against
+    one SQLite file.  WAL lets readers continue while one process writes, and
+    the busy timeout makes a writer wait for the lock instead of failing at
+    once with "database is locked".  In-memory databases (tests) keep their
+    default journal mode, because WAL does not apply to them.
+    """
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
+        main_db = next((row for row in cursor.execute("PRAGMA database_list") if row[1] == "main"), None)
+        if main_db is not None and main_db[2]:  # empty file name = in-memory database
+            cursor.execute("PRAGMA journal_mode = WAL")
+            cursor.execute("PRAGMA synchronous = NORMAL")
+    finally:
+        cursor.close()
+
+
+if _parsed_url.get_backend_name() == "sqlite":
+    event.listen(engine, "connect", _configure_sqlite_connection)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

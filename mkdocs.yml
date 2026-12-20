@@ -47,6 +47,7 @@ nav:
   - CLI: CLIGuide.md
   - Deployment:
       - Overview: DeploymentGuide.md
+      - One container (lite): SingleContainer.md
       - Kubernetes / Helm: KubernetesDeployment.md
       - Terraform: TerraformDeployment.md
       - Production Readiness: ProductionReadiness.md

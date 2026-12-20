@@ -1,0 +1,25 @@
+# DocuElevate lite: one container, one volume.
+# Works with "docker compose up -d", Synology Container Manager (Project),
+# QNAP Container Station, Portainer stacks and Raspberry Pi (64-bit OS).
+# See docs/SingleContainer.md.
+services:
+  docuelevate:
+    image: ghcr.io/christianlouis/docuelevate:lite
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # User and group that own /data (Synology: often 1026 / 100).
+      PUID: "1000"
+      PGID: "1000"
+      # Host name and port people use to open DocuElevate.
+      EXTERNAL_HOSTNAME: "nas.local:8000"
+      # Documents processed at the same time; 1 for devices with 2 GB RAM.
+      LITE_WORKER_CONCURRENCY: "2"
+      # Optional local AI, for example Ollama on another machine:
+      # AI_PROVIDER: "ollama"
+      # OLLAMA_BASE_URL: "http://192.168.1.20:11434"
+      # AI_MODEL: "qwen3:8b"
+    volumes:
+      - ./data:/data
+    stop_grace_period: 5m

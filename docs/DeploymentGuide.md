@@ -26,6 +26,10 @@ This guide covers all supported deployment methods for DocuElevate.
 
 ---
 
+## One-container install (lite)
+
+For a NAS, a Raspberry Pi or a small VM there is a lite image that runs everything in one container with one volume, without PostgreSQL, Meilisearch, Qdrant or Gotenberg. See [One-container install (lite)](SingleContainer.md).
+
 ## Docker Compose Deployment
 
 Docker Compose is the quickest way to run DocuElevate on a single server.
