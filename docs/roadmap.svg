@@ -102,7 +102,8 @@
 <text x="470" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Answer questions by link, mail,</text>
 <text x="470" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">push or your assistant</text>
 <rect x="470" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 7 done</text>
+<rect x="470" y="582" width="28" height="6" rx="3" fill="#3b6fb6"/>
+<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 of 8 done</text>
 <rect x="450" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="630" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="644" r="13" fill="#1f2a37"/>

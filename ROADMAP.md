@@ -118,7 +118,7 @@ without login.
 | #1594, #1595, #1597, #1598 Invitation page, mail, welcome, "where are my documents" | After #1592 and #1593 |
 | #1541 Local AI tested, #1540 Paperless companion checked against a real instance | After #1539 |
 | #1560 MCP server | After #1580 and #1577 |
-| #1586, #1587, #1588 Answer links, daily mail, push actions | After #1585 |
+| #1586 Answer links, #1588 The app as a chat (push with answer buttons), #1626 App for a member without a password, #1587 Daily mail | After #1585, in this order |
 | #1045 Watch-folder connection tests, #1498 App crash reporting | Small and independent |
 | #1527 Payment QR code, #1531 Contracts overview, #1528 Facts for filed documents | After filing |
 
