@@ -3,6 +3,7 @@ Pytest configuration and shared fixtures for DocuElevate tests.
 """
 
 import os
+import sqlite3
 import tempfile
 from contextlib import asynccontextmanager
 from typing import Dict, Generator, Optional
@@ -102,18 +103,36 @@ def test_workdir() -> Generator[str, None, None]:
         yield tmpdir
 
 
+_schema_template: Optional[sqlite3.Connection] = None
+
+
+def _schema_template_connection() -> sqlite3.Connection:
+    """Return an in-memory SQLite database that already holds every table.
+
+    ``Base.metadata.create_all`` costs about 40 ms for the full schema, and every
+    test pays for it through the autouse ``_central_session_factory`` fixture.
+    Building the schema once and copying it with SQLite's backup API takes under
+    1 ms and gives each test the same empty database as before.
+    """
+    global _schema_template
+    if _schema_template is None:
+        template = sqlite3.connect(":memory:", check_same_thread=False)
+        template_engine = create_engine("sqlite://", creator=lambda: template, poolclass=StaticPool)
+        Base.metadata.create_all(bind=template_engine)
+        _schema_template = template
+    return _schema_template
+
+
 @pytest.fixture(scope="function")
 def db_session():
-    """Create a fresh database session for each test."""
-    # Create an in-memory SQLite database
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+    """Create a fresh database session for each test.
 
-    # Create all tables
-    Base.metadata.create_all(bind=engine)
+    Each test gets its own in-memory SQLite database, copied from a schema
+    template (see ``_schema_template_connection``), so no data leaks between tests.
+    """
+    connection = sqlite3.connect(":memory:", check_same_thread=False)
+    _schema_template_connection().backup(connection)
+    engine = create_engine("sqlite://", creator=lambda: connection, poolclass=StaticPool)
 
     # Create a session
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -123,7 +142,22 @@ def db_session():
         yield session
     finally:
         session.close()
-        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+        connection.close()
+
+
+@pytest.fixture(autouse=True)
+def _skip_app_init_db():
+    """Skip ``init_db`` when a test starts the app through ``TestClient``.
+
+    In tests the app engine is ``sqlite:///:memory:`` with a ``NullPool``, so
+    ``init_db`` builds every table and stamps Alembic into a database that is
+    thrown away right after (about 70 ms per started client).  Tests use
+    ``db_session`` instead.  Tests of ``init_db`` itself call
+    ``app.database.init_db`` directly and are not affected.
+    """
+    with patch("app.main.init_db"):
+        yield
 
 
 @pytest.fixture

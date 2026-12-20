@@ -47,7 +47,7 @@ pip-audit -r requirements.txt                # dependency CVEs (CI)
 djlint frontend/templates/ --lint            # template and accessibility lint (CI)
 
 pytest tests/test_<area>.py -q --no-cov      # targeted tests: use these while iterating
-./run_fast_tests.sh                          # quick suite in parallel (needs: pip install pytest-xdist)
+./run_fast_tests.sh                          # quick suite in parallel
 pytest -m "not e2e"                          # what CI runs (slow)
 ```
 

@@ -8,6 +8,7 @@ pytest-cov>=7.1.0
 pytest-asyncio>=1.4.0
 pytest-mock>=3.12.0
 pytest-timeout>=2.4.0  # Per-test timeout enforcement to prevent CI hangs
+pytest-xdist>=3.6.0  # Parallel test runs (-n auto), used by CI
 httpx>=0.28.1  # For async test client
 testcontainers>=4.15.0  # For integration tests with real containers
 fpdf2>=2.8.7  # For generating test PDF documents in integration tests
