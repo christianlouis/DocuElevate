@@ -131,20 +131,27 @@ def extract(text: str | None) -> list[Identifier]:
     return list(found.values())[:MAX_IDENTIFIERS]
 
 
-def _single_person(db: Session, record: FileRecord) -> str | None:
-    """The one person a Tribe intake document belongs to, else ``None`` (shared, Tribe-wide, waiting)."""
-    if not record.tribe_intake or record.assignment_pending or not record.is_private or not record.owner_id:
+def _single_person(db: Session, record: FileRecord, assigned: bool = False) -> str | None:
+    """The one person a Tribe intake document belongs to, else ``None`` (shared, Tribe-wide, waiting).
+
+    ``assigned`` also accepts a document that someone handed to a member by hand
+    (owner transfer), even if it did not come in through the Tribe intake.
+    """
+    if not (record.tribe_intake or assigned):
+        return None
+    if record.assignment_pending or not record.is_private or not record.owner_id:
         return None
     others = db.query(DocumentRecipient.id).filter(DocumentRecipient.file_id == record.id).first()
     return None if others is not None else str(record.owner_id)
 
 
-def learn(db: Session, record: FileRecord) -> int:
+def learn(db: Session, record: FileRecord, assigned: bool = False) -> int:
     """Learn the numbers of a Tribe intake document that belongs to exactly one person.
 
+    ``assigned`` also learns from a document a person handed to a member by hand.
     Returns how many identifiers were recorded or refreshed. The caller commits.
     """
-    person = _single_person(db, record)
+    person = _single_person(db, record, assigned)
     if person is None:
         return 0
     now = datetime.now(timezone.utc)

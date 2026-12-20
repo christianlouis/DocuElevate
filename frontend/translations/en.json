@@ -3606,7 +3606,6 @@
   "file_processing.history_heading": "Log",
   "file_processing.open_document": "Open document",
   "files.table_document": "Document",
-
   "demo.banner": "This is a demo. Your data is deleted after 60 minutes.",
   "demo.banner_link": "Back to the demo",
   "demo.page_title": "Demo",
@@ -3626,5 +3625,21 @@
   "demo.col_kind": "Kind",
   "demo.error": "That did not work. Please try again.",
   "setup_hub.nav.duplicates": "Duplicates",
-  "setup_hub.desc.duplicates": "Your documents that were uploaded twice. Tribe admins see all duplicates of their Tribe."
+  "setup_hub.desc.duplicates": "Your documents that were uploaded twice. Tribe admins see all duplicates of their Tribe.",
+  "file_transfer.button": "Give to someone else",
+  "file_transfer.bulk_button": "Give to someone else",
+  "file_transfer.title": "Give documents to another person",
+  "file_transfer.intro": "The person becomes the owner. Deadlines and payments move with the document. Your shares and links for it end.",
+  "file_transfer.loading": "Loading people…",
+  "file_transfer.load_failed": "Could not load the people of your Tribes.",
+  "file_transfer.person": "Person",
+  "file_transfer.visibility": "Who can see it afterwards",
+  "file_transfer.visibility_private": "Only this person. You will no longer see it.",
+  "file_transfer.visibility_tribe": "Everyone in the Tribe, including you.",
+  "file_transfer.deliver": "Send a copy to this person's storage destinations",
+  "file_transfer.confirm": "Hand over",
+  "file_transfer.cancel": "Cancel",
+  "file_transfer.no_targets": "You don't share a Tribe with anyone yet. Invite someone to your Tribe first.",
+  "file_transfer.done": "{count} document(s) now belong to {name}.",
+  "file_transfer.failed": "Could not hand over: {error}"
 }

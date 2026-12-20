@@ -340,6 +340,11 @@
             <i class="fas fa-user-lock" aria-hidden="true"></i> {{ _("file.privacy_owner_required") }}
           </span>
           {% endif %}
+          {% if multi_user_enabled and current_user_role == "owner" %}
+          <button type="button" class="action-btn btn-secondary" id="owner-transfer-btn" onclick="openFileTransfer({{ file.id | tojson }})">
+            <i class="fas fa-people-arrows" aria-hidden="true"></i> {{ _("file_transfer.button") }}
+          </button>
+          {% endif %}
           {% if multi_user_enabled and file.owner_id is none %}
           <button type="button"
             class="action-btn btn-primary"
@@ -974,6 +979,31 @@
       });
   }
 
+  {% if multi_user_enabled and file and current_user_role == "owner" %}
+  var FILE_TRANSFER_TEXT = {
+    title: {{ _("file_transfer.title") | tojson }},
+    intro: {{ _("file_transfer.intro") | tojson }},
+    loading: {{ _("file_transfer.loading") | tojson }},
+    loadFailed: {{ _("file_transfer.load_failed") | tojson }},
+    person: {{ _("file_transfer.person") | tojson }},
+    visibility: {{ _("file_transfer.visibility") | tojson }},
+    visibilityPrivate: {{ _("file_transfer.visibility_private") | tojson }},
+    visibilityTribe: {{ _("file_transfer.visibility_tribe") | tojson }},
+    deliver: {{ _("file_transfer.deliver") | tojson }},
+    confirm: {{ _("file_transfer.confirm") | tojson }},
+    cancel: {{ _("file_transfer.cancel") | tojson }},
+    noTargets: {{ _("file_transfer.no_targets") | tojson }},
+    done: {{ _("file_transfer.done") | tojson }},
+    failed: {{ _("file_transfer.failed") | tojson }}
+  };
+  function openFileTransfer(fileId) {
+    window.openOwnerTransfer([fileId], FILE_TRANSFER_TEXT, function(result) {
+      // A private hand-over hides the document from you, so go back to the list.
+      if (result.visibility === 'private') { window.location.href = '/files'; } else { window.location.reload(); }
+    });
+  }
+  {% endif %}
+
   document.addEventListener('DOMContentLoaded', function() {
     {% if (processed_file_exists or original_file_exists) and file %}
       {% set pv = 'processed' if processed_file_exists else 'original' %}
@@ -995,5 +1025,8 @@
 </script>
 {% if multi_user_enabled and file and file.owner_id is none %}
 <script src="{{ url_for('static', path='js/claim.js') }}" defer></script>
+{% endif %}
+{% if multi_user_enabled and file and current_user_role == "owner" %}
+<script src="{{ url_for('static', path='js/transfer-owner.js') }}" defer></script>
 {% endif %}
 {% endblock %}

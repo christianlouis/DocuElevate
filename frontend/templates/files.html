@@ -19,6 +19,7 @@
     };
   </script>
   <script src="/static/js/upload.js"></script>
+  {% if multi_user_enabled %}<script src="/static/js/transfer-owner.js" defer></script>{% endif %}
   <style>
     /* Drop overlay styles - covers entire page for drag-and-drop anywhere */
     .drop-overlay {
@@ -697,6 +698,11 @@
         <button type="button" onclick="bulkDownload()" style="padding: 0.5rem 1rem; background-color: #38a169; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
           <i class="fas fa-file-archive" aria-hidden="true"></i> {{ _("files.bulk_download") }}
         </button>
+        {% if multi_user_enabled %}
+        <button type="button" onclick="bulkTransfer()" style="padding: 0.5rem 1rem; background-color: #4a5568; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
+          <i class="fas fa-people-arrows" aria-hidden="true"></i> {{ _("file_transfer.bulk_button") }}
+        </button>
+        {% endif %}
         <button type="button" onclick="bulkDelete()" style="padding: 0.5rem 1rem; background-color: #e53e3e; color: white; border: none; border-radius: 0.25rem; cursor: pointer; font-weight: 600; min-height: 44px;">
           <i class="fas fa-trash" aria-hidden="true"></i> {{ _("files.bulk_delete") }}
         </button>
@@ -1442,6 +1448,29 @@
         alert(__i18n.errorDeletingFiles.replace('{error}', error.message));
       });
     }
+
+    {% if multi_user_enabled %}
+    function bulkTransfer() {
+      const fileIds = getSelectedFileIds();
+      if (fileIds.length === 0) return;
+      window.openOwnerTransfer(fileIds, {
+        title: {{ _("file_transfer.title") | tojson }},
+        intro: {{ _("file_transfer.intro") | tojson }},
+        loading: {{ _("file_transfer.loading") | tojson }},
+        loadFailed: {{ _("file_transfer.load_failed") | tojson }},
+        person: {{ _("file_transfer.person") | tojson }},
+        visibility: {{ _("file_transfer.visibility") | tojson }},
+        visibilityPrivate: {{ _("file_transfer.visibility_private") | tojson }},
+        visibilityTribe: {{ _("file_transfer.visibility_tribe") | tojson }},
+        deliver: {{ _("file_transfer.deliver") | tojson }},
+        confirm: {{ _("file_transfer.confirm") | tojson }},
+        cancel: {{ _("file_transfer.cancel") | tojson }},
+        noTargets: {{ _("file_transfer.no_targets") | tojson }},
+        done: {{ _("file_transfer.done") | tojson }},
+        failed: {{ _("file_transfer.failed") | tojson }}
+      }, function () { window.location.reload(); });
+    }
+    {% endif %}
 
     function bulkReprocess() {
       const fileIds = getSelectedFileIds();
