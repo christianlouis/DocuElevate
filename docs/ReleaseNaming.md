@@ -1,44 +1,54 @@
 # Release Naming Guide
 
-DocuElevate uses **automated semantic versioning** via [python-semantic-release](https://github.com/python-semantic-release/python-semantic-release). Runtime release codenames and roadmap planning-track names are related concepts, but they are not interchangeable.
+DocuElevate uses [python-semantic-release](https://github.com/python-semantic-release/python-semantic-release) for its version numbers. Since December 2026 the numbers carry meaning: the last number counts merges, the middle number counts finished milestones, and the first number counts finished new aspects of the product.
 
 ## How It Works
 
-### Automated Versioning (Patch & Minor Releases)
+### Version levels
 
-Every merge to `main` is analyzed by `python-semantic-release`:
+| Level | Example | Meaning | Who triggers it |
+|---|---|---|---|
+| Patch | 1.0.0 → 1.0.1 | A merge to `main` with `feat`, `fix` or `perf` | Automatic |
+| Minor | 1.0.7 → 1.1.0 | A smaller milestone, or a part of an epic that users notice, is done and meets the Definition of Done | The thread that closes the last issue |
+| Major | 1.4.2 → 2.0.0 | A whole new aspect is done: a large milestone or epic is closed and every issue in it meets the Definition of Done | A Claude thread, after checking the Definition of Done |
 
-- **`feat:` commits** → minor version bump (e.g., 0.5.0 → 0.6.0)
-- **`fix:` / `perf:` commits** → patch version bump (e.g., 0.5.0 → 0.5.1)
-- **`docs:` / `chore:` / etc.** → no version bump
+- `docs:`, `chore:`, `test:`, `refactor:` and similar commits make no release.
+- `pyproject.toml` sets `minor_tags = []` and `patch_tags = ["feat", "fix", "perf"]`, so commits alone never raise the middle number.
+- Commits never use `!` or `BREAKING CHANGE:`. A breaking change is described in the PR. If such a marker slips through, the release workflow stops instead of jumping to a new major version.
+- Until 1.0 the versions continue as 0.271.1, 0.271.2 and so on.
 
-This happens automatically — no manual intervention needed.
+### Cutting a minor or major release
+
+Run the release workflow by hand after the last PR is merged and its automatic release run has finished:
+
+```bash
+gh api -X POST repos/christianlouis/DocuElevate/actions/workflows/release.yml/dispatches \
+  -f ref=main -f 'inputs[bump]=minor'   # or major
+```
+
+The same choice is available under Actions → Semantic Release → Run workflow. Afterwards, rewrite the GitHub Release notes: what the release contains and what changes for users.
+
+### Production rollouts
+
+Version numbers never gate a rollout. CI builds an image for every merge to `main` with the tag `main-<sha>`, and Argo CD deploys that tag. The version is a label: footer, `/admin/status`, GitHub Release and an extra Docker tag.
 
 ### Runtime Release Codenames
 
-Major milestone releases carry a **codename** that anchors the release in project history. Codenames:
+Each major release carries a **codename**, added to `release_names.json` in the PR before the major is cut:
 
-- Are defined in [`release_names.json`](../release_names.json) at the project root
-- Map to **selected minor version anchors** (e.g., all `0.5.x` releases share the codename "Foundation")
-- Appear in the status dashboard, build metadata, and footer when the current release stream matches a named anchor
-- Do **not** interfere with automatic version numbering
-
-Not every automated release stream has a codename. For example, a continuous release such as `0.173.x` may be intentionally unnamed unless `release_names.json` defines a matching `0.173` anchor.
+- Codenames are defined in [`release_names.json`](../release_names.json) at the project root
+- A key can be an exact version (`0.5.0`), a minor prefix (`0.5`) or a major prefix (`1`); a major prefix names every release of that major line
+- Codenames appear in the status dashboard, build metadata, and footer
+- They do **not** change version numbering
 
 ### Current Release Names
 
-| Version Range | Codename       | Description                                              |
+| Version Range | Codename       | Aspect                                                   |
 |---------------|----------------|----------------------------------------------------------|
-| 0.5.x         | **Foundation** | Core platform with multi-provider storage, AI, and UI    |
-| 1.0.x         | **Summit**     | Enterprise-ready: multi-tenancy, RBAC, horizontal scaling|
-| 1.1.x         | **Bridge**     | Collaboration features, document sharing, analytics      |
-| 2.0.x         | **Horizon**    | On-premise AI, advanced management, platform expansion   |
-| 2.1.x         | **Sentinel**   | Governance, compliance, and policy-driven automation     |
-| 3.0.x         | **Constellation** | Integration hub, agent platform, interoperability     |
+| 0.5.x         | **Foundation** | Core platform with multi-provider storage, AI, and UI (released) |
+| 1.x           | **Familienpost** | First major: core job and splitting are done: stacks are split, incomplete scans are found, every document reaches the right person |
 
-Clarity, Conductor, and Signal are roadmap planning tracks. They are deliberately
-absent from this runtime table because versions `0.6.x`, `0.7.x`, and `0.8.x`
-already shipped before those future tracks were defined.
+The older names Summit, Bridge, Horizon, Sentinel and Constellation belonged to a roadmap that was replaced in November 2026 and are no longer used.
 
 ## Adding a New Release Name
 
@@ -91,7 +101,7 @@ When a runtime codename also has a GitHub milestone, the `milestone` field in
 `release_names.json` must exactly match the milestone title:
 
 ```
-v1.0.0 - Enterprise Edition   →  codename: "Summit"
+1.x  →  codename: "Familienpost" (release target in ROADMAP.md)
 ```
 
 Planning-only track names do not belong in `release_names.json` until an actual,
@@ -101,8 +111,8 @@ not-yet-released semantic version is deliberately assigned to them.
 
 ### Do
 
-- ✅ Let semantic-release handle all version numbering automatically
-- ✅ Use codenames for **selected milestone anchors** (minor/major versions), not every patch or every continuous-release stream
+- ✅ Let semantic-release handle patch numbers automatically; cut minor and major releases by hand as described above
+- ✅ Use codenames for release targets (major versions), not for every minor or patch release
 - ✅ Reference codenames in release notes and changelogs for major versions
 - ✅ Keep `release_names.json` in sync with `ROADMAP.md`
 - ✅ Announce codenames in GitHub Release descriptions for milestone versions

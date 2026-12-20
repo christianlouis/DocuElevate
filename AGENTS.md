@@ -107,6 +107,17 @@ A change is done when all of this holds. The issue's own acceptance list comes o
 Merged is not live. Real-world checks named in an issue (a scan on the real scanner, a look at production) are part of done and say who does them.
 
 ## Commits and PRs
-- Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`; `!` or `BREAKING CHANGE:` for breaking changes). Semantic-release reads them to choose the version.
+- Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). Semantic-release reads them to decide whether a merge makes a release.
+- Never use `!` or `BREAKING CHANGE:` in a commit. Describe a breaking change in the PR description under a "Breaking" heading.
 - Keep commits small and focused. Update the relevant docs in `docs/` in the same PR.
 - The PR must pass CI: ruff, mypy, the Alembic chain check, djlint, pip-audit, and the tests.
+
+## Versions and releases
+- Every merge to `main` with `feat`, `fix` or `perf` makes a **patch** release (1.0.0 → 1.0.1). The release workflow stops if an automatic release would change the first two numbers.
+- A **major** release (1.x → 2.0.0) marks a whole new aspect of the product: a large milestone or epic (for example "tax for the self-employed", or core job plus splitting for 1.0) is closed and every issue in it meets the Definition of Done. Never cut a major for anything less, and never for a set of unrelated small items. Add the major's codename to `release_names.json` (major prefix key, e.g. `"2"`) in a PR before you cut it.
+- A **minor** release (1.0.x → 1.1.0) marks a finished smaller milestone or a finished part of an epic that users notice, with the Definition of Done met. The thread that closes the last issue cuts it.
+- Claude threads decide minor or major themselves (Christian delegated this on 2026-12-20). When in doubt, cut a minor. Say in the thread which release you cut and why.
+- Cut it after the last PR is merged and the release run for that merge has finished:
+  `gh api -X POST repos/christianlouis/DocuElevate/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[bump]=minor'` (or `major`).
+- Then rewrite the GitHub Release notes for minor and major releases: what is in it and what changes for users, not only the commit list.
+- Production rollouts do not depend on version numbers: Argo CD deploys the `main-<sha>` image tag. See `docs/ReleaseNaming.md`.
