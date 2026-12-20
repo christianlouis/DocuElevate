@@ -2232,18 +2232,14 @@ text used for indexing or sends a copy to a destination. Additional AI correctio
 1. Install Tesseract and the desired languages, Poppler (`pdftotext`), DejaVu Sans (`fonts-dejavu-core`) and the
    [veraPDF CLI](https://verapdf.org/software/) on each OCR worker. The standard image includes everything except
    veraPDF and its Java runtime. Put the executable named `verapdf` on the worker's `PATH` and check
-   `verapdf --version` as the worker user. A derived worker image can use this Dockerfile with the application image
-   supplied as a build argument. Pin the validator image to a reviewed release or digest.
+   `verapdf --version` as the worker user. To build the optional worker from this repository, set
+   `APP_IMAGE` to the same full image digest as the API, including the archive migration. The Dockerfile
+   adds a digest-pinned validator and checks all three executables. No setting changes at build time.
 
-   ```dockerfile
-   ARG APP_IMAGE
-   FROM ghcr.io/verapdf/cli@sha256:71fa777c561ffb26e90e7947ee561c32e04c0bb26350072cad8b1a24d2bc587a AS validator
-   FROM ${APP_IMAGE}
-   RUN apt-get update && apt-get install -y --no-install-recommends default-jre-headless \
-       && rm -rf /var/lib/apt/lists/*
-   COPY --from=validator /opt/verapdf /opt/verapdf
-   ENV PATH="/opt/verapdf:${PATH}"
-   RUN verapdf --version
+   ```sh
+   docker build -f docker/Dockerfile.scan-archive --build-arg APP_IMAGE="${APP_IMAGE:?}" \
+     -t local/archive-worker docker/
+   docker run --rm --network none local/archive-worker verapdf --version
    ```
 
 2. Apply the database migration. Use the same private work directory for the worker and API, with hard links
