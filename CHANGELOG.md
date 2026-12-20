@@ -12,6 +12,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Continuous Integration
+
+- **release**: Patch per merge, minor and major only on purpose
+  ([#1627](https://github.com/christianlouis/DocuElevate/pull/1627),
+  [`2e2419d`](https://github.com/christianlouis/DocuElevate/commit/2e2419d57ae26d9200465270e3347c961ab337e9))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`626931a`](https://github.com/christianlouis/DocuElevate/commit/626931ab929ea2f1f4c5ba0725001d13ca97dfcf))
+
+- **roadmap**: Rebuild the roadmap around releases, a work queue and a Definition of Done
+  ([#1612](https://github.com/christianlouis/DocuElevate/pull/1612),
+  [`a229801`](https://github.com/christianlouis/DocuElevate/commit/a229801d3b2ad0b75b6f768ed52bf661949819fc))
+
+
+## Unreleased
+
 ### Documentation
 
 - **roadmap**: Rebuild the roadmap around releases, a work queue and a Definition of Done
