@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import secrets
 import shutil
 import time
@@ -141,7 +142,11 @@ def sheet_id_from_payload(text: str | None) -> str | None:
     if not is_separator_payload(text):
         return None
     parts = str(text).split(":", 2)
-    return parts[2] if len(parts) == 3 and parts[2] else ""
+    # Unknown versions and malformed IDs still separate pages. Never pass
+    # arbitrary QR text through the worker queue as a recipient identifier.
+    if len(parts) != 3 or parts[1] != PAYLOAD_VERSION or not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", parts[2]):
+        return ""
+    return parts[2]
 
 
 def decode_separator_code(image: Image.Image) -> str | None:

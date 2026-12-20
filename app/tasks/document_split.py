@@ -134,6 +134,10 @@ def analyse_pdf(
     if separated is not None:
         # Separator sheets are the scanning person's own instruction: no heuristics, no AI, no second guessing.
         values = _rule_values(separated)
+        if codes:
+            # Ingest needs the sheet IDs as well as the page boundaries. Keep
+            # them out of the stored proposal used by previews and dry runs.
+            values["separator_codes"] = codes
         values["detail"] = ("separator_codes" if code_pages else "separator_sheets") + ("_page_ocr" if ocr_used else "")
         return values
 

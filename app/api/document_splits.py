@@ -59,6 +59,10 @@ def _serialise(row: DocumentSplitProposal, record: FileRecord | None = None) -> 
     if row.parts:
         try:
             proposal = json.loads(row.parts)
+            if isinstance(proposal, dict):
+                # The worker outbox contains internal paths and recipient sheet IDs.
+                proposal.pop("ingest", None)
+                proposal.pop("separator_codes", None)
         except (TypeError, ValueError):
             proposal = None
     data = {
