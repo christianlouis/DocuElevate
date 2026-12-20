@@ -14,7 +14,7 @@ import time
 import uuid
 from typing import TYPE_CHECKING, Literal
 
-from pypdf.errors import FileNotDecryptedError, LimitReachedError, PdfReadError
+from pypdf.errors import DeprecationError, FileNotDecryptedError, LimitReachedError, PdfReadError
 
 from app.celery_app import celery
 from app.config import settings
@@ -1009,6 +1009,10 @@ def process_document(
                 if not _try_repair_pdf(task_id, file_id, new_local_path):
                     logger.warning("[%s] Stopped forced OCR for an invalid PDF (%s)", task_id, type(exc).__name__)
                     return _mark_invalid_pdf(task_id, file_id, diagnostic=getattr(exc, "reason", None))
+            except DeprecationError as exc:
+                # pypdf 7 refuses abbreviated filter names such as /Fl that older
+                # PDF writers used. Poppler renders those files fine, so OCR goes on.
+                logger.warning("[%s] pypdf cannot read this PDF, continuing with OCR: %s", task_id, exc)
             except LimitReachedError as exc:
                 logger.warning("[%s] Stopped forced OCR at the PDF parser safety limit: %s", task_id, exc)
                 return _mark_invalid_pdf(
@@ -1122,6 +1126,13 @@ def process_document(
             poppler_text = strict_text
             text_fallback_detail = "strict_poppler_after_pdf_parser_error"
             has_text = True
+        except DeprecationError as exc:
+            # pypdf 7 refuses abbreviated filter names (/Fl, /AHx, ...) outside
+            # inline images; Poppler still reads these older PDFs.
+            logger.warning("[%s] Falling back to local Poppler for a PDF pypdf cannot decode: %s", task_id, exc)
+            poppler_text = _extract_text_with_poppler(new_local_path)
+            has_text = bool(poppler_text and poppler_text.strip())
+            text_fallback_detail = "poppler_after_pypdf_unsupported_filter"
         except LimitReachedError as exc:
             logger.warning("[%s] Falling back to local Poppler after the PDF parser safety limit: %s", task_id, exc)
             poppler_text = _extract_text_with_poppler(new_local_path)
@@ -1173,6 +1184,11 @@ def process_document(
                 poppler_text = strict_text
                 extracted_text = strict_text
                 text_fallback_detail = "strict_poppler_after_pdf_parser_error"
+            except DeprecationError as exc:
+                logger.warning("[%s] Falling back to local Poppler for a PDF pypdf cannot decode: %s", task_id, exc)
+                poppler_text = _extract_text_with_poppler(new_local_path) or ""
+                extracted_text = poppler_text
+                text_fallback_detail = "poppler_after_pypdf_unsupported_filter"
             except LimitReachedError as exc:
                 logger.warning("[%s] Falling back to local Poppler at the PDF parser safety limit: %s", task_id, exc)
                 poppler_text = _extract_text_with_poppler(new_local_path)

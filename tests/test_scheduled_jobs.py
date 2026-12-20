@@ -1334,6 +1334,78 @@ class TestReprocessFailedDocumentsQueuing:
         dispatch.assert_not_called()
         assert original.read_bytes() == b"%PDF"
 
+    def test_skips_password_protected_pdf(self, sj_engine, tmp_path):
+        """A PDF that waits for its password is never re-queued automatically."""
+        from app.models import FileProcessingStep
+        from app.tasks.batch_tasks import reprocess_failed_documents
+        from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE
+
+        session_factory = sessionmaker(bind=sj_engine)
+        original = tmp_path / "locked.pdf"
+        original.write_bytes(b"%PDF")
+        with session_factory() as session:
+            record = _make_file_record(session, filehash="hash_locked_pdf", original_file_path=str(original))
+            session.add(
+                FileProcessingStep(
+                    file_id=record.id, step_name="check_text", status="failure", error_message=ENCRYPTED_PDF_MESSAGE
+                )
+            )
+            session.commit()
+
+        with (
+            patch("app.tasks.batch_tasks.SessionLocal", session_factory),
+            patch("app.tasks.batch_tasks._update_job_status"),
+            patch("app.tasks.process_document.process_document.delay") as dispatch,
+        ):
+            assert reprocess_failed_documents() == {"queued": 0, "skipped": 0}
+
+        dispatch.assert_not_called()
+
+    def test_stops_after_max_automatic_attempts(self, sj_engine, tmp_path):
+        """A file that keeps failing is re-queued at most MAX_AUTO_REPROCESS_ATTEMPTS times."""
+        from app.models import FileProcessingStep, ProcessingLog
+        from app.tasks.batch_tasks import (
+            AUTO_REPROCESS_STEP,
+            MAX_AUTO_REPROCESS_ATTEMPTS,
+            reprocess_failed_documents,
+        )
+
+        session_factory = sessionmaker(bind=sj_engine)
+        original = tmp_path / "broken.pdf"
+        original.write_bytes(b"%PDF")
+        with session_factory() as session:
+            record = _make_file_record(session, filehash="hash_always_fails", original_file_path=str(original))
+            other = _make_file_record(session, filehash="hash_fails_once", original_file_path=str(original))
+            session.add_all(
+                [
+                    FileProcessingStep(file_id=record.id, step_name="process_with_ocr", status="failure"),
+                    FileProcessingStep(file_id=other.id, step_name="process_with_ocr", status="failure"),
+                ]
+            )
+            session.commit()
+            record_id, other_id = record.id, other.id
+
+        queued_runs = []
+        with (
+            patch("app.tasks.batch_tasks.SessionLocal", session_factory),
+            patch("app.tasks.batch_tasks._update_job_status"),
+            patch("app.tasks.process_document.process_document.delay") as dispatch,
+        ):
+            for _ in range(MAX_AUTO_REPROCESS_ATTEMPTS + 2):
+                queued_runs.append(reprocess_failed_documents()["queued"])
+
+        # Both files fail every time, so both stop after the cap.
+        assert queued_runs == [2] * MAX_AUTO_REPROCESS_ATTEMPTS + [0, 0]
+        assert dispatch.call_count == 2 * MAX_AUTO_REPROCESS_ATTEMPTS
+        with session_factory() as session:
+            counts = {
+                file_id: session.query(ProcessingLog)
+                .filter(ProcessingLog.file_id == file_id, ProcessingLog.step_name == AUTO_REPROCESS_STEP)
+                .count()
+                for file_id in (record_id, other_id)
+            }
+        assert counts == {record_id: MAX_AUTO_REPROCESS_ATTEMPTS, other_id: MAX_AUTO_REPROCESS_ATTEMPTS}
+
     def test_queues_failed_file_that_exists(self, sj_engine, tmp_path):
         """A file with a failed step whose path exists is re-queued."""
         from app.tasks.batch_tasks import reprocess_failed_documents

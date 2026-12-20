@@ -881,6 +881,49 @@ def test_process_document_uses_poppler_after_second_parser_limit_in_index_only(d
 
 
 @pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize("fail_on", ["check", "extract"])
+def test_process_document_uses_poppler_when_pypdf_rejects_abbreviated_filter(db_session, tmp_path, fail_on):
+    """Regression: pypdf 7 raises DeprecationError for /Fl streams that older PDF writers produced."""
+    from pypdf.errors import DeprecationError
+
+    test_pdf = tmp_path / "abbreviated-filter.pdf"
+    test_pdf.write_bytes(b"%PDF-1.7\n")
+    page = MagicMock()
+    page.extract_text.return_value = "embedded marker"
+    reader = MagicMock()
+    reader.pages = [page]
+    deprecation = DeprecationError("The filter name /Fl is deprecated and has been removed in pypdf 7.0.0.")
+    side_effect = [deprecation] if fail_on == "check" else [reader, deprecation]
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.open_pdf_reader", side_effect=side_effect),
+        patch("app.tasks.process_document._extract_text_with_poppler", return_value="Poppler text") as poppler,
+        patch.object(process_document, "retry") as mock_retry,
+        patch("app.tasks.vector_index.index_document_vectors.delay") as index_vectors,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document._orig_run(
+            str(test_pdf),
+            original_filename="abbreviated-filter.pdf",
+            owner_id="owner@example.test",
+            index_only=True,
+        )
+
+        assert result["status"] == "Queued for vector indexing"
+        assert result["text_chars"] == len("Poppler text")
+        poppler.assert_called_once()
+        mock_retry.assert_not_called()
+        index_vectors.assert_called_once()
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize(
     ("validator_status", "poppler_diagnostic", "expected", "process_count"),
     [(0, b"", "Recovered text", 2), (0, b"warning", None, 2), (1, b"", None, 1)],

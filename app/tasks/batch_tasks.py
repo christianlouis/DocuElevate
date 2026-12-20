@@ -34,7 +34,7 @@ from datetime import datetime, timedelta, timezone
 from itertools import islice
 from pathlib import Path
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 
 from app.celery_app import celery
 from app.config import settings
@@ -50,7 +50,7 @@ from app.models import (
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
-from app.utils.pdf_security import INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE
+from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
 logger = logging.getLogger(__name__)
@@ -90,6 +90,20 @@ _PROCESSING_STEPS = {
     "finalize_document_storage",
     "send_to_all_destinations",
 }
+
+
+#: Failures that the same input will always reproduce. Re-queuing them only
+#: repeats the error (and the user's failure notification), so the scheduled
+#: job leaves them to the user: unlock the PDF or upload a complete copy.
+_PERMANENT_FAILURE_MESSAGES = (INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE, ENCRYPTED_PDF_MESSAGE)
+
+#: Step name of the processing-log row written each time the scheduled job
+#: re-queues a file. It counts the automatic attempts per file.
+AUTO_REPROCESS_STEP = "auto_reprocess"
+
+#: Automatic attempts per file. A failure that survives these attempts is
+#: not transient; a manual "Reprocess" in the UI still works afterwards.
+MAX_AUTO_REPROCESS_ATTEMPTS = 3
 
 
 def _update_job_status(job_name: str, status: str, detail: str) -> None:
@@ -205,14 +219,34 @@ def _reprocess_source_path(record: FileRecord) -> str | None:
     return None
 
 
+def _record_auto_reprocess(file_id: int) -> None:
+    """Count one automatic re-queue of *file_id* in the processing log.
+
+    Written directly (not through ``log_task_progress``) so it does not add a
+    step to the file's visible processing timeline.
+    """
+    with SessionLocal() as db:
+        db.add(
+            ProcessingLog(
+                file_id=file_id,
+                task_id=None,
+                step_name=AUTO_REPROCESS_STEP,
+                status="pending",
+                message="Re-queued by the scheduled reprocess job",
+            )
+        )
+        db.commit()
+
+
 @celery.task(name="app.tasks.batch_tasks.reprocess_failed_documents")
 def reprocess_failed_documents() -> dict:
     """
     Re-queue documents whose most-recent processing attempt failed.
 
     Only files that have at least one ``FileProcessingStep`` with
-    ``status == "failure"`` are selected. Active jobs and PDFs that require a
-    replacement source are excluded from automatic reprocessing.
+    ``status == "failure"`` are selected. Active jobs, password-protected PDFs,
+    PDFs that require a replacement source and files that were already
+    re-queued ``MAX_AUTO_REPROCESS_ATTEMPTS`` times are excluded.
 
     Returns a summary dict with ``queued`` and ``skipped`` counts.
     """
@@ -246,9 +280,20 @@ def reprocess_failed_documents() -> dict:
                     FileProcessingStep.file_id == FileRecord.id,
                     FileProcessingStep.step_name.in_(("check_text", "extract_text")),
                     FileProcessingStep.status == "failure",
-                    FileProcessingStep.error_message.in_((INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE)),
+                    FileProcessingStep.error_message.in_(_PERMANENT_FAILURE_MESSAGES),
                 )
                 .exists()
+            )
+
+            # Files the job already re-queued often enough. Counted from the
+            # processing log, so no schema change is needed; the log's
+            # retention window bounds how long a file stays excluded.
+            exhausted_file_ids = (
+                db.query(ProcessingLog.file_id)
+                .filter(ProcessingLog.step_name == AUTO_REPROCESS_STEP, ProcessingLog.file_id.isnot(None))
+                .group_by(ProcessingLog.file_id)
+                .having(func.count(ProcessingLog.id) >= MAX_AUTO_REPROCESS_ATTEMPTS)
+                .subquery()
             )
 
             candidates = (
@@ -257,6 +302,7 @@ def reprocess_failed_documents() -> dict:
                 .filter(FileRecord.id.in_(db.query(failed_file_ids.c.file_id)))
                 .filter(~FileRecord.id.in_(db.query(in_progress_file_ids.c.file_id)))
                 .filter(~has_invalid_pdf)
+                .filter(~FileRecord.id.in_(db.query(exhausted_file_ids.c.file_id)))
                 .all()
             )
 
@@ -275,6 +321,7 @@ def reprocess_failed_documents() -> dict:
                     )
                     skipped += 1
                     continue
+                _record_auto_reprocess(record.id)
                 process_document.delay(
                     source_path,
                     original_filename=record.original_filename,

@@ -66,21 +66,76 @@ from app.utils.provider_limits import (
 logger = logging.getLogger(__name__)
 
 
+#: Upper bound for one rendered page. 300 DPI A4 is about 8.7 million pixels;
+#: posters and large drawings are rendered at a lower DPI to stay below this,
+#: well under Pillow's decompression-bomb limit (about 179 million pixels).
+MAX_RENDER_PIXELS = 50_000_000
+
+_PAGE_SIZE_RE = re.compile(r"([\d.]+)\s*x\s*([\d.]+)\s*pts")
+
+
+class UnreadablePdfError(ValueError):
+    """Raised when Poppler finds no page to render in a PDF."""
+
+
+def _render_dpi(file_path: str, page_number: int, dpi: int) -> int:
+    """Return *dpi*, lowered so the rendered page stays within ``MAX_RENDER_PIXELS``.
+
+    Any failure to read the page size keeps the requested DPI; rendering then
+    reports the real problem.
+    """
+    try:
+        from pdf2image import pdfinfo_from_path
+
+        info = pdfinfo_from_path(file_path, first_page=page_number, last_page=page_number, timeout=30)
+        size = next((str(v) for k, v in info.items() if k.startswith("Page") and k.endswith("size")), "")
+        match = _PAGE_SIZE_RE.search(size)
+        if not match:
+            return dpi
+        width_in, height_in = float(match.group(1)) / 72, float(match.group(2)) / 72
+    except Exception:
+        return dpi
+    pixels = width_in * height_in * dpi * dpi
+    if pixels <= MAX_RENDER_PIXELS:
+        return dpi
+    reduced = max(36, int(dpi * (MAX_RENDER_PIXELS / pixels) ** 0.5))
+    logger.info(
+        "Rendering page %s at %s DPI instead of %s: the page measures %.0f x %.0f inches",
+        page_number,
+        reduced,
+        dpi,
+        width_in,
+        height_in,
+    )
+    return reduced
+
+
 def _iter_pdf_pages(convert_from_path: Callable[..., List[Any]], file_path: str, *, dpi: int) -> Iterator[Any]:
     """Yield one rendered PDF page at a time and release it after use.
 
     ``pdf2image.convert_from_path`` otherwise returns every rendered page in a
     list. Rendering a large scanned PDF at 300 DPI can therefore expand a
-    bounded upload into many gigabytes of resident memory.
+    bounded upload into many gigabytes of resident memory. Oversized pages are
+    rendered at a lower DPI (see ``MAX_RENDER_PIXELS``).
+
+    Raises:
+        UnreadablePdfError: Poppler cannot count any page in the file.
     """
     page_number = 1
     while True:
-        page_images = convert_from_path(
-            file_path,
-            dpi=dpi,
-            first_page=page_number,
-            last_page=page_number,
-        )
+        try:
+            page_images = convert_from_path(
+                file_path,
+                dpi=_render_dpi(file_path, page_number, dpi),
+                first_page=page_number,
+                last_page=page_number,
+            )
+        except Exception as exc:
+            if page_number == 1 and type(exc).__name__ == "PDFPageCountError":
+                raise UnreadablePdfError(
+                    "The PDF contains no readable page. It is empty or damaged; upload the complete file again."
+                ) from exc
+            raise
         if not page_images:
             return
 
