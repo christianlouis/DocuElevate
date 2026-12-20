@@ -1,8 +1,9 @@
 # Full restore drill
 
-**Status on 2026-12-20** · The operator approved an isolated drill. Live backup coverage has
-not been verified. No restore was started. There is no measured recovery time or data loss
-window yet. An hourly SQL restore check does not exercise the document store, login or indexes.
+**Status on 2026-12-20** · The operator approved an isolated drill. The read-only inventory
+is complete. Stop before namespace creation until the recovery points (#1663) and the scope
+of the volume restore (#1664) have been verified. No restore was started. Recovery time and
+the data loss window remain unmeasured. An hourly SQL check covers only the database.
 
 Use one private operator session throughout. Another operator should be able to repeat the run
 from its UTC timestamps, backup references and pinned image digests. Keep that evidence private.
@@ -18,6 +19,11 @@ inventory. Stop on any unknown resource, ambiguous backup source or failed permi
 set -euo pipefail
 : "${SOURCE_NS:?}" "${SOURCE_CLUSTER:?}" "${SOURCE_API:?}" "${WORK_PVC:?}" "${VELERO_NS:?}"
 readonly TEST_NS=docuelevate-restore-test
+started=$(date -u +%s)
+target_epoch=$((started - 3600))
+target=$(date -u -d "@$target_epoch" '+%Y-%m-%d %H:%M:%S+00')
+readonly started target_epoch target
+printf 'Start epoch %s, database target %s\n' "$started" "$target"
 test "$SOURCE_NS" != "$TEST_NS"
 kubectl config current-context
 existing=$(kubectl get namespace "$TEST_NS" --ignore-not-found -o name)
@@ -35,7 +41,7 @@ backup datauploads.velero.io -o custom-columns=\
 NS:.spec.sourceNamespace,PVC:.spec.sourcePVC,STATE:.status.phase,BYTES:.status.progress.bytesDone,END:.status.completionTimestamp \
   | awk -v ns="$SOURCE_NS" -v pvc="$WORK_PVC" 'NR==1 || ($1==ns && $2==pvc)'
 backup podvolumebackups.velero.io -o custom-columns=\
-NS:.spec.pod.namespace,POD:.spec.pod.name,VOLUME:.spec.volume,STATE:.status.phase,END:.status.completionTimestamp \
+NS:.spec.pod.namespace,POD:.spec.pod.name,VOLUME:.spec.volume,STATE:.status.phase,START:.status.startTimestamp,END:.status.completionTimestamp,NAME:.metadata.name \
   | awk -v ns="$SOURCE_NS" 'NR==1 || $1==ns'
 date -u '+%FT%TZ'
 ```
@@ -47,6 +53,13 @@ date -u '+%FT%TZ'
   upload to the backup and exact working PVC. For filesystem backups match the historical pod volume
   to its claim. Check object availability, size, expiry and recovery point. A backed-up PVC definition or
   an index volume alone cannot recover a single document. Record any time skew against the database.
+- For a [Velero filesystem backup](https://velero.io/docs/v1.18/file-system-backup/), record
+  the volume's own start and end, parent backup, snapshot reference and transferred bytes in
+  the private log. Inspect unresolved errors in a partially successful parent even when the
+  volume finished. Require readable repository objects. A scan of a live filesystem can span
+  many transactions. Its completion time is not a consistent snapshot. Check for changes during
+  the scan and between the scan and the database target. Stop on unresolved differences. Never
+  silently substitute an earlier database time for the approved one-hour target.
 - Require an independent reference count from the target time. Counting today's surviving records by
   creation time cannot account for intervening deletes. Record a gap if the reference is unavailable.
 - Identify an in-namespace embedding service with the matching model and tokenizer already present.
@@ -58,11 +71,12 @@ date -u '+%FT%TZ'
 Only continue if the approved boundaries and both recovery sources have been verified.
 The network plugin must enforce [NetworkPolicy](https://kubernetes.io/docs/concepts/services-networking/network-policies/).
 Use a new namespace. Never reuse an earlier test namespace or a production service account.
+The clock and target were fixed at the start of the inventory. Set `VERIFIED_TARGET_EPOCH`
+from the recovery evidence for that same run. Restart the inventory if repeating the drill.
 
 ```bash
-started=$(date -u +%s)
-target=$(date -u -d "@$((started - 3600))" '+%Y-%m-%d %H:%M:%S+00')
-printf 'Start epoch %s, database target %s\n' "$started" "$target"
+: "${VERIFIED_TARGET_EPOCH:?set the verified UTC database target in epoch seconds}"
+test "$VERIFIED_TARGET_EPOCH" = "$target_epoch"
 kubectl create namespace "$TEST_NS"
 test_uid=$(kubectl get namespace "$TEST_NS" -o jsonpath='{.metadata.uid}')
 test -n "$test_uid"
@@ -100,9 +114,16 @@ with the cluster's secret mechanism. Record successful replay through the target
 Recover only working-volume data into a fresh claim. Use the verified backup method from step 1.
 Never replay a namespace, a production pod, scheduled job, ingress, binding, external secret or
 existing PV. Stop if the restore mechanism needs resources outside the approved namespace.
+In particular, the [Velero Restore object](https://velero.io/docs/v1.18/api-types/restore/)
+is created in the controller namespace. A namespace mapping alone does not isolate a restored
+pod. Filesystem recovery normally starts from pod metadata and an init container. Require a
+reviewed, inert helper tested on synthetic data and explicit approval of the controller
+objects, permissions and cleanup before using that path.
 Check the bound volume has a different volume handle from production and mount it read-only
-for document checks. Record restore times and sizes. The exact restore commands depend on the
-verified backup method and remain open until the live preflight succeeds.
+for document checks. Reconcile original and processed references against files in the restored
+volume before starting the API. Only compare hashes for the corresponding version of a file.
+For example, an unlocked copy may retain the protected original's hash in the database.
+Record restore times and sizes. The exact restore commands depend on #1663 and #1664.
 
 ## 4. Start the copy without intake or delivery
 
@@ -160,7 +181,7 @@ test -z "$remaining"
 
 | UTC date | Stage | Recovery time | Observed loss window | Outcome |
 | --- | --- | --- | --- | --- |
-| 2026-12-20 | Preparation | Unmeasured | Unmeasured | Awaiting authenticated backup inventory. No namespace created. |
+| 2026-12-20 | Read-only inventory | Unmeasured | Unmeasured | Stopped before namespace creation. Recovery point and scoped volume procedure pending in #1663 and #1664. |
 
 Append source-specific commands with sensitive arguments replaced by variables. Record the count
 comparison, document and key checks, both index results, network checks, cleanup and one issue per
