@@ -268,3 +268,12 @@ once past that. Only files that resolve inside the work directory are read, ever
 items on the user's own documents and documents shared with them, so a Tribe admin has no extra view. Failures on the
 public route are a bare 404, requests are rate limited, and `/tax-export/<token>` is masked in the audit and access
 logs. Reverse proxies in front of the instance should mask that path too.
+
+## 2026-12-20 - Restrict OCR scan archives to their document owner
+
+**Vulnerability:** A scan archive contains the full document. A shared file role or a stale database pointer could
+otherwise expose a copy belonging to a different account.
+**Learning:** A file that appears in search can be shared read-only. Visibility alone is insufficient to serve a scan.
+**Prevention:** Verify the owner and working copy before capture and publication. Check the owner again on download,
+require a regular file bound to this owner and document under the archive directory, and reject links. Return the same
+404 for a missing archive and a denied request. Validation output and OCR text stay out of archive logs.

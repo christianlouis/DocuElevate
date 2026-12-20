@@ -2213,6 +2213,7 @@ bundled in the Docker images.
 | Variable                      | Description                                                                                                       | Default                    |
 |-------------------------------|-------------------------------------------------------------------------------------------------------------------|----------------------------|
 | `ENABLE_PDFA_CONVERSION`     | Enable PDF/A archival variant generation for both original and processed files.                                     | `false`                    |
+| `SCAN_ARCHIVE_ENABLED`       | Save an independent, locally verified PDF/A-2u copy during Tesseract OCR. Requires veraPDF on the worker.           | `false`                    |
 | `PDFA_FORMAT`                | PDF/A format variant: `1` (PDF/A-1b), `2` (PDF/A-2b), `3` (PDF/A-3b).                                             | `2`                        |
 | `PDFA_UPLOAD_ORIGINAL`       | Upload the original-file PDF/A variant to all configured storage providers.                                        | `false`                    |
 | `PDFA_UPLOAD_PROCESSED`      | Upload the processed-file PDF/A variant to all configured storage providers.                                       | `false`                    |
@@ -2220,6 +2221,52 @@ bundled in the Docker images.
 | `GOOGLE_DRIVE_PDFA_FOLDER_ID`| Google Drive folder ID for PDF/A uploads (uses folder IDs, not paths). Empty = use default folder.                 | *(empty)*                  |
 | `PDFA_TIMESTAMP_ENABLED`     | Enable RFC 3161 timestamping of PDF/A files (creates `.tsr` proof-of-existence files).                             | `false`                    |
 | `PDFA_TIMESTAMP_URL`         | URL of the RFC 3161 Timestamp Authority.                                                                           | `https://freetsa.org/tsr`  |
+
+### Download a searchable scan archive
+
+The optional scan archive is independent of `ENABLE_PDFA_CONVERSION`, `PDFA_FORMAT`, upload settings and timestamps.
+It creates a separate local PDF for the document owner. It never replaces the upload or processed PDF, changes the
+text used for indexing, sends a copy to a destination or starts another AI request.
+
+1. Install Tesseract and the desired languages, Poppler (`pdftotext`), DejaVu Sans (`fonts-dejavu-core`) and the
+   [veraPDF CLI](https://verapdf.org/software/) on each OCR worker. The standard image includes everything except
+   veraPDF and its Java runtime. Put the executable named `verapdf` on the worker's `PATH` and check
+   `verapdf --version` as the worker user. A derived worker image can use this Dockerfile with the application image
+   supplied as a build argument. Pin the validator image to a reviewed release or digest.
+
+   ```dockerfile
+   ARG APP_IMAGE
+   FROM ghcr.io/verapdf/cli@sha256:71fa777c561ffb26e90e7947ee561c32e04c0bb26350072cad8b1a24d2bc587a AS validator
+   FROM ${APP_IMAGE}
+   RUN apt-get update && apt-get install -y --no-install-recommends default-jre-headless \
+       && rm -rf /var/lib/apt/lists/*
+   COPY --from=validator /opt/verapdf /opt/verapdf
+   ENV PATH="/opt/verapdf:${PATH}"
+   RUN verapdf --version
+   ```
+
+2. Apply the database migration. Use the same private work directory for the worker and API, with hard links
+   supported and the same filesystem user able to read owner-only files. Include `tesseract` in `OCR_PROVIDERS`
+   and enable `SCAN_ARCHIVE_ENABLED` for the worker. Existing files are unchanged.
+3. Process a new image-only PDF. On its summary page, the owner can select **Download PDF/A-2u scan**
+   after verification. The endpoint is `GET /api/files/{id}/download?version=scan-archive`. Shares and administrators
+   of other accounts cannot download it. The first verified copy stays under `WORKDIR/pdfa/scan-2u/` across retries.
+
+The archive uses the 300 dpi RGB pages seen by Tesseract before downstream rotation and metadata extraction.
+Its invisible Unicode layer records explicit spaces. If multiple providers already produced a permitted AI merge,
+the archive can reuse an aligned correction such as `rnit` to `mit`. A changed number, name, punctuation mark or
+word count rejects the entire suggested line. The overlay never paints visible glyphs. This raster copy does not
+preserve the source's signatures, interactive elements or vector objects.
+
+The worker compares all extracted lines, spaces and page breaks with the intended layer using Poppler. It also
+requires an affirmative veraPDF report for profile 2u. Validation failure, a missing tool, missing words on any
+page, unsupported characters or layout, or a stale working copy prevents publication. The normal workflow continues.
+Limits are 40 pages, 32 megapixels per page, 100 MiB each for input, total staged images and output, and 120 seconds
+from the start of capture through verification. In the combined scan clean-up and embedding pass
+(`OCR_EMBED_TEXT_LAYER=true` with Tesseract), Poppler recovers the existing word positions from the cleaned PDF.
+The worker skips the copy if those positions or words cannot be matched. It never repeats OCR to recover them.
+Index-only jobs and workflows without local Tesseract skip this copy. Passing the checks does
+not certify recognition accuracy, legal suitability or long-term retention.
 
 ### Storage Layout
 

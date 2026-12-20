@@ -54,6 +54,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr \
         tesseract-ocr-deu \
         tesseract-ocr-fra \
+        fonts-dejavu-core \
         ghostscript \
         poppler-utils \
         unpaper \

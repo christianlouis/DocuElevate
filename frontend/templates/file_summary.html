@@ -161,6 +161,10 @@
         {{ ui.button(_("file_summary.download_original"), variant="secondary", icon="fas fa-download",
                      href="/api/files/" ~ file.id ~ "/download?version=original") }}
       {% endif %}
+      {% if scan_archive_available %}
+        {{ ui.button(_("scan_archive.download"), variant="secondary", icon="fas fa-file-pdf",
+                     href="/api/files/" ~ file.id ~ "/download?version=scan-archive") }}
+      {% endif %}
       {% if current_user_role == "owner" and allow_file_delete %}
         {{ ui.button(_("file_summary.delete"), variant="danger", icon="fas fa-trash",
                      attrs={"data-confirm": _("file_summary.confirm_delete"), "@click": "remove($el.dataset.confirm)", ":disabled": "busy"}) }}

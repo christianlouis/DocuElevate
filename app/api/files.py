@@ -2607,14 +2607,14 @@ def download_file(
     request: Request,
     file_id: int,
     db: DbSession,
-    version: str = Query("processed", description="'processed' (default) or 'original'"),
+    version: str = Query("processed", description="'processed' (default), 'original' or 'scan-archive' (owner only)"),
 ):
     """
-    Download file (processed or original version) as attachment.
+    Download a processed, original or verified scan archive as an attachment.
 
     Args:
         file_id: ID of the file
-        version: "processed" (default) for the post-processing file, "original" for the raw upload
+        version: "processed" (default), "original" for the raw upload or "scan-archive" for its owner.
 
     Returns:
         File content as attachment download
@@ -2626,6 +2626,24 @@ def download_file(
         query = db.query(FileRecord).filter(FileRecord.id == file_id)
         query = apply_owner_filter(query, request)
         file_record = query.first()
+
+        if version == "scan-archive":
+            from app.utils.scan_archive import archive_path
+
+            unavailable = HTTPException(
+                status_code=404, detail=translate("scan_archive.unavailable", _metadata_locale(request))
+            )
+            if not file_record or get_file_role(file_record, get_current_owner_id(request), db) != "owner":
+                raise unavailable
+            archive = archive_path(file_record)
+            if not archive:
+                raise unavailable
+            return FileResponse(
+                path=archive,
+                media_type="application/pdf",
+                filename=f"scan-{file_id}-2u.pdf",
+                headers={"Cache-Control": "private, no-store"},
+            )
 
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
@@ -2666,7 +2684,7 @@ def download_file(
         else:
             raise HTTPException(
                 status_code=400,
-                detail="Invalid version parameter. Use 'original' or 'processed'",
+                detail=translate("scan_archive.invalid_version", _metadata_locale(request)),
             )
 
         # Return the file with attachment disposition to trigger download

@@ -50,6 +50,7 @@ PATH_COLUMNS: tuple[str, ...] = (
     "processed_file_path",
     "original_pdfa_path",
     "processed_pdfa_path",
+    "scan_archive_path",
 )
 BACKUP_NAME = "rows.jsonl.gz"
 

@@ -1028,6 +1028,10 @@ class Settings(BaseSettings):
     )
 
     # PDF/A archival conversion settings
+    scan_archive_enabled: bool = Field(
+        default=False,
+        description="Create separate owner-only PDF/A-2u scan copies after local text and veraPDF checks.",
+    )
     enable_pdfa_conversion: bool = Field(
         default=False,
         description=(
