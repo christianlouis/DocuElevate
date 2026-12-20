@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Testing
+
+- **settings**: Isolate settings versions for each API test client
+  ([#1667](https://github.com/christianlouis/DocuElevate/pull/1667),
+  [`9bdf46c`](https://github.com/christianlouis/DocuElevate/commit/9bdf46c9e1c061ac1e2dbff39336c1e1dc723160))
+
+
 ## v0.272.9 (2026-12-20)
 
 ### Bug Fixes
