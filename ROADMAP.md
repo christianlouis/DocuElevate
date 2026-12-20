@@ -98,9 +98,10 @@ without login.
 | 10 | #1581 Tax entry: purpose, property, share | Employment, capital, business, rental; after #1579 |
 | 11 | #1610 Sort an unsorted archive as copies, #1620 Monthly receipts session | Both need a design first; the design can start now |
 | 12 | #1629 Accounts list learned from filed documents | Ready now; the base for the monthly fetch checklist (#1630) and for bank lines (#1632) |
-| 13 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
-| 14 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
-| 15 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
+| 13 | #1649 Receipt inbox by mail (WISO Steuer-Box, Lexware) | Ready now; the mail destination exists, it gets a filter and telling file names |
+| 14 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
+| 15 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
+| 16 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
 
 ### Next
 
@@ -110,7 +111,7 @@ without login.
 | #1630 Monthly fetch checklist per account, #1632 Bank lines from statement PDFs and CSV | After #1629. PDF and CSV work for every bank and card |
 | #1631 Browser extension guides the monthly download, #1633 Direct bank connection | #1631 needs a design. #1633 after #1632: an account data service with your own key first (Enable Banking), FinTS second, once the product registration is back |
 | #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design; #1618 builds on it |
-| #1622 Export for accounting software (DATEV, Lexware) | Needs research and the decision on the first target; moves forward as soon as a tax office confirms the import format |
+| #1622 DATEV file export for the tax adviser | Needs research first; moves forward as soon as a tax office confirms the import format |
 | #1619 Print a year file as a binder | Can start any time; sections follow #1617 |
 | #1394 Merge single-page scans | After #1399 |
 | #1605 Destinations per document type | Rules decide what goes where |
@@ -191,12 +192,12 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 14 ready, 1 blocked, 4 needs decision.
+Open: 1 in progress, 13 ready, 1 blocked, 4 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1636 | Add a central switch for optional features (default-off support) | in progress | high |
 | #1566 | Remove Evernote as a destination | ready | high |
-| #1636 | Add a central switch for optional features (default-off support) | ready | high |
 | #1637 | Switch document chat and research off by default | ready | high |
 | #1045 | Add provider-aware connection tests for Watch Folder integrations | ready | medium |
 | #1638 | Switch document comments and annotations off by default | ready | medium |
@@ -262,11 +263,12 @@ Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 2 ready, 7 blocked, 5 needs concept.
+Epic: #1624. Open: 3 ready, 7 blocked, 5 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1629 | Accounts list: learn from filed documents which bank accounts and cards a person has | ready | high |
+| #1649 | Receipt inbox by mail: send confirmed tax receipts with telling file names to WISO Steuer-Box or Lexware | ready | high |
 | #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
 | #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | blocked | high |
 | #1621 | Property year file: complete and checkable, so an external tool can do the statement | blocked | high |
@@ -278,7 +280,7 @@ Epic: #1624. Open: 2 ready, 7 blocked, 5 needs concept.
 | #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
 | #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
-| #1622 | Export for accounting and tax software: hand receipts with their structure to WISO (Buhl), DATEV, Lexware and others | needs concept | medium |
+| #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
 ### Mitglieder an Bord
