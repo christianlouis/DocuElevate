@@ -27,6 +27,7 @@ from app.database import init_db
 from app.middleware.account_lifecycle import AccountLifecycleMiddleware
 from app.middleware.audit_log import AuditLogMiddleware
 from app.middleware.csrf import CSRFMiddleware
+from app.middleware.demo_guard import DemoGuardMiddleware
 from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_handler
 from app.middleware.request_size_limit import RequestSizeLimitMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
@@ -367,6 +368,9 @@ def _get_session_max_age() -> int:
 
 
 app.add_middleware(AccountLifecycleMiddleware)
+if settings.demo_mode:
+    # Refuses every change by a demo visitor; inside the session middleware so it can see who it is (#1534)
+    app.add_middleware(DemoGuardMiddleware)
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, max_age=_get_session_max_age())
 
 # 3a) CORS Middleware - handles cross-origin requests and preflight (OPTIONS) responses.

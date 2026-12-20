@@ -30,6 +30,7 @@ from app.tasks.clean_scan_pages import clean_scan_pages  # noqa: F401
 from app.tasks.compute_embedding import backfill_missing_embeddings, compute_document_embedding  # noqa: F401
 from app.tasks.convert_to_pdf import convert_to_pdf  # noqa: F401
 from app.tasks.convert_to_pdfa import convert_to_pdfa  # noqa: F401
+from app.tasks.demo_cleanup import expire_demo_accounts_task, wipe_demo_task  # noqa: F401
 from app.tasks.dispatch_uploads import (  # noqa: F401
     dispatch_upload_item,
     dispatch_upload_outbox,
@@ -155,6 +156,17 @@ celery.conf.beat_schedule = {
     "delete-expired-tax-exports": {
         "task": "app.tasks.tax_export.delete_expired_tax_exports",
         "schedule": crontab(minute="25"),
+        "options": {"expires": 3000},
+    },
+    # Public demo (#1534): the tasks do nothing unless DEMO_MODE is on
+    "expire-demo-accounts": {
+        "task": "app.tasks.demo_cleanup.expire_demo_accounts",
+        "schedule": crontab(minute="*/5"),
+        "options": {"expires": 240},
+    },
+    "wipe-demo-nightly": {
+        "task": "app.tasks.demo_cleanup.wipe_demo",
+        "schedule": crontab(hour="3", minute="30"),
         "options": {"expires": 3000},
     },
     # Check credentials every 5 minutes

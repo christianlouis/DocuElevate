@@ -996,6 +996,7 @@ class Settings(BaseSettings):
     meilisearch_api_key: Optional[str] = None  # Master or API key (optional for local dev)
     meilisearch_index_name: str = "documents"
     enable_search: bool = True  # Enable Meilisearch full-text search integration
+    demo_mode: bool = False  # Public demo instance: throwaway accounts, replayed sample stacks (#1534)
     meilisearch_deletion_mode: Literal["managed", "never_used"] = Field(
         default="managed",
         description="Account deletion index contract. Use never_used only with an operator attestation that no historical data exists.",
