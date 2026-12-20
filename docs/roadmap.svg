@@ -56,7 +56,7 @@
 <text x="60" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">One container for NAS, Raspberry Pi</text>
 <text x="60" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">or a small VM, with local AI</text>
 <rect x="60" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 5 done</text>
+<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 10 done</text>
 <text x="450" y="232" font-size="15" font-weight="800" fill="#1f2a37" text-anchor="start">NEXT</text>
 <rect x="450" y="242" width="380" height="3" rx="1.5" fill="#1f2a37" opacity="0.7"/>
 <rect x="450" y="262" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
@@ -80,7 +80,7 @@
 <text x="470" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">From the invitation to your own</text>
 <text x="470" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">documents in a few minutes</text>
 <rect x="470" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="810" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 15 done</text>
+<text x="810" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 of 18 done</text>
 <rect x="450" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="512" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="526" r="13" fill="#1f2a37"/>

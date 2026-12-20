@@ -135,6 +135,7 @@ is.
 | #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
+| #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
 | #1590 | Answer questions and upload documents through a Telegram bot | Ohne Login | low |
 | #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | Mitglieder an Bord | low |
 <!-- /generated:waiting -->
@@ -206,14 +207,18 @@ Epic: #1142. Open: 4 ready, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 1 in progress, 2 ready, 1 blocked, 1 needs concept.
+Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1539 | One-container image: docker run and it works | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
+| #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
+| #1614 | Add a command to move a lite install to the full setup | ready | medium |
+| #1616 | Hide features whose services are off on lite instances | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
+| #1615 | Run the lite image smoke test in CI | needs decision | medium |
 | #1134 | Make a fresh Docker install complete, guided, and multi-user safe | needs concept | medium |
 
 ### Kontext für Agenten
@@ -237,7 +242,7 @@ Epic: #1583. Open: 4 ready, 5 blocked, 1 needs decision, 2 needs concept.
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 9 ready, 2 needs decision, 3 needs concept.
+Epic: #1603. Open: 11 ready, 2 needs decision, 4 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -249,11 +254,14 @@ Epic: #1603. Open: 9 ready, 2 needs decision, 3 needs concept.
 | #1598 | Tell every user in plain words where their documents are stored | ready | medium |
 | #1600 | Check the folder structure when a destination is created and suggest a template | ready | medium |
 | #1609 | Let users define their own topic folders and file into them with a {Bereich} placeholder | ready | medium |
+| #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | ready | medium |
 | #1601 | Warn in December when a destination still writes into a fixed year folder | ready | low |
+| #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
 | #1593 | Give a login to a Tribe member who exists only as a profile | needs decision | high |
 | #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | needs decision | low |
 | #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
 | #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | medium |
+| #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | needs concept | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login
