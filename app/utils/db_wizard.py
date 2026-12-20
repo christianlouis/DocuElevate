@@ -181,6 +181,11 @@ def test_connection(url: str, timeout: int = 10) -> dict[str, Any]:
             connect_args["check_same_thread"] = False
         else:
             kwargs["pool_timeout"] = timeout
+            # pool_timeout only limits the wait for a pooled connection.  Without a
+            # driver connect timeout an unreachable host blocks for the OS TCP
+            # timeout (about two minutes on Linux) instead of ``timeout`` seconds.
+            if backend in {"postgresql", "mysql", "mariadb"}:
+                connect_args["connect_timeout"] = timeout
 
         test_engine = create_engine(
             url,

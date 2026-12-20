@@ -1,6 +1,6 @@
 """Tests for app/utils/db_wizard.py module."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -316,6 +316,19 @@ class TestTestConnection:
         result = db_test_connection("postgresql://u:p@192.0.2.1:5432/db", timeout=1)
         assert result["backend"] == ""
         assert result["server_version"] == ""
+
+    def test_network_backends_get_a_driver_connect_timeout(self):
+        """The timeout reaches the driver, so an unreachable host fails fast."""
+        with patch("app.utils.db_wizard.create_engine", side_effect=RuntimeError("stop")) as mock_create:
+            db_test_connection("postgresql://u:p@192.0.2.1:5432/db", timeout=3)
+        assert mock_create.call_args.kwargs["connect_args"] == {"connect_timeout": 3}
+
+    def test_other_network_backends_get_no_driver_specific_timeout(self):
+        """Drivers without a ``connect_timeout`` argument are not given one."""
+        with patch("app.utils.db_wizard.create_engine", side_effect=RuntimeError("stop")) as mock_create:
+            db_test_connection("mssql+pymssql://u:p@192.0.2.1:1433/db", timeout=3)
+        assert mock_create.call_args.kwargs["connect_args"] == {}
+        assert mock_create.call_args.kwargs["pool_timeout"] == 3
 
 
 @pytest.mark.unit
