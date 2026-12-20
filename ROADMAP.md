@@ -110,7 +110,7 @@ without login.
 |---|---|
 | #1621 Property year file for external tools | After #1578, #1579, #1617 and #1581 |
 | #1630 Monthly fetch checklist per account, #1632 Bank lines from statement PDFs and CSV | After #1629. PDF and CSV work for every bank and card |
-| #1631 Browser extension guides the monthly download, #1633 Direct bank connection (FinTS) | #1631 needs a design; #1633 waits for three decisions, one of them a registration only the maintainer can do |
+| #1631 Browser extension guides the monthly download, #1633 Direct bank connection | #1631 needs a design. #1633 after #1632: an account data service with your own key first (Enable Banking), FinTS second, once the product registration is back |
 | #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design; #1618 builds on it |
 | #1622 Export for accounting software (DATEV, Lexware) | Needs research and the decision on the first target; moves forward as soon as a tax office confirms the import format |
 | #1619 Print a year file as a binder | Can start any time; sections follow #1617 |
@@ -151,7 +151,7 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
-| #1633 | Connect a bank account directly: FinTS first, an account data service with the user's own key second | Belege und Steuer | medium |
+| #1634 | Forward a copy of every mail to the intake address on to the user's own mailbox, so the address can be used at online shops | Einstieg | medium |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -254,7 +254,7 @@ Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 2 ready, 6 blocked, 1 needs decision, 5 needs concept.
+Epic: #1624. Open: 2 ready, 7 blocked, 5 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -266,7 +266,7 @@ Epic: #1624. Open: 2 ready, 6 blocked, 1 needs decision, 5 needs concept.
 | #1581 | Tax entry: purpose, object, share and reason | blocked | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
 | #1632 | Read bank lines from statement PDFs and CSV exports | blocked | medium |
-| #1633 | Connect a bank account directly: FinTS first, an account data service with the user's own key second | needs decision | medium |
+| #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | blocked | medium |
 | #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
 | #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
@@ -329,13 +329,14 @@ Epic: #1492. Open: 1 ready, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 2 ready, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 2 ready, 2 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
+| #1634 | Forward a copy of every mail to the intake address on to the user's own mailbox, so the address can be used at online shops | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
 | #1625 | Give self-employed people their own landing page and story | needs concept | medium |
