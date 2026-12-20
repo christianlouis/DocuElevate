@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **changelog**: Update changelog [skip ci]
+  ([`99db545`](https://github.com/christianlouis/DocuElevate/commit/99db545360d6a13e998abb0780220c19549f1fd9))
+
+- **roadmap**: Add the 2026-12-19 voice-chat issues and set the next order
+  ([#1569](https://github.com/christianlouis/DocuElevate/pull/1569),
+  [`4924ceb`](https://github.com/christianlouis/DocuElevate/commit/4924cebded9cc0a5272895730af0954628ef806c))
+
+- **roadmap**: Tick off finished work and add the new milestones
+  ([#1514](https://github.com/christianlouis/DocuElevate/pull/1514),
+  [`181c1fb`](https://github.com/christianlouis/DocuElevate/commit/181c1fb9a8cfa84e08de66d3eed5424782531b1e))
+
+
+## Unreleased
+
+### Documentation
+
 - **roadmap**: Tick off finished work and add the new milestones
   ([#1514](https://github.com/christianlouis/DocuElevate/pull/1514),
   [`181c1fb`](https://github.com/christianlouis/DocuElevate/commit/181c1fb9a8cfa84e08de66d3eed5424782531b1e))
