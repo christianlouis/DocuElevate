@@ -62,10 +62,19 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     (
         "Kontext für Agenten",
         "1.x",
-        1,
+        0,
         {
             "en": ("Context for agents", "A readable note beside every PDF,", "MCP with rights for AI agents"),
             "de": ("Kontext für Agenten", "Lesbare Begleitdatei neben jedem PDF,", "MCP mit Rechten für KI-Agenten"),
+        },
+    ),
+    (
+        "Belege und Steuer",
+        "1.x",
+        1,
+        {
+            "en": ("Receipts and tax", "From a box of receipts to a file", "your tax adviser and tools can use"),
+            "de": ("Belege und Steuer", "Vom Schuhkarton zur Akte, mit der", "Steuerberater und Tools arbeiten"),
         },
     ),
     (
@@ -98,7 +107,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     (
         "Mobile",
         "1.x",
-        1,
+        2,
         {
             "en": ("Mobile", "The app shows what needs you", "and lets you fix it"),
             "de": ("Mobile", "Die App zeigt, was dich braucht,", "und lässt es dich erledigen"),

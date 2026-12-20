@@ -12,7 +12,7 @@ milestone of the same name; the order of work and the reasons are in
 | Release | Name | Milestones | Status |
 |---|---|---|---|
 | 1.0 | Familienpost | Kernjob, Trennung | In work |
-| 1.x | no names | Kontext für Agenten, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche (one minor release each, in the order they finish) | In work |
+| 1.x | no names | Kontext für Agenten, Belege und Steuer, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche (one minor release each, in the order they finish) | In work |
 | 2.0 | Offen für alle | Selbstbetrieb, Einstieg | The one-container image is being built now; the rest follows 1.0 |
 | 3.0 | Gehostet | SaaS | Not started on purpose |
 
@@ -24,13 +24,14 @@ milestone of the same name; the order of work and the reasons are in
 | 2 | `Trennung` | 1.0 | One stack of mail becomes one scan, the scan becomes single documents, gaps are noticed, every document reaches the right person's own storage | Scanner acceptance test passed (#1510); incomplete scans and rescans handled (#1399, #1394); the copy-only carve-out for two family members has run on production (#1145) |
 | 3 | `Selbstbetrieb` | 2.0 | Someone else runs DocuElevate on a NAS, a Raspberry Pi or a small VM with one `docker run` | Lite image published for amd64 and arm64 (#1539); upgrades hold on SQLite; local AI tested (#1541); self-hosting page (#1542) |
 | 4 | `Kontext für Agenten` | 1.x | DocuElevate is the intake layer for agents and a second brain | Companion file next to every PDF (#1578); context profile (#1579); tokens with scopes (#1580); MCP server with filtered queries (#1560); rules per destination (#1605) |
-| 5 | `Mitglieder an Bord` | 1.x | An invited Tribe member gets from the invitation mail to their own documents in a few minutes | Invitation works for a profile that already receives documents; welcome shows only what is theirs; folder templates exist (epic #1603) |
-| 6 | `Ohne Login` | 1.x | Answer what DocuElevate asks without opening the app | One question model (#1585); signed answer links; daily mail; push actions (epic #1591) |
-| 7 | `Nach dem Ablegen` | 1.x | A filed letter is not forgotten: deadlines, payments, tax, contracts | E-invoices as plain XML (#1559); payment QR code (#1527); contracts overview (#1531) |
-| 8 | `Mobile` | 1.x | The app shows what needs the user and lets them fix it | Crash reporting live (#1498); iOS certificate renewed before 2027-03-14 (#1512) |
-| 9 | `Einstieg` | 2.0 | From sign-up or download to the first filed letter in ten minutes | Own mail address without a mail server (#1557); one measured quality figure (#1535); front page and README tell the story (#1537) |
-| 10 | `Oberfläche` | 1.x | Slim UI, account area and admin area | Remaining admin pages moved and settings grouped (epic #1416) |
-| 11 | `SaaS` | 3.0 | A Tribe can sign up, try for 30 days, pay and leave | Subscription per Tribe, trial, Stripe in EUR, legal pages, launch checklist (epic #1501) |
+| 5 | `Belege und Steuer` | 1.x | A person with unsorted receipts, a rented property or several kinds of income gets a filing structure that tools and a tax adviser can work on directly. DocuElevate prepares the structure; it does not do the tax return | Recommended filing tree (#1617); an unsorted archive sorted as copies (#1610); monthly receipts session (#1620); property year file for external tools (#1621); tax adviser package (#1606, #1618) (epic #1624) |
+| 6 | `Mitglieder an Bord` | 1.x | An invited Tribe member gets from the invitation mail to their own documents in a few minutes | Invitation works for a profile that already receives documents; welcome shows only what is theirs; folder templates exist (epic #1603) |
+| 7 | `Ohne Login` | 1.x | Answer what DocuElevate asks without opening the app | One question model (#1585); signed answer links; daily mail; push actions (epic #1591) |
+| 8 | `Nach dem Ablegen` | 1.x | A filed letter is not forgotten: deadlines, payments, tax, contracts | E-invoices as plain XML (#1559); payment QR code (#1527); contracts overview (#1531) |
+| 9 | `Mobile` | 1.x | The app shows what needs the user and lets them fix it | Crash reporting live (#1498); iOS certificate renewed before 2027-03-14 (#1512) |
+| 10 | `Einstieg` | 2.0 | From sign-up or download to the first filed letter in ten minutes | Own mail address without a mail server (#1557); one measured quality figure (#1535); front page and README tell the story (#1537) |
+| 11 | `Oberfläche` | 1.x | Slim UI, account area and admin area | Remaining admin pages moved and settings grouped (epic #1416) |
+| 12 | `SaaS` | 3.0 | A Tribe can sign up, try for 30 days, pay and leave | Subscription per Tribe, trial, Stripe in EUR, legal pages, launch checklist (epic #1501) |
 | – | `Später` | none | Parked work, kept and not deleted | – |
 
 Closed milestones: `Arbeitslisten` (2026-12-19), and the planning tracks of

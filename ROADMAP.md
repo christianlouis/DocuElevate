@@ -21,8 +21,12 @@ Three stories describe who it is for:
 | **Eingangsschicht** | People who run their own archive or AI agents | One reliable intake in front of Paperless-ngx, a second brain or an agent |
 
 Familienpost is the story on the front page. Schuhkarton was added on
-2026-12-20 and still needs its concept (#1606). Everything is open source
-(Apache-2.0). A hosted offer sells operation, not locked features.
+2026-12-20: self-employed people are a second audience of their own, with
+their own landing page (#1625) and their own milestone, `Belege und Steuer`
+(epic #1624). DocuElevate is not a tax adviser and does no bookkeeping. It
+prepares the structure, so that the adviser, an accounting tool or an AI
+assistant can start working at once. Everything is open source (Apache-2.0).
+A hosted offer sells operation, not locked features.
 
 ## How to read this roadmap
 
@@ -51,7 +55,7 @@ Familienpost is the story on the front page. Schuhkarton was added on
 | Release | Name | It is done when | Milestones |
 |---|---|---|---|
 | **1.0** | Familienpost | Mail arrives safely, stacks are split, incomplete scans are noticed, and every document reaches the right person. Two family members have received their documents out of the shared history. | Kernjob, Trennung |
-| 1.x | (no names) | One milestone at a time: agents can read the documents, invited members find their way in, questions can be answered without logging in, deadlines and tax are covered, the app reports crashes | Kontext für Agenten, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche |
+| 1.x | (no names) | One milestone at a time: agents can read the documents, receipts and property files are structured for tax, invited members find their way in, questions can be answered without logging in, deadlines and tax are covered, the app reports crashes | Kontext für Agenten, Belege und Steuer, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche |
 | **2.0** | Offen für alle | Someone who is not the maintainer runs DocuElevate with one `docker run` and files the first letter within ten minutes | Selbstbetrieb, Einstieg |
 | **3.0** | Gehostet | A Tribe can sign up, try for 30 days, pay and leave | SaaS |
 
@@ -72,32 +76,40 @@ replaced when the version scheme is decided.
 ## Work queue
 
 The order below is the order of work. It follows what the maintainer set on
-2026-12-20: clear out what nobody uses, ship the one container, make the
-agent-readable companion file the common core, then onboarding and use without
-login. The family carve-out is the main use case and runs in front of all of
-it.
+2026-12-20. Four things matter most to him: the family carve-out, a filing
+structure that statements and tax returns can be made from, sorting unsorted
+archives (as copies), and doing the groundwork for the tax adviser. Around
+them: clear out what nobody uses, ship the one container, make the
+agent-readable companion file the common core, then onboarding and use
+without login.
 
 ### Now
 
 | # | Issue | Why now |
 |---|---|---|
 | 1 | #1592 Verify that production runs in multi-user mode | Safety gate: nobody else gets a login before this is answered |
-| 2 | #1566 Remove Evernote, plus the issues from the unused-features review | Clear out first, so nothing below builds on parts that go away |
-| 3 | #1539 One-container image (in progress, PR 1584), then its follow-ups | One `docker run` on a NAS, a Raspberry Pi or a small VM |
-| 4 | #1510 Acceptance test on the real scanner | Hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
-| 5 | #1399 Detect missing pages and sort out superseded rescans | The maintainer's first wish for scan handling |
-| 6 | #1145 Carve-out: review results and deliver copies | The main use case of 1.0 |
-| 7 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
-| 8 | #1578 Companion file, #1579 Context profile, #1580 Scoped tokens | Independent of each other; the core of "Kontext für Agenten" |
-| 9 | #1599 Folder templates | Independent; needed before 1 January for year folders |
-| 10 | #1585 One question model with fixed answers | The core every channel of "Ohne Login" builds on |
-| 11 | #1147 Privacy matrix inside a Tribe | Proof before more people share one Tribe |
-| 12 | #1596 Secure destinations that use someone else's cloud account | Must be merged before a second person logs in |
+| 2 | #1510 Acceptance test on the real scanner | Hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
+| 3 | #1399 Detect missing pages and sort out superseded rescans | The maintainer's first wish for scan handling |
+| 4 | #1145 Carve-out: review results and deliver copies | The main use case of 1.0 |
+| 5 | #1566 Remove Evernote, plus the issues from the unused-features review | Clear out, so nothing below builds on parts that go away |
+| 6 | #1539 One-container image (in progress, PR 1584), then its follow-ups | One `docker run` on a NAS, a Raspberry Pi or a small VM |
+| 7 | #1599 Folder templates, #1609 Own topic folders | Needed before 1 January for year folders; both are the base of the filing tree |
+| 8 | #1578 Companion file, #1579 Context profile | The base of `Kontext für Agenten` and of `Belege und Steuer`: properties and business are entries in the profile, the index is a companion file |
+| 9 | #1617 Recommended filing tree | Year files and permanent files, private and business, one folder per property; after row 7 |
+| 10 | #1581 Tax entry: purpose, property, share | Employment, capital, business, rental; after #1579 |
+| 11 | #1610 Sort an unsorted archive as copies, #1620 Monthly receipts session | Both need a design first; the design can start now |
+| 12 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
+| 13 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
+| 14 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
 
 ### Next
 
 | Issue | Note |
 |---|---|
+| #1621 Property year file for external tools | After #1578, #1579, #1617 and #1581 |
+| #1606 Bank statements as a source, #1618 Tax adviser package | #1606 needs a design and the decision on the bank data source; #1618 builds on it |
+| #1622 Export for accounting software (DATEV, Lexware) | Needs research and the decision on the first target; moves forward as soon as a tax office confirms the import format |
+| #1619 Print a year file as a binder | Can start any time; sections follow #1617 |
 | #1394 Merge single-page scans | After #1399 |
 | #1605 Destinations per document type | Rules decide what goes where |
 | #1559 E-invoices: plain XML and mail with PDF plus XML | Part 1 is merged |
@@ -111,9 +123,9 @@ it.
 
 ### Later
 
-Einstieg beyond the mail address (#1535, #1536, #1537, #1151), the rest of
-Oberfläche, the whole SaaS milestone (not started on purpose before 2.0), and
-everything in Später.
+Einstieg beyond the mail address (#1535, #1536, #1537, #1151, and the landing
+page for self-employed people, #1625), the rest of Oberfläche, the whole SaaS
+milestone (not started on purpose before 2.0), and everything in Später.
 
 ## Waiting for the maintainer
 
@@ -223,7 +235,7 @@ Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 1 needs 
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 4 ready, 5 blocked, 1 needs decision, 2 needs concept.
+Epic: #1583. Open: 4 ready, 4 blocked, 1 needs decision, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -234,15 +246,29 @@ Epic: #1583. Open: 4 ready, 5 blocked, 1 needs decision, 2 needs concept.
 | #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | blocked | high |
 | #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
 | #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
-| #1581 | Tax entry: purpose, object, share and reason | blocked | medium |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | needs decision | medium |
 | #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | needs concept | medium |
+
+### Belege und Steuer
+
+Epic: #1624. Open: 1 ready, 4 blocked, 4 needs concept.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
+| #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | blocked | high |
+| #1621 | Property year file: complete and checkable, so an external tool can do the statement | blocked | high |
+| #1581 | Tax entry: purpose, object, share and reason | blocked | medium |
+| #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
+| #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
+| #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
+| #1622 | Export for accounting software: hand receipts with their structure to DATEV, Lexware and others | needs concept | medium |
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 11 ready, 2 needs decision, 4 needs concept.
+Epic: #1603. Open: 9 ready, 2 needs decision, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -254,14 +280,10 @@ Epic: #1603. Open: 11 ready, 2 needs decision, 4 needs concept.
 | #1598 | Tell every user in plain words where their documents are stored | ready | medium |
 | #1600 | Check the folder structure when a destination is created and suggest a template | ready | medium |
 | #1609 | Let users define their own topic folders and file into them with a {Bereich} placeholder | ready | medium |
-| #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | ready | medium |
 | #1601 | Warn in December when a destination still writes into a fixed year folder | ready | low |
-| #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
 | #1593 | Give a login to a Tribe member who exists only as a profile | needs decision | high |
 | #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | needs decision | low |
 | #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
-| #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | medium |
-| #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | needs concept | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login
@@ -300,7 +322,7 @@ Epic: #1492. Open: 1 ready, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 2 ready, 1 needs decision, 2 needs concept.
+Epic: #1532. Open: 2 ready, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -309,13 +331,15 @@ Epic: #1532. Open: 2 ready, 1 needs decision, 2 needs concept.
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
+| #1625 | Give self-employed people their own landing page and story | needs concept | medium |
 
 ### Oberfläche
 
-Epic: #1416. Open: 3 ready, 2 needs concept.
+Epic: #1416. Open: 4 ready, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1623 | Start page: ask "Was willst du heute machen?" and show only task cards | ready | high |
 | #1407 | Admin: account detail page with usage, documents, integrations and sessions | ready | medium |
 | #1406 | Move existing admin pages into the admin layout and under /admin | ready | low |
 | #1568 | Admin statistics page: documents per year, without date, without embedding | ready | low |

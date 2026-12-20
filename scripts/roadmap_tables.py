@@ -40,6 +40,7 @@ MILESTONE_ORDER = [
     "Trennung",
     "Selbstbetrieb",
     "Kontext für Agenten",
+    "Belege und Steuer",
     "Mitglieder an Bord",
     "Ohne Login",
     "Nach dem Ablegen",
