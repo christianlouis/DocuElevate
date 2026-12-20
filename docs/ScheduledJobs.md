@@ -49,7 +49,7 @@ exists on disk are queued; others are skipped and counted.
 |---|---|
 | **Task** | `app.tasks.batch_tasks.reprocess_failed_documents` |
 | **Default schedule** | Every 6 hours (cron `30 */6 * * *`) |
-| **Purpose** | Finds documents whose last processing step has status `failure` and re-queues them. Skips files that are currently in-progress. |
+| **Purpose** | Finds documents whose last processing step has status `failure` and re-queues them. Skips files that are currently in-progress. Also skips password-protected PDFs (they wait for the password), incomplete or malformed PDFs, and files it already re-queued 3 times: a failure that survives three attempts is not transient. Such files keep their failure status; use **Reprocess** on the document to try again by hand. |
 
 ---
 

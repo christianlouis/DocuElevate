@@ -112,7 +112,8 @@ DEFAULT_JOBS: list[dict[str, Any]] = [
         "description": (
             "Finds documents whose last processing attempt failed and re-queues "
             "them for reprocessing. Only picks up files that are not currently "
-            "being processed. Runs every 6 hours by default."
+            "being processed. Skips password-protected or broken PDFs and stops "
+            "after 3 automatic attempts per file. Runs every 6 hours by default."
         ),
         "task_name": "app.tasks.batch_tasks.reprocess_failed_documents",
         "enabled": True,
