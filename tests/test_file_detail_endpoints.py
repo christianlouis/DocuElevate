@@ -507,8 +507,7 @@ class TestFileDetailView:
         response = client.get(f"/files/{file_record.id}/process")
         assert response.status_code == 200
         # Check that response contains branching visualization elements
-        assert b"Process Flow Visualization" in response.content
-        assert b"Processing Status Summary" in response.content
+        assert b"Processing steps" in response.content
         # Should have upload branches
         assert b"Dropbox" in response.content or b"dropbox" in response.content
 
@@ -568,8 +567,6 @@ class TestFileDetailView:
 
         assert response.status_code == 200
         assert b"Completed with limitations" in response.content
-        assert b'<span class="count-badge success">2</span>' in response.content
-        assert b'<span class="count-badge skipped">1</span>' in response.content
 
     def test_file_detail_view_nonexistent(self, client: TestClient):
         """Test file detail view for nonexistent file."""

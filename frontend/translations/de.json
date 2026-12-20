@@ -3447,5 +3447,22 @@
   "tax_folder.download": "Herunterladen",
   "tax_folder.link_hours": "Link gültig für (Stunden)",
   "tax_folder.make_link": "Link für die Steuerberatung erstellen",
-  "tax_folder.link_once": "Wer diesen Link hat, kann die ZIP-Datei ohne Konto herunterladen, bis er abläuft. Er wird nur einmal angezeigt."
+  "tax_folder.link_once": "Wer diesen Link hat, kann die ZIP-Datei ohne Konto herunterladen, bis er abläuft. Er wird nur einmal angezeigt.",
+  "file_processing.title": "Verarbeitung",
+  "file_processing.f_id": "Datei-ID",
+  "file_processing.f_name": "Dateiname",
+  "file_processing.f_size": "Größe",
+  "file_processing.f_mime": "Typ",
+  "file_processing.f_created": "Erstellt",
+  "file_processing.f_pipeline": "Pipeline",
+  "file_processing.steps_heading": "Verarbeitungsschritte",
+  "file_processing.not_needed": "Für dieses Dokument nicht nötig",
+  "file_processing.retry_step": "Ab diesem Schritt wiederholen",
+  "file_processing.view_logs": "Vollständiges Protokoll anzeigen",
+  "file_processing.retry_processing": "Verarbeitung wiederholen",
+  "file_processing.no_logs": "Noch keine Protokolleinträge.",
+  "file_processing.metadata_heading": "Erkannte Daten",
+  "file_processing.technical_heading": "Technische Details",
+  "file_processing.history_heading": "Protokoll",
+  "file_processing.open_document": "Dokument öffnen"
 }

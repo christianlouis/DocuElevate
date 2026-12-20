@@ -3591,5 +3591,22 @@
   "tax_folder.download": "Download",
   "tax_folder.link_hours": "Link valid for (hours)",
   "tax_folder.make_link": "Create link for the tax adviser",
-  "tax_folder.link_once": "Anyone with this link can download the ZIP without an account until it expires. It is shown only once."
+  "tax_folder.link_once": "Anyone with this link can download the ZIP without an account until it expires. It is shown only once.",
+  "file_processing.title": "Processing",
+  "file_processing.f_id": "File ID",
+  "file_processing.f_name": "File name",
+  "file_processing.f_size": "Size",
+  "file_processing.f_mime": "Type",
+  "file_processing.f_created": "Created",
+  "file_processing.f_pipeline": "Pipeline",
+  "file_processing.steps_heading": "Processing steps",
+  "file_processing.not_needed": "Not needed for this document",
+  "file_processing.retry_step": "Retry from this step",
+  "file_processing.view_logs": "Show full log",
+  "file_processing.retry_processing": "Retry processing",
+  "file_processing.no_logs": "No log entries yet.",
+  "file_processing.metadata_heading": "Recognised data",
+  "file_processing.technical_heading": "Technical details",
+  "file_processing.history_heading": "Log",
+  "file_processing.open_document": "Open document"
 }
