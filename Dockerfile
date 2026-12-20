@@ -35,7 +35,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
 # Compiles Tailwind CSS (a devDependency) into the minified styles.css.
 # npm ci installs ALL deps (including devDependencies) so the tailwindcss CLI
 # is available; using --omit=dev would cause 'tailwindcss: not found'.
-FROM node:22.23.5-slim AS frontend-builder
+# Static output, so it is built once on the build machine, not per platform.
+FROM --platform=$BUILDPLATFORM node:22.23.5-slim AS frontend-builder
 
 # A clean installation must tolerate short registry/network interruptions.
 # Limiting sockets also avoids overwhelming small self-hosted Docker hosts.
@@ -53,7 +54,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ── Stage 4: Documentation builder ──────────────────────────────────────────
-FROM python:3.13.18-slim AS docs-builder
+FROM --platform=$BUILDPLATFORM python:3.13.18-slim AS docs-builder
 
 WORKDIR /docs
 
@@ -69,7 +70,7 @@ COPY mkdocs.yml /docs/mkdocs.yml
 RUN mkdocs build --config-file /docs/mkdocs.yml --site-dir /docs/docs_build
 
 # ── Stage 5: Runtime image ───────────────────────────────────────────────────
-FROM python:3.13.18-slim
+FROM python:3.13.18-slim AS runtime
 
 WORKDIR /app
 
@@ -132,3 +133,36 @@ EXPOSE 8000
 
 # Default command
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# ── Stage 6: Lite image (one container) ─────────────────────────────────────
+# Build with: docker build --target lite -t docuelevate:lite .
+# Adds an internal Redis and a process supervisor to the runtime image so that
+# web server, worker and beat run in one container with SQLite in /data.
+# See docs/SingleContainer.md.
+FROM runtime AS lite
+
+RUN apt-get -o Acquire::Retries=5 update --error-on=any \
+    && apt-get install -y --no-install-recommends redis-server \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir "supervisor==4.3.0" \
+    && groupadd --gid 1000 docuelevate \
+    && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin docuelevate \
+    && mkdir -p /etc/docuelevate /data
+
+COPY ./docker/lite/supervisord.conf /etc/docuelevate/supervisord.conf
+COPY --chmod=0755 ./docker/lite/entrypoint.sh /usr/local/bin/docuelevate-lite
+
+ENV DOCUELEVATE_DATA_DIR=/data
+
+VOLUME ["/data"]
+EXPOSE 8000
+STOPSIGNAL SIGTERM
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=5 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/diagnostic/healthz/ready', timeout=4)"
+
+ENTRYPOINT ["/usr/local/bin/docuelevate-lite"]
+CMD []
+
+# ── Final stage: full image (default target, unchanged behaviour) ───────────
+FROM runtime AS full

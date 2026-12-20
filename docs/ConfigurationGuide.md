@@ -8,6 +8,8 @@ Settings saved through the web UI are stored in the database and take effect wit
 
 ## Environment Variables
 
+The lite image (one container) adds a few container-level variables (`PUID`, `PGID`, `LITE_WORKER_CONCURRENCY`, `DOCUELEVATE_DATA_DIR`) and changes some defaults. They are listed in [One-container install (lite)](SingleContainer.md#container-settings).
+
 Configuration is primarily done through environment variables specified in a `.env` file.
 
 ### Core Settings
