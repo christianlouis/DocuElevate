@@ -54,7 +54,7 @@ from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils import text_repair
 from app.utils.ai_quality import levels, quality_info
-from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
@@ -2806,6 +2806,7 @@ async def ui_upload(
     # Sanitize the complete untrusted filename.  Sanitizing before any
     # platform-specific basename operation handles both slash conventions.
     safe_filename = sanitize_filename(file.filename)
+    require_upload_conversion(request, safe_filename, file.content_type)
 
     # Generate a unique filename with UUID to prevent overwriting and filename conflicts
     unique_id = str(uuid.uuid4())

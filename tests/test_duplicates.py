@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.models import FileRecord
 
@@ -434,8 +435,19 @@ class TestDuplicatesViewPage:
         assert b"view_orig.pdf" in response.content or b"view_hash" in response.content
 
     @pytest.mark.integration
-    def test_page_contains_near_dup_tab(self, client: TestClient):
-        """Page should include the Near-Duplicate Finder tab."""
-        response = client.get("/duplicates")
-        assert response.status_code == 200
-        assert b"Near-Duplicate Finder" in response.content or b"near" in response.content.lower()
+    @pytest.mark.parametrize("enabled", [False, True])
+    def test_page_contains_near_dup_tab(self, client: TestClient, db_session: Session, enabled: bool) -> None:
+        """Only vector-enabled instances offer similarity, while exact matches remain available."""
+        record = _make_file(db_session, filehash="vector-tab", filename="report.pdf")
+        with patch("app.config.settings.vector_index_enabled", enabled):
+            duplicates = client.get("/duplicates")
+            detail = client.get(f"/files/{record.id}/process")
+
+        assert duplicates.status_code == detail.status_code == 200
+        assert "report.pdf" in detail.text
+        assert "Exact Duplicates" in duplicates.text
+        assert 'id="tab-exact"' in duplicates.text
+        assert ('id="btn-near"' in duplicates.text) is enabled
+        assert ("findNearDups" in duplicates.text) is enabled
+        assert ('id="similar-documents-card"' in detail.text) is enabled
+        assert ("loadSimilarDocuments" in detail.text) is enabled

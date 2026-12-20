@@ -5,14 +5,20 @@ All file types listed here are supported by Gotenberg (the PDF-conversion servic
 used by DocuElevate) via its LibreOffice, Chromium, or Markdown routes.  This
 module is the single source of truth consumed by:
 
-  - app/api/files.py        (ui-upload endpoint)
-  - app/api/url_upload.py   (URL-upload endpoint)
+  - the UI, bulk, URL, intake and automation upload endpoints
   - app/tasks/imap_tasks.py (IMAP email-attachment ingestion)
-  - frontend/static/js/upload.js  (client-side validation mirror)
+  - app/views/base.py (browser upload validation and file pickers)
 
 Keep in sync with the OFFICE_EXTENSIONS / IMAGE_EXTENSIONS sets defined in
 app/tasks/convert_to_pdf.py.
 """
+
+import os
+
+from fastapi import HTTPException, Request, status
+
+from app.utils.features import feature_availability
+from app.utils.i18n import detect_language, translate
 
 # ---------------------------------------------------------------------------
 # Document / office MIME types (converted via Gotenberg LibreOffice route)
@@ -293,3 +299,24 @@ def get_allowed_types_for_categories(
             mime_types |= info["mime_types"]
             extensions |= info["extensions"]
     return frozenset(mime_types), frozenset(extensions)
+
+
+# These formats use Gotenberg's LibreOffice, HTML or Markdown routes.
+# Keep the complete catalog intact for configured instances and IMAP profiles.
+CONVERSION_MIME_TYPES, CONVERSION_EXTENSIONS = get_allowed_types_for_categories(
+    ["office", "opendocument", "text", "web"]
+)
+_CONVERSION_MIMES_LOWER = frozenset(mime.lower() for mime in CONVERSION_MIME_TYPES)
+
+
+def require_upload_conversion(request: Request, filename: str, content_type: str | None) -> None:
+    """Reject conversion-dependent uploads before storing them or scheduling work."""
+    if feature_availability().office_conversion:
+        return
+    extension = os.path.splitext(filename)[1].lower()
+    mime = (content_type or "").partition(";")[0].strip().lower()
+    if extension in CONVERSION_EXTENSIONS or mime in _CONVERSION_MIMES_LOWER:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=translate("features.office_conversion_required", detect_language(request)),
+        )

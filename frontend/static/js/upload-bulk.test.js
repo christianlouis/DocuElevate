@@ -232,6 +232,58 @@ test('adapter precheck skips unsupported files before worker add and forwards ex
   assert.equal(adapter.elements.globalUploadQueueSkipped.classList.contains('hidden'), true);
 });
 
+test('a disabled converter skips Office files without offering or accepting an override', async () => {
+  const adapter = modernAdapter();
+  const reason = 'translated conversion error';
+  adapter.window.uploadConfig = {
+    allowedExtensions: ['.pdf', '.jpg'],
+    allowedMimeTypes: ['application/pdf', 'image/jpeg'],
+    conversionExtensions: ['.docx'],
+    conversionMimeTypes: ['application/msword'],
+    conversionRequired: reason,
+  };
+  const doc = { name: 'contract.DOCX', type: 'application/octet-stream', size: 2 };
+  const renamed = { name: 'report.pdf', type: 'application/MSWord; charset=utf-8', size: 2 };
+  await adapter.window.processFiles([doc, renamed]);
+  const rows = adapter.elements.globalUploadQueueSkippedRows.children;
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.ok(row.children[0].includes(reason));
+    assert.equal(row.children[1].children.length, 1);
+    assert.equal(row.children[1].children[0].textContent, 'Entfernen');
+  }
+  await adapter.window.processFiles([doc], { tryAnyway: true });
+  assert.equal(adapter.workers[0].messages.some(message => message.type === 'add'), false);
+
+  const pdf = { name: 'report.pdf', type: 'application/pdf', size: 2 };
+  const image = { name: 'scan.jpg', type: 'image/jpeg', size: 2 };
+  await adapter.window.processFiles([doc, pdf, image]);
+  const added = adapter.workers[0].messages.find(message => message.type === 'add');
+  assert.deepEqual(Array.from(added.files), [pdf, image]);
+});
+
+test('legacy adapter warns once per batch if the global queue fails to load', () => {
+  const alerts = [];
+  const context = {
+    window: {
+      escapeHtml: String,
+      alert: message => alerts.push(message),
+      uploadConfig: {
+        conversionExtensions: ['.docx'],
+        conversionMimeTypes: ['application/msword'],
+        conversionRequired: 'translated conversion error',
+      },
+    },
+    document: { createElement: () => ({ querySelector: () => ({}) }) },
+  };
+  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, 'upload.js'), 'utf8'), context);
+  const doc = { name: 'contract.DOCX', type: 'application/octet-stream', size: 2 };
+  context.processFiles([doc, { name: 'report.pdf', type: 'application/msword', size: 2 }]);
+  assert.deepEqual(alerts, ['translated conversion error']);
+  context.window.uploadConfig = {};
+  assert.equal(context._uploadTypeError(doc), null);
+});
+
 test('clearing the queue cancels a selection awaiting controller startup', async () => {
   let release;
   const handshake = new Promise(resolve => { release = resolve; });

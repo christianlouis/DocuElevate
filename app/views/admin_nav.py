@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.config import settings
+from app.utils.features import feature_availability
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,9 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
         (
             AdminNavItem("statistics", "/admin/statistics", "fas fa-chart-column"),
             AdminNavItem("files", "/admin/files", "fas fa-folder-open"),
-            AdminNavItem("similarity", "/similarity", "fas fa-project-diagram"),
+            AdminNavItem(
+                "similarity", "/similarity", "fas fa-project-diagram", enabled=lambda: feature_availability().similarity
+            ),
         ),
     ),
     AdminNavGroup(

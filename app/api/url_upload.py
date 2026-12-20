@@ -17,8 +17,10 @@ from app.auth import require_login
 from app.config import settings
 from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.tasks.process_document import process_document
-from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
+from app.utils.features import feature_availability
 from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import detect_language, translate
 from app.utils.network import is_private_ip
 from app.utils.user_scope import get_document_upload_owner_id
 from app.utils.workdir_capacity import ensure_intake_capacity
@@ -175,6 +177,7 @@ async def process_url(
     safe_filename = sanitize_filename(original_filename)
     if not safe_filename:
         safe_filename = "download"
+    require_upload_conversion(request, safe_filename, None)
 
     # Download file with security measures
     # Initialize target_path to None to prevent UnboundLocalError in exception handlers
@@ -197,7 +200,10 @@ async def process_url(
 
                 # Validate content type
                 content_type = response.headers.get("Content-Type", "")
+                require_upload_conversion(request, safe_filename, content_type)
                 if not validate_file_type(content_type, safe_filename):
+                    if not feature_availability().office_conversion:
+                        raise HTTPException(400, translate("features.pdf_images_only", detect_language(request)))
                     raise HTTPException(
                         status_code=400,
                         detail=f"Unsupported file type: {content_type}. "

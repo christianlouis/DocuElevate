@@ -15,6 +15,8 @@ from app.auth import require_login  # noqa: F401
 from app.config import settings
 from app.database import SessionLocal, get_db  # noqa: F401
 from app.models import UserProfile
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, CONVERSION_EXTENSIONS, CONVERSION_MIME_TYPES
+from app.utils.features import feature_availability
 from app.utils.i18n import (
     SUPPORTED_LANGUAGES,
     detect_language,
@@ -208,10 +210,14 @@ def _inject_global_context(ctx: dict) -> None:
                 ctx.setdefault("upload_queue_delay_ms", settings.upload_queue_delay_ms)
                 ctx.setdefault("upload_max_file_size", settings.max_upload_size)
                 ctx.setdefault("upload_enable_deduplication", settings.enable_deduplication)
-                from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
 
-                ctx.setdefault("upload_allowed_extensions", sorted(ALLOWED_EXTENSIONS))
-                ctx.setdefault("upload_allowed_mime_types", sorted(ALLOWED_MIME_TYPES))
+                conversion = feature_availability().office_conversion
+                blocked_extensions = frozenset() if conversion else CONVERSION_EXTENSIONS
+                blocked_mimes = frozenset() if conversion else CONVERSION_MIME_TYPES
+                ctx.setdefault("upload_allowed_extensions", sorted(ALLOWED_EXTENSIONS - blocked_extensions))
+                ctx.setdefault("upload_allowed_mime_types", sorted(ALLOWED_MIME_TYPES - blocked_mimes))
+                ctx.setdefault("upload_conversion_extensions", sorted(blocked_extensions))
+                ctx.setdefault("upload_conversion_mime_types", sorted(blocked_mimes))
 
         # --- Hydrate session language from DB (once per session) ---
         # If the session doesn't have a preferred_language yet but the user

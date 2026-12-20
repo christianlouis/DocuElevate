@@ -1609,6 +1609,7 @@ class TestDuplicatesPage:
 
 
 @pytest.mark.unit
+@patch("app.config.settings.vector_index_enabled", True)
 class TestSimilarityDashboardPage:
     """Tests for GET /similarity endpoint."""
 

@@ -2,6 +2,17 @@
 {% block title %}{{ _("upload.page_title") }}{% endblock %}
 
 {% block content %}
+{% set office_conversion = feature_availability().office_conversion %}
+{% set picker_types = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/*"
+] if office_conversion else ["application/pdf", "image/*"] %}
 <div class="flex flex-col items-center justify-center p-4 sm:p-8">
   <h1 class="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8">{{ _("upload.page_title") }}</h1>
 
@@ -58,7 +69,7 @@
           name="files"
           multiple
           aria-label="{{ _('upload.select_file') }}"
-          accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*"
+          accept="{{ picker_types | join(',') }}"
         />
         <!-- Browse Files button (all devices) -->
         <button
@@ -69,7 +80,7 @@
           <i class="fas fa-folder-open mr-2" aria-hidden="true"></i> {{ _("upload.browse_button") }}
         </button>
         <div class="text-sm text-gray-500 mt-2">
-          <p>{{ _("upload.file_types") }}</p>
+          <p>{{ _("upload.file_types") if office_conversion else _("features.pdf_images_only") }}</p>
           <p>{{ _("upload.file_size_hint") }}</p>
         </div>
       </div>
@@ -114,7 +125,7 @@
             required
           />
           <p class="text-sm text-gray-500 mt-1">
-            {{ _("upload.url_description") }}
+            {{ _("upload.url_description") if office_conversion else _("features.pdf_image_url") }}
           </p>
         </div>
         <div>

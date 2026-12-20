@@ -18,7 +18,7 @@ from app.models import DocumentIntake
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
-from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
 from app.utils.filename_utils import sanitize_filename
 from app.utils.user_scope import get_current_owner_id
 from app.utils.workdir_capacity import ensure_intake_capacity
@@ -142,6 +142,7 @@ async def intake_document(
     # Sanitize the complete untrusted filename so Windows-style separators
     # cannot bypass the sanitizer when the service runs on POSIX.
     safe_filename = sanitize_filename(file.filename or "document") or "document"
+    require_upload_conversion(request, safe_filename, file.content_type)
     extension = os.path.splitext(safe_filename)[1].lower()
     content_type = (file.content_type or "").split(";", 1)[0].strip().lower()
     supported_type = extension in ALLOWED_EXTENSIONS if extension else content_type in ALLOWED_MIME_TYPES

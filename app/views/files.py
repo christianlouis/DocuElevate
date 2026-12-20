@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
-from app.utils.features import require_feature
+from app.utils.features import feature_availability, require_feature
 from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
@@ -267,7 +267,7 @@ def files_page(
                 "ocr_quality_threshold": settings.text_quality_threshold,
                 "mime_types": mime_types,
                 "active_filters": _active_filter_chips(current_params),
-                "fulltext_enabled": settings.enable_search,
+                "fulltext_enabled": feature_availability().search,
                 "upload_concurrency": settings.upload_concurrency,
                 "upload_queue_owner": hashlib.sha256(
                     (get_current_owner_id(request) or "single-user").encode(), usedforsecurity=False
@@ -290,6 +290,7 @@ def files_page(
                 "files": [],
                 "pagination": {"page": 1, "per_page": per_page, "total": 0, "pages": 0},
                 "error": str(e),
+                "fulltext_enabled": feature_availability().search,
                 "upload_concurrency": settings.upload_concurrency,
                 "upload_queue_owner": hashlib.sha256(
                     (get_current_owner_id(request) or "single-user").encode(), usedforsecurity=False
@@ -1487,6 +1488,9 @@ def similarity_dashboard_page(
     """
     from app.config import settings
     from app.models import FileRecord
+
+    if not feature_availability().similarity:
+        raise HTTPException(status_code=404)
 
     try:
         accessible_files = apply_owner_filter(db.query(FileRecord), request)

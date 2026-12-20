@@ -34,6 +34,7 @@ from app.auth import get_current_user
 from app.config import settings
 from app.database import get_db
 from app.models import AutomationHook
+from app.utils.allowed_types import require_upload_conversion
 from app.utils.automation_hooks import SAMPLE_PAYLOADS, get_event_owner_id
 from app.utils.filename_utils import sanitize_filename
 from app.utils.network import is_private_ip
@@ -339,6 +340,7 @@ def action_upload(
             check_upload_allowed(db, str(owner_id), get_user_tier_id(db, str(owner_id)))
         except QuotaExceeded as exc:
             raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)) from exc
+    require_upload_conversion(request, safe_filename, file.content_type)
     workdir = settings.workdir or tempfile.gettempdir()
     ensure_intake_capacity(workdir)
     upload_dir = os.path.join(workdir, "uploads")

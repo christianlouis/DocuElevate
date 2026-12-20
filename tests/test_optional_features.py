@@ -213,6 +213,7 @@ def test_inbound_pipeline_trigger_is_not_an_outgoing_webhook(client, features_of
 
 
 @pytest.mark.integration
+@patch.object(settings, "vector_index_enabled", True)
 def test_search_page_hides_chat_and_saved_searches(client, features_off) -> None:
     """The chat tabs and the saved-search bar are hidden and the page does not call their APIs."""
     features_off("document_chat", "saved_searches")
@@ -247,8 +248,11 @@ def test_search_hides_pipeline_editor_link(client, features_off) -> None:
 
 
 @pytest.mark.integration
-def test_search_page_shows_chat_when_on(client) -> None:
-    """With the features on, nothing is hidden."""
+def test_search_page_shows_chat_when_on(client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the features and the vector index on, nothing is hidden."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "vector_index_enabled", True)
     html = client.get("/search").text
     tabs = html.split('class="search-mode-tabs"', 1)[1].split(">", 1)[0]
     assert "hidden" not in tabs

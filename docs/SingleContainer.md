@@ -28,13 +28,24 @@ Then create your own admin account under **Admin → Users**. As soon as a datab
 | Database | PostgreSQL | SQLite in `/data/db` (WAL mode, automatic backups in `/data/workdir/backups`) |
 | OCR | Tesseract | Tesseract (same) |
 | AI | any provider | any provider; none is bundled, see [Local AI](#local-ai) |
-| Full-text search | Meilisearch | **off**; the document list searches the database |
-| Similar documents, knowledge search | Qdrant | **off** |
-| Office files (DOCX, XLSX, ...) | Gotenberg | **off**; PDFs and images work, office files are refused with a message |
+| Full-text search | Meilisearch | **off**. Search by filename in **Documents**. |
+| Similar documents, knowledge search | Qdrant | **off**. Exact duplicates are still available. |
+| Office files (DOCX, XLSX, ...) | Gotenberg | **off**. The upload picker offers PDFs and images. |
 
 Each part that is off can be switched back on by pointing lite at an external service, for example `-e GOTENBERG_URL=http://gotenberg:3000`, `-e ENABLE_SEARCH=true -e MEILISEARCH_URL=...` or `-e VECTOR_INDEX_ENABLED=true -e VECTOR_INDEX_URL=...`.
 
 On start the container prints which features are on and off.
+
+### Using lite without external services
+
+- With `ENABLE_SEARCH=false`, **Advanced search** is hidden. Bookmarks to `/search` open the document list
+  with the same search term.
+- With `VECTOR_INDEX_ENABLED=false`, the similarity dashboard, similar documents, near-duplicate finder
+  and knowledge chat are hidden. Chat also requires `FEATURE_DOCUMENT_CHAT=true`.
+- With an empty `GOTENBERG_URL`, the web uploader skips Office, OpenDocument, text, HTML and Markdown files.
+  The upload API returns **415 Unsupported Media Type** before storing or queuing the file.
+  Export the document as a PDF and upload it again. Image uploads are accepted, but the worker still
+  needs Gotenberg to convert them to PDF.
 
 ### Why Redis is still inside
 

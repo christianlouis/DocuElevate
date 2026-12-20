@@ -157,8 +157,8 @@ class TestFilesView:
         # Removing the status keeps the search, the other filter and the sorting.
         assert 'href="/files?search=tax&amp;mime_type=application%2Fpdf&amp;sort_by=id"' in content
         assert 'href="/files?search=tax&amp;status=completed&amp;sort_by=id"' in content
-        # The search term is carried over to the advanced search.
-        assert 'href="/search?q=tax" id="advancedSearchLink"' in content
+        # Full-text search is off here, so there is no advanced search to carry the term to (#1616).
+        assert 'id="advancedSearchLink"' not in content
         assert 'value="tax"' in content
 
     def test_files_view_empty_state(self, client: TestClient):
