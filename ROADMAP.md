@@ -55,13 +55,14 @@ A hosted offer sells operation, not locked features.
 | Release | Name | It is done when | Milestones |
 |---|---|---|---|
 | **1.0** | Familienpost | Mail arrives safely, stacks are split, incomplete scans are noticed, and every document reaches the right person. Two family members have received their documents out of the shared history. | Kernjob, Trennung |
-| 1.x | (no names) | One milestone at a time: agents can read the documents, receipts and property files are structured for tax, invited members find their way in, questions can be answered without logging in, deadlines and tax are covered, the app reports crashes | Kontext für Agenten, Belege und Steuer, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche |
-| **2.0** | Offen für alle | Someone who is not the maintainer runs DocuElevate with one `docker run` and files the first letter within ten minutes | Selbstbetrieb, Einstieg |
-| **3.0** | Gehostet | A Tribe can sign up, try for 30 days, pay and leave | SaaS |
+| **Major candidates** | named when they ship | A whole new aspect of the product is finished: one large milestone complete, with the Definition of Done met. Whichever is finished first becomes 2.0, the next one 3.0, and so on. | Belege und Steuer, Kontext für Agenten, Selbstbetrieb, SaaS |
+| Minor | no names | A smaller milestone, or a part of a large one that users notice | Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Einstieg, Oberfläche |
 
-How version numbers are produced (patch on every merge, minor and major by
-hand) is being decided separately; see [MILESTONES.md](MILESTONES.md). Until
-1.0 the number only counts up.
+Only 1.0 has a fixed number and name. The maintainer decided on 2026-12-20
+that a major release stands for a whole new aspect that is completely done,
+for example the tax groundwork for self-employed people. So there are no
+fixed targets "2.0 = self-hosting" or "3.0 = hosted" any more. How version
+numbers are produced is described in [MILESTONES.md](MILESTONES.md).
 
 The only release name that exists in `release_names.json` and is already
 released:
@@ -125,7 +126,7 @@ without login.
 
 Einstieg beyond the mail address (#1535, #1536, #1537, #1151, and the landing
 page for self-employed people, #1625), the rest of Oberfläche, the whole SaaS
-milestone (not started on purpose before 2.0), and everything in Später.
+milestone (not started on purpose yet), and everything in Später.
 
 ## Waiting for the maintainer
 
@@ -139,7 +140,6 @@ is.
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | Kernjob | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
 | #1513 | Restore drill: bring production back from backup once, and time it | Kernjob | high |
-| #1587 | Send one daily mail with all open questions and answer links | Ohne Login | high |
 | #1593 | Give a login to a Tribe member who exists only as a profile | Mitglieder an Bord | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | Kernjob | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
@@ -148,7 +148,7 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
-| #1590 | Answer questions and upload documents through a Telegram bot | Ohne Login | low |
+| #1626 | Let a Tribe admin connect the app for a member without a password | Ohne Login | medium |
 | #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | Mitglieder an Bord | low |
 <!-- /generated:waiting -->
 
@@ -288,16 +288,16 @@ Epic: #1603. Open: 9 ready, 2 needs decision, 2 needs concept.
 
 ### Ohne Login
 
-Epic: #1591. Open: 1 ready, 3 blocked, 2 needs decision.
+Epic: #1591. Open: 1 ready, 4 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1585 | Answer every "Needs you" item through one question model with fixed answers | ready | high |
 | #1586 | Answer a single open question from a link without signing in | blocked | high |
-| #1588 | Open and answer a question straight from the push notification | blocked | medium |
+| #1587 | Send one daily mail with all open questions and answer links | blocked | high |
+| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 | #1589 | Answer questions from webhooks, API tokens and the calendar feed | blocked | low |
-| #1587 | Send one daily mail with all open questions and answer links | needs decision | high |
-| #1590 | Answer questions and upload documents through a Telegram bot | needs decision | low |
+| #1626 | Let a Tribe admin connect the app for a member without a password | needs decision | medium |
 
 ### Nach dem Ablegen
 

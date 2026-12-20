@@ -28,7 +28,8 @@ MUTED = "#5b6676"
 LINE = "#d9dee6"
 PAPER = "#f6f4ef"
 CARD = "#ffffff"
-RELEASE_COLOURS = {"1.0": "#0f766e", "1.x": "#3b6fb6", "2.0": "#b45309", "3.0": "#7c3aed"}
+RELEASE_COLOURS = {"1.0": "#0f766e", "minor": "#3b6fb6", "major": "#b45309"}
+RELEASE_LABEL = {"1.0": "1.0", "minor": "Minor", "major": "Major"}
 
 # (milestone on GitHub, release, column, {lang: (name, line 1, line 2)})
 MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
@@ -52,7 +53,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Selbstbetrieb",
-        "2.0",
+        "major",
         0,
         {
             "en": ("Self-hosting", "One container for NAS, Raspberry Pi", "or a small VM, with local AI"),
@@ -61,7 +62,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Kontext für Agenten",
-        "1.x",
+        "major",
         0,
         {
             "en": ("Context for agents", "A readable note beside every PDF,", "MCP with rights for AI agents"),
@@ -70,7 +71,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Belege und Steuer",
-        "1.x",
+        "major",
         1,
         {
             "en": ("Receipts and tax", "From a box of receipts to a file", "your tax adviser and tools can use"),
@@ -79,7 +80,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Mitglieder an Bord",
-        "1.x",
+        "minor",
         1,
         {
             "en": ("Members on board", "From the invitation to your own", "documents in a few minutes"),
@@ -88,7 +89,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Ohne Login",
-        "1.x",
+        "minor",
         1,
         {
             "en": ("Without login", "Answer questions by link, mail,", "push or your assistant"),
@@ -97,7 +98,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Nach dem Ablegen",
-        "1.x",
+        "minor",
         1,
         {
             "en": ("After filing", "Deadlines, payments, tax folder,", "e-invoices, contracts"),
@@ -106,7 +107,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Mobile",
-        "1.x",
+        "minor",
         2,
         {
             "en": ("Mobile", "The app shows what needs you", "and lets you fix it"),
@@ -115,7 +116,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Einstieg",
-        "2.0",
+        "minor",
         2,
         {
             "en": ("Getting started", "First filed letter in ten minutes,", "own mail address, measured quality"),
@@ -124,7 +125,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "Oberfläche",
-        "1.x",
+        "minor",
         2,
         {
             "en": ("Interface", "Slim pages, account area,", "admin area"),
@@ -133,7 +134,7 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
     ),
     (
         "SaaS",
-        "3.0",
+        "major",
         2,
         {
             "en": ("Hosted", "Sign up, try for 30 days, pay", "per Tribe, leave any time"),
@@ -151,10 +152,9 @@ TEXT = {
         "done": "{closed} of {total} done",
         "releases": [
             ("1.0", "Familienpost", "Everyone's mail, read, split, filed for the right person"),
-            ("2.0", "Offen für alle", "Anyone runs it with one docker run"),
-            ("3.0", "Gehostet", "Sign up, try, pay per Tribe"),
+            ("major", "Major candidate", "A whole new aspect, completely done. Next in line: 2.0"),
+            ("minor", "Minor release", "A smaller milestone or a noticeable part of a big one"),
         ],
-        "minor": "1.x  one step at a time between the big releases",
         "asof": "As of {date}. Progress counts issues on GitHub.",
     },
     "de": {
@@ -165,10 +165,9 @@ TEXT = {
         "done": "{closed} von {total} erledigt",
         "releases": [
             ("1.0", "Familienpost", "Die Post aller: gelesen, getrennt, richtig abgelegt"),
-            ("2.0", "Offen für alle", "Jeder betreibt es mit einem docker run"),
-            ("3.0", "Gehostet", "Anmelden, testen, pro Tribe bezahlen"),
+            ("major", "Major-Kandidat", "Ein ganzer neuer Aspekt, komplett fertig. Der nächste wird 2.0"),
+            ("minor", "Minor-Release", "Ein kleinerer Milestone oder ein spürbarer Teil eines großen"),
         ],
-        "minor": "1.x  Schritt für Schritt zwischen den großen Releases",
         "asof": "Stand {date}. Der Fortschritt zählt Issues auf GitHub.",
     },
 }
@@ -213,8 +212,8 @@ def _card(
         f'<circle cx="{x + 34}" cy="{y + 28}" r="13" fill="{INK}"/>',
         _text(x + 34, y + 33, str(order), 13, "#ffffff", 700, "middle"),
         _text(x + 56, y + 34, names[0], 18, INK, 700),
-        f'<rect x="{x + COL_W - 62}" y="{y + 15}" width="46" height="24" rx="12" fill="{colour}"/>',
-        _text(x + COL_W - 39, y + 32, release, 13, "#ffffff", 700, "middle"),
+        f'<rect x="{x + COL_W - 74}" y="{y + 15}" width="58" height="24" rx="12" fill="{colour}"/>',
+        _text(x + COL_W - 45, y + 32, RELEASE_LABEL[release], 13, "#ffffff", 700, "middle"),
         _text(x + 20, y + 56, names[1], 13, MUTED),
         _text(x + 20, y + 73, names[2], 13, MUTED),
         f'<rect x="{x + 20}" y="{y + 84}" width="{bar_w}" height="6" rx="3" fill="{LINE}"/>',
@@ -233,7 +232,7 @@ def render(lang: str, counts: dict[str, tuple[int, int]]) -> str:
     rows = [sum(1 for m in MILESTONES if m[2] == col) for col in range(3)]
     body_h = max(rows) * (CARD_H + CARD_GAP)
     footer_y = TOP + 44 + body_h + 16
-    height = footer_y + 150
+    height = footer_y + 128
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {height}" width="{WIDTH}" height="{height}" '
         f'role="img" aria-label="{escape(t["title"])}" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
@@ -275,15 +274,12 @@ def render(lang: str, counts: dict[str, tuple[int, int]]) -> str:
     for index, (number, name, line) in enumerate(t["releases"]):
         rx = COL_X[index]
         colour = RELEASE_COLOURS[number]
-        out.append(f'<rect x="{rx}" y="{footer_y + 22}" width="52" height="28" rx="14" fill="{colour}"/>')
-        out.append(_text(rx + 26, footer_y + 41, number, 14, "#ffffff", 700, "middle"))
-        out.append(_text(rx + 64, footer_y + 42, name, 18, INK, 700))
+        out.append(f'<rect x="{rx}" y="{footer_y + 22}" width="62" height="28" rx="14" fill="{colour}"/>')
+        out.append(_text(rx + 31, footer_y + 41, RELEASE_LABEL[number], 14, "#ffffff", 700, "middle"))
+        out.append(_text(rx + 74, footer_y + 42, name, 18, INK, 700))
         out.append(_text(rx, footer_y + 72, line, 13, MUTED))
-    out.append(f'<rect x="40" y="{footer_y + 94}" width="52" height="28" rx="14" fill="{RELEASE_COLOURS["1.x"]}"/>')
-    out.append(_text(66, footer_y + 113, "1.x", 14, "#ffffff", 700, "middle"))
-    out.append(_text(104, footer_y + 113, t["minor"][5:], 13, MUTED))
     today = datetime.datetime.now(tz=datetime.UTC).date().isoformat()
-    out.append(_text(WIDTH - 40, footer_y + 113, t["asof"].format(date=today), 12, MUTED, 400, "end"))
+    out.append(_text(WIDTH - 40, footer_y + 104, t["asof"].format(date=today), 12, MUTED, 400, "end"))
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
