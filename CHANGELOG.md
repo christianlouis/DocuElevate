@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.268.0 (2026-12-20)
+
+### Features
+
+- **einvoice**: Read ZUGFeRD, Factur-X and XRechnung data from PDFs (#1559)
+  ([#1574](https://github.com/christianlouis/DocuElevate/pull/1574),
+  [`9e2a50e`](https://github.com/christianlouis/DocuElevate/commit/9e2a50ea3eb843b04be685d053746f8c83871d20))
+
+
 ## v0.267.1 (2026-12-20)
 
 ### Bug Fixes
