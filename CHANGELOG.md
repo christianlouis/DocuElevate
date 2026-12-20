@@ -18,6 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#1660](https://github.com/christianlouis/DocuElevate/pull/1660),
   [`9507b30`](https://github.com/christianlouis/DocuElevate/commit/9507b300e678173de88f629a98b3eaf8d8ad483c))
 
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`37605a4`](https://github.com/christianlouis/DocuElevate/commit/37605a46c79920bae8143cf3b737ae18b3aa84ab))
+
+- **roadmap**: Refresh open work after the optional feature switches
+  ([#1662](https://github.com/christianlouis/DocuElevate/pull/1662),
+  [`f82ee13`](https://github.com/christianlouis/DocuElevate/commit/f82ee13a425fa6b9c2c17dce953ef27f3d37c5a7))
+
+
+## Unreleased
+
+### Continuous Integration
+
+- Run the test suite in parallel with pytest-xdist
+  ([#1660](https://github.com/christianlouis/DocuElevate/pull/1660),
+  [`9507b30`](https://github.com/christianlouis/DocuElevate/commit/9507b300e678173de88f629a98b3eaf8d8ad483c))
+
 
 ## v0.272.6 (2026-12-20)
 
