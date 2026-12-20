@@ -104,6 +104,12 @@
 - **Learning.** SDK 55 removes `tar` and introduces Zod through Expo CLI. The Expo CLI 55.0.37 override uses patched Zod 4.6.7. The published CLI's plugin metadata, output and MCP command schemas pass validation with this version.
 - **Prevention.** Keep Expo, React Native, native modules, Metro, Node and the EAS Xcode image on the SDK's supported versions. Audit the regenerated lockfile for both remaining and newly introduced advisories. Declare the SDK-matched Babel preset directly because the app's Babel configuration resolves it by name.
 
+## 2026-12-20 - Patch the Sentry CLI's HTTP client in mobile builds (#1498)
+
+- **Vulnerability.** The mobile override pinned Undici 6.29.1, which has four [Snyk advisories](https://security.snyk.io/package/npm/undici/6.29.1).
+- **Learning.** Adding the Sentry CLI activated that previously unused override in the build toolchain.
+- **Prevention.** Pin Undici 6.29.2 and check the resolved dependency tree and Snyk results when adding build tools.
+
 ## 2026-12-15 - [Scope the home page statistics to the signed-in user]
 
 - **Vulnerability.** In multi-user mode the home page counted all `FileRecord` rows without an owner filter and showed the instance totals (all files, files with OCR, today, this month) to every signed-in user. The admin decision for the platform row read `request.session["user"]` directly.
