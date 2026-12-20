@@ -1,6 +1,8 @@
 """Tests for the file sharing API (FileShare model and /api/files/{id}/shares endpoints)."""
 
 import pytest
+from fastapi import Request
+from sqlalchemy.orm import Session
 
 from app.models import (
     FILE_SHARE_ROLE_EDITOR,
@@ -151,7 +153,7 @@ class TestGetFileRole:
         assert get_file_role(f, "alice", db_session) == "owner"
         assert get_file_role(f, "bob", db_session) is None
 
-    def test_unowned_file_returns_viewer_when_setting_allows(self, db_session, monkeypatch):
+    def test_unowned_file_requires_tenant_membership(self, db_session, monkeypatch):
         from app.utils import user_scope
 
         monkeypatch.setattr(user_scope.settings, "multi_user_enabled", True)
@@ -159,6 +161,34 @@ class TestGetFileRole:
         f = _create_unowned_file(db_session)
         role = user_scope.get_file_role(f, "anyone", db_session)
         assert role is None
+
+    @pytest.mark.parametrize("visible", [False, True])
+    def test_unowned_file_role_matches_list_scope(
+        self, db_session: Session, monkeypatch: pytest.MonkeyPatch, visible: bool
+    ) -> None:
+        """A missing owner never gives another Tribe access through a direct file lookup."""
+        from app.utils import user_scope
+
+        monkeypatch.setattr(user_scope.settings, "multi_user_enabled", True)
+        monkeypatch.setattr(user_scope.settings, "unowned_docs_visible_to_all", visible)
+        record = _create_unowned_file(db_session)
+        _, other_tribe = ensure_personal_scope(db_session, "bob", record.tenant_id)
+        assert other_tribe != record.tribe_id
+        request = Request({"type": "http"})
+        monkeypatch.setattr(user_scope, "get_current_owner_id", lambda request: "bob")
+
+        def check(expected: str | None) -> None:
+            query = db_session.query(FileRecord).filter(FileRecord.id == record.id)
+            listed = user_scope.apply_owner_filter(query, request).first()
+            assert (listed is not None) == (expected is not None)
+            assert user_scope.get_file_role(record, "bob", db_session) == expected
+
+        check(None)
+        _add_tribe_member(db_session, record, "bob")
+        check(FILE_SHARE_ROLE_VIEWER)
+        record.is_private = True
+        db_session.flush()
+        check(None)
 
     def test_none_user_returns_none(self, db_session, monkeypatch):
         from app.config import settings as real_settings

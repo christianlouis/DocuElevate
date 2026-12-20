@@ -249,9 +249,9 @@ SETTING_METADATA = {
     "unowned_docs_visible_to_all": {
         "category": "Authentication",
         "description": (
-            "In multi-user mode, controls whether documents without an owner are visible to all users. "
-            "When True, unowned documents appear alongside each user's own files. "
-            "When False, only admins can see unowned documents."
+            "Include unclaimed documents in discovery within the user's Tribes. "
+            "This setting never grants access across Tribes. Members can already view "
+            "non-private documents in their own Tribes."
         ),
         "type": "boolean",
         "sensitive": False,

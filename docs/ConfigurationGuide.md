@@ -583,7 +583,7 @@ Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP
 | `SESSION_LIFETIME_DAYS` | Number of days before a server-side session expires. Default: `30`. |
 | `SESSION_LIFETIME_CUSTOM_DAYS` | Override for `SESSION_LIFETIME_DAYS` when set.        |
 | `QR_LOGIN_CHALLENGE_TTL_SECONDS` | How long a QR login challenge is valid (seconds). Default: `120`. |
-| `UNOWNED_DOCS_VISIBLE_TO_ALL` | Show documents without an owner to every authenticated user. Default: `false`. |
+| `UNOWNED_DOCS_VISIBLE_TO_ALL` | Include unclaimed documents in discovery within the user's Tribes. Default: `false`. |
 | `ADMIN_USERNAME`        | Username for basic authentication (when not using OIDC).     |
 | `ADMIN_PASSWORD`        | Password for basic authentication (when not using OIDC).     |
 | `ADMIN_GROUP_NAME`      | Group name in OIDC claims that grants admin access. Default: `admin`. |
@@ -648,7 +648,7 @@ Uploads, search results, and file management are scoped to the individual user a
 settings such as the database and shared AI/OCR infrastructure remain global; user integrations and
 their credentials are stored in the database and scoped to their owner rather than shared globally.
 
-Admin users (determined by `ADMIN_GROUP_NAME`) bypass the user filter and can see all documents.
+Instance administrators follow the same document access rules as other users.
 
 Requires `AUTH_ENABLED=true`.
 
@@ -656,7 +656,7 @@ Requires `AUTH_ENABLED=true`.
 |-----------------------------|---------------------------------------------------------------------------------|-------------|
 | `MULTI_USER_ENABLED`        | Enable multi-user mode with individual document spaces per user.               | `false`*    |
 | `DEFAULT_DAILY_UPLOAD_LIMIT`| Maximum document uploads allowed per user per day. `0` = unlimited.            | `0`         |
-| `UNOWNED_DOCS_VISIBLE_TO_ALL` | Show unclaimed documents (no owner) to all users. When `false`, only admins see them. | `true`* |
+| `UNOWNED_DOCS_VISIBLE_TO_ALL` | Include unclaimed documents in discovery within the user's Tribes. | `false` |
 | `DEFAULT_OWNER_ID`          | Automatically assign this owner to newly ingested documents without a session (e.g. IMAP, API). Leave empty to keep unowned. | *(empty)* |
 
 \* These are compatibility fallbacks for embedding DocuElevate without
@@ -685,13 +685,19 @@ without a user session have `owner_id = NULL` unless `DEFAULT_OWNER_ID` is set. 
 Documents ingested via **per-user integrations** (IMAP or Watch Folder integrations configured through
 the Integrations dashboard) are automatically attributed to the owning user's `owner_id` and are never unclaimed.
 
-- When `UNOWNED_DOCS_VISIBLE_TO_ALL=true`, every authenticated user sees unclaimed
-  documents alongside their own files. This allows users to discover and claim them.
-- When `UNOWNED_DOCS_VISIBLE_TO_ALL=false`, only admins can see unclaimed documents.
+In multi-user mode, members can view non-private documents in their own Tribe even when
+the owner is missing. A named share can grant access to a non-private document in another
+Tribe of the same tenant. These rules apply to both document lists and direct file access
+with either value of `UNOWNED_DOCS_VISIBLE_TO_ALL`.
+
+Unassigned intake goes to a separate quarantine Tribe. If it has no members and no explicit
+shares, enabling the setting gives nobody access. Verify the intended owner and Tribe before
+planning any recovery.
 
 #### Claiming Documents
 
-Users can claim unclaimed documents via the API:
+Users can claim unowned documents they can already see. Claiming moves a document to the
+claimant's personal Tribe.
 
 - **`POST /api/files/{file_id}/claim`** — Claim a single unclaimed document.
 - **`POST /api/files/bulk-claim`** — Claim multiple unclaimed documents at once.
@@ -701,10 +707,10 @@ by another user.
 
 #### Admin Owner Assignment
 
-Admins can assign ownership of documents to any user:
-
-- **`POST /api/files/assign-owner?owner_id=<user_id>`** — Assign all unclaimed documents to
-  the specified user, or pass a `file_ids` JSON body to assign specific files.
+Tribe admins can assign non-private, unclaimed documents to members of the same Tribe.
+Use **`POST /api/files/assign-owner?owner_id=<user_id>&file_ids=1&file_ids=2`** to select
+specific files. Omitting `file_ids` assigns every eligible document across the Tribes where
+the caller is an admin and the recipient is a member.
 
 The `DEFAULT_OWNER_ID` setting can also be configured via the Settings page, which provides an
 autocomplete field that searches existing users by substring.
