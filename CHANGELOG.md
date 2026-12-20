@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- Run the test suite in parallel with pytest-xdist
+  ([#1660](https://github.com/christianlouis/DocuElevate/pull/1660),
+  [`9507b30`](https://github.com/christianlouis/DocuElevate/commit/9507b300e678173de88f629a98b3eaf8d8ad483c))
+
+
 ## v0.272.6 (2026-12-20)
 
 ### Features
