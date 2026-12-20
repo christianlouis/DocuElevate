@@ -1,7 +1,5 @@
 """Read-only, visibility-scoped counts for the admin statistics page."""
 
-import hashlib
-import json
 from collections import Counter
 from typing import Any
 
@@ -95,8 +93,10 @@ def document_statistics(db: Session, request: Request) -> dict[str, Any]:
             .filter(TribeMembership.user_id == owner)
             .order_by(TribeMembership.tribe_id)
         ]
-    scope = (settings.multi_user_enabled, settings.unowned_docs_visible_to_all, owner, memberships)
-    key = "admin:statistics:" + hashlib.sha256(json.dumps(scope).encode()).hexdigest()
+    # The key only separates scopes; it holds identifiers, no secrets, so it is not hashed.
+    tribes = ",".join(f"{tenant}/{tribe}" for tenant, tribe in memberships)
+    mode = f"{int(bool(settings.multi_user_enabled))}{int(bool(settings.unowned_docs_visible_to_all))}"
+    key = f"admin:statistics:{mode}:{owner or '-'}:{tribes}"
     cached = cache_get(key)
     if cached is not None:
         return cached
