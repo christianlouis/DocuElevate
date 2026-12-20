@@ -66,6 +66,7 @@ from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
 from app.api.similarity import router as similarity_router
 from app.api.subscriptions import router as subscriptions_router
+from app.api.summary_backfill import router as summary_backfill_router
 from app.api.system_reset import router as system_reset_router
 from app.api.tax_folder import router as tax_folder_router  # Tax folder (#1530)
 from app.api.tax_items import router as tax_items_router  # Tax relevance (#1529)
@@ -141,6 +142,7 @@ router.include_router(intake_router)
 router.include_router(bulk_upload_router)
 router.include_router(notifications_router)
 router.include_router(scheduled_jobs_router)
+router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)
