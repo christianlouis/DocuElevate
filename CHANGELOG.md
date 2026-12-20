@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.270.0 (2026-12-20)
+
+### Features
+
+- **ai**: Short document description for new documents and backfill
+  ([#1575](https://github.com/christianlouis/DocuElevate/pull/1575),
+  [`58c1d51`](https://github.com/christianlouis/DocuElevate/commit/58c1d5151f925c0ce2ac3c0e596adcd7d3fed296))
+
+
 ## v0.269.0 (2026-12-20)
 
 ### Features
