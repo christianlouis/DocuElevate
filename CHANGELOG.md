@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.1 (2026-12-20)
+
+### Bug Fixes
+
+- **tribes**: Call the group "Tribe" everywhere users see it
+  ([#1628](https://github.com/christianlouis/DocuElevate/pull/1628),
+  [`d554f57`](https://github.com/christianlouis/DocuElevate/commit/d554f578442215e87190565a7a872aec3c2a7279))
+
+
 ## v0.272.0 (2026-12-20)
 
 ### Documentation
