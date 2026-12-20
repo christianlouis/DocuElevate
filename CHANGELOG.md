@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.12 (2026-12-20)
+
+### Bug Fixes
+
+- **ai**: Guard the summary backfill against wrong language guesses and repeat costs
+  ([#1670](https://github.com/christianlouis/DocuElevate/pull/1670),
+  [`ec6eabf`](https://github.com/christianlouis/DocuElevate/commit/ec6eabfc2d131aa561670751b1183e986e93036c))
+
+
 ## v0.272.11 (2026-12-20)
 
 ### Bug Fixes
