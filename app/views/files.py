@@ -275,6 +275,7 @@ def files_page(
                 "upload_queue_delay_ms": settings.upload_queue_delay_ms,
                 "upload_enable_deduplication": settings.enable_deduplication,
                 "open_split_proposals": count_open_split_proposals(db, request),
+                "multi_user_enabled": settings.multi_user_enabled,
             },
         )
     except Exception as e:

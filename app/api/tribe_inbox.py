@@ -18,8 +18,10 @@ from sqlalchemy import exists
 from sqlalchemy.orm import Session, aliased
 
 from app.api.tribes import _current_user_id, _require_admin
+from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, LearnedIdentifier
+from app.utils.document_transfer import drop_vector_chunks, queue_vector_reindex
 from app.utils.learned_identifiers import learn, suggest
 from app.utils.tribe_inbox import AUDIENCE_TRIBE, REASON_TRIBE_ASSIGNMENT, assign, members, pending_admins
 
@@ -87,6 +89,10 @@ def assign_document(request: Request, tribe_id: str, file_id: int, body: AssignB
     if not body.everyone and (not body.user_ids or not set(body.user_ids) <= tribe_members):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose members of this Tribe or everyone")
     already = {record.owner_id, *pending_admins(db, record)}
+    previous_owner = record.owner_id
+    if not body.everyone:
+        # Vector chunks carry the inbox owner; drop them before the owner changes.
+        drop_vector_chunks([record])
     targets = assign(
         db,
         record,
@@ -96,6 +102,8 @@ def assign_document(request: Request, tribe_id: str, file_id: int, body: AssignB
     )
     db.commit()
     logger.info("Tribe inbox document %s assigned to %d people", file_id, len(targets))
+    if record.owner_id != previous_owner and settings.vector_index_enabled:
+        queue_vector_reindex([file_id])
     try:
         if learn(db, record):
             db.commit()

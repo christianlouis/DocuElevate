@@ -1145,6 +1145,15 @@ Detection reads the text layer of each page and uses deterministic signals: sepa
 
 **Self-learning routing.** When a Tribe intake document belongs to exactly one person (sheet or inbox assignment, private, no further recipients), the labelled customer, contract, insurance and tax numbers and valid IBANs in its text are learned for that person (deterministic regexes, no AI). Only an HMAC keyed from `SESSION_SECRET` and the last four characters are stored (`learned_identifiers`); rotating `SESSION_SECRET` starts learning afresh. Before delivery (`finalize_document_storage`), a waiting document whose recognised numbers all belong to one and the same member is given to that member, provided at least one of them is not an IBAN (an account only says who pays, so an IBAN alone only yields a suggestion); a number learned for two members is ambiguous and routes nothing. Documents routed this way are not learned from. Inbox items carry a `suggestion` when the numbers point to one member.
 
+**Hand your documents to another Tribe member.** The owner of a document can make a fellow member of one of their Tribes its owner ("this is Julia's document, not mine"). Page: button "Give to someone else" on the document page and in the bulk bar of the document list (multi-user mode only).
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/files/owner-transfer/targets` | `targets`: `tribe_id`, `tribe_name`, `user_id`, `name` of every other member of your Tribes. Empty when you share no Tribe. |
+| `POST /api/files/owner-transfer` | Body `{"file_ids": [...], "user_id": "...", "tribe_id": "...", "visibility": "private"\|"tribe", "deliver": true}`. All or nothing: `404` unless you own every document, `400` unless you and the person are both members of `tribe_id`, `409` for a legal hold. |
+
+The documents move into `tribe_id` with the new owner. `visibility=private` (default) means only the new owner can read them, so you lose access; `tribe` makes them visible to every member. Deadlines and payments (`document_facts`) and tax items move with the document; your named shares are removed and your shared links revoked. Vector chunks are rebuilt for the new owner and the search payload refreshed. With `deliver`, a processed document is queued for the new owner's own destinations; copies already in your destinations stay. A private hand-over to one person also teaches the Tribe that person's numbers (see self-learning routing).
+
 **POST** `/api/files/{file_id}/split-proposal`
 
 Analyse one file now and store its proposal. Returns `status` (`single`, `proposed`, `needs_review`, `skipped` or `error`), `part_count`, `confidence` and `proposal` with `parts` (page ranges, reason, confidence) and `boundaries`. **GET** on the same path returns the stored proposal.

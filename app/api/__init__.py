@@ -26,6 +26,7 @@ from app.api.data_processors import router as data_processors_router
 from app.api.database import router as database_router
 from app.api.diagnostic import router as diagnostic_router
 from app.api.document_splits import router as document_splits_router
+from app.api.document_transfer import router as document_transfer_router
 from app.api.dropbox import router as dropbox_router
 from app.api.dropbox_imports import router as dropbox_imports_router
 from app.api.duplicates import router as duplicates_router
@@ -133,6 +134,7 @@ router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)
 router.include_router(carveout_router)
 router.include_router(tribe_inbox_router)
+router.include_router(document_transfer_router)
 router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router)
 router.include_router(imap_accounts_router)
