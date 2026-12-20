@@ -38,6 +38,7 @@ class StartRequest(BaseModel):
     days: int | None = Field(90, ge=1, le=36500, description="Only documents of the last N days; null = all")
     limit: int = Field(500, ge=1, le=20000)
     level: str = "standard"
+    fix_language: bool = Field(False, description="Also rewrite descriptions in the wrong language (de/en)")
 
 
 class CompareRequest(BaseModel):
@@ -59,14 +60,21 @@ def _check_level(level: str) -> None:
 def start(body: StartRequest, _admin: AdminUser) -> dict:
     """Queue the backfill. The quality level is chosen here and never raised automatically."""
     _check_level(body.level)
-    task = start_summary_backfill.delay(days=body.days, limit=body.limit, level=body.level)
+    task = start_summary_backfill.delay(
+        days=body.days, limit=body.limit, level=body.level, fix_language=body.fix_language
+    )
     return {"task_id": task.id, "days": body.days, "limit": body.limit, "level": body.level}
 
 
 @router.get("/progress")
-def progress(_admin: AdminUser, db: DbSession, days: int | None = Query(90, ge=1, le=36500)) -> dict:
+def progress(
+    _admin: AdminUser,
+    db: DbSession,
+    days: int | None = Query(90, ge=1, le=36500),
+    fix_language: bool = False,
+) -> dict:
     """Count documents of the window that still lack a description (AI allowed, with text)."""
-    return {"days": days, "missing": len(candidate_ids(db, days, 100000))}
+    return {"days": days, "missing": len(candidate_ids(db, days, 100000, fix_language))}
 
 
 @router.post("/compare")

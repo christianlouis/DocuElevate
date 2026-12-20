@@ -12,3 +12,7 @@ texts. It stores nothing.
 
 The quality level is always chosen by the admin. It is never raised automatically. Only `summary` and `summary_model`
 are written into the stored metadata.
+
+The description is written in the recognised document language (`language` in the metadata). With
+`"fix_language": true`, `POST /api/admin/summary-backfill` and the progress call also pick documents whose
+description is clearly German or English but the document is the other language, and write them again.
