@@ -1,6 +1,7 @@
 const { withDangerousMod, withEntitlementsPlist, withInfoPlist, withXcodeProject } = require("@expo/config-plugins");
 const fs = require("fs");
 const path = require("path");
+const { addExtensionReporting, linkExtensionSdk } = require("./withCrashReporting");
 
 const SOURCE_ROOT = path.join(__dirname, "../modules/docuelevate-share/ios");
 const SHARED_GROUP = "$(AppIdentifierPrefix)org.docuelevate.shared";
@@ -59,6 +60,7 @@ function targetNamed(project, name) {
 }
 
 function withShareExtension(config) {
+  const reportCrashes = !!process.env.EXPO_PUBLIC_SENTRY_DSN?.trim();
   config = withEntitlementsPlist(config, (mod) => {
     mod.modResults["keychain-access-groups"] = keychainGroups(mod.modResults["keychain-access-groups"] || []);
     return mod;
@@ -75,6 +77,7 @@ function withShareExtension(config) {
       extension.files.forEach((file) => fs.copyFileSync(path.join(sourceRoot, file), path.join(targetRoot, file)));
       // Every extension compiles its own copy of the shared controller.
       fs.copyFileSync(path.join(SOURCE_ROOT, "ShareViewController.swift"), path.join(targetRoot, extension.swiftFile));
+      if (reportCrashes) addExtensionReporting(path.join(targetRoot, extension.swiftFile));
       const folders = [extension.assetCatalog, ...(extension.localizations || []).map((lang) => `${lang}.lproj`)].filter(Boolean);
       folders.forEach((folder) => fs.cpSync(path.join(sourceRoot, folder), path.join(targetRoot, folder), { recursive: true }));
     }
@@ -91,6 +94,7 @@ function withShareExtension(config) {
           version: config.version,
           buildNumber: config.ios?.buildNumber,
         });
+        if (reportCrashes) linkExtensionSdk(settings);
       }
     }
     return mod;
