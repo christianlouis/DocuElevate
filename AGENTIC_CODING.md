@@ -59,7 +59,7 @@ DocuElevate/
    - Read relevant documentation in `docs/`
    - Check the open GitHub milestones (`Kernjob`, then `Trennung`) for current priorities
    - Review `SECURITY_AUDIT.md` for security considerations
-   - Check `ROADMAP.md` for feature direction
+   - Check `ROADMAP.md` for the work queue and `AGENTS.md` for the Definition of Done
 
 2. **Check Existing Patterns**
    - Look at similar existing code first

@@ -81,6 +81,31 @@ Run the tests for the area you changed, plus `ruff` and `mypy`. Run the full sui
 ### Do not edit by hand
 `VERSION`, `CHANGELOG.md`, `BUILD_DATE`, `GIT_SHA`, `RUNTIME_INFO` (all written by the release workflow), existing files in `migrations/versions/`, the `[tool.semantic_release]` section of `pyproject.toml`, and the docker-compose service names (`api`, `worker`, `beat`, `redis`, `gotenberg`, …).
 
+## Start work on an issue
+
+1. Open [ROADMAP.md](ROADMAP.md), section "Work queue". Take the first issue labelled `agentic-ready`. Do not start issues labelled `in-progress`, `blocked`, `needs-design` or `needs-decision`, epics, or anything in the milestone `Später`, unless you were asked to.
+2. Read the issue's **Agent brief** at the top: status, what it depends on, and "Start here" with the files to open first. If the code no longer matches the brief, trust the code and correct the brief.
+3. Add the label `in-progress`, create a branch and open a draft PR early. Remove the label when the PR is merged or given up.
+4. Stay inside the issue's scope. What you find on the way becomes a new issue (template: `.github/ISSUE_TEMPLATE/task.md`), not part of the PR.
+5. A question only the maintainer can answer: write it into the issue under "Decision needed" with options and a recommendation, and set `needs-decision`. Do not guess on anything that touches data ownership, privacy, money or deletion.
+6. A new issue needs a milestone, one type label, `area:` and `priority:` labels and exactly one status label (`agentic-ready`, `needs-design`, `needs-decision`, `blocked`).
+
+## Definition of Done
+
+A change is done when all of this holds. The issue's own acceptance list comes on top.
+
+1. **Acceptance:** every item of the issue's acceptance list is ticked in the PR text with its evidence (test name, command output or screenshot). Items that are not met are listed as open.
+2. **Tests:** new and changed behaviour has tests; external services are mocked. The tests for the area, `ruff format`, `ruff check` and `mypy app/` pass. The full suite ran if shared code changed (`auth.py`, `user_scope.py`, `config.py`, `models.py`, middleware).
+3. **Security:** the rules above hold. New routes have an authorisation test with a second user and, where Tribes are involved, a second Tribe. A security fix is recorded in `.jules/sentinel.md`.
+4. **Data:** a model change has a new Alembic migration that runs on PostgreSQL and on SQLite (the lite image uses SQLite). Nothing is deleted or overwritten without a way back.
+5. **Safe by default:** a change that alters existing documents in bulk, sends something outside, or costs AI calls is behind a switch that is off, and has a dry run. Bulk AI runs start with a slice and a sample check. AI quality levels are never raised automatically.
+6. **Text and settings:** user-visible strings are in `frontend/translations/en.json`. A new setting has its config field, its metadata and its line in `docs/ConfigurationGuide.md`.
+7. **Docs:** the page in `docs/` that describes the feature is updated in the same PR. A new user-facing feature has at least a short how-to.
+8. **PR:** Conventional Commit title, CI green. Write `Closes #n` only when every acceptance item is met; otherwise write `Refs #n` and leave a comment on the issue that says what is left.
+9. **Afterwards:** the issue is closed or its brief is updated, follow-up issues exist, and `python scripts/roadmap_tables.py` was run if labels, milestones or issues changed.
+
+Merged is not live. Real-world checks named in an issue (a scan on the real scanner, a look at production) are part of done and say who does them.
+
 ## Commits and PRs
 - Use Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`; `!` or `BREAKING CHANGE:` for breaking changes). Semantic-release reads them to choose the version.
 - Keep commits small and focused. Update the relevant docs in `docs/` in the same PR.
