@@ -18,7 +18,7 @@ from PIL import Image
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FileRecord
-from app.utils.ai_consent import current_ai_owner
+from app.utils.ai_consent import ai_blocked, ai_enabled_for_file, current_ai_owner
 from app.utils.processing_budget import remaining_time, time_limit
 from app.utils.scan_archive_writer import (
     DPI,
@@ -186,14 +186,61 @@ class ScanArchive:
             self.close()
             logger.warning("Cannot stage embedded OCR for file_id=%s (%s)", self.file_id, type(exc).__name__)
 
-    def finish(self, suggestions: str | None) -> bool:
+    def _correct_ocr(self) -> list[Page]:
+        """Check consent and the exact working copy again just before sending any text."""
+        if (
+            settings.scan_archive_enabled is not True
+            or settings.scan_archive_ai_correction_enabled is not True
+            or ai_blocked()
+            or not self.owner
+            or not self.owner.strip()
+            or current_ai_owner() != self.owner
+        ):
+            return self.pages
+        try:
+            from app.utils.scan_archive_correction import correct_pages
+            from app.utils.user_ai import effective_ai_config
+
+            # Reserve at least 15 seconds of the original budget for local verification.
+            deadline = min(self.deadline - 15, time.monotonic() + 20)
+            if remaining_time(deadline) < 1:
+                return self.pages
+            with time_limit(deadline):
+                with SessionLocal() as db:
+                    record = (
+                        db.query(FileRecord)
+                        .filter_by(
+                            id=self.file_id,
+                            owner_id=self.owner,
+                            filehash=self.filehash,
+                            local_filename=self.source,
+                            scan_archive_path=None,
+                        )
+                        .first()
+                    )
+                    if (
+                        not record
+                        or record.assignment_pending
+                        or not has_file_role(record, self.owner, db, minimum_role="owner")
+                        or not ai_enabled_for_file(self.file_id, db=db)
+                    ):
+                        return self.pages
+                    own = effective_ai_config(self.owner, db=db, tribe_id=record.tribe_id)
+                return correct_pages(self.pages, own, deadline)
+        except Exception:
+            # A provider exception may contain a prompt, output or credentials.
+            return self.pages
+
+    def finish(self, suggestions: str | None, *, single_tesseract: bool = False) -> bool:
         """Verify text and conformance before atomically claiming the first archive."""
         if not self.active or not self.pages:
             return False
         candidate = Path(self.stage.name) / "candidate.pdf"
         try:
+            pages = self._correct_ocr() if single_tesseract and not suggestions else self.pages
             with time_limit(self.deadline):
-                pages = apply_corrections(self.pages, suggestions) if suggestions else self.pages
+                if suggestions:
+                    pages = apply_corrections(self.pages, suggestions)
                 write_candidate(pages, candidate)
                 if candidate.stat().st_size > MAX_BYTES:
                     return False

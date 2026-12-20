@@ -462,15 +462,18 @@ def process_with_ocr(
                 logger.warning(f"[{task_id}] Could not persist ocr_quality_score: {_score_exc}")
 
         if archive:
-            # Reuse an already permitted merge. The archive never calls a model
-            # or changes the text selected for the ordinary processing pipeline.
+            # Reuse a permitted merge. Only a single Tesseract result is
+            # eligible for the separate, opt-in archive correction.
             reuse_merge = (
                 len(results) > 1
                 and final_text == extracted_text
                 and settings.ocr_merge_strategy == "ai_merge"
                 and not ai_blocked()
             )
-            saved = archive.finish(final_text if reuse_merge else None)
+            saved = archive.finish(
+                final_text if reuse_merge else None,
+                single_tesseract=len(results) == 1 and results[0].provider == "tesseract",
+            )
             status = "success" if saved else "skipped"
             log_task_progress(task_id, "scan_archive", status, translate(f"scan_archive.{status}"), file_id=file_id)
 

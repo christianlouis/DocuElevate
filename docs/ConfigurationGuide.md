@@ -2214,6 +2214,7 @@ bundled in the Docker images.
 |-------------------------------|-------------------------------------------------------------------------------------------------------------------|----------------------------|
 | `ENABLE_PDFA_CONVERSION`     | Enable PDF/A archival variant generation for both original and processed files.                                     | `false`                    |
 | `SCAN_ARCHIVE_ENABLED`       | Save an independent, locally verified PDF/A-2u copy during Tesseract OCR. Requires veraPDF on the worker.           | `false`                    |
+| `SCAN_ARCHIVE_AI_CORRECTION_ENABLED` | Allow one extra AI request for an eligible Tesseract scan archive. Requires `SCAN_ARCHIVE_ENABLED` and AI consent. | `false` |
 | `PDFA_FORMAT`                | PDF/A format variant: `1` (PDF/A-1b), `2` (PDF/A-2b), `3` (PDF/A-3b).                                             | `2`                        |
 | `PDFA_UPLOAD_ORIGINAL`       | Upload the original-file PDF/A variant to all configured storage providers.                                        | `false`                    |
 | `PDFA_UPLOAD_PROCESSED`      | Upload the processed-file PDF/A variant to all configured storage providers.                                       | `false`                    |
@@ -2226,7 +2227,7 @@ bundled in the Docker images.
 
 The optional scan archive is independent of `ENABLE_PDFA_CONVERSION`, `PDFA_FORMAT`, upload settings and timestamps.
 It creates a separate local PDF for the document owner. It never replaces the upload or processed PDF, changes the
-text used for indexing, sends a copy to a destination or starts another AI request.
+text used for indexing or sends a copy to a destination. Additional AI correction is off by default.
 
 1. Install Tesseract and the desired languages, Poppler (`pdftotext`), DejaVu Sans (`fonts-dejavu-core`) and the
    [veraPDF CLI](https://verapdf.org/software/) on each OCR worker. The standard image includes everything except
@@ -2257,9 +2258,18 @@ text used for indexing, sends a copy to a destination or starts another AI reque
 
 The archive uses the 300 dpi RGB pages seen by Tesseract before downstream rotation and metadata extraction.
 Its invisible Unicode layer records explicit spaces. If multiple providers already produced a permitted AI merge,
-the archive can reuse an aligned correction such as `rnit` to `mit`. A changed number, name, punctuation mark or
-word count rejects the entire suggested line. The overlay never paints visible glyphs. This raster copy does not
-preserve the source's signatures, interactive elements or vector objects.
+the archive can reuse an aligned correction such as `rnit` to `mit`. The overlay never paints visible glyphs.
+This raster copy does not preserve the source's signatures, interactive elements or vector objects.
+
+To request corrections for a single Tesseract result, also enable `SCAN_ARCHIVE_AI_CORRECTION_ENABLED`.
+This can send document text to the configured AI provider and incur costs. Account, source and Tribe consent
+apply. The worker skips unowned scans and documents awaiting assignment. It submits at most 200 complete
+numbered lines within a 12,000-character input budget and limits the response to 1,450 tokens. It allows up
+to 20 seconds within the archive deadline and reserves 15 seconds for local verification.
+The worker accepts only specific OCR letter confusions and spacing changes in common lowercase words.
+It rejects the entire proposed line if a change would alter numbers, punctuation, names or word order.
+Unsent lines, invalid responses and timeouts keep the original OCR. Corrections affect only the separate
+archive. Ordinary processing, search text and the selected AI quality level stay unchanged.
 
 The worker compares all extracted lines, spaces and page breaks with the intended layer using Poppler. It also
 requires an affirmative veraPDF report for profile 2u. Validation failure, a missing tool, missing words on any

@@ -251,6 +251,8 @@ otherwise expose a copy belonging to a different account.
 **Prevention:** Verify the owner and working copy before capture and publication. Check the owner again on download,
 require a regular file bound to this owner and document under the archive directory, and reject links. Return the same
 404 for a missing archive and a denied request. Validation output and OCR text stay out of archive logs.
+Before optional AI correction, verify the same working copy, owner and current consent again. Treat the response
+as untrusted, accept only bounded aligned edits and discard provider errors without logging document content.
 
 ## 2026-12-19 - Calendar feed is a public endpoint with a secret URL (#1526)
 **Vulnerability:** Calendar apps cannot log in, so `GET /calendar/{token}.ics` has no session. Anyone with the URL reads

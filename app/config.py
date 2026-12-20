@@ -1032,6 +1032,10 @@ class Settings(BaseSettings):
         default=False,
         description="Create separate owner-only PDF/A-2u scan copies after local text and veraPDF checks.",
     )
+    scan_archive_ai_correction_enabled: bool = Field(
+        default=False,
+        description="Allow one AI request to correct the text layer of a permitted Tesseract scan archive.",
+    )
     enable_pdfa_conversion: bool = Field(
         default=False,
         description=(

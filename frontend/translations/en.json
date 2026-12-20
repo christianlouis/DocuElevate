@@ -16,6 +16,7 @@
   "text_repair.save_failed": "Could not save the repaired text. Kept the previous text.",
   "text_repair.repair_failed": "Text repair failed. Kept the previous text.",
   "scan_archive.setting": "Save a separate PDF/A-2u scan copy for the owner. Requires Tesseract and local veraPDF validation.",
+  "scan_archive.correction_setting": "Allow one extra AI request per eligible scan archive to correct OCR text. This sends text to the configured provider and may incur costs. Requires scan archiving and permission to use AI.",
   "scan_archive.download": "Download PDF/A-2u scan",
   "scan_archive.unavailable": "This scan archive is unavailable.",
   "scan_archive.invalid_version": "Select original, processed or scan-archive.",

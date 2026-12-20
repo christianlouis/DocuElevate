@@ -1,5 +1,8 @@
 """Synthetic scan archive tests. No network calls, real data or external model."""
 
+import json
+import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -11,9 +14,17 @@ from pypdf import PdfReader
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
-from app.models import FileRecord, FileShare, TribeMembership
+from app.models import (
+    FileRecord,
+    FileShare,
+    IntegrationDirection,
+    TribeMembership,
+    TribeSettings,
+    UserIntegration,
+    UserProfile,
+)
 from app.tasks.process_with_ocr import process_with_ocr
-from app.utils import scan_archive
+from app.utils import scan_archive, scan_archive_correction
 from app.utils.ai_consent import ai_blocked_scope, ai_owner_scope
 from app.utils.ocr_provider import OCRResult, TesseractOCRProvider
 from app.utils.scan_archive_writer import FONT, Page, Word, apply_corrections, page_text, parse_tsv, write_candidate
@@ -157,6 +168,217 @@ def _validators(text: str = TEXT, xml: bytes = VALID) -> Mock:
     tools = Mock()
     tools.run.side_effect = [Mock(stdout=(text + "\n\f").encode()), Mock(stdout=xml)]
     return tools
+
+
+@pytest.fixture
+def correction_provider(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    """Keep the request entirely local and use synthetic, sparse model suggestions."""
+    monkeypatch.setattr(settings, "scan_archive_ai_correction_enabled", True)
+    monkeypatch.setattr(settings, "ai_processing_default_enabled", True)
+    provider = Mock()
+    provider.chat_completion.return_value = json.dumps({"corrections": [{"id": 1, "text": CORRECTED}]})
+    monkeypatch.setattr(scan_archive_correction, "get_ai_provider", lambda: provider)
+    monkeypatch.setattr(scan_archive_correction, "is_ai_provider_configured", lambda: True)
+    return provider
+
+
+@requires_font
+def test_single_tesseract_correction_only_changes_archive(
+    document: FileRecord, db_session: Session, correction_provider: Mock
+) -> None:
+    with patch.object(scan_archive, "subprocess", _validators(CORRECTED)):
+        _run(document).assert_called_once()
+    call = correction_provider.chat_completion
+    call.assert_called_once()
+    kwargs = call.call_args.kwargs
+    assert 0 < kwargs["timeout"] <= 20
+    assert kwargs["model"] == (settings.ai_model or settings.openai_model)
+    assert json.loads(kwargs["messages"][1]["content"]) == [{"id": 1, "text": TEXT}]
+    db_session.refresh(document)
+    assert PdfReader(document.scan_archive_path).pages[0].extract_text() == CORRECTED
+
+
+def test_archive_correction_respects_owner_provider_and_budget(document: FileRecord, correction_provider: Mock) -> None:
+    capture = scan_archive.begin_scan_archive(document.id, document.local_filename)
+    assert capture
+    try:
+        capture.capture(Image.new("RGB", (500, 60)), TEXT, _tsv())
+        with (
+            patch("app.utils.user_ai.effective_ai_config", return_value={"source": "own"}) as own,
+            patch.object(scan_archive_correction, "build_user_provider", return_value=correction_provider) as build,
+            patch.object(scan_archive_correction, "get_ai_provider") as default,
+        ):
+            assert page_text(capture._correct_ocr()[0]) == CORRECTED
+            assert own.call_args.args[0] == document.owner_id
+            assert own.call_args.kwargs["tribe_id"] == document.tribe_id
+            build.assert_called_once_with({"source": "own"})
+            default.assert_not_called()
+            with ai_owner_scope("other"):
+                assert capture._correct_ocr() is capture.pages
+            capture.deadline = time.monotonic() + 10
+            assert capture._correct_ocr() is capture.pages
+            correction_provider.chat_completion.assert_called_once()
+    finally:
+        capture.close()
+
+
+@pytest.mark.parametrize("owner", [None, "", "  "])
+def test_unowned_scan_never_sends_text_even_in_single_user_mode(
+    document: FileRecord,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: str | None,
+    correction_provider: Mock,
+) -> None:
+    monkeypatch.setattr(settings, "multi_user_enabled", False)
+    document.owner_id = owner
+    db_session.commit()
+    with ai_owner_scope(owner):
+        capture = scan_archive.ScanArchive(document)
+        try:
+            capture.capture(Image.new("RGB", (500, 60)), TEXT, _tsv())
+            assert capture._correct_ocr() is capture.pages
+        finally:
+            capture.close()
+    correction_provider.chat_completion.assert_not_called()
+
+
+@pytest.mark.parametrize("adapter", ["openai", "litellm"])
+def test_archive_provider_passes_deadline_and_disables_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, adapter: str
+) -> None:
+    from app.utils.ai_provider import LiteLLMProvider, OpenAIProvider
+
+    page = Page(tmp_path / "synthetic.png", 500, 60, parse_tsv(_tsv(), 500, 60))
+    llm = Mock()
+    with patch("openai.OpenAI") as sdk, patch.dict(sys.modules, {"litellm": llm}):
+        provider = OpenAIProvider("test-key") if adapter == "openai" else LiteLLMProvider()
+        monkeypatch.setattr(scan_archive_correction, "get_ai_provider", lambda: provider)
+        monkeypatch.setattr(scan_archive_correction, "is_ai_provider_configured", lambda: True)
+        call = (
+            sdk.return_value.with_options.return_value.chat.completions.create
+            if adapter == "openai"
+            else llm.completion
+        )
+        choice = Mock()
+        choice.message.content = '{"corrections":[]}'
+        call.return_value.choices = [choice]
+        assert scan_archive_correction.correct_pages([page], None, time.monotonic() + 10) == [page]
+        call.assert_called_once()
+        options = call.call_args.kwargs
+        assert 0 < options["timeout"] <= 10
+        if adapter == "openai":
+            sdk.return_value.with_options.assert_called_once_with(max_retries=0)
+            assert options["max_completion_tokens"] == 1450
+        else:
+            assert options["max_retries"] == options["num_retries"] == 0
+            assert options["max_tokens"] == 1450
+
+
+@requires_font
+@pytest.mark.parametrize("reason", ["disabled", "blocked", "account", "source", "tribe", "locked", "merge", "pending"])
+def test_no_new_request_unless_permitted(
+    document: FileRecord,
+    db_session: Session,
+    correction_provider: Mock,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    if reason == "disabled":
+        monkeypatch.setattr(settings, "scan_archive_ai_correction_enabled", False)
+    elif reason == "account":
+        db_session.add(UserProfile(user_id="owner", ai_processing_enabled=False))
+    elif reason in {"source", "tribe"}:
+        config: dict = {"ai_processing": False}
+        if reason == "tribe":
+            config = {"scope": "tribe", "tribe_id": "documents"}
+            db_session.add(TribeSettings(tribe_id="documents", tribe_source_ai_policy="all_consent"))
+            db_session.add(TribeMembership(user_id="other", tenant_id="test", tribe_id="documents"))
+            db_session.add(UserProfile(user_id="other", ai_processing_enabled=False))
+        source = UserIntegration(
+            owner_id="owner",
+            direction=IntegrationDirection.SOURCE,
+            integration_type="IMAP",
+            name="Synthetic",
+            config=json.dumps(config),
+        )
+        db_session.add(source)
+        db_session.flush()
+        document.source_integration_id = source.id
+    elif reason == "locked":
+        document.ai_source_locked = True
+    elif reason == "pending":
+        document.tribe_intake = True
+        document.assignment_pending = True
+    db_session.commit()
+    expected = CORRECTED if reason == "merge" else TEXT
+    with ai_blocked_scope(reason == "blocked"), patch.object(scan_archive, "subprocess", _validators(expected)):
+        _run(document, merged=reason == "merge")
+    correction_provider.chat_completion.assert_not_called()
+    db_session.refresh(document)
+    assert PdfReader(document.scan_archive_path).pages[0].extract_text() == expected
+
+
+@requires_font
+@pytest.mark.parametrize(
+    "response",
+    [
+        TimeoutError("private response"),
+        "private response",
+        '{"corrections":[{"id":true,"text":"invalid"}]}',
+        '{"corrections":[{"id":99,"text":"invalid"}]}',
+        '{"corrections":[{"id":1,"text":"changed"},{"id":1,"text":"again"}]}',
+        json.dumps({"corrections": [{"id": 1, "text": CORRECTED.replace("42", "43")}]}),
+        json.dumps({"corrections": [{"id": 1, "text": CORRECTED.replace("Öl", "Öle")}]}),
+        json.dumps({"corrections": [{"id": 1, "text": "Öl mit Prüfung 42 €"}]}),
+    ],
+)
+def test_invalid_or_late_suggestions_preserve_original_ocr(
+    document: FileRecord,
+    db_session: Session,
+    correction_provider: Mock,
+    caplog: pytest.LogCaptureFixture,
+    response: str | Exception,
+) -> None:
+    if isinstance(response, Exception):
+        correction_provider.chat_completion.side_effect = response
+    else:
+        correction_provider.chat_completion.return_value = response
+    with patch.object(scan_archive, "subprocess", _validators()):
+        _run(document)
+    correction_provider.chat_completion.assert_called_once()
+    assert "private response" not in caplog.text
+    db_session.refresh(document)
+    assert PdfReader(document.scan_archive_path).pages[0].extract_text() == TEXT
+
+
+@requires_font
+def test_spacing_correction_keeps_line_order_positions_and_literal_spaces(
+    tmp_path: Path, correction_provider: Mock
+) -> None:
+    image = tmp_path / "synthetic.png"
+    Image.new("RGB", (500, 140), "white").save(image)
+    lines = (
+        (Word("Nr.42", 12, 8, 63, 24),),
+        (Word("mitdem", 12, 50, 80, 68), Word("b", 88, 50, 98, 68), Word("itte", 100, 50, 139, 68)),
+        (Word("b", 12, 90, 22, 105), Word("itte", 278, 90, 312, 105)),
+    )
+    page = Page(image, 500, 140, lines)
+    correction_provider.chat_completion.return_value = json.dumps(
+        {"corrections": [{"id": 2, "text": "mit dem bitte"}, {"id": 3, "text": "bitte"}]}
+    )
+    pages = scan_archive_correction.correct_pages([page], None, time.monotonic() + 10)
+    a, b, joined = pages[0].lines[1]
+    assert a.left == 12 and a.right < b.left and b.right == 80
+    assert joined == Word("bitte", 88, 50, 139, 68)
+    assert pages[0].lines[0] == lines[0] and pages[0].lines[2] == lines[2]
+    assert page_text(pages[0]) == "Nr.42\nmit dem bitte\nb itte"
+    candidate = tmp_path / "spaced.pdf"
+    write_candidate(pages, candidate)
+    pdf_page = PdfReader(candidate).pages[0]
+    assert pdf_page.extract_text() == page_text(pages[0])
+    strings = [args[0].original_bytes for args, op in pdf_page.get_contents().operations if op == b"Tj"]
+    assert strings[1].count(b"\x00 ") == 2
 
 
 @requires_font
