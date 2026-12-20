@@ -255,6 +255,16 @@ bare 404, requests are limited to 60 per hour and client address, and the path i
 `uvicorn.access` log (`app/utils/log_masking.py`). The response is `no-store`. Reverse proxies in front of the
 instance still log the URL; operators should mask `/calendar/*.ics` there too.
 
+## 2026-12-20 - Routing split documents by QR separator sheet (#1654)
+**Vulnerability:** Restoring recipient routing could let an unrelated sheet redirect a scan or expose
+internal routing data in a split proposal.
+**Learning:** A QR code identifies a sheet. The database determines the authorized recipients when a
+worker applies it. A scanner can also supply malformed payloads.
+**Prevention:** Pass only supported sheet IDs. Check the actual owner, tenant, Tribe intake and
+current memberships before routing. Keep the existing private document delivery checks. Omit the
+worker outbox and sheet map from API responses. Redact task arguments and error details from external
+failure alerts for recipient handoffs. Test real QR decoding and the worker handoff together.
+
 ## 2026-12-19 - Tax folder export: ZIP of sensitive documents with a public download link (#1530)
 **Vulnerability:** The tax folder gathers health, donation and income documents into one ZIP, and the tax adviser
 gets a link that needs no login. A leaked link or a crafted file name inside the ZIP would be serious.

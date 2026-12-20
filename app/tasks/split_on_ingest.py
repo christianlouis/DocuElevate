@@ -85,7 +85,9 @@ def _sheets_before_parts(values: dict) -> list[str | None]:
         data = json.loads(values.get("parts") or "{}")
     except ValueError:
         return []
-    codes = {int(page): str(sheet) for page, sheet in (data.get("separator_codes") or {}).items()}
+    # Fresh analyses pass the map in memory. Stored proposals can have JSON page keys.
+    raw_codes = values.get("separator_codes") or data.get("separator_codes") or {}
+    codes = {int(page): str(sheet) for page, sheet in raw_codes.items()}
     if not codes:
         return []
     skipped = data.get("skipped_pages") or []

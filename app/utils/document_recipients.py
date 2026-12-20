@@ -15,7 +15,8 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models import DocumentRecipient, FileRecord, SeparatorSheet, TribeMembership
+from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership
+from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
 
@@ -78,17 +79,28 @@ def add_sheet_recipient(db: Session, file_id: int, sheet_id: str | None, scan_ow
     sheet = usable_sheet(db, sheet_id, scan_owner_id)
     if sheet is None:
         return None
+    record = db.get(FileRecord, file_id)
+    if (
+        record is None
+        or record.owner_id != scan_owner_id
+        or not has_file_role(record, scan_owner_id, db, minimum_role="owner")
+        or record.tenant_id != sheet.tenant_id
+        or (record.tribe_intake and record.tribe_id != sheet.tribe_id)
+    ):
+        return None
+    tribe = db.get(Tribe, sheet.tribe_id)
+    if tribe is None or tribe.tenant_id != record.tenant_id:
+        return None
     if sheet.first_used_file_id is None:
         sheet.first_used_file_id = file_id
         sheet.first_used_at = datetime.now(timezone.utc)
     people = sheet_people(db, sheet)
-    record = db.get(FileRecord, file_id)
-    if record is not None and record.assignment_pending and record.tribe_id == sheet.tribe_id:
+    if record.assignment_pending and record.tribe_id == sheet.tribe_id:
         audience = AUDIENCE_TRIBE if sheet.audience == AUDIENCE_TRIBE else "person"
         assign(db, record, audience=audience, people=people, reason=REASON_SEPARATOR_SHEET, sheet_id=sheet.id)
         return people[0]
     for person in people:
-        if record is None or person != record.owner_id:
+        if person != record.owner_id:
             add_recipient(db, file_id, person, sheet.tribe_id, REASON_SEPARATOR_SHEET, sheet.id)
     return people[0]
 
