@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.8 (2026-12-20)
+
+### Features
+
+- **ocr**: Save verified PDF/A-2u scan archives for document owners
+  ([#1657](https://github.com/christianlouis/DocuElevate/pull/1657),
+  [`9b8e282`](https://github.com/christianlouis/DocuElevate/commit/9b8e2827ffa9e730eda3050ba72bf3606119af42))
+
+
 ## v0.272.7 (2026-12-20)
 
 ### Continuous Integration
