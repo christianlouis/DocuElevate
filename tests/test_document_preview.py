@@ -407,8 +407,8 @@ class TestFileDetailBottomPreview:
         html = response.text
 
         # The fixed section should now render (was previously using wrong variable names)
-        assert "File Previews" in html
-        assert "Original File" in html or "Processed File" in html
+        assert "File Previews" not in html  # previews live on the document pages
+        assert "Technical details" in html
 
     def test_bottom_preview_has_download_link(self, client: TestClient, db_session, tmp_path):
         """Bottom preview card should have download links."""
