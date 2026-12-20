@@ -664,6 +664,19 @@ authentication. The bundled Docker Compose and `.env.demo` explicitly use the
 recommended secure defaults: `AUTH_ENABLED=true`, `MULTI_USER_ENABLED=true`, and
 `UNOWNED_DOCS_VISIBLE_TO_ALL=false`.
 
+#### Check document access before adding users
+
+With `MULTI_USER_ENABLED=false`, anyone who signs in can see all documents.
+Check the effective setting before allowing another person to sign in. A saved
+database setting takes precedence over the environment. Review document owners,
+including missing or unexpected owner IDs, before enabling multi-user mode.
+
+At startup and whenever an administrator opens **System Status** (`/admin/status`),
+DocuElevate warns if multi-user mode is off and it finds multiple identities in
+retained sessions or successful login events, or a Tribe with multiple members.
+These checks use available records only. A missing warning cannot establish
+that access is isolated. The check never changes settings or document owners.
+
 #### Unclaimed Documents
 
 Documents ingested via **system-level** sources (environment variable IMAP mailboxes, system watch folders)
