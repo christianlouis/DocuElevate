@@ -149,12 +149,12 @@ milestones of the same name; the order and rationale are in
 
 | Order | GitHub milestone | Outcome | Status |
 |---|---|---|---|
-| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Nearly done; gateway fallbacks (dated) and restore drill open |
+| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Nearly done; restore drill, junk clean-up and Evernote removal open |
 | 2 | `Trennung` | Stack scans are split, incomplete scans are found, documents are assigned to people; a copy-only carve-out per person is possible | Active; splitting and separator sheets built |
 | 3 | `Mobile` | The app shows what needs the user and lets them fix it; crash reporting | Active |
-| 4 | `Nach dem Ablegen` | Deadlines and payments are found and reminded, tax folder per year, contracts overview | Next |
-| 5 | `Einstieg` | From sign-up to the first filed letter in ten minutes: scanner guide, demo, measured quality | Next |
-| 6 | `Selbstbetrieb` | One container, Paperless-ngx companion, local AI documented | Next |
+| 4 | `Nach dem Ablegen` | Deadlines and payments are found and reminded, tax folder per year, e-invoices, MCP server for agents, contracts overview | Active; facts, coming-up list, reminders, calendar feed and tax folder built |
+| 5 | `Einstieg` | From sign-up to the first filed letter in ten minutes: scanner guide, own mail address, demo, measured quality | Next; scanner guide built |
+| 6 | `Selbstbetrieb` | One container, Paperless-ngx companion, local AI documented | Next module (one container and local AI first) |
 | 7 | `Oberfläche` | Slim UI, account area, admin area, themes | Mostly built |
 | 8 | `SaaS` | Hosted offer in the Tribe model: plans per Tribe, trial, isolation, billing, legal | Started |
 | 9 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
