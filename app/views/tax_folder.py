@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.utils.features import require_feature
 from app.utils.tax_folder import export_for_token
 from app.views.base import APIRouter, require_login, templates
 from app.views.calendar_feed import _limited
@@ -14,14 +15,14 @@ from app.views.calendar_feed import _limited
 router = APIRouter()
 
 
-@router.get("/tax", include_in_schema=False)
+@router.get("/tax", include_in_schema=False, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 @require_login
 def tax_home(request: Request) -> RedirectResponse:
     """Open the folder of the last year."""
     return RedirectResponse(url=f"/tax/{dt.date.today().year - 1}", status_code=302)
 
 
-@router.get("/tax/{year}", include_in_schema=False)
+@router.get("/tax/{year}", include_in_schema=False, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 @require_login
 def tax_page(request: Request, year: int) -> HTMLResponse:
     """Render the shell; data comes from ``/api/tax-folder``."""

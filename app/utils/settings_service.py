@@ -3003,7 +3003,7 @@ SETTING_METADATA = {
     },
     "webhook_enabled": {
         "category": "Feature Flags",
-        "description": "Enable webhook delivery for document events. Default: True.",
+        "description": "Enable webhook delivery for document events. Default: False.",
         "type": "boolean",
         "sensitive": False,
         "required": False,
@@ -3014,7 +3014,88 @@ SETTING_METADATA = {
         "description": (
             "Enable Zapier / Make.com automation hook subscriptions and delivery. "
             "When enabled, external automation platforms can subscribe to DocuElevate events "
-            "via the REST hooks protocol. Default: True."
+            "via the REST hooks protocol. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_document_chat": {
+        "category": "Feature Flags",
+        "description": (
+            "Show the document chat and research mode on the search page. Plain search and the knowledge "
+            "search API are not affected. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_comments_annotations": {
+        "category": "Feature Flags",
+        "description": ("Enable comments and annotations on documents. Default: False."),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_sharing": {
+        "category": "Feature Flags",
+        "description": (
+            "Enable sharing documents with named users and public shared links. Handing documents to a Tribe "
+            "member is not affected. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_saved_searches": {
+        "category": "Feature Flags",
+        "description": ("Enable saved searches on the search page. Default: False."),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_graphql": {
+        "category": "Feature Flags",
+        "description": (
+            "Serve the GraphQL API at /graphql. The REST API and the MCP server are not affected. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_user_pipelines": {
+        "category": "Feature Flags",
+        "description": (
+            "Let every user edit pipelines, classification and routing rules and start Dropbox bulk imports. "
+            "When off, only administrators can. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "feature_tax_and_deadlines": {
+        "category": "Feature Flags",
+        "description": (
+            "Show the tax folder, upcoming deadlines and calendar feed pages. Their API routes and data are "
+            "not affected. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "notify_on_document_processed": {
+        "category": "Feature Flags",
+        "description": (
+            "Send in-app and push notifications for each processed document. Failure notifications stay enabled. "
+            "Default: False."
         ),
         "type": "boolean",
         "sensitive": False,

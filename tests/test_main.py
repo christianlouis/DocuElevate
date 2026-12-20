@@ -71,7 +71,7 @@ class TestLifespanEvents:
             patch("app.database.SessionLocal") as mock_session_cls,
             patch("app.utils.config_loader.load_settings_from_db"),
             patch("app.utils.config_validator.dump_all_settings"),
-            patch("app.utils.config_validator.check_all_configs") as mock_check,
+            patch("app.main.check_all_configs") as mock_check,
             patch("app.utils.notification.init_apprise"),
             patch("app.utils.notification.notify_startup"),
             patch("app.utils.notification.notify_shutdown"),
@@ -88,8 +88,10 @@ class TestLifespanEvents:
             async with lifespan(app):
                 pass
 
-            # Should log warning about config issues
-            mock_warning.assert_called()
+            # Other startup warnings must not satisfy this check.
+            mock_warning.assert_any_call(
+                "Application started with configuration issues - some features may be unavailable"
+            )
 
     @pytest.mark.asyncio
     async def test_lifespan_startup_handles_db_settings_load_failure(self):

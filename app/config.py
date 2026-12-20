@@ -407,11 +407,11 @@ class Settings(BaseSettings):
     )
 
     auto_translate_enabled: bool = Field(
-        default=True,
+        default=False,
         description=(
             "Automatically translate processed documents into the default document "
             "language. Disable to save AI calls; on-demand translation via the API/UI "
-            "keeps working. Env: AUTO_TRANSLATE_ENABLED. Default: True."
+            "keeps working. Env: AUTO_TRANSLATE_ENABLED. Default: False."
         ),
     )
 
@@ -1262,15 +1262,63 @@ class Settings(BaseSettings):
         description="Send admin notifications when a payment issue is reported for a user",
     )
 
+    # ── Optional features (app/utils/features.py) ─────────────────────────────
+    # Rarely used features are off on a fresh install. While a feature is off, its
+    # menu entries are hidden and its pages and API routes answer 404; code and data
+    # stay, so an operator can switch it back on at any time.
+    feature_document_chat: bool = Field(
+        default=False,
+        description="Show the document chat and research mode on the search page. Plain search is not affected.",
+    )
+    feature_comments_annotations: bool = Field(
+        default=False,
+        description="Enable comments and annotations on documents.",
+    )
+    feature_sharing: bool = Field(
+        default=False,
+        description=(
+            "Enable sharing documents with named users and public shared links. "
+            "Handing documents to a Tribe member is not affected."
+        ),
+    )
+    feature_saved_searches: bool = Field(
+        default=False,
+        description="Enable saved searches on the search page.",
+    )
+    feature_graphql: bool = Field(
+        default=False,
+        description="Serve the GraphQL API at /graphql. The REST API and the MCP server are not affected.",
+    )
+    feature_user_pipelines: bool = Field(
+        default=False,
+        description=(
+            "Let every user edit pipelines, classification rules and routing rules and start Dropbox bulk "
+            "imports. When off, only administrators can. Processing always uses the active pipeline."
+        ),
+    )
+    feature_tax_and_deadlines: bool = Field(
+        default=False,
+        description=(
+            "Show the tax folder, upcoming deadlines and calendar feed pages. "
+            "Their API routes and stored data are not affected."
+        ),
+    )
+    notify_on_document_processed: bool = Field(
+        default=False,
+        description=(
+            "Send in-app and push notifications for each processed document. Failure notifications stay enabled."
+        ),
+    )
+
     # Webhook settings
     webhook_enabled: bool = Field(
-        default=True,
+        default=False,
         description="Enable webhook delivery for document events",
     )
 
     # Automation hooks (Zapier / Make.com)
     automation_hooks_enabled: bool = Field(
-        default=True,
+        default=False,
         description="Enable Zapier / Make.com automation hook subscriptions and delivery",
     )
 

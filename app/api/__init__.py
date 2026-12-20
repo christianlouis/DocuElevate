@@ -4,7 +4,7 @@ API Router module that combines all API endpoints
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.account import router as account_router
 from app.api.admin_overview import router as admin_overview_router
@@ -81,6 +81,7 @@ from app.api.user import router as user_router
 from app.api.user_ai import ocr_router as user_ocr_router
 from app.api.user_ai import router as user_ai_router
 from app.api.webhooks import router as webhooks_router
+from app.utils.features import require_admin_unless_feature, require_feature
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -100,7 +101,7 @@ router.include_router(process_router)
 router.include_router(diagnostic_router)
 router.include_router(onedrive_router)
 router.include_router(dropbox_router)
-router.include_router(dropbox_imports_router)
+router.include_router(dropbox_imports_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))])
 router.include_router(openai_router)
 router.include_router(azure_router)
 router.include_router(google_drive_router)
@@ -113,10 +114,10 @@ router.include_router(queue_router)
 router.include_router(admin_overview_router)
 router.include_router(review_queue_router)
 router.include_router(attention_router)
-router.include_router(saved_searches_router)
+router.include_router(saved_searches_router, dependencies=[Depends(require_feature("saved_searches"))])
 router.include_router(similarity_router)
-router.include_router(shared_links_router)
-router.include_router(shared_links_public_router)
+router.include_router(shared_links_router, dependencies=[Depends(require_feature("sharing"))])
+router.include_router(shared_links_public_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(duplicates_router)
 router.include_router(webhooks_router)
 router.include_router(database_router)
@@ -124,7 +125,7 @@ router.include_router(subscriptions_router)
 router.include_router(plans_router)
 router.include_router(onboarding_router)
 router.include_router(billing_router)
-router.include_router(pipelines_router)
+router.include_router(pipelines_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))])
 router.include_router(user_ai_router)
 router.include_router(user_ocr_router)
 router.include_router(profile_router)
@@ -136,7 +137,7 @@ router.include_router(carveout_router)
 router.include_router(tribe_inbox_router)
 router.include_router(document_transfer_router)
 router.include_router(privacy_rules_router)
-router.include_router(routing_rules_router)
+router.include_router(routing_rules_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))])
 router.include_router(imap_accounts_router)
 router.include_router(imap_profiles_router)
 router.include_router(integrations_router)
@@ -154,11 +155,13 @@ router.include_router(qr_auth_router)
 router.include_router(system_reset_router)
 router.include_router(translation_router)
 router.include_router(tribes_router)
-router.include_router(classification_rules_router)
+router.include_router(
+    classification_rules_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))]
+)
 router.include_router(automation_router)
-router.include_router(comments_router)
+router.include_router(comments_router, dependencies=[Depends(require_feature("comments_annotations"))])
 router.include_router(facts_router)
 router.include_router(tax_items_router)
 router.include_router(tax_folder_router)
 router.include_router(calendar_feed_router)
-router.include_router(sharing_router)
+router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime as _dt
 from datetime import timezone as _tz
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +32,7 @@ from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_ha
 from app.middleware.request_size_limit import RequestSizeLimitMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.utils.config_validator import check_all_configs
+from app.utils.features import require_feature
 from app.utils.log_safety import restrict_sensitive_provider_logging
 from app.utils.notification import init_apprise, notify_shutdown, notify_startup
 from app.utils.sentry import init_sentry
@@ -185,6 +186,7 @@ async def lifespan(app: FastAPI):
     # Load settings from database after DB initialization
     from app.database import SessionLocal
     from app.utils.config_loader import load_settings_from_db
+    from app.utils.owner_mode import owner_mode_warning
 
     db = SessionLocal()
     try:
@@ -194,6 +196,15 @@ async def lifespan(app: FastAPI):
         logging.error(f"Failed to load database settings: {e}")
     finally:
         db.close()
+
+    warning = owner_mode_warning()
+    if warning == "multiple_identities":
+        _startup_logger.warning(
+            "MULTI_USER_ENABLED is false and multiple identities have signed in or a Tribe has multiple members. "
+            "Anyone who signs in can see all documents. Check document ownership before enabling multi-user mode."
+        )
+    elif warning == "unavailable":
+        _startup_logger.warning("MULTI_USER_ENABLED is false. Could not check sign-ins and Tribe membership.")
 
     # Re-register OAuth / social-login providers now that DB settings are
     # loaded.  auth.py runs its initial registration at import time (before
@@ -506,4 +517,4 @@ app.include_router(files_router)  # Explicitly include the files router
 app.include_router(auth_router)
 app.include_router(local_auth_router)
 app.include_router(api_router, prefix="/api")
-app.include_router(graphql_router, prefix="/graphql")
+app.include_router(graphql_router, prefix="/graphql", dependencies=[Depends(require_feature("graphql"))])

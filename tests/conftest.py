@@ -189,6 +189,45 @@ def public_hosts(monkeypatch):
     monkeypatch.setattr(network, "is_private_ip", _is_private_ip)
 
 
+# Optional features (app/utils/features.py) are off on a fresh install, but most of the
+# suite was written when they were always on.  Switch them on for every test; tests of
+# the defaults use the ``features_off`` fixture or ``Settings()`` directly.
+OPTIONAL_FEATURE_SETTINGS = (
+    "feature_document_chat",
+    "feature_comments_annotations",
+    "feature_sharing",
+    "feature_saved_searches",
+    "feature_graphql",
+    "feature_user_pipelines",
+    "feature_tax_and_deadlines",
+    "webhook_enabled",
+    "automation_hooks_enabled",
+    "notify_on_document_processed",
+)
+
+
+@pytest.fixture(autouse=True)
+def _optional_features_on(monkeypatch):
+    """Switch every optional feature on (see ``OPTIONAL_FEATURE_SETTINGS``)."""
+    from app.config import settings
+
+    for name in OPTIONAL_FEATURE_SETTINGS:
+        monkeypatch.setattr(settings, name, True)
+
+
+@pytest.fixture
+def features_off(monkeypatch):
+    """Switch the given optional features off again: ``features_off("sharing", "graphql")``."""
+    from app.config import settings
+
+    def _off(*names: str) -> None:
+        for name in names:
+            attribute = name if name in OPTIONAL_FEATURE_SETTINGS else f"feature_{name}"
+            monkeypatch.setattr(settings, attribute, False)
+
+    return _off
+
+
 @pytest.fixture(autouse=True)
 def _isolated_auth_rate_limiter(monkeypatch):
     """Give every test a fresh in-memory auth rate limiter.

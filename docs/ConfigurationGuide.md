@@ -664,6 +664,19 @@ authentication. The bundled Docker Compose and `.env.demo` explicitly use the
 recommended secure defaults: `AUTH_ENABLED=true`, `MULTI_USER_ENABLED=true`, and
 `UNOWNED_DOCS_VISIBLE_TO_ALL=false`.
 
+#### Check document access before adding users
+
+With `MULTI_USER_ENABLED=false`, anyone who signs in can see all documents.
+Check the effective setting before allowing another person to sign in. A saved
+database setting takes precedence over the environment. Review document owners,
+including missing or unexpected owner IDs, before enabling multi-user mode.
+
+At startup and whenever an administrator opens **System Status** (`/admin/status`),
+DocuElevate warns if multi-user mode is off and it finds multiple identities in
+retained sessions or successful login events, or a Tribe with multiple members.
+These checks use available records only. A missing warning cannot establish
+that access is isolated. The check never changes settings or document owners.
+
 #### Unclaimed Documents
 
 Documents ingested via **system-level** sources (environment variable IMAP mailboxes, system watch folders)
@@ -1219,7 +1232,7 @@ Other languages are translated **on the fly** via the AI provider and are not pe
 | **Variable**                 | **Description**                                                                                           | **Default** |
 |------------------------------|-----------------------------------------------------------------------------------------------------------|-------------|
 | `DEFAULT_DOCUMENT_LANGUAGE`  | ISO 639-1 code for the default translation target (e.g. `en`, `de`, `fr`). Documents whose detected language differs are automatically translated into this language after processing. | `en`        |
-| `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `true`      |
+| `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `false`     |
 
 Each user can override this global default in their profile (`UserProfile.default_document_language`).
 
@@ -1868,6 +1881,7 @@ no secondary task is queued and the AWS destination is unchanged.
 | `NOTIFY_ON_TASK_FAILURE`   | Send notifications on task failures (`True`/`False`)     |
 | `NOTIFY_ON_CREDENTIAL_FAILURE` | Send notifications on credential failures (`True`/`False`) |
 | `NOTIFY_ON_STARTUP`        | Send notification when system starts (`True`/`False`)    |
+| `NOTIFY_ON_DOCUMENT_PROCESSED` | Send in-app and push notifications for each processed document (default `False`). Explicit event subscriptions still work on the chosen channels. Failures still notify. |
 | `NOTIFY_ON_SHUTDOWN`       | Send notification when system shuts down (`True`/`False`)|
 | `NOTIFY_ON_FILE_PROCESSED` | Send notification when a file is successfully processed (`True`/`False`) |
 | `NOTIFY_ON_USER_SIGNUP`    | Send admin notification when a new user signs up (`True`/`False`, default `True`) |
@@ -1944,6 +1958,36 @@ In addition to the system-level Apprise notifications, DocuElevate includes a **
 
 > **Note:** There are no additional environment variables for the per-user notification system — all settings are stored in the database and managed through the user-facing `/notifications` dashboard.
 
+### Optional features
+
+Some features are rarely needed and are **off on a fresh install** (decided 2026-12-20 after measuring
+production use). While a feature is off, its menu entries and links are hidden and its pages and API
+routes answer `404 Not Found`. Code and stored data stay, so you can switch a feature on at any time,
+with an environment variable or on the settings page (category "Feature Flags").
+
+| **Variable**                   | **What it switches on**                                                                                                   | **Default** |
+|--------------------------------|---------------------------------------------------------------------------------------------------------------------------|-------------|
+| `FEATURE_DOCUMENT_CHAT`        | Chat and research mode on the search page (`/api/knowledge/chat`, `/api/knowledge/research/…`). Plain search and `/api/knowledge/search` always work. | `False`     |
+| `FEATURE_COMMENTS_ANNOTATIONS` | Comments and annotations on documents (`/files/{id}/annotations`, `/api/files/{id}/comments`, `/api/files/{id}/annotations`). | `False`     |
+| `FEATURE_SHARING`              | Named shares, public links and their information and download APIs. Disabling hides existing links without revoking them. Unexpired links can work again when enabled. Tribe transfers stay available. | `False`     |
+| `FEATURE_SAVED_SEARCHES`       | Saved searches on the search page (`/api/saved-searches`).                                                                 | `False`     |
+| `FEATURE_GRAPHQL`              | The GraphQL API at `/graphql`. The REST API and the MCP server are not affected.                                          | `False`     |
+| `FEATURE_USER_PIPELINES`       | Every user may edit pipelines, classification rules and routing rules and start Dropbox bulk imports. When off, only administrators can (the pipeline page is listed in the admin area); reading and processing are not affected. | `False`     |
+| `FEATURE_TAX_AND_DEADLINES`    | The tax folder (`/tax`), upcoming deadlines (`/upcoming`) and calendar feed (`/account/calendar`) pages and their menu entries. Their API routes, the `.ics` feed and stored data are not affected. | `False`     |
+
+For a new switch, declare a boolean `feature_example` in `app/config.py` and register its metadata
+in `app/utils/settings_service.py`. Use `enabled=feature_switch("example")` for menus and
+`{% if feature_enabled("example") %}…{% endif %}` for links. Mount each affected router with
+`dependencies=[Depends(require_feature("example"))]`, including any separately registered public
+routers. Keep all authentication and ownership checks. Test both states with the same client.
+
+Outgoing webhooks, automation hooks, automatic translation and per-document notifications have their
+own switches (`WEBHOOK_ENABLED`, `AUTOMATION_HOOKS_ENABLED`, `AUTO_TRANSLATE_ENABLED`,
+`NOTIFY_ON_DOCUMENT_PROCESSED`); they are off by default too.
+
+For developers: use `require_feature("<name>")` and `feature_enabled("<name>")` from
+`app/utils/features.py`, and `feature_switch("<name>")` for menu entries.
+
 ### Webhooks
 
 Webhooks notify external systems via HTTP POST when document events occur.
@@ -1951,7 +1995,7 @@ Configurations are stored in the database and managed through the API (see [API 
 
 | **Variable**        | **Description**                                                  | **Default** |
 |---------------------|------------------------------------------------------------------|-------------|
-| `WEBHOOK_ENABLED`   | Enable or disable webhook delivery globally (`True`/`False`)    | `True`      |
+| `WEBHOOK_ENABLED`   | Enable outgoing webhooks: delivery, the `/api/webhooks/` configuration API and the admin page (`True`/`False`). The inbound pipeline trigger is not affected. | `False`     |
 
 Webhook URLs, secrets, and subscribed events are configured per-webhook via the `/api/webhooks/` endpoints (admin access required). Each delivery includes a versioned payload envelope, event/version headers, an optional HMAC-SHA256 signature for verification, and is retried with exponential backoff on failure. Admins can inspect supported event names and sample payload envelopes at `/api/webhooks/event-catalog/`.
 
@@ -1962,7 +2006,7 @@ Automation hooks enable integration with external automation platforms such as
 
 | **Variable**               | **Description**                                                                                | **Default** |
 |----------------------------|------------------------------------------------------------------------------------------------|-------------|
-| `AUTOMATION_HOOKS_ENABLED` | Enable or disable Zapier / Make.com automation hook subscriptions and delivery (`True`/`False`) | `True`      |
+| `AUTOMATION_HOOKS_ENABLED` | Enable Zapier / Make.com subscriptions and delivery. While disabled the `/api/automation` endpoints return 404, including the upload action. | `False`     |
 
 When enabled, external platforms can:
 

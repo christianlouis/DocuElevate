@@ -252,15 +252,17 @@ def task_failure_handler(
             from app.utils.notification import notify_celery_failure
 
             task_name = sender.name if sender else "Unknown"
-            # Metadata task arguments contain the complete document text. An
-            # upstream exception can also include a private gateway alias.
-            metadata_task = task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt"
+            # Arguments and exception text can include document content,
+            # private provider names or routing information from a QR sheet.
+            redact = task_name == "app.tasks.extract_metadata_with_gpt.extract_metadata_with_gpt" or bool(
+                (kwargs or {}).get("recipient_sheet_id")
+            )
             notify_celery_failure(
                 task_name=task_name,
                 task_id=task_id or "N/A",
-                exc=RuntimeError(type(exception).__name__) if metadata_task else exception,
-                args=[] if metadata_task else (args or []),
-                kwargs={} if metadata_task else (kwargs or {}),
+                exc=RuntimeError(type(exception).__name__) if redact else exception,
+                args=[] if redact else (args or []),
+                kwargs={} if redact else (kwargs or {}),
             )
         except Exception as e:
             logger.exception(f"Failed to send task failure notification: {e}")

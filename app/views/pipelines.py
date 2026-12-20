@@ -3,7 +3,10 @@
 import logging
 
 from fastapi import HTTPException, Request, status
+from fastapi.responses import RedirectResponse
 
+from app.auth import get_admin_user
+from app.utils.features import feature_enabled
 from app.views.base import APIRouter, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
@@ -16,8 +19,11 @@ async def pipelines_page(request: Request):
     """Processing pipeline management page for the current user.
 
     Regular users manage their own pipelines.  Admins additionally have access
-    to system-level pipelines through the same UI.
+    to system-level pipelines through the same UI.  While the optional feature
+    ``FEATURE_USER_PIPELINES`` is off, only administrators reach this page.
     """
+    if not feature_enabled("user_pipelines") and get_admin_user(request) is None:
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
     try:
         return templates.TemplateResponse(
             "pipelines.html",

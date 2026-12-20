@@ -1,13 +1,19 @@
 """Tests for splitting a new stack scan on ingest (#1355 part 3)."""
 
 import json
+import logging
 from unittest.mock import patch
 
 import pytest
+from PIL import Image, ImageDraw, ImageFilter
 from pypdf import PdfReader
 from sqlalchemy.orm import sessionmaker
 
-from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord
+from app.config import settings
+from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord, SeparatorSheet, Tribe
+from app.utils.document_recipients import delivery_recipients
+from app.utils.separator_codes import render_sheet
+from app.utils.tribe_scope import ensure_personal_scope, ensure_tribe_membership
 
 
 def _make_pdf(path, pages: list[str]) -> None:
@@ -515,3 +521,91 @@ def test_single_document_follows_the_owner_a_sheet_gave_it(db_session, scan, tas
     ):
         _run(scan.id)
     assert delay.call_args.kwargs["owner_id"] == "julia"
+
+
+def _letter(number: int) -> Image.Image:
+    page = Image.new("L", (620, 877), 255)
+    ImageDraw.Draw(page).text((65, 110), f"Synthetic letter {number}", fill=0)
+    return page
+
+
+def _scanned_sheet(sheet_id: str, angle: int) -> Image.Image:
+    page = render_sheet(sheet_id, footer="Synthetic test").convert("L").resize((620, 877))
+    return page.rotate(angle, Image.Resampling.BICUBIC, fillcolor=255).filter(ImageFilter.GaussianBlur(0.8))
+
+
+@pytest.mark.integration
+def test_inverted_recipient_sheets_survive_analysis_and_ingest(client, db_session, scan, task_env, monkeypatch, caplog):
+    """Rehearse a 75 dpi scan with no OCR or text layer, including a skewed sheet."""
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": "owner-1"})
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr(settings, "split_page_ocr_enabled", False)
+    scan.tenant_id, scan.tribe_id = ensure_personal_scope(db_session, scan.owner_id)
+    db_session.commit()
+    pages = [
+        _letter(1),
+        _scanned_sheet("SYNTHSEP0001", 180),
+        _letter(2),
+        _scanned_sheet("SYNTHSEP0002", 182),
+        _letter(3),
+    ]
+    pages[0].save(
+        scan.original_file_path, format="PDF", resolution=75, quality=30, save_all=True, append_images=pages[1:]
+    )
+    with patch("app.tasks.document_split.ai_split") as ai:
+        result = _run(scan.id)
+    ai.assert_not_called()
+    assert result == {"status": "applied", "file_id": scan.id, "parts": 3}
+    calls = task_env.call_args_list
+    assert [call.kwargs["recipient_sheet_id"] for call in calls] == [None, "SYNTHSEP0001", "SYNTHSEP0002"]
+    original = PdfReader(scan.original_file_path)
+    for call, page in zip(calls, (0, 2, 4), strict=True):
+        part = PdfReader(call.args[0])
+        assert len(part.pages) == 1
+        assert part.pages[0].images[0].data == original.pages[page].images[0].data
+
+    row = _row(db_session, scan.id)
+    assert "SYNTHSEP0002" in row.parts  # Needed to resume interrupted handoffs.
+    response = client.get(f"/api/files/{scan.id}/split-proposal")
+    assert response.status_code == 200
+    proposal = response.json()["proposal"]
+    assert proposal["skipped_pages"] == [1, 3]
+    assert "ingest" not in proposal
+    assert "SYNTHSEP" not in json.dumps(proposal)
+    assert "SYNTHSEP" not in caplog.text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("printed_by", ["owner-1", "recipient"])
+def test_single_letter_after_personalized_sheet_stays_whole(db_session, scan, task_env, monkeypatch, printed_by):
+    """A personal scan may use a sheet from a shared Tribe the owner belongs to."""
+    monkeypatch.setattr(settings, "split_page_ocr_enabled", False)
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    scan.tenant_id, scan.tribe_id = ensure_personal_scope(db_session, scan.owner_id)
+    scan.is_private = True
+    db_session.add(Tribe(id="shared", name="Synthetic Tribe", tenant_id=scan.tenant_id))
+    db_session.flush()
+    for member in (scan.owner_id, "recipient"):
+        ensure_tribe_membership(db_session, tenant_id=scan.tenant_id, tribe_id="shared", user_id=member)
+    db_session.add(
+        SeparatorSheet(
+            id="SYNTHSEP0001",
+            tenant_id=scan.tenant_id,
+            tribe_id="shared",
+            created_by=printed_by,
+            recipient_id="recipient",
+        )
+    )
+    db_session.commit()
+    _scanned_sheet("SYNTHSEP0001", 180).save(
+        scan.original_file_path, format="PDF", resolution=75, save_all=True, append_images=[_letter(1)]
+    )
+    assert _run(scan.id)["status"] == "single"
+    task_env.assert_called_once()
+    assert task_env.call_args.kwargs["file_id"] == scan.id
+    assert len(PdfReader(scan.original_file_path).pages) == 2
+    db_session.expire_all()
+    assert scan.owner_id == "owner-1"
+    assert delivery_recipients(db_session, scan.id) == (["recipient"] if printed_by == scan.owner_id else [])
+    assert "SYNTHSEP" not in _row(db_session, scan.id).parts

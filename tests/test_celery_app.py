@@ -158,6 +158,27 @@ class TestTaskFailureHandler:
         assert call_kwargs["kwargs"] == {"key": "value"}
 
     @patch("app.celery_app.settings")
+    @patch("app.utils.notification.notify_celery_failure")
+    def test_recipient_handoff_failure_omits_sheet_and_owner(self, mock_notify, mock_settings):
+        from app.celery_app import task_failure_handler
+
+        mock_settings.notify_on_task_failure = True
+        sender = MagicMock()
+        sender.name = "app.tasks.process_document.process_document"
+        task_failure_handler(
+            sender=sender,
+            task_id="test-task-id",
+            exception=ValueError("Could not process SYNTHSEP0001"),
+            args=["/tmp/letters.pdf", "letters.pdf"],
+            kwargs={"owner_id": "synthetic-owner", "recipient_sheet_id": "SYNTHSEP0001"},
+        )
+        mock_notify.assert_called_once()
+        notification = mock_notify.call_args.kwargs
+        assert notification["kwargs"] == {}
+        assert notification["args"] == []
+        assert str(notification["exc"]) == "ValueError"
+
+    @patch("app.celery_app.settings")
     def test_task_failure_handler_disabled_notification(self, mock_settings):
         """Test that task failure handler does not send notification when disabled."""
         # Configure settings to disable notifications

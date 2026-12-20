@@ -55,13 +55,10 @@ def _require_api_user(request: Request) -> dict:
     """Ensure the caller is authenticated via session or API token.
 
     Raises:
-        HTTPException: 401 if not authenticated, 403 if automation hooks are disabled.
+        HTTPException: 401 if not authenticated, 404 if automation hooks are disabled.
     """
     if not settings.automation_hooks_enabled:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Automation hooks are disabled",
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
     # Check for API-token user first (set by auth middleware)
     user = getattr(request.state, "api_token_user", None)

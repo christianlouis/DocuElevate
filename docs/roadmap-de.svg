@@ -32,8 +32,8 @@
 <text x="60" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Jedes Dokument wird gelesen und</text>
 <text x="60" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">endet in einem klaren Zustand</text>
 <rect x="60" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="60" y="346" width="150" height="6" rx="3" fill="#0f766e"/>
-<text x="400" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">15 von 22 erledigt</text>
+<rect x="60" y="346" width="97" height="6" rx="3" fill="#0f766e"/>
+<text x="400" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">15 von 34 erledigt</text>
 <rect x="40" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="40" y="394" width="5" height="76" rx="2.5" fill="#0f766e"/>
 <circle cx="74" cy="408" r="13" fill="#1f2a37"/>
@@ -56,7 +56,8 @@
 <text x="60" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Ein Container für NAS, Raspberry Pi</text>
 <text x="60" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">oder kleine VM, mit lokaler KI</text>
 <rect x="60" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 10 erledigt</text>
+<rect x="60" y="582" width="22" height="6" rx="3" fill="#b45309"/>
+<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 von 10 erledigt</text>
 <rect x="40" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="40" y="630" width="5" height="76" rx="2.5" fill="#b45309"/>
 <circle cx="74" cy="644" r="13" fill="#1f2a37"/>
@@ -80,7 +81,7 @@
 <text x="470" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Vom Schuhkarton zur Akte, mit der</text>
 <text x="470" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Steuerberater und Tools arbeiten</text>
 <rect x="470" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
-<text x="810" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 15 erledigt</text>
+<text x="810" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 16 erledigt</text>
 <rect x="450" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="394" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="408" r="13" fill="#1f2a37"/>
@@ -102,8 +103,8 @@
 <text x="470" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Rückfragen per Link, Mail, Push</text>
 <text x="470" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">oder über deinen Assistenten klären</text>
 <rect x="470" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="470" y="582" width="28" height="6" rx="3" fill="#3b6fb6"/>
-<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 von 8 erledigt</text>
+<rect x="470" y="582" width="24" height="6" rx="3" fill="#3b6fb6"/>
+<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">1 von 9 erledigt</text>
 <rect x="450" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="450" y="630" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="484" cy="644" r="13" fill="#1f2a37"/>
@@ -140,8 +141,8 @@
 <text x="880" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Erster Brief in zehn Minuten,</text>
 <text x="880" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">eigene Post-Adresse, gemessene Qualität</text>
 <rect x="880" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
-<rect x="880" y="464" width="49" height="6" rx="3" fill="#3b6fb6"/>
-<text x="1220" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">2 von 9 erledigt</text>
+<rect x="880" y="464" width="44" height="6" rx="3" fill="#3b6fb6"/>
+<text x="1220" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">2 von 10 erledigt</text>
 <rect x="860" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
 <rect x="860" y="512" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
 <circle cx="894" cy="526" r="13" fill="#1f2a37"/>

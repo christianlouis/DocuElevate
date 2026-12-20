@@ -119,6 +119,29 @@ class TestRecording:
         assert add_sheet_recipient(family, record.id, "nope", "christian") is None
         assert add_sheet_recipient(family, record.id, None, "christian") is None
 
+    @pytest.mark.parametrize("mismatch", ["owner", "tenant", "intake_tribe"])
+    def test_sheet_cannot_route_a_different_owners_or_tribes_scan(self, family, mismatch, monkeypatch):
+        """Membership of the supplied owner alone is insufficient to route a scan."""
+        monkeypatch.setattr("app.config.settings.multi_user_enabled", True)
+        record = _file(family)
+        sheet_id = _sheet(family)
+        sheet = family.get(SeparatorSheet, sheet_id)
+        if mismatch == "owner":
+            record.owner_id = "emma"
+        elif mismatch == "tenant":
+            sheet.tenant_id = "different"
+        else:
+            family.add(Tribe(id="other", tenant_id="default", name="Other Tribe"))
+            family.flush()
+            family.add(TribeMembership(tenant_id="default", tribe_id="other", user_id="christian", role="admin"))
+            record.tribe_id = "other"
+            record.tribe_intake = True
+            record.assignment_pending = True
+        family.commit()
+        assert add_sheet_recipient(family, record.id, sheet_id, "christian") is None
+        assert sheet.first_used_file_id is None
+        assert family.query(DocumentRecipient).count() == 0
+
 
 @pytest.mark.unit
 class TestDeliveryRecipients:
@@ -194,6 +217,9 @@ class TestSheetsBeforeParts:
     def test_payload(self):
         assert sheet_id_from_payload("DE-SEP:1:abc") == "abc"
         assert sheet_id_from_payload("DE-SEP:1:") == ""
+        assert sheet_id_from_payload("DE-SEP:2:abc") == ""
+        assert sheet_id_from_payload("DE-SEP:1:unexpected:payload") == ""
+        assert sheet_id_from_payload("DE-SEP:1:" + "a" * 33) == ""
         assert sheet_id_from_payload("https://x") is None
 
 

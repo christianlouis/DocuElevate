@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.utils.calendar_feed import build_ics, owner_for_token
+from app.utils.features import require_feature
 from app.utils.log_masking import install_access_log_filter
 from app.views.base import APIRouter, require_login, templates
 
@@ -57,7 +58,7 @@ def calendar_feed(token: str, request: Request, db: Session = Depends(get_db)) -
     )
 
 
-@router.get("/account/calendar", include_in_schema=False)
+@router.get("/account/calendar", include_in_schema=False, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 @require_login
 def calendar_page(request: Request) -> HTMLResponse:
     """Render the account page; state and actions come from ``/api/calendar-feed``."""

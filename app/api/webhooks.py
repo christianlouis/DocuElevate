@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, get_current_user_id, require_login
+from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, Pipeline, WebhookConfig, WebhookDeliveryAttempt
 from app.tasks.process_document import process_document
@@ -24,7 +25,19 @@ from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.utils.webhook import VALID_EVENTS, WEBHOOK_PAYLOAD_VERSION
 
 logger = logging.getLogger(__name__)
+
+
+def _require_webhooks_enabled() -> None:
+    """Answer 404 while outgoing webhooks are switched off (``WEBHOOK_ENABLED``)."""
+    if not settings.webhook_enabled:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+
+# Configuration and delivery-log routes answer 404 while outgoing webhooks are off.
+# The inbound pipeline trigger is not an outgoing webhook and stays available.
+_WEBHOOKS_ON = [Depends(_require_webhooks_enabled)]
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -256,14 +269,14 @@ def trigger_pipeline_from_webhook(
     }
 
 
-@router.get("/", summary="List all webhook configurations")
+@router.get("/", summary="List all webhook configurations", dependencies=_WEBHOOKS_ON)
 def list_webhooks(db: DbSession, _admin: AdminUser) -> list[dict[str, Any]]:
     """Return all webhook configurations. Secrets are never included."""
     configs = db.query(WebhookConfig).order_by(WebhookConfig.id).all()
     return [_to_response(c) for c in configs]
 
 
-@router.get("/delivery-attempts/", summary="List webhook delivery attempts")
+@router.get("/delivery-attempts/", summary="List webhook delivery attempts", dependencies=_WEBHOOKS_ON)
 def list_delivery_attempts(
     db: DbSession,
     _admin: AdminUser,
@@ -283,7 +296,7 @@ def list_delivery_attempts(
     return [_to_delivery_response(attempt) for attempt in attempts]
 
 
-@router.get("/event-catalog/", summary="List webhook event catalog")
+@router.get("/event-catalog/", summary="List webhook event catalog", dependencies=_WEBHOOKS_ON)
 def event_catalog(_admin: AdminUser) -> dict[str, Any]:
     """Return supported webhook events with example payload envelopes."""
     events = []
@@ -304,7 +317,9 @@ def event_catalog(_admin: AdminUser) -> dict[str, Any]:
     return {"payload_version": WEBHOOK_PAYLOAD_VERSION, "events": events}
 
 
-@router.post("/delivery-attempts/{attempt_id}/replay", summary="Replay a webhook delivery attempt")
+@router.post(
+    "/delivery-attempts/{attempt_id}/replay", summary="Replay a webhook delivery attempt", dependencies=_WEBHOOKS_ON
+)
 def replay_delivery_attempt(attempt_id: int, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
     """Queue a replay for a persisted webhook delivery attempt."""
     attempt = db.query(WebhookDeliveryAttempt).filter(WebhookDeliveryAttempt.id == attempt_id).first()
@@ -348,7 +363,7 @@ def replay_delivery_attempt(attempt_id: int, db: DbSession, _admin: AdminUser) -
     ).model_dump()
 
 
-@router.get("/{webhook_id}", summary="Get a single webhook configuration")
+@router.get("/{webhook_id}", summary="Get a single webhook configuration", dependencies=_WEBHOOKS_ON)
 def get_webhook(webhook_id: int, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
     """Return a single webhook configuration by ID."""
     cfg = db.query(WebhookConfig).filter(WebhookConfig.id == webhook_id).first()
@@ -357,7 +372,9 @@ def get_webhook(webhook_id: int, db: DbSession, _admin: AdminUser) -> dict[str, 
     return _to_response(cfg)
 
 
-@router.post("/", status_code=status.HTTP_201_CREATED, summary="Create a webhook configuration")
+@router.post(
+    "/", status_code=status.HTTP_201_CREATED, summary="Create a webhook configuration", dependencies=_WEBHOOKS_ON
+)
 def create_webhook(body: WebhookCreate, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
     """Create a new webhook configuration."""
     _validate_events(body.events)
@@ -381,7 +398,7 @@ def create_webhook(body: WebhookCreate, db: DbSession, _admin: AdminUser) -> dic
     return _to_response(cfg)
 
 
-@router.put("/{webhook_id}", summary="Update a webhook configuration")
+@router.put("/{webhook_id}", summary="Update a webhook configuration", dependencies=_WEBHOOKS_ON)
 def update_webhook(webhook_id: int, body: WebhookUpdate, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
     """Update an existing webhook configuration. Only supplied fields are changed."""
     cfg = db.query(WebhookConfig).filter(WebhookConfig.id == webhook_id).first()
@@ -411,7 +428,12 @@ def update_webhook(webhook_id: int, body: WebhookUpdate, db: DbSession, _admin: 
     return _to_response(cfg)
 
 
-@router.delete("/{webhook_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a webhook configuration")
+@router.delete(
+    "/{webhook_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a webhook configuration",
+    dependencies=_WEBHOOKS_ON,
+)
 def delete_webhook(webhook_id: int, db: DbSession, _admin: AdminUser) -> None:
     """Delete a webhook configuration."""
     cfg = db.query(WebhookConfig).filter(WebhookConfig.id == webhook_id).first()
@@ -428,7 +450,7 @@ def delete_webhook(webhook_id: int, db: DbSession, _admin: AdminUser) -> None:
     logger.info("Webhook %d deleted", cfg.id)
 
 
-@router.get("/events/", summary="List valid webhook event types")
+@router.get("/events/", summary="List valid webhook event types", dependencies=_WEBHOOKS_ON)
 def list_events(_admin: AdminUser) -> list[str]:
     """Return the list of valid event types that can be subscribed to."""
     return sorted(VALID_EVENTS)

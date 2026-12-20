@@ -7,9 +7,11 @@ import os
 from datetime import datetime
 
 from fastapi import Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 
 from app.utils.config_validator import get_provider_status
+from app.utils.owner_mode import owner_mode_warning
 from app.utils.workdir_capacity import workdir_capacity
 from app.views.base import APIRouter, redirect_to_moved_page, require_login, settings, templates
 
@@ -102,6 +104,7 @@ async def status_dashboard(request: Request):
         {
             "request": request,
             "providers": providers,
+            "owner_mode_warning": await run_in_threadpool(owner_mode_warning),
             "app_version": settings.version,
             "release_name": release_name,
             "build_date": build_date,

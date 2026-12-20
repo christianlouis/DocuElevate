@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from app.celery_app import celery
+from app.config import settings
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.utils.webhook import deliver_webhook
 
@@ -30,6 +31,9 @@ def deliver_automation_hook_task(self, url: str, payload: dict[str, Any], secret
     Raises:
         RuntimeError: Re-raised to trigger Celery retry on delivery failure.
     """
+    if not settings.automation_hooks_enabled:
+        return {"status": "skipped"}
+
     logger.info(
         "Delivering automation hook to %s (attempt %d/%d)",
         url,
