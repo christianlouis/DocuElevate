@@ -48,7 +48,13 @@ _original_env: Dict[str, Optional[str]] = {key: os.environ.get(key) for key in _
 
 # Set test environment variables before importing app
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
-os.environ["REDIS_URL"] = "redis://localhost:6379/1"
+# Each pytest-xdist worker gets its own Redis database. CI runs a real Redis, and a
+# shared database lets one worker's settings-version bump make another worker's
+# app reload settings in the middle of a test. Database 15 is left for
+# test_provider_limits_redis.py.
+_xdist_worker = os.environ.get("PYTEST_XDIST_WORKER", "gw0")
+_redis_db = 1 + int(_xdist_worker[2:]) % 14 if _xdist_worker[2:].isdigit() else 1
+os.environ["REDIS_URL"] = f"redis://localhost:6379/{_redis_db}"
 os.environ["OPENAI_API_KEY"] = "test-key"
 os.environ["AZURE_AI_KEY"] = "test-key"
 os.environ["AZURE_REGION"] = "test"
