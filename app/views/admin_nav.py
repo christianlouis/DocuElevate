@@ -72,6 +72,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
     AdminNavGroup(
         "documents",
         (
+            AdminNavItem("statistics", "/admin/statistics", "fas fa-chart-column"),
             AdminNavItem("files", "/admin/files", "fas fa-folder-open"),
             AdminNavItem("similarity", "/similarity", "fas fa-project-diagram"),
         ),

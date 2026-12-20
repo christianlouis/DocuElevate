@@ -1,0 +1,49 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ _("admin.statistics.page_title") }}{% endblock %}
+{% block admin_content %}
+{% import "components/ui.html" as ui %}
+{{ ui.page_header(_("admin.nav.statistics"), subtitle=_("admin.statistics.scope")) }}
+
+<div class="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+  {{ ui.stat_tile(_("admin.statistics.total"), format_number_l10n(stats.total)) }}
+  {{ ui.stat_tile(_("admin.statistics.without_date"), format_number_l10n(stats.without_date)) }}
+  {{ ui.stat_tile(_("admin.statistics.without_metadata"), format_number_l10n(stats.without_metadata)) }}
+  {{ ui.stat_tile(_("admin.statistics.without_embedding"), format_number_l10n(stats.without_embedding),
+                  hint=_("admin.statistics.share", percent=format_number_l10n(stats.embedding_missing_percent))) }}
+</div>
+
+{% call ui.card(title=_("admin.statistics.by_year")) %}
+  <p class="mb-4 text-sm text-gray-600">
+    {{ _("admin.statistics.intake_hint") }}
+    {{ _("admin.statistics.document_hint") }}
+  </p>
+  <div class="mb-4 rounded-lg bg-amber-50 p-4 text-sm text-gray-800">
+    <strong>{{ _("admin.statistics.placeholder", count=format_number_l10n(stats.placeholder)) }}</strong>
+    {{ _("admin.statistics.placeholder_hint") }}
+  </div>
+  <table class="w-full text-right text-sm tabular-nums text-gray-700">
+    <caption class="sr-only">{{ _("admin.statistics.by_year") }}</caption>
+    <thead class="bg-gray-50 text-gray-900">
+      <tr>
+        <th scope="col" class="px-2 py-3 text-left">{{ _("admin.statistics.year") }}</th>
+        <th scope="col" class="px-2 py-3">{{ _("admin.statistics.intake") }}</th>
+        <th scope="col" class="px-2 py-3">{{ _("admin.statistics.document") }}</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for row in stats.years %}
+      <tr>
+        <th scope="row" class="px-2 py-2 text-left font-medium">{{ row.year }}</th>
+        <td class="px-2 py-2">{{ format_number_l10n(row.intake) }}</td>
+        <td class="px-2 py-2">{{ format_number_l10n(row.documents) }}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <th scope="row" class="px-2 py-2 text-left font-medium">{{ _("admin.statistics.undated") }}</th>
+        <td class="px-2 py-2">{{ format_number_l10n(stats.without_intake) }}</td>
+        <td class="px-2 py-2">{{ format_number_l10n(stats.without_date) }}</td>
+      </tr>
+    </tbody>
+  </table>
+{% endcall %}
+{% endblock %}
