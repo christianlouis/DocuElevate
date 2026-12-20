@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.269.0 (2026-12-20)
+
+### Features
+
+- **ui**: Readable document list with AI summary
+  ([#1571](https://github.com/christianlouis/DocuElevate/pull/1571),
+  [`e824522`](https://github.com/christianlouis/DocuElevate/commit/e82452261c5e56b1ec1d4a588bde1820014da718))
+
+
 ## v0.268.0 (2026-12-20)
 
 ### Features
