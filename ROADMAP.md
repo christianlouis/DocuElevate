@@ -64,15 +64,13 @@ for example the tax groundwork for self-employed people. So there are no
 fixed targets "2.0 = self-hosting" or "3.0 = hosted" any more. How version
 numbers are produced is described in [MILESTONES.md](MILESTONES.md).
 
-The only release name that exists in `release_names.json` and is already
-released:
+Release names live in `release_names.json`. A major release gets its name in
+the PR before it is cut:
 
 | Version | Name | Status |
 |---|---|---|
 | v0.5 | **Foundation** | Released February 2026 |
-
-The names in that file for 1.0 and later predate this roadmap and will be
-replaced when the version scheme is decided.
+| v1.0 | **Familienpost** | Next major: Kernjob and Trennung |
 
 ## Work queue
 
@@ -151,7 +149,6 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1565 | Decide protection levels A–E and data classes (concept under review) | Kontext für Agenten | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
-| #1634 | Forward a copy of every mail to the intake address on to the user's own mailbox, so the address can be used at online shops | Einstieg | medium |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -221,11 +218,10 @@ Epic: #1142. Open: 4 ready, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 1 needs concept.
+Epic: #1538. Open: 5 ready, 1 blocked, 1 needs decision, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1539 | One-container image: docker run and it works | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
@@ -295,7 +291,7 @@ Epic: #1603. Open: 10 ready, 1 needs decision, 2 needs concept.
 
 ### Ohne Login
 
-Epic: #1591. Open: 2 ready, 4 blocked.
+Epic: #1591. Open: 2 ready, 5 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -304,6 +300,7 @@ Epic: #1591. Open: 2 ready, 4 blocked.
 | #1586 | Answer a single open question from a link without signing in | blocked | high |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
 | #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
+| #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
 | #1589 | Answer questions from webhooks, API tokens and the calendar feed | blocked | low |
 
 ### Nach dem Ablegen
@@ -329,14 +326,14 @@ Epic: #1492. Open: 1 ready, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 2 ready, 2 needs decision, 3 needs concept.
+Epic: #1532. Open: 2 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
+| #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
-| #1634 | Forward a copy of every mail to the intake address on to the user's own mailbox, so the address can be used at online shops | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
 | #1625 | Give self-employed people their own landing page and story | needs concept | medium |

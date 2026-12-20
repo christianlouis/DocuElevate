@@ -39,16 +39,20 @@ v3.0.0 Constellation), whose open issues were moved into the milestones above.
 
 ## Versioning
 
-DocuElevate uses `python-semantic-release`. Today every merge to `main` with a
-`feat:` commit raises the middle number and `fix:` or `perf:` the last one, so
-the number counts up fast and says little about the product (0.271.0 on
-2026-12-20).
+DocuElevate uses `python-semantic-release`. Since 2026-12-20 the numbers carry
+meaning:
 
-**Proposed, not yet decided:** every merge raises only the last number; the
-middle number rises when a milestone is done and the first number when a
-release line is done, both only by a deliberate manual run of the release
-workflow. Until that is decided, the releases in the table above are goals, not
-version numbers that exist. When it is decided, [docs/ReleaseNaming.md](docs/ReleaseNaming.md) will describe it.
+| Level | When | How |
+|---|---|---|
+| Patch (1.0.0 → 1.0.1) | Every merge to `main` with `feat:`, `fix:` or `perf:` | Automatic |
+| Minor (1.0.x → 1.1.0) | A smaller milestone, or a part of a large one that users notice, is done and meets the Definition of Done | Release workflow, `bump=minor` |
+| Major (1.x → 2.0.0) | A whole new aspect is done: one large milestone complete, with the Definition of Done met | Release workflow, `bump=major` |
+
+Claude threads decide minor or major (the maintainer delegated this on
+2026-12-20); the rule is in [AGENTS.md](AGENTS.md#versions-and-releases).
+Until 1.0 the versions continue as 0.271.1, 0.271.2 and so on. An automatic
+release run stops if it would change the first two numbers. Details are in
+[docs/ReleaseNaming.md](docs/ReleaseNaming.md).
 
 `VERSION`, `CHANGELOG.md` and the build metadata files are written by the
 release workflow and never edited by hand. Production does not follow the
