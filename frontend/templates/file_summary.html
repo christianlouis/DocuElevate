@@ -137,10 +137,10 @@
     <div class="mb-6 flex flex-wrap gap-2">
       {% if can_edit %}
         {% if password_failure and info.ai_allowed %}
-          {{ ui.button(_("attention.retry"), icon="fas fa-rotate-right",
+          {{ ui.button(_("attention.retry"), variant=("primary" if failure else "secondary"), icon="fas fa-rotate-right",
                        attrs={"@click": "queue('reprocess')", ":disabled": "busy"}) }}
         {% elif not password_failure %}
-          {{ quality.quality_buttons(info, "queue('reprocess', $el.dataset.qualityLevel)", variant="primary", size="md") }}
+          {{ quality.quality_buttons(info, "queue('reprocess', $el.dataset.qualityLevel)", variant=("primary" if failure else "secondary"), size="md") }}
         {% endif %}
         {% if cloud_ocr_available %}
           {{ ui.button(_("file_summary.cloud_ocr"), variant="secondary", icon="fas fa-cloud",
@@ -187,15 +187,16 @@
     {% endif %}
 
     <nav class="mb-6 grid gap-4 md:grid-cols-3" aria-label="{{ _('file_summary.sections') }}">
-      {{ ui.link_card("/files/" ~ file.id ~ "/detail", _("file_summary.detail"), _("file_summary.detail_hint"), icon="fas fa-file-alt") }}
-      {{ ui.link_card("/files/" ~ file.id ~ "/process", _("file_summary.processing"), _("file_summary.processing_hint"), icon="fas fa-cogs") }}
-      {{ ui.link_card("/files/" ~ file.id ~ "/annotations", _("file_summary.comments"), _("file_summary.comments_hint"), icon="fas fa-comments") }}
+      {{ ui.link_card("/files/" ~ file.id ~ "/detail", _("file_summary.detail"), icon="fas fa-file-alt") }}
+      {{ ui.link_card("/files/" ~ file.id ~ "/process", _("file_summary.processing"), icon="fas fa-cogs") }}
+      {{ ui.link_card("/files/" ~ file.id ~ "/annotations", _("file_summary.comments"), icon="fas fa-comments") }}
     </nav>
 
     {% from "components/facts.html" import fact_row with context %}
     {% call ui.card(_("upcoming.in_this_letter"), extra_class="mb-6", attrs={
       "x-data": "documentFacts(" ~ file.id ~ ", " ~ (can_edit | tojson) ~ ", " ~ (current_locale | default('en') | tojson) ~ ")",
       "id": "document-facts",
+      "x-show": ("loaded && (items.length || adding)" if not can_edit else "true"),
     }) %}
       <p class="text-sm text-gray-500" x-show="loaded && !items.length">{{ _("upcoming.none_in_letter") }}</p>
       <ul class="-mx-4 divide-y divide-gray-100" x-show="items.length">
