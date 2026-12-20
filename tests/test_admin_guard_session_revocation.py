@@ -19,7 +19,6 @@ API_GUARDS = [
     ("app.api.admin_users", "_require_admin"),
     ("app.api.backup", "_require_admin"),
     ("app.api.billing", "_require_admin"),
-    ("app.api.compliance", "_require_admin"),
     ("app.api.database", "_require_admin"),
     ("app.api.plans", "_require_admin"),
     ("app.api.scheduled_jobs", "_require_admin"),
@@ -31,7 +30,6 @@ API_GUARDS = [
 #: View guards return ``None`` instead of raising.
 VIEW_GUARDS = [
     ("app.views.admin_users", "_require_admin"),
-    ("app.views.compliance", "_require_admin"),
     ("app.views.scheduled_jobs", "_require_admin"),
     ("app.views.status", "_require_admin"),
 ]

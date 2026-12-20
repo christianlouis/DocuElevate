@@ -2129,6 +2129,8 @@ class ComplianceTemplate(Base):
     Each row represents an applied compliance template.  The ``settings_json``
     column stores the concrete setting key/value pairs that were written when
     the template was applied.  ``status`` tracks the current compliance posture.
+
+    Unused since the compliance page was removed (#1567).  The table stays so no migration is needed.
     """
 
     __tablename__ = "compliance_templates"

@@ -18,6 +18,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.duplicate_scope import apply_duplicate_scope
 from app.utils.user_scope import apply_owner_filter
 
 logger = logging.getLogger(__name__)
@@ -64,7 +65,7 @@ def list_duplicate_groups(
     ```
     """
     # Find all hashes that have at least one duplicate record
-    dup_hashes_query = apply_owner_filter(
+    dup_hashes_query = apply_duplicate_scope(
         db.query(FileRecord.filehash).filter(FileRecord.is_duplicate.is_(True)), request
     ).distinct()
     total_groups = dup_hashes_query.count()
@@ -79,7 +80,7 @@ def list_duplicate_groups(
     if dup_hashes:
         # Fetch all matching files (both original and duplicates) in a single batch query
         all_records = (
-            apply_owner_filter(db.query(FileRecord), request)
+            apply_duplicate_scope(db.query(FileRecord), request)
             .filter(FileRecord.filehash.in_(dup_hashes))
             .order_by(FileRecord.id.asc())
             .all()

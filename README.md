@@ -138,7 +138,6 @@ Processed documents are distributed to any combination of configured destination
 - **Subscription & billing** — Stripe integration with configurable plans and quotas
 - **Scheduled jobs** — IMAP polling, watched folder scans, automated backups, uptime monitoring
 - **Audit logging** with SIEM integration support
-- **Compliance templates** — GDPR, HIPAA, SOC 2
 - **Admin dashboard** — user management, queue monitoring, credential management, backup/restore
 
 ### Authentication & Security

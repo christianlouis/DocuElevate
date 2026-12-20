@@ -121,7 +121,7 @@ def _wipe_database(db: Session) -> dict[str, int]:
 
     Preserves schema (tables, migrations) and system-seeded rows that will
     be re-created on the next startup (subscription plans, default pipeline,
-    scheduled jobs, compliance templates).
+    scheduled jobs).
 
     Returns:
         A dict mapping table name → number of rows deleted.

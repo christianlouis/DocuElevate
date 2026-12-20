@@ -279,20 +279,6 @@ async def lifespan(app: FastAPI):
     except Exception:
         logging.debug("Scheduled jobs seeding skipped — DB may not be ready yet")  # noqa: S110
 
-    # Seed the built-in compliance templates (GDPR, HIPAA, SOC2) so they
-    # are available in the admin compliance dashboard on first startup.
-    try:
-        from app.database import SessionLocal as _SessionLocal  # noqa: F811
-        from app.utils.compliance_service import seed_compliance_templates as _seed_compliance
-
-        _db_compliance = _SessionLocal()
-        try:
-            _seed_compliance(_db_compliance)
-        finally:
-            _db_compliance.close()
-    except Exception:
-        logging.debug("Compliance template seeding skipped — DB may not be ready yet")  # noqa: S110
-
     # Keep this API process's settings in step with changes saved through
     # another replica (the save only reloads the process that handled it).
     import asyncio as _asyncio
