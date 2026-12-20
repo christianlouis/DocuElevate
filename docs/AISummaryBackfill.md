@@ -16,3 +16,8 @@ are written into the stored metadata.
 The description is written in the recognised document language (`language` in the metadata). With
 `"fix_language": true`, `POST /api/admin/summary-backfill` and the progress call also pick documents whose
 description is clearly German or English but the document is the other language, and write them again.
+
+The backfill is an operator job for the whole instance: it also uses the own keys of accounts and Tribes that have
+one, and it skips every document whose account, Tribe or source has AI switched off. A rewrite that comes back in the
+wrong language again is not stored; the document is marked (`summary_language_failed`) and later runs leave it alone.
+Refusals ("I can't help with that") and documents with only blank text are never stored as a description.
