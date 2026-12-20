@@ -1,0 +1,14 @@
+# Build with a DocuElevate release containing the scan archive migration.
+# Example from repository root
+# docker build -f docker/Dockerfile.scan-archive --build-arg APP_IMAGE="$APP_IMAGE" -t local/archive-worker docker/
+ARG APP_IMAGE=ghcr.io/christianlouis/docuelevate:latest
+FROM ghcr.io/verapdf/cli@sha256:71fa777c561ffb26e90e7947ee561c32e04c0bb26350072cad8b1a24d2bc587a AS validator
+FROM ${APP_IMAGE}
+
+RUN apt-get -o Acquire::Retries=5 update --error-on=any \
+    && apt-get install -y --no-install-recommends default-jre-headless fonts-dejavu-core \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY --from=validator /opt/verapdf /opt/verapdf
+ENV PATH="/opt/verapdf:${PATH}"
+RUN verapdf --version && pdftotext -v && tesseract --version

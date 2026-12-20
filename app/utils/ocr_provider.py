@@ -49,7 +49,10 @@ import shutil
 import subprocess
 from abc import ABC, abstractmethod
 from contextlib import closing
-from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from app.utils.scan_archive import ScanArchive
 
 from app.config import settings
 from app.utils.provider_limits import (
@@ -546,7 +549,7 @@ class TesseractOCRProvider(OCRProvider):
         """
         self._language_override: Optional[str] = language if language and language != "auto" else None
 
-    def process(self, file_path: str) -> OCRResult:
+    def process(self, file_path: str, *, archive: Optional["ScanArchive"] = None) -> OCRResult:
         try:
             import pytesseract
             from pdf2image import convert_from_path
@@ -579,7 +582,29 @@ class TesseractOCRProvider(OCRProvider):
         texts: List[str] = []
         with closing(_iter_pdf_pages(convert_from_path, file_path, dpi=300)) as pages:
             for i, page_img in enumerate(pages):
-                page_text = pytesseract.image_to_string(page_img, lang=lang)
+                if archive is not None and archive.active:
+                    try:
+                        from app.utils.processing_budget import remaining_time
+
+                        # Ask the same Tesseract process for text and positions.
+                        page_text, tsv = pytesseract.run_and_get_multiple_output(
+                            page_img,
+                            extensions=["txt", "tsv"],
+                            lang=lang,
+                            timeout=remaining_time(archive.deadline),
+                        )
+                    except Exception:
+                        archive.close()
+                        page_text = pytesseract.image_to_string(page_img, lang=lang)
+                    else:
+                        try:
+                            archive.capture(page_img, page_text, tsv)
+                        except Exception:
+                            # The plain OCR result remains valid even when
+                            # positions are missing or an image cannot be saved.
+                            archive.close()
+                else:
+                    page_text = pytesseract.image_to_string(page_img, lang=lang)
                 texts.append(page_text)
                 logger.debug(f"[TesseractOCR] Page {i + 1}: {len(page_text)} chars")
 

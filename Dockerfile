@@ -88,6 +88,7 @@ RUN apt-get -o Acquire::Retries=5 update --error-on=any \
         tesseract-ocr \
         tesseract-ocr-deu \
         tesseract-ocr-fra \
+        fonts-dejavu-core \
         ghostscript \
         poppler-utils \
         postgresql-client \

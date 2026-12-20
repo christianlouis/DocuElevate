@@ -289,6 +289,7 @@ class FileRecord(Base):
     # PDF/A archival variant paths (generated when ENABLE_PDFA_CONVERSION is True)
     original_pdfa_path = Column(String, nullable=True)  # PDF/A copy of the original ingested file
     processed_pdfa_path = Column(String, nullable=True)  # PDF/A copy of the processed file
+    scan_archive_path = Column(String, nullable=True)  # Validated PDF/A-2u scan, never sent to destinations
 
     # Pre-computed text embedding vector stored as JSON array of floats
     embedding = Column(Text, nullable=True)

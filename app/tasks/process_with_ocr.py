@@ -25,9 +25,16 @@ from app.models import FileRecord
 from app.tasks.retry_config import OcrTaskWithRetry
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages
 from app.utils import log_task_progress, remove_nul_bytes
+from app.utils.ai_consent import ai_blocked
 from app.utils.ai_quality import quality_kwargs
 from app.utils.i18n import translate
-from app.utils.ocr_provider import OCRResult, embed_text_layer, get_ocr_providers, merge_ocr_results
+from app.utils.ocr_provider import (
+    OCRResult,
+    TesseractOCRProvider,
+    embed_text_layer,
+    get_ocr_providers,
+    merge_ocr_results,
+)
 from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
 from app.utils.text_quality import TextSource, check_text_quality, compare_text_quality
 
@@ -173,6 +180,7 @@ def process_with_ocr(
         file_id=file_id,
     )
 
+    archive = None
     try:
         tmp_file_path = os.path.join(settings.workdir, "tmp", filename)
         if not os.path.exists(tmp_file_path):
@@ -197,6 +205,18 @@ def process_with_ocr(
             pname = provider.__class__.__name__
             try:
                 logger.info(f"[{task_id}] Running {pname} on {filename}")
+                capture = (
+                    not index_only
+                    and file_id is not None
+                    and getattr(settings, "scan_archive_enabled", False) is True
+                    and isinstance(provider, TesseractOCRProvider)
+                    and archive is None
+                    and (scan_text is None or scan_embedding is True)
+                )
+                if capture and file_id is not None:
+                    from app.utils.scan_archive import begin_scan_archive
+
+                    archive = begin_scan_archive(file_id, tmp_file_path)
                 if scan_text is not None and provider.name == "tesseract":
                     # The combined clean-up/embedding pass already recognized
                     # the pages. Reuse its text instead of running Tesseract again.
@@ -205,11 +225,17 @@ def process_with_ocr(
                         text=scan_text,
                         searchable_pdf_path=tmp_file_path if scan_embedding else None,
                     )
+                    if capture and archive:
+                        archive.capture_embedded(scan_text)
+                elif capture and archive and isinstance(provider, TesseractOCRProvider):
+                    result = provider.process(tmp_file_path, archive=archive)
                 else:
                     result = provider.process(tmp_file_path)
                 results.append(result)
                 logger.info(f"[{task_id}] {pname} extracted {len(result.text)} chars")
             except Exception as exc:
+                if archive and isinstance(provider, TesseractOCRProvider):
+                    archive.close()
                 logger.error(f"[{task_id}] {pname} failed for {filename}: {exc}")
                 errors.append(f"{pname}: {exc}")
                 provider_errors.append(exc)
@@ -435,6 +461,22 @@ def process_with_ocr(
             except Exception as _score_exc:
                 logger.warning(f"[{task_id}] Could not persist ocr_quality_score: {_score_exc}")
 
+        if archive:
+            # Reuse a permitted merge. Only a single Tesseract result is
+            # eligible for the separate, opt-in archive correction.
+            reuse_merge = (
+                len(results) > 1
+                and final_text == extracted_text
+                and settings.ocr_merge_strategy == "ai_merge"
+                and not ai_blocked()
+            )
+            saved = archive.finish(
+                final_text if reuse_merge else None,
+                single_tesseract=len(results) == 1 and results[0].provider == "tesseract",
+            )
+            status = "success" if saved else "skipped"
+            log_task_progress(task_id, "scan_archive", status, translate(f"scan_archive.{status}"), file_id=file_id)
+
         # Continue pipeline: rotate pages (if needed), then extract metadata
         if handled_pages:
             rotate_pdf_pages.delay(
@@ -482,3 +524,6 @@ def process_with_ocr(
             detail=str(exc),
         )
         raise
+    finally:
+        if archive:
+            archive.close()

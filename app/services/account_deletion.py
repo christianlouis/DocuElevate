@@ -71,6 +71,7 @@ def _safe_paths(files: list[FileRecord], workdir: str | Path) -> list[Path]:
             file.processed_file_path,
             getattr(file, "original_pdfa_path", None),
             getattr(file, "processed_pdfa_path", None),
+            getattr(file, "scan_archive_path", None),
         ):
             if not raw:
                 continue
@@ -119,6 +120,7 @@ def _safe_paths_for_sharing(file: FileRecord, workdir: str | Path) -> list[Path]
         file.processed_file_path,
         getattr(file, "original_pdfa_path", None),
         getattr(file, "processed_pdfa_path", None),
+        getattr(file, "scan_archive_path", None),
     ):
         if raw:
             path = Path(raw).expanduser()

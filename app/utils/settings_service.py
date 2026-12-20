@@ -3411,6 +3411,24 @@ SETTING_METADATA = {
         "restart_required": True,
     },
     # PDF/A Archival Conversion
+    "scan_archive_enabled": {
+        "category": "PDF/A Archival",
+        "description": "Create separate PDF/A-2u scan copies after local text and veraPDF checks.",
+        "description_key": "scan_archive.setting",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "scan_archive_ai_correction_enabled": {
+        "category": "PDF/A Archival",
+        "description": "Allow one AI request to correct the text layer of a permitted Tesseract scan archive.",
+        "description_key": "scan_archive.correction_setting",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "enable_pdfa_conversion": {
         "category": "PDF/A Archival",
         "description": (

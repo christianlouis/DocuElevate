@@ -60,6 +60,7 @@ filelock>=4.2.1,<5.0
 
 # Self-hosted OCR engines (optional – only required when the provider is enabled)
 pytesseract>=0.3.13  # Python wrapper for Tesseract OCR
+fpdf2>=2.9.0,<3  # PDF/A-2u scan copies with embedded Unicode text
 pdf2image>=1.17.0  # Convert PDF pages to images (used by Tesseract and EasyOCR providers)
 pikepdf>=10.0.0,<11.0.0  # Unlock password-protected PDFs in the request worker
 Pillow>=11.3.0  # Grayscale paper mask for lossless scanner border cropping

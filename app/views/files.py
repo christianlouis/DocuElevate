@@ -388,6 +388,11 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
         pipeline_info = _resolve_pipeline(db, file_record)
         owner_ctx = _resolve_owner_context(request, file_record, db)
         can_edit = owner_ctx["current_user_role"] in {"owner", "editor"}
+        scan_archive_available = False
+        if owner_ctx["current_user_role"] == "owner" and file_record.scan_archive_path:
+            from app.utils.scan_archive import archive_download_path
+
+            scan_archive_available = archive_download_path(file_record, get_current_owner_id(request)) is not None
         pdf_protection = None
         if (
             failure
@@ -417,6 +422,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "gpt_metadata": gpt_metadata,
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
+                "scan_archive_available": scan_archive_available,
                 "failure": failure,
                 "pdf_protection": pdf_protection,
                 "status": status,
