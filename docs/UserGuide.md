@@ -67,7 +67,7 @@ The main menu has three entries:
 - **Documents**: For viewing, searching and managing processed documents
 - **Sources and destinations**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
-  account sections for mobile devices, API tokens, shared links, privacy rules, Family & Teams and your plan
+  account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan
 
 The Start page can reuse your failed document and incomplete delivery counts for up to 30 seconds.
 Deleting a document, retrying processing or delivery, or resolving a review clears your cached counts.
@@ -170,7 +170,7 @@ button above the page) leads to its sections:
 |---|---|---|
 | **Profile** | `/account/profile` | Picture, name, contact email, language, theme, password, signed-in sessions |
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
-| **Family & Teams** | `/account/teams` | Your Tribes, members and invitations |
+| **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
 | **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
 | **API tokens** | `/account/api-tokens` | Tokens for scripts and other tools |
 | **Shared links** | `/account/shared-links` | Links you created to share single documents |

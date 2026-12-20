@@ -137,7 +137,7 @@ class TestPages:
         with patch("app.views.tribe_manage.get_current_owner_id", return_value="julia"):
             response = client.get("/tribe")
         assert response.status_code == 200
-        assert "/account/teams" in response.text
+        assert "/account/tribes" in response.text
 
     def test_manage_page_only_for_that_tribes_admins(self, client, accounts, db_session):
         db_session.add(TribeMembership(tenant_id="default", tribe_id="cust", user_id="julia", role="member"))
@@ -185,7 +185,7 @@ class TestInvitationMail:
         subject, html_body, plain_body, recipient = smtp.call_args.args
         assert recipient == "julia@example.com"
         assert "Customer" in subject and "Kunde K" in subject
-        assert f"https://docs.example.com/account/teams#invite={result['token']}" in plain_body
+        assert f"https://docs.example.com/account/tribes#invite={result['token']}" in plain_body
         assert "invite=" in html_body
 
     def test_names_are_escaped_in_html(self, db_session, accounts):

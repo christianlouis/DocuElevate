@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.1 (2026-12-20)
+
+### Bug Fixes
+
+- **tribes**: Call the group "Tribe" everywhere users see it
+  ([#1628](https://github.com/christianlouis/DocuElevate/pull/1628),
+  [`d554f57`](https://github.com/christianlouis/DocuElevate/commit/d554f578442215e87190565a7a872aec3c2a7279))
+
+
+## v0.272.0 (2026-12-20)
+
+### Documentation
+
+- Prepare App Store and Chrome Web Store submissions
+  ([#1602](https://github.com/christianlouis/DocuElevate/pull/1602),
+  [`0e12fad`](https://github.com/christianlouis/DocuElevate/commit/0e12fade252d1bad3fe557b4c96b26e1fd58a008))
+
+- **changelog**: Update changelog [skip ci]
+  ([`fca81b3`](https://github.com/christianlouis/DocuElevate/commit/fca81b37305b758fb59ee78dff9847dc98984a7c))
+
+### Features
+
+- **docker**: One-container lite image and amd64/arm64 builds
+  ([#1584](https://github.com/christianlouis/DocuElevate/pull/1584),
+  [`fff5924`](https://github.com/christianlouis/DocuElevate/commit/fff59247e80bfb23c6aebcef890d978ae8af488b))
+
+
+## Unreleased
+
+### Documentation
+
+- Prepare App Store and Chrome Web Store submissions
+  ([#1602](https://github.com/christianlouis/DocuElevate/pull/1602),
+  [`0e12fad`](https://github.com/christianlouis/DocuElevate/commit/0e12fade252d1bad3fe557b4c96b26e1fd58a008))
+
+
 ## v0.271.0 (2026-12-20)
 
 ### Features

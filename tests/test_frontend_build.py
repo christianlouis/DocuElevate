@@ -121,7 +121,7 @@ class TestDockerfileFrontendBuilder:
         # Extract the frontend-builder stage content
         # Look for the stage start and the next stage (or end of file)
         stage_pattern = re.compile(
-            r"FROM\s+\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
+            r"FROM\s+(?:--platform=\S+\s+)?\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
             re.DOTALL,
         )
         match = stage_pattern.search(content)
@@ -139,7 +139,7 @@ class TestDockerfileFrontendBuilder:
         content = DOCKERFILE_PATH.read_text(encoding="utf-8")
 
         stage_pattern = re.compile(
-            r"FROM\s+\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
+            r"FROM\s+(?:--platform=\S+\s+)?\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
             re.DOTALL,
         )
         match = stage_pattern.search(content)
@@ -157,7 +157,7 @@ class TestDockerfileFrontendBuilder:
         content = DOCKERFILE_PATH.read_text(encoding="utf-8")
 
         stage_pattern = re.compile(
-            r"FROM\s+\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
+            r"FROM\s+(?:--platform=\S+\s+)?\S+\s+AS\s+frontend-builder\b(.*?)(?=FROM\s|\Z)",
             re.DOTALL,
         )
         match = stage_pattern.search(content)
@@ -184,7 +184,7 @@ class TestDockerfileSystemPackages:
         content = DOCKERFILE_PATH.read_text(encoding="utf-8")
         updates = re.findall(r"apt-get[^\n]*update[^\n]*", content)
 
-        assert len(updates) == 2, "Expected builder and runtime apt index refreshes"
+        assert len(updates) == 3, "Expected builder, runtime and lite apt index refreshes"
         for command in updates:
             assert "Acquire::Retries=5" in command
             assert "--error-on=any" in command

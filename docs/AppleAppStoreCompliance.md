@@ -105,7 +105,7 @@ The privacy manifest is configured via `expo-build-properties` plugin in `app.js
 ### 2.5 Tracking & Analytics (historical observation; data-flow review required)
 
 - `NSPrivacyTracking: false` indicates that the declared tracking flag is false; it does not mean that the app collects no data.
-- `NSPrivacyCollectedDataTypes: []` is a declaration about the current manifest and must not be used as proof that server URL, account, document, OCR, cloud-storage or push data are absent. Reconcile the manifest with the deployed data flow before submission.
+- The collected data types are now declared in `expo.ios.privacyManifests` (see [AppStoreSubmission.md](AppStoreSubmission.md)). Until December 2026 the manifest sat inside the `expo-build-properties` plugin options, where Expo ignores it, so no app-level `PrivacyInfo.xcprivacy` was generated.
 - No analytics SDKs (Firebase Analytics, Amplitude, Mixpanel, etc.) are included.
 - An App Tracking Transparency prompt is not indicated by the current SDK inventory, but the final decision requires a release-build data-flow inventory.
 

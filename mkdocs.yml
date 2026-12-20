@@ -47,6 +47,7 @@ nav:
   - CLI: CLIGuide.md
   - Deployment:
       - Overview: DeploymentGuide.md
+      - One container (lite): SingleContainer.md
       - Kubernetes / Helm: KubernetesDeployment.md
       - Terraform: TerraformDeployment.md
       - Production Readiness: ProductionReadiness.md
@@ -73,5 +74,6 @@ nav:
       - Licensing: LicensingCompliance.md
       - Privacy & GDPR: PrivacyCompliance.md
       - OAuth provider submissions: OAuthProviderSubmissionGuide.md
+      - App Store submission (iOS): AppStoreSubmission.md
   - Development:
       - UI Components: UIComponents.md

@@ -7,7 +7,7 @@
  */
 
 export interface WebLink {
-  key: "setup" | "privacy" | "pdf_passwords" | "teams" | "separator_sheets";
+  key: "setup" | "privacy" | "pdf_passwords" | "tribes" | "separator_sheets";
   path: string;
 }
 
@@ -15,7 +15,7 @@ export const WEB_LINKS: WebLink[] = [
   { key: "setup", path: "/setup/overview" },
   { key: "privacy", path: "/account/privacy" },
   { key: "pdf_passwords", path: "/account/pdf-passwords" },
-  { key: "teams", path: "/account/teams" },
+  { key: "tribes", path: "/account/tribes" },
   { key: "separator_sheets", path: "/account/separator-sheets" },
 ];
 

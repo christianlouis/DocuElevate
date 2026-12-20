@@ -1,4 +1,4 @@
-"""Acceptance-oriented checks for the Family & Teams browser journey."""
+"""Acceptance-oriented checks for the Tribe browser journey."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ _TEMPLATE = _ROOT / "frontend/templates/tribes.html"
 
 @pytest.mark.integration
 def test_tribes_page_renders_as_self_service_journey(client):
-    response = client.get("/account/teams")
+    response = client.get("/account/tribes")
 
     assert response.status_code == 200
-    assert "Family &amp; Teams" in response.text
+    assert "<title>Tribe – DocuElevate</title>" in response.text
     assert "/api/tribes/invitations/accept" in response.text
 
 
@@ -25,7 +25,7 @@ def test_tribes_page_renders_as_self_service_journey(client):
 def test_invitation_secret_uses_fragment_and_is_never_put_in_query_string():
     template = _TEMPLATE.read_text(encoding="utf-8")
 
-    assert "/account/teams#invite=" in template
+    assert "/account/tribes#invite=" in template
     assert "/teams?invite=" not in template
     assert "/tribes?invite=" not in template
     assert "window.location.hash.match" in template
@@ -76,4 +76,4 @@ def test_family_and_teams_is_reachable_from_the_setup_hub(client):
 
     response = client.get(SETUP_HOME_PATH)
     assert response.status_code == 200
-    assert 'href="/account/teams"' in response.text
+    assert 'href="/account/tribes"' in response.text

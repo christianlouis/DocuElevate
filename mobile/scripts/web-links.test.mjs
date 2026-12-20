@@ -21,13 +21,13 @@ test("each row opens the page from the account and main navigation", () => {
     setup: "/setup/overview",
     privacy: "/account/privacy",
     pdf_passwords: "/account/pdf-passwords",
-    teams: "/account/teams",
+    tribes: "/account/tribes",
     separator_sheets: "/account/separator-sheets",
   });
 });
 
 test("the URL is server address plus path, nothing else", () => {
-  assert.equal(links.webUrl("https://docuelevate.example.com/", "/account/teams"), "https://docuelevate.example.com/account/teams");
+  assert.equal(links.webUrl("https://docuelevate.example.com/", "/account/tribes"), "https://docuelevate.example.com/account/tribes");
   assert.equal(links.webUrl("http://localhost:8000", "/setup/overview"), "http://localhost:8000/setup/overview");
 });
 
@@ -41,8 +41,8 @@ test("no token or query ever ends up in an opened URL", () => {
 });
 
 test("anything that is not an http(s) server address is refused", () => {
-  assert.equal(links.webUrl("", "/account/teams"), null);
-  assert.equal(links.webUrl("javascript:alert(1)", "/account/teams"), null);
-  assert.equal(links.webUrl("https://x.example.com?token=abc", "/account/teams"), null);
+  assert.equal(links.webUrl("", "/account/tribes"), null);
+  assert.equal(links.webUrl("javascript:alert(1)", "/account/tribes"), null);
+  assert.equal(links.webUrl("https://x.example.com?token=abc", "/account/tribes"), null);
   assert.equal(links.webUrl("https://x.example.com", "account/teams"), null);
 });

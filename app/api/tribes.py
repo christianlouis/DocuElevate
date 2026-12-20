@@ -251,7 +251,7 @@ def invitation_url(request: Request, token: str) -> str:
     from app.config import settings
 
     base = (settings.public_base_url or str(request.base_url)).rstrip("/")
-    return f"{base}/account/teams#invite={quote(token, safe='')}"
+    return f"{base}/account/tribes#invite={quote(token, safe='')}"
 
 
 def _display_name(request: Request, fallback: str) -> str:
