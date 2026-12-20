@@ -145,3 +145,45 @@ def test_language_guess_and_mismatch() -> None:
 def test_prompt_names_language() -> None:
     assert "in German" in summary_ai.build_summary_messages("x", "de")[1]["content"]
     assert "document's own language" in summary_ai.build_summary_messages("x", None)[1]["content"]
+
+
+def test_german_text_with_an_and_in_is_not_english() -> None:
+    assert summary_ai.guess_language("Rechnung der Stadtwerke an einen Kunden. Zahlbar in zwei Raten.") != "en"
+
+
+def test_refusal_is_not_a_summary() -> None:
+    assert summary_ai.clean_summary("I'm sorry, I can't help with that.") == ""
+    assert summary_ai.clean_summary("Ich kann das nicht beschreiben.") == ""
+    assert summary_ai.clean_summary("Eine Rechnung.") == "Eine Rechnung."
+
+
+def test_blank_ocr_text_is_skipped() -> None:
+    record = SimpleNamespace(id=1, ocr_text="  \n ", owner_id="u", tribe_id=None, ai_metadata="{}")
+    assert summary_ai.generate_summary(record, "standard") is None
+
+
+def test_failed_language_fix_is_stored_once_and_not_retried(db_session) -> None:
+    record = FileRecord(
+        filehash="h-sum-4",
+        original_filename="d.pdf",
+        local_filename="/tmp/d.pdf",
+        file_size=1,
+        mime_type="application/pdf",
+        ocr_text="Text",
+        ai_metadata=json.dumps({"language": "de", "summary": "This is a receipt for the food and the drinks."}),
+    )
+    db_session.add(record)
+    db_session.commit()
+    file_id = record.id
+    english_again = ("This is a receipt for the food and the drinks again.", "m1")
+    with (
+        patch.object(summary_backfill, "SessionLocal", return_value=db_session),
+        patch.object(summary_backfill, "generate_summary", return_value=english_again) as gen,
+        patch.object(db_session, "close", lambda: None),
+    ):
+        first = summary_backfill.summarize_document.run(file_id, "standard", True)
+        second = summary_backfill.summarize_document.run(file_id, "standard", True)
+    assert first == {"skipped": True, "reason": "language_not_fixed"}
+    assert second == {"skipped": True}
+    assert gen.call_count == 1
+    assert json.loads(record.ai_metadata)["summary"].startswith("This is a receipt for the food and the drinks.")

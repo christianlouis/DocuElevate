@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 
 from app.utils.ai_consent import ai_enabled_for_file, ai_owner_scope
@@ -26,7 +27,7 @@ SUMMARY_SYSTEM_PROMPT = "You describe documents briefly and accurately. You neve
 LANGUAGE_NAMES = {"de": "German", "en": "English", "fr": "French", "es": "Spanish", "it": "Italian", "nl": "Dutch"}
 
 _DE_WORDS = frozenset("der die das und ist ein eine für mit von zu den dem des auf im über nicht sich bei".split())
-_EN_WORDS = frozenset("the and is a an for with of to in on this that it its are was by from".split())
+_EN_WORDS = frozenset("the and is for with of to this that it its are was by from".split())
 
 
 def guess_language(text: str) -> str | None:
@@ -77,10 +78,16 @@ def build_summary_messages(text: str, language: str | None = None) -> list[dict[
     return [{"role": "system", "content": SUMMARY_SYSTEM_PROMPT}, {"role": "user", "content": prompt}]
 
 
+_REFUSAL_RE = re.compile(
+    r"^(i('m| am)? (sorry|unable)|i can(no|')t|sorry|as an ai|entschuldigung|es tut mir leid|ich kann (das |diese |dieses )?nicht)",
+    re.IGNORECASE,
+)
+
+
 def clean_summary(raw: str | None) -> str:
-    """Trim an answer to plain sentences without quotes or markdown markers."""
-    text = (raw or "").strip().strip('"').strip()
-    return " ".join(text.split())[:700]
+    """Trim an answer to plain sentences without quotes or markdown markers; a refusal gives an empty text."""
+    text = " ".join((raw or "").strip().strip('"').strip().split())[:700]
+    return "" if _REFUSAL_RE.match(text) else text
 
 
 def generate_summary(record: Any, level: str, model_override: str | None = None) -> tuple[str, str] | None:
@@ -92,7 +99,7 @@ def generate_summary(record: Any, level: str, model_override: str | None = None)
     """
     if level not in levels():
         raise ValueError(f"Unknown quality level: {level}")
-    if not record.ocr_text or not ai_enabled_for_file(record.id):
+    if not (record.ocr_text or "").strip() or not ai_enabled_for_file(record.id):
         return None
     own = effective_ai_config(record.owner_id, tribe_id=record.tribe_id)
     with ai_owner_scope(record.owner_id):
@@ -129,3 +136,30 @@ def has_summary(record: Any) -> bool:
     except ValueError:
         return False
     return isinstance(metadata, dict) and bool(str(metadata.get("summary") or "").strip())
+
+
+def summary_fits_language(record: Any, summary: str) -> bool:
+    """Return False when *summary* is clearly German or English but the other language than the document."""
+    wanted = document_language(record)
+    found = guess_language(summary)
+    return not (wanted in ("de", "en") and found is not None and found != wanted)
+
+
+def mark_language_failed(record: Any) -> None:
+    """Remember that a rewrite in the document language failed, so later runs do not pay for it again."""
+    try:
+        metadata = json.loads(record.ai_metadata or "{}")
+    except ValueError:
+        metadata = {}
+    if isinstance(metadata, dict):
+        metadata["summary_language_failed"] = True
+        record.ai_metadata = json.dumps(metadata, ensure_ascii=False)
+
+
+def language_failed(record: Any) -> bool:
+    """Return whether a rewrite in the document language was already tried without success."""
+    try:
+        metadata = json.loads(record.ai_metadata or "{}")
+    except ValueError:
+        return False
+    return isinstance(metadata, dict) and bool(metadata.get("summary_language_failed"))

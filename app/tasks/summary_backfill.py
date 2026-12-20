@@ -14,12 +14,25 @@ from app.celery_app import celery
 from app.database import SessionLocal
 from app.models import FileRecord
 from app.utils.ai_consent import ai_enabled_file_condition
-from app.utils.summary_ai import generate_summary, has_summary, store_summary, summary_language_mismatch
+from app.utils.summary_ai import (
+    generate_summary,
+    has_summary,
+    language_failed,
+    mark_language_failed,
+    store_summary,
+    summary_fits_language,
+    summary_language_mismatch,
+)
 
 logger = logging.getLogger(__name__)
 
 #: Seconds between two queued documents, so a run cannot flood the AI provider.
 SPACING_SECONDS = 3
+
+
+def _needs_fix(record) -> bool:
+    """A wrong-language description that no earlier rewrite has already failed to fix."""
+    return summary_language_mismatch(record) and not language_failed(record)
 
 
 def candidate_ids(db, days: int | None, limit: int, fix_language: bool = False) -> list[int]:
@@ -37,7 +50,7 @@ def candidate_ids(db, days: int | None, limit: int, fix_language: bool = False) 
         query = query.filter(FileRecord.created_at >= datetime.now(timezone.utc) - timedelta(days=days))
     ids: list[int] = []
     for record in query.order_by(FileRecord.id.desc()).yield_per(200):
-        if not has_summary(record) or (fix_language and summary_language_mismatch(record)):
+        if not has_summary(record) or (fix_language and _needs_fix(record)):
             ids.append(record.id)
             if len(ids) >= limit:
                 break
@@ -62,11 +75,19 @@ def summarize_document(file_id: int, level: str = "standard", fix_language: bool
     """Write the description of one document. Idempotent: a document with a fitting one is left alone."""
     with SessionLocal() as db:
         record = db.get(FileRecord, file_id)
-        if record is None or (has_summary(record) and not (fix_language and summary_language_mismatch(record))):
+        if record is None or (has_summary(record) and not (fix_language and _needs_fix(record))):
             return {"skipped": True}
         result = generate_summary(record, level)
         if result is None:
             return {"skipped": True, "reason": "ai_off_or_no_text"}
+        # The AI call can take seconds: read the stored metadata again so a concurrent correction is not lost.
+        db.refresh(record)
+        if has_summary(record) and not (fix_language and _needs_fix(record)):
+            return {"skipped": True}
+        if has_summary(record) and not summary_fits_language(record, result[0]):
+            mark_language_failed(record)
+            db.commit()
+            return {"skipped": True, "reason": "language_not_fixed"}
         store_summary(record, *result)
         db.commit()
         return {"stored": True, "model": result[1]}
