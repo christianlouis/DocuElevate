@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Prepare App Store and Chrome Web Store submissions
+  ([#1602](https://github.com/christianlouis/DocuElevate/pull/1602),
+  [`0e12fad`](https://github.com/christianlouis/DocuElevate/commit/0e12fade252d1bad3fe557b4c96b26e1fd58a008))
+
+
 ## v0.271.0 (2026-12-20)
 
 ### Features
