@@ -132,6 +132,7 @@ class TestFilesPageSearch:
         assert "invoice-march.pdf" in response.text
         assert "scan-0042.pdf" in response.text
         assert "holiday.pdf" not in response.text
+        assert 'id="advancedSearchLink"' in response.text
 
     def test_page_filters_by_name_without_full_text(self, client, db_session):
         _file(db_session, "invoice-march.pdf")
@@ -139,8 +140,11 @@ class TestFilesPageSearch:
 
         with patch("app.utils.file_queries.settings.enable_search", False), patch(SEARCH) as search:
             response = client.get("/files", params={"search": "invoice"})
+            bookmark = client.get("/search", params={"q": "invoice & tax"}, follow_redirects=False)
 
+        assert bookmark.headers["location"] == "/files?search=invoice+%26+tax"
         assert response.status_code == 200
+        assert 'id="advancedSearchLink"' not in response.text
         search.assert_not_called()
         assert "invoice-march.pdf" in response.text
         assert "scan-0042.pdf" not in response.text

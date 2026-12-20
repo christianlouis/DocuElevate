@@ -306,6 +306,7 @@ function processFiles(files, progressContainer, statusMessage) {
   // Per-batch counters tracked in closure variables (avoids fragile DOM queries).
   const total = fileArray.length;
   let done = 0;
+  let conversionWarningShown = false;
 
   function updateStatus() {
     if (!statusMessage) return;
@@ -363,10 +364,16 @@ function processFiles(files, progressContainer, statusMessage) {
       active++;
 
       // Validate before hitting the network.
-      if (!_isAcceptedFile(item.file)) {
+      const typeError = _uploadTypeError(item.file);
+      if (typeError) {
         item.progressBar.className = 'file-progress-bar bg-red-500 h-2 rounded-full';
-        item.statusEl.textContent = uploadMessage('unsupportedType');
+        item.statusEl.textContent = typeError;
         item.statusEl.className = 'text-xs text-red-500 mt-1';
+        // The legacy adapter has no visible rows if the global queue fails to load.
+        if (!progressContainer && !conversionWarningShown && typeError === window.uploadConfig?.conversionRequired) {
+          window.alert(typeError);
+          conversionWarningShown = true;
+        }
         active--;
         markDone();
         // No HTTP request – skip straight to next without adding delay.
@@ -414,14 +421,18 @@ function processFiles(files, progressContainer, statusMessage) {
 }
 
 /**
- * Check whether a file passes MIME type and extension validation.
+ * Return the localized reason an upload is unavailable, or null for an accepted file.
  * @param {File} file
- * @returns {boolean}
+ * @returns {string|null}
  */
-function _isAcceptedFile(file) {
-  if (ACCEPTED_TYPES[file.type]) return true;
+function _uploadTypeError(file) {
+  const config = window.uploadConfig || {};
   const ext = '.' + file.name.split('.').pop().toLowerCase();
-  return ACCEPTED_EXTENSIONS.has(ext);
+  const mime = (file.type || '').split(';', 1)[0].trim().toLowerCase();
+  if (config.conversionExtensions?.includes(ext) || config.conversionMimeTypes?.includes(mime)) {
+    return config.conversionRequired;
+  }
+  return ACCEPTED_TYPES[file.type] || ACCEPTED_EXTENSIONS.has(ext) ? null : uploadMessage('unsupportedType');
 }
 
 /**

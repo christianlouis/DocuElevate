@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
 
 from app.config import settings
@@ -22,6 +23,7 @@ def _session_cookie(user: dict) -> str:
 
 
 @pytest.mark.unit
+@patch.object(settings, "vector_index_enabled", True)
 def test_every_admin_nav_path_resolves_to_a_route(client):
     """A registry entry must never point at a page that does not exist."""
     for group in ADMIN_NAV:
@@ -65,6 +67,20 @@ def test_switched_off_entries_and_empty_groups_are_hidden():
     with patch.object(settings, "enable_factory_reset", True):
         nav = build_admin_nav("/admin")
     assert "danger" in {group["key"] for group in nav}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("enabled", [False, True])
+def test_similarity_navigation_follows_vector_index(client: TestClient, enabled: bool) -> None:
+    """The dashboard link and the bookmarked page follow the same setting."""
+    with (
+        patch.object(settings, "vector_index_enabled", enabled),
+        patch("app.views.admin.get_admin_user", return_value={"is_admin": True}),
+    ):
+        home = client.get("/admin")
+        assert home.status_code == 200
+        assert ('href="/similarity"' in home.text) is enabled
+        assert client.get("/similarity").status_code == (200 if enabled else 404)
 
 
 @pytest.mark.unit

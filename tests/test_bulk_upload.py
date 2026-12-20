@@ -8,9 +8,11 @@ import shutil
 import zipfile
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.api import bulk_upload
 from app.config import settings
@@ -34,6 +36,30 @@ def _batch(client, key: str = "queue-owner:batch") -> str:
     response = client.post("/api/uploads/batches", json={"client_batch_id": key, "total_files": 2, "total_bytes": 64})
     assert response.status_code == 201, response.text
     return response.json()["batch_id"]
+
+
+@pytest.mark.parametrize("inspect_content", [False, True])
+def test_office_upload_without_conversion_never_enters_outbox(
+    client: TestClient, db_session: Session, inspect_content: bool
+) -> None:
+    """The browser's content-inspection override cannot enable a missing service."""
+    batch_id = _batch(client)
+    content = b"PK\x03\x04example"
+    fields = {
+        "batch_id": batch_id,
+        "client_id": "office",
+        "sha256": hashlib.sha256(content).hexdigest(),
+        "inspect_content": inspect_content,
+    }
+    with patch.object(settings, "gotenberg_url", ""), patch.object(bulk_upload, "_reserve_capacity") as reserve:
+        response = client.post(
+            "/api/uploads/files", data=fields, files={"file": ("file.DOCX", content, "application/octet-stream")}
+        )
+
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Office files need the conversion service; upload a PDF or image"
+    reserve.assert_not_called()
+    assert db_session.query(UploadItem).count() == db_session.query(UploadOutbox).count() == 0
 
 
 def test_inspect_content_recovers_renamed_pdf_but_rejects_binary(client, db_session, monkeypatch, tmp_path):

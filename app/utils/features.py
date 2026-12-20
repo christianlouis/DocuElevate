@@ -22,12 +22,31 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from fastapi import HTTPException, Request, status
 
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FeatureAvailability:
+    """Features backed by optional services, independent of the installation type."""
+
+    search: bool
+    similarity: bool
+    office_conversion: bool
+
+
+def feature_availability() -> FeatureAvailability:
+    """Read the current service switches without probing any external service."""
+    return FeatureAvailability(
+        search=settings.enable_search,
+        similarity=settings.vector_index_enabled,
+        office_conversion=bool((settings.gotenberg_url or "").strip()),
+    )
 
 
 def feature_enabled(name: str) -> bool:

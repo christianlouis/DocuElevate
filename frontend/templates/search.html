@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set similarity_enabled = feature_availability().similarity %}
 {% block title %}{{ _("search.page_title") }} - DocuElevate{% endblock %}
 
 {% block head_extra %}
@@ -204,6 +205,7 @@
       text-align: center; padding: 3rem 1rem; color: #9ca3af;
     }
     .search-empty i { font-size: 3rem; margin-bottom: 1rem; display: block; }
+    {% if similarity_enabled %}
     .search-mode-tabs {
       display: inline-flex; gap: 0.25rem; padding: 0.25rem; margin-bottom: 1rem;
       border: 1px solid #d1d5db; border-radius: 0.625rem; background: #f9fafb;
@@ -249,6 +251,7 @@
     .knowledge-chat-form button { border: 0; background: #2563eb; color: #fff; }
     .knowledge-chat-form button:disabled { opacity: 0.55; cursor: wait; }
     .knowledge-chat-clear { margin-top: 0.5rem; border: 1px solid #d1d5db; background: #fff; color: #4b5563; }
+    {% endif %}
     @media (max-width: 900px) {
       .search-container.preview-active .search-workspace {
         grid-template-columns: minmax(0, 1fr);
@@ -266,8 +269,8 @@
   <div class="search-container">
     <h1 class="text-3xl font-bold mb-6"><i class="fas fa-search text-blue-500" aria-hidden="true"></i> {{ _("search.heading") }}</h1>
 
-    {# Document chat is an optional feature (FEATURE_DOCUMENT_CHAT); while it is off the
-       tabs and the chat panel stay in the page, hidden, so the script below needs no checks. #}
+    {% if similarity_enabled %}
+    {# On vector-enabled instances, FEATURE_DOCUMENT_CHAT controls whether to show the chat tab. #}
     {% set document_chat_on = feature_enabled("document_chat") %}
     <div class="search-mode-tabs"
          role="tablist"
@@ -309,6 +312,7 @@
       <button type="button" id="knowledge-chat-clear" class="knowledge-chat-clear"><i class="fas fa-trash-alt" aria-hidden="true"></i> {{ _("search.chat_clear") }}</button>
     </section>
 
+    {% endif %}
     <!-- Search box -->
     <div class="search-box" role="search">
       <label for="search-input" class="sr-only">{{ _("search.input_aria_label") }}</label>
@@ -483,6 +487,7 @@
     selectAllFailed: {{ _("search.bulk_select_all_failed") | tojson }},
     operationProgress: {{ _("search.bulk_operation_progress") | tojson }},
     renamingSavedSearch: {{ _("search.saved_rename_prompt") | tojson }},
+    {% if similarity_enabled %}
     chatWorking: {{ _("search.chat_working") | tojson }},
     chatResearching: {{ _("search.chat_researching") | tojson }},
     chatPlanning: {{ _("search.chat_planning") | tojson }},
@@ -498,6 +503,7 @@
     chatModel: {{ _("search.chat_model") | tojson }},
     chatCoverageLimited: {{ _("search.chat_coverage_limited") | tojson }},
     chatDocumentFallback: {{ _("search.chat_document_fallback") | tojson }}
+    {% endif %}
   };
   function formatSearchMessage(template, values) {
     return Object.keys(values).reduce(function(message, key) {
@@ -518,6 +524,7 @@
   const selectedCount = document.getElementById('search-selected-count');
   const bulkStatus = document.getElementById('search-bulk-status');
   const bulkRoutePipeline = document.getElementById('bulk-route-pipeline');
+  {% if similarity_enabled %}
   const searchModeBtn = document.getElementById('search-mode-btn');
   const chatModeBtn = document.getElementById('chat-mode-btn');
   const chatLog = document.getElementById('knowledge-chat-log');
@@ -532,6 +539,7 @@
   const chatProgressBar = document.getElementById('knowledge-chat-progress-bar');
   const chatHistory = [];
   let activeResearchJobId = null;
+  {% endif %}
 
   // Filter elements
   const filterDocType    = document.getElementById('filter-document-type');
@@ -551,6 +559,7 @@
   const searchResultCache = new Map();
   let bulkRoutePipelinesLoaded = false;
 
+  {% if similarity_enabled %}
   function setSearchMode(mode) {
     const chatActive = mode === 'chat';
     searchContainer.classList.toggle('chat-active', chatActive);
@@ -719,6 +728,7 @@
     chatLog.innerHTML = '<div class="knowledge-chat-empty" id="knowledge-chat-empty"><i class="fas fa-book-open fa-2x" aria-hidden="true"></i><p><strong>' + escapeHtml({{ _("search.chat_heading") | tojson }}) + '</strong></p><p>' + escapeHtml({{ _("search.chat_intro") | tojson }}) + '</p></div>';
     chatInput.focus();
   });
+  {% endif %}
 
   /** Collect active filter values into an object. */
   function getActiveFilters() {

@@ -213,6 +213,7 @@ def test_inbound_pipeline_trigger_is_not_an_outgoing_webhook(client, features_of
 
 
 @pytest.mark.integration
+@patch.object(settings, "vector_index_enabled", True)
 def test_search_page_hides_chat_and_saved_searches(client, features_off) -> None:
     """The chat tabs and the saved-search bar are hidden and the page does not call their APIs."""
     features_off("document_chat", "saved_searches")

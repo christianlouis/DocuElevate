@@ -31,7 +31,7 @@ from app.api.intake import _authenticate_intake
 from app.config import settings
 from app.database import SessionLocal, get_db
 from app.models import FileRecord, UploadBatch, UploadCapacity, UploadItem, UploadOutbox
-from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
 from app.utils.bulk_upload import (
     _sync_directory,
     extension_mime,
@@ -336,6 +336,7 @@ def upload_file(
         except QuotaExceeded as exc:
             raise HTTPException(402, str(exc)) from exc
     filename = sanitize_filename(file.filename or "document") or "document"
+    require_upload_conversion(request, filename, file.content_type)
     ext, supplied = os.path.splitext(filename)[1].lower(), normalize_mime(file.content_type)
     allowed_mimes = {value.lower() for value in ALLOWED_MIME_TYPES}
     generic_mime = supplied in {"", "application/octet-stream"}

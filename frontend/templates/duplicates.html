@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set similarity_enabled = feature_availability().similarity %}
 {% block title %}{{ _("duplicates.page_title") }}{% endblock %}
 
 {% block head_extra %}
@@ -21,7 +22,6 @@
     border-radius: 9999px;
   }
   .dup-badge-exact  { background: #fee2e2; color: #991b1b; }
-  .dup-badge-near   { background: #fef3c7; color: #92400e; }
   .dup-file-row {
     display: flex; align-items: center; gap: 0.75rem;
     padding: 0.75rem 1.25rem; border-bottom: 1px solid #f3f4f6;
@@ -29,20 +29,22 @@
   .dup-file-row:last-child { border-bottom: none; }
   .dup-file-row.original { background: #f0fdf4; }
   .dup-file-row.duplicate { background: #fff7ed; }
-  .dup-file-row.near-dup  { background: #fffbeb; }
   .dup-role-tag {
     font-size: 0.7rem; font-weight: 700; padding: 0.15rem 0.5rem;
     border-radius: 9999px; white-space: nowrap;
   }
   .tag-original  { background: #d1fae5; color: #065f46; }
   .tag-duplicate { background: #fee2e2; color: #991b1b; }
-  .tag-near      { background: #fef3c7; color: #92400e; }
   .dup-filename { font-weight: 600; color: #1f2937; word-break: break-all; }
   .dup-meta { font-size: 0.8rem; color: #6b7280; }
   .dup-score { font-size: 0.8rem; font-weight: 700; color: #d97706; }
   .dup-actions { margin-left: auto; display: flex; gap: 0.5rem; flex-shrink: 0; }
 
+  {% if similarity_enabled %}
   /* near-dup search UI */
+  .dup-badge-near   { background: #fef3c7; color: #92400e; }
+  .dup-file-row.near-dup  { background: #fffbeb; }
+  .tag-near      { background: #fef3c7; color: #92400e; }
   .near-dup-search {
     background: white; border-radius: 0.5rem;
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
@@ -57,6 +59,7 @@
   }
   .nd-form input[type=number] { width: 90px; }
   .nd-results { margin-top: 1rem; }
+  {% endif %}
 
   .empty-state {
     text-align: center; padding: 3rem; color: #6b7280;
@@ -89,6 +92,7 @@
 {% block content %}
 <main id="main-content" class="dup-container px-4 py-8">
   <h1 class="text-2xl font-bold mb-2">{{ _("duplicates.heading") }}</h1>
+  {% if similarity_enabled %}
   <p class="text-gray-500 mb-6 text-sm">
     {{ _("duplicates.subtitle_1") }}
     <span class="dup-badge dup-badge-exact">{{ _("duplicates.exact_duplicates_badge") }}</span>.
@@ -116,8 +120,11 @@
     </button>
   </div>
 
-  <!-- ── Tab: Exact Duplicates ── -->
-  <div id="tab-exact" class="tab-panel active" role="tabpanel" aria-labelledby="btn-exact">
+  {% else %}
+  <h2 class="mb-4 text-lg font-semibold">{{ _("duplicates.tab_exact") }}</h2>
+  {% endif %}
+  <div id="tab-exact"
+       {% if similarity_enabled %}class="tab-panel active" role="tabpanel" aria-labelledby="btn-exact"{% endif %}>
 
     {% if groups %}
       <p class="text-sm text-gray-500 mb-4">
@@ -229,13 +236,16 @@
       <div class="empty-state">
         <i class="fas fa-check-circle text-green-400" aria-hidden="true"></i>
         <p class="font-semibold text-lg text-gray-700">{{ _("duplicates.no_exact_heading") }}</p>
+        {% if similarity_enabled %}
         <p class="text-sm mt-1">
           {{ _("duplicates.no_exact_detail_pre") }} <strong>{{ _("duplicates.tab_near") }}</strong> {{ _("duplicates.no_exact_detail_post") }}
         </p>
+        {% endif %}
       </div>
     {% endif %}
   </div><!-- /tab-exact -->
 
+  {% if similarity_enabled %}
   <!-- ── Tab: Near-Duplicate Finder ── -->
   <div id="tab-near" class="tab-panel" role="tabpanel" aria-labelledby="btn-near">
 
@@ -300,12 +310,20 @@
       </ul>
     </div>
   </div><!-- /tab-near -->
+  {% endif %}
 
 </main>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  function changePage(p) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', p);
+    window.location.href = url.toString();
+  }
+
+  {% if similarity_enabled %}
   // ── Tab switching ──────────────────────────────────────────────────────────
   function switchTab(name) {
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -316,13 +334,6 @@
     document.querySelectorAll('.tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === 'tab-' + name);
     });
-  }
-
-  // ── Pagination ─────────────────────────────────────────────────────────────
-  function changePage(p) {
-    const url = new URL(window.location.href);
-    url.searchParams.set('page', p);
-    window.location.href = url.toString();
   }
 
   // ── Near-duplicate API call ───────────────────────────────────────────────
@@ -447,5 +458,6 @@
     const tab = params.get('tab');
     if (tab === 'near') switchTab('near');
   })();
+  {% endif %}
 </script>
 {% endblock %}

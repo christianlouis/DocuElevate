@@ -1,6 +1,9 @@
 """Tests for the dedicated search page view (app/views/search.py)."""
 
+from unittest.mock import patch
+
 import pytest
+from fastapi.testclient import TestClient
 
 
 @pytest.mark.unit
@@ -34,6 +37,17 @@ class TestSearchPage:
         assert 'id="search-results"' in response.text
         assert "/api/search" in response.text
 
+    def test_search_page_without_vectors_keeps_keyword_search(self, client: TestClient) -> None:
+        """Omit knowledge controls and requests even when the chat feature itself is enabled."""
+        with patch("app.config.settings.vector_index_enabled", False):
+            response = client.get("/search")
+        assert response.status_code == 200
+        assert 'id="search-input"' in response.text
+        assert 'id="chat-mode-btn"' not in response.text
+        assert "knowledge-chat" not in response.text
+        assert "/api/knowledge/" not in response.text
+
+    @patch("app.config.settings.vector_index_enabled", True)
     def test_search_page_contains_source_grounded_document_chat(self, client):
         response = client.get("/search")
         assert response.status_code == 200

@@ -7,11 +7,17 @@
   if (useDedicatedController && window.__docuElevateUploadQueueStarted) return;
   if (useDedicatedController) window.__docuElevateUploadQueueStarted = true;
   const MIME_ALIASES = { 'image/jpg': 'image/jpeg', 'text/rtf': 'application/rtf' };
-  function uploadTypePrecheck(file, config = window.uploadConfig || {}) {
+  function uploadTypePrecheck(file, tryAnyway = false) {
+    const config = window.uploadConfig || {};
     const name = String(file?.name || '');
     const extension = name.includes('.') ? `.${name.split('.').pop().toLowerCase()}` : '';
     const mime = String(file?.type || '').split(';', 1)[0].trim().toLowerCase();
     const normalizedMime = MIME_ALIASES[mime] || mime;
+    // Content inspection can fix a misleading file type, but cannot enable conversion.
+    if (config.conversionExtensions?.includes(extension) || config.conversionMimeTypes?.includes(normalizedMime)) {
+      return { ok: false, blocked: true, reason: config.conversionRequired };
+    }
+    if (tryAnyway) return { ok: true };
     const extensions = new Set((config.allowedExtensions || []).map(value => String(value).toLowerCase()));
     const mimes = new Set((config.allowedMimeTypes || []).map(value => String(value).toLowerCase()));
     if (!extensions.size || !mimes.size) return { ok: true };
@@ -21,6 +27,16 @@
     return { ok: true };
   }
   let skippedCandidates = [], selectionGeneration = 0;
+  function acceptedFiles(files, tryAnyway, maxSize) {
+    return Array.from(files || []).filter(file => {
+      if (!file) return false;
+      const check = file.size > maxSize
+        ? { ok: false, blocked: true, reason: 'Datei ist zu groß (nicht überschreibbar)' }
+        : uploadTypePrecheck(file, tryAnyway);
+      if (!check.ok) skippedCandidates.push({ id: crypto.randomUUID(), file, ...check });
+      return check.ok;
+    });
+  }
   function globalPopup() {
     const panel = document.getElementById('globalUploadQueue');
     if (!panel) return null;
@@ -63,10 +79,20 @@
         const row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2 rounded border border-amber-200 px-2 py-1';
         row.append(`${candidate.file.name} — ${candidate.reason}`);
         const actions = document.createElement('span'); actions.className = 'shrink-0 flex gap-1';
-        const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'rounded border border-amber-400 px-2 py-1 text-[11px] text-amber-800'; retry.textContent = 'Trotzdem versuchen'; retry.disabled = Boolean(candidate.sizeBlocked);
-        retry.addEventListener('click', () => { const current = skippedCandidates.find(item => item.id === candidate.id); if (!current || current.sizeBlocked) return; skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id); renderSkipped(); void window.processFiles?.([current.file], { tryAnyway: true }); });
+        if (!candidate.blocked) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'rounded border border-amber-400 px-2 py-1 text-[11px] text-amber-800';
+          retry.textContent = 'Trotzdem versuchen';
+          retry.addEventListener('click', () => {
+            if (!skippedCandidates.includes(candidate)) return;
+            skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id);
+            renderSkipped();
+            void window.processFiles?.([candidate.file], { tryAnyway: true });
+          });
+          actions.append(retry);
+        }
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700'; remove.textContent = 'Entfernen'; remove.addEventListener('click', () => { skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id); renderSkipped(); });
-        if (!candidate.sizeBlocked) actions.append(retry);
         actions.append(remove); row.append(actions); rows.append(row);
       }
       if (skippedCandidates.length > 100) { const more = document.createElement('div'); more.className = 'pt-1 text-center text-gray-500'; more.textContent = `${skippedCandidates.length - 100} weitere übersprungene Dateien`; rows.append(more); }
@@ -278,15 +304,8 @@
     }
     window.beginUploadSelection = () => popup?.beginSelection();
     window.processFiles = async (files, options = {}) => {
-      const candidates = Array.from(files || []), generation = selectionGeneration;
-      const added = candidates.filter(file => {
-        if (!file) return false;
-        if (file.size > (window.uploadConfig?.maxFileSize || 1024 * 1024 * 1024)) { skippedCandidates.push({ id: crypto.randomUUID(), file, sizeBlocked: true, reason: 'Datei ist zu groß (nicht überschreibbar)' }); return false; }
-        if (options.tryAnyway) return true;
-        const check = uploadTypePrecheck(file);
-        if (!check.ok) skippedCandidates.push({ id: crypto.randomUUID(), file, reason: check.reason });
-        return check.ok;
-      });
+      const generation = selectionGeneration;
+      const added = acceptedFiles(files, options.tryAnyway, window.uploadConfig?.maxFileSize || 1024 * 1024 * 1024);
       popup?.render({ ...latestStatus, skipped: skippedCandidates.length, message: added.length ? `${added.length} Datei${added.length === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.` : 'Nicht unterstützte Dateien wurden übersprungen.', diagnostics: diagnostic }, { open: true });
       if (!added.length) return;
       const total = Number(latestStatus.total || 0) + added.length;
@@ -512,7 +531,10 @@
       socket.onclose = () => { if (this.socket === socket) clearInterval(this.heartbeat); if (this.socket === socket) this.wsTimer = setTimeout(() => this.connectEvents(), 5000); };
     }
     async enqueue(files, options = {}) {
-      const list = Array.from(files || []).filter(file => file && file.size <= (window.uploadConfig?.maxFileSize || MAX_FILE_SIZE) && (options.tryAnyway || uploadTypePrecheck(file).ok));
+      const maxSize = window.uploadConfig?.maxFileSize || MAX_FILE_SIZE;
+      const list = Array.from(files || []).filter(file =>
+        file && file.size <= maxSize && uploadTypePrecheck(file, options.tryAnyway).ok
+      );
       if (!list.length) return;
       if (this.running) {
         // Keep the drop zone live. The active scheduler finishes its current
@@ -606,15 +628,7 @@
   window.PersistentBulkUploadQueue = Queue;
   window.processFiles = async (files, container, status, options = {}) => {
     if (container && typeof container === 'object' && Object.prototype.hasOwnProperty.call(container, 'tryAnyway')) { options = container; container = undefined; status = undefined; }
-    const candidates = Array.from(files || []);
-    const added = candidates.filter(file => {
-      if (!file) return false;
-      if (file.size > (window.uploadConfig?.maxFileSize || MAX_FILE_SIZE)) { skippedCandidates.push({ id: crypto.randomUUID(), file, sizeBlocked: true, reason: 'Datei ist zu groß (nicht überschreibbar)' }); return false; }
-      if (options.tryAnyway) return true;
-      const check = uploadTypePrecheck(file);
-      if (!check.ok) skippedCandidates.push({ id: crypto.randomUUID(), file, reason: check.reason });
-      return check.ok;
-    });
+    const added = acceptedFiles(files, options.tryAnyway, window.uploadConfig?.maxFileSize || MAX_FILE_SIZE);
     popup?.render({ total: (window.docuElevateUploadQueue?.queue?.length || 0) + added.length, message: added.length ? `${added.length} Datei${added.length === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.` : 'Nicht unterstützte Dateien wurden übersprungen.' }, { open: true });
     if (!added.length) return;
     popup?.show();
