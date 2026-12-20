@@ -1,247 +1,77 @@
 # DocuElevate Milestones
 
-**Last Updated:** 2026-12-19
+**Last updated:** 2026-12-20
 
-This document outlines the release milestones, versioning strategy, and detailed feature breakdown for DocuElevate.
+A milestone is an outcome a user can notice. Scope lives in the GitHub
+milestone of the same name; the order of work and the reasons are in
+[ROADMAP.md](ROADMAP.md). There are no dates: a milestone is done when its
+"done when" holds.
 
-## Versioning Strategy
+## Releases
 
-DocuElevate follows [Semantic Versioning 2.0.0](https://semver.org/):
-- **MAJOR.MINOR.PATCH** (e.g., 1.2.3)
-- **MAJOR:** Breaking changes or major architectural shifts
-- **MINOR:** New features, backward-compatible
-- **PATCH:** Bug fixes, security patches, backward-compatible
-
-### Release Cadence
-- **Patch releases:** As needed for critical bugs/security
-- **Minor releases:** Every 6-8 weeks
-- **Major releases:** Every 12-18 months
-
----
-
-## Current State (Continuous Releases)
-
-DocuElevate ships continuously via automated semantic versioning. Use **GitHub Releases** for the latest build artifacts and **GitHub Milestones** (below) for roadmap tracking.
-
-**Current stable release at this review:** `v0.191.1` (2026-11-01). The release
-number is not a claim that the future named milestone outcomes are complete.
-
-The production deployment has its own manually approved release boundary and can
-remain pinned to an older Evergreen image while newer builds are exercised in
-Preprod and disposable Canary environments.
-
-### Last Completed Named Milestone Anchor: v0.5.0 (Released February 8, 2026)
-- Database-backed settings management with encryption
-- Setup wizard for first-time configuration
-- Admin UI for runtime configuration
-- Release automation via semantic-release
-
-The current build number is managed by semantic-release and may be ahead of the planning anchors below. Check `VERSION` and GitHub Releases for the exact current release stream.
-
-Clarity, Conductor, and Signal are **planning tracks**, not predictions of the
-next semantic-release tag. Their old `0.6.x`–`0.8.x` labels were retired because
-those versions already exist in release history. Future `1.0+` entries remain
-version anchors. Scope and due dates are tracked in GitHub. Delivery follows the
-dependency order in [ROADMAP.md](ROADMAP.md).
-
-### Important Note on Versioning
-As of February 2026, DocuElevate uses **automated semantic versioning**:
-- Version management handled by `python-semantic-release`
-- Releases automated via GitHub Actions on merge to main
-- Version bumps determined by conventional commit messages
-- `VERSION` and generated release notes are automatically updated; `CHANGELOG.md` is release automation output and is not edited manually
-- GitHub Releases created automatically with release notes
-
----
-
-## Previous Releases
-
-### v0.3.3 (February 2026)
-- Drag-and-drop file upload on Files page
-- Enhanced upload UI and functionality
-
-### v0.3.2 (February 2026)
-- Security hardening (Authlib/Starlette updates)
-- Testing infrastructure implementation
-- CI/CD improvements
-
----
-
-## Completed Milestones
-
-### v0.5.0 - Settings Management & Configuration (February 2026)
-**Release Date:** February 8, 2026
-**Status:** ✅ Released
-**Theme:** Configuration Management, Security, User Experience
-
-#### Goals
-- [x] **Implement database-backed settings management**
-- [x] **Add encryption for sensitive configuration**
-- [x] **Create setup wizard for first-time installation**
-- [x] Complete settings UI with admin access
-- [x] Integrate with existing authentication system
-
-#### Deliverables
-- [x] **Settings management UI at /settings**
-- [x] **Setup wizard at /setup**
-- [x] **Fernet encryption for sensitive settings**
-- [x] **Source indicators (DB/ENV/DEFAULT)**
-- [x] **Complete settings documentation**
-- [x] **Framework analysis (FRAMEWORK_ANALYSIS.md)**
-- [x] REST API for settings management
-- [x] Admin authentication and authorization
-- [x] Comprehensive test coverage
-
-#### New Features
-- **Settings Management System**: Web-based admin UI for viewing and editing 102 application settings across 10 categories
-- **Encryption**: Fernet symmetric encryption for sensitive values (passwords, API keys, tokens) with key derived from SESSION_SECRET
-- **Setup Wizard**: 3-step wizard for first-time configuration (Infrastructure → Security → AI Services)
-- **Precedence System**: Settings resolved in order: Database > Environment Variables > Defaults
-- **Source Indicators**: Visual badges showing where each setting value originates (🟢 DB, 🔵 ENV, ⚪ DEFAULT)
-- **Admin Access Control**: OAuth admin group support and proper decorator pattern for authorization
-
----
-
-### v0.3.3 - Drag-and-Drop Upload (February 2026)
-**Release Date:** February 8, 2026
-**Status:** ✅ Released
-**Theme:** User Experience Enhancement
-
-#### Goals
-- [x] Add drag-and-drop file upload to Files view
-- [x] Refactor upload logic for maintainability
-- [x] Improve visual feedback during file interactions
-
-#### Deliverables
-- [x] Drag-and-drop upload functionality in Files view
-- [x] Reusable `upload.js` module for code DRYness
-- [x] Visual drop overlay and progress modal
-- [x] Enhanced upload error handling
-
----
-
-### v0.3.2 - Security & Testing Hardening (February 2026)
-**Release Date:** February 6, 2026
-**Status:** ✅ Released
-**Theme:** Security, Quality, Testing
-
-#### Goals
-- [x] Fix critical security vulnerabilities (authlib, starlette)
-- [x] Implement comprehensive test suite
-- [x] Add security scanning (CodeQL, Bandit)
-- [x] Improve CI/CD pipeline
-
-#### Deliverables
-- [x] SECURITY_AUDIT.md documentation
-- [x] pytest configuration and fixtures
-- [x] API integration tests
-- [x] Configuration validation tests
-- [x] Updated CI/CD workflows
-- [x] Pre-commit hooks configuration
-
----
-
-## Current Milestones
-
-Reprioritized on 2026-11-29, extended on 2026-12-19. Scope lives in the GitHub
-milestones of the same name; the order and rationale are in
-[ROADMAP.md](ROADMAP.md).
-
-| Order | GitHub milestone | Outcome | Status |
+| Release | Name | Milestones | Status |
 |---|---|---|---|
-| 1 | `Kernjob` | Ingest, OCR/AI metadata and delivery are reliable; every document ends in a clear state | Nearly done; restore drill, junk clean-up and Evernote removal open |
-| 2 | `Trennung` | Stack scans are split, incomplete scans are found, documents are assigned to people; a copy-only carve-out per person is possible | Active; splitting and separator sheets built |
-| 3 | `Mobile` | The app shows what needs the user and lets them fix it; crash reporting | Active |
-| 4 | `Nach dem Ablegen` | Deadlines and payments are found and reminded, tax folder per year, e-invoices, MCP server for agents, contracts overview | Active; facts, coming-up list, reminders, calendar feed and tax folder built |
-| 5 | `Einstieg` | From sign-up to the first filed letter in ten minutes: scanner guide, own mail address, demo, measured quality | Next; scanner guide built |
-| 6 | `Selbstbetrieb` | One container, Paperless-ngx companion, local AI documented | Next module (one container and local AI first) |
-| 7 | `Oberfläche` | Slim UI, account area, admin area, themes | Mostly built |
-| 8 | `SaaS` | Hosted offer in the Tribe model: plans per Tribe, trial, isolation, billing, legal | Started |
-| 9 | `Später` | Search and chat, knowledge follow-ups, comfort features | Parked, no date |
+| 1.0 | Familienpost | Kernjob, Trennung | In work |
+| 1.x | no names | Kontext für Agenten, Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Oberfläche (one minor release each, in the order they finish) | In work |
+| 2.0 | Offen für alle | Selbstbetrieb, Einstieg | The one-container image is being built now; the rest follows 1.0 |
+| 3.0 | Gehostet | SaaS | Not started on purpose |
 
-`Arbeitslisten` (work lists behind the start page tiles) was completed and
-closed on 2026-12-19.
+## Milestones in working order
 
-The milestones Clarity, Conductor, Signal, v1.0.0 Enterprise Edition and v3.0.0
-Constellation are closed. Their open issues were moved into the milestones
-above; nothing was deleted.
+| Order | Milestone | Release | Outcome | Done when |
+|---|---|---|---|---|
+| 1 | `Kernjob` | 1.0 | Every document that comes in is read and ends in a clear state: delivered, waiting for a destination with a reason, or needing a person with a reason | Restore drill written down (#1513); unused features off by default; production confirmed multi-user safe (#1592); backlog cleaned (#1604); no open bug in intake, OCR, metadata or delivery |
+| 2 | `Trennung` | 1.0 | One stack of mail becomes one scan, the scan becomes single documents, gaps are noticed, every document reaches the right person's own storage | Scanner acceptance test passed (#1510); incomplete scans and rescans handled (#1399, #1394); the copy-only carve-out for two family members has run on production (#1145) |
+| 3 | `Selbstbetrieb` | 2.0 | Someone else runs DocuElevate on a NAS, a Raspberry Pi or a small VM with one `docker run` | Lite image published for amd64 and arm64 (#1539); upgrades hold on SQLite; local AI tested (#1541); self-hosting page (#1542) |
+| 4 | `Kontext für Agenten` | 1.x | DocuElevate is the intake layer for agents and a second brain | Companion file next to every PDF (#1578); context profile (#1579); tokens with scopes (#1580); MCP server with filtered queries (#1560); rules per destination (#1605) |
+| 5 | `Mitglieder an Bord` | 1.x | An invited Tribe member gets from the invitation mail to their own documents in a few minutes | Invitation works for a profile that already receives documents; welcome shows only what is theirs; folder templates exist (epic #1603) |
+| 6 | `Ohne Login` | 1.x | Answer what DocuElevate asks without opening the app | One question model (#1585); signed answer links; daily mail; push actions (epic #1591) |
+| 7 | `Nach dem Ablegen` | 1.x | A filed letter is not forgotten: deadlines, payments, tax, contracts | E-invoices as plain XML (#1559); payment QR code (#1527); contracts overview (#1531) |
+| 8 | `Mobile` | 1.x | The app shows what needs the user and lets them fix it | Crash reporting live (#1498); iOS certificate renewed before 2027-03-14 (#1512) |
+| 9 | `Einstieg` | 2.0 | From sign-up or download to the first filed letter in ten minutes | Own mail address without a mail server (#1557); one measured quality figure (#1535); front page and README tell the story (#1537) |
+| 10 | `Oberfläche` | 1.x | Slim UI, account area and admin area | Remaining admin pages moved and settings grouped (epic #1416) |
+| 11 | `SaaS` | 3.0 | A Tribe can sign up, try for 30 days, pay and leave | Subscription per Tribe, trial, Stripe in EUR, legal pages, launch checklist (epic #1501) |
+| – | `Später` | none | Parked work, kept and not deleted | – |
 
----
+Closed milestones: `Arbeitslisten` (2026-12-19), and the planning tracks of
+early 2026 (Clarity, Conductor, Signal, v1.0.0 Enterprise Edition, v2.x,
+v3.0.0 Constellation), whose open issues were moved into the milestones above.
 
-## Release Process
+## Versioning
 
-### Automated Semantic Versioning (v0.6.0+)
-Starting with v0.6.0, releases are fully automated using `python-semantic-release`:
+DocuElevate uses `python-semantic-release`. Today every merge to `main` with a
+`feat:` commit raises the middle number and `fix:` or `perf:` the last one, so
+the number counts up fast and says little about the product (0.271.0 on
+2026-12-20).
 
-1. **Commit with Conventional Format**: Use conventional commit messages (feat, fix, etc.)
-2. **Merge to Main**: PR merges trigger semantic-release workflow
-3. **Automated Analysis**: semantic-release determines version from commits
-4. **Automatic Updates**:
-   - Updates `VERSION` file
-   - Generates release notes and updates generated changelog state where configured
-   - Creates Git tag (e.g., `v0.173.1`)
-   - Creates GitHub Release with notes
-   - Triggers Docker image builds
-5. **No Manual Steps**: VERSION and generated changelog state are never edited manually
+**Proposed, not yet decided:** every merge raises only the last number; the
+middle number rises when a milestone is done and the first number when a
+release line is done, both only by a deliberate manual run of the release
+workflow. Until that is decided, the releases in the table above are goals, not
+version numbers that exist. When it is decided, [docs/ReleaseNaming.md](docs/ReleaseNaming.md) will describe it.
 
-### Version Bump Rules
-- `feat:` commits → Minor version (e.g., 0.173.1 → 0.174.0)
-- `fix:`, `perf:` → Patch version (e.g., 0.173.1 → 0.173.2)
-- `feat!:`, `BREAKING CHANGE:` → Major version (e.g., 0.173.1 → 1.0.0)
-- Other types (docs, chore, etc.) → No version bump
+`VERSION`, `CHANGELOG.md` and the build metadata files are written by the
+release workflow and never edited by hand. Production does not follow the
+version number: it follows the image tag `main-<sha>` in the cluster
+repository.
 
-### Pre-release Checklist (Automated)
-- [ ] All tests passing
-- [ ] Security scan passed
-- [ ] Code review completed
-- [ ] Documentation updated
-- [ ] Release notes generated
-- [ ] Migration guide (if breaking changes)
-- [ ] Docker images built and tested
+The iOS app and the browser extension have their own version numbers.
 
-### Release Artifacts
-- Source code (GitHub)
-- Docker images (Docker Hub)
-- PyPI package (future)
-- Helm charts (future)
-- Documentation site update
+## Earlier releases
 
----
+| Version | Date | Theme |
+|---|---|---|
+| v0.1.0 | 2024-Q1 | Initial release |
+| v0.2.0 | 2024-Q3 | Several storage providers |
+| v0.3.0 | 2025-Q4 | UI and authentication |
+| v0.3.1 | 2026-01-15 | OAuth2 |
+| v0.3.2 | 2026-02-06 | Security and testing hardening |
+| v0.3.3 | 2026-02-08 | Drag-and-drop upload |
+| v0.5.0 | 2026-02-08 | Settings in the database with encryption, set-up wizard, release automation |
 
-## Version History and Planning Anchors
+Since v0.5.0 releases are continuous; see GitHub Releases for each build.
 
-| Anchor | Release Date | Theme | Status |
-|---------|-------------|-------|--------|
-| v0.1.0 | 2024-Q1 | Initial Release | Released |
-| v0.2.0 | 2024-Q3 | Multi-provider Support | Released |
-| v0.3.0 | 2025-Q4 | UI & Authentication | Released |
-| v0.3.1 | 2026-01-15 | OAuth2 Integration | Released |
-| v0.3.2 | 2026-02-06 | Security Updates | Released |
-| v0.3.3 | 2026-02-08 | Drag-and-Drop Upload | Released |
-| v0.5.0 | 2026-02-08 | **Settings & Encryption** | **Released** |
-| Kernjob | no fixed date | Core job reliability | Active |
-| Trennung | no fixed date | Per-person assignment and carve-out | Next |
-| SaaS | no fixed date | Hosted service | Later phase |
-| Später | no fixed date | Parked work | Parked |
+## Security fixes
 
----
-
-## Support & EOL Policy
-
-### Active Support
-- Current stable release: Full support (bug fixes, security patches, features)
-- Previous minor release: Security patches only
-- Older versions: Community support only
-
-### End of Life (EOL)
-- Minor versions: EOL when 2 newer minor versions released
-- Major versions: EOL 18 months after next major version
-
-### Security Patches
-- Critical vulnerabilities: Patched within 48 hours
-- High severity: Patched within 1 week
-- Medium/Low: Included in next regular release
-
----
-
-*This milestone document is updated regularly. For real-time status, check our [GitHub Projects](https://github.com/christianlouis/DocuElevate/projects) board.*
+Security fixes go into the current release only. Critical vulnerabilities are
+fixed first, before any roadmap work. See [SECURITY.md](SECURITY.md).

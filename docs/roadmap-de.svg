@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1032" width="1280" height="1032" role="img" aria-label="DocuElevate Roadmap" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>DocuElevate Roadmap</title>
+<rect width="1280" height="1032" fill="#f6f4ef"/>
+<text x="40" y="70" font-size="40" font-weight="800" fill="#1f2a37" text-anchor="start">DocuElevate Roadmap</text>
+<text x="40" y="104" font-size="18" font-weight="400" fill="#5b6676" text-anchor="start">Die Eingangsschicht für Papier und Post: lesen, trennen, zuordnen, ablegen.</text>
+<rect x="40" y="132" width="164" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="121.8" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Scanner und Mail</text>
+<path d="M212 150 h18 m-6 -5 l6 5 l-6 5" fill="none" stroke="#5b6676" stroke-width="1.6"/>
+<rect x="238" y="132" width="69" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="272.1" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Lesen</text>
+<path d="M315 150 h18 m-6 -5 l6 5 l-6 5" fill="none" stroke="#5b6676" stroke-width="1.6"/>
+<rect x="341" y="132" width="86" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="383.70000000000005" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Trennen</text>
+<path d="M435 150 h18 m-6 -5 l6 5 l-6 5" fill="none" stroke="#5b6676" stroke-width="1.6"/>
+<rect x="461" y="132" width="155" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="538.3" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Person zuordnen</text>
+<path d="M624 150 h18 m-6 -5 l6 5 l-6 5" fill="none" stroke="#5b6676" stroke-width="1.6"/>
+<rect x="650" y="132" width="86" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="692.9" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Ablegen</text>
+<path d="M744 150 h18 m-6 -5 l6 5 l-6 5" fill="none" stroke="#5b6676" stroke-width="1.6"/>
+<rect x="770" y="132" width="95" height="36" rx="18" fill="#ffffff" stroke="#d9dee6"/>
+<text x="817.4" y="155" font-size="14" font-weight="600" fill="#1f2a37" text-anchor="middle">Erinnern</text>
+<text x="40" y="232" font-size="15" font-weight="800" fill="#1f2a37" text-anchor="start">JETZT</text>
+<rect x="40" y="242" width="380" height="3" rx="1.5" fill="#1f2a37" opacity="1.0"/>
+<rect x="40" y="262" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="40" y="276" width="5" height="76" rx="2.5" fill="#0f766e"/>
+<circle cx="74" cy="290" r="13" fill="#1f2a37"/>
+<text x="74" y="295" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<text x="96" y="296" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Kernjob</text>
+<rect x="358" y="277" width="46" height="24" rx="12" fill="#0f766e"/>
+<text x="381" y="294" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.0</text>
+<text x="60" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Jedes Dokument wird gelesen und</text>
+<text x="60" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">endet in einem klaren Zustand</text>
+<rect x="60" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="60" y="346" width="150" height="6" rx="3" fill="#0f766e"/>
+<text x="400" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">15 von 22 erledigt</text>
+<rect x="40" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="40" y="394" width="5" height="76" rx="2.5" fill="#0f766e"/>
+<circle cx="74" cy="408" r="13" fill="#1f2a37"/>
+<text x="74" y="413" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<text x="96" y="414" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Trennung</text>
+<rect x="358" y="395" width="46" height="24" rx="12" fill="#0f766e"/>
+<text x="381" y="412" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.0</text>
+<text x="60" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Aus Stapeln werden einzelne Briefe,</text>
+<text x="60" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">jeder landet bei der richtigen Person</text>
+<rect x="60" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="60" y="464" width="92" height="6" rx="3" fill="#0f766e"/>
+<text x="400" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">5 von 12 erledigt</text>
+<rect x="40" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="40" y="512" width="5" height="76" rx="2.5" fill="#b45309"/>
+<circle cx="74" cy="526" r="13" fill="#1f2a37"/>
+<text x="74" y="531" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<text x="96" y="532" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Selbstbetrieb</text>
+<rect x="358" y="513" width="46" height="24" rx="12" fill="#b45309"/>
+<text x="381" y="530" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2.0</text>
+<text x="60" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Ein Container für NAS, Raspberry Pi</text>
+<text x="60" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">oder kleine VM, mit lokaler KI</text>
+<rect x="60" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
+<text x="400" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 5 erledigt</text>
+<text x="450" y="232" font-size="15" font-weight="800" fill="#1f2a37" text-anchor="start">ALS NÄCHSTES</text>
+<rect x="450" y="242" width="380" height="3" rx="1.5" fill="#1f2a37" opacity="0.7"/>
+<rect x="450" y="262" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="450" y="276" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="484" cy="290" r="13" fill="#1f2a37"/>
+<text x="484" y="295" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<text x="506" y="296" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Kontext für Agenten</text>
+<rect x="768" y="277" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="791" y="294" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="470" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Lesbare Begleitdatei neben jedem PDF,</text>
+<text x="470" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">MCP mit Rechten für KI-Agenten</text>
+<rect x="470" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
+<text x="810" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 13 erledigt</text>
+<rect x="450" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="450" y="394" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="484" cy="408" r="13" fill="#1f2a37"/>
+<text x="484" y="413" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="506" y="414" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Mitglieder an Bord</text>
+<rect x="768" y="395" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="791" y="412" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="470" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Von der Einladung zu den eigenen</text>
+<text x="470" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Dokumenten in wenigen Minuten</text>
+<rect x="470" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
+<text x="810" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 15 erledigt</text>
+<rect x="450" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="450" y="512" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="484" cy="526" r="13" fill="#1f2a37"/>
+<text x="484" y="531" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+<text x="506" y="532" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Ohne Login</text>
+<rect x="768" y="513" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="791" y="530" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="470" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Rückfragen per Link, Mail, Push</text>
+<text x="470" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">oder über deinen Assistenten klären</text>
+<rect x="470" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
+<text x="810" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">0 von 7 erledigt</text>
+<rect x="450" y="616" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="450" y="630" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="484" cy="644" r="13" fill="#1f2a37"/>
+<text x="484" y="649" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+<text x="506" y="650" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Nach dem Ablegen</text>
+<rect x="768" y="631" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="791" y="648" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="470" y="672" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Fristen, Zahlungen, Steuerordner,</text>
+<text x="470" y="689" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">E-Rechnungen, Verträge</text>
+<rect x="470" y="700" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="470" y="700" width="102" height="6" rx="3" fill="#3b6fb6"/>
+<text x="810" y="707" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">6 von 13 erledigt</text>
+<rect x="450" y="734" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="450" y="748" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="484" cy="762" r="13" fill="#1f2a37"/>
+<text x="484" y="767" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">8</text>
+<text x="506" y="768" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Mobile</text>
+<rect x="768" y="749" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="791" y="766" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="470" y="790" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Die App zeigt, was dich braucht,</text>
+<text x="470" y="807" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">und lässt es dich erledigen</text>
+<rect x="470" y="818" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="470" y="818" width="140" height="6" rx="3" fill="#3b6fb6"/>
+<text x="810" y="825" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">7 von 11 erledigt</text>
+<text x="860" y="232" font-size="15" font-weight="800" fill="#1f2a37" text-anchor="start">SPÄTER</text>
+<rect x="860" y="242" width="380" height="3" rx="1.5" fill="#1f2a37" opacity="0.4"/>
+<rect x="860" y="262" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="860" y="276" width="5" height="76" rx="2.5" fill="#b45309"/>
+<circle cx="894" cy="290" r="13" fill="#1f2a37"/>
+<text x="894" y="295" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">9</text>
+<text x="916" y="296" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Einstieg</text>
+<rect x="1178" y="277" width="46" height="24" rx="12" fill="#b45309"/>
+<text x="1201" y="294" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2.0</text>
+<text x="880" y="318" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Erster Brief in zehn Minuten,</text>
+<text x="880" y="335" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">eigene Post-Adresse, gemessene Qualität</text>
+<rect x="880" y="346" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="880" y="346" width="63" height="6" rx="3" fill="#b45309"/>
+<text x="1220" y="353" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">2 von 7 erledigt</text>
+<rect x="860" y="380" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="860" y="394" width="5" height="76" rx="2.5" fill="#3b6fb6"/>
+<circle cx="894" cy="408" r="13" fill="#1f2a37"/>
+<text x="894" y="413" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">10</text>
+<text x="916" y="414" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Oberfläche</text>
+<rect x="1178" y="395" width="46" height="24" rx="12" fill="#3b6fb6"/>
+<text x="1201" y="412" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="880" y="436" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Schlanke Seiten, Kontobereich,</text>
+<text x="880" y="453" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Admin-Bereich</text>
+<rect x="880" y="464" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="880" y="464" width="176" height="6" rx="3" fill="#3b6fb6"/>
+<text x="1220" y="471" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">24 von 30 erledigt</text>
+<rect x="860" y="498" width="380" height="104" rx="12" fill="#ffffff" stroke="#d9dee6"/>
+<rect x="860" y="512" width="5" height="76" rx="2.5" fill="#7c3aed"/>
+<circle cx="894" cy="526" r="13" fill="#1f2a37"/>
+<text x="894" y="531" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">11</text>
+<text x="916" y="532" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Gehostet</text>
+<rect x="1178" y="513" width="46" height="24" rx="12" fill="#7c3aed"/>
+<text x="1201" y="530" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">3.0</text>
+<text x="880" y="554" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Anmelden, 30 Tage testen, pro Tribe</text>
+<text x="880" y="571" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">bezahlen, jederzeit gehen</text>
+<rect x="880" y="582" width="220" height="6" rx="3" fill="#d9dee6"/>
+<rect x="880" y="582" width="51" height="6" rx="3" fill="#7c3aed"/>
+<text x="1220" y="589" font-size="11" font-weight="400" fill="#5b6676" text-anchor="end">3 von 13 erledigt</text>
+<line x1="40" y1="882" x2="1240" y2="882" stroke="#d9dee6"/>
+<rect x="40" y="904" width="52" height="28" rx="14" fill="#0f766e"/>
+<text x="66" y="923" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1.0</text>
+<text x="104" y="924" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Familienpost</text>
+<text x="40" y="954" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Die Post aller: gelesen, getrennt, richtig abgelegt</text>
+<rect x="450" y="904" width="52" height="28" rx="14" fill="#b45309"/>
+<text x="476" y="923" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2.0</text>
+<text x="514" y="924" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Offen für alle</text>
+<text x="450" y="954" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Jeder betreibt es mit einem docker run</text>
+<rect x="860" y="904" width="52" height="28" rx="14" fill="#7c3aed"/>
+<text x="886" y="923" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3.0</text>
+<text x="924" y="924" font-size="18" font-weight="700" fill="#1f2a37" text-anchor="start">Gehostet</text>
+<text x="860" y="954" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Anmelden, testen, pro Tribe bezahlen</text>
+<rect x="40" y="976" width="52" height="28" rx="14" fill="#3b6fb6"/>
+<text x="66" y="995" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1.x</text>
+<text x="104" y="995" font-size="13" font-weight="400" fill="#5b6676" text-anchor="start">Schritt für Schritt zwischen den großen Releases</text>
+<text x="1240" y="995" font-size="12" font-weight="400" fill="#5b6676" text-anchor="end">Stand 2026-12-20. Der Fortschritt zählt Issues auf GitHub.</text>
+</svg>
