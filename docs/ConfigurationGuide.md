@@ -440,6 +440,17 @@ Additional type-specific config fields:
 - **Google Drive**: `folder_id`
 - **Nextcloud / WebDAV**: `url`, `folder_path`
 
+To test a source without starting a scan, use `POST /api/integrations/{id}/test` for a saved integration or
+`POST /api/integrations/test` with `integration_type` set to `WATCH_FOLDER`, `config` and `credentials`.
+The latter can take the owner's `integration_id` instead of credentials when trying a different folder on the
+same provider and endpoint. Results include `success`, a localized `message` and a `code` such as
+`not_authorized`, `incomplete`, `invalid_folder` or `unreachable`.
+
+The test API also accepts `ftp` and `sftp` with `host`, optional `port`, `folder_path` and credentials containing
+`username` and `password`. FTP uses explicit TLS unless `use_tls` is false. SFTP verifies known hosts and can
+use an inline `private_key` and optional `private_key_passphrase`. The test never uses the worker's login credentials.
+FTP and SFTP polling remains a system-level feature configured with the ingest settings above.
+
 > **Security**: Path traversal protection is enforced on local watch folder paths. Relative paths, `..` components, and symlink escapes are rejected. Cloud source types use per-user encrypted credentials instead.
 
 - Individual scan failures are handled gracefully and recorded on the integration's `last_error` field without interrupting the scanning of other integrations.
@@ -953,7 +964,7 @@ Checked hosts:
 | WebDAV, Nextcloud | `url` |
 | S3 (custom endpoint) | `endpoint_url` |
 | FTP, SFTP, Email (SMTP), Paperless | `host` |
-| Watch folder with source `webdav`, `nextcloud` or `s3` | `url` / `endpoint_url` |
+| Watch folder with source `webdav`, `nextcloud`, `s3`, `ftp` or `sftp` | `url` / `endpoint_url` / `host` |
 | IMAP (integration and IMAP account) | `host` |
 
 | **Variable** | **Description** | **Default** |

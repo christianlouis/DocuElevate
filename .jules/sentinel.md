@@ -311,3 +311,10 @@ an unclaimed document in another Tribe of the same tenant even when the document
 **Learning:** Tenant membership alone cannot establish access to a Tribe's unclaimed documents.
 **Prevention:** Require the same Tribe or an explicit same-tenant share for non-private documents.
 Compare list visibility and file roles with unowned visibility both enabled and disabled.
+
+## 2026-12-20 - Watch Folder connection checks (#1045)
+**Vulnerability:** Saved Watch Folder tests could dispatch to unrelated destination testers. FTP and SFTP
+Watch Folder hosts were absent from the shared host checks, and bare IPv6 addresses could lose their hostname.
+**Learning:** A folder check must stay bound to the owner's provider and endpoint even when the form changes.
+**Prevention:** Allow only known Watch Folder checks, validate hosts on save and before connecting, and keep
+stored credentials server-side. Test private IPv4 and IPv6 hosts, changed endpoints and a second owner.

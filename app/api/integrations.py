@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.services.watch_folder_connection import check_watch_folder
 from app.tasks.upload_to_evernote import test_evernote_connection
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
@@ -219,6 +220,7 @@ class IntegrationTestRequest(BaseModel):
     """Schema for testing an integration connection without saving it."""
 
     integration_type: str = Field(..., description="Integration type (e.g. 'IMAP', 'S3', 'DROPBOX')")
+    integration_id: int | None = Field(default=None, gt=0)
     config: dict[str, Any] | None = Field(default=None, description="Non-sensitive configuration")
     credentials: dict[str, Any] | None = Field(default=None, description="Credentials for the connection test")
 
@@ -912,21 +914,18 @@ def test_saved_integration(
     if not integration:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
 
-    tester = _CONNECTION_TESTERS.get(integration.integration_type)
-    if tester is None and integration.integration_type == IntegrationType.WATCH_FOLDER:
-        config = json.loads(integration.config or "{}")
-        source_type = str(config.get("source_type", "")).upper()
-        tester = _CONNECTION_TESTERS.get(source_type)
+    config = json.loads(integration.config) if integration.config else None
+    if integration.integration_type == IntegrationType.WATCH_FOLDER:
+        result = check_watch_folder(config, _decode_credentials(integration.credentials), detect_language(request))
     else:
-        config = json.loads(integration.config or "{}") if integration.config else None
+        tester = _CONNECTION_TESTERS.get(integration.integration_type)
+        if tester is None:
+            return {
+                "success": False,
+                "message": f"Connection testing is not yet supported for '{integration.integration_type}'.",
+            }
+        result = tester(config, _decode_credentials(integration.credentials))
 
-    if tester is None:
-        return {
-            "success": False,
-            "message": f"Connection testing is not yet supported for '{integration.integration_type}'.",
-        }
-
-    result = tester(config, _decode_credentials(integration.credentials))
     integration.last_error = None if result.get("success") else result.get("message")
     was_paused = isinstance(getattr(integration, "paused_at", None), datetime_type)
     if result.get("success"):
@@ -934,7 +933,7 @@ def test_saved_integration(
 
         integration.last_used_at = datetime.now(timezone.utc)
     db.commit()
-    if result.get("success") and was_paused:
+    if result.get("success") and was_paused and integration.integration_type != IntegrationType.WATCH_FOLDER:
         # A passing connection test is proof enough: resume and send what waited (#1346).
         from app.tasks.upload_to_user_integration import _resume_after_probe
 
@@ -951,6 +950,7 @@ def test_saved_integration(
 def test_integration_connection(
     request: Request,
     body: IntegrationTestRequest,
+    db: DbSession,
     owner_id: CurrentOwner,
 ) -> dict[str, Any]:
     """Test integration credentials without persisting anything.
@@ -959,6 +959,38 @@ def test_integration_connection(
     a new integration.  Returns ``{"success": bool, "message": str}``.
     """
     _validate_integration_type(body.integration_type)
+
+    if body.integration_type == IntegrationType.WATCH_FOLDER:
+        locale = detect_language(request)
+        config, credentials = body.config or {}, body.credentials
+        if body.integration_id is not None and not credentials:
+            saved = (
+                db.query(UserIntegration)
+                .filter(
+                    UserIntegration.id == body.integration_id,
+                    UserIntegration.owner_id == owner_id,
+                    UserIntegration.direction == IntegrationDirection.SOURCE,
+                    UserIntegration.integration_type == IntegrationType.WATCH_FOLDER,
+                )
+                .first()
+            )
+            if not saved:
+                raise HTTPException(status_code=404, detail=translate("integrations.watch_test_not_found", locale))
+            stored = json.loads(saved.config or "{}")
+            # Only the folder selector can change. Never forward a stored grant to a different target.
+            target = ("source_type", "url", "endpoint_url", "bucket", "region", "host", "port", "username", "use_tls")
+            if any(config.get(key) != stored.get(key) for key in target):
+                return {
+                    "success": False,
+                    "code": "save_first",
+                    "message": translate("integrations.watch_test_save_first", locale),
+                }
+            for key in ("folder_path", "folder_id", "prefix", "folder"):
+                if key in config:
+                    stored[key] = config[key]
+            config = stored
+            credentials = _decode_credentials(saved.credentials)
+        return check_watch_folder(config, credentials, locale)
 
     tester = _CONNECTION_TESTERS.get(body.integration_type)
     if tester is None:

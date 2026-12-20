@@ -6,7 +6,7 @@ import unittest.mock
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
@@ -974,6 +974,343 @@ class TestQuotaHelpers:
 # ---------------------------------------------------------------------------
 # Connection test endpoint tests
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+class TestWatchFolderConnections:
+    """Test both paths through the Watch Folder dispatcher without contacting a provider."""
+
+    _watch = {"integration_type": "WATCH_FOLDER", "direction": "SOURCE", "name": "Receipts"}
+    _dropbox = {"source_type": "dropbox", "folder_path": "/Receipts"}
+    _grant = {"app_key": "test-key", "app_secret": "app-secret", "refresh_token": "private-token"}
+
+    def test_dropbox_account_then_folder(self, int_client: TestClient) -> None:
+        """A missing selection probes the account, while the root is an explicit folder."""
+        with unittest.mock.patch("dropbox.Dropbox") as sdk:
+            payload = {**self._watch, "config": {"source_type": "dropbox"}, "credentials": self._grant}
+            response = int_client.post("/api/integrations/test", json=payload)
+            assert response.json()["code"] == "account_ok"
+            assert "Dropbox account" in response.json()["message"]
+            sdk.return_value.users_get_current_account.assert_called_once_with()
+            sdk.return_value.files_list_folder.assert_not_called()
+            payload["config"] = {**self._dropbox, "folder_path": "/"}
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "folder_ok"
+            sdk.return_value.files_list_folder.assert_called_once_with("", limit=1)
+
+    def test_dropbox_saved_operator_grant(self, int_client: TestClient, int_session: Session) -> None:
+        """Use the operator app only when explicitly enabled. Never disclose or replace the stored grant."""
+        from app.config import settings
+
+        grant = {"auth_mode": "operator", "refresh_token": "private-token"}
+        created = int_client.post(
+            "/api/integrations/", json={**self._watch, "config": self._dropbox, "credentials": grant}
+        )
+        integration_id = created.json()["id"]
+        record = int_session.get(UserIntegration, integration_id)
+        assert record and record.credentials.startswith("enc:")
+        url = f"/api/integrations/{integration_id}/test"
+        with (
+            unittest.mock.patch.object(settings, "dropbox_allow_global_credentials_for_integrations", False),
+            unittest.mock.patch.object(settings, "dropbox_app_key", "test-key"),
+            unittest.mock.patch.object(settings, "dropbox_app_secret", "app-secret"),
+            unittest.mock.patch("dropbox.Dropbox") as sdk,
+        ):
+            assert int_client.post(url).json()["code"] == "incomplete"
+            sdk.assert_not_called()
+            settings.dropbox_allow_global_credentials_for_integrations = True
+            result = int_client.post(url)
+            assert result.json()["success"] is True
+            assert result.json()["message"] == "Dropbox folder is accessible."
+            assert "private-token" not in result.text and "app-secret" not in result.text
+            assert sdk.call_args.kwargs["oauth2_refresh_token"] == grant["refresh_token"]
+            assert sdk.call_args.kwargs["app_secret"] == "app-secret"
+            sdk.return_value.files_list_folder.assert_called_once_with("/Receipts", limit=1)
+            int_session.refresh(record)
+            assert record.last_error is None and record.last_used_at is not None
+            assert json.loads(decrypt_value(record.credentials)) == grant
+
+    def test_saved_failure_is_sanitized(self, int_client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+        """Save only safe error text even when the SDK includes the grant in an exception."""
+        from dropbox.exceptions import ApiError, AuthError
+
+        payload = {**self._watch, "config": self._dropbox, "credentials": self._grant}
+        saved = int_client.post("/api/integrations/", json=payload).json()
+        url = f"/api/integrations/{saved['id']}"
+        path_error = unittest.mock.Mock()
+        path_error.is_path.return_value = True
+        failures = [
+            (AuthError("private-token", unittest.mock.Mock()), "not_authorized"),
+            (ApiError("private-token", path_error, None, None), "invalid_folder"),
+            (TimeoutError("private-token"), "unreachable"),
+        ]
+        with unittest.mock.patch("dropbox.Dropbox") as sdk:
+            for error, code in failures:
+                sdk.return_value.files_list_folder.side_effect = error
+                result = int_client.post(f"{url}/test")
+                assert result.json()["success"] is False
+                assert result.json()["code"] == code
+                assert "private-token" not in result.text
+                assert int_client.get(url).json()["last_error"] == result.json()["message"]
+        assert "private-token" not in caplog.text
+
+    @pytest.mark.parametrize(
+        "source, name", [("dropbox", "Dropbox"), ("google_drive", "Google Drive"), ("onedrive", "OneDrive")]
+    )
+    def test_oauth_source_prompts_to_connect(self, int_client: TestClient, source: str, name: str) -> None:
+        """Both saved and provisional sources need a personal grant."""
+        payload = {**self._watch, "config": {"source_type": source}}
+        saved = int_client.post("/api/integrations/", json=payload).json()
+        for result in (
+            int_client.post("/api/integrations/test", json=payload),
+            int_client.post(f"/api/integrations/{saved['id']}/test"),
+        ):
+            assert result.json()["success"] is False
+            assert result.json()["code"] == "not_authorized"
+            assert f"Connect {name}" in result.json()["message"]
+
+    def test_edit_probes_only_the_proposed_folder(self, int_client: TestClient) -> None:
+        """A trial must neither change the saved settings nor reroute the account."""
+        payload = {**self._watch, "config": self._dropbox, "credentials": self._grant}
+        saved = int_client.post("/api/integrations/", json=payload).json()
+        trial = {**self._watch, "integration_id": saved["id"], "config": {**self._dropbox, "folder_path": "/Other"}}
+        with unittest.mock.patch("dropbox.Dropbox") as sdk:
+            assert int_client.post("/api/integrations/test", json=trial).json()["code"] == "folder_ok"
+            sdk.return_value.files_list_folder.assert_called_once_with("/Other", limit=1)
+        assert int_client.get(f"/api/integrations/{saved['id']}").json() == saved
+        dav = {"source_type": "webdav", "url": "https://cloud.example.com"}
+        payload = {**self._watch, "config": dav, "credentials": {"username": "user", "password": "private-token"}}
+        trial["integration_id"] = int_client.post("/api/integrations/", json=payload).json()["id"]
+        trial["config"] = {**dav, "url": "https://another.example.com"}
+        with unittest.mock.patch("requests.request") as request:
+            assert int_client.post("/api/integrations/test", json=trial).json()["code"] == "save_first"
+            request.assert_not_called()
+
+    def test_cannot_test_another_owners_grant(self, int_client: TestClient, int_session: Session) -> None:
+        """Neither the card nor the edit form may access a different user's integration."""
+        other = UserIntegration(owner_id=_OTHER_OWNER, **self._watch, config=json.dumps(self._dropbox))
+        int_session.add(other)
+        int_session.commit()
+        with unittest.mock.patch("app.api.integrations._decode_credentials") as decode:
+            assert int_client.post(f"/api/integrations/{other.id}/test").status_code == 404
+            trial = {**self._watch, "integration_id": other.id, "config": self._dropbox}
+            assert int_client.post("/api/integrations/test", json=trial).status_code == 404
+            decode.assert_not_called()
+
+    def test_google_checks_folder_metadata(self, int_client: TestClient) -> None:
+        """Refresh a user grant, reject files and trashed folders, and check service-account token destinations."""
+        from app.config import settings
+
+        config = {"source_type": "google_drive", "folder_id": "drive-folder"}
+        payload = {**self._watch, "config": config, "credentials": {"refresh_token": "private-token"}}
+        with (
+            unittest.mock.patch.object(settings, "google_drive_client_id", "client"),
+            unittest.mock.patch.object(settings, "google_drive_client_secret", "app-secret"),
+            unittest.mock.patch("google.oauth2.credentials.Credentials") as oauth,
+            unittest.mock.patch("google.oauth2.service_account.Credentials.from_service_account_info") as account,
+            unittest.mock.patch("googleapiclient.discovery.build") as build,
+        ):
+            get = build.return_value.files.return_value.get
+            folder = {"mimeType": "application/vnd.google-apps.folder"}
+            get.return_value.execute.return_value = folder
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "folder_ok"
+            oauth.return_value.refresh.assert_called_once()
+            assert get.call_args.kwargs["fileId"] == "drive-folder"
+            for item in ({"mimeType": "application/pdf"}, {**folder, "trashed": True}):
+                get.return_value.execute.return_value = item
+                assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "invalid_folder"
+            info = {"client_email": "test@example.com", "private_key": "fake-key", "token_uri": "http://127.0.0.1"}
+            payload["credentials"] = {"credentials_json": json.dumps(info)}
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "incomplete"
+            account.assert_not_called()
+            info["token_uri"] = "https://oauth2.googleapis.com/token"
+            payload["credentials"] = {"credentials_json": json.dumps(info)}
+            get.return_value.execute.return_value = folder
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "folder_ok"
+            account.assert_called_once()
+
+    def test_onedrive_checks_selected_folder(self, int_client: TestClient) -> None:
+        """Use only the user's credentials and an encoded path on the Microsoft Graph host."""
+        config = {"source_type": "onedrive", "folder_path": "/Scans & receipts"}
+        grant = {"client_id": "client", "client_secret": "app-secret", "refresh_token": "private-token"}
+        payload = {**self._watch, "config": config, "credentials": grant}
+        with unittest.mock.patch("requests.post") as token, unittest.mock.patch("requests.get") as graph:
+            token.return_value.status_code = 400
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "not_authorized"
+            graph.assert_not_called()
+            token.return_value.status_code = 200
+            token.return_value.json.return_value = {"access_token": "access-secret"}
+            graph.return_value.status_code = 200
+            graph.return_value.json.return_value = {"folder": {}}
+            result = int_client.post("/api/integrations/test", json=payload)
+            assert result.json()["code"] == "folder_ok"
+            assert "access-secret" not in result.text
+            assert graph.call_args.args[0] == "https://graph.microsoft.com/v1.0/me/drive/root:/Scans%20%26%20receipts"
+            assert graph.call_args.kwargs["allow_redirects"] is False
+            graph.return_value.status_code = 404
+            assert int_client.post("/api/integrations/test", json=payload).json()["code"] == "invalid_folder"
+
+    def test_local_checks_only_path_format_and_rejects_unknown_sources(self, int_client: TestClient) -> None:
+        """Never expose server directory contents or dispatch to unrelated destination testers."""
+        for path in ("relative", "/data/../etc", "//host/share", "/folder\x00name", "/"):
+            payload = {**self._watch, "config": {"source_type": "local", "folder_path": path}}
+            result = int_client.post("/api/integrations/test", json=payload).json()
+            assert result["success"] is False and result["code"] == "local_invalid"
+        payload = {**self._watch, "config": {"folder_path": "/worker/inbox"}}
+        result = int_client.post("/api/integrations/test", json=payload).json()
+        assert result["success"] is True and "worker" in result["message"]
+        payload["config"] = {"source_type": "vector_database"}
+        saved = int_client.post("/api/integrations/", json=payload).json()
+        assert int_client.post(f"/api/integrations/{saved['id']}/test").json()["code"] == "unknown_source"
+
+
+@pytest.mark.integration
+class TestWatchFolderRemoteConnections:
+    """Read-only connection probes for Watch Folder sources with user-supplied hosts."""
+
+    _login = {"username": "reader", "password": "watch-secret"}
+    _keys = {"access_key_id": "test-key", "secret_access_key": "watch-secret"}
+
+    @staticmethod
+    def _probe(client: TestClient, config: dict[str, str], credentials: dict[str, str]) -> str:
+        payload = {"integration_type": "WATCH_FOLDER", "config": config, "credentials": credentials}
+        response = client.post("/api/integrations/test", json=payload)
+        assert response.status_code == 200
+        assert "watch-secret" not in response.text
+        result = response.json()
+        assert result["success"] is (result["code"] in {"folder_ok", "bucket_ok"})
+        assert config["source_type"] in result["message"].lower()
+        return result["code"]
+
+    def test_s3_checks_prefix_with_explicit_credentials(self, int_client: TestClient) -> None:
+        """Check list access even when the prefix is empty, without fetching documents."""
+        from botocore.exceptions import ClientError
+
+        config = {"source_type": "s3", "bucket": "inbox", "prefix": "scans/", "endpoint_url": "https://s3.example.com"}
+        with unittest.mock.patch("boto3.client") as client:
+            listing = client.return_value.list_objects_v2
+            listing.return_value = {"KeyCount": 0}
+            assert self._probe(int_client, config, self._keys) == "bucket_ok"
+            assert client.call_args.kwargs["aws_access_key_id"] == self._keys["access_key_id"]
+            assert client.call_args.kwargs["aws_secret_access_key"] == self._keys["secret_access_key"]
+            assert client.call_args.kwargs["endpoint_url"] == config["endpoint_url"]
+            listing.assert_called_once_with(Bucket="inbox", Prefix="scans/", MaxKeys=1)
+            for error, code in [("NoSuchBucket", "invalid_bucket"), ("AccessDenied", "not_authorized")]:
+                listing.side_effect = ClientError(
+                    {"Error": {"Code": error, "Message": "watch-secret"}}, "ListObjectsV2"
+                )
+                assert self._probe(int_client, config, self._keys) == code
+
+    def test_s3_requires_bucket_and_never_uses_ambient_credentials(self, int_client: TestClient) -> None:
+        """Incomplete S3 requests must not create an SDK client."""
+        with unittest.mock.patch("boto3.client") as client:
+            assert self._probe(int_client, {"source_type": "s3"}, self._keys) == "incomplete"
+            assert self._probe(int_client, {"source_type": "s3", "bucket": "inbox"}, {}) == "not_authorized"
+            client.assert_not_called()
+
+    @pytest.mark.parametrize("provider", ["webdav", "nextcloud"])
+    def test_dav_checks_the_selected_collection(self, int_client: TestClient, provider: str) -> None:
+        """Probe only the target directory and never follow a redirect with credentials."""
+        config = {"source_type": provider, "url": "https://cloud.example.com/dav/", "folder_path": "/Inbox"}
+        with unittest.mock.patch("requests.request") as request:
+            response = request.return_value
+            response.status_code = 207
+            response.content = (
+                b'<d:multistatus xmlns:d="DAV:"><d:response><d:href>/dav/Inbox/</d:href><d:propstat>'
+                b"<d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop>"
+                b"<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"
+            )
+            assert self._probe(int_client, config, self._login) == "folder_ok"
+            assert request.call_args.args == ("PROPFIND", "https://cloud.example.com/dav/Inbox/")
+            assert request.call_args.kwargs["headers"]["Depth"] == "0"
+            assert request.call_args.kwargs["allow_redirects"] is False
+            collection = response.content
+            response.content = collection.replace(b"200 OK", b"403 Forbidden")
+            assert self._probe(int_client, config, self._login) == "not_authorized"
+            response.content = collection.replace(b"<d:collection/>", b"")
+            assert self._probe(int_client, config, self._login) == "invalid_folder"
+            for status, code in [
+                (302, "unreachable"),
+                (401, "not_authorized"),
+                (404, "invalid_folder"),
+                (503, "unreachable"),
+            ]:
+                response.status_code = status
+                assert self._probe(int_client, config, self._login) == code
+
+    def test_ftp_authenticates_and_changes_directory(self, int_client: TestClient) -> None:
+        """A missing FTP folder must be distinguished from a failed login."""
+        from ftplib import error_perm
+
+        config = {"source_type": "ftp", "host": "ftp.example.com", "folder_path": "/Inbox"}
+        with unittest.mock.patch("ftplib.FTP_TLS") as tls, unittest.mock.patch("ftplib.FTP") as plain:
+            ftp = tls.return_value
+            assert self._probe(int_client, config, self._login) == "folder_ok"
+            ftp.login.assert_called_once()
+            ftp.cwd.assert_called_once_with("/Inbox")
+            ftp.cwd.side_effect = error_perm("550 No such folder")  # noqa: S321 - mocked exception only
+            assert self._probe(int_client, config, self._login) == "invalid_folder"
+            ftp.login.side_effect = error_perm("530 watch-secret")  # noqa: S321 - mocked exception only
+            assert self._probe(int_client, config, self._login) == "not_authorized"
+            assert ftp.close.call_count == 3
+            plain.assert_not_called()
+
+    def test_sftp_uses_only_supplied_credentials(self, int_client: TestClient) -> None:
+        """Do not try the server's own agent or local keys against a user-supplied host."""
+        config = {"source_type": "sftp", "host": "sftp.example.com", "folder_path": "/Inbox", "username": "reader"}
+        with unittest.mock.patch("paramiko.SSHClient") as ssh_client:
+            ssh = ssh_client.return_value
+            sftp = ssh.open_sftp.return_value
+            assert self._probe(int_client, config, {"password": "watch-secret"}) == "folder_ok"
+            assert ssh.connect.call_args.kwargs["allow_agent"] is False
+            assert ssh.connect.call_args.kwargs["look_for_keys"] is False
+            sftp.chdir.assert_called_once_with("/Inbox")
+            sftp.close.assert_called_once()
+            ssh.close.assert_called_once()
+            sftp.chdir.side_effect = FileNotFoundError("missing")
+            assert self._probe(int_client, config, self._login) == "invalid_folder"
+            ssh.connect.side_effect = TimeoutError("watch-secret")
+            assert self._probe(int_client, config, self._login) == "unreachable"
+
+    @pytest.mark.parametrize(
+        ("config", "client"),
+        [
+            ({"source_type": "s3", "endpoint_url": "https://127.0.0.1", "bucket": "inbox"}, "boto3.client"),
+            ({"source_type": "webdav", "url": "http://169.254.169.254/"}, "requests.request"),
+            ({"source_type": "nextcloud", "url": "https://10.0.0.10/"}, "requests.request"),
+            ({"source_type": "ftp", "host": "127.0.0.1"}, "ftplib.FTP_TLS"),
+            ({"source_type": "sftp", "host": "::1"}, "paramiko.SSHClient"),
+        ],
+    )
+    def test_private_host_blocked_on_test_and_save(
+        self, int_client: TestClient, config: dict[str, str], client: str
+    ) -> None:
+        """Reject private network targets before opening a provider connection."""
+        config = {**config, "folder_path": "/Inbox"}
+        credentials = self._keys if config["source_type"] == "s3" else self._login
+        with unittest.mock.patch(client) as connect:
+            assert self._probe(int_client, config, credentials) == "blocked_host"
+            payload = {"direction": "SOURCE", "name": "Inbox", "integration_type": "WATCH_FOLDER", "config": config}
+            assert int_client.post("/api/integrations/", json=payload).status_code == 422
+            connect.assert_not_called()
+
+    def test_saved_host_is_checked_again(self, int_client: TestClient) -> None:
+        """A hostname that now resolves privately must not receive the stored password."""
+        payload = {
+            "direction": "SOURCE",
+            "integration_type": "WATCH_FOLDER",
+            "name": "Inbox",
+            "config": {"source_type": "webdav", "url": "https://cloud.example.com/", "folder_path": "/Inbox"},
+            "credentials": self._login,
+        }
+        created = int_client.post("/api/integrations/", json=payload)
+        assert created.status_code == 201
+        with (
+            unittest.mock.patch("app.utils.network.is_private_ip", return_value=True),
+            unittest.mock.patch("requests.request") as request,
+        ):
+            result = int_client.post(f"/api/integrations/{created.json()['id']}/test")
+            assert result.json()["code"] == "blocked_host"
+            request.assert_not_called()
 
 
 @pytest.mark.integration

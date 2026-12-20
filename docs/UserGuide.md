@@ -314,6 +314,21 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 
 Watch folders allow DocuElevate to automatically monitor directories for new files and ingest them without any manual action.
 
+#### Test a Watch Folder
+
+1. Open **Integrations** and choose **Test** on the source card, or **Test Connection** while editing a Watch Folder.
+2. If prompted to connect Dropbox, choose **Save & connect Dropbox**, authorize your account and select a folder.
+   Testing before selecting a folder checks the account only. Test again after selection to verify folder access.
+3. If the test fails, complete missing settings, reconnect an expired account, or check the folder and its permissions.
+   For an unreachable provider, check the address and network. Ask your administrator about blocked private hosts.
+
+The test does not download, import or delete documents. You can try another folder without saving the change.
+Stored credentials stay on the server. Enter fresh credentials or save the settings first if you change the server.
+Google Drive, OneDrive, Nextcloud and WebDAV check the selected folder. S3 checks whether it can list the bucket
+with the configured prefix. An empty prefix result is valid.
+
+Local tests check the absolute path format only. The worker checks the actual mount and folder access during scanning.
+
 #### Local Watch Folders (including SMB/CIFS and NFS)
 
 Mount a network share or local directory into the DocuElevate worker container and configure the path in `WATCH_FOLDERS`. DocuElevate scans the folder every minute (configurable via `WATCH_FOLDER_POLL_INTERVAL`) and enqueues any new documents it finds.

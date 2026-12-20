@@ -109,6 +109,12 @@ def _extract_hostname(value: object) -> str | None:
     text = str(value or "").strip()
     if not text:
         return None
+    # A bare IPv6 address has no brackets and cannot be parsed as a URL authority.
+    if text.count(":") > 1 and "://" not in text:
+        try:
+            return str(ipaddress.ip_address(text))
+        except ValueError:
+            pass
     try:
         parsed = urlsplit(text if "://" in text else f"//{text}")
         return parsed.hostname or None
@@ -130,6 +136,8 @@ _INTEGRATION_HOST_KEYS: dict[str, tuple[str, ...]] = {
 }
 # Watch-folder sources whose config carries a user-supplied endpoint.
 _WATCH_FOLDER_HOST_KEYS: dict[str, tuple[str, ...]] = {
+    "ftp": ("host",),
+    "sftp": ("host",),
     "s3": ("endpoint_url",),
     "webdav": ("url",),
     "nextcloud": ("url",),
