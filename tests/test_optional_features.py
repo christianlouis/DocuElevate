@@ -248,8 +248,11 @@ def test_search_hides_pipeline_editor_link(client, features_off) -> None:
 
 
 @pytest.mark.integration
-def test_search_page_shows_chat_when_on(client) -> None:
-    """With the features on, nothing is hidden."""
+def test_search_page_shows_chat_when_on(client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the features and the vector index on, nothing is hidden."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "vector_index_enabled", True)
     html = client.get("/search").text
     tabs = html.split('class="search-mode-tabs"', 1)[1].split(">", 1)[0]
     assert "hidden" not in tabs
