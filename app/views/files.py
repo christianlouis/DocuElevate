@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
+from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language, translate
@@ -200,6 +201,7 @@ def files_page(
             file.processing_status = file_status.get("status", "pending")
             file.failed_destinations = [d for d in file_status.get("destinations", []) if d.get("status") == "failure"]
             file.failure_reason = None
+            file.list_labels = document_list_labels(file)
             files_with_status.append(file)
 
         # Why a document needs attention (shown next to the status)

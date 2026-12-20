@@ -374,6 +374,16 @@
 {% endblock %}
 
 {% block content %}
+{% macro doc_labels(file) %}
+  {% set lb = file.list_labels %}
+  {% if lb.type or lb.sender or lb.tags %}
+  <div class="mt-1 flex flex-wrap items-center gap-1 text-xs text-gray-600">
+    {% if lb.type %}<span class="rounded-full bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800">{{ lb.type }}</span>{% endif %}
+    {% if lb.sender %}<span>{{ lb.sender }}</span>{% endif %}
+    {% for tag in lb.tags %}<span class="rounded-full bg-gray-100 px-2 py-0.5">{{ tag }}</span>{% endfor %}
+  </div>
+  {% endif %}
+{% endmacro %}
 <!-- Drop overlay -->
 <div id="dropOverlay" class="drop-overlay" aria-hidden="true">
   <div class="drop-message">
@@ -705,40 +715,10 @@
           <th scope="col" style="width: 40px;">
             <input type="checkbox" id="selectAll" onclick="toggleSelectAll()" title="{{ _('files.table_select_all') }}" aria-label="{{ _('files.table_select_all') }}">
           </th>
-          <th scope="col" class="sortable" onclick="sortTable('id')" role="columnheader" aria-sort="{% if sort_by == 'id' %}{% if sort_order == 'asc' %}ascending{% else %}descending{% endif %}{% else %}none{% endif %}">
-            {{ _("files.table_id") }}
-            <span class="sort-indicator {% if sort_by == 'id' %}active{% endif %}">
-              {% if sort_by == 'id' %}
-                {% if sort_order == 'asc' %}▲{% else %}▼{% endif %}
-              {% else %}
-                ↕
-              {% endif %}
-            </span>
-          </th>
           <th scope="col" class="sortable" onclick="sortTable('original_filename')">
-            {{ _("files.table_original_filename") }}
+            {{ _("files.table_document") }}
             <span class="sort-indicator {% if sort_by == 'original_filename' %}active{% endif %}">
               {% if sort_by == 'original_filename' %}
-                {% if sort_order == 'asc' %}▲{% else %}▼{% endif %}
-              {% else %}
-                ↕
-              {% endif %}
-            </span>
-          </th>
-          <th scope="col" class="sortable" onclick="sortTable('file_size')">
-            {{ _("files.file_size") }}
-            <span class="sort-indicator {% if sort_by == 'file_size' %}active{% endif %}">
-              {% if sort_by == 'file_size' %}
-                {% if sort_order == 'asc' %}▲{% else %}▼{% endif %}
-              {% else %}
-                ↕
-              {% endif %}
-            </span>
-          </th>
-          <th scope="col" class="sortable" onclick="sortTable('mime_type')">
-            {{ _("files.table_mime_type") }}
-            <span class="sort-indicator {% if sort_by == 'mime_type' %}active{% endif %}">
-              {% if sort_by == 'mime_type' %}
                 {% if sort_order == 'asc' %}▲{% else %}▼{% endif %}
               {% else %}
                 ↕
@@ -765,15 +745,13 @@
           <td onclick="event.stopPropagation();">
             <input type="checkbox" class="file-checkbox" value="{{ file.id }}" onchange="updateBulkActionsBar()">
           </td>
-          <td>{{ file.id }}</td>
-          <td>
-            {{ file.original_filename }}
+          <td{% if file.list_labels.summary %} title="{{ file.list_labels.summary }}"{% endif %}>
+            {{ file.list_labels.title }}
             {% if file.is_private %}
             <span title="Nur für den Dateiinhaber sichtbar" aria-label="Privates Dokument" style="margin-left:0.35rem;color:#7c3aed;"><i class="fas fa-lock" aria-hidden="true"></i></span>
             {% endif %}
+            {{ doc_labels(file) }}
           </td>
-          <td>{{ (file.file_size / 1024) | round(2) }} KB</td>
-          <td>{{ file.mime_type }}</td>
           <td>{{ status_cell(file, "t") }}</td>
           <td>{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else _('common.not_available') }}</td>
           <td>
@@ -792,7 +770,7 @@
         </tr>
         {% else %}
         <tr class="files-empty-row">
-          <td colspan="8">{{ empty_list() }}</td>
+          <td colspan="5">{{ empty_list() }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -812,12 +790,11 @@
     >
       <div class="flex items-start justify-between gap-2">
         <div class="flex-1 min-w-0">
-          <p class="font-semibold text-gray-800 truncate">
-            {{ file.original_filename }}
+          <p class="font-semibold text-gray-800 truncate"{% if file.list_labels.summary %} title="{{ file.list_labels.summary }}"{% endif %}>
+            {{ file.list_labels.title }}
             {% if file.is_private %}<i class="fas fa-lock" aria-label="Privates Dokument" title="Nur für den Dateiinhaber sichtbar" style="color:#7c3aed;margin-left:0.25rem;"></i>{% endif %}
           </p>
-          <p class="text-xs text-gray-500 mt-1">ID: {{ file.id }} &middot; {{ (file.file_size / 1024) | round(2) }} KB</p>
-          <p class="text-xs text-gray-500 mt-0.5">{{ file.mime_type }}</p>
+          {{ doc_labels(file) }}
           <p class="text-xs text-gray-400 mt-0.5">{{ file.created_at.strftime('%Y-%m-%d %H:%M') if file.created_at else _('common.not_available') }}</p>
         </div>
         <div class="flex flex-col items-end gap-2 flex-shrink-0">

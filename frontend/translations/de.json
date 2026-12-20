@@ -3461,6 +3461,8 @@
   "file_processing.technical_heading": "Technische Details",
   "file_processing.history_heading": "Protokoll",
   "file_processing.open_document": "Dokument öffnen",
+  "files.table_document": "Dokument",
+
   "demo.banner": "Das ist eine Demo. Deine Daten werden nach 60 Minuten gelöscht.",
   "demo.banner_link": "Zurück zur Demo",
   "demo.page_title": "Demo",

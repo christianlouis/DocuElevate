@@ -3605,6 +3605,8 @@
   "file_processing.technical_heading": "Technical details",
   "file_processing.history_heading": "Log",
   "file_processing.open_document": "Open document",
+  "files.table_document": "Document",
+
   "demo.banner": "This is a demo. Your data is deleted after 60 minutes.",
   "demo.banner_link": "Back to the demo",
   "demo.page_title": "Demo",
