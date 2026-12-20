@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.11 (2026-12-20)
+
+### Bug Fixes
+
+- **ai**: Short description in the document language
+  ([#1669](https://github.com/christianlouis/DocuElevate/pull/1669),
+  [`fef7821`](https://github.com/christianlouis/DocuElevate/commit/fef7821da61226a8ef4a17f0329580e52e8069eb))
+
+
 ## v0.272.10 (2026-12-20)
 
 ### Bug Fixes
