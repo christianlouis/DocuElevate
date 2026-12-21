@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.5 (2026-12-21)
+
+### Features
+
+- API token scopes (#1580) and one question model for Needs you (#1585)
+  ([#1694](https://github.com/christianlouis/DocuElevate/pull/1694),
+  [`f6691e2`](https://github.com/christianlouis/DocuElevate/commit/f6691e2119c6dbf50aacfcad66a4f6d9b5dec3a4))
+
+
 ## v0.274.4 (2026-12-21)
 
 ### Features
