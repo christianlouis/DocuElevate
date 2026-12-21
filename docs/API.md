@@ -826,6 +826,34 @@ destination and cause (`too_large`, `sign_in`, `unreachable`, `other`) with the 
 
 `page_size` is capped at 100. The lists show at most the newest 500 documents, like the web pages.
 
+### Questions with fixed answers (attention items)
+
+Everything that needs a person is also stored as one question with 2–4 fixed answers (#1585), so every
+channel (web, app, mail link, chat, assistant) answers it the same way and with the same permission check.
+Questions name the document title only, never its text.
+
+| Kind | When it opens | Answers (`key`) | What the answer does |
+|---|---|---|---|
+| `review` | extracted data needs a check | `ok`, `open_web` | `ok` resolves the review like the review page without changes |
+| `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | stores the verdict like the split review page |
+| `assign_person` | a Tribe intake document waits in the Tribe inbox | `person_1`…`person_3`, `open_web` | gives the document to that member like the Tribe inbox; Tribe admins answer |
+| `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every failed delivery step again |
+| `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d` | marks it done, or hides the question for three days |
+
+`open_web` never changes anything; it returns the page to fix the item on. Resolving a source on its own
+page (review page, Tribe inbox, split page, date list, retry button) closes the matching question too.
+Items that were open before this existed are created by the Celery task
+`app.tasks.attention_backfill.backfill_attention_items` (safe to run more than once).
+
+**GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
+person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
+`options` (`key`, `label`), `agent_may_answer`, `due_at`, `state` and `url`.
+
+**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
+`result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
+answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes
+yet; the MCP channel comes with its own issue.
+
 ### Saved PDF passwords
 
 Use HTTPS and authenticate as the account owner. These routes never return passwords or ciphertext. Shared editors can still enter a one-time password, but saved credentials can only be used on the caller's own files.
@@ -3073,16 +3101,49 @@ is stored server-side; the plaintext is returned exactly once at creation time.
 
 Usage tracking records when each token was last used and from which IP address.
 
+### Token scopes
+
+A token can be limited to what an agent needs (#1580). Without `scopes` a token
+gets `["*"]` and may do everything its owner may do; every token created before
+scopes existed behaves like that. A token without `*` may only call the routes
+its scopes open and gets `403` everywhere else, including the token API itself.
+Session logins are not affected.
+
+| Scope | Opens |
+|---|---|
+| `read` | `GET /api/files`, `/api/files/{id}` (download, preview, facts, similar …), `/api/search`, `POST /api/knowledge/search`, `GET /api/facts`, `/api/contracts` |
+| `read_fulltext` | `GET /api/knowledge/documents/{id}` (whole text) |
+| `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
+| `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
+| `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
+| `profile:write` | `PUT /api/account/context` |
+| `profile:read_secrets`, `questions:write` | reserved for the agent profile and questions work; open no route yet |
+| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload` |
+| `*` | everything |
+
+A token with limited scopes needs `expires_in_days` between 1 and 365. The
+preset **Agent (read only)** on the API Tokens page is
+`read, tax:read, profile:read, questions:write`. `read` is not yet narrowed by
+the agent view of #1577.
+
+### GET /api/api-tokens/current
+
+Any token may call this. Returns `name`, `scopes` and `expires_at` of the token
+that makes the request; `404` for a browser session. The MCP adapter calls it
+at start to log its scopes.
+
 ### POST /api/api-tokens/
 
 Create a new API token.  Optionally specify a lifetime in days via
 `expires_in_days` (1–3650).  If omitted the token never expires.
+Optionally pass `scopes` (see above); unknown scopes answer `422`.
 
 **Request:**
 ```json
 {
   "name": "CI Pipeline",
-  "expires_in_days": 90
+  "expires_in_days": 90,
+  "scopes": ["read", "tax:read"]
 }
 ```
 
@@ -3098,7 +3159,8 @@ Create a new API token.  Optionally specify a lifetime in days via
   "last_used_ip": null,
   "created_at": "2026-03-08T12:00:00Z",
   "revoked_at": null,
-  "expires_at": "2026-06-06T12:00:00Z"
+  "expires_at": "2026-06-06T12:00:00Z",
+  "scopes": ["read", "tax:read"]
 }
 ```
 

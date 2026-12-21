@@ -300,6 +300,10 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
     row.review = body.review
     row.reviewed_by = user_id if body.review else None
     row.reviewed_at = datetime.now(timezone.utc) if body.review else None
+    if body.review:
+        from app.utils.attention_items import KIND_SPLIT, close_for_file
+
+        close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
     db.commit()
     logger.info("Split proposal reviewed: file_id=%s review=%s", file_id, body.review)
     return _review_item(row, record, True)

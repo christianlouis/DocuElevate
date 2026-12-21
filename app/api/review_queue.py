@@ -12,6 +12,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, DocumentReviewItem, FileRecord
 from app.utils.ai_quality import quality_info
+from app.utils.attention_items import KIND_REVIEW, close_for_file
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.metadata_prompt import filename_date
 from app.utils.start_page import invalidate_attention_counts, own_files
@@ -177,6 +178,7 @@ def bulk_resolve_review_items(body: BulkReviewResolution, request: Request, db: 
         item.resolved_at = now
         item.resolved_by = owner_id
         changed.append(item.id)
+        close_for_file(db, KIND_REVIEW, int(record.id), actor=owner_id, channel="web")
     db.commit()
     if changed:
         invalidate_attention_counts(owner_id)
@@ -206,6 +208,7 @@ def resolve_review_item(item_id: int, body: ReviewResolution, request: Request, 
     item.resolved_by = owner_id
     item.resolution_note = body.note
     item.resolved_at = datetime.now(timezone.utc)
+    close_for_file(db, KIND_REVIEW, int(file_record.id), actor=owner_id, channel="web")
     db.commit()
     invalidate_attention_counts(owner_id)
     db.refresh(item)

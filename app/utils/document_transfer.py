@@ -127,6 +127,9 @@ def transfer(
         record.tenant_id = tribe.tenant_id
         record.tribe_id = tribe.id
         record.assignment_pending = False
+        from app.utils.attention_items import KIND_ASSIGN, STATE_OBSOLETE, close_for_file
+
+        close_for_file(db, KIND_ASSIGN, int(record.id), state=STATE_OBSOLETE)
         apply_privacy_decision(
             db,
             record,

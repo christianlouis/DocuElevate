@@ -12,8 +12,14 @@ Install its small dependency set with:
 python -m pip install -r requirements-mcp.txt
 ```
 
-The current token model is owner-bound and expiry-capable but does not yet
-have separate read-only scopes. Use a dedicated, short-lived token for MCP.
+Create a dedicated token with limited scopes for MCP (see
+[Token scopes](API.md#token-scopes)). On the API Tokens page choose
+**Agent (read only)**; that gives `read`, `tax:read`, `profile:read` and
+`questions:write`, and needs an expiry of at most 365 days. `search_documents`
+needs `read`; `get_document` returns the full text and also needs
+`read_fulltext`, which you add only if you want the agent to read whole
+documents. At start the adapter logs (to stderr) which scopes its token has and
+which tools they leave out.
 The semantic knowledge index must be enabled and healthy for search results.
 
 Install the adapter dependencies, then run it over stdio:

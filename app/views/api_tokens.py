@@ -8,6 +8,7 @@ import logging
 
 from fastapi import APIRouter, Request
 
+from app.utils.token_scopes import AGENT_READ_ONLY
 from app.views.base import require_login, templates
 
 logger = logging.getLogger(__name__)
@@ -20,5 +21,5 @@ async def api_tokens_page(request: Request):
     """Render the API Tokens management page."""
     return templates.TemplateResponse(
         "api_tokens.html",
-        {"request": request, "page_title": "API Tokens"},
+        {"request": request, "page_title": "API Tokens", "agent_scopes": list(AGENT_READ_ONLY)},
     )

@@ -2,7 +2,8 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
@@ -134,3 +135,46 @@ def attention_delivery(
         "page_size": page_size,
         "groups": list(selected.values()),
     }
+
+
+class AnswerBody(BaseModel):
+    """One of the item's fixed answers."""
+
+    answer_key: str = Field(min_length=1, max_length=100)
+
+
+@router.get("/items")
+@require_login
+def list_attention_items(request: Request, db: DbSession) -> dict[str, Any]:
+    """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585)."""
+    from app.utils.attention_items import item_to_dict, visible_items
+
+    items = visible_items(db, get_current_owner_id(request))
+    return {"total": len(items), "items": [item_to_dict(item) for item in items]}
+
+
+@router.post("/items/{item_id}/answer")
+@require_login
+def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: DbSession) -> dict[str, Any]:
+    """Answer one question with one of its fixed answers; the same check applies to every channel (#1585)."""
+    from app.utils.attention_items import (
+        AlreadyAnswered,
+        InvalidOption,
+        NotAllowed,
+        NotFound,
+        answer_question,
+        item_to_dict,
+    )
+    from app.utils.token_scopes import request_token_scopes
+
+    channel = "web" if request_token_scopes(request) is None else "api"
+    try:
+        item, result = answer_question(db, item_id, body.answer_key, get_current_owner_id(request), channel)
+    except (NotFound, NotAllowed):
+        # Same answer for "missing" and "not yours": do not disclose other people's items.
+        raise HTTPException(status_code=404, detail="Question not found") from None
+    except AlreadyAnswered:
+        raise HTTPException(status_code=409, detail="This question was already answered") from None
+    except InvalidOption:
+        raise HTTPException(status_code=422, detail="Not one of the answers") from None
+    return {"item": item_to_dict(item), "result": result}

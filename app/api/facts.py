@@ -154,6 +154,17 @@ def update_fact(request: Request, fact_id: int, body: FactBody, db: DbSession) -
     """Edit a fact, or mark it done, dismissed or open again. Editing makes it the person's own fact."""
     fact, record = _fact(request, db, fact_id)
     _apply(fact, body)
+    if fact.status != "open":
+        from app.utils.attention_items import KIND_FACT_DUE, close_for_file
+
+        close_for_file(
+            db,
+            KIND_FACT_DUE,
+            int(fact.file_id),
+            actor=get_current_owner_id(request),
+            channel="web",
+            match={"fact_id": fact.id},
+        )
     db.commit()
     db.refresh(fact)
     _changed(request, record.owner_id)

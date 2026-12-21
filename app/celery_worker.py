@@ -16,6 +16,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
     deliver_agent_sidecar,
     deliver_context_file,
 )
+from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401

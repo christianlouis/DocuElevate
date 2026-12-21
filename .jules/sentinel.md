@@ -333,3 +333,11 @@ Dropbox. The saved-connection test could also probe other folders with the store
 **Prevention:** `UserIntegration.credentials_owner_id` records the lender. Changes to location config keys,
 credentials, OAuth re-sign-in and stored-credential tests are refused (403) unless the caller is the lender
 or an admin of a Tribe both share (`app/utils/borrowed_credentials.py`). Tests in `test_borrowed_credentials.py`.
+## 2026-12-21 - API tokens could do everything their owner can (#1580)
+**Vulnerability:** An API token handed to an external agent (MCP, harness plugin) carried the owner's full
+rights: it could delete documents, confirm tax items, change settings or mint further tokens.
+**Learning:** A credential given to software needs its own, smaller set of rights than the person behind it.
+**Prevention:** `ApiToken.scopes` (default `["*"]` for old tokens). `_resolve_bearer_user` checks every bearer
+request against `app/utils/token_scopes.py` (`ROUTE_SCOPES`); routes not listed are denied for limited tokens
+(default deny), unreadable stored scopes fail closed. Limited tokens need an expiry of at most 365 days,
+cannot use the token API and only propose tax items. Tests in `test_token_scopes.py`.

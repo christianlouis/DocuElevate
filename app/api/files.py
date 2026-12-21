@@ -2548,6 +2548,10 @@ def retry_subtask(
             result = _retry_pipeline_step(file_record, subtask_name, db)
         else:
             result = _queue_upload_retry(file_record, subtask_name, db)
+            from app.utils.attention_items import KIND_DELIVERY, close_for_file
+
+            close_for_file(db, KIND_DELIVERY, file_id, actor=get_current_owner_id(request), channel="web")
+            db.commit()
         invalidate_attention_counts(get_current_owner_id(request))
         return result
 

@@ -28,6 +28,7 @@ from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
 from app.utils.local_auth import build_session_user as _build_session_user
 from app.utils.local_auth import verify_password as _verify_password
+from app.utils.token_scopes import TokenScopeDenied
 
 logger = logging.getLogger(__name__)
 
@@ -475,6 +476,12 @@ def _resolve_bearer_user(request: Request, db: Session) -> dict | None:
     if _deletion_fenced(request, {"id": db_token.owner_id}, db=db):
         return None
 
+    # Scopes (#1580): a token without "*" may only call the routes its scopes allow (403 otherwise).
+    from app.utils.token_scopes import check_request, parse_scopes
+
+    scopes = parse_scopes(getattr(db_token, "scopes", None))
+    check_request(scopes, request)
+
     # Update usage tracking
     try:
         db_token.last_used_at = datetime.now(timezone.utc)
@@ -495,6 +502,7 @@ def _resolve_bearer_user(request: Request, db: Session) -> dict | None:
         "preferred_username": db_token.owner_id,
         "is_admin": False,
         "_api_token_id": db_token.id,
+        "_api_token_scopes": scopes,
     }
 
 
@@ -547,6 +555,8 @@ def require_login(func):
                     api_user = _resolve_bearer_user(request, db)
                 finally:
                     db.close()
+            except TokenScopeDenied as exc:
+                return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
             except Exception:
                 api_user = None
 
