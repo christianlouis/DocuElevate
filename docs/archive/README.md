@@ -12,6 +12,12 @@ This directory contains historical documentation that was created for specific o
 ### Task-Specific Documents
 - **`IMPLEMENTATION_CHECKLIST.md`** - Task-specific checklist for a completed feature
 - **`FILENAME_FIX_SUMMARY.md`** - Summary of filename-related fixes
+- **`PRODUCTION_IMPROVEMENTS_2026-10-26.md`** - Validation notes for the October 2026 reliability work
+
+### Test Reports
+- **`COVERAGE_REPORT.md`**, **`TEST_COVERAGE_IMPROVEMENTS.md`**, **`TODO_TESTS.md`** - Coverage snapshots from February 2026; current numbers are on Codecov
+- **`OAUTH_IMPLEMENTATION_SUMMARY.md`** - Notes on the mock OAuth2 server used in tests
+- **`WEBDAV_TESTING_SUMMARY.md`** - Notes on the WebDAV test setup
 
 ## Why Archive?
 
@@ -30,4 +36,4 @@ For current, maintained documentation, see:
 
 ---
 
-*Last Updated: 2026-02-08*
+*Last Updated: 2026-12-21*

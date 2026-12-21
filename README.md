@@ -1,348 +1,175 @@
-<div align="center">
-  <img src="frontend/static/logo_writing.svg" alt="DocuElevate Logo" width="280" />
-  <p>Intelligent Document Processing & Management</p>
-</div>
+<p align="center">
+  <a href="https://www.docuelevate.org"><img src="docs/images/readme-hero.png" alt="DocuElevate: one scan of a mail stack becomes single, named documents in each person's own folder" width="100%"></a>
+</p>
 
-# DocuElevate
+<h1 align="center">DocuElevate</h1>
 
-<div align="center">
+<p align="center">
+  <strong>The mail room in front of your archive.</strong><br>
+  Your mail, read, split and filed, where your files already are.
+</p>
 
-[![codecov](https://codecov.io/github/christianlouis/DocuElevate/graph/badge.svg?token=1699E7OHZG)](https://codecov.io/github/christianlouis/DocuElevate)
-[![CI Pipeline](https://github.com/christianlouis/DocuElevate/actions/workflows/ci.yml/badge.svg)](https://github.com/christianlouis/DocuElevate/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/christianlouis/DocuElevate/actions/workflows/codeql.yml/badge.svg)](https://github.com/christianlouis/DocuElevate/actions/workflows/codeql.yml)
+<p align="center">
+  <a href="https://github.com/christianlouis/DocuElevate/actions/workflows/ci.yml"><img src="https://github.com/christianlouis/DocuElevate/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://codecov.io/github/christianlouis/DocuElevate"><img src="https://codecov.io/github/christianlouis/DocuElevate/graph/badge.svg?token=1699E7OHZG" alt="Test coverage"></a>
+  <a href="https://github.com/christianlouis/DocuElevate/releases"><img src="https://img.shields.io/github/v/release/christianlouis/DocuElevate" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/christianlouis/DocuElevate" alt="Apache 2.0 license"></a>
+</p>
 
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/christianlouis/DocuElevate)](https://github.com/christianlouis/DocuElevate/releases)
-[![GitHub](https://img.shields.io/github/license/christianlouis/DocuElevate)](LICENSE)
-[![Python Version](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
-[![Docker](https://img.shields.io/badge/docker-ready-blue)](https://hub.docker.com/)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="https://docuelevate.readthedocs.io/">Documentation</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="https://www.docuelevate.org">Website</a>
+</p>
 
-[![GitHub stars](https://img.shields.io/github/stars/christianlouis/DocuElevate?style=social)](https://github.com/christianlouis/DocuElevate/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/christianlouis/DocuElevate?style=social)](https://github.com/christianlouis/DocuElevate/network/members)
-[![GitHub issues](https://img.shields.io/github/issues/christianlouis/DocuElevate)](https://github.com/christianlouis/DocuElevate/issues)
-[![GitHub pull requests](https://img.shields.io/github/issues-pr/christianlouis/DocuElevate)](https://github.com/christianlouis/DocuElevate/pulls)
+---
 
-</div>
+Put the whole stack of letters into the scanner. DocuElevate reads it, splits it into single documents, names them,
+works out who each one is for, and files them in the cloud drive, NAS or archive you already use.
 
-<div align="center">
-  <a href="https://www.docuelevate.org"><img src="frontend/static/hero.png" alt="DocuElevate Hero" width="80%" /></a>
-</div>
+It is not another archive. It does the work that comes before one.
 
-## Overview
+## Who it is for
 
-DocuElevate is an intelligent document processing system that automates the ingestion, OCR, AI-powered metadata extraction, and distribution of documents. It supports a wide range of AI providers, OCR engines, and cloud storage destinations out of the box.
+- **Households that share one letterbox.** Everyone's mail goes through one scanner, and each person's letters end up
+  in that person's own folder. The people who share documents form a *Tribe*; private documents stay private, even from
+  its admins.
+- **Self-employed people with a box of receipts.** Receipts and statements become a sorted folder that a tax adviser
+  can use. DocuElevate prepares the documents. It does no bookkeeping and gives no tax advice.
+- **People who run their own archive or AI agents.** One intake in front of
+  [Paperless-ngx](docs/howto/PaperlessCompanion.md), a second brain or an agent.
 
-**Key capabilities:**
+## What it does
 
-- **AI-Powered Metadata Extraction** — pluggable AI providers including OpenAI, Anthropic Claude, Google Gemini, Ollama (local), OpenRouter, Portkey, and Azure OpenAI via LiteLLM
-- **Multi-Engine OCR** — Azure Document Intelligence, Tesseract, EasyOCR, Mistral OCR, Google Cloud Document AI, and AWS Textract with configurable merge strategies
-- **12 Storage Destinations** — Dropbox, Google Drive, OneDrive, Amazon S3, Nextcloud, WebDAV, FTP, SFTP, iCloud Drive, Email (SMTP), Paperless-ngx, and Rclone
-- **Multi-Channel Ingestion** — web upload, browser extension, mobile app, CLI, REST API, IMAP email, and watched folders (local, cloud, FTP/SFTP)
-- **Processing Profiles** — per-profile OCR behavior, default selection, and conditional routing rules
-- **Full-Text Search** — powered by Meilisearch for instant document discovery
-- **Multi-User with SSO** — local accounts, OAuth2/OIDC (Authentik), and social login (Google, Microsoft, Apple, Dropbox)
+![A scan of six pages with a proposal to split it into four letters](docs/images/split-proposals.png)
 
-The project ships with a web UI, a REST + GraphQL API, a CLI tool, a native mobile app (iOS & Android), a browser extension, and Helm charts for Kubernetes deployment.
+- **Splits mail stacks.** Finds where one letter ends and the next begins, or splits at printed separator sheets with a
+  QR code. A sheet can name the person the letters behind it are for.
+- **Notices missing pages.** If a letter says "Page 2 of 3" and page 3 is not there, the document is marked. A complete
+  [rescan can replace the incomplete one](docs/howto/MissingPagesAndRescans.md), and nothing is deleted.
+- **Reads and names every document.** OCR plus AI extract the sender, recipient, date, type and title, and give the
+  file a name that makes sense.
+- **Files it where you want it.** Each person has their own destinations.
+- **Keeps track of dates and tax papers.** Payments and deadlines, a tax folder per year, a
+  [monthly receipts session](docs/howto/ReceiptsSession.md) and a [DATEV export](docs/howto/DatevExport.md).
+- **Sorts what you already have.** Bring an unsorted archive into a clear folder structure
+  [as copies](docs/howto/ArchiveSort.md). The originals stay untouched.
 
-## Screenshots
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/documents.png" alt="List of documents with title, type, sender and status"></td>
+    <td width="50%"><img src="docs/images/document-detail.png" alt="An electricity bill with its extracted metadata and a preview"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Every letter with a title, type and sender</em></td>
+    <td align="center"><em>One document with its data and preview</em></td>
+  </tr>
+</table>
 
-<div align="center">
-  <img src="docs/upload-view.png" alt="DocuElevate Upload Interface" width="80%" />
-  <p><em>Upload interface — drag-and-drop file upload with real-time progress</em></p>
+<sub>All people, companies and letters in the pictures are invented.</sub>
 
-  <img src="docs/files-view.png" alt="DocuElevate Files View" width="80%" />
-  <p><em>Files view — processed documents with AI-extracted metadata</em></p>
+## Quick start
 
-  <img src="docs/status-view.png" alt="DocuElevate Status View" width="80%" />
-  <p><em>Status view — system health and service monitoring</em></p>
-</div>
-
-> **Note:** Screenshots may not reflect the very latest UI. For the most current look, visit [docuelevate.org](https://www.docuelevate.org).
-
-## Workflow
-
-<div align="center">
-  <img src="docs/workflow-diagram.png" alt="DocuElevate Workflow" width="90%" />
-</div>
-
-### Ingestion
-
-Documents enter DocuElevate through multiple channels:
-
-| Channel | Description |
-|---------|-------------|
-| **Web Upload** | Drag-and-drop interface with real-time progress (up to 1 GB per file) |
-| **Browser Extension** | Send PDFs from Chrome or Edge by click or automatically |
-| **Mobile App** | Capture documents with the device camera or upload from the photo library |
-| **CLI** | Batch uploads and scripted workflows via the `docuelevate` command-line tool |
-| **REST API** | Programmatic uploads with full API-token authentication |
-| **Email (IMAP)** | Automatic polling of multiple mailboxes with attachment filtering |
-| **Watched Folders** | Monitor local paths, FTP, SFTP, S3, Dropbox, Google Drive, OneDrive, Nextcloud, or WebDAV for new files |
-
-### Processing Pipeline
-
-Each document passes through a configurable set of steps:
-
-1. **PDF Conversion** — Non-PDF files are converted using Gotenberg, with optional PDF/A archival conversion
-2. **OCR** — Text extraction via one or more OCR engines (Azure, Tesseract, EasyOCR, Mistral, Google Document AI, AWS Textract) with configurable merge strategies
-3. **AI Metadata Extraction** — The configured AI provider classifies the document and extracts structured metadata (type, dates, amounts, entities)
-4. **Enrichment** — Metadata is embedded into the PDF and stored alongside the document
-5. **Embedding Generation** — Vector embeddings for similarity search and duplicate detection
-
-Steps can be customized using **Pipelines** and **Routing Rules** for conditional processing.
-
-### Distribution
-
-Processed documents are distributed to any combination of configured destinations:
-
-| Destination | Type |
-|------------|------|
-| **Dropbox** | Cloud storage |
-| **Google Drive** | Cloud storage |
-| **OneDrive** | Cloud storage |
-| **Amazon S3** | Object storage |
-| **Nextcloud** | Self-hosted cloud |
-| **WebDAV** | Protocol-based |
-| **FTP / SFTP** | File transfer |
-| **iCloud Drive** | Apple cloud |
-| **Email (SMTP)** | Send as attachment |
-| **Paperless-ngx** | Document management system |
-| **Rclone** | 70+ cloud providers via Rclone |
-
-## Features
-
-### Document Processing
-- **Multi-engine OCR** with quality checks and configurable merge strategies (AI merge, longest, primary)
-- **AI metadata extraction** using any supported provider (OpenAI, Anthropic, Gemini, Ollama, OpenRouter, Portkey, Azure OpenAI)
-- **PDF conversion** via Gotenberg with optional PDF/A archival format
-- **Duplicate detection** — exact (SHA-256) and near-duplicate (content similarity with vector embeddings)
-- **Customizable processing profiles** — select OCR behavior and route documents to profile defaults
-
-### Document Management
-- **Full-text search** powered by Meilisearch with saved searches
-- **File detail view** with metadata, text preview, processing history, and similarity analysis
-- **Shared links** for public document access with expiration controls
-- **Bulk operations** — reprocess, delete, or reassign documents in batch
-
-### Multi-Channel Ingestion
-- **Web UI** — drag-and-drop upload with real-time progress
-- **Browser extension** — send PDFs from Chrome or Edge, by click or automatically ([guide](docs/BrowserExtension.md))
-- **Mobile app** — iOS and Android with camera capture, push notifications, and SSO ([guide](docs/MobileApp.md))
-- **CLI tool** — batch uploads, downloads, search, and API-token management ([guide](docs/CLIGuide.md))
-- **REST API & GraphQL** — REST write operations plus query-only GraphQL access, with Swagger documentation at `/docs`
-- **IMAP email** — poll multiple mailboxes with attachment filtering and auto-processing
-- **Watched folders** — local filesystem, FTP, SFTP, and cloud storage providers
-
-### Administration
-- **Multi-user mode** with per-user document isolation and ownership
-- **Subscription & billing** — Stripe integration with configurable plans and quotas
-- **Scheduled jobs** — IMAP polling, watched folder scans, automated backups, uptime monitoring
-- **Audit logging** with SIEM integration support
-- **Admin dashboard** — user management, queue monitoring, credential management, backup/restore
-
-### Authentication & Security
-- **Local accounts** with self-service registration and password reset
-- **OAuth2/OIDC** via Authentik or any OIDC provider
-- **Social login** — Google, Microsoft, Apple, Dropbox
-- **API tokens** for CLI, mobile, and automation access
-- **Security headers** — HSTS, CSP, X-Frame-Options, X-Content-Type-Options
-- **Rate limiting** with configurable per-endpoint controls
-
-### Notifications
-- **100+ notification backends** via Apprise — Discord, Telegram, Slack, Microsoft Teams, Email, webhooks, and more
-- **Configurable events** — task failures, credential issues, file processed, user signup, payment issues
-- **In-app notification inbox** with per-user preferences
-- **Webhooks** — push events to external systems with HMAC signature verification and retry
-
-## Tech Stack
-
-| Component | Technology |
-|-----------|-----------|
-| **Backend** | FastAPI, Celery, Redis, SQLAlchemy, Alembic |
-| **Frontend** | Jinja2, Tailwind CSS |
-| **Search** | Meilisearch |
-| **Mobile** | React Native (Expo) — iOS & Android |
-| **AI** | LiteLLM (OpenAI, Anthropic, Gemini, Ollama, OpenRouter, Portkey) |
-| **OCR** | Azure Document Intelligence, Tesseract, EasyOCR, Mistral, Google Doc AI, AWS Textract |
-| **PDF** | Gotenberg, pypdf |
-| **Auth** | Authlib (OAuth2/OIDC), MSAL, social providers |
-| **Infrastructure** | Docker, Docker Compose, Helm/Kubernetes |
-| **Docs** | MkDocs Material |
-
-## Quick Start
-
-For detailed installation and deployment instructions, see the [Deployment Guide](docs/DeploymentGuide.md).
+One container and one volume. It runs on a NAS, a Raspberry Pi 4 or 5 (64-bit) or any small server.
 
 ```bash
-# Clone the repository
+docker run -d --name docuelevate \
+  -p 8000:8000 \
+  -v docuelevate:/data \
+  --restart unless-stopped \
+  ghcr.io/christianlouis/docuelevate:lite
+```
+
+Open `http://<host>:8000` and sign in as `admin`. This prints the first password:
+
+```bash
+docker exec docuelevate cat /data/secrets/admin_password
+```
+
+Then connect an AI provider, a source and a destination.
+
+> [!NOTE]
+> Some features are off until you switch them on. Splitting new scans automatically needs
+> `SPLIT_ON_INGEST_ENABLED=true`, and the tax folder and deadlines need `FEATURE_TAX_AND_DEADLINES=true`.
+> The [Configuration Guide](docs/ConfigurationGuide.md) lists every setting.
+
+### Which setup?
+
+| Setup | Good for | Guide |
+|---|---|---|
+| **Lite** (one container) | A household, up to about 10,000 documents. No full-text search and no Office files unless you connect those services. | [One-container install](docs/SingleContainer.md) |
+| **Docker Compose** | A server with PostgreSQL, full-text and semantic search, and Office conversion | [Deployment Guide](docs/DeploymentGuide.md) |
+| **Kubernetes** | Running it at a larger scale; the Helm chart is in [`helm/docuelevate`](helm/docuelevate) | [Kubernetes Guide](docs/KubernetesDeployment.md) |
+
+For Docker Compose:
+
+```bash
 git clone https://github.com/christianlouis/DocuElevate.git
 cd DocuElevate
-
-# Configure environment variables
-cp .env.demo .env
-# Edit .env with your settings (see Configuration Guide for all options)
-
-# Run with Docker Compose
 docker compose up -d
 ```
 
-The web UI is available at **`http://localhost:8000`** and the interactive API documentation at **`http://localhost:8000/docs`**.
+## How it works
 
-### Kubernetes / Helm
-
-```bash
-helm repo add docuelevate https://christianlouis.github.io/DocuElevate
-helm install docuelevate docuelevate/docuelevate -f values.yaml
+```mermaid
+flowchart LR
+  A["Scanner, mail,<br>phone, browser,<br>watched folder"] --> B["Read<br>(OCR)"]
+  B --> C["Split the stack,<br>check the pages"]
+  C --> D["Name it and find<br>the recipient"]
+  D --> E["Anna's Dropbox"]
+  D --> F["Ben's Nextcloud"]
+  D --> G["Paperless-ngx"]
 ```
 
-See the [Kubernetes Deployment Guide](docs/KubernetesDeployment.md) for full details.
+| | Supported |
+|---|---|
+| **Sources** | Scan-to-mail and [mailboxes (IMAP)](docs/howto/EmailIngestion.md), [SFTP from the scanner](docs/howto/SftpScannerIntake.md), [watched folders](docs/howto/WatchedFolderSetup.md), web upload, [iOS app](docs/MobileApp.md), [Chrome and Edge extension](docs/BrowserExtension.md), [command line](docs/CLIGuide.md), [REST API](docs/API.md), [import from Paperless-ngx](docs/howto/PaperlessImport.md) |
+| **Destinations** | Dropbox, Google Drive, OneDrive, SharePoint, iCloud Drive, Nextcloud, WebDAV, Amazon S3, FTP, SFTP, Rclone, e-mail, Paperless-ngx, Notion |
+| **AI** | OpenAI, Azure OpenAI, Anthropic, Google Gemini, OpenRouter, Portkey, LiteLLM, or your own models through Ollama and OpenAI-compatible servers |
+| **OCR** | Tesseract (local, the default), EasyOCR (local), Azure Document Intelligence, Mistral, Google Document AI, AWS Textract |
+| **For agents** | [Companion files in Markdown](docs/howto/AgentCompanionFiles.md) next to each PDF, a read-only [MCP server](docs/MCP.md), API tokens with limited scopes |
+
+The iOS app and the browser extension are not in the public stores yet. The extension can be
+[loaded from this repository](docs/BrowserExtension.md#installation).
+
+## Your data
+
+- **You choose what reads your letters.** OCR runs locally by default. Text goes to the AI provider you configure, or
+  to a model on your own network. Each person can switch AI off for their documents.
+- **Your files stay yours.** They are filed as normal PDFs in your own storage, usable without DocuElevate.
+- **Everything is open source.** There is no paid edition with extra features.
+
+More in [Privacy](docs/PrivacyCompliance.md). To report a security problem, see [SECURITY.md](SECURITY.md).
+
+## Project status
+
+DocuElevate is under active development and has not reached 1.0. Releases come often, so back up your data before you
+update. Version 1.0 is about one thing: a household's mail arrives safely, gets split, and reaches the right person.
+The [roadmap](ROADMAP.md) shows what is next.
 
 ## Documentation
 
-### Getting Started
+| I want to | Start here |
+|---|---|
+| Use DocuElevate | [User Guide](docs/UserGuide.md), [How-to guides](docs/HowToGuides.md) |
+| Choose or set up a scanner | [Which scanner?](docs/howto/ScannerRecommendations.md), [HP](docs/howto/HPPrinterSetup.md), [ScanSnap](docs/howto/SnapScanSetup.md) |
+| Run it for others | [Production Readiness](docs/ProductionReadiness.md), [Authentication](docs/AuthenticationSetup.md), [Configuration](docs/ConfigurationGuide.md) |
+| Solve a problem | [Troubleshooting](docs/Troubleshooting.md), [Discussions](https://github.com/christianlouis/DocuElevate/discussions), [Issues](https://github.com/christianlouis/DocuElevate/issues) |
 
-| Guide | Description |
-|-------|-------------|
-| [Setup Wizard](docs/SetupWizard.md) | Interactive first-run setup |
-| [User Guide](docs/UserGuide.md) | How to use DocuElevate |
-| [Browser Extension](docs/BrowserExtension.md) | Install and use the browser extension |
-| [Mobile App](docs/MobileApp.md) | iOS and Android mobile app |
-| [CLI Guide](docs/CLIGuide.md) | Command-line tool for automation |
+## Contributing
 
-### How-To Guides
-
-| Guide | Description |
-|-------|-------------|
-| [How-To Overview](docs/HowToGuides.md) | Index of all how-to guides |
-| [Email Ingestion](docs/howto/EmailIngestion.md) | Set up IMAP email polling |
-| [Watched Folder](docs/howto/WatchedFolderSetup.md) | Monitor local or remote folders |
-| [Mobile Scanning](docs/howto/MobileScanning.md) | Scan documents with your phone |
-
-### Reference
-
-| Guide | Description |
-|-------|-------------|
-| [API Documentation](docs/API.md) | REST & GraphQL API reference |
-| [Configuration Guide](docs/ConfigurationGuide.md) | All environment variables |
-| [Configuration Master](docs/ConfigurationMaster.md) | Configuration overview |
-| [Settings Management](docs/SettingsManagement.md) | Runtime settings UI |
-
-### Deployment & Operations
-
-| Guide | Description |
-|-------|-------------|
-| [Deployment Guide](docs/DeploymentGuide.md) | Docker Compose deployment |
-| [Kubernetes / Helm](docs/KubernetesDeployment.md) | Kubernetes deployment with Helm charts |
-| [Production Readiness](docs/ProductionReadiness.md) | Checklist for production environments |
-| [Database Configuration](docs/DatabaseConfiguration.md) | Database setup and migration |
-| [Backup & Restore](docs/ConfigurationGuide.md#backup--restore) | Automated backup configuration |
-
-### Storage Integration Setup
-
-| Guide | Description |
-|-------|-------------|
-| [Dropbox](docs/DropboxSetup.md) | Dropbox OAuth setup |
-| [Google Drive](docs/GoogleDriveSetup.md) | Google Drive service account / OAuth |
-| [OneDrive](docs/OneDriveSetup.md) | Microsoft OneDrive setup |
-| [Amazon S3](docs/AmazonS3Setup.md) | S3 bucket configuration |
-| [Authentication](docs/AuthenticationSetup.md) | OAuth2, OIDC, and social login |
-| [Notifications](docs/NotificationsSetup.md) | Notification backend setup |
-
-### Security & Compliance
-
-| Guide | Description |
-|-------|-------------|
-| [Credential Rotation](docs/CredentialRotationGuide.md) | Rotate secrets safely |
-| [Licensing Compliance](docs/LicensingCompliance.md) | Dependency licenses |
-| [Privacy & GDPR](docs/PrivacyCompliance.md) | Privacy compliance |
-
-### Development
-
-| Guide | Description |
-|-------|-------------|
-| [Contributing](CONTRIBUTING.md) | Code style, commits, and PR process |
-| [Troubleshooting](docs/Troubleshooting.md) | Common issues and solutions |
-| [Configuration Troubleshooting](docs/ConfigurationTroubleshooting.md) | Configuration-specific issues |
-| [Build Metadata](docs/BuildMetadata.md) | Version and build information |
-| [Internationalization](docs/InternationalizationGuide.md) | Translation and localization |
-
-## Development & Testing
-
-### Running Tests
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains the setup and the tests,
+and [AGENTS.md](AGENTS.md) has the rules for coding agents. Built with FastAPI, Celery, SQLAlchemy, Jinja2 and
+Tailwind CSS; the iOS app uses React Native.
 
 ```bash
-# Install development dependencies
 pip install -r requirements-dev.txt
-
-# Run all tests
-pytest
-
-# Run with coverage report
-pytest --cov=app --cov-report=term-missing
-
-# Run only fast unit tests
-pytest -m unit
+./run_fast_tests.sh
 ```
-
-Tests are automatically configured with the necessary environment variables — **no manual setup required!**
-
-For detailed testing information, see the [Contributing Guide](CONTRIBUTING.md#running-tests).
-
-### Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for:
-- Code style guidelines (Ruff for formatting and linting)
-- Commit message format (Conventional Commits)
-- Testing requirements
-- Pull request process
 
 ## License
 
-This project is licensed under the Apache License 2.0 — see the [LICENSE](LICENSE) file for details.
-
-## Third-Party Software
-
-This project uses various third-party libraries and components. See [NOTICE](NOTICE) for attributions and the [attribution page](frontend/templates/attribution.html) in the application for more details.
-
-### LGPL Compliance
-
-This project uses Paramiko which is licensed under LGPL-2.1. In accordance with the LGPL license:
-
-- The source code for Paramiko can be obtained from https://github.com/paramiko/paramiko
-- A copy of the LGPL license is available in the application at `/licenses/lgpl.txt`
-- Users have the right to modify and redistribute Paramiko under the terms of the LGPL
-
-## Dependency Licenses
-
-The following is a summary of the licenses used by our direct dependencies:
-
-| Dependency | License |
-|------------|---------|
-| FastAPI    | MIT     |
-| Celery     | BSD     |
-| Uvicorn    | BSD     |
-| SQLAlchemy | MIT     |
-| Pydantic   | MIT     |
-| litellm    | MIT     |
-| pypdf      | BSD     |
-| Requests   | Apache 2.0 |
-| Dropbox SDK | MIT    |
-| Azure AI Document Intelligence | MIT |
-| Authlib    | BSD     |
-| Starlette  | BSD     |
-| Alembic    | MIT     |
-| Google API Client | Apache 2.0 |
-| Microsoft Graph Core | MIT |
-| MSAL       | MIT     |
-| Boto3      | Apache 2.0 |
-| Paramiko   | LGPL-2.1 |
-| Apprise    | MIT     |
-| Redis (py) | BSD     |
-| Gotenberg Client | MIT |
-| Meilisearch | MIT   |
-
-For a comprehensive list of all dependencies and their licenses, run:
-
-```bash
-pip install pip-licenses
-pip-licenses
-```
+[Apache License 2.0](LICENSE). Third-party components are listed in [NOTICE](NOTICE) and the
+[licensing overview](docs/LicensingCompliance.md).
