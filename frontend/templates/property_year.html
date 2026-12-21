@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ _("property_year.page_title") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  <script src="/static/js/property-year.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto max-w-5xl px-4 py-6" x-data="propertyYear({{ code | tojson }}, {{ year }})">
+  {{ ui.page_header(_("property_year.page_title") ~ ": " ~ property_name, subtitle=_("property_year.intro"), icon="fas fa-house") }}
+  <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" style="display: none">{{ _("property_year.error") }}</p>
+
+  <div class="mb-4 flex flex-wrap items-end gap-4">
+    <label class="block text-sm">
+      <span class="text-gray-700">{{ _("binder.year") }}</span>
+      <select class="mt-1 block rounded border border-gray-300 px-2 py-1" x-model.number="year" @change="load()">
+        <template x-for="y in years()" :key="y">
+          <option :value="y" :selected="y === year" x-text="y"></option>
+        </template>
+      </select>
+    </label>
+    <a class="text-sm text-blue-600 hover:underline" :href="'/api/properties/' + code + '/years/' + year + '/index.md'">{{ _("property_year.download_index") }}</a>
+  </div>
+
+  <p class="text-sm text-gray-500" x-show="loading">{{ _("common.loading") }}</p>
+
+  <template x-if="data && !loading">
+    <div>
+      <h2 class="mb-1 text-xl font-semibold text-gray-900" x-text="data.property + ' ' + data.year"></h2>
+      <p class="mb-4 text-sm" role="status">
+        <span class="font-semibold text-green-700" x-show="data.complete">{{ _("property_year.complete") }}</span>
+        <span class="font-semibold text-amber-700" x-show="!data.complete">{{ _("property_year.incomplete") }}</span>
+        <span class="text-gray-600" x-text="' · ' + data.documents + ' {{ _('binder.documents') }}'"></span>
+      </p>
+
+      <section class="mb-6 rounded border border-gray-200 p-4">
+        <h3 class="mb-2 font-semibold text-gray-900">{{ _("property_year.checklist") }}</h3>
+        <ul class="space-y-1 text-sm">
+          <template x-for="item in data.expected" :key="item.key">
+            <li class="flex flex-wrap items-center gap-2">
+              <span class="w-5" aria-hidden="true" x-text="item.not_applicable ? '–' : (item.found >= item.needed ? '✓' : '✗')"></span>
+              <span class="min-w-0 flex-1" :class="item.not_applicable ? 'text-gray-400 line-through' : 'text-gray-900'" x-text="item.label"></span>
+              <span class="text-gray-600" x-show="!item.not_applicable && item.needed" x-text="item.found + ' / ' + item.needed"></span>
+              <span class="text-amber-700" x-show="!item.not_applicable && item.missing_months && item.missing_months.length"
+                    x-text="'{{ _('property_year.months') }} ' + months(item)"></span>
+              <label class="flex items-center gap-1 text-xs text-gray-600">
+                <input type="checkbox" class="h-4 w-4" :checked="item.not_applicable" :disabled="busy" @change="toggle(item)">
+                {{ _("property_year.not_applicable_this_year") }}
+              </label>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <template x-for="group in data.groups" :key="group.title">
+        <section class="mb-6">
+          <h3 class="mb-2 font-semibold text-gray-900" x-text="group.title"></h3>
+          <ul class="divide-y divide-gray-100 rounded border border-gray-200">
+            <template x-for="doc in group.documents" :key="doc.file_id">
+              <li class="flex flex-wrap items-center gap-x-3 px-3 py-2 text-sm">
+                <span class="w-24 text-gray-600" x-text="doc.date || ''"></span>
+                <span class="w-40 truncate text-gray-700" x-text="doc.sender"></span>
+                <a class="min-w-0 flex-1 truncate text-blue-600 hover:underline" :href="'/files/' + doc.file_id" x-text="doc.title"></a>
+                <span class="text-gray-900" x-text="doc.amount"></span>
+                <span class="w-full pl-24 text-xs italic text-gray-600" x-show="doc.note" x-text="doc.note"></span>
+              </li>
+            </template>
+          </ul>
+        </section>
+      </template>
+    </div>
+  </template>
+</div>
+{% endblock %}
