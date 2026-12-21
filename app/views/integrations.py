@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
-from app.utils.subscription import get_tier, get_user_tier_id
+from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
 
@@ -88,7 +88,7 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
             tier_id = get_user_tier_id(db, owner_id)
             tier = get_tier(tier_id, db)
             tier_name = tier.get("name", tier_id)
-            max_destinations = _get_max_destinations(tier)
+            max_destinations = None if has_unlimited_destinations(db, owner_id) else _get_max_destinations(tier)
             max_sources = _get_max_sources(tier)
             can_add_destination = max_destinations is None or dest_count < max_destinations
             can_add_source = max_sources is None or (max_sources > 0 and src_count < max_sources)

@@ -59,6 +59,10 @@ When a user's `subscription_billing_cycle` is set to `yearly`:
 
 Setting `UserProfile.allow_overage = True` bypasses monthly quota checks entirely for that user. Usage is still tracked so future billing integrations can charge retroactively. This field is not yet exposed in the admin UI.
 
+## unlimited_destinations Flag
+
+Setting `UserProfile.unlimited_destinations = True` lifts the storage-destination limit (`max_storage_destinations`) for that one account. Its plan and every other user's limits stay unchanged. The operator sets it directly in the database; it is not exposed in the admin UI.
+
 ## is_complimentary Flag (Complimentary Plans)
 
 Setting `UserProfile.is_complimentary = True` marks a user as being on a **complimentary (uncharged) plan**. The user retains all quota benefits of their assigned subscription tier but is **never billed via Stripe**. This is useful for:
