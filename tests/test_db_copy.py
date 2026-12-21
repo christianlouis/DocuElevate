@@ -7,6 +7,9 @@ from unittest.mock import Mock, patch
 
 import pytest
 import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from click.testing import CliRunner, Result
 from sqlalchemy.pool import NullPool
 
@@ -134,12 +137,28 @@ def test_upgrade_tracked_empty_target_before_copy(lite: sa.Engine, tmp_path: Pat
     target = _database(tmp_path / "full.db")
     Base.metadata.create_all(target)
     _run_alembic_upgrade(target)
+    config = Config()
+    config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "migrations"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    # Step back one revision from whatever head is, so the test does not pin a migration.
     with target.begin() as conn:
-        conn.exec_driver_sql("ALTER TABLE files DROP COLUMN scan_archive_path")
-        conn.exec_driver_sql("UPDATE alembic_version SET version_num = '102_demo_accounts'")
+        config.attributes["connection"] = conn
+        command.downgrade(config, "-1")
+    assert _revision(target) != head
     result = _copy(lite, target)
     assert result.exit_code == 0, result.output
-    assert "scan_archive_path" in {col["name"] for col in sa.inspect(target).get_columns("files")}
+    assert _revision(target) == head
+    for table in ("files", "local_users"):
+        assert _columns(target, table) == _columns(lite, table)
+
+
+def _columns(engine: sa.Engine, table: str) -> set[str]:
+    return {col["name"] for col in sa.inspect(engine).get_columns(table)}
+
+
+def _revision(engine: sa.Engine) -> str | None:
+    with engine.connect() as conn:
+        return conn.scalar(sa.text("SELECT version_num FROM alembic_version"))
 
 
 def test_refuse_populated_target_and_force_replaces_rows(lite: sa.Engine, tmp_path: Path) -> None:
