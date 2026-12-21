@@ -1224,6 +1224,27 @@ class BinderExport(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class PropertyYearSetting(Base):
+    """What a person expects in the year file of one property (#1621).
+
+    A row with ``year`` NULL holds the person's own list of expected documents for the property (``expected``,
+    JSON); without it the default list applies.  A row with a year holds the expected documents marked "not
+    applicable" that year (``not_applicable``, JSON list of keys).  ``property_code`` is the short hash of the
+    property name, so the name is not repeated here.
+    """
+
+    __tablename__ = "property_year_settings"
+    __table_args__ = (UniqueConstraint("owner_id", "property_code", "year", name="uq_property_year_setting"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    property_code = Column(String(12), nullable=False)
+    year = Column(Integer, nullable=True)
+    expected = Column(Text, nullable=True)
+    not_applicable = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class CalendarFeedToken(Base):
     """Secret behind a user's calendar subscription URL (#1526).
 

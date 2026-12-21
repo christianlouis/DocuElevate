@@ -1957,6 +1957,18 @@ A print-ready PDF of one year (`/binder`, see [Print a year as a binder](howto/Y
 - `POST /api/binders` queues the PDF (`{"year", "scope", "order": "oldest"|"newest", "exclude": [section keys]}`, 202; 409 when nothing is left to print).
 - `GET /api/binders/{id}` shows its status; `GET /api/binders/{id}/download` downloads it as its owner. PDF and row are deleted 24 hours after the request.
 
+## Property year file
+
+Everything of one property and year in one checkable list (`/properties/<code>/<year>`, see [Start your assistant on a property year](howto/PropertyYearFile.md)). Properties come from the context profile; only your own documents.
+
+- `GET /api/properties` lists your properties with their `code`.
+- `GET /api/properties/{code}/years/{year}` returns `format`, `version` (1), `groups` with documents, `expected` (found, needed, `missing_months`, `not_applicable`) and `missing`.
+- `GET /api/properties/{code}/years/{year}/index.md` returns the same as Markdown with a YAML header.
+- `PUT /api/properties/{code}/years/{year}/not-applicable` sets the expected documents that do not apply this year.
+- `GET`/`PUT /api/properties/{code}/expected` reads or replaces the checklist (empty list = default; 422 on an unknown area).
+
+Another person's property returns 404.
+
 ## Calendar subscription
 
 Open due dates can be subscribed to from Apple, Google or Outlook calendar.

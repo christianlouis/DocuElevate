@@ -79,6 +79,9 @@ come with #1577.
 amount, tax category and file name of every document the destination received for that month (by document date,
 otherwise the intake date). It is written again after each delivery of that month.
 
+For each property in your context profile the same folder also gets `_index/Immobilie <name>/<year>.md`, the
+[property year file](PropertyYearFile.md) with everything of that property and year and what is missing.
+
 ## Corrections
 
 When you edit a document's metadata, its privacy or its tax entry, the companion file is written again about a

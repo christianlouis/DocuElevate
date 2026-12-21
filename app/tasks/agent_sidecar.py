@@ -177,6 +177,9 @@ def deliver_agent_sidecar(
         file_name = sidecar_name(name or delivered_name(record))
         year, month = index_month(record)
         index_text = build_month_index(db, integration_id, year, month) if index else None
+        if index:
+            # The property year file (#1621) lists this document too.
+            queue_property_index(str(integration.owner_id), property_memberships(db, file_id))
 
     blocked = find_blocked_integration_host(itype, cfg)
     if blocked:
@@ -310,3 +313,119 @@ def queue_context_mirror(owner_id: str) -> bool:
     except Exception as exc:  # noqa: BLE001 - the profile is saved even when the queue is unreachable
         logger.warning("Could not queue Kontext.md refresh (%s)", type(exc).__name__)
         return False
+
+
+# --------------------------------------------------------------------------- property year file (#1621)
+
+
+def _property_targets(db: Session, owner_id: str) -> list[tuple[int, str, dict[str, Any], dict[str, Any]]]:
+    """Destinations of *owner_id* with companion files on: ``(id, type, raw config, credentials)``."""
+    targets = []
+    for (integration_id,) in (
+        db.query(UserIntegration.id)
+        .filter(UserIntegration.owner_id == owner_id, UserIntegration.direction == IntegrationDirection.DESTINATION)
+        .all()
+    ):
+        loaded = _load_destination(db, int(integration_id))
+        if loaded is None:
+            continue
+        integration, raw_cfg = loaded
+        targets.append((int(integration_id), str(integration.integration_type), raw_cfg, _credentials(integration)))
+    return targets
+
+
+def _received(db: Session, integration_id: int, file_ids: list[int]) -> set[int]:
+    if not file_ids:
+        return set()
+    rows = (
+        db.query(FileProcessingStep.file_id)
+        .filter(
+            FileProcessingStep.file_id.in_(file_ids),
+            FileProcessingStep.step_name == f"upload_to_user_integration_{integration_id}",
+            FileProcessingStep.status == "success",
+        )
+        .all()
+    )
+    return {int(row[0]) for row in rows}
+
+
+@celery.task(bind=True, soft_time_limit=120, time_limit=150)
+def write_property_index(self: Any, owner_id: str, name: str, year: int) -> dict[str, Any]:
+    """Rewrite ``_index/<property folder>/<year>.md`` in every destination of the owner with companion files.
+
+    Idempotent: the same data gives the same file, and uploads overwrite.  The property must still be in the
+    owner's context profile.
+    """
+    from app.utils.default_tree import _owner_locale
+    from app.utils.property_year import build_report, folder_name, properties_of, render_index
+
+    task_id = self.request.id or "property-index"
+    jobs = []
+    with SessionLocal() as db:
+        prop = next((p for p in properties_of(db, owner_id) if p["name"] == name), None)
+        targets = _property_targets(db, owner_id) if prop is not None else []
+        if prop is None or not targets:
+            return {"status": "Skipped"}
+        locale = _owner_locale(owner_id)
+        query = db.query(FileRecord)
+        if settings.multi_user_enabled:
+            query = query.filter(FileRecord.owner_id == owner_id)
+        report = build_report(db, query, owner_id, prop, int(year), locale)
+        ids = [e.file_id for entries in report.groups.values() for e in entries]
+        for integration_id, itype, raw_cfg, creds in targets:
+            key = FOLDER_KEYS.get(itype)
+            index_cfg = _index_config(itype, raw_cfg)
+            if key is None or index_cfg is None:
+                continue
+            index_cfg[key] = f"{index_cfg[key]}/{folder_name(name, locale)}"
+            received = _received(db, integration_id, ids)
+
+            def path_of(
+                entry: Any, _itype: str = itype, _cfg: dict[str, Any] = raw_cfg, _got: set[int] = received
+            ) -> str:
+                if entry.file_id not in _got or entry.record is None:
+                    return ""
+                folder = str(resolve_destination_config(_itype, _cfg, entry.record).get(FOLDER_KEYS[_itype]) or "")
+                return (
+                    f"{folder.rstrip('/')}/{delivered_name(entry.record)}" if folder else delivered_name(entry.record)
+                )
+
+            jobs.append((itype, index_cfg, creds, render_index(report, locale, path_of)))
+    written = 0
+    for itype, cfg, creds, text in jobs:
+        if find_blocked_integration_host(itype, cfg):
+            continue
+        try:
+            _upload_text(itype, cfg, creds, f"{int(year):04d}.md", text, task_id)
+            written += 1
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one destination failing must not stop the others
+            logger.warning("[%s] Property index upload failed: %s", task_id, type(exc).__name__)
+    return {"status": "Completed", "written": written}
+
+
+def queue_property_index(owner_id: str | None, pairs: set[tuple[str, int]]) -> int:
+    """Queue a rewrite of the property year files in *pairs*; never raises.  Returns how many were queued."""
+    if not owner_id or not pairs:
+        return 0
+    queued = 0
+    for name, year in sorted(pairs):
+        try:
+            write_property_index.apply_async((owner_id, name, int(year)), countdown=REFRESH_DELAY_SECONDS)
+            queued += 1
+        except Exception as exc:  # noqa: BLE001 - a correction is saved even when the queue is unreachable
+            logger.warning("Could not queue the property index: %s", type(exc).__name__)
+    return queued
+
+
+def property_memberships(db: Session, file_id: int) -> set[tuple[str, int]]:
+    """Property years a stored document belongs to now; empty on any error."""
+    try:
+        from app.utils.property_year import record_memberships
+
+        record = db.get(FileRecord, file_id)
+        return record_memberships(db, record) if record is not None else set()
+    except Exception as exc:  # noqa: BLE001 - only the index refresh depends on it
+        logger.debug("Property membership check failed: %s", type(exc).__name__)
+        return set()

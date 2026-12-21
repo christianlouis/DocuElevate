@@ -1,6 +1,7 @@
 """Tax folder pages and the public download for the tax adviser (#1530)."""
 
 import datetime as dt
+import re
 
 from fastapi import Depends, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -35,6 +36,23 @@ def binder_page(request: Request, year: int | None = None) -> HTMLResponse:
     """Year binder to print (#1619); data comes from ``/api/binders``."""
     chosen = year if year and 1990 <= year <= 2100 else dt.date.today().year - 1
     return templates.TemplateResponse("binder.html", {"request": request, "year": chosen})
+
+
+@router.get("/properties/{code}/{year}", include_in_schema=False)
+@require_login
+def property_year_page(request: Request, code: str, year: int, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Property year file (#1621); data comes from ``/api/properties``.  Another person's property is a 404."""
+    from app.utils.property_year import property_by_code
+    from app.utils.user_scope import get_current_owner_id
+
+    if not re.fullmatch(r"[0-9a-f]{6}", code) or not 1990 <= year <= 2100:
+        return HTMLResponse(status_code=404)
+    prop = property_by_code(db, get_current_owner_id(request) or "default", code)
+    if prop is None:
+        return HTMLResponse(status_code=404)
+    return templates.TemplateResponse(
+        "property_year.html", {"request": request, "code": code, "year": year, "property_name": prop["name"]}
+    )
 
 
 @router.get("/tax-export/{token}", include_in_schema=False)

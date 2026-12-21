@@ -56,6 +56,7 @@ from app.api.plans import router as plans_router
 from app.api.privacy_rules import router as privacy_rules_router
 from app.api.process import router as process_router
 from app.api.profile import router as profile_router
+from app.api.properties import router as properties_router  # Property year file (#1621)
 from app.api.qr_auth import router as qr_auth_router
 from app.api.queue import router as queue_router
 from app.api.review_queue import router as review_queue_router
@@ -172,6 +173,7 @@ router.include_router(facts_router)
 router.include_router(tax_items_router)
 router.include_router(tax_folder_router)
 router.include_router(binders_router)
+router.include_router(properties_router)
 router.include_router(calendar_feed_router)
 router.include_router(topic_folders_router)
 router.include_router(account_context_router)

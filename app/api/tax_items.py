@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, TaxItem
-from app.tasks.agent_sidecar import queue_sidecar_refresh
+from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
@@ -75,6 +75,13 @@ def _clean_extras(data: dict[str, Any]) -> None:
 EXTRA_FIELDS = ("amount_cents", "note", "purpose", "project_label", "share_percent", "reason", "travel_kind")
 
 
+def _refresh_property_years(db: Session, file_id: int, before: set[tuple[str, int]]) -> None:
+    """Rewrite the property year files a tax entry change moved the document out of or into (#1621)."""
+    record = db.get(FileRecord, file_id)
+    if record is not None:
+        queue_property_index(record.owner_id, before ^ property_memberships(db, file_id))
+
+
 def _apply(item: TaxItem, body: TaxItemBody) -> None:
     data = body.model_dump(exclude_unset=True)
     if "category" in data:
@@ -136,9 +143,11 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
         setattr(item, key, value)
     if category != "travel":
         item.travel_kind = None
+    before = property_memberships(db, int(record.id))
     db.add(item)
     db.commit()
     queue_sidecar_refresh(int(record.id), db)
+    queue_property_index(record.owner_id, before ^ property_memberships(db, int(record.id)))
     if not agent:
         queue_after_confirm(db, int(record.id))  # receipt inbox by mail (#1649)
     return item_to_dict(item)
@@ -156,15 +165,19 @@ def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession
             raise HTTPException(status_code=403, detail="Only the user can confirm a tax item")
         if item.status != "suggested" or item.source == "user":
             raise HTTPException(status_code=409, detail="The user has decided on this item")
+        before = property_memberships(db, int(item.file_id))
         _apply(item, body)
         item.source = "agent"
         db.commit()
         queue_sidecar_refresh(int(item.file_id), db)
+        _refresh_property_years(db, int(item.file_id), before)
         return item_to_dict(item)
+    before = property_memberships(db, int(item.file_id))
     _apply(item, body)
     item.source = "user"
     db.commit()
     queue_sidecar_refresh(int(item.file_id), db)
+    _refresh_property_years(db, int(item.file_id), before)
     if item.status == "confirmed" and not was_confirmed:
         queue_after_confirm(db, int(item.file_id))  # receipt inbox by mail (#1649)
     return item_to_dict(item)
@@ -176,9 +189,11 @@ def delete_item(request: Request, item_id: int, db: DbSession) -> None:
     """Remove an item.  Rejecting keeps a marker that stops the AI from suggesting it again; delete does not."""
     item = _item(request, db, item_id)
     file_id = int(item.file_id)
+    before = property_memberships(db, file_id)
     db.delete(item)
     db.commit()
     queue_sidecar_refresh(file_id, db)
+    _refresh_property_years(db, file_id, before)
 
 
 @router.get("/tax-items")

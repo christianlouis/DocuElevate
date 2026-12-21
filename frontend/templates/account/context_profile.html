@@ -67,6 +67,15 @@
       </template>
       <button type="button" class="text-sm font-semibold text-blue-700 underline"
               @click="profile.objects.push({name: '', address: '', kind: 'rental'})">{{ _("context_profile.add_object") }}</button>
+      <div class="mt-4" x-data="{ props: [], year: new Date().getFullYear() - 1 }"
+           x-init="fetch('/api/properties', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { properties: [] }).then(d => { props = d.properties || []; })">
+        <p class="text-sm text-gray-700" x-show="props.length">{{ _("property_year.open_hint") }}</p>
+        <ul class="mt-1 text-sm">
+          <template x-for="p in props" :key="p.code">
+            <li><a class="text-blue-600 hover:underline" :href="'/properties/' + p.code + '/' + year" x-text="p.name + ' ' + year"></a></li>
+          </template>
+        </ul>
+      </div>
     {% endcall %}
     {% call ui.card(_("context_profile.notes")) %}
       <label for="ctx-notes" class="block text-sm font-medium text-gray-700">{{ _("context_profile.notes_label") }}</label>

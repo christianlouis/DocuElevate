@@ -49,7 +49,7 @@ from app.models import (
     ProcessingLog,
     TribeMembership,
 )
-from app.tasks.agent_sidecar import queue_sidecar_refresh
+from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
@@ -756,6 +756,8 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         # the authoritative record disappears. Owner scope is retained in the
         # Qdrant delete filter as defense in depth.
         _delete_vector_chunks([file_record])
+        property_years = property_memberships(db, file_id)
+        record_owner = file_record.owner_id
 
         # Delete the record
         _detach_processing_history(db, [file_id])
@@ -763,6 +765,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         db.commit()
         invalidate_attention_counts(owner_id)
         discard_delivery_copies(file_id)
+        queue_property_index(record_owner, property_years)  # the property year file loses it (#1621)
 
         return {
             "status": "success",
@@ -828,6 +831,9 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         logger.info(f"Bulk deleting {deleted_count} file records: IDs={deleted_ids}")
 
         _delete_vector_chunks(file_records)
+        property_years: dict[str, set[tuple[str, int]]] = {}
+        for record in file_records:
+            property_years.setdefault(str(record.owner_id or ""), set()).update(property_memberships(db, record.id))
 
         # Delete the selected records in one statement after access checks.
         _detach_processing_history(db, deleted_ids)
@@ -837,6 +843,8 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
         invalidate_attention_counts(owner_id)
         for deleted_id in deleted_ids:
             discard_delivery_copies(deleted_id)
+        for record_owner, years in property_years.items():
+            queue_property_index(record_owner, years)  # the property year files lose them (#1621)
 
         return {
             "status": "success",
@@ -1583,9 +1591,13 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
         .filter(FileProcessingStep.step_name.startswith("upload_to_", autoescape=True))
         .first()
     )
+    before = await run_in_threadpool(property_memberships, db, file_id)
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     db.commit()
     await run_in_threadpool(queue_sidecar_refresh, file_id, db)
+    # A reassigned document leaves its old property year file (#1621); the new one is refreshed with it.
+    changed = before ^ await run_in_threadpool(property_memberships, db, file_id)
+    await run_in_threadpool(queue_property_index, record.owner_id, changed)
     if pending:
         await run_in_threadpool(invalidate_attention_counts, review_owner)
     return {"metadata": text_repair.public_metadata(metadata), "refile_available": delivered is not None}
