@@ -19,6 +19,7 @@ from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
+from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
 from app.utils.filename_utils import sanitize_filename
 from app.utils.user_scope import get_current_owner_id
 from app.utils.workdir_capacity import ensure_intake_capacity
@@ -187,6 +188,9 @@ async def intake_document(
     target_path = os.path.join(settings.workdir, target_name)
     try:
         await _save_upload(file, target_path)
+        if is_xml(safe_filename, content_type) and invoice_xml_from_file(target_path) is None:
+            # Plain XML is accepted only when it is an e-invoice (#1559).
+            raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Unsupported document type")
         task = _queue_document(target_path, safe_filename, content_type, owner_id)
         intake.local_path = target_path
         intake.task_id = task.id

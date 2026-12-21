@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.273.4 (2026-12-21)
+
+### Features
+
+- **einvoice**: Read plain XRechnung and mails with PDF plus XML
+  ([#1691](https://github.com/christianlouis/DocuElevate/pull/1691),
+  [`efe3667`](https://github.com/christianlouis/DocuElevate/commit/efe3667fdd4b1158f746b360506a34e56830726b))
+
+
 ## v0.273.3 (2026-12-21)
 
 ### Features

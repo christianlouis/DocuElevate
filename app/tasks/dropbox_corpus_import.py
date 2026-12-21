@@ -28,7 +28,7 @@ from app.models import (
     UserIntegration,
 )
 from app.tasks.retry_config import BaseTaskWithRetry
-from app.utils.allowed_types import ALLOWED_EXTENSIONS
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, EINVOICE_EXTENSIONS
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.filename_utils import sanitize_filename
@@ -545,7 +545,11 @@ def _entry_can_be_prefetched(entry) -> bool:
     """Reject entries that the durable importer would skip before downloading."""
     filename = sanitize_filename(entry.name) or "document"
     extension = os.path.splitext(filename)[1].lower()
-    return extension in ALLOWED_EXTENSIONS and getattr(entry, "size", 0) <= settings.max_upload_size
+    return (
+        extension in ALLOWED_EXTENSIONS
+        and extension not in EINVOICE_EXTENSIONS
+        and getattr(entry, "size", 0) <= settings.max_upload_size
+    )
 
 
 def _prefetch_dropbox_entry(integration_id: int, stored_credentials: str | None, entry) -> str:
@@ -602,7 +606,7 @@ def _import_file(
     """Import one Dropbox FileMetadata and return queued/skipped/failed."""
     filename = sanitize_filename(entry.name) or "document"
     extension = os.path.splitext(filename)[1].lower()
-    if extension not in ALLOWED_EXTENSIONS:
+    if extension not in ALLOWED_EXTENSIONS or extension in EINVOICE_EXTENSIONS:
         return "skipped"
     if getattr(entry, "size", 0) > settings.max_upload_size:
         logger.warning("Dropbox import skipped oversized file %s", entry.path_display)

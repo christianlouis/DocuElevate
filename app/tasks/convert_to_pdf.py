@@ -22,6 +22,7 @@ from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark
 from app.utils import log_task_progress
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import LOCAL_IMAGE_EXTENSIONS, LOCAL_IMAGE_FORMATS, LOCAL_IMAGE_MIME_TYPES
+from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml, render_invoice_pdf
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 
@@ -84,6 +85,49 @@ def _convert_image_locally(file_path: str, pdf_path: str) -> str:
         os.remove(output.name)
         raise
     return output.name
+
+
+def _owner_locale(owner_id: Optional[str]) -> Optional[str]:
+    """The owner's preferred language for the readable invoice page, or None for the default."""
+    if not owner_id:
+        return None
+    try:
+        from app.database import SessionLocal
+        from app.models import UserProfile
+
+        with SessionLocal() as db:
+            row = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).first()
+        return row[0] if row else None
+    except Exception:  # noqa: BLE001 - the page falls back to the default language
+        return None
+
+
+def _convert_invoice_xml(
+    file_path: str,
+    original_filename: Optional[str],
+    owner_id: Optional[str],
+    progress: Any,
+    enqueue_pdf: Any,
+    raise_on_error: bool,
+) -> Optional[str]:
+    """Turn a plain XRechnung (CII or UBL) into a readable PDF with the XML embedded (#1559).
+
+    Any other XML (a DMARC report, a feed, a config file) is refused, as XML was before.
+    """
+    xml = invoice_xml_from_file(file_path)
+    pdf = render_invoice_pdf(xml, _owner_locale(owner_id)) if xml else None
+    if pdf is None:
+        message = translate("einvoice.not_an_invoice")
+        progress("convert_to_pdf", "failure", message)
+        if raise_on_error:
+            raise PermanentConversionError(message)
+        return None
+    target = os.path.join(
+        os.path.dirname(file_path), sanitize_filename(os.path.splitext(os.path.basename(file_path))[0] + ".pdf")
+    )
+    with open(target, "wb") as stream:
+        stream.write(pdf)
+    return enqueue_pdf(target)
 
 
 def _decode_original_filename(original_filename: Optional[str]) -> Optional[str]:
@@ -264,6 +308,20 @@ def convert_to_pdf(
 
     progress("convert_to_pdf", "in_progress", f"Converting file: {os.path.basename(file_path)}")
 
+    def enqueue_pdf(path: str) -> str:
+        """Continue the same document, preserving source and quality across both converters."""
+        progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(path)}")
+        kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
+        if original_filename:
+            kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
+        if source_integration_id is not None:
+            kwargs["source_integration_id"] = source_integration_id
+        process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
+        return path
+
+    if is_xml(original_filename or file_path):
+        return _convert_invoice_xml(file_path, original_filename, owner_id, progress, enqueue_pdf, raise_on_error)
+
     gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
     mime_type, _ = _detect_mime_type(file_path, original_filename)
     file_ext = _detect_extension(file_path, original_filename, mime_type)
@@ -293,17 +351,6 @@ def convert_to_pdf(
     progress("detect_file_type", "success", f"File type: {mime_type or file_ext}")
 
     converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
-
-    def enqueue_pdf(path: str) -> str:
-        """Continue the same document, preserving source and quality across both converters."""
-        progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(path)}")
-        kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
-        if original_filename:
-            kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
-        if source_integration_id is not None:
-            kwargs["source_integration_id"] = source_integration_id
-        process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
-        return path
 
     if not gotenberg_url:
         try:

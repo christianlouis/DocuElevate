@@ -25,7 +25,7 @@ from celery import shared_task
 from app.config import settings
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
-from app.utils.allowed_types import ALLOWED_EXTENSIONS
+from app.utils.allowed_types import ALLOWED_EXTENSIONS, EINVOICE_EXTENSIONS
 from app.utils.workdir_capacity import intake_allowed
 
 logger = logging.getLogger(__name__)
@@ -151,7 +151,8 @@ def _mark_processed(cache: dict[str, str], key: str) -> None:
 def _is_allowed_file(filename: str) -> bool:
     """Return True if the file should be ingested based on its name/extension."""
     ext = os.path.splitext(filename)[1].lower()
-    return ext in ALLOWED_EXTENSIONS or filename.lower().endswith(".pdf")
+    # Plain XML is only taken from uploads and mail, where it is checked for an invoice (#1559).
+    return (ext in ALLOWED_EXTENSIONS and ext not in EINVOICE_EXTENSIONS) or filename.lower().endswith(".pdf")
 
 
 def _enqueue_file(
