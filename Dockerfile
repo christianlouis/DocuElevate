@@ -1,5 +1,14 @@
 # syntax=docker/dockerfile:1
 
+# System packages for local OCR and PDF work, shared by the full and the lite image:
+#   tesseract-ocr   – OCR engine used by pytesseract and ocrmypdf
+#   ghostscript     – required by ocrmypdf for PDF/PS operations
+#   poppler-utils   – provides pdfinfo/pdftoppm used by pdf2image
+#   wget            – used by ocr_language_manager to download tessdata files
+# unpaper is left out on purpose: only `ocrmypdf --clean` needs it, which the app
+# never uses, and it pulls in about 120 MB of video libraries.
+ARG OCR_PACKAGES="tesseract-ocr tesseract-ocr-deu tesseract-ocr-fra fonts-dejavu-core ghostscript poppler-utils wget"
+
 # ── Stage 1: Python dependency builder ──────────────────────────────────────
 # Use the same slim variant as the runtime to keep Python versions in sync.
 # build-essential + libffi-dev cover the few packages (e.g. cryptography) that
@@ -30,6 +39,19 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && command -v celery \
     && find /opt/venv -type f -name "*.pyc" -delete \
     && (find /opt/venv -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true)
+
+# Drop files that no code path of the app opens:
+#   - Google API descriptions, except Drive v3, the only Google API the app calls
+#   - the admin UI and API doc pages of the LiteLLM proxy server (only the SDK is used)
+#   - debug symbols of compiled modules (*.libs stay as they are: their layout was
+#     patched by auditwheel and strip can break it)
+# The checks at the end fail the build if an update moves something the app needs.
+RUN cd "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" \
+    && find googleapiclient/discovery_cache/documents -type f ! -name "drive.v3.json" -delete \
+    && rm -rf litellm/proxy/_experimental/out litellm/proxy/swagger litellm/proxy/scalar \
+    && find . -name "*.so" -not -path "*.libs/*" -exec strip --strip-unneeded {} + \
+    && python -c "from googleapiclient.discovery_cache import get_static_doc; assert get_static_doc('drive', 'v3')" \
+    && python -c "import aiohttp, cryptography.fernet, litellm, lxml.etree, ocrmypdf, pikepdf, PIL.Image, psycopg, tiktoken, uvloop, zxingcpp"
 
 # ── Stage 2: Frontend asset builder ─────────────────────────────────────────
 # Compiles Tailwind CSS (a devDependency) into the minified styles.css.
@@ -77,23 +99,10 @@ WORKDIR /app
 # Copy only the pre-built virtual environment from the builder
 COPY --from=builder /opt/venv /opt/venv
 
-# Install system-level OCR tools required for local OCR workflows:
-#   tesseract-ocr   – OCR engine used by pytesseract and ocrmypdf
-#   ghostscript     – required by ocrmypdf for PDF/PS operations
-#   poppler-utils   – provides pdfinfo/pdftoppm used by pdf2image
-#   unpaper         – optional deskewing pre-processor used by ocrmypdf
-#   wget            – used by ocr_language_manager to download tessdata files
+# OCR tools (see OCR_PACKAGES at the top) and the PostgreSQL client for database backups.
+ARG OCR_PACKAGES
 RUN apt-get -o Acquire::Retries=5 update --error-on=any \
-    && apt-get install -y --no-install-recommends \
-        tesseract-ocr \
-        tesseract-ocr-deu \
-        tesseract-ocr-fra \
-        fonts-dejavu-core \
-        ghostscript \
-        poppler-utils \
-        postgresql-client \
-        unpaper \
-        wget \
+    && apt-get install -y --no-install-recommends ${OCR_PACKAGES} postgresql-client \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Workers need these languages before any API startup downloads can run.
@@ -137,27 +146,49 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 # ── Stage 6: Lite image (one container) ─────────────────────────────────────
 # Build with: docker build --target lite -t docuelevate:lite .
-# Adds an internal Redis and a process supervisor to the runtime image so that
-# web server, worker and beat run in one container with SQLite in /data.
-# See docs/SingleContainer.md.
-FROM runtime AS lite
+# Web server, worker, beat and an internal Redis in one container, run by a
+# process supervisor, with SQLite in /data. See docs/SingleContainer.md.
+#
+# The image is assembled from scratch with one layer each for the system, the
+# Python packages and the app, ordered by how rarely they change. An update of the
+# app alone then only downloads the small last layer.
 
 # onnxruntime for local CPU embeddings (EMBEDDING_PROVIDER=local); wheels exist for amd64 and arm64.
-COPY requirements-local-ai.txt /tmp/requirements-local-ai.txt
+FROM builder AS lite-venv
+COPY requirements-local-ai.txt /build/
+RUN pip install --no-cache-dir --no-compile "supervisor==4.3.0" -r requirements-local-ai.txt \
+    && find /opt/venv -type d -name "__pycache__" -prune -exec rm -rf {} +
+
+# No postgresql-client here: lite stores its data in SQLite.
+FROM python:3.13.18-slim AS lite-system
+ARG OCR_PACKAGES
 RUN apt-get -o Acquire::Retries=5 update --error-on=any \
-    && apt-get install -y --no-install-recommends redis-server \
+    && apt-get install -y --no-install-recommends ${OCR_PACKAGES} redis-server \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir "supervisor==4.3.0" \
-    && pip install --no-cache-dir -r /tmp/requirements-local-ai.txt \
-    && rm /tmp/requirements-local-ai.txt \
+    && for lang in eng deu fra osd; do tesseract --list-langs | grep -Fxq "$lang" || exit 1; done \
     && groupadd --gid 1000 docuelevate \
     && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin docuelevate \
-    && mkdir -p /etc/docuelevate /data
+    && mkdir -p /data /workdir
 
-COPY ./docker/lite/supervisord.conf /etc/docuelevate/supervisord.conf
-COPY --chmod=0755 ./docker/lite/entrypoint.sh /usr/local/bin/docuelevate-lite
+# Everything that changes with a release, laid out as it ends up in the image.
+FROM runtime AS lite-app
+COPY ./docker/lite/supervisord.conf /out/etc/docuelevate/supervisord.conf
+COPY --chmod=0755 ./docker/lite/entrypoint.sh /out/usr/local/bin/docuelevate-lite
+RUN cp -a /app /out/app
 
-ENV DOCUELEVATE_DATA_DIR=/data
+FROM scratch AS lite
+WORKDIR /app
+COPY --from=lite-system / /
+COPY --from=lite-venv /opt/venv /opt/venv
+COPY --from=lite-app /out/ /
+
+# "FROM scratch" starts without the environment of the Python base image.
+ENV PATH="/opt/venv/bin:/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    LANG=C.UTF-8 \
+    PYTHONPATH=/app \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DOCUELEVATE_DATA_DIR=/data
 
 VOLUME ["/data"]
 EXPOSE 8000

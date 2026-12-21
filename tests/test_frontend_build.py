@@ -188,3 +188,42 @@ class TestDockerfileSystemPackages:
         for command in updates:
             assert "Acquire::Retries=5" in command
             assert "--error-on=any" in command
+
+
+@pytest.mark.unit
+class TestLiteImageLayout:
+    """Keep the one-container image small: three content layers, no unused packages."""
+
+    @staticmethod
+    def _content() -> str:
+        return DOCKERFILE_PATH.read_text(encoding="utf-8")
+
+    def test_lite_image_has_three_content_layers(self) -> None:
+        """System, Python packages and app; every further COPY or RUN would add a layer."""
+        match = re.search(r"^FROM scratch AS lite\n(.*?)(?=^FROM |\Z)", self._content(), re.MULTILINE | re.DOTALL)
+        assert match is not None, "The lite stage must start from scratch"
+        steps = re.findall(r"^(?:COPY|ADD|RUN)\b.*$", match.group(1), re.MULTILINE)
+        assert steps == [
+            "COPY --from=lite-system / /",
+            "COPY --from=lite-venv /opt/venv /opt/venv",
+            "COPY --from=lite-app /out/ /",
+        ]
+
+    def test_unpaper_is_not_installed(self) -> None:
+        """unpaper pulls in about 120 MB of video libraries; only `ocrmypdf --clean` needs it."""
+        packages = re.search(r'^ARG OCR_PACKAGES="([^"]+)"', self._content(), re.MULTILINE)
+        assert packages is not None
+        assert "unpaper" not in packages.group(1).split()
+
+        app_sources = (PROJECT_ROOT / "app").rglob("*.py")
+        offenders = [str(path) for path in app_sources if re.search(r'"--clean(-final)?"', path.read_text("utf-8"))]
+        assert offenders == [], "ocrmypdf --clean needs unpaper in the image"
+
+    def test_only_the_shipped_google_api_is_used(self) -> None:
+        """The image keeps the Drive v3 description only; another API would need its file too."""
+        calls: set[tuple[str, str]] = set()
+        for path in (PROJECT_ROOT / "app").rglob("*.py"):
+            source = path.read_text("utf-8")
+            if "googleapiclient" in source:
+                calls.update(re.findall(r'\bbuild\(\s*"(\w+)",\s*"(\w+)"', source))
+        assert calls == {("drive", "v3")}

@@ -93,7 +93,11 @@ Images are published for **linux/amd64** and **linux/arm64** (one tag, Docker pi
 | Proxmox | yes | Docker in a VM or in an unprivileged LXC container with `nesting=1` |
 | Unraid, TrueNAS SCALE, Portainer | yes | plain Docker container with one volume |
 
-Measured on amd64 (December 2026): image about 1.6 GB, about **0.8 GB RAM** after start with `LITE_WORKER_CONCURRENCY=2`.
+The image has three content layers: system, Python packages and app. An update that only changes the app downloads the
+last one, about 15 MB; updated Python packages or system packages add about 190 MB and 120 MB. PostgreSQL client tools
+are not included, because lite stores its data in SQLite.
+
+Measured on amd64 (December 2026): about 330 MB to download, about 1 GB on disk, about **0.8 GB RAM** after start with `LITE_WORKER_CONCURRENCY=2`.
 
 Lite is designed for one household with up to about 10,000 documents. Beyond that, or for many users at once, use the full setup with PostgreSQL.
 
