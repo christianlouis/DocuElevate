@@ -1408,6 +1408,9 @@ class UserProfile(Base):
     subscription_billing_cycle = Column(String(10), nullable=False, default="monthly", server_default="monthly")
     subscription_period_start = Column(DateTime(timezone=True), nullable=True)
     allow_overage = Column(Boolean, nullable=False, default=False, server_default="0")
+    # When True, this one account may add any number of storage destinations,
+    # whatever its plan says (migration 125). Set by the operator only.
+    unlimited_destinations = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # Pending subscription change (added in migration 020_add_subscription_change_pending)
     # When a user requests a downgrade, the new tier is stored here and the

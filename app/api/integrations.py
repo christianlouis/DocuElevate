@@ -36,7 +36,7 @@ from app.utils.borrowed_credentials import changed_location_keys, is_borrowed_fo
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.i18n import detect_language, translate
-from app.utils.subscription import get_tier, get_user_tier_id
+from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 
 # Optional Dropbox SDK — imported at module level so tests can patch it cleanly.
@@ -139,7 +139,7 @@ def _check_quota(db: Session, owner_id: str, direction: str, integration_type: s
     tier = get_tier(tier_id, db)
 
     if direction == IntegrationDirection.DESTINATION:
-        max_dest = _get_max_destinations(tier)
+        max_dest = None if has_unlimited_destinations(db, owner_id) else _get_max_destinations(tier)
         if max_dest is not None:
             current_count = (
                 db.query(UserIntegration)

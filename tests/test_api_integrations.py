@@ -758,6 +758,42 @@ class TestQuotaEnforcementDestinations:
         finally:
             app.dependency_overrides.clear()
 
+    def test_unlimited_destinations_flag_lifts_limit_for_that_user_only(self, int_engine, int_session):
+        """The per-account switch lifts the cap for its owner; another user on the same plan stays capped."""
+        profile = _make_profile(int_session, tier="starter")
+        profile.unlimited_destinations = True
+        int_session.commit()
+        _make_profile(int_session, owner="other-user", tier="starter")
+        _make_plan(int_session, tier="starter", max_storage_destinations=1, max_mailboxes=1)
+
+        from app.api.integrations import _get_owner_id
+        from app.main import app
+
+        def override_db():
+            Session = sessionmaker(bind=int_engine)
+            session = Session()
+            try:
+                yield session
+            finally:
+                session.close()
+
+        current = {"owner": _OWNER}
+        app.dependency_overrides[get_db] = override_db
+        app.dependency_overrides[_get_owner_id] = lambda: current["owner"]
+
+        try:
+            with TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as client:
+                for i in range(3):
+                    resp = client.post("/api/integrations/", json=dict(_S3_DESTINATION, name=f"Bucket {i}"))
+                    assert resp.status_code == 201, resp.text
+
+                current["owner"] = "other-user"
+                assert client.post("/api/integrations/", json=_S3_DESTINATION).status_code == 201
+                blocked = client.post("/api/integrations/", json=dict(_S3_DESTINATION, name="Second"))
+                assert blocked.status_code == 403
+        finally:
+            app.dependency_overrides.clear()
+
     def test_create_destination_allowed_under_limit(self, int_engine, int_session):
         """Users under the destination quota can create integrations."""
         _make_profile(int_session, tier="professional")

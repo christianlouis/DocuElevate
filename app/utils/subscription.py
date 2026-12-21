@@ -627,6 +627,20 @@ def get_user_tier_id(db: Session, owner_id: str | None) -> str:
     return DEFAULT_TIER
 
 
+def has_unlimited_destinations(db: Session, owner_id: str | None) -> bool:
+    """Return True when the operator lifted the storage-destination cap for *owner_id*.
+
+    This is a per-account switch (``UserProfile.unlimited_destinations``); the plan
+    limits of everyone else stay as they are.
+    """
+    if owner_id is None:
+        return False
+    from app.models import UserProfile
+
+    profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+    return bool(getattr(profile, "unlimited_destinations", False)) if profile else False
+
+
 def get_user_usage(db: Session, owner_id: str) -> dict[str, int]:
     """Return file counts for *owner_id*, including carry-over data for yearly plans."""
     from app.models import UserProfile
