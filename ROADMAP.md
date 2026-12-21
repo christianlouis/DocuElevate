@@ -217,13 +217,14 @@ Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 1 in progress, 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1723 | Shorten the first-run wizard to four steps at home | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
+| #1747 | Restore missing creation times in the audit log and 27 other tables | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
 | #1729 | Keep the Dropbox app secret on the server during sign-in | ready | medium |
 | #1736 | Deliver a complete rescan to Paperless-ngx 3 as a new version of the old document | ready | medium |
@@ -235,12 +236,12 @@ Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 3 needs 
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 1 ready, 5 blocked, 1 needs concept.
+Epic: #1583. Open: 2 ready, 4 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | ready | high |
 | #1605 | Destinations per document type: keep a class of documents out of a destination | ready | high |
-| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | blocked | high |
 | #1578 | Agent-readable companion file: Markdown with YAML header next to every PDF, plus a monthly index | blocked | high |
 | #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
 | #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
@@ -249,14 +250,14 @@ Epic: #1583. Open: 1 ready, 5 blocked, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 5 blocked, 2 needs concept.
+Epic: #1624. Open: 2 ready, 3 blocked, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1630 | Monthly fetch checklist: per account, where to go and what to download | blocked | high |
+| #1630 | Monthly fetch checklist: per account, where to go and what to download | ready | high |
+| #1632 | Read bank lines from statement PDFs and CSV exports | ready | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
 | #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | blocked | medium |
-| #1632 | Read bank lines from statement PDFs and CSV exports | blocked | medium |
 | #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | blocked | medium |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
@@ -279,12 +280,12 @@ Epic: #1603. Open: 6 ready, 1 needs decision, 2 needs concept.
 
 ### Ohne Login
 
-Epic: #1591. Open: 1 ready, 5 blocked.
+Epic: #1591. Open: 2 ready, 4 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1586 | Answer a single open question from a link without signing in | ready | high |
 | #1626 | Let a Tribe admin connect the app for a member without a password | ready | medium |
-| #1586 | Answer a single open question from a link without signing in | blocked | high |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
 | #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 | #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
@@ -335,9 +336,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 14 parked.
+Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 12 blocked, 11 needs concept, 14 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761
 <!-- /generated:milestones -->
 
 ## Already done
