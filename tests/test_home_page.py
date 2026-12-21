@@ -178,6 +178,11 @@ def test_review_card_only_when_something_waits(client, db_session):
     _add_destination(db_session, "bob", "Bob secret vault", paused_reason="auth")
     _add_file(db_session, "bob", "Bob broken scan", {"extract_text": "failure"})
     _add_file(db_session, "bob", "Bob second failure", {"extract_text": "failure"})
+    # The counts are cached for 30 seconds (Redis in CI); a new failure arrives without an invalidation.
+    from app.utils.start_page import invalidate_attention_counts
+
+    with _signed_in(ALICE):  # the cache key includes the multi-user switch
+        invalidate_attention_counts("alice")
 
     html = _home(client, ALICE)
     assert "review" in _cards(html)
