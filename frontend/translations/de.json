@@ -3492,5 +3492,8 @@
   "setup_hub.nav.duplicates": "Duplikate",
   "setup_hub.desc.duplicates": "Deine Dokumente, die doppelt hochgeladen wurden. Tribe-Admins sehen alle Duplikate ihres Tribes.",
   "admin.nav.pipelines": "Pipelines und Regeln",
-  "admin.desc.pipelines": "Verarbeitungs-Pipelines, Klassifizierungs- und Routing-Regeln."
+  "admin.desc.pipelines": "Verarbeitungs-Pipelines, Klassifizierungs- und Routing-Regeln.",
+  "integrations.folder_template_help": "Platzhalter: {Eingangsjahr} (Jahr, in dem das Dokument ankam), {Dokumentjahr} (Jahr auf dem Dokument), {Monat} (Monat, in dem es ankam). Beispiel: /Posteingang/{Eingangsjahr}ff",
+  "integrations.folder_template_preview": "Heute: __TODAY__ · ab 1. Januar __YEAR__: __NEXT__",
+  "integrations.folder_template_unknown": "Unbekannter Platzhalter im Ordner: {names}. Nutze {allowed}."
 }
