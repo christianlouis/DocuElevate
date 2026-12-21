@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.21 (2026-12-21)
+
+### Bug Fixes
+
+- **security**: Limit global credential and work-directory routes to administrators
+  ([#1726](https://github.com/christianlouis/DocuElevate/pull/1726),
+  [`68a60a7`](https://github.com/christianlouis/DocuElevate/commit/68a60a7c89d9845c88f2ea368cbd6780602e9c43))
+
+### Documentation
+
+- Correct the RAM figure for lite with local embeddings
+  ([#1727](https://github.com/christianlouis/DocuElevate/pull/1727),
+  [`1140579`](https://github.com/christianlouis/DocuElevate/commit/11405791b3e9f140678a68155c737829f24e6e2c))
+
+
 ## v0.274.20 (2026-12-21)
 
 ### Bug Fixes
