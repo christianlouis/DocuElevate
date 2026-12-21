@@ -266,13 +266,13 @@ with `counts`, `incomplete` and `superseded_pairs`.
 
 Operator command (#1604), run on the server (for example in the worker container), because it reads the database
 directly. It asks the AI for metadata of the newest documents that have text but no metadata, writes the answers to a
-JSON Lines file and checks a sample against a stronger quality level. **Nothing in the database changes and nothing
+JSON Lines file and checks a sample against a stronger model (`--check-model`, default: the top configured quality level). **Nothing in the database changes and nothing
 is delivered.** The file holds only metadata fields, never document text.
 
 ```bash
 docuelevate metadata-pilot --limit 200 --max-usd 5 \
   --price-in 0.25 --price-out 2.0 \
-  --samples 20 --check-level maximal --check-price-in 3 --check-price-out 15 \
+  --samples 20 --check-model gpt-6.3-astra --check-price-in 10 --check-price-out 50 \
   --out /workdir/pilots/metadata-pilot.jsonl
 ```
 

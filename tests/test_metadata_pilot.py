@@ -103,6 +103,7 @@ def test_cli_needs_check_prices(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr("app.utils.ai_quality.levels", lambda: {"standard": "cheap", "maximal": "strong"})
     monkeypatch.setattr("app.utils.ai_quality.default_level", lambda: "standard")
+    monkeypatch.setattr("app.utils.config_loader.reload_settings_from_db", lambda s: True)
     result = CliRunner().invoke(cli, ["metadata-pilot", "--max-usd", "5", "--price-in", "1", "--price-out", "1",
                                       "--out", str(tmp_path / "p.jsonl")])  # fmt: skip
     assert result.exit_code != 0 and "--check-price-in" in result.output

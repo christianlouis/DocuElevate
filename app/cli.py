@@ -888,7 +888,7 @@ def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: b
 @click.option("--price-in", type=click.FloatRange(min=0), required=True, help="USD per million input tokens.")
 @click.option("--price-out", type=click.FloatRange(min=0), required=True, help="USD per million output tokens.")
 @click.option("--samples", type=click.IntRange(min=0, max=100), default=20, show_default=True)
-@click.option("--check-level", default="maximal", show_default=True, help="Quality level of the stronger model.")
+@click.option("--check-model", default=None, help="Stronger model for the sample check (default: top quality level).")
 @click.option("--check-price-in", type=click.FloatRange(min=0), default=None, help="USD/M input of the check model.")
 @click.option("--check-price-out", type=click.FloatRange(min=0), default=None, help="USD/M output of the check model.")
 @click.option("--check-share", type=click.FloatRange(min=0, max=0.9), default=0.4, show_default=True)
@@ -899,7 +899,7 @@ def metadata_pilot_command(
     price_in: float,
     price_out: float,
     samples: int,
-    check_level: str,
+    check_model: str | None,
     check_price_in: float | None,
     check_price_out: float | None,
     check_share: float,
@@ -913,11 +913,14 @@ def metadata_pilot_command(
     from app.database import SessionLocal
     from app.utils.ai_provider import get_ai_provider
     from app.utils.ai_quality import default_level, levels, model_for
+    from app.utils.config_loader import reload_settings_from_db
     from app.utils.metadata_pilot import Budget, candidates, run, to_json
 
+    reload_settings_from_db(settings)  # models and keys as the running service uses them
     model = model_for(default_level())
-    check_model = levels().get(check_level) if samples else None
-    if check_model == model:
+    if samples and not check_model:
+        check_model = list(levels().values())[-1]
+    if not samples or check_model == model:
         check_model = None
     share = check_share if check_model else 0.0
     budget = Budget(max_usd * (1 - share), price_in, price_out)
