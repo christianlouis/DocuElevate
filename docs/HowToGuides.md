@@ -14,6 +14,7 @@ Choose the method that matches your hardware or workflow:
 |-------|-------------|
 | [Which Scanner?](howto/ScannerRecommendations.md) | Three sheet-fed scanners that reach DocuElevate without a PC, with neutral price links |
 | [HP Enterprise Printer Setup](howto/HPPrinterSetup.md) | Configure HP MFPs for automatic scan-to-DocuElevate via email, network folder, or WebDAV |
+| [Scan over SFTP](howto/SftpScannerIntake.md) | Let a network scanner upload big stacks straight into your account over SFTP, with no mail size limit |
 | [Fujitsu ScanSnap Setup](howto/SnapScanSetup.md) | Set up ScanSnap iX1600/iX1500/iX500 to send scans directly to DocuElevate |
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
@@ -38,6 +39,7 @@ Choose the method that matches your hardware or workflow:
 | **Watched Folder** | Any scanner that saves to a folder | ⭐⭐ Easy |
 | **Email Ingestion** | Scanners with Scan-to-Email, fax services | ⭐⭐ Easy |
 | **HP Printer (SMB)** | HP Enterprise MFPs on a corporate network | ⭐⭐⭐ Medium |
+| **Scan over SFTP** | Network scanners with SFTP, large scans | ⭐⭐ Easy |
 | **ScanSnap + Cloud** | Home/office ScanSnap via Dropbox/Drive | ⭐⭐ Easy |
 | **Mobile App** | On-the-go document capture | ⭐ Very Easy |
 | **API Integration** | Custom workflows, developer integrations | ⭐⭐⭐⭐ Advanced |

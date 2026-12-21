@@ -457,6 +457,22 @@ FTP and SFTP polling remains a system-level feature configured with the ingest s
 - Individual scan failures are handled gracefully and recorded on the integration's `last_error` field without interrupting the scanning of other integrations.
 - The scan runs alongside the system-level watch folder polling cycle.
 
+### SFTP intake for scanners
+
+A built-in, upload-only SFTP server (`python -m app.sftp_intake`, Compose profile `sftp`). Each user creates a login
+under `/account/sftp`; every finished upload becomes that user's document. How-to: [Scan over SFTP](howto/SftpScannerIntake.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `SFTP_INTAKE_ENABLED` | Offer the service: shows the account page and lets the workers take uploads in. Set it for the API, the workers and the SFTP process. | `false` |
+| `SFTP_INTAKE_PORT` | Port the SFTP process listens on. | `2222` |
+| `SFTP_INTAKE_BIND` | Address the SFTP process binds to. | `0.0.0.0` |
+| `SFTP_INTAKE_PUBLIC_HOST` | Host name shown to users. | host of `PUBLIC_BASE_URL` |
+| `SFTP_INTAKE_PUBLIC_PORT` | Port shown to users when it differs from the listening port. | `SFTP_INTAKE_PORT` |
+| `SFTP_INTAKE_SPOOL_DIR` | Folder shared by the SFTP process and the workers for finished uploads. | `WORKDIR/sftp-intake` |
+| `SFTP_INTAKE_HOST_KEY_PATH` | Private host key; created (RSA 3072) on first start. Keep it. | `WORKDIR/sftp-intake-host-key` |
+| `SFTP_INTAKE_MAX_FILE_MB` | Largest single upload in MB; bigger uploads are cut off and discarded. | `500` |
+
 ### IMAP Email Ingestion
 
 DocuElevate can automatically pull document attachments from IMAP mailboxes — no need to forward emails manually. Configure one or two system-wide mailboxes using environment variables, and/or let each user configure their own IMAP sources via the **Integrations** dashboard.

@@ -163,6 +163,9 @@ DocuElevate's Celery worker will automatically detect and process new files plac
 
 ## Option C: Scan to FTP/WebDAV
 
+If your model offers **SFTP**, use DocuElevate's own SFTP intake instead: it files scans straight into the right
+account and has no mail size limit. See [Scan over SFTP](SftpScannerIntake.md).
+
 DocuElevate supports FTP and WebDAV as upload targets. HP printers can send scanned documents directly.
 
 ### WebDAV Configuration

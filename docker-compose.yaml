@@ -279,6 +279,23 @@ services:
       api:
         condition: service_healthy
 
+  sftp-intake:
+    # Upload-only SFTP server for scanners (#1707). Start with: docker compose --profile sftp up -d
+    # and set SFTP_INTAKE_ENABLED=true in .env so the API and workers offer and ingest it too.
+    <<: *docuelevate-service
+    profiles: ["sftp"]
+    command: ["python", "-m", "app.sftp_intake"]
+    environment:
+      <<: *docuelevate-environment
+      SFTP_INTAKE_PORT: "2222"
+    ports:
+      - "${DOCUELEVATE_SFTP_PORT:-2222}:2222"
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
   docs:
     image: squidfunk/mkdocs-material:latest
     restart: "no"

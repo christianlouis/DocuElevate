@@ -375,6 +375,12 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 - Click **Edit** to update the configuration or credentials.
 - Click **Delete** to permanently remove the integration.
 
+### Scanner upload over SFTP
+
+If your operator has switched it on, **Account → Scanner upload (SFTP)** gives you a login that a network scanner
+can upload to. Every finished scan becomes one of your documents; there is no mail size limit, and uploads that
+break off are thrown away. Step by step: [Scan over SFTP](howto/SftpScannerIntake.md).
+
 ### Watch Folders (Automatic Folder Ingestion)
 
 Watch folders allow DocuElevate to automatically monitor directories for new files and ingest them without any manual action.

@@ -67,6 +67,9 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
                 "calendar", "/account/calendar", "fas fa-calendar-days", enabled=feature_switch("tax_and_deadlines")
             ),
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
+            AccountNavItem(
+                "sftp", "/account/sftp", "fas fa-server", enabled=lambda: bool(settings.sftp_intake_enabled)
+            ),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
             AccountNavItem(
                 "shared_links", "/account/shared-links", "fas fa-share-alt", enabled=feature_switch("sharing")

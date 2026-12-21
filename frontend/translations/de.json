@@ -53,6 +53,7 @@
   "account.nav.separator_sheets": "Trennblätter",
   "account.nav.tribes": "Tribe",
   "account.nav.devices": "Geräte",
+  "account.nav.sftp": "Scanner-Upload (SFTP)",
   "account.nav.api_tokens": "API-Token",
   "account.nav.shared_links": "Geteilte Links",
   "account.nav.plan": "Tarif",

@@ -69,6 +69,7 @@ from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
 from app.tasks.repair_text import repair_backlog_document  # noqa: F401
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
+from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
@@ -189,6 +190,12 @@ celery.conf.beat_schedule = {
         "options": {"expires": 240},
     },
     # Trash (#1706): remove documents whose TRASH_RETENTION_DAYS are over
+    # SFTP intake (#1707): take finished scanner uploads in; does nothing while SFTP_INTAKE_ENABLED is off
+    "ingest-sftp-uploads": {
+        "task": "app.tasks.sftp_intake.ingest_sftp_uploads",
+        "schedule": 30.0,
+        "options": {"expires": 25},
+    },
     "purge-trash-daily": {
         "task": "app.tasks.trash_purge.purge_trash",
         "schedule": crontab(hour="2", minute="50"),

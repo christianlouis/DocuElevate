@@ -33,6 +33,17 @@ async def pdf_passwords_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("account/pdf_passwords.html", {"request": request})
 
 
+@router.get("/account/sftp", include_in_schema=False, response_model=None)
+@require_login
+async def sftp_intake_page(request: Request) -> HTMLResponse | RedirectResponse:
+    """Render the scanner upload (SFTP) page. Login details come from the authenticated API."""
+    from app.config import settings
+
+    if not settings.sftp_intake_enabled:
+        return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+    return templates.TemplateResponse("account/sftp.html", {"request": request})
+
+
 @router.get("/account/separator-sheets", include_in_schema=False)
 @require_login
 async def separator_sheets_page(request: Request) -> HTMLResponse:

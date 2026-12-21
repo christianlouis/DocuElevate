@@ -1699,6 +1699,26 @@ class ImapIngestionProfile(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class SftpCredential(Base):
+    """A user's login for the built-in SFTP intake service (#1707).
+
+    One row per account. The password is stored as a bcrypt hash and shown to the user only once; a public key may
+    be added instead of (or in addition to) the password. Revoking deletes the row.
+    """
+
+    __tablename__ = "sftp_credentials"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    username = Column(String(64), nullable=False, unique=True, index=True)
+    password_hash = Column(String(255), nullable=True)
+    public_key = Column(Text, nullable=True)
+    public_key_fingerprint = Column(String(128), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class UserImapAccount(Base):
     """Per-user IMAP ingestion account.
 

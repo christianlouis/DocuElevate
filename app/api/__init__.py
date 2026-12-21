@@ -70,6 +70,7 @@ from app.api.search import router as search_router
 from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
+from app.api.sftp_intake import router as sftp_intake_router
 from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
@@ -140,6 +141,7 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(sftp_intake_router)
 router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)
 router.include_router(carveout_router)
