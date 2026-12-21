@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.24 (2026-12-21)
+
+### Features
+
+- **admin**: Account detail page, setup health and settings in six sections
+  ([#1685](https://github.com/christianlouis/DocuElevate/pull/1685),
+  [`dd0ada5`](https://github.com/christianlouis/DocuElevate/commit/dd0ada57169db64829d97e21fceb730e8a3d933e))
+
+
 ## v0.272.23 (2026-12-21)
 
 ### Features
