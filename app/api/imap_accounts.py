@@ -343,8 +343,8 @@ def test_saved_imap_account(account_id: int, request: Request, db: DbSession, ow
     if acct.auth_type in mail_oauth.OAUTH_AUTH_TYPES:
         try:
             secret: str | mail_oauth.XOAuth2Credential = mail_oauth.access_credential(acct, db)
-        except mail_oauth.MailOAuthError as exc:
-            return {"success": False, "message": str(exc)}
+        except mail_oauth.MailOAuthError:
+            return {"success": False, "message": "Microsoft sign-in has expired. Sign in to the mailbox again."}
     else:
         secret = decrypt_value(acct.password) if acct.password else ""
     return test_imap_connection(acct.host, acct.port, acct.username, secret, acct.use_ssl)

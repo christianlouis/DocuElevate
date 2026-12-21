@@ -14,9 +14,10 @@ import hashlib
 import imaplib
 import json
 import logging
+import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -79,6 +80,7 @@ class _CachedConnection:
     created_at: float
     last_used_at: float
     in_use: bool = False
+    secret: str = field(default="", repr=False)
 
 
 _CONNECTION_CACHE: dict[str, _CachedConnection] = {}
@@ -88,22 +90,33 @@ _CONNECTION_CLEANUP_THREAD: threading.Thread | None = None
 
 
 def _connection_fingerprint(account: dict[str, Any], readonly: bool) -> str:
-    # Keep credentials out of logs and cache keys while invalidating reuse when
-    # the current password or mailbox settings change.
-    secret = hashlib.sha256(str(account.get("password") or "").encode()).hexdigest()
+    """Fingerprint the non-secret mailbox settings used to decide connection reuse.
+
+    The secret is deliberately left out; it is compared separately with
+    :func:`_reusable_secret` so credentials never enter a hash or cache key.
+    """
     return hashlib.sha256(
         json.dumps(
             [
                 account.get("host"),
                 account.get("port"),
                 account.get("username"),
-                secret,
                 account.get("use_ssl", True),
                 readonly,
             ],
             sort_keys=True,
         ).encode()
     ).hexdigest()
+
+
+def _reusable_secret(account: dict[str, Any]) -> str:
+    """Return the password that a cached connection must match to be reused.
+
+    OAuth credentials rotate their access token every hour while the logged-in
+    session stays valid, so they do not invalidate a cached connection.
+    """
+    password = account.get("password")
+    return password if isinstance(password, str) else ""
 
 
 def _close_connection(entry: _CachedConnection) -> None:
@@ -193,11 +206,13 @@ def _open_or_reuse_connection(
     _start_connection_cleanup()
     now = time.monotonic()
     fingerprint = _connection_fingerprint(account, readonly)
+    secret = _reusable_secret(account)
     cache_key = account_ref
     with _CONNECTION_CACHE_LOCK:
         entry = _CONNECTION_CACHE.get(cache_key)
         if entry and (
             entry.fingerprint != fingerprint
+            or not secrets.compare_digest(entry.secret.encode(), secret.encode())
             or now - entry.created_at >= int(settings.imap_pipeline_connection_ttl_seconds)
             or now - entry.last_used_at >= int(settings.imap_pipeline_connection_idle_seconds)
         ):
@@ -263,7 +278,7 @@ def _open_or_reuse_connection(
         if status != "OK":
             raise imaplib.IMAP4.error("mailbox select failed")
         uidvalidity = _extract_uidvalidity(mail, select_data)
-        entry = _CachedConnection(mail, fingerprint, folder, uidvalidity, now, now, True)
+        entry = _CachedConnection(mail, fingerprint, folder, uidvalidity, now, now, True, secret)
         evicted: _CachedConnection | None = None
         with _CONNECTION_CACHE_LOCK:
             if cache_key not in _CONNECTION_CACHE and len(_CONNECTION_CACHE) >= MAX_CACHED_CONNECTIONS:
