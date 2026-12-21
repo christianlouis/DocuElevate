@@ -256,3 +256,57 @@ def backfill_agent_sidecars(integration_id: int, file_ids: list[int]) -> dict[st
         # One document per month writes the month index again, after the companion files are out.
         deliver_agent_sidecar.apply_async((file_id, integration_id), countdown=len(file_ids) // 10 + 30 + position)
     return {"queued": len(file_ids), "months": len(months)}
+
+
+@celery.task(bind=True, soft_time_limit=120, time_limit=150)
+def deliver_context_file(self: Any, owner_id: str) -> dict[str, Any]:
+    """Write ``Kontext.md`` (#1579) into ``<root>/_index`` of every destination of *owner_id* with companion files.
+
+    The calendar address is never part of the file. Idempotent: uploads overwrite.
+    """
+    from app.utils.context_profile import CONTEXT_FILE, get_profile, render_context_markdown
+
+    task_id = self.request.id or "context"
+    with SessionLocal() as db:
+        text = render_context_markdown(get_profile(db, owner_id))
+        ids = [
+            int(row.id)
+            for row in db.query(UserIntegration.id)
+            .filter(
+                UserIntegration.owner_id == owner_id,
+                UserIntegration.direction == IntegrationDirection.DESTINATION,
+            )
+            .all()
+        ]
+        targets = []
+        for integration_id in ids:
+            loaded = _load_destination(db, integration_id)
+            if loaded is None:
+                continue
+            integration, raw_cfg = loaded
+            itype = str(integration.integration_type)
+            cfg = _index_config(itype, raw_cfg)
+            if cfg is not None:
+                targets.append((integration_id, itype, cfg, _credentials(integration)))
+    written = 0
+    for integration_id, itype, cfg, creds in targets:
+        if find_blocked_integration_host(itype, cfg):
+            continue
+        try:
+            _upload_text(itype, cfg, creds, CONTEXT_FILE, text, task_id)
+            written += 1
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as exc:  # noqa: BLE001 - one destination failing must not stop the others
+            logger.warning("[%s] Kontext.md to destination %s failed: %s", task_id, integration_id, type(exc).__name__)
+    return {"status": "Completed", "written": written}
+
+
+def queue_context_mirror(owner_id: str) -> bool:
+    """Queue the ``Kontext.md`` refresh for *owner_id*; never raises."""
+    try:
+        deliver_context_file.delay(owner_id)
+        return True
+    except Exception as exc:  # noqa: BLE001 - the profile is saved even when the queue is unreachable
+        logger.warning("Could not queue Kontext.md refresh (%s)", type(exc).__name__)
+        return False
