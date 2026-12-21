@@ -47,19 +47,19 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
 
 If you need additional assistance beyond what's covered in these guides:
 
-1. Check the [GitHub repository](https://github.com/christianlouis/document-processor) for updates and issues
+1. Check the [GitHub repository](https://github.com/christianlouis/DocuElevate) for updates and issues
 2. Contact the developer through the information provided on the About page
 
 ## Screenshots
 
-![Upload Interface](upload-view.png)
-*DocuElevate's upload interface*
+![Start page with task cards](images/start.png)
+*Start page: what do you want to do today?*
 
-![Files View](files-view.png)
-*Document management interface*
+![Split proposals for a scanned stack](images/split-proposals.png)
+*Split proposals: one scan, four letters*
 
-![Status View](status-view.png)
-*System management interface*
+![Documents list](images/documents.png)
+*Documents, named and tagged*
 
-![Workflow Diagram](workflow-diagram.png)
-*DocuElevate processing workflow*
+![Document detail with metadata and preview](images/document-detail.png)
+*One document with its metadata and preview*
