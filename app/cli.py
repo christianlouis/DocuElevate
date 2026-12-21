@@ -814,6 +814,46 @@ def rescan_report_command(ctx: click.Context, owner: str, limit: int | None) -> 
     _output(report, "json")
 
 
+@cli.group("facts")
+def facts_group() -> None:
+    """Dates and payments found in documents (#1523)."""
+
+
+@facts_group.command("backfill")
+@click.option("--owner", required=True, help="Account whose own older documents should be read.")
+@click.option(
+    "--since",
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+    help="Only documents created on or after this day (default: the last 12 months).",
+)
+@click.option("--dry-run", is_flag=True, help="Only show how many documents a run would read; start nothing.")
+@click.pass_context
+def facts_backfill_command(ctx: click.Context, owner: str, since: Any, dry_run: bool) -> None:
+    """Look for dates in older documents of one account (#1528). Metadata is never changed."""
+    import datetime as dt
+
+    from fastapi import Request
+
+    from app.database import SessionLocal
+    from app.tasks.fact_backfill import queue_fact_backfill
+    from app.utils.fact_backfill import DEFAULT_DAYS, estimate, job_to_dict, start_job
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    day = since.date() if since else dt.date.today() - dt.timedelta(days=DEFAULT_DAYS)
+    with SessionLocal() as db:
+        if dry_run:
+            _output(estimate(db, owner, day), "json")
+            return
+        job = start_job(db, owner, day)
+        if job.status == "running":
+            queue_fact_backfill(job.id)
+        _output(job_to_dict(job), "json")
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]

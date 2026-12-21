@@ -1879,6 +1879,22 @@ because AI read them. No QR code is drawn when payee, IBAN or amount is missing,
 amount is not in euros (`qr_unavailable` says why); the text values are still shown. After closing, the dialog
 asks whether to mark the fact as paid. DocuElevate never initiates a payment and never talks to a bank.
 
+**Dates in older documents.** Documents filed before facts existed have none. On **Account → Calendar** a user
+picks a start day (default: twelve months back), sees how many of their own documents a run would read and
+roughly how many AI tokens it uses, and starts it. A run reads only documents with stored text, no facts yet,
+AI allowed and not advertising or a newsletter, asks the model only for facts at the lowest quality level, and
+never changes metadata or filenames. Batches of 10 run on the `document_processor` queue at
+`CORPUS_BACKFILL_TASK_PRIORITY`, behind new uploads. Each document is read once (`files.facts_checked_at`).
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/facts/backfill?since=YYYY-MM-DD` | `estimate` (`documents`, `approx_tokens`, `level`) and the latest run (`job`: `status`, `total`, `processed`, `facts_found`). |
+| `POST /api/facts/backfill` | Body `{"since": "YYYY-MM-DD"}`. Starts a run, or continues a stopped one. `202`. |
+| `POST /api/facts/backfill/stop` | Stops the open run after the current document; `404` without one. |
+
+Operators can run the same with `docuelevate facts backfill --owner <id> [--since YYYY-MM-DD] [--dry-run]`
+(the API token must belong to that account).
+
 
 ## Tax relevance
 

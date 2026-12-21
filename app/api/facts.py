@@ -11,9 +11,11 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, DocumentFact, FileRecord
+from app.tasks.fact_backfill import queue_fact_backfill
 from app.utils.document_facts import KINDS, STATUSES, fact_to_dict, valid_iban
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.epc_qr import EpcPayloadError, epc_payload, qr_svg_data_uri
+from app.utils.fact_backfill import DEFAULT_DAYS, estimate, job_to_dict, latest_job, open_job, start_job
 from app.utils.upcoming import invalidate_upcoming_counts, upcoming_list
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
@@ -209,3 +211,45 @@ def delete_fact(request: Request, fact_id: int, db: DbSession) -> None:
     db.delete(fact)
     db.commit()
     _changed(request, record.owner_id)
+
+
+class BackfillBody(BaseModel):
+    """Period of a facts backfill run: documents created on or after ``since``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    since: dt.date | None = None
+
+
+def _since(value: dt.date | None) -> dt.date:
+    return value or (dt.date.today() - dt.timedelta(days=DEFAULT_DAYS))
+
+
+@router.get("/facts/backfill")
+@require_login
+def backfill_status(request: Request, db: DbSession, since: dt.date | None = None) -> dict[str, Any]:
+    """Show how many of the caller's older documents a run would read, and the state of the latest run."""
+    owner_id = get_current_owner_id(request)
+    return {"estimate": estimate(db, owner_id, _since(since)), "job": job_to_dict(latest_job(db, owner_id))}
+
+
+@router.post("/facts/backfill", status_code=202)
+@require_login
+def backfill_start(request: Request, body: BackfillBody, db: DbSession) -> dict[str, Any]:
+    """Start a run over the caller's own documents, or continue the open one. Nothing runs twice per document."""
+    job = start_job(db, get_current_owner_id(request), _since(body.since))
+    if job.status == "running":
+        queue_fact_backfill(job.id)
+    return {"job": job_to_dict(job)}
+
+
+@router.post("/facts/backfill/stop")
+@require_login
+def backfill_stop(request: Request, db: DbSession) -> dict[str, Any]:
+    """Stop the caller's running run after the document it is reading now. Start continues it."""
+    job = open_job(db, get_current_owner_id(request))
+    if job is None:
+        raise HTTPException(status_code=404, detail="No open run")
+    job.status = "stopped"
+    db.commit()
+    return {"job": job_to_dict(job)}

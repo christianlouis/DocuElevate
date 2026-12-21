@@ -3980,5 +3980,17 @@
   "payment.mark_paid_no": "Not yet",
   "payment.unavailable_default": "No QR code: payee, IBAN or amount is missing. Use the values below.",
   "payment.unavailable_not_eur": "No QR code: the amount is not in euros. Use the values below.",
-  "payment.unavailable_invalid_iban": "No QR code: the IBAN is not valid. Check it against the letter."
+  "payment.unavailable_invalid_iban": "No QR code: the IBAN is not valid. Check it against the letter.",
+  "fact_backfill.card": "Look for dates in my existing documents",
+  "fact_backfill.intro": "Documents filed before DocuElevate looked for due dates have none. A run reads the text already stored and lists deadlines, payments and contract dates. Titles, metadata and file names stay as they are.",
+  "fact_backfill.since": "Documents filed since",
+  "fact_backfill.estimate": "{documents} documents to read, roughly {tokens} AI tokens at the simplest quality level.",
+  "fact_backfill.progress": "{processed} of {total} documents read, {facts} dates found.",
+  "fact_backfill.state_running": "Running.",
+  "fact_backfill.state_stopped": "Stopped.",
+  "fact_backfill.state_done": "Done.",
+  "fact_backfill.start": "Start",
+  "fact_backfill.stop": "Stop",
+  "fact_backfill.error": "That did not work. Try again later.",
+  "fact_backfill.hint": "The run goes behind new uploads, so they are not delayed. Each document is read only once; Start continues a stopped run."
 }

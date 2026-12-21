@@ -3610,5 +3610,17 @@
   "payment.mark_paid_no": "Noch nicht",
   "payment.unavailable_default": "Kein QR-Code: Empfänger, IBAN oder Betrag fehlt. Nutze die Werte unten.",
   "payment.unavailable_not_eur": "Kein QR-Code: Der Betrag ist nicht in Euro. Nutze die Werte unten.",
-  "payment.unavailable_invalid_iban": "Kein QR-Code: Die IBAN ist ungültig. Prüfe sie mit dem Brief."
+  "payment.unavailable_invalid_iban": "Kein QR-Code: Die IBAN ist ungültig. Prüfe sie mit dem Brief.",
+  "fact_backfill.card": "Termine in meinen vorhandenen Dokumenten suchen",
+  "fact_backfill.intro": "Dokumente, die abgelegt wurden, bevor DocuElevate nach Fristen gesucht hat, haben keine. Ein Lauf liest den schon gespeicherten Text und listet Fristen, Zahlungen und Vertragsdaten. Titel, Metadaten und Dateinamen bleiben, wie sie sind.",
+  "fact_backfill.since": "Dokumente abgelegt seit",
+  "fact_backfill.estimate": "{documents} Dokumente zu lesen, ungefähr {tokens} KI-Tokens auf der einfachsten Qualitätsstufe.",
+  "fact_backfill.progress": "{processed} von {total} Dokumenten gelesen, {facts} Termine gefunden.",
+  "fact_backfill.state_running": "Läuft.",
+  "fact_backfill.state_stopped": "Angehalten.",
+  "fact_backfill.state_done": "Fertig.",
+  "fact_backfill.start": "Starten",
+  "fact_backfill.stop": "Anhalten",
+  "fact_backfill.error": "Das hat nicht geklappt. Versuch es später noch einmal.",
+  "fact_backfill.hint": "Der Lauf stellt sich hinter neue Uploads an, sie werden nicht verzögert. Jedes Dokument wird nur einmal gelesen; Starten setzt einen angehaltenen Lauf fort."
 }

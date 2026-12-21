@@ -338,6 +338,9 @@ class FileRecord(Base):
     superseded_by_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     superseded_at = Column(DateTime(timezone=True), nullable=True)
 
+    # When the facts backfill (#1528) last looked for dates in this older document; NULL = never.
+    facts_checked_at = Column(DateTime(timezone=True), nullable=True)
+
     # Timestamp when we inserted this record
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
@@ -1057,6 +1060,29 @@ class DocumentFact(Base):
     reminded_1d = Column(DateTime(timezone=True), nullable=True)
     reminded_due = Column(DateTime(timezone=True), nullable=True)
     reminded_overdue = Column(DateTime(timezone=True), nullable=True)
+
+
+class FactBackfillJob(Base):
+    """A user's run that looks for dates in their older documents (#1528).
+
+    Only documents up to ``max_file_id`` that were created on or after ``since`` take part, so the estimate
+    shown before the start is the number of documents the run handles. ``status`` is ``running``, ``stopped``
+    or ``done``; a stopped run continues after ``last_file_id``.
+    """
+
+    __tablename__ = "fact_backfill_jobs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    since = Column(Date, nullable=False)
+    max_file_id = Column(Integer, nullable=False)
+    last_file_id = Column(Integer, nullable=False, default=0, server_default="0")
+    status = Column(String(12), nullable=False, default="running", server_default="running", index=True)
+    total = Column(Integer, nullable=False, default=0, server_default="0")
+    processed = Column(Integer, nullable=False, default=0, server_default="0")
+    facts_found = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
 class TaxItem(Base):
