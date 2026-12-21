@@ -49,6 +49,13 @@
   src: url("/static/fonts/source-serif-4-latin-wght-normal.woff2") format("woff2-variations");
 }
 @font-face {
+  font-family: "Familjen Grotesk";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url("/static/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
   font-family: "IBM Plex Mono";
   font-style: normal;
   font-display: swap;
@@ -64,7 +71,10 @@
   src: url("/static/fonts/open-sans-latin-wght-normal.woff2") format("woff2-variations");
 }
 
-/* ── DocuElevate: the brand look (logo blue #3B82F6, app blue #1E40AF) ───── */
+/* ── DocuElevate: the brand look, cut from paper ──────────────────────────────
+   Same look as docuelevate.org: app blue #1E40AF, pale blue card as the ground,
+   white paper cards with a soft layered shadow, and paper-cut pictures
+   (static/images/art, shown through the .brand-art classes below). */
 html[data-theme="docuelevate"] {
   --color-blue-50: #eef4ff;
   --color-blue-100: #dce8fe;
@@ -88,21 +98,26 @@ html[data-theme="docuelevate"] {
   --color-indigo-800: #172e78;
   --color-indigo-900: #14275f;
   --color-indigo-950: #0c1838;
-  --color-gray-50: #f8fafc;
-  --color-gray-100: #f1f5f9;
-  --color-gray-200: #e2e8f0;
-  --color-gray-300: #cbd5e1;
-  --color-gray-400: #94a3b8;
-  --color-gray-500: #64748b;
-  --color-gray-600: #475569;
-  --color-gray-700: #334155;
-  --color-gray-800: #1e293b;
-  --color-gray-900: #0f172a;
+  --color-gray-50: #f3f8fe;
+  --color-gray-100: #e8f1fc;
+  --color-gray-200: #d5e2f2;
+  --color-gray-300: #b9c9de;
+  --color-gray-400: #8495af;
+  --color-gray-500: #50607a;
+  --color-gray-600: #40506a;
+  --color-gray-700: #2c3c57;
+  --color-gray-800: #1a2b4a;
+  --color-gray-900: #10213f;
   --color-gray-950: #020617;
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Open Sans", ui-sans-serif, system-ui, sans-serif;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.625rem;
-  --radius-xl: 0.75rem;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Familjen Grotesk", "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
+  --radius-md: 0.3125rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.4375rem;
+  --radius-2xl: 0.5rem;
+  --paper-ground: #d8ecfe;
+  --paper-shadow: 0 1px 2px rgb(16 33 63 / 0.12), 0 4px 10px rgb(16 33 63 / 0.12);
+  --paper-shadow-lg: 0 2px 4px rgb(16 33 63 / 0.14), 0 12px 24px rgb(16 33 63 / 0.16);
   --dk-bg: #0b1222;
   --dk-surface: #111b30;
   --dk-surface-2: #1a2640;
@@ -117,7 +132,51 @@ html[data-theme="docuelevate"] {
   --dk-primary-text: #bcd3fd;
 }
 html[data-theme="docuelevate"] :is(h1, h2, .font-display) {
+  font-family: var(--font-display);
   letter-spacing: -0.015em;
+}
+/* The ground is only the page itself: gray-50 stays lighter inside cards. */
+html[data-theme="docuelevate"]:not(.dark) body,
+html[data-theme="docuelevate"]:not(.dark) .min-h-screen.bg-gray-50 {
+  background-color: var(--paper-ground);
+}
+/* Only the shadow colour variable changes, so focus rings keep working. */
+html[data-theme="docuelevate"]:not(.dark) :is(.shadow, .shadow-sm, .shadow-md) {
+  --tw-shadow: var(--paper-shadow);
+}
+html[data-theme="docuelevate"]:not(.dark) :is(.shadow-lg, .shadow-xl, .hover\:shadow-md:hover) {
+  --tw-shadow: var(--paper-shadow-lg);
+}
+html[data-theme="docuelevate"]:not(.dark) .empty-state {
+  border: 0;
+  background-color: #fff;
+  box-shadow: var(--paper-shadow);
+}
+
+/* Plain tables (document list) lie on a sheet of paper too. */
+html[data-theme="docuelevate"]:not(.dark) .file-table {
+  background-color: #fff;
+  box-shadow: var(--paper-shadow);
+}
+
+/* Brand pictures belong to the DocuElevate look. Other themes (and white-label
+   installs that use one) show the .brand-art-fallback element instead. */
+.brand-art {
+  display: none;
+}
+html[data-theme="docuelevate"] .brand-art {
+  display: block;
+}
+html[data-theme="docuelevate"] .brand-art-fallback {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  html[data-theme="docuelevate"] .brand-art-wide {
+    display: none;
+  }
+}
+html.dark .brand-art {
+  filter: brightness(0.85);
 }
 
 /* ── Calm: petrol, quiet, generous ────────────────────────────────────────── */
