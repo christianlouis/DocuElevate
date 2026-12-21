@@ -88,23 +88,83 @@ def _home(client, user: dict, stripe_key: str | None = None) -> str:
     return response.text
 
 
+def _cards(html: str) -> list[str]:
+    """Return the keys of the task cards on the start page, in order."""
+    import re
+
+    return re.findall(r'id="start-task-([a-z]+)"', html)
+
+
+def _main(html: str) -> str:
+    return html.split("<main", 1)[-1].split("</main>", 1)[0]
+
+
+def _tribe(db_session, tribe_id: str, name: str, admin: str, inbox: int = 0) -> None:
+    """Create a shared Tribe administered by *admin* with *inbox* documents waiting for assignment."""
+    from app.models import Tenant, Tribe, TribeMembership
+
+    if db_session.get(Tenant, "default") is None:
+        db_session.add(Tenant(id="default", name="Default tenant"))
+    db_session.add(Tribe(id=tribe_id, tenant_id="default", name=name))
+    db_session.flush()
+    db_session.add(TribeMembership(tenant_id="default", tribe_id=tribe_id, user_id=admin, role="admin"))
+    for i in range(inbox):
+        db_session.add(
+            FileRecord(
+                filehash=f"inbox-{tribe_id}-{i}",
+                original_filename="scan.pdf",
+                local_filename="scan.pdf",
+                file_size=1,
+                owner_id=admin,
+                tenant_id="default",
+                tribe_id=tribe_id,
+                tribe_intake=True,
+                assignment_pending=True,
+                is_private=True,
+            )
+        )
+    db_session.commit()
+
+
 @pytest.mark.integration
-def test_fresh_account_sees_the_checklist(client, db_session):
-    html = _home(client, ALICE)
+def test_fresh_account_sees_greeting_and_task_cards(client, db_session):
+    html = _home(client, {**ALICE, "name": "Alice Example"})
 
-    assert 'id="start-checklist"' in html
-    assert "Connect a source" in html
-    assert "Connect a destination" in html
-    assert "Upload your first document" in html
-    assert "Look at the result" in html
-    assert "0 of 4 steps done" in html
-    assert "No documents yet" in html
-    assert "Nothing is waiting for you." in html
-    assert 'id="start-recent"' not in html
+    assert "Hello Alice, what do you want to do today?" in html
+    # Nothing waits, no Tribe, no admin: only the cards that are always useful plus setup.
+    cards = _cards(html)
+    assert cards[:2] == ["scan", "upload"]
+    assert "setup" in cards
+    assert "review" not in cards and "tribe" not in cards and "admin" not in cards
+    assert 'href="/account/separator-sheets"' in html
+    assert 'href="/setup/scanner"' in html
+    # The setup card leads to the first open step.
+    assert "Next step: Connect a source" in html
 
 
 @pytest.mark.integration
-def test_account_with_documents_sees_only_its_own(client, db_session):
+def test_greeting_without_a_usable_name(client, db_session):
+    html = _home(client, {"preferred_username": "alice@example.com", "is_admin": False})
+    assert "What do you want to do today?" in html
+    assert "alice@example.com, what" not in html
+
+
+@pytest.mark.integration
+def test_start_page_has_no_widgets_only_actions(client, db_session):
+    """Numbers, recent documents and the plan block are gone; every card is a link or a form."""
+    _add_file(db_session, "alice", "Alice invoice")
+    html = _main(_home(client, ALICE, stripe_key="sk_test_placeholder"))
+
+    for gone in ('id="start-recent"', 'id="start-plan"', 'id="start-instance"', "Your numbers", "Alice invoice"):
+        assert gone not in html
+    import re
+
+    for card in re.findall(r'<(article|form) id="start-task-[a-z]+"(.*?)</\1>', html, re.S):
+        assert "<a href=" in card[1] or 'role="search"' in card[1]
+
+
+@pytest.mark.integration
+def test_review_card_only_when_something_waits(client, db_session):
     archive = _add_destination(db_session, "alice", "Family archive")
     _add_file(
         db_session,
@@ -112,30 +172,37 @@ def test_account_with_documents_sees_only_its_own(client, db_session):
         "Alice invoice",
         {"send_to_all_destinations": "success", f"upload_to_user_integration_{archive.id}": "success"},
     )
+    assert "review" not in _cards(_home(client, ALICE))
+
     _add_file(db_session, "alice", "Alice broken scan", {"extract_text": "failure"})
-    bob_archive = _add_destination(db_session, "bob", "Bob secret vault", paused_reason="auth")
-    _add_file(
-        db_session,
-        "bob",
-        "Bob payslip",
-        {"send_to_all_destinations": "success", f"upload_to_user_integration_{bob_archive.id}": "success"},
-    )
+    _add_destination(db_session, "bob", "Bob secret vault", paused_reason="auth")
     _add_file(db_session, "bob", "Bob broken scan", {"extract_text": "failure"})
     _add_file(db_session, "bob", "Bob second failure", {"extract_text": "failure"})
+    # The counts are cached for 30 seconds (Redis in CI); a new failure arrives without an invalidation.
+    from app.utils.start_page import invalidate_attention_counts
+
+    with _signed_in(ALICE):  # the cache key includes the multi-user switch
+        invalidate_attention_counts("alice")
 
     html = _home(client, ALICE)
+    assert "review" in _cards(html)
+    card = html.split('id="start-task-review"', 1)[1].split("</article>", 1)[0]
+    # Alice has one failed document; Bob's failures and paused destination are not hers.
+    assert 'href="/attention/failed"' in card
+    assert ">1<" in card.replace(" ", "").replace("\n", "")
+    assert "Bob" not in html
 
-    assert 'id="start-recent"' in html
-    assert "Alice invoice" in html
-    assert "Alice broken scan" in html
-    assert "Filed in: Family archive" in html
-    assert "Bob payslip" not in html
-    assert "Bob broken scan" not in html
-    assert "Bob secret vault" not in html
-    # Alice has one failed document, Bob's two failures and his paused destination are not hers.
-    assert "Documents that failed" in html
-    assert "Destinations to reconnect" not in html
-    assert "Nothing is waiting for you." not in html
+
+@pytest.mark.integration
+def test_review_card_leads_to_the_longest_list(client, db_session):
+    failed = _add_file(db_session, "alice", "Broken", {"extract_text": "failure"})
+    for i in range(2):
+        record = _add_file(db_session, "alice", f"Unsure {i}")
+        db_session.add(DocumentReviewItem(file_id=record.id, reason="low", status="pending"))
+    db_session.commit()
+    assert failed.id
+    card = _home(client, ALICE).split('id="start-task-review"', 1)[1].split("</article>", 1)[0]
+    assert 'href="/attention/review"' in card
 
 
 @pytest.mark.unit
@@ -160,52 +227,72 @@ def test_attention_counts_are_owner_scoped(db_session):
     assert attention["failed"] == 1
     assert attention["delivery_incomplete"] == 1
     assert attention["review_count"] == 1
-    assert [item["name"] for item in attention["review_items"]] == ["Mine"]
-    assert [dest["name"] for dest in attention["paused_destinations"]] == ["My Dropbox"]
-    assert attention["paused_destinations"][0]["reason"] == "auth"
+    assert attention["paused_count"] == 1
     assert attention["total"] == 4
-    assert {doc["name"] for doc in data["recent"]} == {"Mine", "Undelivered"}
-    statuses = {doc["name"]: doc["status"] for doc in data["recent"]}
-    assert statuses == {"Mine": "failed", "Undelivered": "delivery_incomplete"}
+    assert data["checklist"]["steps"][-1]["href"] == f"/files/{mine.id + 1}"
 
 
 @pytest.mark.integration
-def test_non_admin_sees_no_instance_wide_number(client, db_session):
-    _add_file(db_session, "alice", "Alice invoice")
-    for i in range(7):
-        _add_file(db_session, "bob", f"Bob document {i}")
+def test_tribe_card_for_tribe_admins_with_inbox_count(client, db_session):
+    _tribe(db_session, "fam", "Familie Krakau", admin="alice", inbox=3)
+    _tribe(db_session, "theirs", "Bobs Tribe", admin="bob", inbox=5)
 
     html = _home(client, ALICE)
+    assert "tribe" in _cards(html)
+    card = html.split('id="start-task-tribe"', 1)[1].split("</article>", 1)[0]
+    assert "Manage Tribe" in card
+    assert "Familie Krakau" in card
+    assert "3 documents wait for an assignment" in card
+    assert 'href="/tribe/fam/inbox"' in card
+    assert "Bobs Tribe" not in html
 
-    assert 'id="start-instance"' not in html
-    assert "Whole instance" not in html
-    assert "/admin" not in html.split("<main", 1)[-1].split("</main>", 1)[0]
+    # Carol is a member of the Tribe, not an admin: no card for her.
+    from app.models import TribeMembership
+
+    db_session.add(TribeMembership(tenant_id="default", tribe_id="fam", user_id="carol", role="member"))
+    db_session.commit()
+    assert "tribe" not in _cards(_home(client, {"preferred_username": "carol", "is_admin": False}))
 
 
 @pytest.mark.integration
-def test_admin_gets_one_line_that_leads_to_the_admin_overview(client, db_session):
-    _add_file(db_session, "alice", "Alice invoice")
-    _add_file(db_session, "bob", "Bob payslip")
+def test_tribe_card_without_inbox_and_with_several_tribes(client, db_session):
+    _tribe(db_session, "fam", "Familie Krakau", admin="alice")
+    card = _home(client, ALICE).split('id="start-task-tribe"', 1)[1].split("</article>", 1)[0]
+    assert 'href="/tribe/fam"' in card
+    assert "wait for an assignment" not in card
 
+    _tribe(db_session, "club", "Verein", admin="alice", inbox=1)
+    card = _home(client, ALICE).split('id="start-task-tribe"', 1)[1].split("</article>", 1)[0]
+    assert 'href="/tribe"' in card
+
+
+@pytest.mark.integration
+def test_admin_card_only_for_admins(client, db_session):
+    assert "admin" not in _cards(_home(client, ALICE))
+    assert "/admin" not in _main(_home(client, ALICE))
     html = _home(client, {"preferred_username": "alice", "is_admin": True})
-
-    assert 'id="start-instance"' in html
-    assert "Whole instance: 2 documents, 2 accounts." in html
-    assert "Bob payslip" not in html
+    assert _cards(html)[-1] == "admin"
+    assert 'href="/admin"' in html
 
 
 @pytest.mark.integration
-def test_upgrade_hint_only_when_billing_is_configured(client, db_session):
-    _add_file(db_session, "alice", "Alice invoice")
+def test_find_card_only_with_search(client, db_session):
+    with patch.object(settings, "enable_search", True):
+        html = _home(client, ALICE)
+    assert "find" in _cards(html)
+    assert 'action="/search"' in html and 'name="q"' in html
+    with patch.object(settings, "enable_search", False):
+        assert "find" not in _cards(_home(client, ALICE))
 
-    without_billing = _home(client, ALICE)
-    assert 'id="start-plan"' not in without_billing
-    assert 'id="start-upgrade"' not in without_billing
-    assert "/pricing" not in without_billing.split("<main", 1)[-1].split("</main>", 1)[0]
 
-    with_billing = _home(client, ALICE, stripe_key="sk_test_placeholder")
-    assert 'id="start-plan"' in with_billing
-    assert 'id="start-upgrade"' in with_billing
+@pytest.mark.integration
+def test_tribe_page_links_to_separator_sheets(client, db_session):
+    _tribe(db_session, "fam", "Familie Krakau", admin="alice")
+    with _signed_in(ALICE), patch("app.views.tribe_manage.get_current_owner_id", return_value="alice"):
+        response = client.get("/tribe/fam")
+    assert response.status_code == 200
+    assert 'id="tribe-print-sheets"' in response.text
+    assert 'href="/account/separator-sheets"' in response.text
 
 
 @pytest.mark.integration
@@ -216,16 +303,18 @@ def test_checklist_disappears_when_dismissed_or_complete(client, db_session):
     assert response.json()["dismissed"] is True
     profile = db_session.query(UserProfile).filter(UserProfile.user_id == "alice").one()
     assert json.loads(profile.onboarding_journey_state)["start_checklist"]["dismissed"] is True
-    assert 'id="start-checklist"' not in _home(client, ALICE)
+    assert "setup" not in _cards(_home(client, ALICE))
 
-    # Bob did every step: the checklist is gone without dismissing it.
+    # Bob did every step: the card is gone without dismissing it.
     db_session.add(UserIntegration(owner_id="bob", direction="SOURCE", integration_type="IMAP", name="Mail"))
     _add_destination(db_session, "bob", "Archive")
     _add_file(db_session, "bob", "Bob payslip")
-    assert "3 of 4 steps done" in _home(client, BOB)
+    html = _home(client, BOB)
+    assert "Next step: Look at the result" in html
+    assert "resultOpened()" in html
     with _signed_in(BOB):
         assert client.post("/api/onboarding/start-checklist", json={"action": "result_viewed"}).status_code == 200
-    assert 'id="start-checklist"' not in _home(client, BOB)
+    assert "setup" not in _cards(_home(client, BOB))
 
 
 @pytest.mark.integration
@@ -236,14 +325,12 @@ def test_checklist_state_rejects_unknown_actions(client, db_session):
 
 
 @pytest.mark.integration
-def test_load_error_is_not_shown_as_nothing_waiting(client, db_session):
-    """A failed read must show an error with a retry link, not success and zero counts."""
+def test_load_error_is_shown_above_the_cards(client, db_session):
+    """A failed read shows an error with a retry link; the cards that need no data stay."""
     with patch("app.utils.start_page.build_start_page", side_effect=RuntimeError("db down")):
         html = _home(client, ALICE)
 
     assert "We could not load your tasks." in html
     assert "Try again" in html
-    assert "Nothing is waiting for you." not in html
-    assert "No documents yet" not in html
-    assert "Recent documents could not be loaded." in html
-    assert "–" in html
+    assert {"scan", "upload"} <= set(_cards(html))
+    assert "review" not in _cards(html)

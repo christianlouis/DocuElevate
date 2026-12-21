@@ -61,13 +61,29 @@ If you can't remember your username:
 ### Main Interface
 
 The main menu has three entries:
-- **Start**: what needs you (your failed documents, documents not filed everywhere, documents waiting for your
-  review, destinations to reconnect), your most recent documents with status and where they were filed, your own
-  numbers, and a setup checklist for new accounts that disappears once it is complete or you hide it
+- **Start**: asks "What do you want to do today?" and shows task cards (see [Start page](#start-page))
 - **Documents**: For viewing, searching and managing processed documents
 - **Sources and destinations**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
   account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan
+
+### Start page
+
+The start page greets you with "Hello <name>, what do you want to do today?" and shows only task cards.
+Each card leads to one thing to do; a number on a card says how much is waiting. A card appears only
+when it has something for you:
+
+| Card | Shown | Leads to |
+|---|---|---|
+| **Prepare a scan** | always | printing separator sheets (`/account/separator-sheets`); the second link opens the scanner guide |
+| **Check documents** | when documents failed, wait for review or were not filed everywhere, or a destination is paused | the work list with the most documents (`/attention/review`, `/attention/failed` or `/attention/delivery`) |
+| **Upload** | always | the upload page |
+| **Find a document** | when full text search is set up | a search field that opens the search page |
+| **Manage Tribe** | when you are an admin of a Tribe | your Tribe's inbox when documents wait for an assignment, else its management page; with several Tribes the list of them |
+| **Prepare taxes** | January to July, when tax and deadlines are switched on | last year's tax folder |
+| **Deadlines** | when dates or payments are overdue or due within 14 days | the deadlines list |
+| **Continue setup** | for a new account, until setup is complete or you hide it | the next open setup step |
+| **Admin** | administrators only | the admin area |
 
 The Start page can reuse your failed document and incomplete delivery counts for up to 30 seconds.
 Deleting a document, retrying processing or delivery, or resolving a review clears your cached counts.
@@ -98,7 +114,7 @@ metadata can give an incorrect document date on those versions.
 
 ### Work lists
 
-On **Start**, open **Documents not filed everywhere** to see your newest 500 affected documents,
+On **Start**, open **Check documents** (or go to `/attention/delivery`) to see your newest 500 affected documents,
 grouped by destination and cause. A document can appear under more than one destination.
 Open its name to see the summary and return to the list afterwards.
 
@@ -116,7 +132,7 @@ Open its name to see the summary and return to the list afterwards.
 If only part of a group succeeds, the list marks the confirmed actions and keeps the remaining
 rows available. Refresh to see the latest status before retrying.
 
-On **Start**, select **Documents that failed** to open your failed documents grouped by cause.
+Open **Documents that failed** (`/attention/failed`, reached from **Start → Check documents**) to open your failed documents grouped by cause.
 The list shows the newest 500 entries, including copies. Each group explains what to do next.
 Open a document to inspect it, retry one entry or use **Try all again** where a retry can help.
 **Try all again** keeps each document at its current recognition level. **Process group one level higher**
@@ -130,7 +146,7 @@ file name and size to identify possible copies. Check the entries before confirm
 
 #### Unlock a password-protected PDF
 
-Open **Start → Documents that failed**. Under **Password-protected PDFs**, enter the password
+Open **Documents that failed** (`/attention/failed`). Under **Password-protected PDFs**, enter the password
 and select **Unlock** next to one document. You can also enter the password in the failure box
 on the document page. The filed PDF will open without a password. By default, DocuElevate
 uses the password for this request only.
@@ -825,8 +841,7 @@ restored when a configuration change needs to be rolled back.
 
 AI metadata includes an extraction confidence score. Documents below
 `CONFIDENCE_REVIEW_THRESHOLD` (70 by default) are queued once for human review.
-On the start page, open the review heading or the link below the first three
-documents. The list shows your own pending reviews, 25 per page. Sort by date
+Open **Check documents** on the start page, or go to `/attention/review`. The list shows your own pending reviews, 25 per page. Sort by date
 or confidence. **Nothing recognised** groups documents with zero confidence
 or no text. **Unsure** shows the rest.
 

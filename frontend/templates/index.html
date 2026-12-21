@@ -136,270 +136,95 @@
 
 {% else %}
 {# ══════════════════════════════════════════════════════════════════════════ #}
-{# START PAGE of a signed-in user (#1410): what needs them, what arrived,    #}
-{# and the setup steps that are still open. Own documents only.             #}
+{# START PAGE of a signed-in user (#1623): "What do you want to do today?"  #}
+{# Only task cards; each leads to one thing to do. The cards come from      #}
+{# START_TASKS in app/views/start_tasks.py.                                  #}
 {# ══════════════════════════════════════════════════════════════════════════ #}
 {% import "components/ui.html" as ui %}
 
-  {# Upload and the document list are in the main menu on every page, so the header needs no buttons. #}
-  {{ ui.page_header(_("index.start_heading"), subtitle=_("index.start_subtitle")) }}
+  <h1 id="start-greeting" class="mb-6 text-2xl font-bold text-gray-900 dark:text-white">
+    {% if greeting_name %}{{ _("start.greeting", name=greeting_name) }}{% else %}{{ _("start.greeting_anonymous") }}{% endif %}
+  </h1>
 
-  {# Administrators get one line about the whole instance; the numbers live on /admin. #}
-  {% if is_admin and platform_stats %}
-  <p id="start-instance" class="-mt-2 mb-6 text-sm text-gray-500">
-    <i class="fas fa-shield-halved mr-1" aria-hidden="true"></i>
-    {{ _("index.start_instance_line", documents=format_number_l10n(platform_stats.processed_files), accounts=format_number_l10n(platform_stats.unique_users)) }}
-    <a href="/admin" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.start_instance_link") }}</a>
-  </p>
-  {% endif %}
-
-  {# ── Setup checklist for a new account ─────────────────────────────────── #}
-  {% if checklist.show %}
-  {% set others_done = checklist.done_count == checklist.total - 1 and not checklist.steps[-1].done %}
-  {% call ui.card(padding="md", extra_class="mb-8", attrs={
-      "id": "start-checklist",
-      "aria-labelledby": "start-checklist-title",
-      "x-data": "startChecklist(" ~ ("true" if checklist.server_state else "false") ~ ", " ~ ("true" if others_done else "false") ~ ")",
-      "x-show": "!hidden",
-  }) %}
-    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0">
-        <h2 id="start-checklist-title" class="text-lg font-semibold text-gray-900">{{ _("index.checklist_title") }}</h2>
-        <p class="mt-1 text-sm text-gray-500">
-          {{ _("index.checklist_progress", done=checklist.done_count, total=checklist.total) }}
-        </p>
-      </div>
-      {{ ui.button(_("index.checklist_dismiss"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "dismiss()"}) }}
-    </div>
-    <ol class="divide-y divide-gray-100">
-      {% for step in checklist.steps %}
-      <li class="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
-        <div class="flex min-w-0 flex-1 items-start gap-3">
-          {% if step.done %}
-          <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:text-green-300">
-            <i class="fas fa-check" aria-hidden="true"></i>
-          </span>
-          {% else %}
-          <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-semibold text-gray-600"
-                aria-hidden="true">{{ loop.index }}</span>
-          {% endif %}
-          <div class="min-w-0">
-            <p class="text-sm font-semibold text-gray-900">{{ _("index.checklist_" ~ step.key) }}</p>
-            <p class="text-sm text-gray-500">{{ _("index.checklist_" ~ step.key ~ "_desc") }}</p>
-          </div>
-        </div>
-        <div class="flex-shrink-0 pl-11 sm:pl-0">
-          {% if step.done %}
-          {{ ui.badge(_("index.checklist_done"), tone="success") }}
-          {% elif step.key == "result" %}
-          {{ ui.button(_("index.checklist_result_action"), variant="secondary", size="sm", href=step.href, attrs={"@click": "resultOpened()"}) }}
-          {% else %}
-          {{ ui.button(_("index.checklist_" ~ step.key ~ "_action"), variant="secondary", size="sm", href=step.href) }}
-          {% endif %}
-        </div>
-      </li>
-      {% endfor %}
-    </ol>
+  {% if start_page_error %}
+  <div class="mb-6">
+  {% call ui.alert(_("index.load_failed"), tone="danger") %}
+    <a href="/" class="mt-2 inline-flex items-center gap-1 font-medium underline">
+      <i class="fas fa-rotate-right" aria-hidden="true"></i>{{ _("index.load_retry") }}
+    </a>
   {% endcall %}
+  </div>
   {% endif %}
 
-  {# ── Needs me ──────────────────────────────────────────────────────────── #}
-  <section class="mb-8" aria-labelledby="start-attention-title">
-    <h2 id="start-attention-title" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
-      {{ _("index.attention_title") }}
-    </h2>
-    {% if start_page_error %}
-    {% call ui.alert(_("index.load_failed"), tone="danger") %}
-      <a href="/" class="mt-2 inline-flex items-center gap-1 font-medium underline">
-        <i class="fas fa-rotate-right" aria-hidden="true"></i>{{ _("index.load_retry") }}
-      </a>
-    {% endcall %}
-    {% elif attention.total == 0 %}
-    {{ ui.alert(_("index.attention_none"), tone="success") }}
-    {% else %}
-    {% if attention.failed or attention.delivery_incomplete or attention.paused_destinations %}
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {% if attention.failed %}
-      {{ ui.stat_tile(_("index.attention_failed"), format_number_l10n(attention.failed), icon="fas fa-circle-xmark",
-                      tone="danger", hint=_("index.attention_failed_hint"), href="/attention/failed") }}
-      {% endif %}
-      {% if attention.delivery_incomplete %}
-      {{ ui.stat_tile(_("index.attention_undelivered"), format_number_l10n(attention.delivery_incomplete), icon="fas fa-truck",
-                      tone="warning", hint=_("index.attention_undelivered_hint"), href="/attention/delivery") }}
-      {% endif %}
-      {% if attention.paused_destinations %}
-      {% set paused_names = [] %}
-      {% for dest in attention.paused_destinations %}
-        {% set _ignored = paused_names.append(dest.name ~ " (" ~ _("index.attention_paused_" ~ dest.reason) ~ ")") %}
-      {% endfor %}
-      {{ ui.stat_tile(_("index.attention_paused"), attention.paused_destinations | length, icon="fas fa-plug-circle-exclamation",
-                      tone="warning", hint=paused_names | join(", "), href="/integrations") }}
-      {% endif %}
-    </div>
-    {% endif %}
-
-    {% if attention.review_count %}
-    {% call ui.card(padding="none", tag="div", extra_class="mt-4", attrs={"id": "start-review"}) %}
-      <div class="flex items-center gap-3 px-4 pt-4">
-        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:text-blue-300">
-          <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+  {% set others_done = checklist.done_count == checklist.total - 1 and checklist.steps and not checklist.steps[-1].done %}
+  {% set next_step = (checklist.steps | rejectattr("done") | first) if checklist.steps else none %}
+  <div id="start-tasks" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for task in tasks %}
+    {% if task.search %}
+    <form id="start-task-{{ task.key }}" action="{{ task.path }}" method="get" role="search"
+          class="flex flex-col gap-3 rounded-lg bg-white p-4 shadow">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:text-indigo-300">
+          <i class="{{ task.icon }}" aria-hidden="true"></i>
         </span>
-        <div class="min-w-0">
-          <h3 class="text-sm font-semibold text-gray-900">
-            <a href="/attention/review" class="text-blue-600 hover:underline dark:text-blue-400">
-              {{ _("index.attention_review", count=format_number_l10n(attention.review_count)) }}
-            </a>
-          </h3>
-          <p class="text-xs text-gray-500">{{ _("index.attention_review_hint") }}</p>
-        </div>
+        <span class="min-w-0">
+          <label for="start-search" class="block text-sm font-semibold text-gray-900">{{ _("start.task." ~ task.key) }}</label>
+          <span class="block text-sm text-gray-500">{{ _("start.task." ~ task.key ~ "_desc") }}</span>
+        </span>
       </div>
-      <ul class="mt-2 divide-y divide-gray-100">
-        {% for item in attention.review_items %}
-        <li class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center" x-data="startReviewItem({{ item.id }})" x-show="!done">
-          <div class="min-w-0 flex-1">
-            <a href="/files/{{ item.file_id }}"
-               class="block truncate text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">{{ item.name }}</a>
-            {% if item.confidence is not none %}
-            <p class="text-xs text-gray-500">{{ _("index.attention_review_confidence", score=item.confidence) }}</p>
-            {% endif %}
-            <p class="text-xs text-red-800" role="alert" x-show="failed" style="display: none">{{ _("index.attention_review_error") }}</p>
-          </div>
-          {{ ui.button(_("index.attention_review_done"), variant="secondary", size="sm", icon="fas fa-check",
-                       attrs={"@click": "resolve()", ":disabled": "busy"}) }}
-        </li>
-        {% endfor %}
-      </ul>
-      {% if attention.review_count > attention.review_items | length %}
-      <p class="px-4 pb-4 pt-1 text-xs text-gray-500">
-        <a href="/attention/review" class="text-blue-600 hover:underline dark:text-blue-400">
-          {{ _("index.attention_review_more", count=format_number_l10n(attention.review_count - attention.review_items | length)) }}
-        </a>
-      </p>
-      {% endif %}
-    {% endcall %}
-    {% endif %}
-    {% endif %}
-    {% if upcoming_count and not start_page_error and feature_enabled("tax_and_deadlines") %}
-    <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {{ ui.stat_tile(_("index.upcoming"), format_number_l10n(upcoming_count), icon="fas fa-calendar-check",
-                      tone="info", hint=_("index.upcoming_hint"), href="/upcoming") }}
-    </div>
-    {% endif %}
-    {% if tax_link_year and not start_page_error and feature_enabled("tax_and_deadlines") %}
-    <p class="mt-4 text-sm text-gray-600">
-      <a class="text-blue-600 hover:underline dark:text-blue-400" href="/tax/{{ tax_link_year }}">
-        <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>{{ _("index.tax_link", year=tax_link_year) }}
-      </a>
-    </p>
-    {% endif %}
-  </section>
-
-  {# ── Recently received ─────────────────────────────────────────────────── #}
-  <section class="mb-8" aria-labelledby="start-recent-title">
-    <div class="mb-3 flex items-center justify-between gap-3">
-      <h2 id="start-recent-title" class="text-sm font-semibold uppercase tracking-wider text-gray-500">
-        {{ _("index.recent_title") }}
-      </h2>
-      {% if recent_documents %}
-      <a href="/files" class="text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _("index.recent_all") }}</a>
-      {% endif %}
-    </div>
-    {% if start_page_error %}
-    <p class="text-sm text-gray-500">{{ _("index.load_failed_short") }}</p>
-    {% elif recent_documents %}
-    {% set status_tones = {
-      "completed": "success", "processing": "info", "pending": "neutral",
-      "failed": "danger", "delivery_incomplete": "warning", "duplicate": "neutral",
-    } %}
-    {% call ui.card(padding="none", tag="div", attrs={"id": "start-recent"}) %}
-      <ul class="divide-y divide-gray-100">
-        {% for doc in recent_documents %}
-        <li class="flex items-start gap-3 px-4 py-3">
-          <span class="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:text-indigo-300">
-            <i class="fas fa-file-lines" aria-hidden="true"></i>
-          </span>
-          <div class="min-w-0 flex-1 sm:flex sm:items-start sm:gap-3">
-            <div class="min-w-0 flex-1">
-              <a href="/files/{{ doc.id }}"
-                 class="block truncate text-sm font-medium text-gray-900 hover:text-blue-600 hover:underline">{{ doc.name }}</a>
-              <p class="text-xs text-gray-500">
-                {{ format_date_l10n(doc.created_at, short=True) }}
-                {% if doc.filed_at or doc.filed_elsewhere %}
-                {% set places = doc.filed_at + ([_("index.recent_filed_other")] if doc.filed_elsewhere else []) %}
-                · {{ _("index.recent_filed_in", places=places | join(", ")) }}
-                {% elif doc.status == "completed" %}
-                · {{ _("index.recent_not_filed") }}
-                {% endif %}
-              </p>
-            </div>
-            <div class="mt-1 flex-shrink-0 sm:mt-0">
-              {{ ui.badge(_("index.doc_status_" ~ doc.status), tone=status_tones.get(doc.status, "neutral")) }}
-            </div>
-          </div>
-        </li>
-        {% endfor %}
-      </ul>
-    {% endcall %}
+      <div class="flex gap-2">
+        <input id="start-search" type="search" name="q" maxlength="512" autocomplete="off"
+               placeholder="{{ _('start.task.find_placeholder') }}"
+               class="min-w-0 flex-1 rounded-md border border-gray-300 px-3 py-1.5 text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500">
+        {{ ui.button(_("start.task.find_submit"), type="submit", size="sm", icon="fas fa-magnifying-glass") }}
+      </div>
+    </form>
     {% else %}
-    {% call ui.empty_state(_("index.recent_empty_title"), description=_("index.recent_empty_hint"), icon="fas fa-inbox") %}
-      {{ ui.button(_("index.recent_empty_action"), variant="secondary", href=upload_path, icon="fas fa-upload") }}
-    {% endcall %}
-    {% endif %}
-  </section>
-
-  {# ── Own numbers ───────────────────────────────────────────────────────── #}
-  <section class="mb-8" aria-labelledby="start-numbers-title">
-    <h2 id="start-numbers-title" class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
-      {{ _("index.numbers_title") }}
-    </h2>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      {% set unknown = "–" %}
-      {{ ui.stat_tile(_("index.numbers_today"), unknown if start_page_error else format_number_l10n(stats.files_today | default(0)), icon="fas fa-calendar-day", tone="info") }}
-      {{ ui.stat_tile(_("index.numbers_month"), unknown if start_page_error else format_number_l10n(stats.files_month | default(0)), icon="fas fa-calendar-days", tone="info") }}
-      {{ ui.stat_tile(_("index.numbers_total"), unknown if start_page_error else format_number_l10n(stats.processed_files | default(0)), icon="fas fa-file-lines", tone="neutral") }}
-    </div>
-
-    {# Plan usage and upgrade hints exist only where billing is configured. #}
-    {% if billing_configured and user_tier and user_usage %}
-    {% set meters = [
-      ("index.usage_month", user_usage.month, user_tier.monthly_upload_limit),
-      ("index.usage_today", user_usage.today, user_tier.daily_upload_limit),
-      ("index.usage_lifetime", user_usage.lifetime, user_tier.lifetime_file_limit),
-    ] %}
-    {% call ui.card(padding="md", tag="div", extra_class="mt-4", attrs={"id": "start-plan"}) %}
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <h3 class="text-sm font-semibold text-gray-900">{{ _("index.plan_title") }}</h3>
-          {{ ui.badge(user_tier.name, tone="info") }}
-        </div>
-        <div class="flex flex-wrap items-center gap-4 text-sm">
-          <a href="/account/plan" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_details") }}</a>
-          {% if can_upgrade %}
-          <a id="start-upgrade" href="/pricing" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("index.plan_upgrade") }}</a>
-          {% endif %}
-        </div>
-      </div>
-      <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {% for label_key, used, limit in meters %}
-        {% if limit and limit > 0 %}
-        {% set pct = [((used / limit) * 100) | int, 100] | min %}
-        <div>
-          <dt class="text-xs text-gray-500">{{ _(label_key) }}</dt>
-          <dd class="mt-1 text-sm font-semibold text-gray-900">
-            {{ _("index.plan_used_of", used=format_number_l10n(used), limit=format_number_l10n(limit)) }}
-          </dd>
-          <div class="mt-2 h-2 w-full rounded-full bg-gray-100" role="progressbar" aria-label="{{ _(label_key) }}"
-               aria-valuemin="0" aria-valuenow="{{ used }}" aria-valuemax="{{ limit }}">
-            <div class="h-2 rounded-full {% if pct >= 90 %}bg-red-600{% elif pct >= 70 %}bg-yellow-500{% else %}bg-blue-600{% endif %}"
-                 style="width: {{ pct }}%"></div>
-          </div>
-        </div>
+    {% set is_setup = task.key == "setup" %}
+    <article id="start-task-{{ task.key }}"
+             class="relative flex items-start gap-3 rounded-lg bg-white p-4 shadow transition hover:shadow-md focus-within:ring-2 focus-within:ring-blue-500"
+             {% if is_setup %}x-data="startChecklist({{ 'true' if checklist.server_state else 'false' }}, {{ 'true' if others_done else 'false' }})" x-show="!hidden"{% endif %}>
+      <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {% if task.key == 'review' %}bg-red-50 text-red-600 dark:text-red-300{% else %}bg-indigo-50 text-indigo-600 dark:text-indigo-300{% endif %}">
+        <i class="{{ task.icon }}" aria-hidden="true"></i>
+      </span>
+      <div class="min-w-0 flex-1">
+        <h2 class="text-sm font-semibold text-gray-900">
+          {# The link covers the whole card (after:inset-0), so the card is one click target. #}
+          <a href="{{ task.path }}" class="after:absolute after:inset-0 after:content-[''] focus:outline-none"
+             {% if is_setup and next_step and next_step.key == "result" %}@click="resultOpened()"{% endif %}>
+            {%- if task.key == "tax" -%}
+              {{ _("start.task.tax", year=task.year) }}
+            {%- else -%}
+              {{ _("start.task." ~ task.key) }}
+            {%- endif -%}
+          </a>
+        </h2>
+        <p class="text-sm text-gray-500">
+          {%- if task.name -%}
+            {{ task.name }}
+          {%- elif is_setup and next_step -%}
+            {{ _("start.task.setup_next", step=_("index.checklist_" ~ next_step.key)) }}
+          {%- else -%}
+            {{ _("start.task." ~ task.key ~ "_desc") }}
+          {%- endif -%}
+        </p>
+        {% if task.key == "tribe" and task.count %}
+        <p class="text-sm text-gray-500">{{ _("start.task.tribe_inbox", count=format_number_l10n(task.count)) }}</p>
         {% endif %}
-        {% endfor %}
-      </dl>
-    {% endcall %}
+        {% if task.secondary %}
+        <a href="{{ task.secondary[1] }}" class="relative z-10 mt-1 inline-block text-sm text-blue-600 hover:underline dark:text-blue-400">{{ _(task.secondary[0]) }}</a>
+        {% endif %}
+        {% if is_setup %}
+        <button type="button" class="relative z-10 mt-1 text-sm text-gray-500 hover:underline" @click="dismiss()">{{ _("index.checklist_dismiss") }}</button>
+        {% endif %}
+      </div>
+      {% if task.count %}
+      {{ ui.badge(format_number_l10n(task.count), tone="danger" if task.key == "review" else "info") }}
+      {% endif %}
+    </article>
     {% endif %}
-  </section>
+    {% endfor %}
+  </div>
 
 {% endif %}{# end public landing / start page #}
 

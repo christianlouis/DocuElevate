@@ -229,9 +229,9 @@ def test_pagination_and_home_links(client: TestClient, db_session: Session) -> N
         patch("app.utils.settings_service.get_setting_from_db", return_value="1"),
     ):
         home = client.get("/").text
-    assert home.count('href="/attention/review"') >= 2
-    assert "and 23 more" in home
-    assert f'href="/files/{items[-1].file_id}"' in home
+    # The start page card (#1623) leads to the review list and shows the total.
+    card = home.split('id="start-task-review"', 1)[1].split("</article>", 1)[0]
+    assert 'href="/attention/review"' in card and ">26<" in card.replace(" ", "").replace("\n", "")
     assert client.post(QUEUE + f"{items[-1].id}/resolve", json={}).status_code == 200
     assert client.get(PAGE + "?page=2").context["page"] == 1
 

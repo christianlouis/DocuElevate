@@ -14,8 +14,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import exists
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 
 from app.api.tribes import _current_user_id, _require_admin
 from app.config import settings
@@ -23,7 +22,14 @@ from app.database import get_db
 from app.models import FileRecord, LearnedIdentifier
 from app.utils.document_transfer import drop_vector_chunks, queue_vector_reindex
 from app.utils.learned_identifiers import learn, suggest
-from app.utils.tribe_inbox import AUDIENCE_TRIBE, REASON_TRIBE_ASSIGNMENT, assign, members, pending_admins
+from app.utils.tribe_inbox import (
+    AUDIENCE_TRIBE,
+    REASON_TRIBE_ASSIGNMENT,
+    assign,
+    members,
+    pending_admins,
+    pending_inbox_filter,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/tribes/{tribe_id}/inbox", tags=["Tribe inbox"])
@@ -38,14 +44,7 @@ class AssignBody(BaseModel):
 
 
 def _pending_query(db: Session, tribe_id: str):
-    child = aliased(FileRecord)
-    has_parts = exists().where(child.split_parent_id == FileRecord.id)
-    return db.query(FileRecord).filter(
-        FileRecord.tribe_id == tribe_id,
-        FileRecord.tribe_intake.is_(True),
-        FileRecord.assignment_pending.is_(True),
-        ~has_parts,
-    )
+    return db.query(FileRecord).filter(FileRecord.tribe_id == tribe_id, *pending_inbox_filter())
 
 
 @router.get("")

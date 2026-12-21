@@ -104,7 +104,7 @@ def _home(client: TestClient, db: Session, owner: str) -> list[str]:
         response = client.get("/", follow_redirects=False)
     assert response.status_code == 200
     assert "We could not load your tasks." not in response.text
-    assert ("Documents that failed" in response.text) == (owner == "alice")
+    assert ('id="start-task-review"' in response.text) == (owner == "alice")
     return queries
 
 
@@ -120,8 +120,9 @@ def test_start_page_sql_budget(client: TestClient, db_session: Session, redis_ca
         cold = _home(client, db_session, "alice")
         warm = _home(client, db_session, "alice")
         _home(client, db_session, "bob")
-    # 12 before the "coming up" tile (#1524) added one cached count query.
-    assert len(cold) <= 13
+    # 13 before the task cards (#1623); the Tribe card adds one query, the removed
+    # recent list, review preview and number tiles save three (measured: 11 cold, 9 warm).
+    assert len(cold) <= 11
     assert len(warm) < len(cold)
     assert sorted(call.args[1] for call in redis_cache.setex.call_args_list) == [30, 30, 30, 30, 60]
     providers.assert_called_once()

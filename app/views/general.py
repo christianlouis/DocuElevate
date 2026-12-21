@@ -3,18 +3,17 @@ General routes for the application homepage and basic pages.
 """
 
 import hashlib
-from datetime import date, datetime, time, timezone
+from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
-from sqlalchemy import case, func
-from sqlalchemy.orm import Query, Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.utils.cache import cache_get, cache_set
 from app.utils.config_validator import get_provider_status, validate_storage_configs
 from app.utils.user_scope import get_current_owner_id
-from app.views.account_nav import billing_configured as is_billing_configured
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 
 router = APIRouter()
@@ -63,114 +62,94 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
 
     integration_counts = _integration_counts()
 
-    from app.auth import get_admin_user
+    from app.auth import get_admin_user, get_current_user
     from app.config import settings
     from app.models import FileRecord, UserProfile
+    from app.utils.features import feature_availability, feature_enabled
     from app.utils.start_page import build_start_page, empty_start_page, own_files
-
-    today = datetime.now(timezone.utc).date()
+    from app.utils.tribe_inbox import pending_inbox_counts
+    from app.views.start_tasks import StartContext, build_start_tasks
+    from app.views.tribe_manage import managed_tribes
 
     # Admin status goes through get_current_user() so a revoked session cannot
-    # keep seeing instance-wide numbers.
+    # keep the admin card.
     is_admin = get_admin_user(request) is not None
     owner_id = get_current_owner_id(request)
-    day_start = datetime.combine(today, time.min, tzinfo=timezone.utc)
-    month_start = day_start.replace(day=1)
+    today = date.today()
 
-    def _file_counts(base: Query) -> dict[str, int]:
-        """Count the files of *base* in total, today and this month with one query."""
-        total, files_today, files_month = base.with_entities(
-            func.count(FileRecord.id),
-            func.sum(case((FileRecord.created_at >= day_start, 1), else_=0)),
-            func.sum(case((FileRecord.created_at >= month_start, 1), else_=0)),
-        ).one()
-        return {
-            "processed_files": int(total or 0),
-            "files_today": int(files_today or 0),
-            "files_month": int(files_month or 0),
-        }
-
-    empty_counts = {"processed_files": 0, "files_today": 0, "files_month": 0}
-    platform_stats: dict[str, int] | None = None
     start_page = empty_start_page()
+    tribes: list[dict] = []
     # True when the start page data could not be read. The template then shows an
-    # error with a retry link instead of "nothing waiting" and zero counts.
+    # error with a retry link above the cards that need no data.
     start_page_error = False
-    profile: UserProfile | None = None
     try:
         # Everything a signed-in user sees covers only their own documents.
         # In single-user mode the owner filters are no-ops.
-        own_counts = _file_counts(own_files(db.query(FileRecord.id), request, owner_id))
-        if owner_id:
-            profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+        document_count = own_files(db.query(func.count(FileRecord.id)), request, owner_id).scalar() or 0
+        profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first() if owner_id else None
         start_page = build_start_page(
             db,
             request,
             owner_id,
             profile,
-            document_count=own_counts["processed_files"],
+            document_count=int(document_count),
             system_destinations=integration_counts["storage_targets"],
         )
-
-        # Instance-wide numbers are for administrators only, and only as one
-        # line that leads to the admin overview.
-        if is_admin and settings.multi_user_enabled:
-            platform_stats = {
-                "processed_files": db.query(func.count(FileRecord.id)).scalar() or 0,
-                "unique_users": db.query(func.count(func.distinct(FileRecord.owner_id)))
-                .filter(FileRecord.owner_id.isnot(None))
-                .scalar()
-                or 0,
-            }
+        if owner_id:
+            tribes = managed_tribes(db, owner_id)
+            inbox = pending_inbox_counts(db, [tribe["id"] for tribe in tribes])
+            tribes = [{**tribe, "inbox": inbox.get(tribe["id"], 0)} for tribe in tribes]
     except Exception as e:
         logger.error(f"Error computing start page data: {e}")
-        own_counts = dict(empty_counts)
         start_page = empty_start_page()
-        platform_stats = None
+        tribes = []
         start_page_error = True
 
-    # Plan and limits are shown only where billing is configured; an instance
-    # without billing has nothing to upgrade to.
-    billing_configured = is_billing_configured()
-    user_usage = None
-    user_tier = None
-    can_upgrade = False
-    if billing_configured and owner_id:
-        try:
-            from app.utils.subscription import TIER_ORDER, get_tier, get_user_usage
-
-            user_tier = get_tier((profile.subscription_tier if profile else None) or "free", db)
-            user_usage = get_user_usage(db, owner_id)
-            can_upgrade = user_tier.get("id") != TIER_ORDER[-1]
-        except Exception as e:
-            logger.error(f"Error fetching subscription info: {e}")
-            user_tier = None
-            user_usage = None
-
-    stats = {**own_counts, **integration_counts}
+    attention = start_page["attention"]
+    tasks = build_start_tasks(
+        StartContext(
+            is_admin=is_admin,
+            failed=attention["failed"],
+            undelivered=attention["delivery_incomplete"],
+            review=attention["review_count"],
+            paused=attention["paused_count"],
+            upcoming=start_page.get("upcoming", 0),
+            # Tax season (#1530): January to July, last year's folder.  No query, just the date.
+            tax_year=today.year - 1 if today.month <= 7 else None,
+            tax_enabled=feature_enabled("tax_and_deadlines"),
+            search_available=feature_availability().search,
+            tribes=tribes,
+            checklist=start_page["checklist"],
+        )
+    )
 
     return templates.TemplateResponse(
         "index.html",
         {
             "request": request,
-            "stats": stats,
-            "platform_stats": platform_stats,
-            "attention": start_page["attention"],
-            "upcoming_count": start_page.get("upcoming", 0),
-            # Tax season link (#1530): January to July, last year's folder.  No query, just the date.
-            "tax_link_year": date.today().year - 1 if date.today().month <= 7 else None,
-            "recent_documents": start_page["recent"],
+            "greeting_name": _greeting_name(get_current_user(request)),
+            "tasks": tasks,
             "checklist": start_page["checklist"],
             "start_page_error": start_page_error,
-            "billing_configured": billing_configured,
-            "user_usage": user_usage,
-            "user_tier": user_tier,
-            "can_upgrade": can_upgrade,
             "multi_user_enabled": settings.multi_user_enabled,
             "is_admin": is_admin,
             "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
         },
     )
+
+
+def _greeting_name(user: object) -> str:
+    """Return the first name for "Hello <name>", or ``""`` when there is no usable name.
+
+    Display only; an email address or a technical id is not shown as a name.
+    """
+    if not isinstance(user, dict):
+        return ""
+    for key in ("given_name", "name", "preferred_username"):
+        value = str(user.get(key) or "").strip()
+        if value and "@" not in value:
+            return value.split()[0] if key == "name" else value
+    return ""
 
 
 @router.get("/about", include_in_schema=False)
