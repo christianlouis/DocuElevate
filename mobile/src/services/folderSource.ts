@@ -47,8 +47,26 @@ export type PreflightResult = { client_id: string; state: string };
 
 export type SyncResult = { uploaded: number; duplicates: number; failed: number; skipped: number };
 
-/** Server limit for one preflight call (app/api/bulk_upload.py MAX_PREFLIGHT_FILES). */
-export const PREFLIGHT_CHUNK = 200;
+/** Where a running upload stands, for the progress display. */
+export type SyncProgress = {
+  phase: "checking" | "uploading";
+  /** Files finished so far: uploaded, already known or failed. */
+  done: number;
+  total: number;
+  /** The file being worked on. */
+  name: string;
+  /** iOS has to fetch this file from iCloud first, which can take a while. */
+  cloud: boolean;
+};
+
+export type ProgressListener = (progress: SyncProgress) => void;
+
+/**
+ * Files hashed and checked together before they are uploaded. Small, so uploads
+ * start quickly and closing the app loses little work. The server accepts up to
+ * 200 per preflight call (app/api/bulk_upload.py MAX_PREFLIGHT_FILES).
+ */
+export const UPLOAD_CHUNK = 10;
 
 export function emptyState(): FolderState {
   return { confirmed: false, seen: {} };
@@ -81,33 +99,49 @@ export async function confirmFirstScan(deps: FolderDeps, deselected: FolderEntry
   return state;
 }
 
+/** Files on the phone first; files iOS still has to fetch from iCloud last, so they never hold up the rest. */
+export function localFirst(entries: FolderEntry[]): FolderEntry[] {
+  return [...entries.filter((entry) => !entry.cloud), ...entries.filter((entry) => entry.cloud)];
+}
+
 /**
- * Upload `entries` (already filtered to what should go up): hash, ask the
- * server by checksum, upload what is new. Saves progress after every file.
+ * Upload `entries` (already filtered to what should go up) in small chunks:
+ * hash, ask the server by checksum, upload what is new. The first documents go
+ * up after a few seconds, however large the folder is, and progress is saved
+ * after every file.
  */
-export async function uploadEntries(deps: FolderDeps, entries: FolderEntry[]): Promise<SyncResult> {
+export async function uploadEntries(
+  deps: FolderDeps,
+  entries: FolderEntry[],
+  onProgress: ProgressListener = () => undefined
+): Promise<SyncResult> {
   const result: SyncResult = { uploaded: 0, duplicates: 0, failed: 0, skipped: 0 };
   if (entries.length === 0) return result;
   const state = await deps.load();
+  const ordered = localFirst(entries);
+  const report = (phase: SyncProgress["phase"], entry: FolderEntry) =>
+    onProgress({
+      phase,
+      done: result.uploaded + result.duplicates + result.failed,
+      total: ordered.length,
+      name: entry.name,
+      cloud: Boolean(entry.cloud),
+    });
+  let batchId: string | null = null;
 
-  const hashed: { entry: FolderEntry; sha256: string }[] = [];
-  for (const entry of entries) {
-    try {
-      hashed.push({ entry, sha256: (await deps.hash(entry.path)).toLowerCase() });
-    } catch {
-      result.failed += 1;
+  for (let start = 0; start < ordered.length; start += UPLOAD_CHUNK) {
+    const chunk: { entry: FolderEntry; sha256: string }[] = [];
+    for (const entry of ordered.slice(start, start + UPLOAD_CHUNK)) {
+      report("checking", entry);
+      try {
+        chunk.push({ entry, sha256: (await deps.hash(entry.path)).toLowerCase() });
+      } catch {
+        result.failed += 1;
+      }
     }
-  }
-  if (hashed.length === 0) return result;
+    if (chunk.length === 0) continue;
 
-  const batchId = await deps.createBatch(
-    `folder-${deps.now()}`,
-    hashed.length,
-    totalBytes(hashed.map((item) => item.entry))
-  );
-
-  for (let start = 0; start < hashed.length; start += PREFLIGHT_CHUNK) {
-    const chunk = hashed.slice(start, start + PREFLIGHT_CHUNK);
+    batchId ??= await deps.createBatch(`folder-${deps.now()}`, ordered.length, totalBytes(ordered));
     const answers = await deps.preflight(
       batchId,
       chunk.map((item, index) => ({ client_id: String(start + index), sha256: item.sha256 }))
@@ -124,6 +158,7 @@ export async function uploadEntries(deps: FolderDeps, entries: FolderEntry[]): P
         await deps.save(state);
         continue;
       }
+      report("uploading", entry);
       let uri: string | null = null;
       try {
         uri = await deps.copy(entry.path);
@@ -147,13 +182,14 @@ export async function uploadEntries(deps: FolderDeps, entries: FolderEntry[]): P
  * only reports what it found; afterwards it uploads new and changed files.
  */
 export async function syncFolder(
-  deps: FolderDeps
+  deps: FolderDeps,
+  onProgress?: ProgressListener
 ): Promise<{ pending: FolderEntry[]; result: SyncResult | null }> {
   const state = await deps.load();
   const entries = await deps.scan();
   const pending = pendingEntries(entries, state);
   if (!state.confirmed) return { pending, result: null };
-  const result = await uploadEntries(deps, pending);
+  const result = await uploadEntries(deps, pending, onProgress);
   const after = await deps.load();
   after.lastScan = deps.now();
   await deps.save(after);

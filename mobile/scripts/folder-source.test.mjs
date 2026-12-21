@@ -94,11 +94,49 @@ test("a failed upload is not remembered, so the next scan tries again", async ()
   assert.equal(fake.calls.discarded.length, 1, "the temporary copy is removed even on failure");
 });
 
-test("preflight is chunked to the server limit", async () => {
-  const many = Array.from({ length: folder.PREFLIGHT_CHUNK + 5 }, (_, i) => entry(`f${i}.pdf`));
+test("files are checked and uploaded in small chunks within one batch", async () => {
+  const many = Array.from({ length: folder.UPLOAD_CHUNK + 5 }, (_, i) => entry(`f${i}.pdf`));
   const fake = fakeDeps({ entries: many, state: { confirmed: true, seen: {} } });
   const out = await folder.syncFolder(fake.deps);
-  assert.deepEqual(fake.calls.preflight, [folder.PREFLIGHT_CHUNK, 5]);
+  assert.deepEqual(fake.calls.preflight, [folder.UPLOAD_CHUNK, 5]);
   assert.equal(out.result.uploaded, many.length);
   assert.deepEqual(fake.calls.batches, [[many.length, many.length * 10]]);
+});
+
+test("the first files go up before the whole folder is hashed", async () => {
+  const many = Array.from({ length: folder.UPLOAD_CHUNK * 3 }, (_, i) => entry(`f${i}.pdf`));
+  const fake = fakeDeps({ entries: many, state: { confirmed: true, seen: {} } });
+  let hashed = 0;
+  let hashedAtFirstUpload = null;
+  const { hash, upload } = fake.deps;
+  fake.deps.hash = (path) => ((hashed += 1), hash(path));
+  fake.deps.upload = (...args) => ((hashedAtFirstUpload ??= hashed), upload(...args));
+  await folder.syncFolder(fake.deps);
+  assert.equal(hashedAtFirstUpload, folder.UPLOAD_CHUNK);
+});
+
+test("progress names the current file and counts finished ones", async () => {
+  const entries = [entry("a.pdf"), entry("known.pdf"), entry("bad.pdf")];
+  const fake = fakeDeps({ entries, known: new Set(["sha-known.pdf"]), state: { confirmed: true, seen: {} } });
+  const { hash } = fake.deps;
+  fake.deps.hash = async (path) => {
+    if (path === "bad.pdf") throw new Error("unreadable");
+    return hash(path);
+  };
+  const steps = [];
+  const out = await folder.syncFolder(fake.deps, (p) => steps.push([p.phase, p.name, p.done, p.total]));
+  assert.deepEqual(steps, [
+    ["checking", "a.pdf", 0, 3],
+    ["checking", "known.pdf", 0, 3],
+    ["checking", "bad.pdf", 0, 3],
+    ["uploading", "a.pdf", 1, 3],
+  ]);
+  assert.deepEqual(out.result, { uploaded: 1, duplicates: 1, failed: 1, skipped: 0 });
+});
+
+test("files that are only in iCloud come last", async () => {
+  const entries = [{ ...entry("cloud.pdf"), cloud: true }, entry("local.pdf")];
+  const fake = fakeDeps({ entries, state: { confirmed: true, seen: {} } });
+  await folder.syncFolder(fake.deps);
+  assert.deepEqual(fake.calls.uploads.map(([path]) => path), ["local.pdf", "cloud.pdf"]);
 });

@@ -129,7 +129,9 @@ private func inside(root: URL, relativePath: String) throws -> URL {
 }
 
 private func scan(root: URL) throws -> [[String: Any]] {
-  let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+  let keys: [URLResourceKey] = [
+    .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .ubiquitousItemDownloadingStatusKey,
+  ]
   guard let enumerator = FileManager.default.enumerator(
     at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants]
   ) else { return [] }
@@ -146,6 +148,7 @@ private func scan(root: URL) throws -> [[String: Any]] {
       "name": url.lastPathComponent,
       "size": values.fileSize ?? 0,
       "modified": (values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000,
+      "cloud": values.ubiquitousItemDownloadingStatus == .notDownloaded,
     ])
   }
   return entries

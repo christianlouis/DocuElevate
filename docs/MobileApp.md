@@ -273,10 +273,12 @@ Downloads or a folder in Files. One folder per account.
 3. Files are uploaded through the bulk upload API (`/api/uploads/batches`, `/preflight`, `/files`). The app asks
    the server by SHA-256 checksum first, so a document already in DocuElevate is not uploaded again.
    Sorting and routing then work as for any other upload.
+4. **While it runs**, the card shows how many documents are done, a progress bar and the current file. Files are
+   checked and uploaded in groups of ten, so the first documents arrive after a few seconds even for a large folder.
 
 Files on the phone are only read: never moved, changed or deleted. Progress is saved after every file, so a
 large first scan continues where it stopped when the app was closed; a failed upload is tried again on the next
-scan. Files stored only in iCloud and not downloaded to the phone are skipped. **Stop using folder** forgets the
+scan. Files stored only in iCloud come last, because iOS has to download each one before it can be read. **Stop using folder** forgets the
 folder and deletes nothing. iOS does not let apps watch a folder in the background, so scans run when the app
 opens. Native code: `mobile/modules/docuelevate-folder` (security-scoped bookmark per account).
 

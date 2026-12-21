@@ -8,11 +8,39 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFolderSource } from "../context/FolderSourceContext";
-import { totalBytes, type FolderEntry } from "../services/folderSource";
+import { totalBytes, type FolderEntry, type SyncProgress } from "../services/folderSource";
 import { t } from "../i18n";
 
 function megabytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
+}
+
+function progressLabel(progress: SyncProgress): string {
+  if (progress.phase === "uploading") return t("folder.uploading", { name: progress.name });
+  return t(progress.cloud ? "folder.checking_cloud" : "folder.checking", { name: progress.name });
+}
+
+/** What the running scan is doing: a line while reading the folder, then a bar with counts and the current file. */
+function FolderProgress({ progress }: { progress: SyncProgress | null }) {
+  if (!progress) return <Text style={styles.hint}>{t("folder.reading")}</Text>;
+  const { done, total } = progress;
+  return (
+    <View style={styles.progress}>
+      <Text style={styles.progressCount}>{t("folder.progress", { done: String(done), total: String(total) })}</Text>
+      <View
+        style={styles.track}
+        accessibilityRole="progressbar"
+        accessibilityLabel={t("folder.title")}
+        accessibilityValue={{ min: 0, max: total, now: done }}
+      >
+        <View style={[styles.fill, { width: `${total > 0 ? (done / total) * 100 : 0}%` }]} />
+      </View>
+      <Text style={styles.progressFile} numberOfLines={1} ellipsizeMode="middle">
+        {progressLabel(progress)}
+      </Text>
+      <Text style={styles.progressFile}>{t("folder.keep_open")}</Text>
+    </View>
+  );
 }
 
 export function FolderSourceCard() {
@@ -63,6 +91,7 @@ export function FolderSourceCard() {
       ) : (
         <>
           <Text style={styles.hint}>{t("folder.current", { name: folder.folderName })}</Text>
+          {folder.busy ? <FolderProgress progress={folder.progress} /> : null}
           {folder.pending ? (
             folder.pending.length === 0 ? (
               <Text style={styles.hint}>{t("folder.nothing_found")}</Text>
@@ -106,10 +135,10 @@ export function FolderSourceCard() {
             >
               <Text style={styles.buttonLabel}>{t("folder.confirm", { count: String(chosen.length) })}</Text>
             </Pressable>
-          ) : (
+          ) : folder.busy ? null : (
             <Text style={styles.hint}>{t("folder.automatic")}</Text>
           )}
-          {folder.lastResult ? (
+          {folder.lastResult && !folder.busy ? (
             <Text style={styles.result}>
               {t("folder.result", {
                 uploaded: String(folder.lastResult.uploaded),
@@ -118,7 +147,7 @@ export function FolderSourceCard() {
               })}
             </Text>
           ) : null}
-          <View style={styles.links}>
+          <View style={[styles.links, folder.busy && styles.buttonDisabled]}>
             <Pressable onPress={() => void folder.scanNow()} disabled={folder.busy} accessibilityRole="button">
               <Text style={styles.link}>{t("folder.scan_now")}</Text>
             </Pressable>
@@ -157,6 +186,11 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.5 },
   buttonLabel: { color: "#fff", fontWeight: "600" },
   result: { fontSize: 13, color: "#065f46" },
+  progress: { gap: 6 },
+  progressCount: { fontSize: 14, fontWeight: "600", color: "#111827" },
+  track: { height: 8, borderRadius: 4, backgroundColor: "#e5e7eb", overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: "#1e40af" },
+  progressFile: { fontSize: 12, color: "#4b5563" },
   links: { flexDirection: "row", gap: 16, flexWrap: "wrap" },
   link: { fontSize: 13, color: "#1e40af", fontWeight: "600" },
   error: { fontSize: 12, color: "#b91c1c" },
