@@ -44,6 +44,7 @@ nav:
       - Durable Bulk Uploads: BulkUploads.md
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
+      - Carve-out (copies per person): howto/CarveOut.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md

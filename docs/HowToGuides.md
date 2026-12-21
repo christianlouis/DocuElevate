@@ -17,6 +17,7 @@ Choose the method that matches your hardware or workflow:
 | [Fujitsu ScanSnap Setup](howto/SnapScanSetup.md) | Set up ScanSnap iX1600/iX1500/iX500 to send scans directly to DocuElevate |
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
+| [Carve-out (copies per person)](howto/CarveOut.md) | Review who gets which document and deliver copies to each person's own storage |
 
 ### 📧 Email & Cloud
 

@@ -100,27 +100,92 @@
         <option value="unmatched">{{ _("carveout.decision_unmatched") }}</option>
       </select>
     </label>
+    <fieldset class="mt-4 rounded-lg border border-gray-200 p-3 text-sm" x-show="results.length">
+      <legend class="px-1 font-medium text-gray-700">{{ _("carveout.decide_for") }}</legend>
+      <div class="flex flex-wrap gap-3">
+        <template x-for="member in members" :key="member">
+          <label class="flex items-center gap-2"><input type="checkbox" :value="member" x-model="decidePeople"><span x-text="member"></span></label>
+        </template>
+      </div>
+      <p class="mt-2 text-gray-600">{{ _("carveout.decide_hint") }}</p>
+      <div class="mt-2 flex flex-wrap gap-3">
+        {{ ui.button(_("carveout.confirm_selected"), size="sm", icon="fas fa-check", attrs={"@click": "decide(decidePeople)", ":disabled": "busy || !selected.length || !decidePeople.length"}) }}
+        {{ ui.button(_("carveout.nobody_else"), variant="secondary", size="sm", icon="fas fa-ban", attrs={"@click": "decide([])", ":disabled": "busy || !selected.length"}) }}
+      </div>
+    </fieldset>
     <ul class="mt-3 divide-y divide-gray-100 text-sm">
       <template x-for="row in results" :key="row.file_id">
-        <li class="py-2">
-          <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + row.file_id" x-text="row.title || ('#' + row.file_id)"></a>
-          <span class="text-gray-500" x-text="' · ' + row.category + ' · ' + row.recipients.join(', ')"></span>
-          <p class="text-gray-600" x-text="row.evidence.map(e => e.profile + ': ' + e.value + ' (' + e.signal + ')').join('; ')"></p>
+        <li class="flex gap-3 py-2">
+          <input type="checkbox" class="mt-1" :value="row.file_id" x-model.number="selected" :aria-label="row.title || ('#' + row.file_id)">
+          <div class="min-w-0">
+            <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + row.file_id" x-text="row.title || ('#' + row.file_id)"></a>
+            <span class="text-gray-500" x-text="' · ' + row.category + ' · ' + row.recipients.join(', ')"></span>
+            <p class="text-gray-600" x-text="row.evidence.map(e => e.profile + ': ' + e.value + ' (' + e.signal + ')').join('; ')"></p>
+            <p class="text-green-800" x-show="row.confirmed_recipients !== null"
+               x-text="i18n.decided + ': ' + (row.confirmed_recipients && row.confirmed_recipients.length ? row.confirmed_recipients.join(', ') : i18n.nobody)"></p>
+          </div>
         </li>
       </template>
     </ul>
+  {% endcall %}
+
+  {% call ui.card(_("carveout.deliver_title"), extra_class="mt-6") %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("carveout.deliver_intro") }}</p>
+    <div class="mt-3 flex flex-wrap gap-3">
+      {{ ui.button(_("carveout.deliver_start"), icon="fas fa-paper-plane", attrs={"data-confirm": _("carveout.deliver_confirm"), "@click": "deliver($el.dataset.confirm)", ":disabled": "busy"}) }}
+      {{ ui.button(_("carveout.refresh"), variant="secondary", icon="fas fa-rotate", attrs={"@click": "loadDeliveries()"}) }}
+      {{ ui.button(_("carveout.download_csv"), variant="secondary", icon="fas fa-download", href="/api/tribes/" ~ (tribe.id | urlencode) ~ "/carveout/deliveries.csv") }}
+    </div>
+    <template x-if="deliveries">
+      <div class="mt-4 text-sm text-gray-800">
+        <p x-show="deliveries.undecided" class="text-gray-600"><span>{{ _("carveout.undecided") }}</span>: <span x-text="deliveries.undecided"></span></p>
+        <table class="mt-3 w-full text-left">
+          <thead><tr class="text-gray-500">
+            <th scope="col" class="py-1">{{ _("carveout.person") }}</th>
+            <th scope="col">{{ _("carveout.state_delivered") }}</th><th scope="col">{{ _("carveout.state_waiting") }}</th>
+            <th scope="col">{{ _("carveout.state_failed") }}</th><th scope="col">{{ _("carveout.state_withdrawn") }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="(counts, person) in deliveries.per_person" :key="person">
+              <tr class="border-t border-gray-100"><td class="py-1" x-text="person"></td>
+                <td x-text="counts.delivered || 0"></td><td x-text="counts.waiting || 0"></td>
+                <td x-text="counts.failed || 0"></td><td x-text="counts.withdrawn || 0"></td></tr>
+            </template>
+          </tbody>
+        </table>
+        <ul class="mt-4 divide-y divide-gray-100">
+          <template x-for="row in deliveries.rows" :key="row.id">
+            <li class="flex flex-wrap items-start justify-between gap-2 py-2">
+              <div class="min-w-0">
+                <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + row.file_id" x-text="row.title || ('#' + row.file_id)"></a>
+                <span class="text-gray-500" x-text="' · ' + row.person + ' · ' + row.destination + ' · ' + i18n['state_' + row.state]"></span>
+                <p class="break-all text-red-700" x-show="row.error" x-text="row.error"></p>
+                <p class="break-all text-gray-600" x-show="row.state === 'withdrawn' && row.location" x-text="i18n.still_at + ' ' + row.location"></p>
+              </div>
+              <button type="button" class="text-sm text-red-600 hover:underline" x-show="row.state !== 'withdrawn'"
+                      @click="withdraw(row)" :disabled="busy">{{ _("carveout.withdraw") }}</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+    </template>
   {% endcall %}
 </div>
 <script>
 function carveout() {
   const api = '/api/tribes/' + encodeURIComponent({{ tribe.id | tojson }});
   const i18n = {{ {"saved": _("tribe_manage.saved"), "failed": _("tribe_manage.failed"), "queued": _("carveout.queued"),
-                    "confirmRemove": _("carveout.confirm_remove")} | tojson }};
+                    "confirmRemove": _("carveout.confirm_remove"), "decided": _("carveout.decided"),
+                    "nobody": _("carveout.nobody"), "deliverQueued": _("carveout.deliver_queued"),
+                    "confirmWithdraw": _("carveout.withdraw_confirm"), "still_at": _("carveout.still_at"),
+                    "state_delivered": _("carveout.state_delivered"), "state_waiting": _("carveout.state_waiting"),
+                    "state_failed": _("carveout.state_failed"), "state_withdrawn": _("carveout.state_withdrawn")} | tojson }};
   const lists = ['names', 'aliases', 'emails', 'identifiers', 'addresses'];
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   const empty = () => ({ id: null, kind: 'person', label: '', user_id: '', member_ids: [] });
   return {
     profiles: [], members: [], report: null, results: [], filter: 'review', busy: false, notice: '', noticeError: false,
+    selected: [], decidePeople: [], deliveries: null, i18n,
     draft: empty(), text: Object.fromEntries(lists.map(k => [k, ''])),
     async request(url, options) {
       const opts = Object.assign({ credentials: 'same-origin' }, options || {});
@@ -141,12 +206,36 @@ function carveout() {
         this.profiles = await this.request(api + '/carveout/profiles');
         await this.loadReport();
         await this.loadResults();
+        await this.loadDeliveries();
       } catch (err) { this.say(err.message || i18n.failed, true); }
     },
     async loadReport() { try { this.report = await this.request(api + '/carveout/report'); } catch (err) { this.say(err.message, true); } },
     async loadResults() {
+      this.selected = [];
       try { this.results = await this.request(api + '/carveout/results?decision=' + encodeURIComponent(this.filter)); }
       catch (err) { this.say(err.message, true); }
+    },
+    async loadDeliveries() { try { this.deliveries = await this.request(api + '/carveout/deliveries'); } catch (err) { this.say(err.message, true); } },
+    async decide(people) {
+      if (this.busy || !this.selected.length) return;
+      this.busy = true;
+      try {
+        await this.request(api + '/carveout/decisions', { method: 'POST', body: { file_ids: this.selected, people } });
+        await this.loadResults();
+        this.say(i18n.saved);
+      } catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
+    },
+    async deliver(message) {
+      if (this.busy || !window.confirm(message)) return;
+      this.busy = true;
+      try { await this.request(api + '/carveout/deliver', { method: 'POST' }); this.say(i18n.deliverQueued); }
+      catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
+    },
+    async withdraw(row) {
+      if (this.busy || !window.confirm(i18n.confirmWithdraw)) return;
+      this.busy = true;
+      try { await this.request(api + '/carveout/deliveries/' + row.id + '/withdraw', { method: 'POST' }); await this.loadDeliveries(); }
+      catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
     },
     reset() { this.draft = empty(); lists.forEach(k => { this.text[k] = ''; }); },
     edit(p) {

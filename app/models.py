@@ -505,8 +505,40 @@ class RecipientClassification(Base):
     evidence = Column(Text, nullable=True)
     classifier_version = Column(Integer, nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+    # The Tribe admin's own decision (#1145): JSON list of user ids, ``[]`` for "not for anyone
+    # else", NULL while undecided. A new dry run never touches these columns.
+    confirmed_recipients = Column(Text, nullable=True)
+    confirmed_by = Column(String, nullable=True)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
 
     __table_args__ = (UniqueConstraint("file_id", "tribe_id", name="uq_recipient_classifications_file_tribe"),)
+
+
+class CarveoutDelivery(Base):
+    """One copy of a carve-out document for one person and one of their destinations (#1145).
+
+    The unique key makes "Deliver copies" idempotent: a second run finds the row
+    and queues nothing. Whether the copy arrived is read from the file's
+    ``upload_to_user_integration_<destination_id>`` processing step. ``status``
+    is ``queued``, ``queue_failed`` or ``withdrawn``. Withdrawing never deletes
+    the copy in the person's storage.
+    """
+
+    __tablename__ = "carveout_deliveries"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tribe_id = Column(String(64), nullable=False, index=True)
+    run_by = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    destination_id = Column(Integer, nullable=False)
+    status = Column(String(16), nullable=False, default="queued", server_default="queued")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    withdrawn_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("file_id", "user_id", "destination_id", name="uq_carveout_deliveries_file_user_dest"),
+    )
 
 
 class DestinationDeliveryPart(Base):
