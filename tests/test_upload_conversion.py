@@ -2,17 +2,21 @@
 
 import json
 import re
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
+from pypdf import PdfReader
 
 from app.config import settings
+from app.tasks.convert_to_pdf import convert_to_pdf
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, get_allowed_types_for_categories
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-CONVERSION_REQUIRED = "Office files need the conversion service; upload a PDF or image"
+CONVERSION_REQUIRED = "This format needs the conversion service. Upload a PDF or a supported image."
 
 
 @pytest.mark.integration
@@ -24,13 +28,18 @@ def test_picker_and_queue_agree_on_upload_formats(client: TestClient, configured
     assert response.status_code == 200
     html = response.text
     picker = html.split('id="fileInput"', 1)[1].split(">", 1)[0]
-    assert "application/pdf" in picker and "image/*" in picker
+    assert "application/pdf" in picker
+    assert ("image/*" in picker) is configured
     assert (DOCX in picker) is configured
     queue = html.split('id="globalUploadQueueFileInput"', 1)[1].split(">", 1)[0]
     assert (".docx" in queue) is configured
     assert ".pdf" in queue and ".jpg" in queue
 
     mimes, extensions = get_allowed_types_for_categories(["pdf", "images"])
+    mimes -= {"image/svg+xml", "image/heic", "image/heif"}
+    extensions -= {".svg", ".heic", ".heif"}
+    if not configured:
+        assert set(picker.split('accept="', 1)[1].split('"', 1)[0].split(",")) == mimes
     for key, expected in (
         ("allowedExtensions", ALLOWED_EXTENSIONS if configured else extensions),
         ("allowedMimeTypes", ALLOWED_MIME_TYPES if configured else mimes),
@@ -42,11 +51,57 @@ def test_picker_and_queue_agree_on_upload_formats(client: TestClient, configured
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
+    ("filename", "mime"),
+    [
+        ("photo.JPG", "image/jpeg"),
+        ("scan.png", "image/png"),
+        ("fax.tif", "image/tiff"),
+        ("logo.gif", "image/gif"),
+        ("paper.webp", "image/webp"),
+        ("scan.bmp", "image/bmp"),
+    ],
+)
+def test_image_upload_without_gotenberg(client: TestClient, tmp_path: Path, filename: str, mime: str) -> None:
+    """Run the worker with the actual arguments queued by the Lite uploader."""
+    data = BytesIO()
+    Image.new("RGB", (32, 24), "white").save(data, format=mime.split("/")[1].upper())
+    with (
+        patch.object(settings, "gotenberg_url", ""),
+        patch.object(settings, "workdir", str(tmp_path)),
+        # Patch the module attribute: setting .delay on the Celery task proxy does not stick on every platform.
+        patch("app.api.files.convert_to_pdf") as queued_task,
+        patch("app.tasks.convert_to_pdf.requests.post") as post,
+        patch("app.tasks.convert_to_pdf.log_task_progress"),
+        patch("app.tasks.convert_to_pdf.process_document.delay") as process,
+    ):
+        queued = queued_task.delay
+        queued.return_value = Mock(id="image-upload")
+        response = client.post("/api/ui-upload", files={"file": (filename, data.getvalue(), mime)})
+        assert response.status_code == 200
+        queued.assert_called_once()
+        result = convert_to_pdf.__wrapped__(*queued.call_args.args, **queued.call_args.kwargs)
+
+    post.assert_not_called()
+    assert result and len(PdfReader(result).pages) == 1
+    assert Path(queued.call_args.args[0]).read_bytes() == data.getvalue()
+    process.assert_called_once_with(
+        result,
+        original_filename=Path(filename).stem + ".pdf",
+        file_id=None,
+        owner_id=queued.call_args.kwargs["owner_id"],
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
     ("path", "filename", "mime"),
     [
         ("/api/ui-upload", "contract.docx", DOCX),
         ("/api/ui-upload", "contract.DOCX", "application/pdf"),
         ("/api/ui-upload", "renamed.pdf", "application/MSWORD; charset=utf-8"),
+        ("/api/ui-upload", "vector.SVG", "application/octet-stream"),
+        ("/api/ui-upload", "photo.jpg", "image/heic"),
+        ("/api/ui-upload", "photo.heif", "image/jpeg"),
         ("/api/intake/documents", "table.ods", "application/octet-stream"),
         ("/api/automation/actions/upload", "chart.pptx", "application/octet-stream"),
     ],

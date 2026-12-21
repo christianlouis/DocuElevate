@@ -2,7 +2,10 @@
 import logging
 import mimetypes
 import os
+import tempfile
+import warnings
 from email.header import decode_header, make_header
+from io import BytesIO
 from typing import Any, Optional, Tuple
 from urllib.parse import unquote
 
@@ -10,12 +13,17 @@ import filetype
 import puremagic
 import requests
 from celery import shared_task
+from PIL import Image, ImageOps, ImageSequence
+from pypdf import PdfReader, PdfWriter
 
 from app.config import settings
 from app.tasks.process_document import process_document
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
 from app.utils import log_task_progress
 from app.utils.ai_quality import quality_kwargs
+from app.utils.allowed_types import LOCAL_IMAGE_EXTENSIONS, LOCAL_IMAGE_FORMATS, LOCAL_IMAGE_MIME_TYPES
+from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import translate
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +37,53 @@ class PermanentConversionError(ConversionError):
 
 
 class TransientConversionError(ConversionError):
-    """Gotenberg or the network failed temporarily; retrying is appropriate."""
+    """Conversion or dispatch failed temporarily; retrying is appropriate."""
+
+
+def _image_page(frame: Image.Image) -> Image.Image:
+    """Apply camera orientation and flatten transparency onto white paper."""
+    page = ImageOps.exif_transpose(frame)
+    if page.mode.startswith("I;16"):
+        # A direct RGB conversion clips every grayscale value above 255 to white.
+        page = page.convert("I").point(lambda value: value / 257)
+    if page.has_transparency_data:
+        rgba = page.convert("RGBA")
+        page = Image.new("RGB", rgba.size, "white")
+        page.paste(rgba, mask=rgba)
+    elif page.mode != "RGB":
+        page = page.convert("RGB")
+    return page
+
+
+def _convert_image_locally(file_path: str, pdf_path: str) -> str:
+    """Convert raster frames in order without holding an entire decoded scan in memory."""
+    writer = PdfWriter()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(file_path, formats=LOCAL_IMAGE_FORMATS) as image:
+                for frame in ImageSequence.Iterator(image):
+                    # Compress each page before moving to the next frame of a multipage TIFF.
+                    with BytesIO() as data:
+                        _image_page(frame).save(data, format="PDF", resolution=200, quality=95)
+                        writer.add_page(PdfReader(data).pages[0])
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        if isinstance(exc, OSError) and exc.errno is not None:
+            raise  # Filesystem errors can be temporary.
+        raise PermanentConversionError(translate("features.image_conversion_failed")) from exc
+
+    # Watch folders can stage scan.jpg, scan.png and scan.pdf together.
+    try:
+        output = open(pdf_path, "xb")
+    except FileExistsError:
+        output = tempfile.NamedTemporaryFile(dir=os.path.dirname(pdf_path) or ".", suffix=".pdf", delete=False)
+    try:
+        with output:
+            writer.write(output)
+    except Exception:
+        os.remove(output.name)
+        raise
+    return output.name
 
 
 def _decode_original_filename(original_filename: Optional[str]) -> Optional[str]:
@@ -184,8 +238,7 @@ def convert_to_pdf(
     quality_level: str | None = None,
 ) -> Optional[str]:
     """
-    Converts a file to PDF using Gotenberg's API.
-    Determines the appropriate Gotenberg endpoint based on the file's MIME type.
+    Converts a file to PDF using Gotenberg, or Pillow for images when Gotenberg is off.
     On success, saves the PDF locally and enqueues it for processing.
 
     Args:
@@ -211,17 +264,16 @@ def convert_to_pdf(
 
     progress("convert_to_pdf", "in_progress", f"Converting file: {os.path.basename(file_path)}")
 
-    gotenberg_url = getattr(settings, "gotenberg_url", None)
-    if not gotenberg_url:
+    gotenberg_url = (getattr(settings, "gotenberg_url", None) or "").strip()
+    mime_type, _ = _detect_mime_type(file_path, original_filename)
+    file_ext = _detect_extension(file_path, original_filename, mime_type)
+    if not gotenberg_url and file_ext not in LOCAL_IMAGE_EXTENSIONS and mime_type not in LOCAL_IMAGE_MIME_TYPES:
         logger.error(f"[{task_id}] Gotenberg URL is not configured in settings.")
         progress("convert_to_pdf", "failure", "Gotenberg URL not configured")
         if raise_on_error:
             raise PermanentConversionError("Gotenberg URL not configured")
         return
 
-    # Try to guess the MIME type based on file content and extension
-    mime_type, encoding = _detect_mime_type(file_path, original_filename)
-    file_ext = _detect_extension(file_path, original_filename, mime_type)
     logger.info(f"[{task_id}] Guessed MIME type for '{file_path}' is: {mime_type}, extension: {file_ext}")
     if not mime_type and not file_ext:
         progress(
@@ -239,6 +291,38 @@ def convert_to_pdf(
             raise PermanentConversionError("Unable to determine file type for conversion")
         return None
     progress("detect_file_type", "success", f"File type: {mime_type or file_ext}")
+
+    converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
+
+    def enqueue_pdf(path: str) -> str:
+        """Continue the same document, preserving source and quality across both converters."""
+        progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(path)}")
+        kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
+        if original_filename:
+            kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
+        if source_integration_id is not None:
+            kwargs["source_integration_id"] = source_integration_id
+        process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
+        return path
+
+    if not gotenberg_url:
+        try:
+            converted_file_path = os.path.join(
+                os.path.dirname(file_path), sanitize_filename(os.path.basename(converted_file_path))
+            )
+            local_pdf = _convert_image_locally(file_path, converted_file_path)
+            if original_filename or local_pdf != converted_file_path:
+                original_filename = sanitize_filename(original_filename or os.path.basename(file_path))
+            return enqueue_pdf(local_pdf)
+        except Exception as exc:
+            message = translate("features.image_conversion_failed")
+            logger.error("[%s] Local image conversion failed (%s)", task_id, type(exc).__name__)
+            progress("convert_to_pdf", "failure", message)
+            if raise_on_error:
+                if isinstance(exc, ConversionError):
+                    raise
+                raise TransientConversionError(message) from exc
+            return None
 
     # Determine which Gotenberg endpoint to use
     endpoint = None
@@ -402,53 +486,12 @@ def convert_to_pdf(
 
         if response.status_code == 200:
             # Save the converted PDF
-            converted_file_path = os.path.splitext(file_path)[0] + ".pdf"
             with open(converted_file_path, "wb") as out_file:
                 out_file.write(response.content)
 
             logger.info(f"[{task_id}] Converted file saved as PDF: {converted_file_path}")
             progress("call_gotenberg", "success", "PDF conversion successful")
-            progress("convert_to_pdf", "success", f"Converted to PDF: {os.path.basename(converted_file_path)}")
-
-            # Enqueue the PDF for further processing, preserving original filename if provided
-            if original_filename:
-                # Change extension to .pdf for the original filename
-                original_base = os.path.splitext(original_filename)[0]
-                pdf_original_filename = f"{original_base}.pdf"
-                if source_integration_id is None:
-                    process_document.delay(
-                        converted_file_path,
-                        original_filename=pdf_original_filename,
-                        file_id=file_id,
-                        owner_id=owner_id,
-                        **quality_kwargs(self, quality_level),
-                    )
-                else:
-                    process_document.delay(
-                        converted_file_path,
-                        original_filename=pdf_original_filename,
-                        file_id=file_id,
-                        owner_id=owner_id,
-                        source_integration_id=source_integration_id,
-                        **quality_kwargs(self, quality_level),
-                    )
-            elif source_integration_id is None:
-                process_document.delay(
-                    converted_file_path,
-                    file_id=file_id,
-                    owner_id=owner_id,
-                    **quality_kwargs(self, quality_level),
-                )
-            else:
-                process_document.delay(
-                    converted_file_path,
-                    file_id=file_id,
-                    owner_id=owner_id,
-                    source_integration_id=source_integration_id,
-                    **quality_kwargs(self, quality_level),
-                )
-
-            return converted_file_path
+            return enqueue_pdf(converted_file_path)
         else:
             error_msg = f"Status code: {response.status_code}"
             logger.error(

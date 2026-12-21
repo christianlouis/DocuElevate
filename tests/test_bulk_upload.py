@@ -57,7 +57,7 @@ def test_office_upload_without_conversion_never_enters_outbox(
         )
 
     assert response.status_code == 415
-    assert response.json()["detail"] == "Office files need the conversion service; upload a PDF or image"
+    assert response.json()["detail"] == "This format needs the conversion service. Upload a PDF or a supported image."
     reserve.assert_not_called()
     assert db_session.query(UploadItem).count() == db_session.query(UploadOutbox).count() == 0
 

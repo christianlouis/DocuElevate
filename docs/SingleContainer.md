@@ -42,10 +42,13 @@ On start the container prints which features are on and off.
   with the same search term.
 - With `VECTOR_INDEX_ENABLED=false`, the similarity dashboard, similar documents, near-duplicate finder
   and knowledge chat are hidden. Chat also requires `FEATURE_DOCUMENT_CHAT=true`.
-- With an empty `GOTENBERG_URL`, the web uploader skips Office, OpenDocument, text, HTML and Markdown files.
-  The upload API returns **415 Unsupported Media Type** before storing or queuing the file.
-  Export the document as a PDF and upload it again. Image uploads are accepted, but the worker still
-  needs Gotenberg to convert them to PDF.
+- With an empty `GOTENBERG_URL`, open **Upload** and choose a PDF or a JPEG, PNG, TIFF, GIF, BMP or WebP image.
+  The worker converts images to PDF locally with Pillow before OCR. Each page of a multipage TIFF
+  becomes a separate page in the same PDF.
+- Office, OpenDocument, text, HTML, Markdown, SVG, HEIC and HEIF files require Gotenberg. Without it,
+  the upload API returns **415 Unsupported Media Type** before storing or queuing the file.
+  Export the file as a PDF or a supported image and upload it again. Setting `GOTENBERG_URL` routes
+  image conversion through Gotenberg as well.
 
 ### Why Redis is still inside
 
