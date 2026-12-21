@@ -60,6 +60,19 @@ def _photo_pdf(path, pages: int = 3, size=(2400, 1800)) -> None:
     images[0].save(path, "PDF", save_all=True, append_images=images[1:])
 
 
+@pytest.fixture(autouse=True)
+def _no_poppler(monkeypatch):
+    """Render pages with Pillow so the tests do not need Poppler (CI runners do not install it)."""
+
+    def fake_convert_checked(path, **kwargs):
+        with open(path, "rb") as handle:
+            if not handle.read(5).startswith(b"%PDF"):
+                raise ValueError("not a PDF")
+        return [Image.new("RGB", (2400, 1800), (kwargs["first_page"] * 30 % 255, 90, 160))]
+
+    monkeypatch.setattr("pdf2image.convert_from_path", fake_convert_checked)
+
+
 @pytest.fixture
 def workdir(tmp_path, monkeypatch):
     (tmp_path / "tmp").mkdir()
