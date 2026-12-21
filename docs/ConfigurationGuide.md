@@ -1844,7 +1844,11 @@ resend. Apply database migrations before starting updated workers.
 
 ### MCP client access
 
-The [read-only MCP adapter](MCP.md) runs as a separate local process. Configure
+| **Variable**         | **Description** | **Default** |
+|----------------------|-----------------|-------------|
+| `MCP_REMOTE_ENABLED` | Lets users connect assistants such as Claude and ChatGPT over the [remote MCP server](MCP.md#remote-server-claude-chatgpt) at `/mcp`. Read-only; every user allows each assistant on a consent page. Needs `AUTH_ENABLED=true` and `PUBLIC_BASE_URL` with `https://`. | `false` |
+
+The [local read-only MCP adapter](MCP.md#local-adapter) runs as a separate local process. Configure
 `DOCUELEVATE_URL` and `DOCUELEVATE_API_TOKEN` in that process's environment.
 Use HTTPS outside localhost and a dedicated, expiring DocuElevate API token.
 No additional server-side database or storage credentials are required.

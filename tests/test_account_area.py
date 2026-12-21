@@ -132,6 +132,9 @@ def test_section_renders_inside_the_account_frame(client, path):
         patch.object(settings, "multi_user_enabled", True),
         patch.object(settings, "stripe_secret_key", "sk_test"),
         patch.object(settings, "sftp_intake_enabled", True),
+        patch.object(settings, "mcp_remote_enabled", True),
+        patch.object(settings, "auth_enabled", path == "/account/assistants"),
+        patch.object(settings, "public_base_url", "https://docs.example.com"),
     ):
         response = client.get(path, follow_redirects=False)
     assert response.status_code == 200

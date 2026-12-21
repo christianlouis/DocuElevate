@@ -3570,6 +3570,7 @@
   "integrations.folder_template_preview": "Heute: __TODAY__ · ab 1. Januar __YEAR__: __NEXT__",
   "integrations.folder_template_unknown": "Unbekannter Platzhalter im Ordner: {names}. Nutze {allowed}.",
   "account.nav.context": "Kontext für Agenten",
+  "account.nav.assistants": "Claude und ChatGPT",
   "context_profile.intro": "Was KI-Assistenten brauchen, um deine Dokumente einzuordnen: Kalender, Arbeitgeber, Gewerbe und Objekte.",
   "context_profile.calendar": "Kalender",
   "context_profile.calendar_label": "Kalenderadresse (ICS)",

@@ -267,6 +267,49 @@ def delete_document(file_id: int) -> bool:
         return False
 
 
+#: Meilisearch returns at most this many hits per search (its default ``maxTotalHits``).
+MAX_ID_HITS = 1000
+
+
+def search_document_ids(
+    query: str, file_ids: list[int], *, matching_strategy: str = "all"
+) -> list[tuple[int, float, str]] | None:
+    """Return ``(file_id, score, snippet)`` for every match within *file_ids*, best first.
+
+    Unlike :func:`search_documents` this returns up to :data:`MAX_ID_HITS` matches at once without their full
+    text, and ``None`` instead of an empty result when the search service does not answer.
+    """
+    if not file_ids:
+        return []
+    client = get_meilisearch_client(timeout=20)
+    if client is None:
+        return None
+    try:
+        result = _get_or_create_index(client).search(
+            query,
+            {
+                "limit": MAX_ID_HITS,
+                "filter": f"file_id IN [{', '.join(str(int(file_id)) for file_id in file_ids)}]",
+                "matchingStrategy": matching_strategy,
+                "attributesToRetrieve": ["file_id"],
+                "attributesToCrop": ["ocr_text"],
+                "cropLength": 40,
+                "showRankingScore": True,
+            },
+        )
+    except Exception as exc:
+        logger.warning("Meilisearch id search failed: %s", exc)
+        return None
+    return [
+        (
+            int(hit["file_id"]),
+            float(hit.get("_rankingScore") or 0.0),
+            " ".join(str((hit.get("_formatted") or {}).get("ocr_text") or "").split()),
+        )
+        for hit in result.get("hits", [])
+    ]
+
+
 def search_documents(
     query: str,
     *,
