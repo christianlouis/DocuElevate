@@ -290,7 +290,7 @@ def _drop_from_search(record: FileRecord) -> None:
         try:
             from app.utils.vector_index import QdrantVectorIndex
 
-            QdrantVectorIndex().delete_documents([record.id], owner_id=record.owner_id)
+            QdrantVectorIndex().delete_documents([int(record.id)], owner_id=record.owner_id)
         except Exception as exc:  # noqa: BLE001 - search clean-up must not block the marking
             logger.warning("Could not remove superseded file %s from vector search: %s", record.id, type(exc).__name__)
 
