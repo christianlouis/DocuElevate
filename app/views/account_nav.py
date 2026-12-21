@@ -26,6 +26,11 @@ def billing_configured() -> bool:
     return bool(not home_mode() and settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
 
 
+def remote_mcp_available() -> bool:
+    """Return whether users can connect assistants over MCP (needs user accounts)."""
+    return bool(settings.mcp_remote_enabled and settings.auth_enabled)
+
+
 @dataclass(frozen=True)
 class AccountNavItem:
     """One section of the account area.
@@ -70,6 +75,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem(
                 "sftp", "/account/sftp", "fas fa-server", enabled=lambda: bool(settings.sftp_intake_enabled)
             ),
+            AccountNavItem("assistants", "/account/assistants", "fas fa-plug", enabled=remote_mcp_available),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),
             AccountNavItem(
                 "shared_links", "/account/shared-links", "fas fa-share-alt", enabled=feature_switch("sharing")

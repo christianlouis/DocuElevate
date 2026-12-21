@@ -140,7 +140,10 @@ class TestGlobalPaperlessTaskTimeout:
         assert result["paperless_document_id"] == 55
         mock_post.assert_called_once()
         mock_poll.assert_not_called()
-        assert mock_wait.call_args.args[2] == hashlib.md5(b"%PDF-1.4 body").hexdigest()  # noqa: S324
+        assert mock_wait.call_args.args[2] == (
+            hashlib.sha256(b"%PDF-1.4 body").hexdigest(),
+            hashlib.md5(b"%PDF-1.4 body").hexdigest(),  # noqa: S324
+        )
 
     @patch("app.tasks.upload_to_paperless.wait_for_document_by_checksum", return_value=None)
     @patch("app.tasks.upload_to_paperless.requests.post", side_effect=requests.exceptions.ReadTimeout("slow"))

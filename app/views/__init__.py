@@ -28,6 +28,7 @@ from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
 from app.views.license_routes import router as license_router  # Add the license router
+from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
 from app.views.notifications import router as notifications_router
 from app.views.onboarding import router as onboarding_router
@@ -69,6 +70,7 @@ router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management
 router.include_router(admin_tribes_router)  # Admin shared Tribes
 router.include_router(tribe_manage_router)  # Management page for Tribe admins
+router.include_router(mcp_connect_router)  # /oauth/consent and /account/assistants (#1560)
 router.include_router(api_tokens_router)  # API token management
 router.include_router(shared_links_router)  # Shared links management
 router.include_router(share_router)  # Public share landing pages (no auth)

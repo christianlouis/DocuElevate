@@ -1,0 +1,115 @@
+{# Consent page for assistants (#1560). Stands alone on purpose: no menu, no scripts, nothing to click but the
+   decision. Paper-cut look: white cards on light blue, Familjen Grotesk and Source Sans 3. #}
+<!DOCTYPE html>
+<html lang="{{ current_locale | default('en', true) }}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="description" content="{{ _('assistants.consent_title_plain') }}">
+    <title>{{ _("assistants.consent_title_plain") }} - DocuElevate</title>
+    <link rel="icon" href="/static/favicon.ico">
+    <style>
+      @font-face { font-family: "Familjen Grotesk"; src: url("/static/fonts/familjen-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+      @font-face { font-family: "Source Sans 3"; src: url("/static/fonts/source-sans-3-latin-wght-normal.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+      :root { --ground: #d8ecfe; --paper: #fff; --ink: #10213f; --soft: #40506a; --line: #b9c9de; --blue: #1e40af; --tint: #eef4ff;
+              --shadow: 0 2px 4px rgb(16 33 63 / .14), 0 12px 24px rgb(16 33 63 / .16); }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem 1rem; background: var(--ground);
+             color: var(--ink); font: 400 1.0625rem/1.5 "Source Sans 3", system-ui, sans-serif; }
+      main { width: 100%; max-width: 60rem; background: var(--paper); border-radius: .5rem; box-shadow: var(--shadow); overflow: hidden; }
+      main.with-art { display: grid; grid-template-columns: 5fr 7fr; }
+      .art { background: #bfe0fd; min-height: 100%; }
+      .art img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 24% 50%; }
+      .body { padding: 2rem 2.25rem; }
+      h1 { margin: 0 0 .5rem; font: 700 1.875rem/1.15 "Familjen Grotesk", "Source Sans 3", sans-serif; letter-spacing: -.015em; text-wrap: balance; }
+      p { margin: 0 0 1rem; }
+      .soft { color: var(--soft); }
+      .host { overflow-wrap: anywhere; }
+      .notice { border-left: 4px solid #b45309; background: #fef6e7; padding: .75rem 1rem; }
+      fieldset { border: 0; margin: 1.5rem 0 0; padding: 0; }
+      legend { padding: 0; margin-bottom: .75rem; font-weight: 600; }
+      .choice { display: grid; grid-template-columns: auto 1fr; gap: .125rem .75rem; margin-bottom: .75rem; padding: .875rem 1rem;
+                border: 1px solid var(--line); border-radius: .375rem; cursor: pointer; }
+      .choice:has(input:checked) { border-color: var(--blue); background: var(--tint); box-shadow: inset 0 0 0 1px var(--blue); }
+      .choice input { grid-row: span 2; width: 1.25rem; height: 1.25rem; margin: .125rem 0 0; accent-color: var(--blue); }
+      .choice b { font-weight: 600; }
+      .choice span { grid-column: 2; color: var(--soft); font-size: 1rem; }
+      .error { color: #b91c1c; font-weight: 600; }
+      ul { margin: 1.25rem 0 0; padding-left: 1.125rem; color: var(--soft); font-size: 1rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+      button { min-height: 2.875rem; padding: .5rem 1.375rem; border-radius: .375rem; border: 1px solid var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+      .allow { background: var(--blue); color: #fff; }
+      .allow:hover { background: #172e78; }
+      .deny { background: #fff; color: var(--blue); }
+      .deny:hover { background: var(--tint); }
+      :focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
+      .account { margin: 1.5rem 0 0; font-size: .9375rem; color: var(--soft); overflow-wrap: anywhere; }
+      a { color: var(--blue); }
+      @media (max-width: 46rem) {
+        main.with-art { grid-template-columns: 1fr; }
+        .art { min-height: 0; height: 10rem; }
+        .art img { object-position: 50% 45%; }
+        .body { padding: 1.5rem 1.25rem; }
+        h1 { font-size: 1.5rem; }
+        .actions button { flex: 1 1 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    {% if not consent %}
+    <main>
+      <div class="body">
+        <h1>{{ _("assistants.expired_title") }}</h1>
+        <p>{{ _("assistants.expired_text") }}</p>
+        <a href="/">{{ _("assistants.expired_link") }}</a>
+      </div>
+    </main>
+    {% else %}
+    <main class="with-art">
+      <div class="art"><img src="/static/images/art/connect.webp" width="1080" height="720" alt=""></div>
+      <div class="body">
+        <h1>{{ _("assistants.consent_title", app=app_name) }}</h1>
+        {% if local_app %}
+        <p class="notice">{{ _("assistants.local_app") }}</p>
+        {% elif known %}
+        <p class="soft host">{{ _("assistants.answers_go_to", host=host) }}</p>
+        {% else %}
+        <p class="notice host">{{ _("assistants.unknown_app", host=host) }}</p>
+        {% endif %}
+        <form method="post" action="/oauth/consent">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token | default('', true) }}">
+          <input type="hidden" name="request" value="{{ consent_value }}">
+          <fieldset>
+            <legend>{{ _("assistants.choice") }}</legend>
+            {% if missing_choice %}<p class="error" role="alert">{{ _("assistants.choice_missing") }}</p>{% endif %}
+            <label class="choice">
+              <input type="radio" name="access" value="overview" required>
+              <b>{{ _("assistants.overview") }}</b>
+              <span>{{ _("assistants.overview_text") }}</span>
+            </label>
+            {% if offers_full_text %}
+            <label class="choice">
+              <input type="radio" name="access" value="full" required>
+              <b>{{ _("assistants.full") }}</b>
+              <span>{{ _("assistants.full_text") }}</span>
+            </label>
+            {% endif %}
+          </fieldset>
+          <ul>
+            <li>{{ _("assistants.read_only") }}</li>
+            {% if offers_tax %}<li>{{ _("assistants.includes_tax") }}</li>{% endif %}
+            <li>{{ _("assistants.sees_what_you_see") }}</li>
+            <li>{{ _("assistants.revoke_any_time") }}</li>
+          </ul>
+          <div class="actions">
+            <button class="allow" type="submit" name="decision" value="allow">{{ _("assistants.allow") }}</button>
+            <button class="deny" type="submit" name="decision" value="deny" formnovalidate>{{ _("assistants.deny") }}</button>
+          </div>
+        </form>
+        {% if account %}<p class="account">{{ _("assistants.signed_in_as", account=account) }}</p>{% endif %}
+      </div>
+    </main>
+    {% endif %}
+  </body>
+</html>
