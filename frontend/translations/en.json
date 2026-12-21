@@ -1,4 +1,9 @@
 {
+  "extraction_eval.no_learning": "Skip the comparison with learned corrections on the bundled dataset.",
+  "extraction_eval.running": "Running {count} cases with and without corrections against {model} …",
+  "extraction_eval.learning": "Learning from corrections",
+  "extraction_eval.learning_header": "| Model | Field | Without corrections | With corrections | Difference (pp) |",
+  "extraction_eval.all_fields": "All fields",
   "cli.token_help": "API token (de_…). Required for API commands and repair-text.",
   "cli.db_help": "Manage the database locally without an API token.",
   "cli.copy_help": "Copy a stopped lite installation's SQLite database to PostgreSQL.",
