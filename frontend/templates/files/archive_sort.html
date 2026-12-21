@@ -11,7 +11,7 @@
   "state_queued": _("archive_sort.state_queued"), "state_running": _("archive_sort.state_running"),
   "state_done": _("archive_sort.state_done"), "state_failed": _("archive_sort.state_failed")
 } %}
-<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="archiveSort({{ labels | tojson }})">
+<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="archiveSort({{ labels | tojson | forceescape }})">
   {{ ui.page_header(_("archive_sort.heading"), subtitle=_("archive_sort.intro"), icon="fas fa-folder-tree") }}
   <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" x-text="error" style="display: none"></p>
 

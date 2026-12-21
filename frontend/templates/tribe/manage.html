@@ -15,7 +15,7 @@
     <div>
       <label for="tribe-switch" class="block text-xs text-gray-500">{{ _("tribe_manage.switch") }}</label>
       <select id="tribe-switch" class="mt-1 rounded-md border-gray-300 text-sm shadow-sm"
-              @change="window.location.href = {{ base_path | tojson }} + '/' + encodeURIComponent($event.target.value)">
+              @change="window.location.href = {{ base_path | tojson | forceescape }} + '/' + encodeURIComponent($event.target.value)">
         {% for other in tribes %}
         <option value="{{ other.id }}" {% if other.id == tribe.id %}selected{% endif %}>{{ other.name }}</option>
         {% endfor %}

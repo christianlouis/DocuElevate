@@ -6,7 +6,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
-<div class="mx-auto max-w-5xl px-4 py-6" x-data="propertyYear({{ code | tojson }}, {{ year }})">
+<div class="mx-auto max-w-5xl px-4 py-6" x-data="propertyYear({{ code | tojson | forceescape }}, {{ year }})">
   {{ ui.page_header(_("property_year.page_title") ~ ": " ~ property_name, subtitle=_("property_year.intro"), icon="fas fa-house") }}
   <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" style="display: none">{{ _("property_year.error") }}</p>
 

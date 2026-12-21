@@ -50,7 +50,7 @@
       <template x-for="job in jobs" :key="job.id">
         <li class="py-3 text-sm">
           <p class="font-semibold text-gray-900">
-            <span x-text="job.dry_run ? {{ _('paperless_import.kind_dry')|tojson }} : {{ _('paperless_import.kind_run')|tojson }}"></span>
+            <span x-text="job.dry_run ? {{ _('paperless_import.kind_dry')| tojson | forceescape }} : {{ _('paperless_import.kind_run')| tojson | forceescape }}"></span>
             · <span x-text="stateLabel(job.state)"></span>
           </p>
           <p class="text-gray-700" x-show="job.total !== null">
