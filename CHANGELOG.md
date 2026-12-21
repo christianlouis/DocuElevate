@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.8 (2026-12-21)
+
+### Features
+
+- Metadata pilot, golden set export, phone folder source and iOS Sentry settings
+  ([#1698](https://github.com/christianlouis/DocuElevate/pull/1698),
+  [`f1bd61c`](https://github.com/christianlouis/DocuElevate/commit/f1bd61cda621c2ad3d7659a033c12d6e2cfe8eb1))
+
+
 ## v0.274.7 (2026-12-21)
 
 ### Features
