@@ -116,7 +116,9 @@ Dark mode: `frontend/input.css` switches the grey surfaces, grey text and the `-
 
 ### Empty state
 
-`empty_state(title, description=None, icon="fas fa-inbox")`; the optional `{% call %}` body holds the action.
+`empty_state(title, description=None, icon="fas fa-inbox", image=None)`; the optional `{% call %}` body holds the action.
+`image` is `"empty"` (nothing there yet) or `"done"` (nothing left to do). The DocuElevate theme shows that paper-cut
+picture from `static/images/art`, every other theme shows the icon. Leave it out where an icon says more, for example for a filter without hits.
 
 ```jinja
 {% call ui.empty_state(_("webhooks.empty_title"), description=_("webhooks.empty_hint"), icon="fas fa-plug") %}

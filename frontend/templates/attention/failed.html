@@ -152,7 +152,7 @@
     {% endcall %}
   {% endfor %}
   <div x-show="!total" {% if failed.total %}hidden :hidden="total > 0"{% endif %}>
-    {% call ui.empty_state(_("attention.failed_empty"), icon="fas fa-circle-check") %}
+    {% call ui.empty_state(_("attention.failed_empty"), icon="fas fa-circle-check", image="done") %}
       {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary") }}
     {% endcall %}
   </div>
