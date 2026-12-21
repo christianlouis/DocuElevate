@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -144,7 +145,8 @@ class Document:
         )
         self.tags = _strings(self.meta.get("tags"))
         self.dated: date | None = document_date(row)
-        self.day: date | None = self.dated or (row.created_at.date() if row.created_at else None)
+        self.received: date | None = row.created_at.date() if row.created_at else None
+        self.day: date | None = self.dated or self.received
 
     def header(self, *, details: bool) -> dict[str, Any]:
         """Return the fields for an answer; *details* adds the summary (needs the full-text permission)."""
@@ -152,7 +154,7 @@ class Document:
             "document_id": self.row.id,
             "title": _clean(self.row.document_title) or _clean(self.meta.get("title")) or self.row.original_filename,
             "date": self.dated.isoformat() if self.dated else None,
-            "received": self.row.created_at.date().isoformat() if self.row.created_at else None,
+            "received": self.received.isoformat() if self.received else None,
             "sender": self.senders[0] if self.senders else None,
             "recipient": self.recipient,
             "type": self.types[0] if self.types else None,
@@ -213,13 +215,32 @@ def find_documents(
         str | None,
         Field(
             max_length=300,
-            description="Words to find in the text, title, sender and tags, e.g. an address, a contract number or a "
-            "company. All words must occur; if nothing matches, documents with some of the words are returned "
-            "(match = 'some_words'). Leave empty to list by the filters alone.",
+            description="Words to find in the text, title, sender and tags. Small typos are tolerated. Put words in "
+            'double quotes to find them exactly and in this order ("Example Street 12"), put a minus in front of a '
+            "word or quoted phrase to exclude it (-reminder). Leave empty to list by the filters alone.",
         ),
     ] = None,
-    date_from: Annotated[date | None, Field(description="Earliest document date (YYYY-MM-DD)")] = None,
-    date_to: Annotated[date | None, Field(description="Latest document date (YYYY-MM-DD)")] = None,
+    or_queries: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=300)]] | None,
+        Field(
+            max_length=20,
+            description="More queries of the same kind, e.g. other spellings, customer or meter numbers. Documents "
+            "that match any of them are returned once; matched_queries says which.",
+        ),
+    ] = None,
+    match: Annotated[
+        Literal["auto", "all", "some"],
+        Field(
+            description="all: every word must occur. some: a part of the words is enough. auto: all, and some only "
+            "for a query without any result"
+        ),
+    ] = "auto",
+    date_from: Annotated[date | None, Field(description="Earliest date (YYYY-MM-DD)")] = None,
+    date_to: Annotated[date | None, Field(description="Latest date (YYYY-MM-DD)")] = None,
+    date_basis: Annotated[
+        Literal["document", "received"],
+        Field(description="Which date the period is about: printed on the document, or the day it arrived"),
+    ] = "document",
     sender: Annotated[str | None, Field(max_length=200, description="Part of the sender's name")] = None,
     recipient: Annotated[str | None, Field(max_length=200, description="Part of the recipient's name")] = None,
     document_type: Annotated[
@@ -235,36 +256,40 @@ def find_documents(
     """Find documents by words and filters (period, sender, recipient, type, tag).
 
     Returns a short entry per document and the total, page by page. The date is the date printed on the document,
-    or the day it arrived when it has none. Use get_document to read one.
+    or the day it arrived when it has none; it is not the period a document is about. Use find_in_documents to
+    check exact words in the results and get_document to read one.
     """
     with _caller("find_documents") as caller:
         documents = _documents(caller)
         matching = [
             doc.row.id
             for doc in documents.values()
-            if (date_from is None or (doc.day and doc.day >= date_from))
-            and (date_to is None or (doc.day and doc.day <= date_to))
+            if _in_period(doc.day if date_basis == "document" else doc.received, date_from, date_to)
             and _contains(sender, doc.senders)
             and _contains(recipient, [doc.recipient] if doc.recipient else [])
             and _contains(document_type, doc.types)
             and _contains(tag, doc.tags)
         ]
-        snippets: dict[int, str] = {}
+        hits: dict[int, Hit] = {}
         extra: dict[str, Any] = {}
-        words = (query or "").strip()
-        if words:
-            hits, extra = _text_hits(words, matching)
-            matching = [file_id for file_id, _snippet in hits]
-            snippets = dict(hits)
-        if not words or sort != "relevance":
+        queries = [text.strip() for text in [query or "", *(or_queries or [])] if text.strip()]
+        if queries:
+            hits, extra = _text_hits(queries, matching, match)
+            matching = list(hits)
+        if not queries or sort != "relevance":
             newest = sort != "oldest"
             matching.sort(key=lambda i: (documents[i].day or date.min, i), reverse=newest)
 
         page = []
         for file_id in matching[offset : offset + limit]:
             entry = documents[file_id].header(details=caller.full_text)
-            if caller.full_text and documents[file_id].ai_allowed and snippets.get(file_id):
-                entry["snippet"] = snippets[file_id]
+            hit = hits.get(file_id)
+            if hit:
+                entry["score"] = round(hit.score, 3)
+                if len(queries) > 1:
+                    entry["matched_queries"] = hit.queries
+            if hit and hit.snippet and caller.full_text and documents[file_id].ai_allowed:
+                entry["snippet"] = hit.snippet
             page.append(entry)
         end = offset + len(page)
         return {
@@ -275,28 +300,141 @@ def find_documents(
         }
 
 
-def _text_hits(query: str, ids: list[int]) -> tuple[list[tuple[int, str]], dict[str, Any]]:
-    """Search *ids* for all words in every spelling of the query, then for some of the words."""
+def _in_period(day: date | None, first: date | None, last: date | None) -> bool:
+    return (first is None or bool(day and day >= first)) and (last is None or bool(day and day <= last))
+
+
+@dataclass
+class Hit:
+    """One document found by the text search."""
+
+    score: float
+    snippet: str
+    queries: list[str]
+
+
+def _search(query: str, ids: list[int], strategy: str) -> tuple[list[tuple[int, float, str]], bool]:
+    """Search *ids* and say whether matches are missing. Too many exact matches are fetched in smaller parts."""
+    found = search_document_ids(query, ids, matching_strategy=strategy)
+    if found is None:
+        raise ToolError("The search service does not answer at the moment; try again later")
+    if len(found) < MAX_ID_HITS or len(ids) <= MAX_ID_HITS:
+        return found, False
+    if strategy != "all":
+        return found, True
+    middle = len(ids) // 2
+    first, second = _search(query, ids[:middle], strategy), _search(query, ids[middle:], strategy)
+    return first[0] + second[0], False
+
+
+def _text_hits(queries: list[str], ids: list[int], match: str) -> tuple[dict[int, Hit], dict[str, Any]]:
+    """Search *ids* for every query in every spelling; the best match comes first."""
     if not settings.enable_search:
         raise ToolError("Full-text search is switched off on this installation; use the filters without a query")
-    for strategy, label in (("all", "all_words"), ("last", "some_words")):
-        best: dict[int, tuple[float, str]] = {}
-        incomplete = False
-        for variant in query_variants(query):
-            found = search_document_ids(variant, ids, matching_strategy=strategy)
-            if found is None:
-                raise ToolError("The search service does not answer at the moment; try again later")
-            incomplete = incomplete or len(found) >= MAX_ID_HITS
-            for file_id, score, snippet in found:
-                if file_id not in best or score > best[file_id][0]:
-                    best[file_id] = (score, snippet)
-        if best:
-            ranked = sorted(best.items(), key=lambda item: (-item[1][0], -item[0]))
-            extra: dict[str, Any] = {"match": label}
-            if incomplete:
-                extra["incomplete"] = f"More than {MAX_ID_HITS} matches; narrow the search by period or sender"
-            return [(file_id, snippet) for file_id, (_score, snippet) in ranked], extra
-    return [], {"match": "none"}
+    strategies = {"all": ("all",), "some": ("last",), "auto": ("all", "last")}[match]
+    hits: dict[int, Hit] = {}
+    results = []
+    incomplete = False
+    for query in dict.fromkeys(queries):
+        label, found_ids = "none", set()
+        for strategy in strategies:
+            for variant in query_variants(query):
+                found, missing = _search(variant, ids, strategy)
+                incomplete = incomplete or missing
+                for file_id, score, snippet in found:
+                    found_ids.add(file_id)
+                    hit = hits.setdefault(file_id, Hit(score, snippet, []))
+                    if score > hit.score:
+                        hit.score, hit.snippet = score, snippet
+                    if query not in hit.queries:
+                        hit.queries.append(query)
+            if found_ids:
+                label = "all_words" if strategy == "all" else "some_words"
+                break
+        results.append({"query": query, "match": label, "documents": len(found_ids)})
+    extra: dict[str, Any] = {"queries": results}
+    if incomplete:
+        extra["incomplete"] = f"More than {MAX_ID_HITS} matches; narrow the search or use match = 'all'"
+    return dict(sorted(hits.items(), key=lambda item: (-item[1].score, -item[0]))), extra
+
+
+_SPELLINGS = (("ae", "(?:ae|ä)"), ("oe", "(?:oe|ö)"), ("ue", "(?:ue|ü)"), ("ss", "(?:ss|ß)"))
+_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+
+
+def term_pattern(term: str) -> re.Pattern[str] | None:
+    """Match *term* as whole words, in any case, across line breaks and in the usual German spellings.
+
+    The pattern is built from escaped words only, so a term cannot bring in expressions of its own.
+    """
+    words = []
+    for word in re.findall(r"\w+", unicodedata.normalize("NFC", term).lower().translate(_UMLAUTS)):
+        street = re.fullmatch(r"(.*?)str(?:asse)?", word)
+        stem = street[1] if street else word
+        for plain, both in _SPELLINGS:
+            stem = stem.replace(plain, both)
+        if street:
+            stem += (r"[\s-]{0,2}" if stem else "") + r"str(?:a(?:ss|ß)e)?"
+        words.append(stem)
+    if not words:
+        return None
+    return re.compile(r"(?<!\w)" + r"[\W_]{1,5}".join(words) + r"(?!\w)", re.IGNORECASE)
+
+
+def find_in_documents(
+    document_ids: Annotated[
+        list[Annotated[int, Field(ge=1)]], Field(min_length=1, max_length=100, description="Documents to look into")
+    ],
+    terms: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=200)]],
+        Field(
+            min_length=1,
+            max_length=20,
+            description="Words or phrases to look for, e.g. a street, a contract number, 'Abrechnungszeitraum'",
+        ),
+    ],
+    context_chars: Annotated[int, Field(ge=0, le=500, description="Text to show before and after a match")] = 100,
+    max_matches: Annotated[int, Field(ge=1, le=20, description="Passages per term and document")] = 3,
+) -> dict[str, Any]:
+    """Look for exact words in documents you already found and see the text around them.
+
+    Use it to check many documents at once, e.g. which house number, period or customer number they carry, before
+    reading single ones. Only whole words match, without typos; "12" does not match "123". counts has every term.
+    """
+    with _caller("find_in_documents") as caller:
+        if not caller.full_text:
+            raise ToolError("The user allowed the overview only, not reading contents")
+        patterns = {term: term_pattern(term) for term in dict.fromkeys(terms)}
+        wanted = list(dict.fromkeys(document_ids))
+        documents = {key: doc for key, doc in _documents(caller, wanted).items() if doc.ai_allowed}
+        texts = {
+            row.id: row.ocr_text or ""
+            for row in caller.db.query(FileRecord.id, FileRecord.ocr_text).filter(FileRecord.id.in_(documents))
+        }
+        found, without = [], []
+        for file_id in wanted:
+            if file_id not in documents:
+                continue
+            text = unicodedata.normalize("NFC", texts.get(file_id, ""))
+            counts, passages = {}, []
+            for term, pattern in patterns.items():
+                matches = list(pattern.finditer(text)) if pattern else []
+                counts[term] = len(matches)
+                for hit in matches[:max_matches]:
+                    part = text[max(0, hit.start() - context_chars) : hit.end() + context_chars]
+                    passages.append({"term": term, "text": " ".join(part.split())})
+            if passages:
+                header = documents[file_id].header(details=False)
+                keep = {key: header[key] for key in ("document_id", "title", "date", "sender", "link")}
+                found.append({**keep, "counts": counts, "passages": passages})
+            else:
+                without.append(file_id)
+        return {
+            "text_notice": _TEXT_NOTICE,
+            "documents": found,
+            "without_match": without,
+            "not_readable": [file_id for file_id in wanted if file_id not in documents],
+        }
 
 
 def get_document(
@@ -342,21 +480,30 @@ def get_document(
 
 def search_passages(
     question: Annotated[str, Field(min_length=1, max_length=1000, description="Question or topic in plain words")],
-    limit: Annotated[int, Field(ge=1, le=30)] = 10,
+    limit: Annotated[int, Field(ge=1, le=50)] = 10,
+    min_score: Annotated[
+        float, Field(ge=0, le=1, description="Least similarity in meaning; lower finds more and less fitting passages")
+    ] = 0.25,
 ) -> dict[str, Any]:
     """Find text passages by meaning, for when the exact words are unknown.
 
-    Returns the best passages only, never a complete list; use find_documents to collect all documents.
+    Returns the best passage per document with its similarity (0 to 1; 0 = found by its title only), never a complete
+    list; use find_documents to collect all documents.
     """
     from app.api.knowledge import KnowledgeSearchRequest, _search_knowledge
 
     with _caller("search_passages") as caller:
         if not caller.full_text:
             raise ToolError("The user allowed the overview only, not reading contents")
-        found = _search_knowledge(caller.request, KnowledgeSearchRequest(query=question, limit=limit), caller.db)
+        body = KnowledgeSearchRequest(query=question, limit=limit, score_threshold=min_score)
+        found = _search_knowledge(caller.request, body, caller.db)
         documents = _documents(caller, [hit["document_id"] for hit in found["results"]])
         passages = [
-            {**documents[hit["document_id"]].header(details=False), "passage": hit["text"]}
+            {
+                **documents[hit["document_id"]].header(details=False),
+                "similarity": round(hit.get("semantic_score") or 0.0, 3),
+                "passage": hit["text"],
+            }
             for hit in found["results"]
             if hit["document_id"] in documents and documents[hit["document_id"]].ai_allowed
         ]
@@ -366,16 +513,25 @@ def search_passages(
 def list_values(
     field: Annotated[Literal["sender", "recipient", "type", "tag"], Field(description="Which values to list")],
     contains: Annotated[str | None, Field(max_length=100, description="Only values with this part")] = None,
+    query: Annotated[
+        str | None,
+        Field(max_length=300, description="Only documents with all these words, same rules as in find_documents"),
+    ] = None,
     date_from: Annotated[date | None, Field(description="Earliest document date (YYYY-MM-DD)")] = None,
     date_to: Annotated[date | None, Field(description="Latest document date (YYYY-MM-DD)")] = None,
     limit: Annotated[int, Field(ge=1, le=500)] = 100,
 ) -> dict[str, Any]:
-    """List senders, recipients, document types or tags with the number of documents, most frequent first."""
+    """List senders, recipients, document types or tags with the number of documents, most frequent first.
+
+    With a query it answers e.g. who writes about one contract or address.
+    """
     with _caller("list_values") as caller:
         counts: Counter[str] = Counter()
-        for doc in _documents(caller).values():
-            if (date_from and (not doc.day or doc.day < date_from)) or (date_to and (not doc.day or doc.day > date_to)):
-                continue
+        chosen = {key: doc for key, doc in _documents(caller).items() if _in_period(doc.day, date_from, date_to)}
+        if query and query.strip():
+            hits, _extra = _text_hits([query.strip()], list(chosen), "all")
+            chosen = {key: chosen[key] for key in hits}
+        for doc in chosen.values():
             values = {
                 "sender": doc.senders,
                 "recipient": [doc.recipient] if doc.recipient else [],
@@ -436,6 +592,7 @@ def list_tax_items(
 
 TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     find_documents,
+    find_in_documents,
     get_document,
     search_passages,
     list_values,

@@ -32,20 +32,20 @@ after 90 days without use and after one year at the latest.
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Street names match with and without abbreviation. | `read` |
-| `find_property_documents` | Collects the documents of one address and one billing year. Matches the house number exactly, reads the billing period in the text and lists unclear documents with the reason. | `read` |
+| `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 21 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read` |
+| `find_in_documents` | Looks for exact words in up to 100 documents and shows the text around them | `read_fulltext` |
 | `get_document` | Header data, deadlines and payments, tax entries and the text of one document | `read`; text needs `read_fulltext`, tax entries need `tax:read` |
-| `search_passages` | Finds text passages by meaning (needs the knowledge index) | `read_fulltext` |
-| `list_values` | Lists senders, recipients, types or tags with counts | `read` |
+| `search_passages` | Finds text passages by meaning with their similarity; the least similarity can be set (needs the knowledge index) | `read_fulltext` |
+| `list_values` | Lists senders, recipients, types or tags with counts, for all documents or those of one query | `read` |
 | `list_tax_items` | Tax entries by year, category and project | `tax:read` |
 
-Example: "Collect everything for the 2025 service charge statement of Example Street 12 and Example Street 14, each
-on its own. List supplier, billing period and amount, and tell me what is missing or unclear."
+The tools are general building blocks. The assistant plans the search, combines the tools and judges the results;
+DocuElevate does not decide what belongs together. Word search runs on Meilisearch, which tolerates typos and ranks
+documents higher when the words stand close together. Search by meaning uses the Qdrant index.
 
-`find_property_documents` marks a document as `unclear` instead of guessing when it names several house numbers or
-none, another of your properties, a similar street name, or another billing period. `left_out` counts the documents
-of the same street that belong to another house number or another year. Bills that carry only a customer or meter
-number do not name the address; the assistant is told to search for these numbers separately.
+Example: "Collect everything for the 2025 service charge statements of Example Street 12 and Example Street 14, each
+on its own. Check house number and billing period in the text, and search for customer and meter numbers too. List
+supplier, period and amount, and tell me what is missing or unclear."
 
 ### Limits that always hold
 

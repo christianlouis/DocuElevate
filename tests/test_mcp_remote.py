@@ -11,7 +11,6 @@ import pytest
 
 from app.config import settings
 from app.main import app
-from app.mcp_remote import TOOLS
 from app.models import (
     ApiToken,
     DocumentFact,
@@ -24,7 +23,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
-from app.services import mcp_oauth, mcp_property, mcp_tools
+from app.services import mcp_oauth, mcp_tools
 from app.utils.session_manager import create_session
 
 BASE = "http://localhost"
@@ -465,7 +464,7 @@ def test_client_revokes(client, db_session, documents):
 def test_tools_are_marked_read_only(client, db_session, documents):
     _, tokens, _ = connect(client, db_session)
     tools = rpc(client, tokens["access_token"], "tools/list").json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in TOOLS}
+    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in mcp_tools.TOOLS}
     assert all(tool["annotations"]["readOnlyHint"] and tool["description"] for tool in tools)
 
 
@@ -506,7 +505,8 @@ def test_word_search_tries_spellings_then_some_words(client, db_session, documen
     monkeypatch.setattr(mcp_tools, "search_document_ids", search)
     _, tokens, _ = connect(client, db_session)
     result = call(client, tokens, "find_documents", query="Beispielstr. 5")
-    assert (result["match"], ids(result)) == ("some_words", {2})
+    assert result["queries"] == [{"query": "Beispielstr. 5", "match": "some_words", "documents": 1}]
+    assert ids(result) == {2}
     assert result["documents"][0]["snippet"] == "SNIPPET-2"
     assert {query for query, strategy in calls if strategy == "all"} == {
         "Beispielstr 5",
@@ -539,10 +539,11 @@ def test_overview_only_never_returns_contents(client, db_session, documents, mon
         call(client, tokens, "find_documents", query="water"),
         call(client, tokens, "get_document", document_id=1),
         call(client, tokens, "search_passages", question="water"),
+        call(client, tokens, "find_in_documents", document_ids=[1], terms=["SECRET-TEXT-1"]),
     ]
     assert results[0]["documents"][0]["title"] == "Document 1"
     assert "text_withheld" in results[1]
-    assert "overview only" in results[2]
+    assert "overview only" in results[2] and "overview only" in results[3]
     assert "SECRET-TEXT" not in str(results) and "SUMMARY" not in str(results)
 
 
@@ -594,93 +595,136 @@ def test_tax_items_belong_to_the_owner(client, db_session, documents):
     assert call(client, tokens, "list_tax_items")["items"] == []
 
 
-# -- documents of a property --------------------------------------------------
+# -- control over the search ---------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("text", "numbers", "similar"),
-    [
-        ("Beispielstr. 12, 12345 Musterstadt", {"12"}, False),
-        ("Beispielstraße 12 a", {"12a"}, False),
-        ("BEISPIEL STRASSE Nr. 14", {"14"}, False),
-        ("Beispiel-Str. 12-16", {"12", "14", "16"}, False),
-        ("Beispielstr. 12 und 14", {"12", "14"}, False),
-        ("Objekt Beispielstraße, Musterstadt", set(), False),
-        ("Beispeilstr. 12", {"12"}, True),
-    ],
-)
-def test_address_in_text(text, numbers, similar):
-    address = mcp_property.Address.parse("Beispielstr. 12")
-    found = mcp_property.find_address(mcp_property._normal(text), address)
-    assert (found.street, found.numbers, found.similar) == (True, numbers, similar)
+def test_several_queries_and_match_modes(client, db_session, documents, monkeypatch):
+    found = {("water", "all"): [1, 2], ("4711", "all"): [2], ("loose words", "last"): [3]}
 
+    def search(query, file_ids, *, matching_strategy="all"):
+        return [(i, 0.5, "") for i in found.get((query, matching_strategy), []) if i in file_ids]
 
-@pytest.mark.parametrize(
-    "text", ["Beispielweg 12", "Neue Beispielallee 12", "Musterstr. 12", "Herr Beispiel, Hauptstr. 12"]
-)
-def test_other_streets_do_not_match(text):
-    address = mcp_property.Address.parse("Beispielstr. 12")
-    assert not mcp_property.find_address(mcp_property._normal(text), address).street
-
-
-def test_streets_with_several_words_and_umlauts():
-    address = mcp_property.Address.parse("Grünfelder Str. 7")
-    for text in ("Gruenfelder Straße 7", "Grünfelderstr. 7", "Grünfelder  Str.7"):
-        assert mcp_property.find_address(mcp_property._normal(text), address).numbers == {"7"}, text
-
-
-@pytest.mark.parametrize(
-    ("text", "dated", "expected"),
-    [
-        ("Zeitraum 01.01.2025 - 31.12.2025", "2026-02-01", ("billing_period", [])),
-        ("Verbrauch vom 1.7.24 bis 30.6.25", "2025-08-01", ("billing_period", [])),
-        ("Grundsteuer für das Jahr 2025", "2024-12-30", ("billing_period", [])),
-        ("Rechnung", "2025-05-01", ("document_date", [])),
-        ("Zeitraum 01.01.2024 - 31.12.2024", "2025-02-01", ("document_date", ["other_billing_period"])),
-        ("Leistung am 3.11.2025", "2026-01-10", ("mentioned", ["year_only_mentioned"])),
-        ("Rechnung 120256", "2026-01-10", (None, [])),
-    ],
-)
-def test_year_match(text, dated, expected):
-    day = datetime.fromisoformat(dated).date()
-    assert mcp_property.year_match(mcp_property._normal(text), day, 2025) == expected
-
-
-@pytest.mark.security
-def test_property_documents_are_separate_per_house_number(client, db_session, documents, monkeypatch):
-    """Two houses in one street stay apart, doubtful documents are marked, private ones of others stay hidden."""
-    texts = {
-        1: "Beispielstr. 12 Zeitraum 01.01.2025 - 31.12.2025",
-        2: "Beispielstr. 12 und 14 Zeitraum 01.01.2025 - 31.12.2025",
-        3: "Beispielstraße 14, Abrechnungsjahr 2025",
-        4: "Beispielstr. 12 Abrechnungsjahr 2025",
-        5: "Beispielstr. 12 Abrechnungsjahr 2025",
-    }
-    for file_id, text in texts.items():
-        db_session.query(FileRecord).filter(FileRecord.id == file_id).update({"ocr_text": text})
-    db_session.commit()
-    monkeypatch.setattr(mcp_property, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i])
+    monkeypatch.setattr(mcp_tools, "search_document_ids", search)
     _, tokens, _ = connect(client, db_session)
+    result = call(client, tokens, "find_documents", query="water", or_queries=["4711", "loose words"])
+    matched = {doc["document_id"]: doc["matched_queries"] for doc in result["documents"]}
+    assert matched == {1: ["water"], 2: ["water", "4711"], 3: ["loose words"]}
+    assert [query["match"] for query in result["queries"]] == ["all_words", "all_words", "some_words"]
+    assert call(client, tokens, "find_documents", query="loose words", match="all")["total"] == 0
+    assert ids(call(client, tokens, "find_documents", query="loose words", match="some")) == {3}
+    senders = call(client, tokens, "list_values", field="sender", query="4711")["values"]
+    assert senders == [{"value": "City Treasury", "documents": 1}]
 
-    def collect(address, **extra):
-        result = call(client, tokens, "find_property_documents", address=address, year=2025, **extra)
-        return result, {doc["document_id"]: (doc["status"], doc["reasons"]) for doc in result["documents"]}
 
-    result, twelve = collect("Beispielstr. 12")
-    assert twelve == {1: ("assigned", []), 2: ("unclear", ["several_house_numbers"])}
-    assert (result["assigned"], result["unclear"]) == (1, 1)
-    assert result["left_out"] == {"other_house_number": 1, "other_year": 0}
-    assert result["documents"][0]["billing_periods"] == ["2025-01-01/2025-12-31"]
-    assert set(collect("Beispielstraße 14")[1]) == {2, 3}
-    assert "street and a house number" in call(
-        client, tokens, "find_property_documents", address="Beispielstr.", year=2025
-    )
-    db_session.query(FileRecord).filter(FileRecord.id == 1).update({"ocr_text": texts[1] + " Musterweg 3"})
-    db_session.commit()
-    assert collect("Beispielstr. 12", other_addresses=["Musterweg 3"])[1][1] == ("unclear", ["names_another_property"])
+def test_period_by_document_date_or_arrival(client, db_session, documents):
+    _, tokens, _ = connect(client, db_session)
+    period = {"date_from": "2026-03-01", "date_to": "2026-03-01"}
+    assert ids(call(client, tokens, "find_documents", **period)) == set()
+    assert ids(call(client, tokens, "find_documents", date_basis="received", **period)) == {1, 2, 3}
 
 
 def test_large_result_sets_are_complete(monkeypatch):
-    monkeypatch.setattr(mcp_property, "MAX_ID_HITS", 10)
-    monkeypatch.setattr(mcp_property, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i[:10]])
-    assert mcp_property._all_hits("x", list(range(95))) == set(range(95))
+    monkeypatch.setattr(mcp_tools, "MAX_ID_HITS", 10)
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i[:10]])
+    hits, extra = mcp_tools._text_hits(["x"], list(range(95)), "all")
+    assert set(hits) == set(range(95)) and "incomplete" not in extra
+    hits, extra = mcp_tools._text_hits(["x"], list(range(95)), "some")
+    assert len(hits) == 10 and "incomplete" in extra
+
+
+@pytest.mark.parametrize(
+    ("term", "text", "matches"),
+    [
+        ("Beispielstr. 12", "Beispielstraße 12, Musterstadt", True),
+        ("Beispielstraße 12", "BEISPIEL STRASSE\n12", True),
+        ("Beispielstr. 12", "Beispielstr. 123", False),
+        ("Beispielstr. 12", "Beispielstr. 14", False),
+        ("Grünfelder Str. 7", "Gruenfelderstr. 7", False),
+        ("Grünfelder Str. 7", "Gruenfelder Straße 7", True),
+        ("12", "Nr. 123", False),
+        ("K-4711/2", "Kunde K 4711 / 2", True),
+        ("a.*b", "axxb", False),
+    ],
+)
+def test_term_pattern(term, text, matches):
+    assert bool(mcp_tools.term_pattern(term).search(text)) is matches
+
+
+def test_term_without_words_has_no_pattern():
+    assert mcp_tools.term_pattern("...") is None
+
+
+@pytest.mark.security
+def test_find_in_documents_shows_context_and_respects_access(client, db_session, documents):
+    text = "Kunde 4711. Beispielstr. 12, Zeitraum 01.01.2025 - 31.12.2025. " + "y" * 300
+    db_session.query(FileRecord).update({"ocr_text": text})
+    db_session.query(FileRecord).filter(FileRecord.id == 3).update({"ocr_text": "nothing"})
+    db_session.commit()
+    _, tokens, _ = connect(client, db_session)
+    result = call(
+        client,
+        tokens,
+        "find_in_documents",
+        document_ids=[1, 3, 4, 5, 999],
+        terms=["Beispielstraße 12", "Zeitraum", "Beispielstr. 14"],
+        context_chars=30,
+    )
+    assert ids(result) == {1}
+    assert result["without_match"] == [3] and result["not_readable"] == [4, 5, 999]
+    document = result["documents"][0]
+    assert document["counts"] == {"Beispielstraße 12": 1, "Zeitraum": 1, "Beispielstr. 14": 0}
+    assert "01.01.2025 - 31.12.2025" in document["passages"][1]["text"]
+    assert "yyy" not in document["passages"][0]["text"]
+
+
+# -- a real client -------------------------------------------------------------
+
+
+def test_real_mcp_client_signs_in_and_works(client, db_session, documents):
+    """The official MCP client discovers the server, registers, asks for consent, gets tokens and calls a tool."""
+    import asyncio
+
+    import httpx2
+    from mcp.client.auth import OAuthClientProvider
+    from mcp.client.client import Client
+    from mcp.client.streamable_http import streamable_http_client
+    from mcp.shared.auth import AuthorizationCodeResult, OAuthClientMetadata
+
+    class Store:
+        tokens = info = None
+
+        async def get_tokens(self):
+            return self.tokens
+
+        async def set_tokens(self, tokens):
+            self.tokens = tokens
+
+        async def get_client_info(self):
+            return self.info
+
+        async def set_client_info(self, info):
+            self.info = info
+
+    sign_in(client, db_session, OWNER)
+    answer = {}
+
+    async def open_browser(url):
+        page = client.get(url, follow_redirects=False)
+        target = decide(client, consent_value(page.headers["location"])).headers["location"]
+        answer.update({key: values[0] for key, values in parse_qs(urlsplit(target).query).items()})
+
+    async def callback():
+        return AuthorizationCodeResult(**answer)
+
+    async def run():
+        metadata = OAuthClientMetadata(redirect_uris=[CALLBACK], client_name="Real", token_endpoint_auth_method="none")
+        auth = OAuthClientProvider(f"{BASE}/mcp", metadata, Store(), open_browser, callback)
+        async with httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app), auth=auth) as http:
+            async with Client(streamable_http_client(f"{BASE}/mcp", http_client=http)) as assistant:
+                tools = {tool.name for tool in (await assistant.list_tools()).tools}
+                result = await assistant.call_tool("find_documents", {"sender": "treasury"})
+        return tools, result
+
+    tools, result = asyncio.run(run())
+    assert tools == {tool.__name__ for tool in mcp_tools.TOOLS}
+    assert ids(result.structured_content) == {2}
