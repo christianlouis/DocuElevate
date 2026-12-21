@@ -2148,7 +2148,7 @@ SETTING_METADATA = {
         "type": "integer",
         "sensitive": False,
         "required": False,
-        "restart_required": False,
+        "restart_required": True,
     },
     "watch_folder_delete_after_process": {
         "category": "Watch Folders",
@@ -2591,7 +2591,7 @@ SETTING_METADATA = {
     # Monitoring - Uptime Kuma
     "uptime_kuma_url": {
         "category": "Monitoring",
-        "description": "Uptime Kuma push monitor URL",
+        "description": "Uptime Kuma push monitor URL. Restart beat after setting the first URL.",
         "type": "string",
         "sensitive": False,
         "required": False,
@@ -2603,7 +2603,7 @@ SETTING_METADATA = {
         "type": "integer",
         "sensitive": False,
         "required": False,
-        "restart_required": False,
+        "restart_required": True,
     },
     # Processing Settings
     "http_request_timeout": {
@@ -3227,7 +3227,7 @@ SETTING_METADATA = {
         "type": "boolean",
         "sensitive": False,
         "required": False,
-        "restart_required": False,
+        "restart_required": True,
     },
     "backup_restore_verification_enabled": {
         "category": "Backup",
