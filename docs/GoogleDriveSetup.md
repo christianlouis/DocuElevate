@@ -224,6 +224,33 @@ If you need the service account to access files on behalf of users in your Googl
 
 This setup is only relevant for Google Workspace environments where you need the service account to access user-specific files.
 
+## Reading Gmail mailboxes (IMAP sign-in)
+
+The same Google OAuth client lets users connect Gmail mailboxes for mail intake on the **Email import** page
+(`/imap-accounts`, button **Connect Gmail**). No extra secret is needed: `GOOGLE_DRIVE_CLIENT_ID` and
+`GOOGLE_DRIVE_CLIENT_SECRET` are reused. The button is hidden while they are empty.
+
+In the Google Cloud console:
+
+1. **Credentials → your OAuth client → Authorized redirect URIs:** add
+   `https://<your DocuElevate address>/api/imap-accounts/oauth/google/callback`. Set `PUBLIC_BASE_URL` when
+   DocuElevate runs behind a proxy, so the address matches.
+2. **Google Auth Platform → Data access:** add the scope `https://mail.google.com/` (IMAP only accepts this full
+   scope), plus `openid` and `email`.
+
+**The Gmail scope is "restricted".** What this means for you:
+
+- **Self-hosting for yourself and a few people:** keep the app in *Testing* and add every Gmail address as a test
+  user. In testing mode Google ends the sign-in after 7 days, so the mailbox asks to **Sign in again** once a week.
+  Publishing the app *In production* without verification lifts the 7-day limit for up to 100 users, who see an
+  "unverified app" warning when they sign in.
+- **A public hosted instance** must pass Google's restricted-scope verification, including a yearly security
+  assessment, before it can offer Gmail sign-in to everyone.
+- Users can always use an app password instead (Google account → Security → 2-Step Verification → App passwords).
+
+Tokens are stored encrypted and refreshed before they expire. When Google refuses a refresh, the mailbox shows
+"Google sign-in has expired" and is skipped until the user signs in again.
+
 ## Troubleshooting
 
 ### Authentication Issues

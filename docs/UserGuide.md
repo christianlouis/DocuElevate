@@ -315,6 +315,12 @@ address you signed in with and keeps the sign-in fresh on its own. If Microsoft 
 password change), the mailbox shows an error and a **Sign in again** button. The button only appears when your
 administrator has set up the Microsoft app registration (see [OneDrive setup](OneDriveSetup.md#reading-microsoft-mailboxes-imap-sign-in)).
 
+**Gmail:** click **Connect Gmail**, sign in with Google and allow access to Gmail. This saves you from creating an
+app password. As with Microsoft, the mailbox shows **Sign in again** when Google ends the sign-in. The button only
+appears when your administrator has set up the Google client for it (see
+[Google Drive setup](GoogleDriveSetup.md#reading-gmail-mailboxes-imap-sign-in)). An app password in the form above still
+works.
+
 **Account options:**
 - **Active** — when checked, the mailbox is polled on each cycle; uncheck to pause without deleting.
 - **Delete emails after processing** — when checked, processed emails are permanently deleted from the mailbox instead of being marked as read/labelled.
