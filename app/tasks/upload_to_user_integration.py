@@ -66,6 +66,7 @@ from app.models import DestinationDeliveryPart, FileRecord, IntegrationDirection
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
 from app.utils import destination_health
+from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
@@ -1385,6 +1386,16 @@ _UPLOAD_HANDLERS = {
 # ---------------------------------------------------------------------------
 
 
+def _queue_sidecar(task_id: str, file_id: int, integration_id: int, filename: str) -> None:
+    """Queue the agent-readable companion file (#1578); a queueing problem never fails the PDF delivery."""
+    try:
+        from app.tasks.agent_sidecar import deliver_agent_sidecar
+
+        deliver_agent_sidecar.delay(file_id, integration_id, filename)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[%s] Could not queue companion file for file %s: %s", task_id, file_id, exc)
+
+
 def _defer_delivery(
     task_id: str, file_id: int | None, integration_id: int, itype: str, int_name: str, reason: str
 ) -> dict[str, Any]:
@@ -1657,6 +1668,8 @@ def upload_to_user_integration(
             record_destination_link(
                 file_id, f"user_integration_{integration_id}", build_destination_link(itype, cfg, result)
             )
+            if file_id is not None and itype in SIDECAR_TYPES and sidecar_enabled(cfg):
+                _queue_sidecar(task_id, file_id, integration_id, filename)
         log_task_progress(
             task_id,
             f"upload_to_user_integration_{integration_id}",

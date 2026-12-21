@@ -223,6 +223,14 @@
                   <template x-if="intg.integration_type === 'EVERNOTE'">
                     <p class="mt-1.5 text-xs text-gray-700 bg-gray-100 rounded px-2 py-1 break-words">{{ _("integrations.retired_evernote") }}</p>
                   </template>
+                  <template x-if="sidecarUndecided(intg)">
+                    <div class="mt-2 flex flex-wrap items-center gap-2 rounded bg-blue-50 px-2 py-1.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                      <i class="fas fa-file-alt" aria-hidden="true"></i>
+                      <span>{{ _("integrations.sidecar_prompt") }}</span>
+                      <button type="button" class="font-semibold underline" @click="decideSidecar(intg, true)">{{ _("integrations.sidecar_turn_on") }}</button>
+                      <button type="button" class="underline" @click="decideSidecar(intg, false)">{{ _("integrations.sidecar_no_thanks") }}</button>
+                    </div>
+                  </template>
                   <template x-if="intg.last_error">
                     <p class="mt-1.5 text-xs text-red-600 bg-red-50 rounded px-2 py-1 break-words" x-text="displayIntegrationError(intg)"></p>
                   </template>
@@ -696,6 +704,16 @@
               </template>
             </div>
           </details>
+        </template>
+
+        <!-- Agent-readable companion files (#1578) -->
+        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type)">
+          <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" x-model="form.config.agent_sidecar" /> {{ _("integrations.sidecar_label") }}
+            </label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.sidecar_hint") }}</p>
+          </div>
         </template>
 
         <!-- Size handling for personal destinations -->
@@ -1288,6 +1306,8 @@ const integrationI18n = {
 
 function integrationsDashboard() {
   const DEFAULT_STORAGE_PATH = {{ default_storage_path | tojson }};
+  // Destinations that can take an agent-readable companion file next to each PDF (#1578).
+  const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT'];
   const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
@@ -1568,6 +1588,10 @@ function integrationsDashboard() {
         this.form.config = { provider: 'qdrant' };
         this.form.credentials = {};
       }
+      if (this.form.direction === 'DESTINATION' && SIDECAR_TYPES.includes(this.form.integration_type)) {
+        // New destinations write companion files unless switched off (#1578).
+        this.form.config.agent_sidecar = true;
+      }
     },
 
     onWatchFolderSourceTypeChange() {
@@ -1715,6 +1739,31 @@ function integrationsDashboard() {
         if (hasValue) payload.credentials = creds;
       }
       return payload;
+    },
+
+    isSidecarType(type) {
+      return SIDECAR_TYPES.includes(type);
+    },
+
+    sidecarUndecided(intg) {
+      return intg.direction === 'DESTINATION' && intg.is_active && SIDECAR_TYPES.includes(intg.integration_type)
+        && !(intg.config && typeof intg.config.agent_sidecar === 'boolean');
+    },
+
+    async decideSidecar(intg, on) {
+      const config = Object.assign({}, intg.config || {}, { agent_sidecar: on });
+      const resp = await fetch(`/api/integrations/${intg.id}`, {
+        method: 'PUT',
+        headers: authHeaders(true),
+        body: JSON.stringify({ config }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        this.showAlert('error', integrationI18n.saved, String(data.detail || resp.status));
+        return;
+      }
+      const idx = this.integrations.findIndex(i => i.id === data.id);
+      if (idx !== -1) this.integrations.splice(idx, 1, data);
     },
 
     async saveIntegration() {

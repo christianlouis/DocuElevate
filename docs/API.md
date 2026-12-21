@@ -1887,6 +1887,17 @@ server-side and create no pages. See [Notion](Notion.md) for provider setup and 
 `EVERNOTE` is retired: creating one returns 400, and switching an existing
 (inactive) Evernote row back on returns 409.
 
+### Companion files for AI assistants
+
+Folder destinations (Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, S3, OneDrive, SharePoint) take
+`config.agent_sidecar` (boolean). A new folder destination gets `true` unless the request sets it. See
+[Companion files](howto/AgentCompanionFiles.md).
+
+`POST /api/integrations/{id}/sidecar-backfill` with `{"days": 90, "apply": false}` counts the documents the
+destination received in the last `days` days. With `"apply": true` it queues companion files for at most 500 of
+them, newest first. Returns `documents`, `queued`, `slice`, `days` and `dry_run`. 409 when the switch is off,
+404 for another user's destination.
+
 ### Destination size handling
 
 Personal `EMAIL` and `NOTION` configs accept `size_policy` (`stop`, the default,

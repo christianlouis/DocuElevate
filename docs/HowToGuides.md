@@ -25,6 +25,7 @@ Choose the method that matches your hardware or workflow:
 |-------|-------------|
 | [Email Ingestion](howto/EmailIngestion.md) | Route documents sent as email attachments into DocuElevate automatically |
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
+| [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |
 
 ---
 

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, TaxItem
+from app.tasks.agent_sidecar import queue_sidecar_refresh
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories, normalize_category
 from app.utils.tax_items import STATUSES, item_to_dict
@@ -95,6 +96,7 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
     )
     db.add(item)
     db.commit()
+    queue_sidecar_refresh(int(record.id), db)
     return item_to_dict(item)
 
 
@@ -106,6 +108,7 @@ def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession
     _apply(item, body)
     item.source = "user"
     db.commit()
+    queue_sidecar_refresh(int(item.file_id), db)
     return item_to_dict(item)
 
 
@@ -114,8 +117,10 @@ def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession
 def delete_item(request: Request, item_id: int, db: DbSession) -> None:
     """Remove an item.  Rejecting keeps a marker that stops the AI from suggesting it again; delete does not."""
     item = _item(request, db, item_id)
+    file_id = int(item.file_id)
     db.delete(item)
     db.commit()
+    queue_sidecar_refresh(file_id, db)
 
 
 @router.get("/tax-items")

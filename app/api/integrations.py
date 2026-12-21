@@ -31,6 +31,7 @@ from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.watch_folder_connection import check_watch_folder
 from app.tasks.upload_to_notion import test_notion_connection
+from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.i18n import detect_language, translate
@@ -500,12 +501,18 @@ def create_integration(
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
 
+    config = body.config
+    if body.direction == IntegrationDirection.DESTINATION and body.integration_type in SIDECAR_TYPES:
+        # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
+        config = dict(config or {})
+        config.setdefault(SIDECAR_CONFIG_KEY, True)
+
     integration = UserIntegration(
         owner_id=owner_id,
         direction=body.direction,
         integration_type=body.integration_type,
         name=body.name,
-        config=json.dumps(body.config) if body.config is not None else None,
+        config=json.dumps(config) if config is not None else None,
         credentials=_encode_credentials(body.credentials),
         is_active=body.is_active,
     )
@@ -924,6 +931,56 @@ _CONNECTION_TESTERS: dict[str, Any] = {
     IntegrationType.VECTOR_DATABASE: _test_vector_database_connection,
     IntegrationType.NOTION: test_notion_connection,
 }
+
+
+class SidecarBackfill(BaseModel):
+    """Write companion files for documents a destination already received (#1578)."""
+
+    days: int = Field(default=90, ge=1, le=3650, description="Documents received in the last N days")
+    apply: bool = Field(default=False, description="False only counts; True queues the uploads")
+
+
+#: Most documents queued by one backfill call; call again for the next slice.
+SIDECAR_BACKFILL_SLICE = 500
+
+
+@router.post("/{integration_id}/sidecar-backfill", summary="Write companion files for existing documents")
+def sidecar_backfill(
+    integration_id: int,
+    body: SidecarBackfill,
+    db: DbSession,
+    owner_id: CurrentOwner,
+) -> dict[str, Any]:
+    """Count (dry run) or queue companion files for documents this destination received in the last *days* days.
+
+    Starts with a slice: at most ``SIDECAR_BACKFILL_SLICE`` documents per call, newest first.
+    """
+    from app.tasks.agent_sidecar import backfill_agent_sidecars, backfill_candidates
+
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    try:
+        config = json.loads(integration.config) if integration.config else {}
+    except (json.JSONDecodeError, TypeError):
+        config = {}
+    if not integration.is_active or not isinstance(config, dict) or config.get(SIDECAR_CONFIG_KEY) is not True:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Companion files are switched off here")
+    candidates = backfill_candidates(db, integration_id, body.days)
+    selected = candidates[:SIDECAR_BACKFILL_SLICE]
+    if body.apply and selected:
+        backfill_agent_sidecars.delay(integration_id, selected)
+    return {
+        "documents": len(candidates),
+        "queued": len(selected) if body.apply else 0,
+        "slice": SIDECAR_BACKFILL_SLICE,
+        "days": body.days,
+        "dry_run": not body.apply,
+    }
 
 
 @router.post("/{integration_id}/test", summary="Test a saved integration server-side")

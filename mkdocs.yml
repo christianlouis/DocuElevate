@@ -45,6 +45,7 @@ nav:
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Carve-out (copies per person): howto/CarveOut.md
+      - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md
