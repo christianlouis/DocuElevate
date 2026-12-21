@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from zipfile import ZIP_STORED, ZipFile
 
 import pytest
 from click.testing import CliRunner
@@ -129,6 +131,32 @@ def test_ocr_candidates_only_pdfs_without_text_and_metadata(db_session: Session,
     db_session.commit()
     found = pilot.ocr_candidates(db_session, 10, exclude_ids={wanted[0].id})
     assert [r.id for r in found] == [wanted[2].id, wanted[1].id]
+
+
+def test_ocr_skips_mislabelled_files_before_applying_limit(db_session: Session, tmp_path: Path) -> None:
+    wanted = _pdf_doc(db_session, 1, tmp_path)
+    invalid = (b"JVBERi0xLjQ=", b"<?xml version='1.0'?><doc>%PDF-</doc>", b"x" * 1024 + b"%PDF-", b"")
+    for n, data in enumerate(invalid, 2):
+        record = _pdf_doc(db_session, n, tmp_path)
+        Path(record.local_filename).write_bytes(data)
+    archive = _pdf_doc(db_session, 10, tmp_path)
+    with ZipFile(archive.local_filename, "w", compression=ZIP_STORED) as zipped:
+        zipped.writestr("inside.pdf", b"%PDF-1.4")
+    assert pilot.ocr_candidates(db_session, 1) == [wanted]
+
+
+@pytest.mark.parametrize(
+    "prefix", [b"Content-Type: application/pdf\r\n\r\n", b"<junk>\n", b"x" * 1019], ids=["mime", "tag", "boundary"]
+)
+def test_ocr_accepts_prefixed_original_and_falls_back_to_local_pdf(tmp_path: Path, prefix: bytes) -> None:
+    original = tmp_path / "original.pdf"
+    local = tmp_path / "local.pdf"
+    record = FileRecord(original_file_path=str(original), local_filename=str(local))
+    original.write_bytes(prefix + b"%PDF-1.4")
+    local.write_bytes(b"%PDF-1.7")
+    assert pilot._pdf_path(record) == str(original)
+    original.write_bytes(b"JVBERi0xLjQ=")
+    assert pilot._pdf_path(record) == str(local)
 
 
 def test_azure_ocr_works_on_a_copy_and_reserves_pages(db_session: Session, tmp_path, monkeypatch) -> None:

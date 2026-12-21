@@ -356,3 +356,10 @@ rights: it could delete documents, confirm tax items, change settings or mint fu
 request against `app/utils/token_scopes.py` (`ROUTE_SCOPES`); routes not listed are denied for limited tokens
 (default deny), unreadable stored scopes fail closed. Limited tokens need an expiry of at most 365 days,
 cannot use the token API and only propose tax items. Tests in `test_token_scopes.py`.
+
+## 2026-12-22 - Embedded PDF mistaken for the uploaded document (#1703)
+**Vulnerability:** PDF recovery tools could pick a PDF embedded in a mislabelled ZIP archive or XML file
+and process that document on its own.
+**Learning:** A PDF header near the start of an upload can belong to a nested file.
+**Prevention:** Identify the outer format before page counting, repair, fallback extraction and forced OCR.
+Reject archives without unpacking them. Test with an uncompressed PDF inside a ZIP and XML containing a PDF header.

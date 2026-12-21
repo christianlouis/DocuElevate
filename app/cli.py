@@ -721,6 +721,54 @@ def db_copy_command(ctx: click.Context, source_url: str, target_url: str, force:
         raise click.ClickException(translate("cli.copy_failed", error=type(exc).__name__)) from None
 
 
+@cli.command("mislabelled-files", help=translate("cli.mislabelled_help"))
+@click.option("--owner", help=translate("cli.mislabelled_owner"))
+@click.option(
+    "--limit", type=click.IntRange(min=1), default=50, show_default=True, help=translate("cli.mislabelled_limit")
+)
+@click.option("--json-output", is_flag=True, help=translate("cli.mislabelled_json"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.mislabelled_apply"))
+@click.pass_context
+def mislabelled_files_command(
+    ctx: click.Context, owner: str | None, limit: int, json_output: bool, apply_: bool
+) -> None:
+    """Inspect stored PDFs locally and optionally queue a bounded slice for one owner."""
+    if apply_ and not (owner and owner.strip()):
+        raise click.UsageError(translate("cli.mislabelled_require_owner"))
+
+    from app.utils.mislabelled_files import scan
+
+    json_output = json_output or ctx.obj["fmt"] == "json"
+    warning = translate("cli.mislabelled_warning") if apply_ else None
+    if not json_output:
+        click.echo(warning or translate("cli.mislabelled_dry_run"))
+    files, queued = scan(owner, queue_limit=limit if apply_ else 0)
+    if json_output:
+        _output(
+            {
+                "dry_run": not apply_,
+                "counts": {kind: len(ids) for kind, ids in files.items()},
+                "file_ids": files,
+                "queued": queued,
+                "warning": warning,
+            },
+            "json",
+        )
+        return
+    _print_table(
+        [
+            {
+                translate("cli.mislabelled_kind"): kind,
+                translate("cli.mislabelled_count"): len(ids),
+                translate("cli.mislabelled_ids"): ", ".join(map(str, ids)),
+            }
+            for kind, ids in files.items()
+        ]
+    )
+    if apply_:
+        click.echo(f"{translate('cli.mislabelled_queued')}: {', '.join(map(str, queued))}")
+
+
 @cli.command("repair-text")
 @click.option("--owner", required=True, help="Account whose own files should be checked.")
 @click.option("--limit", type=click.IntRange(min=1))

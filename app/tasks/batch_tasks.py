@@ -50,7 +50,7 @@ from app.models import (
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
-from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE
+from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PERMANENT_PDF_ERRORS
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
 logger = logging.getLogger(__name__)
@@ -94,8 +94,8 @@ _PROCESSING_STEPS = {
 
 #: Failures that the same input will always reproduce. Re-queuing them only
 #: repeats the error (and the user's failure notification), so the scheduled
-#: job leaves them to the user: unlock the PDF or upload a complete copy.
-_PERMANENT_FAILURE_MESSAGES = (INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE, ENCRYPTED_PDF_MESSAGE)
+#: job leaves them to the user to unlock the PDF or upload a supported file.
+_PERMANENT_FAILURE_MESSAGES = (*PERMANENT_PDF_ERRORS.values(), ENCRYPTED_PDF_MESSAGE)
 
 #: Step name of the processing-log row written each time the scheduled job
 #: re-queues a file. It counts the automatic attempts per file.

@@ -9,12 +9,14 @@ Covers:
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -27,6 +29,7 @@ from app.models import (
     SettingsAuditLog,
     SharedLink,
 )
+from app.utils.pdf_security import INVALID_PDF_MESSAGE, XML_PDF_MESSAGE, ZIP_PDF_MESSAGE
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -1304,10 +1307,11 @@ class TestProcessNewDocumentsQueuing:
 class TestReprocessFailedDocumentsQueuing:
     """Tests for the file-queuing path of reprocess_failed_documents."""
 
-    def test_skips_invalid_pdf_with_another_failed_step(self, sj_engine, tmp_path):
+    @pytest.mark.parametrize("message", [INVALID_PDF_MESSAGE, ZIP_PDF_MESSAGE, XML_PDF_MESSAGE])
+    def test_skips_invalid_pdf_with_another_failed_step(self, sj_engine: Engine, tmp_path: Path, message: str) -> None:
+        """A transient failure on the same document must not override its permanent input failure."""
         from app.models import FileProcessingStep
         from app.tasks.batch_tasks import reprocess_failed_documents
-        from app.utils.pdf_security import INVALID_PDF_MESSAGE
 
         session_factory = sessionmaker(bind=sj_engine)
         original = tmp_path / "retained.pdf"
@@ -1317,7 +1321,7 @@ class TestReprocessFailedDocumentsQueuing:
             session.add_all(
                 [
                     FileProcessingStep(
-                        file_id=record.id, step_name="check_text", status="failure", error_message=INVALID_PDF_MESSAGE
+                        file_id=record.id, step_name="check_text", status="failure", error_message=message
                     ),
                     FileProcessingStep(file_id=record.id, step_name="extract_metadata_with_gpt", status="failure"),
                 ]

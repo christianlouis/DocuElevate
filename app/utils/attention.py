@@ -11,6 +11,7 @@ from app.utils.ai_quality import quality_info
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
 from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
+from app.utils.pdf_security import XML_PDF_ERROR_CODE, XML_PDF_MESSAGE, ZIP_PDF_ERROR_CODE, ZIP_PDF_MESSAGE
 from app.utils.start_page import own_files
 
 FAILED_LIST_LIMIT = 500
@@ -18,16 +19,24 @@ DELIVERY_LIST_LIMIT = 500
 
 CAUSE_PASSWORD = "password"
 CAUSE_DAMAGED = "damaged"
+CAUSE_WRONG_TYPE = "wrong_type"
 CAUSE_TOO_COMPLEX = "too_complex"
 CAUSE_MISSING_FILE = "missing_file"
 CAUSE_OTHER = "other"
 
-FAILURE_CAUSES = (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_TOO_COMPLEX, CAUSE_MISSING_FILE, CAUSE_OTHER)
+FAILURE_CAUSES = (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_WRONG_TYPE, CAUSE_TOO_COMPLEX, CAUSE_MISSING_FILE, CAUSE_OTHER)
 DELIVERY_CAUSES = ("too_large", "sign_in", "unreachable", CAUSE_OTHER)
 
 _PROCESSING_MARKERS = {
     CAUSE_PASSWORD: ("password-protected", "requires a password", "password required", "encrypted_pdf"),
     CAUSE_TOO_COMPLEX: ("parser safety limit", "pdf_parser_limit"),
+    CAUSE_WRONG_TYPE: (
+        ZIP_PDF_ERROR_CODE,
+        XML_PDF_ERROR_CODE,
+        ZIP_PDF_MESSAGE.casefold(),
+        XML_PDF_MESSAGE.casefold(),
+        "zip_payload",
+    ),
     CAUSE_DAMAGED: (
         "incomplete or malformed",
         "invalid_pdf_stream",
@@ -215,7 +224,7 @@ def build_failed_list(db: Session, request: Request, owner_id: str | None) -> di
                 "cause": cause,
                 "count": 0,
                 "file_ids": [],
-                "can_retry": cause not in (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_MISSING_FILE),
+                "can_retry": cause not in (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_WRONG_TYPE, CAUSE_MISSING_FILE),
                 "documents": [],
             }
         group = groups[cause]

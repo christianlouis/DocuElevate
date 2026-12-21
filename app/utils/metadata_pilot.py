@@ -106,7 +106,7 @@ def candidates(db: Session, limit: int) -> list[FileRecord]:
 def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None) -> list[FileRecord]:
     """Newest PDFs with neither text nor metadata, AI allowed, not a duplicate, not being processed.
 
-    Only columns are read here; the file itself is read later, one at a time.
+    Check the stored header before counting a file towards the paid pilot's limit.
     """
     from sqlalchemy import or_
 
@@ -128,12 +128,19 @@ def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None)
 
 
 def _pdf_path(record: FileRecord) -> str | None:
-    """The stored PDF of *record*, original first, if it is on disk."""
+    """Prefer the original PDF, then try the local copy if the original is missing or mislabelled."""
     import os
+
+    from app.utils.pdf_security import classify_pdf_input
 
     for path in (record.original_file_path, record.local_filename):
         if path and os.path.isfile(str(path)):
-            return str(path)
+            try:
+                with open(str(path), "rb") as source:
+                    if classify_pdf_input(source) is None and b"%PDF-" in source.read(1024):
+                        return str(path)
+            except OSError:
+                continue
     return None
 
 

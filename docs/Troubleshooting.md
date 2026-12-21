@@ -126,6 +126,22 @@ Transient PostgreSQL connection and transaction errors are deferred and retried 
 6. **Replace incomplete PDF inputs**
    A file with a `.pdf` name can contain a truncated PDF or another format. If the primary parser fails on a PDF that passes strict validation, DocuElevate can extract text with Poppler when it reports no errors or warnings. When DocuElevate reports an unreadable PDF, it retains the received file and stops automatic retries. Obtain a fresh copy from the original sender or export a new PDF, then upload it for processing.
 
+   DocuElevate checks the staged file type before splitting, repairing or sending a PDF to OCR.
+   Recognised formats such as DOCX and JPEG follow their usual conversion path even if the sender labelled
+   them as PDFs. The original stays unchanged, including on reprocessing.
+
+   - A Base64-encoded PDF is decoded in the working copy. Look for `repair_pdf` with detail
+     `repaired_base64`. Invalid encoding stops processing.
+   - A supported XML e-invoice becomes a readable PDF with the XML embedded, under the same document ID.
+     Index-only imports defer conversion until a full processing pass.
+   - ZIP archives and unsupported XML appear under **Files incorrectly labelled as PDFs** in the failed
+     documents list. Automatic retries stop. Unpack a ZIP yourself and upload its documents individually.
+     For XML, request a supported e-invoice or a PDF.
+
+   To check earlier uploads, run
+   [`docuelevate mislabelled-files`](CLIGuide.md#mislabelled-files-find-files-stored-as-pdfs) on the server.
+   It starts with a read-only report.
+
 7. **Check which token limit was reached**
    A PDF parser limit measures the complexity of an internal PDF stream. DocuElevate can try local text extraction with Poppler if the first parser reaches this limit. A `metadata_input_sampling` event instead records that the application sampled long document text before requesting AI metadata. That event is informational.
 
