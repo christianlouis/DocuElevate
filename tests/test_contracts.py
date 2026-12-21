@@ -183,8 +183,9 @@ def test_metadata_extraction_suggests_the_contract(db_session: Session) -> None:
 
     record = _doc(db_session, "new-policy")
     raw = [{"kind": "cancel_by", "due_date": "2030-09-30", "label": "Kündigen bis", "confidence": 90}]
-    with patch("app.tasks.extract_metadata_with_gpt.SessionLocal", return_value=db_session), patch.object(
-        db_session, "close"
+    with (
+        patch("app.tasks.extract_metadata_with_gpt.SessionLocal", return_value=db_session),
+        patch.object(db_session, "close"),
     ):
         _store_facts(record.id, _meta("P-77"), raw)
 
