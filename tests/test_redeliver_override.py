@@ -284,7 +284,7 @@ def test_changed_source_fails_only_the_current_attempt(delivery, db_session: Ses
     step.started_at = datetime.now(timezone.utc)
     db_session.commit()
 
-    def switch_source(*args):
+    def switch_source(*args, **kwargs):
         db_session.get(FileRecord, 1).processed_file_path = str(path.with_name("replacement.pdf"))
         if superseded:
             step.status = "success"
@@ -302,6 +302,52 @@ def test_changed_source_fails_only_the_current_attempt(delivery, db_session: Ses
     db_session.refresh(step)
     assert result["status"] == ("Skipped" if superseded else "Failed")
     assert step.status == ("success" if superseded else "failure")
+
+
+@pytest.mark.parametrize(("shrunk", "expected"), [(b"smaller", b"smaller"), (None, b"sample" * 1000)])
+def test_split_fallback_keeps_delivery_going(delivery, db_session: Session, shrunk: bytes | None, expected) -> None:
+    """A destination that splits gets the best copy instead of a size failure."""
+    path, step = delivery
+    step.status = "in_progress"
+    step.error_message = PREPARING_DELIVERY_COPY
+    step.started_at = datetime.now(timezone.utc)
+    db_session.commit()
+    with (
+        patch(PREPARE + "shrink_pdf", return_value=shrunk) as shrink,
+        patch.object(upload_to_user_integration, "apply_async") as publish,
+    ):
+        result = prepare_delivery_copy.run(
+            1, DESTINATION, "shrink", target_bytes=100, size_error="too large", split_fallback=True
+        )
+    assert result["status"] == "Queued"
+    assert shrink.call_args.kwargs["best_effort"] is True
+    publish.assert_called_once()
+    assert delivery_path(1, DESTINATION).read_bytes() == expected
+    assert path.read_bytes() == b"sample" * 1000
+
+
+@pytest.mark.parametrize(("policy", "fallback"), [("split", True), ("stop", False), ("link", False)])
+def test_notion_shrink_request_says_whether_it_splits(tmp_path: Path, policy: str, fallback: bool) -> None:
+    from app.utils.pdf_delivery import SmallerCopyNeeded
+
+    path = tmp_path / "document.pdf"
+    path.write_bytes(b"x" * 2000)
+    notion = "app.tasks.upload_to_notion."
+    with (
+        patch(notion + "_resolve_data_source", return_value="11111111-2222-3333-4444-555555555555"),
+        patch(notion + "_workspace_upload_limit", return_value=1000),
+        patch("app.utils.pdf_delivery.optimize_pdf_bytes", return_value=None),
+        pytest.raises(SmallerCopyNeeded) as raised,
+    ):
+        upload_to_notion(
+            str(path),
+            {"attach_pdf": True, "shrink_pdf": True, "size_policy": policy, "document_url_base": "https://safe.test"},
+            {"api_token": "dummy"},
+            "synthetic",
+            file_id=1,
+        )
+    assert raised.value.target_bytes == 1000
+    assert raised.value.split_fallback is fallback
 
 
 def test_notion_split_one_page(tmp_path: Path) -> None:

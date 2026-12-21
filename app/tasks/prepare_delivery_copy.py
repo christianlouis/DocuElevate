@@ -1,5 +1,6 @@
 """Build disposable, size-limited delivery copies outside the upload workers."""
 
+import logging
 import os
 import tempfile
 from datetime import datetime, timezone
@@ -15,6 +16,8 @@ from app.utils.step_manager import update_step_status
 from app.utils.step_timeout import PREPARING_DELIVERY_COPY
 from app.utils.user_scope import has_file_role
 
+logger = logging.getLogger(__name__)
+
 
 def queue_smaller_copy(task_id: str, file_id: int, destination: str, request: SmallerCopyNeeded, backlog: bool) -> None:
     """Commit the waiting state before the dedicated worker can pick up the request."""
@@ -26,7 +29,12 @@ def queue_smaller_copy(task_id: str, file_id: int, destination: str, request: Sm
     try:
         prepare_delivery_copy.apply_async(
             args=(file_id, destination, "shrink"),
-            kwargs={"target_bytes": request.target_bytes, "size_error": str(request), "backlog": backlog},
+            kwargs={
+                "target_bytes": request.target_bytes,
+                "size_error": str(request),
+                "backlog": backlog,
+                "split_fallback": request.split_fallback,
+            },
             priority=9 if backlog else 0,
         )
     except Exception:
@@ -57,9 +65,23 @@ def _source(file_id: int, destination: str, integration_id: int) -> tuple[Path, 
 
 @celery.task(bind=True, soft_time_limit=270, time_limit=300, max_retries=0, acks_late=True)
 def prepare_delivery_copy(
-    self, file_id: int, destination: str, mode: str, *, target_bytes: int, size_error: str, backlog: bool = False
+    self,
+    file_id: int,
+    destination: str,
+    mode: str,
+    *,
+    target_bytes: int,
+    size_error: str,
+    backlog: bool = False,
+    split_fallback: bool = False,
 ) -> dict[str, str]:
-    """Prepare a copy for a waiting upload and resume only that destination."""
+    """Prepare a copy for a waiting upload and resume only that destination.
+
+    With ``split_fallback`` the destination splits PDFs that are still too large.
+    The smallest copy Ghostscript produced is then used even above the target,
+    and the original is used unchanged when no smaller copy could be made, so
+    the upload continues with "split" instead of failing.
+    """
     from app.tasks.upload_to_user_integration import upload_to_user_integration
 
     output = delivery_path(file_id, destination)
@@ -78,9 +100,12 @@ def prepare_delivery_copy(
         if (
             not output.is_file()
             or output.stat().st_mtime_ns < original.st_mtime_ns
-            or output.stat().st_size > target_bytes
+            or (output.stat().st_size > target_bytes and not split_fallback)
         ):
-            data = shrink_pdf(str(path), target_bytes)
+            data = shrink_pdf(str(path), target_bytes, best_effort=split_fallback)
+            if not data and split_fallback:
+                logger.info("No smaller copy for file %d; the destination splits the original", file_id)
+                data = path.read_bytes()
             if not data:
                 error = size_error
                 raise ValueError

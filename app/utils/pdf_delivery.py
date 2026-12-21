@@ -16,11 +16,20 @@ from app.utils.pdf_repair import _run
 logger = logging.getLogger(__name__)
 
 
-def shrink_pdf(file_path: str, target_bytes: int, *, budget_seconds: float = 240) -> bytes | None:
-    """Try lower resolutions in order, sharing a single wall-clock deadline."""
+def shrink_pdf(
+    file_path: str, target_bytes: int, *, budget_seconds: float = 240, best_effort: bool = False
+) -> bytes | None:
+    """Try lower resolutions in order, sharing a single wall-clock deadline.
+
+    With ``best_effort`` the smallest result is returned even when it is still
+    above ``target_bytes``, as long as it is smaller than the source. The caller
+    then splits that copy into parts instead of the larger original.
+    """
     deadline = time.monotonic() + budget_seconds
     if target_bytes <= 0:
         return None
+    best: bytes | None = None
+    source_size = os.path.getsize(file_path)
     profiles = ("screen",) if os.path.getsize(file_path) > 4 * target_bytes else ("ebook", "screen")
     with tempfile.TemporaryDirectory() as directory:
         for profile in profiles:
@@ -41,18 +50,25 @@ def shrink_pdf(file_path: str, target_bytes: int, *, budget_seconds: float = 240
                 os.path.abspath(file_path),
             ]
             if not _run(command, timeout=remaining):
-                return None
-            if output.is_file() and 0 < output.stat().st_size <= target_bytes:
+                return best
+            if not output.is_file() or output.stat().st_size <= 0:
+                continue
+            size = output.stat().st_size
+            if size <= target_bytes:
                 return output.read_bytes()
-    return None
+            if best_effort and size < (len(best) if best is not None else source_size):
+                best = output.read_bytes()
+    return best
 
 
 class SmallerCopyNeeded(Exception):
     """Signal that the upload worker must hand off a size-limited delivery."""
 
-    def __init__(self, target_bytes: int, message: str) -> None:
+    def __init__(self, target_bytes: int, message: str, *, split_fallback: bool = False) -> None:
         super().__init__(message)
         self.target_bytes = target_bytes
+        # The destination splits oversized PDFs, so a copy above the target is still useful.
+        self.split_fallback = split_fallback
 
 
 def size_message(reason: str, size: int, limit: int) -> str:

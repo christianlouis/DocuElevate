@@ -50,6 +50,11 @@ Each part contains complete pages. If one page alone exceeds the workspace limit
 the delivery stops. This is separate from the multipart transfer of a single attachment.
 **Reduce scan quality when the file is too large** first tries lossless optimization,
 then queues a smaller delivery copy on the dedicated `pdf_tools` worker.
+If you turn on both **Reduce scan quality** and **Split the PDF into numbered parts**,
+DocuElevate first makes the smallest copy it can. When that copy still exceeds the
+workspace limit, it is split into parts instead of failing. When no smaller copy can be
+made at all, the original is split. Free Notion workspaces allow 5 MiB per file, so this
+combination delivers large scans that would otherwise stop.
 
 Alternatively, choose **Stop** or **Send a DocuElevate link instead**
 when the file exceeds that limit. Link fallback requires a file ID and configured

@@ -302,7 +302,9 @@ def upload_to_notion(
                     delivery_mode = "optimized"
             size = os.path.getsize(upload_path)
             if size > limit and cfg.get("shrink_pdf") and not cfg.get("_prepared_copy"):
-                raise SmallerCopyNeeded(limit, size_message(_NOTION_LIMIT, size, limit))
+                raise SmallerCopyNeeded(
+                    limit, size_message(_NOTION_LIMIT, size, limit), split_fallback=policy == "split"
+                )
             if size > limit and policy == "split":
                 from app.utils.file_splitting import split_pdf_by_size
 
