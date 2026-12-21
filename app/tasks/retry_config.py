@@ -182,6 +182,10 @@ DEFAULT_RETRY_DELAYS: list[int] = [60, 300, 900]
 # Backlog redeliveries may wait for 120 admission intervals of at least 30 s.
 _MAX_REDELIVERY_WAITS = 120
 
+#: Waits between two attempts to get a work-list slot (seconds). The last value repeats
+#: for as long as the backlog lasts, so a large batch does not flood the broker.
+_WORK_LIST_WAIT_DELAYS = (30, 60, 120, 240, 300)
+
 
 def _parse_delay_string(value: str) -> list[int]:
     """Parse a comma-separated string of integers into a list.
@@ -320,18 +324,29 @@ class BaseTaskWithRetry(Task):
         if not account:
             return self._run_guarded(*args, **kwargs)
 
-        from app.utils.upload_concurrency import UploadDestinationCapacityError, acquire, release
+        from app.utils.upload_concurrency import (
+            UploadDestinationCapacityError,
+            WorkListCapacityError,
+            acquire,
+            release,
+        )
 
         try:
             lease = acquire(f"work-list:{account}", limit=2)
         except UploadDestinationCapacityError:
-            # Capacity waits are bounded even for downstream upload tasks.
+            # Standing in line is not a failure: a large batch can take many hours, so the
+            # wait has no limit and does not use up the retries meant for real errors.
+            next_headers = dict(headers or {})
+            waits = next_headers.get("work_list_waits", 0)
+            if not isinstance(waits, int) or waits < 0:
+                waits = 0
+            next_headers["work_list_waits"] = waits + 1
+            delay = _WORK_LIST_WAIT_DELAYS[min(waits, len(_WORK_LIST_WAIT_DELAYS) - 1)]
             raise self.retry(
                 args=args,
                 kwargs=kwargs,
-                exc=RuntimeError("Work-list capacity unavailable"),
-                countdown=30,
-                max_retries=120,
+                exc=WorkListCapacityError(compute_countdown(0, [delay])),
+                headers=next_headers,
             )
         try:
             return self._run_guarded(*args, **kwargs)
@@ -466,12 +481,13 @@ class BaseTaskWithRetry(Task):
                 raise retry
             return retry
 
-        # Local provider capacity is a durable wait, not a failed provider
+        # Local provider or work-list capacity is a durable wait, not a failed provider
         # attempt. Keep the retry counter unchanged so repeated waits cannot
         # exhaust the finite genuine-error retry allowance.
         from app.utils.provider_limits import ProviderQuotaExceeded
+        from app.utils.upload_concurrency import WorkListCapacityError
 
-        if isinstance(exc, ProviderQuotaExceeded) and not self.request.called_directly:
+        if isinstance(exc, (ProviderQuotaExceeded, WorkListCapacityError)) and not self.request.called_directly:
             request = self.request
             countdown = max(1, math.ceil(float(exc.retry_after)))
             sig = self.signature_from_request(

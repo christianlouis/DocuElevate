@@ -2,7 +2,7 @@
 
 import importlib
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 from celery.exceptions import Retry
@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord, ProcessingLog
 from app.tasks.process_document import process_document
+from app.tasks.upload_to_user_integration import upload_to_user_integration
 from app.utils.attention import build_failed_list
 from app.utils.tribe_scope import ensure_document_scope, ensure_tribe_membership
-from app.utils.upload_concurrency import UploadDestinationCapacityError
+from app.utils.upload_concurrency import UploadDestinationCapacityError, WorkListCapacityError
 from app.utils.upload_priority import inherit_upload_priority
 
 
@@ -212,7 +213,7 @@ def test_delete_history_rollback(client: TestClient, db_session: Session, bulk: 
 
 
 def test_bulk_retry_capacity() -> None:
-    """An overloaded account waits with a finite retry count and without blocking a worker."""
+    """An overloaded account waits without blocking a worker."""
     process_document.push_request(headers={"work_list_owner": "account"})
     try:
         with (
@@ -223,10 +224,41 @@ def test_bulk_retry_capacity() -> None:
         ):
             process_document("test.pdf", file_id=1)
         acquire.assert_called_once_with("work-list:account", limit=2)
-        assert retry.call_args.kwargs["max_retries"] == 120
+        assert isinstance(retry.call_args.kwargs["exc"], WorkListCapacityError)
+        assert "max_retries" not in retry.call_args.kwargs
         run.assert_not_called()
     finally:
         process_document.pop_request()
+
+
+@pytest.mark.parametrize("task", [process_document, upload_to_user_integration])
+@pytest.mark.parametrize(("waits", "base"), [(0, 30), (1, 60), (4, 300), (5000, 300)])
+def test_work_list_wait_never_becomes_a_failure(task, waits: int, base: int) -> None:
+    """Hours in line republish the task with its retry budget and headers intact."""
+    headers = {"work_list_owner": "account", "bulk_upload": True, "work_list_waits": waits}
+    signature = MagicMock()
+
+    def acquire(key: str, **_: object) -> None:
+        if key.startswith("work-list:"):
+            raise UploadDestinationCapacityError()
+
+    task.push_request(headers=headers, called_directly=False, is_eager=False, retries=3)
+    try:
+        with (
+            patch("app.utils.upload_concurrency.acquire", side_effect=acquire),
+            patch.object(task, "signature_from_request", return_value=signature) as republish,
+            patch.object(task, "_run_guarded") as run,
+            pytest.raises(Retry),
+        ):
+            task(1, 2)
+        run.assert_not_called()
+        signature.apply_async.assert_called_once_with()
+        options = republish.call_args.kwargs
+        assert options["retries"] == 3
+        assert options["headers"] == {**headers, "work_list_waits": waits + 1}
+        assert int(base * 0.8) <= options["countdown"] <= int(base * 1.2)
+    finally:
+        task.pop_request()
 
 
 def test_bulk_retry_respects_file_lifecycle(db_session: Session) -> None:

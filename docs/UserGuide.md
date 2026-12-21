@@ -158,7 +158,8 @@ Open a document to inspect it, retry one entry or use **Try all again** where a 
 **Try all again** keeps each document at its current recognition level. **Process group one level higher**
 raises each eligible document by one level and reports how many were already at the highest level.
 Group retries skip documents with AI processing turned off. They run at low priority, with at most
-two active tasks per account.
+two active tasks per account. The others wait in line until a slot is free, even if that takes many hours;
+waiting is never reported as a failure.
 
 If deletion is enabled, you can delete one entry, the displayed group or just the extra copies.
 The newest entry represents each set of copies. When the file hash is missing, the list uses the

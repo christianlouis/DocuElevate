@@ -20,6 +20,14 @@ class UploadDestinationCapacityError(RuntimeError):
     retry_after = 30.0
 
 
+class WorkListCapacityError(RuntimeError):
+    """Both work-list slots of an account are busy; the task keeps its place in line."""
+
+    def __init__(self, retry_after: float) -> None:
+        super().__init__("Work-list capacity unavailable; waiting for a free slot")
+        self.retry_after = retry_after
+
+
 @dataclass(frozen=True)
 class UploadDestinationLease:
     key: str
