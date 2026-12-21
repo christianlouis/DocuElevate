@@ -5864,6 +5864,8 @@ class TestScanAllWatchFoldersIncludesUserIntegrations:
         from app.tasks.watch_folder_tasks import scan_all_watch_folders
 
         with (
+            # Independent of the runner's free disk space.
+            patch("app.tasks.watch_folder_tasks.intake_allowed", return_value=True),
             patch("app.tasks.watch_folder_tasks._acquire_lock", return_value=True),
             patch("app.tasks.watch_folder_tasks._release_lock"),
             patch("app.tasks.watch_folder_tasks.scan_local_watch_folders", return_value={"status": "ok"}),
