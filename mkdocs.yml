@@ -47,6 +47,7 @@ nav:
       - Carve-out (copies per person): howto/CarveOut.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
       - Receipts to Tax Software: howto/ReceiptInbox.md
+      - Accounts List: howto/AccountsList.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md

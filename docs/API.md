@@ -4098,3 +4098,15 @@ See [howto/ReceiptInbox.md](howto/ReceiptInbox.md).
 characters). `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
 when it is not http(s)/webcal or points at a private host; an empty string removes it. Saving refreshes `Kontext.md`
 in the `_index` folder of destinations with companion files. See [howto/AgentCompanionFiles.md](howto/AgentCompanionFiles.md).
+
+### Accounts list (#1629)
+
+`GET /api/financial-accounts` lists the caller's own accounts (suggested first): `institution`, `kind` (`current`,
+`savings`, `credit_card`, `depot`, `loan`, `payment_service`), `label`, `number_masked` (`•••• 1234`, the full number
+is never returned), `rhythm` (`monthly`, `quarterly`, `yearly`, `none`), `purpose` (`private`, `business`, `rental`),
+`property_name` (only for `rental`), `status` (`suggested`, `confirmed`, `ignored`), `documents`, `months` and
+`missing_months`. `POST` adds an account by hand (confirmed at once); `PATCH /{id}` changes the fields sent (`404` for
+another owner's account, `409` when the number is already on another of your accounts, `422` for an invalid IBAN).
+`POST /api/financial-accounts/detect` with `{"days": 90, "apply": false}` lists the accounts found in your own
+statements of that period without saving anything; `"apply": true` stores them as suggestions and links the
+statements. No AI call is made. See [howto/AccountsList.md](howto/AccountsList.md).

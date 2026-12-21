@@ -325,3 +325,11 @@ viewer access to the document, so other Tribe members of a shared bill saw the o
 **Learning:** Viewer access to a document is not consent to read the encrypted fields it produced.
 **Prevention:** Decrypt the IBAN only for the document's owner (`fact_to_dict(owner_view=...)`); the payment
 dialog endpoint answers `404` to everyone else. Tested with a Tribe admin who can see the document.
+## 2026-12-21 - Members could redirect a destination that uses an admin's cloud account (#1596)
+**Vulnerability:** A destination set up for a Tribe member with the admin's Dropbox credentials belonged to
+the member, who could change its folder (or swap credentials) and so write into any folder of the admin's
+Dropbox. The saved-connection test could also probe other folders with the stored grant.
+**Learning:** Owning an integration row is not the same as owning the account its credentials open.
+**Prevention:** `UserIntegration.credentials_owner_id` records the lender. Changes to location config keys,
+credentials, OAuth re-sign-in and stored-credential tests are refused (403) unless the caller is the lender
+or an admin of a Tribe both share (`app/utils/borrowed_credentials.py`). Tests in `test_borrowed_credentials.py`.

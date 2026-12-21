@@ -1891,6 +1891,10 @@ class UserIntegration(Base):
     paused_at = Column(DateTime(timezone=True), nullable=True)
     paused_reason = Column(String(20), nullable=True)
 
+    # Set when the credentials belong to someone else (#1596), e.g. a Tribe admin's Dropbox used for a member's
+    # folder. NULL means the owner's own credentials. Only that person or a shared Tribe admin may redirect it.
+    credentials_owner_id = Column(String, nullable=True, index=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -2471,3 +2475,42 @@ class UserContextProfile(Base):
     notes_for_agents = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class FinancialAccount(Base):
+    """A bank account, card or payment service of a person (#1629), proposed from filed statements or added by hand.
+
+    ``number_encrypted`` holds the IBAN or card number encrypted with ``app.utils.encryption``; ``number_hash`` is a
+    keyed hash for matching and ``number_last4`` the only part ever shown. ``status`` is ``suggested``,
+    ``confirmed`` or ``ignored``.
+    """
+
+    __tablename__ = "financial_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    institution = Column(String(200), nullable=True)
+    kind = Column(String(20), nullable=False, default="current")
+    label = Column(String(200), nullable=True)
+    number_encrypted = Column(Text, nullable=True)
+    number_hash = Column(String(64), nullable=True, index=True)
+    number_last4 = Column(String(8), nullable=True)
+    rhythm = Column(String(10), nullable=False, default="monthly")
+    purpose = Column(String(10), nullable=False, default="private")
+    property_name = Column(String(120), nullable=True)
+    status = Column(String(10), nullable=False, default="suggested", index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class FinancialAccountDocument(Base):
+    """A filed statement of a financial account (#1629); a document belongs to at most one account."""
+
+    __tablename__ = "financial_account_documents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, unique=True)
+    owner_id = Column(String, nullable=False, index=True)
+    statement_month = Column(String(7), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

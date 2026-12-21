@@ -4,6 +4,7 @@ import logging
 import os
 
 from celery.exceptions import SoftTimeLimitExceeded
+from pypdf.errors import PyPdfError
 
 from app.celery_app import celery
 from app.config import settings
@@ -53,6 +54,8 @@ def check_page_completeness(file_id: int) -> dict:
             result = check_completeness(extract_page_texts(path))
         except (ValueError, FileNotFoundError) as exc:
             return {"status": "skipped", "detail": str(exc)[:80]}
+        except PyPdfError as exc:  # broken or truncated PDF: nothing to check
+            return {"status": "skipped", "detail": f"unreadable_pdf:{type(exc).__name__}"}
         except SoftTimeLimitExceeded:
             logger.warning("Page completeness check for file %s ran out of time", file_id)
             return {"status": "skipped", "detail": "time_limit"}

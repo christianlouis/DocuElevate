@@ -61,6 +61,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
             AccountNavItem("topic_folders", "/account/topic-folders", "fas fa-folder-tree"),
             AccountNavItem("context", "/account/context", "fas fa-address-card"),
+            AccountNavItem("financial_accounts", "/account/financial-accounts", "fas fa-building-columns"),
             AccountNavItem("tribes", "/account/tribes", "fas fa-people-roof"),
             AccountNavItem(
                 "calendar", "/account/calendar", "fas fa-calendar-days", enabled=feature_switch("tax_and_deadlines")

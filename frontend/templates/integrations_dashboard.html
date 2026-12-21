@@ -250,7 +250,7 @@
               </div>
               <!-- Actions -->
               <div class="flex items-center gap-2 shrink-0">
-                <template x-if="isOAuthType(intg)">
+                <template x-if="isOAuthType(intg) && !intg.credentials_borrowed">
                   <a
                     :href="oauthLink(intg) + '?integration_id=' + intg.id"
                     :class="intg.has_credentials
@@ -342,7 +342,7 @@
               </div>
               <!-- Actions -->
               <div class="flex items-center gap-2 shrink-0">
-                <template x-if="isOAuthType(intg)">
+                <template x-if="isOAuthType(intg) && !intg.credentials_borrowed">
                   <a
                     :href="oauthLink(intg) + '?integration_id=' + intg.id"
                     :class="intg.has_credentials
@@ -494,6 +494,10 @@
         </div>
 
         <!-- ── Dynamic config fields per integration type ─────────────── -->
+        <template x-if="borrowedEdit()">
+          <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-900 dark:text-amber-100" role="note" x-text="borrowedNotice()"></p>
+        </template>
+        <fieldset class="contents" :disabled="borrowedEdit()">
 
         <!-- IMAP fields -->
         <template x-if="form.integration_type === 'IMAP'">
@@ -718,6 +722,8 @@
             </div>
           </div>
         </template>
+
+        </fieldset>
 
         <!-- Per-source AI switch (hidden in advanced options) -->
         <template x-if="form.direction === 'SOURCE'">
@@ -1323,6 +1329,8 @@ print(response.json())</code></pre>
 
 <script>
 const integrationI18n = {
+  borrowedNotice: {{ _("integrations.borrowed_notice") | tojson }},
+  borrowedSomeone: {{ _("integrations.borrowed_someone") | tojson }},
   receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
   receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
@@ -1486,6 +1494,15 @@ function integrationsDashboard() {
       const src = ((intg.config || {}).source_type || '').toLowerCase();
       if (src === 'dropbox' || src === 'onedrive' || src === 'google_drive') return src;
       return null;
+    },
+
+    borrowedEdit() {
+      return Boolean(this.editingIntegration && this.editingIntegration.credentials_borrowed);
+    },
+
+    borrowedNotice() {
+      const name = (this.editingIntegration && this.editingIntegration.credentials_owner_name) || integrationI18n.borrowedSomeone;
+      return integrationI18n.borrowedNotice.replace('__NAME__', name);
     },
 
     isOAuthType(intg) {
