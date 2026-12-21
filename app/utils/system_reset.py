@@ -138,6 +138,8 @@ def _wipe_database(db: Session) -> dict[str, int]:
         FileRecord,
         InAppNotification,
         LocalUser,
+        McpOAuthClient,
+        McpOAuthGrant,
         MobileDevice,
         PrivacyDecisionAudit,
         PrivacyRuleModel,
@@ -181,6 +183,8 @@ def _wipe_database(db: Session) -> dict[str, int]:
         ("mobile_devices", MobileDevice),
         ("user_sessions", UserSession),
         ("api_tokens", ApiToken),
+        ("mcp_oauth_grants", McpOAuthGrant),
+        ("mcp_oauth_clients", McpOAuthClient),
         ("user_profiles", UserProfile),
         ("local_users", LocalUser),
     ]

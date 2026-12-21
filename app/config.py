@@ -1003,6 +1003,14 @@ class Settings(BaseSettings):
             "Off by default because it changes what the AI is asked (#1709)."
         ),
     )
+    mcp_remote_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let users connect assistants such as Claude or ChatGPT over the internet: serves the read-only MCP "
+            "endpoint /mcp with OAuth sign-in and a consent page (#1560). Needs AUTH_ENABLED and a public HTTPS "
+            "address (PUBLIC_BASE_URL)."
+        ),
+    )
     sftp_intake_enabled: bool = Field(
         default=False,
         description=(

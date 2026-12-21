@@ -1,0 +1,53 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.assistants") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-3xl">
+  {{ ui.page_header(_("account.nav.assistants"), subtitle=_("assistants.intro"), icon="fas fa-plug") }}
+  {% call ui.card(_("assistants.connect")) %}
+    <label class="block text-sm font-medium text-gray-700" for="connector-url">{{ _("assistants.address") }}</label>
+    <div class="mt-1 flex flex-wrap gap-2" x-data="{ copied: false }">
+      <input id="connector-url" x-ref="url" type="text" readonly value="{{ connector_url }}"
+             class="block min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" />
+      {{ ui.button(_("assistants.copy"), variant="secondary", icon="fas fa-copy",
+                   attrs={"@click": "navigator.clipboard.writeText($refs.url.value).then(() => copied = true)"}) }}
+      <span role="status" class="self-center text-sm text-green-700" x-show="copied" x-cloak>{{ _("assistants.copied") }}</span>
+    </div>
+    <h3 class="mt-5 text-sm font-semibold text-gray-900">Claude</h3>
+    <p class="mt-1 text-sm text-gray-700">{{ _("assistants.steps_claude") }}</p>
+    <h3 class="mt-4 text-sm font-semibold text-gray-900">ChatGPT</h3>
+    <p class="mt-1 text-sm text-gray-700">{{ _("assistants.steps_chatgpt") }}</p>
+    <p class="mt-4 text-sm text-gray-600">{{ _("assistants.after") }}</p>
+  {% endcall %}
+
+  <div class="mt-6">
+    {% call ui.card(_("assistants.connected")) %}
+      {% if grants %}
+      <ul class="divide-y divide-gray-200">
+        {% for grant in grants %}
+        <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <div class="min-w-0">
+            <p class="break-words font-medium text-gray-900">{{ grant.name }}</p>
+            <p class="break-words text-sm text-gray-600">
+              {{ grant.host }} · {{ _("assistants.full") if grant.full_text else _("assistants.overview") }}
+            </p>
+            <p class="text-sm text-gray-600">
+              {{ _("assistants.since", date=format_date_l10n(grant.created_at)) }}{% if grant.last_used_at %} ·
+              {{ _("assistants.last_used", date=format_date_l10n(grant.last_used_at)) }}{% endif %}
+            </p>
+          </div>
+          <form method="post" action="/account/assistants/{{ grant.id }}/revoke">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            {{ ui.button(_("assistants.disconnect"), type="submit", variant="secondary", size="sm", icon="fas fa-link-slash") }}
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-sm text-gray-600">{{ _("assistants.none") }}</p>
+      {% endif %}
+    {% endcall %}
+  </div>
+</div>
+{% endblock %}

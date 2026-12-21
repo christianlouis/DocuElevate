@@ -15,7 +15,7 @@ class AccountLifecycleMiddleware:
             return await self.app(scope, receive, send)
         from app.api.api_tokens import hash_token
         from app.database import SessionLocal
-        from app.models import ApiToken
+        from app.models import ApiToken, McpOAuthGrant
         from app.services.account_deletion import deletion_blocked
         from app.services.account_lifecycle_lock import async_account_lifecycle_lock
         from app.utils.user_scope import _owner_id_from_user
@@ -41,9 +41,15 @@ class AccountLifecycleMiddleware:
             owner = _owner_id_from_user(session_user) if isinstance(session_user, dict) else None
             owners = {owner} if owner else set()
             if auth.startswith("Bearer "):
-                token = db.query(ApiToken).filter_by(token_hash=hash_token(auth[7:]), is_active=True).first()
-                if token and token.owner_id:
-                    owners.add(token.owner_id)
+                token_hash = hash_token(auth[7:])
+                if path == "/mcp":
+                    grant = db.query(McpOAuthGrant).filter_by(access_hash=token_hash, revoked_at=None).first()
+                    if grant:
+                        owners.add(grant.owner_id)
+                else:
+                    token = db.query(ApiToken).filter_by(token_hash=token_hash, is_active=True).first()
+                    if token and token.owner_id:
+                        owners.add(token.owner_id)
             if not owners:
                 return await self.app(scope, receive, send)
             # Release a token lookup connection before waiting for a lifecycle lock.

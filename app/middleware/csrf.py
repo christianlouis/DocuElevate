@@ -46,6 +46,13 @@ CSRF_EXEMPT_PATHS = {
     # The cryptographically-random, single-use challenge token already provides
     # equivalent protection against cross-site request forgery.
     "/api/qr-auth/claim",
+    # Remote MCP (#1560): called by assistant servers without a browser session. These routes never look at the
+    # session cookie; they accept only a Bearer token, a one-time code with PKCE or client credentials. The
+    # consent form (/oauth/consent) is NOT exempt.
+    "/mcp",
+    "/token",
+    "/register",
+    "/revoke",
 }
 
 
