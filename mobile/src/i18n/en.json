@@ -263,5 +263,23 @@
     "load_failed": "The document could not be loaded.",
     "save_failed": "Saving did not work. Please try again.",
     "more_on_web": "More options on the web"
+  },
+  "folder": {
+    "title": "Phone folder",
+    "intro": "Pick a folder on this phone, such as Downloads. DocuElevate reads it, uploads the documents in it and sorts them. Files on the phone stay where they are.",
+    "pick": "Choose folder",
+    "current": "Folder: {name}",
+    "nothing_found": "No new documents in this folder.",
+    "found": "Found {count} documents ({size} MB). Untick what should stay on the phone only.",
+    "confirm": "Upload {count} documents",
+    "automatic": "New documents in this folder are uploaded automatically whenever you open the app.",
+    "result": "Last run: {uploaded} uploaded, {duplicates} already in DocuElevate, {failed} failed (tried again next time).",
+    "scan_now": "Check now",
+    "change": "Change folder",
+    "forget": "Stop using folder",
+    "forget_title": "Stop using this folder?",
+    "forget_msg": "Nothing is deleted. The app stops looking into the folder.",
+    "error_title": "Folder",
+    "error": "The folder could not be read: {detail}"
   }
 }

@@ -372,6 +372,49 @@ class DocuElevateAPI {
     });
   }
 
+  /** Start a bulk upload batch (used by the folder source). Returns the batch id. */
+  async createUploadBatch(clientBatchId: string, totalFiles: number, totalBytes: number): Promise<string> {
+    const batch = await this.request<{ batch_id?: string; id?: string }>("POST", "/api/uploads/batches", {
+      body: { client_batch_id: clientBatchId, total_files: totalFiles, total_bytes: totalBytes },
+    });
+    const id = batch.batch_id ?? batch.id;
+    if (!id) throw new ApiError("Upload batch has no id", 500);
+    return id;
+  }
+
+  /** Ask the server which checksums it already has. */
+  async preflightUploads(
+    batchId: string,
+    files: { client_id: string; sha256: string }[]
+  ): Promise<{ client_id: string; state: string }[]> {
+    const answer = await this.request<{ files: { client_id: string; state: string }[] }>(
+      "POST",
+      "/api/uploads/preflight",
+      { body: { batch_id: batchId, files } }
+    );
+    return answer.files ?? [];
+  }
+
+  /** Upload one file into a bulk upload batch. */
+  async uploadToBatch(
+    batchId: string,
+    clientId: string,
+    sha256: string,
+    uri: string,
+    filename: string,
+    mimeType?: string
+  ): Promise<void> {
+    const token = await this.getToken();
+    await uploadMultipart<unknown>({
+      url: `${this.baseUrl}/api/uploads/files`,
+      fileUri: uri,
+      filename,
+      mimeType,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      parameters: { batch_id: batchId, client_id: clientId, sha256 },
+    });
+  }
+
   /** List recently processed files, optionally filtered by filename search. */
   async listFiles(page = 1, pageSize = 20, search?: string): Promise<FileRecord[]> {
     let url = `/api/files?page=${page}&per_page=${pageSize}`;

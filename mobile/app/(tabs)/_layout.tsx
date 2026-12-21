@@ -12,13 +12,16 @@ import React from "react";
 import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useAuth } from "../../src/context/AuthContext";
 import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
+import { FolderSourceProvider } from "../../src/context/FolderSourceContext";
 import { useLocale, t } from "../../src/i18n";
 
 export default function TabLayout() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   return (
     <AttentionProvider enabled={isAuthenticated}>
-      <TabsWithAttention isAuthenticated={isAuthenticated} />
+      <FolderSourceProvider ownerId={isAuthenticated ? user?.owner_id ?? null : null}>
+        <TabsWithAttention isAuthenticated={isAuthenticated} />
+      </FolderSourceProvider>
     </AttentionProvider>
   );
 }

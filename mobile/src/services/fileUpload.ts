@@ -47,6 +47,8 @@ export async function uploadMultipart<T>(options: {
   filename: string;
   mimeType?: string;
   headers?: Record<string, string>;
+  /** Extra multipart form fields sent next to the file. */
+  parameters?: Record<string, string>;
 }): Promise<T> {
   const folder = `${FileSystem.cacheDirectory}upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}/`;
   const staged = `${folder}${encodeURIComponent(uploadFilename(options.filename))}`;
@@ -60,6 +62,7 @@ export async function uploadMultipart<T>(options: {
       fieldName: "file",
       mimeType: options.mimeType || "application/octet-stream",
       headers: options.headers ?? {},
+      ...(options.parameters ? { parameters: options.parameters } : {}),
     });
     if (result.status < 200 || result.status >= 300) {
       throw new ApiError(errorDetailFromBody(result.status, result.body), result.status);

@@ -18,6 +18,7 @@
     "test:crash-reporting": "node --test scripts/crash-reporting.test.mjs",
     "test:attention": "node --test scripts/attention.test.mjs",
     "test:file-upload": "node --test scripts/file-upload.test.mjs",
+    "test:folder-source": "node --test scripts/folder-source.test.mjs",
     "build:ios": "eas build --platform ios",
     "build:android": "eas build --platform android",
     "build:all": "eas build --platform all",
@@ -57,6 +58,7 @@
   },
   "dependencies": {
     "@docuelevate/auth-bridge": "file:./modules/docuelevate-auth",
+    "@docuelevate/folder-source": "file:./modules/docuelevate-folder",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.2.1",
