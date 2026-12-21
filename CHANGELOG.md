@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.24 (2026-12-21)
+
+### Features
+
+- **mcp**: Connect Claude and ChatGPT to your documents with OAuth
+  ([#1738](https://github.com/christianlouis/DocuElevate/pull/1738),
+  [`f8e4873`](https://github.com/christianlouis/DocuElevate/commit/f8e48736ff2da780d6765181d747dbc0838c1ac3))
+
+- **mobile**: Use several phone folders as sources
+  ([#1744](https://github.com/christianlouis/DocuElevate/pull/1744),
+  [`672bf0f`](https://github.com/christianlouis/DocuElevate/commit/672bf0f2df426a2e7d1c91dc53c6cb365659abc4))
+
+
 ## v0.274.23 (2026-12-21)
 
 ### Bug Fixes
