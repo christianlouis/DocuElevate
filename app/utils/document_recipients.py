@@ -111,7 +111,8 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
     Only recipients who are still members of the Tribe they were recorded for
     count. The owner's privacy wins: a private document goes only to recipients
     of sheets the owner printed themselves, unless it came in through the shared
-    intake of that Tribe (then the sheet or a Tribe admin decided who gets it).
+    intake of that Tribe (then the sheet or a Tribe admin decided who gets it), or the
+    owner confirmed the recipient in their carve-out.
     While a Tribe intake document waits in the inbox, the Tribe admins get it.
     """
     from app.utils.tribe_inbox import is_tribe_intake, pending_admins
@@ -125,6 +126,10 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
     recipients: list[str] = []
     for row in rows:
         if row.user_id == record.owner_id or not _is_member(db, row.tribe_id, row.user_id):
+            continue
+        # A carve-out copy (#1145) was confirmed by the owner, who runs the carve-out on their own documents.
+        if row.reason == "carveout":
+            recipients.append(str(row.user_id))
             continue
         if record.is_private and not (is_tribe_intake(record) and row.tribe_id == record.tribe_id):
             sheet = db.get(SeparatorSheet, row.sheet_id) if row.sheet_id else None

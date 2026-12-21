@@ -110,6 +110,7 @@ celery.conf.task_routes = {
     # Split dry run (#1355): light PDF text reads, kept with document work.
     "scan_split_candidates": {"queue": "document_processor"},
     "carveout_dry_run": {"queue": "document_processor"},
+    "carveout_deliver": {"queue": "document_processor"},
     "split_incoming_document": {"queue": "document_processor"},
     "check_page_completeness": {"queue": "document_processor"},
     "resume_stalled_splits": {"queue": "default"},

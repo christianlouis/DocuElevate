@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_BATCH_SIZE = 200
 MAX_BATCH_SIZE = 1000
+DELIVER_BATCH_SIZE = 50
+# Pause between delivery batches so the copies do not crowd out new mail on the upload queue.
+DELIVER_PAUSE_SECONDS = 30
 
 
 def _document_type(record: FileRecord) -> str | None:
@@ -120,3 +123,25 @@ def report(db: Session, tribe_id: str, run_by: str) -> dict[str, Any]:
         "by_category": {cat: dict(counts) for cat, counts in sorted(by_category.items())},
         "per_person": {person: dict(counts) for person, counts in sorted(per_person.items())},
     }
+
+
+@celery.task(name="carveout_deliver", soft_time_limit=540, time_limit=600)
+def carveout_deliver(tribe_id: str, run_by: str, after_id: int = 0) -> dict:
+    """Deliver copies of decided documents in batches (#1145).
+
+    Resumable through *after_id* and idempotent: a copy that is already on
+    record for a person and destination is never queued again.
+    """
+    from app.utils.carveout_delivery import deliver_batch
+
+    with SessionLocal() as db:
+        result = deliver_batch(db, tribe_id, run_by, after_id, DELIVER_BATCH_SIZE)
+    result["more"] = result["count"] == DELIVER_BATCH_SIZE
+    if result["more"]:
+        carveout_deliver.apply_async(
+            kwargs={"tribe_id": tribe_id, "run_by": run_by, "after_id": result["last_id"]},
+            countdown=DELIVER_PAUSE_SECONDS,
+            priority=getattr(settings, "corpus_backfill_task_priority", None),
+        )
+    logger.info("Carve-out delivery batch: %d documents, %d copies queued", result["count"], result["queued"])
+    return result
