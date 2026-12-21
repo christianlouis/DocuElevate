@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.273.2 (2026-12-21)
+
+### Features
+
+- **splits**: Merge single-page scans, privacy matrix inside a Tribe
+  ([#1688](https://github.com/christianlouis/DocuElevate/pull/1688),
+  [`276ad40`](https://github.com/christianlouis/DocuElevate/commit/276ad40e268d576c6ed305395d6bd97785461d5a))
+
+
 ## v0.273.1 (2026-12-21)
 
 ### Features
