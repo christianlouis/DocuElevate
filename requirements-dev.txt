@@ -20,7 +20,7 @@ boto3>=1.43.60  # For S3 integration tests
 # Code quality
 ruff>=0.16.1
 mypy>=2.4.0
-djlint==1.46.4  # keep local development and CI lockstep with the H043/H053 migration
+djlint==1.54.8  # keep local development and CI lockstep with the H043/H053 migration
 
 # Documentation (builds the embedded /help site via MkDocs Material)
 mkdocs-material>=9.8.2  # MkDocs Material theme – same package used in docs/requirements.txt

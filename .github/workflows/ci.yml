@@ -68,7 +68,7 @@ jobs:
           python-version: "3.11"
           cache: 'pip'
       # The H043/H053 template migration is validated against djLint 1.46.4.
-      - run: pip install djlint==1.46.4
+      - run: pip install djlint==1.54.8
       - run: djlint frontend/templates/ --lint
 
   terraform-validate:
