@@ -140,3 +140,39 @@ test("files that are only in iCloud come last", async () => {
   await folder.syncFolder(fake.deps);
   assert.deepEqual(fake.calls.uploads.map(([path]) => path), ["local.pdf", "cloud.pdf"]);
 });
+
+test("a folder picked before several were possible is kept under its old keys", async () => {
+  const list = await folder.loadFolders(async () => null, async () => "Downloads");
+  assert.deepEqual(list, [{ id: folder.LEGACY_FOLDER_ID, name: "Downloads" }]);
+  assert.equal(folder.folderKey("folderSource:me", list[0].id), "folderSource:me");
+  assert.equal(folder.folderKey("folderSource:me", "abc"), "folderSource:me.abc");
+});
+
+test("the stored list wins, also when every folder was removed", async () => {
+  const legacy = async () => "Downloads";
+  const stored = [{ id: "a", name: "Scans" }, { id: "b", name: "Belege" }];
+  assert.deepEqual(await folder.loadFolders(async () => JSON.stringify(stored), legacy), stored);
+  assert.deepEqual(await folder.loadFolders(async () => "[]", legacy), []);
+  assert.deepEqual(await folder.loadFolders(async () => null, async () => null), []);
+});
+
+test("folders upload one after another, and a failed one does not block the next", async () => {
+  const gate = folder.createGate();
+  const log = [];
+  const job = (name, fail) => async () => {
+    log.push(`${name} start`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    log.push(`${name} end`);
+    if (fail) throw new Error(name);
+    return name;
+  };
+  const results = await Promise.allSettled([gate(job("a", true)), gate(job("b"))]);
+  assert.deepEqual(log, ["a start", "a end", "b start", "b end"]);
+  assert.deepEqual(results.map((r) => r.status), ["rejected", "fulfilled"]);
+});
+
+test("a folder without new files does not wait for the others", async () => {
+  const fake = fakeDeps({ entries: [], state: { confirmed: true, seen: {} } });
+  const out = await folder.syncFolder(fake.deps, undefined, () => assert.fail("must not queue"));
+  assert.equal(out.result.uploaded, 0);
+});

@@ -1,13 +1,13 @@
 /**
- * Upload screen card for the phone-folder source (#1520): pick one folder,
- * confirm the first scan (deselect what stays on the phone), then new files
+ * Upload screen card for the phone-folder source (#1520): pick one or more
+ * folders, confirm the first scan of each (deselect what stays on the phone), then new files
  * are uploaded automatically whenever the app opens.
  */
 
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useFolderSource } from "../context/FolderSourceContext";
+import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
 import { totalBytes, type FolderEntry, type SyncProgress } from "../services/folderSource";
 import { t } from "../i18n";
 
@@ -21,8 +21,8 @@ function progressLabel(progress: SyncProgress): string {
 }
 
 /** What the running scan is doing: a line while reading the folder, then a bar with counts and the current file. */
-function FolderProgress({ progress }: { progress: SyncProgress | null }) {
-  if (!progress) return <Text style={styles.hint}>{t("folder.reading")}</Text>;
+function FolderProgress({ progress, waiting }: { progress: SyncProgress | null; waiting: boolean }) {
+  if (!progress) return <Text style={styles.hint}>{t(waiting ? "folder.waiting" : "folder.reading")}</Text>;
   const { done, total } = progress;
   return (
     <View style={styles.progress}>
@@ -43,12 +43,11 @@ function FolderProgress({ progress }: { progress: SyncProgress | null }) {
   );
 }
 
-export function FolderSourceCard() {
-  const folder = useFolderSource();
+/** One picked folder: progress, first-scan selection, last result and its actions. */
+function FolderSection({ folder }: { folder: FolderView }) {
+  const source = useFolderSource();
   // Everything found is selected until the user unticks it.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
-
-  if (!folder.available) return null;
 
   const toggle = (entry: FolderEntry) => {
     setDeselected((current) => {
@@ -59,14 +58,10 @@ export function FolderSourceCard() {
     });
   };
 
-  const pick = () => {
-    folder.pick().catch((err) => Alert.alert(t("folder.error_title"), err instanceof Error ? err.message : String(err)));
-  };
-
-  const forget = () => {
+  const remove = () => {
     Alert.alert(t("folder.forget_title"), t("folder.forget_msg"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("folder.forget"), style: "destructive", onPress: () => void folder.forget() },
+      { text: t("folder.forget"), style: "destructive", onPress: () => void source.remove(folder.id) },
     ]);
   };
 
@@ -74,14 +69,95 @@ export function FolderSourceCard() {
   const chosen = (folder.pending ?? []).filter(isSelected);
 
   return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Text style={styles.folderName} numberOfLines={1}>
+          {folder.name}
+        </Text>
+        {folder.busy ? <ActivityIndicator size="small" color="#1e40af" /> : null}
+      </View>
+      {folder.busy ? <FolderProgress progress={folder.progress} waiting={folder.waiting} /> : null}
+      {folder.pending ? (
+        folder.pending.length === 0 ? (
+          <Text style={styles.hint}>{t("folder.nothing_found")}</Text>
+        ) : (
+          <>
+            <Text style={styles.hint}>
+              {t("folder.found", {
+                count: String(folder.pending.length),
+                size: megabytes(totalBytes(folder.pending)),
+              })}
+            </Text>
+            <ScrollView style={styles.list} nestedScrollEnabled>
+              {folder.pending.map((entry) => (
+                <Pressable
+                  key={entry.path}
+                  style={styles.row}
+                  onPress={() => toggle(entry)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected(entry) }}
+                >
+                  <Ionicons
+                    name={isSelected(entry) ? "checkbox" : "square-outline"}
+                    size={20}
+                    color="#1e40af"
+                  />
+                  <Text style={styles.rowLabel} numberOfLines={1}>
+                    {entry.path}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </>
+        )
+      ) : null}
+      {folder.pending ? (
+        <Pressable
+          style={[styles.button, folder.busy && styles.buttonDisabled]}
+          disabled={folder.busy}
+          onPress={() => void source.confirm(folder.id, chosen)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonLabel}>{t("folder.confirm", { count: String(chosen.length) })}</Text>
+        </Pressable>
+      ) : null}
+      {folder.lastResult && !folder.busy ? (
+        <Text style={styles.result}>
+          {t("folder.result", {
+            uploaded: String(folder.lastResult.uploaded),
+            duplicates: String(folder.lastResult.duplicates),
+            failed: String(folder.lastResult.failed),
+          })}
+        </Text>
+      ) : null}
+      <View style={[styles.links, folder.busy && styles.buttonDisabled]}>
+        <Pressable onPress={() => void source.scanNow(folder.id)} disabled={folder.busy} accessibilityRole="button">
+          <Text style={styles.link}>{t("folder.scan_now")}</Text>
+        </Pressable>
+        <Pressable onPress={remove} disabled={folder.busy} accessibilityRole="button">
+          <Text style={styles.link}>{t("folder.forget")}</Text>
+        </Pressable>
+      </View>
+      {folder.error ? <Text style={styles.error}>{t("folder.error", { detail: folder.error })}</Text> : null}
+    </View>
+  );
+}
+
+export function FolderSourceCard() {
+  const { available, folders, add } = useFolderSource();
+  if (!available) return null;
+
+  const pick = () => {
+    add().catch((err) => Alert.alert(t("folder.error_title"), err instanceof Error ? err.message : String(err)));
+  };
+
+  return (
     <View style={styles.card}>
       <View style={styles.header}>
         <Ionicons name="folder-open-outline" size={22} color="#1e40af" />
         <Text style={styles.title}>{t("folder.title")}</Text>
-        {folder.busy ? <ActivityIndicator size="small" color="#1e40af" /> : null}
       </View>
-
-      {!folder.folderName ? (
+      {folders.length === 0 ? (
         <>
           <Text style={styles.hint}>{t("folder.intro")}</Text>
           <Pressable style={styles.button} onPress={pick} accessibilityRole="button">
@@ -90,85 +166,23 @@ export function FolderSourceCard() {
         </>
       ) : (
         <>
-          <Text style={styles.hint}>{t("folder.current", { name: folder.folderName })}</Text>
-          {folder.busy ? <FolderProgress progress={folder.progress} /> : null}
-          {folder.pending ? (
-            folder.pending.length === 0 ? (
-              <Text style={styles.hint}>{t("folder.nothing_found")}</Text>
-            ) : (
-              <>
-                <Text style={styles.hint}>
-                  {t("folder.found", {
-                    count: String(folder.pending.length),
-                    size: megabytes(totalBytes(folder.pending)),
-                  })}
-                </Text>
-                <ScrollView style={styles.list} nestedScrollEnabled>
-                  {folder.pending.map((entry) => (
-                    <Pressable
-                      key={entry.path}
-                      style={styles.row}
-                      onPress={() => toggle(entry)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: isSelected(entry) }}
-                    >
-                      <Ionicons
-                        name={isSelected(entry) ? "checkbox" : "square-outline"}
-                        size={20}
-                        color="#1e40af"
-                      />
-                      <Text style={styles.rowLabel} numberOfLines={1}>
-                        {entry.path}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </>
-            )
-          ) : null}
-          {folder.pending ? (
-            <Pressable
-              style={[styles.button, folder.busy && styles.buttonDisabled]}
-              disabled={folder.busy}
-              onPress={() => void folder.confirm(chosen)}
-              accessibilityRole="button"
-            >
-              <Text style={styles.buttonLabel}>{t("folder.confirm", { count: String(chosen.length) })}</Text>
-            </Pressable>
-          ) : folder.busy ? null : (
-            <Text style={styles.hint}>{t("folder.automatic")}</Text>
-          )}
-          {folder.lastResult && !folder.busy ? (
-            <Text style={styles.result}>
-              {t("folder.result", {
-                uploaded: String(folder.lastResult.uploaded),
-                duplicates: String(folder.lastResult.duplicates),
-                failed: String(folder.lastResult.failed),
-              })}
-            </Text>
-          ) : null}
-          <View style={[styles.links, folder.busy && styles.buttonDisabled]}>
-            <Pressable onPress={() => void folder.scanNow()} disabled={folder.busy} accessibilityRole="button">
-              <Text style={styles.link}>{t("folder.scan_now")}</Text>
-            </Pressable>
-            <Pressable onPress={pick} disabled={folder.busy} accessibilityRole="button">
-              <Text style={styles.link}>{t("folder.change")}</Text>
-            </Pressable>
-            <Pressable onPress={forget} disabled={folder.busy} accessibilityRole="button">
-              <Text style={styles.link}>{t("folder.forget")}</Text>
-            </Pressable>
-          </View>
+          <Text style={styles.hint}>{t("folder.automatic")}</Text>
+          {folders.map((folder) => (
+            <FolderSection key={folder.id} folder={folder} />
+          ))}
+          <Pressable style={styles.addRow} onPress={pick} accessibilityRole="button">
+            <Ionicons name="add-circle-outline" size={20} color="#1e40af" />
+            <Text style={styles.link}>{t("folder.add")}</Text>
+          </Pressable>
         </>
       )}
-      {folder.error ? <Text style={styles.error}>{t("folder.error", { detail: folder.error })}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 16,
     padding: 14,
     borderRadius: 12,
     backgroundColor: "#fff",
@@ -178,6 +192,16 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: { flex: 1, fontSize: 16, fontWeight: "600", color: "#111827" },
+  section: { gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#e5e7eb" },
+  folderName: { flex: 1, fontSize: 14, fontWeight: "600", color: "#111827" },
+  addRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#e5e7eb",
+  },
   hint: { fontSize: 13, color: "#4b5563" },
   list: { maxHeight: 220 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
