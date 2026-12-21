@@ -882,6 +882,97 @@ def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: b
     _output(result, "json")
 
 
+@cli.command("metadata-pilot")
+@click.option("--limit", type=click.IntRange(min=1, max=1000), default=200, show_default=True)
+@click.option("--max-usd", type=click.FloatRange(min=0.01, max=50), required=True, help="Hard ceiling for all calls.")
+@click.option("--price-in", type=click.FloatRange(min=0), required=True, help="USD per million input tokens.")
+@click.option("--price-out", type=click.FloatRange(min=0), required=True, help="USD per million output tokens.")
+@click.option("--samples", type=click.IntRange(min=0, max=100), default=20, show_default=True)
+@click.option("--check-model", default=None, help="Stronger model for the sample check (default: top quality level).")
+@click.option("--check-price-in", type=click.FloatRange(min=0), default=None, help="USD/M input of the check model.")
+@click.option("--check-price-out", type=click.FloatRange(min=0), default=None, help="USD/M output of the check model.")
+@click.option("--check-share", type=click.FloatRange(min=0, max=0.9), default=0.4, show_default=True)
+@click.option("--out", "out_path", type=click.Path(dir_okay=False), required=True, help="JSON Lines result file.")
+def metadata_pilot_command(
+    limit: int,
+    max_usd: float,
+    price_in: float,
+    price_out: float,
+    samples: int,
+    check_model: str | None,
+    check_price_in: float | None,
+    check_price_out: float | None,
+    check_share: float,
+    out_path: str,
+) -> None:
+    """Operator pilot (#1604): metadata for documents without it, into a file only. Runs on the server.
+
+    Nothing in the database changes and nothing is delivered. The ceiling covers the pilot and the check calls.
+    """
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.utils.ai_provider import get_ai_provider
+    from app.utils.ai_quality import default_level, levels, model_for
+    from app.utils.config_loader import reload_settings_from_db
+    from app.utils.metadata_pilot import Budget, candidates, run, to_json
+
+    reload_settings_from_db(settings)  # models and keys as the running service uses them
+    model = model_for(default_level())
+    if samples and not check_model:
+        check_model = list(levels().values())[-1]
+    if not samples or check_model == model:
+        check_model = None
+    share = check_share if check_model else 0.0
+    budget = Budget(max_usd * (1 - share), price_in, price_out)
+    check_budget = None
+    if check_model:
+        if check_price_in is None or check_price_out is None:
+            raise click.ClickException("--check-price-in and --check-price-out are needed for the check model.")
+        check_budget = Budget(max_usd * share, check_price_in, check_price_out)
+    with SessionLocal() as db, open(out_path, "a", encoding="utf-8") as out:
+        records = candidates(db, limit)
+        summary = run(
+            records,
+            get_ai_provider(),
+            model,
+            budget,
+            check_model=check_model,
+            check_budget=check_budget,
+            samples=samples,
+            max_input_tokens=settings.metadata_max_input_tokens,
+            write=lambda result: out.write(to_json(result) + "\n"),
+        )
+    click.echo(json.dumps({"candidates": len(records), **summary}, indent=2))
+
+
+@cli.command("goldset-export")
+@click.option("--owner", required=True, help="Account whose own marked documents are exported.")
+@click.option("--tag", default="goldset", show_default=True, help="Tag that marks a checked document.")
+@click.option("--out", "out_path", type=click.Path(dir_okay=False), required=True, help="JSON Lines case file.")
+@click.option("--s3-url", default=None, help="Also upload to this private s3://bucket/key (uses the AWS environment).")
+def goldset_export_command(owner: str, tag: str, out_path: str, s3_url: str | None) -> None:
+    """Export the owner's marked documents as a private evaluation case file (#880). Runs on the server.
+
+    The file contains document text: keep it in a private bucket and never commit it to the repository.
+    """
+    from app.database import SessionLocal
+    from app.utils.golden_set import export_cases
+
+    with SessionLocal() as db:
+        cases, skipped = export_cases(db, owner, tag)
+    with open(out_path, "w", encoding="utf-8") as out:
+        for case in cases:
+            out.write(json.dumps(case, ensure_ascii=False) + "\n")
+    if s3_url:
+        import boto3
+
+        if not s3_url.startswith("s3://") or "/" not in s3_url[5:]:
+            raise click.ClickException("--s3-url must look like s3://bucket/key")
+        bucket, key = s3_url[5:].split("/", 1)
+        boto3.client("s3").upload_file(out_path, bucket, key, ExtraArgs={"ServerSideEncryption": "AES256"})
+    click.echo(json.dumps({"cases": len(cases), "skipped_without_text": skipped, "file": out_path}))
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]

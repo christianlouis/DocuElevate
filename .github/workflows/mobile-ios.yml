@@ -92,5 +92,11 @@ jobs:
 
       - name: Build, sign and upload with fastlane
         working-directory: mobile
+        # Crash reporting (#1498): without EXPO_PUBLIC_SENTRY_DSN the app keeps
+        # Sentry off; without SENTRY_AUTH_TOKEN no source maps or dSYMs are uploaded.
+        env:
+          EXPO_PUBLIC_SENTRY_DSN: ${{ secrets.EXPO_PUBLIC_SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG || 'christian-louis-it-consulting' }}
         run: fastlane ios release
 

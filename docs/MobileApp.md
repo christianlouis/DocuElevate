@@ -260,6 +260,26 @@ If a file upload fails (e.g. due to network issues or a server error), the faile
 
 The retry re-uses the original file URI so no re-selection is needed.
 
+### A phone folder as a source (iOS)
+
+On the Upload tab, **Phone folder → Choose folder** lets you pick one folder on the phone, for example
+Downloads or a folder in Files. One folder per account.
+
+1. **First scan:** the app lists the documents it found (PDF, images, Office files, text and mail files; the
+   rest is ignored) with count and size. Untick what should stay on the phone only, then tap **Upload**.
+   Unticked files are remembered and never uploaded automatically.
+2. **Afterwards:** every time you open the app, new or changed documents in the folder are uploaded without
+   asking. **Check now** runs the same scan by hand.
+3. Files are uploaded through the bulk upload API (`/api/uploads/batches`, `/preflight`, `/files`). The app asks
+   the server by SHA-256 checksum first, so a document already in DocuElevate is not uploaded again.
+   Sorting and routing then work as for any other upload.
+
+Files on the phone are only read: never moved, changed or deleted. Progress is saved after every file, so a
+large first scan continues where it stopped when the app was closed; a failed upload is tried again on the next
+scan. Files stored only in iCloud and not downloaded to the phone are skipped. **Stop using folder** forgets the
+folder and deletes nothing. iOS does not let apps watch a folder in the background, so scans run when the app
+opens. Native code: `mobile/modules/docuelevate-folder` (security-scoped bookmark per account).
+
 ## Document Search
 
 The **Files** tab includes a search bar at the top that lets users search through their processed documents by filename. Searches are debounced (400ms) to avoid excessive API calls. Clear the search with the ✕ button to return to the full list.

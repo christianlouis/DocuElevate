@@ -260,5 +260,23 @@
     "load_failed": "Das Dokument konnte nicht geladen werden.",
     "save_failed": "Das Speichern hat nicht geklappt. Versuch es bitte noch einmal.",
     "more_on_web": "Mehr Optionen im Web"
+  },
+  "folder": {
+    "title": "Ordner auf dem Handy",
+    "intro": "Wähle einen Ordner auf diesem Handy, zum Beispiel Downloads. DocuElevate liest ihn, lädt die Dokumente darin hoch und sortiert sie. Die Dateien auf dem Handy bleiben, wo sie sind.",
+    "pick": "Ordner wählen",
+    "current": "Ordner: {name}",
+    "nothing_found": "Keine neuen Dokumente in diesem Ordner.",
+    "found": "{count} Dokumente gefunden ({size} MB). Nimm den Haken bei allem weg, was nur auf dem Handy bleiben soll.",
+    "confirm": "{count} Dokumente hochladen",
+    "automatic": "Neue Dokumente in diesem Ordner werden automatisch hochgeladen, wenn du die App öffnest.",
+    "result": "Letzter Lauf: {uploaded} hochgeladen, {duplicates} schon in DocuElevate, {failed} fehlgeschlagen (nächstes Mal neu versucht).",
+    "scan_now": "Jetzt prüfen",
+    "change": "Anderen Ordner wählen",
+    "forget": "Ordner nicht mehr nutzen",
+    "forget_title": "Diesen Ordner nicht mehr nutzen?",
+    "forget_msg": "Es wird nichts gelöscht. Die App schaut nur nicht mehr in den Ordner.",
+    "error_title": "Ordner",
+    "error": "Der Ordner konnte nicht gelesen werden: {detail}"
   }
 }

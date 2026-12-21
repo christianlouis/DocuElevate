@@ -55,6 +55,27 @@ python -m app.utils.extraction_evaluation \
 
 `temperature=0` is sent first and dropped automatically for models that reject it.
 
+## Real golden set from your own documents
+
+The cases in `app/evaluation/extraction_cases.json` are synthetic. To measure on real letters (#880), build a
+private case file from documents you checked yourself. It contains document text, so it never goes into the
+repository; keep it in a private, encrypted bucket.
+
+1. Open each document you want in the set, check title, sender, recipient, date and type, and correct them.
+2. Add the tag `goldset` to the document. Aim for about 50 documents of different types.
+3. On the server, export them:
+
+   ```bash
+   docuelevate goldset-export --owner <your owner id> --out /workdir/goldset/cases.jsonl \
+     --s3-url s3://<private bucket>/goldset/cases.jsonl
+   ```
+
+   Only the owner's own documents with the tag are exported; duplicates are left out, and documents without
+   text are listed as `skipped_without_text`. The expected values are the stored metadata: date (from the
+   file date), correspondent, sender, recipient, type, language, reference number and two title keywords.
+   Empty or `Unknown` values are not checked.
+4. Run the harness on it with `--cases /workdir/goldset/cases.jsonl` as shown above.
+
 ## CI report
 
 The workflow `.github/workflows/extraction-eval.yml` runs the harness as a non-blocking job. It never fails the

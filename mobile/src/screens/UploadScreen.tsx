@@ -27,6 +27,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { FolderSourceCard } from "../components/FolderSourceCard";
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
 import { ScannerUnavailableError, scanDocumentToPdf, scanFilename } from "../services/documentScanner";
@@ -412,6 +413,8 @@ export default function UploadScreen() {
           <Text style={styles.actionLabel}>{t("upload.files")}</Text>
         </Pressable>
       </View>
+
+      <FolderSourceCard />
 
       {/* Upload list */}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
