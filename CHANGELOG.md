@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.22 (2026-12-21)
+
+### Features
+
+- **cli**: Add docuelevate db copy to move a lite install to PostgreSQL
+  ([#1682](https://github.com/christianlouis/DocuElevate/pull/1682),
+  [`1da3747`](https://github.com/christianlouis/DocuElevate/commit/1da3747f49a35317e6c89f3f10ad6f85e62f273b))
+
+
 ## v0.272.21 (2026-12-21)
 
 ### Features
