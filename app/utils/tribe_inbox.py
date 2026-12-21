@@ -21,8 +21,9 @@ import json
 import logging
 from typing import Any
 
+from sqlalchemy import exists, func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.models import DocumentRecipient, FileRecord, Tribe, TribeMembership, UserIntegration
 from app.utils.tribe_scope import ensure_document_scope
@@ -62,6 +63,29 @@ def admins(db: Session, tribe_id: str) -> list[str]:
         .all()
     )
     return [str(row.user_id) for row in rows]
+
+
+def pending_inbox_filter() -> list[Any]:
+    """Filter clauses for documents that wait in a Tribe inbox (split parents are left out)."""
+    child = aliased(FileRecord)
+    has_parts = exists().where(child.split_parent_id == FileRecord.id)
+    return [FileRecord.tribe_intake.is_(True), FileRecord.assignment_pending.is_(True), ~has_parts]
+
+
+def pending_inbox_counts(db: Session, tribe_ids: list[str]) -> dict[str, int]:
+    """Count the waiting inbox documents of each Tribe in *tribe_ids* with one query.
+
+    The caller must have checked that the current user administers these Tribes.
+    """
+    if not tribe_ids:
+        return {}
+    rows = (
+        db.query(FileRecord.tribe_id, func.count(FileRecord.id))
+        .filter(FileRecord.tribe_id.in_(tribe_ids), *pending_inbox_filter())
+        .group_by(FileRecord.tribe_id)
+        .all()
+    )
+    return {str(tribe_id): int(count) for tribe_id, count in rows}
 
 
 def tribe_of_source(db: Session, source_integration_id: int | None, owner_id: str | None) -> Tribe | None:

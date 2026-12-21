@@ -1,8 +1,8 @@
 """Data for the start page of a signed-in user (#1410).
 
 Everything here is about the user's *own* documents and connections: what
-needs their attention, what arrived recently and which setup steps are still
-open.  Every ``FileRecord`` query goes through ``apply_owner_filter`` and, in
+needs their attention and which setup steps are still open.  The task cards
+built from these numbers are defined in ``app/views/start_tasks.py`` (#1623).  Every ``FileRecord`` query goes through ``apply_owner_filter`` and, in
 multi-user mode, is narrowed further to the user's own ``owner_id`` so that
 documents shared by other people never show up as "yours".
 
@@ -30,20 +30,13 @@ from app.models import (
 )
 from app.utils.cache import cache_delete, cache_get, cache_set
 from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE
-from app.utils.document_summary import destination_label
-from app.utils.file_status import get_files_processing_status
 from app.utils.user_scope import apply_owner_filter
 
 logger = logging.getLogger(__name__)
 
-RECENT_DOCUMENTS_LIMIT = 6
-REVIEW_ITEMS_LIMIT = 3
 CHECKLIST_STEPS: tuple[str, ...] = ("source", "destination", "upload", "result")
 # Key inside ``UserProfile.onboarding_journey_state`` that holds the checklist state.
 CHECKLIST_STATE_KEY = "start_checklist"
-
-_KNOWN_STATUSES = {"pending", "processing", "completed", "failed", STATUS_DELIVERY_INCOMPLETE, "duplicate"}
-_PAUSE_REASONS = {"quota", "auth", "unreachable"}
 
 
 def own_files(query: Query, request: Request, owner_id: str | None) -> Query:
@@ -174,95 +167,28 @@ def pending_review_count(db: Session, request: Request, owner_id: str | None) ->
 
 
 def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
-    """Collect what waits for the user: failures, reviews and paused destinations."""
+    """Count what waits for the user: failures, reviews and paused destinations."""
     counts = attention_counts(db, request, owner_id)
-
-    review_query = _pending_review_query(db, request, owner_id)
-    review_count = review_query.with_entities(func.count(DocumentReviewItem.id)).scalar() or 0
-    review_items = []
-    if review_count:
-        rows = review_query.order_by(DocumentReviewItem.created_at.desc(), DocumentReviewItem.id.desc())
-        review_items = [
-            {
-                "id": row.id,
-                "file_id": row.file_id,
-                "name": row.document_title or row.original_filename or f"#{row.file_id}",
-                "confidence": row.confidence_score,
-            }
-            for row in rows.limit(REVIEW_ITEMS_LIMIT).all()
-        ]
-
-    paused = [
-        {
-            "id": row.id,
-            "name": row.name or row.integration_type,
-            "reason": row.paused_reason if row.paused_reason in _PAUSE_REASONS else "other",
-        }
-        for row in integrations
-        if row.direction == IntegrationDirection.DESTINATION and row.paused_at is not None
-    ]
+    review_count = pending_review_count(db, request, owner_id)
+    paused = sum(
+        1 for row in integrations if row.direction == IntegrationDirection.DESTINATION and row.paused_at is not None
+    )
     return {
         **counts,
-        "review_count": int(review_count),
-        "review_items": review_items,
-        "paused_destinations": paused,
-        "total": sum(counts.values()) + int(review_count) + len(paused),
+        "review_count": review_count,
+        "paused_count": paused,
+        "total": sum(counts.values()) + review_count + paused,
     }
 
 
-def _recent_documents(
-    db: Session, request: Request, owner_id: str | None, integrations: list[Any]
-) -> list[dict[str, Any]]:
-    """Return the user's newest documents with their status and where they were filed."""
-    rows = (
-        own_files(
-            db.query(
-                FileRecord.id,
-                FileRecord.document_title,
-                FileRecord.original_filename,
-                FileRecord.created_at,
-            ),
-            request,
-            owner_id,
-        )
+def _newest_document_id(db: Session, request: Request, owner_id: str | None) -> int | None:
+    """Return the id of the user's newest document (the checklist's "look at the result")."""
+    row = (
+        own_files(db.query(FileRecord.id), request, owner_id)
         .order_by(FileRecord.created_at.desc(), FileRecord.id.desc())
-        .limit(RECENT_DOCUMENTS_LIMIT)
-        .all()
+        .first()
     )
-    if not rows:
-        return []
-
-    statuses = get_files_processing_status(db, [row.id for row in rows])
-    own_destinations = {
-        int(row.id): str(row.name or row.integration_type)
-        for row in integrations
-        if row.direction == IntegrationDirection.DESTINATION
-    }
-    documents = []
-    for row in rows:
-        status = statuses.get(row.id) or {}
-        filed_at: list[str] = []
-        unnamed = 0
-        for dest in status.get("destinations") or []:
-            if dest.get("status") != "success":
-                continue
-            label = destination_label(str(dest.get("destination") or ""), own_destinations)
-            if label is None:
-                unnamed += 1
-            elif label not in filed_at:
-                filed_at.append(label)
-        state = status.get("status")
-        documents.append(
-            {
-                "id": row.id,
-                "name": row.document_title or row.original_filename or f"#{row.id}",
-                "created_at": row.created_at,
-                "status": state if state in _KNOWN_STATUSES else "pending",
-                "filed_at": filed_at,
-                "filed_elsewhere": unnamed,
-            }
-        )
-    return documents
+    return int(row.id) if row else None
 
 
 def _checklist(
@@ -323,16 +249,8 @@ def _upcoming(db: Session, request: Request, owner_id: str | None) -> int:
 def empty_start_page() -> dict[str, Any]:
     """Return the start page data used when the numbers cannot be read."""
     return {
-        "attention": {
-            "failed": 0,
-            "delivery_incomplete": 0,
-            "review_count": 0,
-            "review_items": [],
-            "paused_destinations": [],
-            "total": 0,
-        },
+        "attention": {"failed": 0, "delivery_incomplete": 0, "review_count": 0, "paused_count": 0, "total": 0},
         "upcoming": 0,
-        "recent": [],
         "checklist": {"steps": [], "done_count": 0, "total": 0, "show": False, "server_state": False},
     }
 
@@ -345,7 +263,7 @@ def build_start_page(
     document_count: int,
     system_destinations: int = 0,
 ) -> dict[str, Any]:
-    """Collect the user's own attention items, recent documents and setup checklist.
+    """Collect the counts behind the start page's task cards and the setup checklist.
 
     Args:
         db: Database session.
@@ -357,21 +275,22 @@ def build_start_page(
         system_destinations: Number of destinations configured for the whole instance.
 
     Returns:
-        ``{"attention", "recent", "checklist"}`` for ``index.html``.
+        ``{"attention", "upcoming", "checklist"}``.
     """
     integrations = _own_integrations(db, owner_id)
-    recent = _recent_documents(db, request, owner_id, integrations) if document_count else []
+    state = load_checklist_state(profile)
+    # The newest document is only needed while the checklist can still be shown.
+    newest = _newest_document_id(db, request, owner_id) if document_count and not state["dismissed"] else None
     return {
         "attention": _attention(db, request, owner_id, integrations),
         "upcoming": _upcoming(db, request, owner_id),
-        "recent": recent,
         "checklist": _checklist(
             db,
             owner_id,
             integrations,
-            load_checklist_state(profile),
+            state,
             document_count > 0,
-            recent[0]["id"] if recent else None,
+            newest,
             system_destinations,
         ),
     }

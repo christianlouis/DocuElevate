@@ -1,0 +1,193 @@
+"""Task cards of the start page (#1623): "What do you want to do today?".
+
+The signed-in start page shows only cards that lead to one thing to do.  Each
+card is one entry in :data:`START_TASKS`, in the same style as the menus in
+``app/views/main_nav.py``: a stable ``key``, an icon, a ``visible`` rule and a
+function that returns the link.  The template renders whatever
+:func:`build_start_tasks` returns, in registry order.
+
+Translation keys:
+
+* card title: ``start.task.<key>``
+* one line below the title: ``start.task.<key>_desc``
+
+The rules only read the :class:`StartContext` the view built; they never run
+queries of their own, so the number of SQL statements of the start page does
+not depend on how many cards there are.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
+
+SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
+SCANNER_GUIDE_PATH = "/setup/scanner"
+SEARCH_PATH = "/search"
+TRIBE_PATH = "/tribe"
+
+
+@dataclass(frozen=True)
+class StartContext:
+    """Everything the card rules need, collected once by the start page view.
+
+    Attributes:
+        is_admin: The user is an administrator of the instance.
+        failed: Own documents whose processing failed.
+        undelivered: Own documents that were not filed in every destination.
+        review: Own documents waiting for review.
+        paused: Own destinations that are paused.
+        upcoming: Open dates and payments that are overdue or due soon.
+        tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
+        tax_enabled: The optional feature "tax and deadlines" is on.
+        search_available: Full text search is available on this instance.
+        tribes: Shared Tribes the user administers, each ``{"id", "name", "inbox"}``.
+        checklist: The first-run checklist from ``app.utils.start_page``.
+    """
+
+    is_admin: bool = False
+    failed: int = 0
+    undelivered: int = 0
+    review: int = 0
+    paused: int = 0
+    upcoming: int = 0
+    tax_year: int | None = None
+    tax_enabled: bool = False
+    search_available: bool = False
+    tribes: list[dict[str, Any]] = field(default_factory=list)
+    checklist: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def attention_total(self) -> int:
+        """Everything that waits for the user on one of the work lists."""
+        return self.failed + self.undelivered + self.review + self.paused
+
+
+@dataclass(frozen=True)
+class StartTask:
+    """One card of the start page.
+
+    Attributes:
+        key: Stable identifier and suffix of the translation keys.
+        icon: Font Awesome classes for the icon.
+        visible: Returns whether the card is shown.
+        path: Returns where the whole card leads.
+        count: Optional; returns the number shown as a badge (``0`` shows none).
+        secondary: Optional ``(translation key, path)`` of a second, smaller link.
+        search: ``True`` for the card that holds the search field instead of being a link.
+    """
+
+    key: str
+    icon: str
+    visible: Callable[[StartContext], bool]
+    path: Callable[[StartContext], str]
+    count: Callable[[StartContext], int] | None = None
+    secondary: tuple[str, str] | None = None
+    search: bool = False
+
+
+def _always(_ctx: StartContext) -> bool:
+    return True
+
+
+def _review_path(ctx: StartContext) -> str:
+    """Lead to the work list with the most documents; reviews win a tie."""
+    lists = [
+        (ctx.review, "/attention/review"),
+        (ctx.failed, "/attention/failed"),
+        (ctx.undelivered, "/attention/delivery"),
+    ]
+    count, path = max(lists, key=lambda item: item[0])
+    # Only paused destinations: they are reconnected on the integrations page.
+    return path if count > 0 else "/integrations"
+
+
+def _tribe_inbox(ctx: StartContext) -> int:
+    return sum(int(tribe.get("inbox") or 0) for tribe in ctx.tribes)
+
+
+def _tribe_path(ctx: StartContext) -> str:
+    """The only managed Tribe directly (its inbox when documents wait), else the list."""
+    if len(ctx.tribes) != 1:
+        return TRIBE_PATH
+    tribe = ctx.tribes[0]
+    base = f"{TRIBE_PATH}/{tribe['id']}"
+    return f"{base}/inbox" if tribe.get("inbox") else base
+
+
+def _setup_path(ctx: StartContext) -> str:
+    """The first checklist step that is not done yet."""
+    for step in ctx.checklist.get("steps") or []:
+        if not step.get("done"):
+            return str(step.get("href") or UPLOAD_PATH)
+    return UPLOAD_PATH
+
+
+START_TASKS: tuple[StartTask, ...] = (
+    StartTask(
+        "scan",
+        "fas fa-print",
+        _always,
+        lambda _ctx: SEPARATOR_SHEETS_PATH,
+        secondary=("start.task.scan_guide", SCANNER_GUIDE_PATH),
+    ),
+    StartTask(
+        "review",
+        "fas fa-list-check",
+        lambda ctx: ctx.attention_total > 0,
+        _review_path,
+        count=lambda ctx: ctx.attention_total,
+    ),
+    StartTask("upload", "fas fa-upload", _always, lambda _ctx: UPLOAD_PATH),
+    StartTask(
+        "find", "fas fa-magnifying-glass", lambda ctx: ctx.search_available, lambda _ctx: SEARCH_PATH, search=True
+    ),
+    StartTask("tribe", "fas fa-people-roof", lambda ctx: bool(ctx.tribes), _tribe_path, count=_tribe_inbox),
+    StartTask(
+        "tax",
+        "fas fa-folder-open",
+        lambda ctx: ctx.tax_enabled and ctx.tax_year is not None,
+        lambda ctx: f"/tax/{ctx.tax_year}",
+    ),
+    StartTask(
+        "deadlines",
+        "fas fa-calendar-check",
+        lambda ctx: ctx.tax_enabled and ctx.upcoming > 0,
+        lambda _ctx: "/upcoming",
+        count=lambda ctx: ctx.upcoming,
+    ),
+    StartTask("setup", "fas fa-route", lambda ctx: bool(ctx.checklist.get("show")), _setup_path),
+    StartTask("admin", "fas fa-shield-halved", lambda ctx: ctx.is_admin, lambda _ctx: ADMIN_HOME_PATH),
+)
+
+
+def build_start_tasks(ctx: StartContext) -> list[dict[str, Any]]:
+    """Return the visible cards for ``index.html``, in registry order.
+
+    Args:
+        ctx: What the start page view collected for the current user.
+
+    Returns:
+        A list of ``{"key", "icon", "path", "count", "secondary", "search", "name", "year"}``.
+        ``name`` is the Tribe's name on the ``tribe`` card when the user manages
+        exactly one Tribe, ``year`` the tax year on the ``tax`` card; both are
+        ``None`` elsewhere.
+    """
+    cards: list[dict[str, Any]] = []
+    for task in START_TASKS:
+        if not task.visible(ctx):
+            continue
+        cards.append(
+            {
+                "key": task.key,
+                "icon": task.icon,
+                "path": task.path(ctx),
+                "count": task.count(ctx) if task.count else 0,
+                "secondary": task.secondary,
+                "search": task.search,
+                "name": ctx.tribes[0]["name"] if task.key == "tribe" and len(ctx.tribes) == 1 else None,
+                "year": ctx.tax_year if task.key == "tax" else None,
+            }
+        )
+    return cards

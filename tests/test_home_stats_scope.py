@@ -1,4 +1,4 @@
-"""The home page statistics must only count the signed-in user's own documents."""
+"""The start page uses only the signed-in user's own documents and a checked admin flag (#1410, #1623)."""
 
 from unittest.mock import MagicMock, patch
 
@@ -47,37 +47,41 @@ async def _render_index(db_session, user: dict) -> dict:
         return mock_templates.TemplateResponse.call_args[0][1]
 
 
-@pytest.mark.unit
-@pytest.mark.asyncio
-async def test_user_sees_only_own_file_counts(db_session):
-    _add_files(db_session, "alice", 2)
-    _add_files(db_session, "bob", 5)
-
-    context = await _render_index(db_session, {"preferred_username": "alice", "is_admin": False})
-
-    assert context["stats"]["processed_files"] == 2
-    assert context["stats"]["files_month"] == 2
-    assert context["platform_stats"] is None
-    assert context["is_admin"] is False
+def _keys(context: dict) -> list[str]:
+    return [task["key"] for task in context["tasks"]]
 
 
 @pytest.mark.unit
 @pytest.mark.asyncio
-async def test_admin_gets_instance_numbers_separately(db_session):
+async def test_checklist_counts_only_own_documents(db_session):
+    """Other people's documents never mark "upload your first document" as done."""
     _add_files(db_session, "alice", 2)
     _add_files(db_session, "bob", 5)
 
+    alice = await _render_index(db_session, {"preferred_username": "alice", "is_admin": False})
+    carol = await _render_index(db_session, {"preferred_username": "carol", "is_admin": False})
+
+    upload = {step["key"]: step["done"] for step in alice["checklist"]["steps"]}["upload"]
+    assert upload is True
+    assert {step["key"]: step["done"] for step in carol["checklist"]["steps"]}["upload"] is False
+    assert alice["is_admin"] is False
+    assert "admin" not in _keys(alice)
+    assert "stats" not in alice and "platform_stats" not in alice
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_admin_gets_the_admin_card(db_session):
     context = await _render_index(db_session, {"preferred_username": "alice", "is_admin": True})
 
-    assert context["stats"]["processed_files"] == 2
-    assert context["platform_stats"]["processed_files"] == 7
-    assert context["platform_stats"]["unique_users"] == 2
+    assert context["is_admin"] is True
+    assert _keys(context)[-1] == "admin"
 
 
 @pytest.mark.unit
 @pytest.mark.asyncio
 async def test_admin_flag_in_cookie_alone_is_not_enough(db_session):
-    """A session cookie that claims admin does not unlock instance numbers once the session is revoked."""
+    """A session cookie that claims admin does not unlock the admin card once the session is revoked."""
     from app.views.general import serve_index
 
     _add_files(db_session, "bob", 3)
@@ -98,5 +102,5 @@ async def test_admin_flag_in_cookie_alone_is_not_enough(db_session):
         context = mock_templates.TemplateResponse.call_args[0][1]
 
     assert context["is_admin"] is False
-    assert context["platform_stats"] is None
-    assert context["stats"]["processed_files"] == 0
+    assert "admin" not in _keys(context)
+    assert context["greeting_name"] == ""

@@ -261,11 +261,12 @@ class TestGeneralViewsAdditional:
 
                 result = await serve_index(mock_request, mock_db)
 
-        # Page should still render with 0 processed_files
+        # Page should still render, with the error flag instead of data-backed cards
         mock_templates.TemplateResponse.assert_called_once()
         call_args = mock_templates.TemplateResponse.call_args
         context = call_args[0][1]
-        assert context["stats"]["processed_files"] == 0
+        assert context["start_page_error"] is True
+        assert "review" not in [task["key"] for task in context["tasks"]]
 
     @patch("app.views.general.templates")
     @pytest.mark.asyncio

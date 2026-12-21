@@ -1,7 +1,7 @@
 /**
- * Start page (index.html): setup checklist and review items.
+ * Start page (index.html): the "continue setup" card.
  *
- * Both components are used through Alpine (`x-data`). Text is rendered by the
+ * Used through Alpine (`x-data`). Text is rendered by the
  * server; nothing here writes HTML.
  */
 
@@ -55,40 +55,6 @@ function startChecklist(serverState, onlyResultOpen) {
     },
     resultOpened() {
       remember('result_viewed');
-    },
-  };
-}
-
-/**
- * One document that waits for review: "mark as reviewed" resolves the item.
- *
- * @param {number} itemId - id of the review item.
- */
-function startReviewItem(itemId) {
-  return {
-    done: false,
-    busy: false,
-    failed: false,
-    resolve() {
-      this.busy = true;
-      this.failed = false;
-      fetch('/api/review-queue/' + encodeURIComponent(itemId) + '/resolve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'resolved' }),
-      })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error('resolve failed');
-          }
-          this.done = true;
-        })
-        .catch(() => {
-          this.failed = true;
-        })
-        .finally(() => {
-          this.busy = false;
-        });
     },
   };
 }
