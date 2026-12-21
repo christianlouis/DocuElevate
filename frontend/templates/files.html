@@ -457,6 +457,11 @@
   {{ ui.badge(label, tone=tone, icon=icon) }}
   {% if reason %}<span id="{{ prefix }}-status-reason-{{ file.id }}" role="tooltip" class="doc-status-reason{% if prefix == 'm' %} doc-status-reason--end{% endif %}">{{ reason }}</span>{% endif %}
 </span>
+{%- if file.superseded_by_id %}
+<span class="mt-1 inline-block" title="{{ _('files.badge_superseded_reason') }}">{{ ui.badge(_("files.status_superseded"), tone="neutral", icon="fas fa-clone") }}</span>
+{%- elif file.page_completeness == "incomplete" %}
+<span class="mt-1 inline-block" title="{{ _('files.badge_incomplete_reason') }}">{{ ui.badge(_("files.status_incomplete"), tone="warning", icon="fas fa-file-circle-exclamation") }}</span>
+{%- endif %}
 {%- endmacro %}
 
 {# Empty list: different text when a search or filter hides everything. #}
@@ -527,6 +532,8 @@
     "failed": _("common.failed"),
     "delivery_incomplete": _("files.status_delivery_incomplete"),
     "duplicate": _("files.status_duplicate"),
+    "incomplete": _("files.status_incomplete"),
+    "superseded": _("files.status_superseded"),
   } %}
   {% set provider_labels = {
     "dropbox": "Dropbox", "google_drive": "Google Drive", "onedrive": "OneDrive", "s3": "S3",

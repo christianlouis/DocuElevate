@@ -3699,5 +3699,19 @@
   "file_transfer.done": "{count} document(s) now belong to {name}.",
   "file_transfer.failed": "Could not hand over: {error}",
   "admin.nav.pipelines": "Pipelines and rules",
-  "admin.desc.pipelines": "Processing pipelines, classification rules and routing rules."
+  "admin.desc.pipelines": "Processing pipelines, classification rules and routing rules.",
+  "files.status_incomplete": "Pages missing",
+  "files.status_superseded": "Replaced by rescan",
+  "files.badge_incomplete_reason": "The page numbering shows that pages are missing.",
+  "files.badge_superseded_reason": "A complete scan of the same letter replaced this file. It is kept, but not shown, searched or delivered.",
+  "file_summary.incomplete_title": "Pages seem to be missing",
+  "file_summary.incomplete_hint": "The page numbering shows {missing} missing page(s). Scan the letter again. The complete scan can replace this file.",
+  "file_summary.superseded_title": "Replaced by a rescan",
+  "file_summary.superseded_hint": "A complete scan of the same letter arrived. This file is kept, but it is left out of the documents list, search and delivery. Nothing was deleted.",
+  "file_summary.superseded_open": "Open the new scan",
+  "file_summary.restore_superseded": "Restore",
+  "file_summary.restore_superseded_failed": "Could not restore the file.",
+  "rescan.not_found": "Document not found.",
+  "rescan.not_superseded": "This document was not replaced by a rescan.",
+  "rescan.not_delivered": "This document was replaced by a rescan and is not delivered again. Restore it first."
 }

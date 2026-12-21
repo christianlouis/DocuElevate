@@ -249,6 +249,19 @@ docuelevate token revoke 3 --yes
 
 ---
 
+### `rescan-report` — Dry run for missing pages and rescans
+
+Runs on the application host (it reads the database and the stored PDFs).
+It lists incomplete scans and the complete rescans that would replace them,
+and changes nothing. See [Missing pages and rescans](howto/MissingPagesAndRescans.md).
+
+```bash
+docuelevate --token de_… rescan-report --owner alice --limit 2000
+```
+
+The token must belong to the account given with `--owner`. The output is JSON
+with `counts`, `incomplete` and `superseded_pairs`.
+
 ## Token Rotation
 
 Rotate an API token safely without any downtime:

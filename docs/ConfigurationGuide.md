@@ -1528,6 +1528,8 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
 | `SPLIT_ON_INGEST_MIN_CONFIDENCE`  | Minimum confidence (0–1) for splitting a new scan automatically. Below it the scan stays in one piece and its proposal is kept as `needs_review`. | `0.6`       |
 | `SPLIT_ON_INGEST_AI_VOTES`        | How often (1–5) the AI is asked before a new scan is split on ingest. The split is applied only when all answers agree; otherwise the scan stays whole as `needs_review` (detail `ai_disagree`). | `2`         |
+| `PAGE_COMPLETENESS_CHECK_ENABLED` | Read the page numbering ("Seite 2 von 3") of each new PDF and mark it as incomplete when pages are missing. Only a mark and a filter; nothing is moved or deleted. | `true`      |
+| `RESCAN_SUPERSEDE_ENABLED`        | When a complete rescan of an incomplete document arrives, mark the old file as replaced: it leaves the documents list, search and delivery and can be restored. Nothing is deleted. Run `docuelevate rescan-report` first. | `false`     |
 
 ### AI processing per account
 

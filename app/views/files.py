@@ -21,6 +21,7 @@ from app.utils.file_queries import apply_destination_filter, apply_search_filter
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language, translate
 from app.utils.metadata_prompt import filename_date
+from app.utils.page_completeness import completeness_detail
 from app.utils.pipeline_stages import (
     ALWAYS_SHOW_STAGES as _ALWAYS_SHOW_STAGES,
 )
@@ -421,6 +422,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "request": request,
                 "file": file_record,
                 "gpt_metadata": gpt_metadata,
+                "completeness": completeness_detail(file_record),
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "scan_archive_available": scan_archive_available,

@@ -15,6 +15,7 @@ function fileSummary(fileId, initialStatus) {
     failed: false,
     unlockError: '',
     unlockWarning: '',
+    restoreError: '',
 
     destroy() {
       clearTimeout(timer);
@@ -95,6 +96,20 @@ function fileSummary(fileId, initialStatus) {
       };
       deadline = setTimeout(stop, budget);
       timer = setTimeout(poll, interval);
+    },
+
+    async restoreSuperseded(failedMessage) {
+      if (this.busy) return;
+      this.busy = true;
+      this.restoreError = '';
+      try {
+        const response = await fetch(url + '/restore-superseded', { method: 'POST' });
+        if (!response.ok) throw new Error();
+        window.location.reload();
+      } catch {
+        this.restoreError = failedMessage;
+        this.busy = false;
+      }
     },
 
     async remove(message) {

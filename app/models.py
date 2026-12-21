@@ -326,6 +326,16 @@ class FileRecord(Base):
     # default_language_text remains NULL until every chunk has succeeded.
     translation_checkpoint = Column(Text, nullable=True)
 
+    # Page numbering check (#1399): "complete", "incomplete" or "unknown" (no numbering found);
+    # NULL until checked. The detail holds the JSON verdict from app.utils.page_completeness.
+    page_completeness = Column(String(20), nullable=True, index=True)
+    page_completeness_detail = Column(Text, nullable=True)
+
+    # A complete rescan that replaces this incomplete file (#1399). A superseded file
+    # stays stored but leaves the documents list, search and delivery until restored.
+    superseded_by_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    superseded_at = Column(DateTime(timezone=True), nullable=True)
+
     # Timestamp when we inserted this record
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 

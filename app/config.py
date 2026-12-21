@@ -1602,6 +1602,21 @@ class Settings(BaseSettings):
             "when all answers agree; otherwise the scan stays whole for review. Default: 2."
         ),
     )
+    page_completeness_check_enabled: bool = Field(
+        default=True,
+        description=(
+            "Read the page numbering ('Seite 2 von 3') of each new PDF and mark it as incomplete when pages "
+            "are missing. Only sets a mark and a filter; nothing is moved or deleted. Default: True."
+        ),
+    )
+    rescan_supersede_enabled: bool = Field(
+        default=False,
+        description=(
+            "When a complete rescan of an incomplete document arrives, mark the old file as replaced: it "
+            "leaves the documents list, search and delivery and can be restored from the list 'Ersetzt "
+            "durch Neuscan'. Nothing is deleted. Run 'docuelevate rescan-report' first. Default: False."
+        ),
+    )
     split_ai_model: str | None = Field(
         default=None,
         description="Model for the boundary decision. Empty uses AI_MODEL / OPENAI_MODEL.",

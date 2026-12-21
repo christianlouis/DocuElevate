@@ -112,6 +112,30 @@
     </div>
     {% endif %}
 
+    {% if file.superseded_by_id %}
+    <div class="mb-4">
+      {% call ui.alert(tone="info", title=_("file_summary.superseded_title")) %}
+        <p>{{ _("file_summary.superseded_hint") }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("file_summary.superseded_open"), variant="secondary", size="sm", icon="fas fa-arrow-right",
+                       href="/files/" ~ file.superseded_by_id) }}
+          {% if can_edit %}
+            {{ ui.button(_("file_summary.restore_superseded"), variant="secondary", size="sm", icon="fas fa-rotate-left",
+                         attrs={"data-failed": _("file_summary.restore_superseded_failed"),
+                                "@click": "restoreSuperseded($el.dataset.failed)", ":disabled": "busy"}) }}
+          {% endif %}
+        </div>
+        <p class="mt-2 text-sm" role="alert" x-text="restoreError" x-show="restoreError"></p>
+      {% endcall %}
+    </div>
+    {% elif file.page_completeness == "incomplete" %}
+    <div class="mb-4">
+      {% call ui.alert(tone="warning", title=_("file_summary.incomplete_title")) %}
+        <p>{{ _("file_summary.incomplete_hint", missing=completeness.missing_pages or "?") }}</p>
+      {% endcall %}
+    </div>
+    {% endif %}
+
     {% if failed_destinations %}
     <div class="mb-4">
       {% call ui.alert(tone="warning", title=_("file_summary.status_delivery_incomplete")) %}

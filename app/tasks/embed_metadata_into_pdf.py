@@ -459,7 +459,9 @@ def embed_metadata_into_pdf(
                     try:
                         from app.utils.meilisearch_client import index_document
 
-                        index_document(file_record, extracted_text or "", metadata or {})
+                        # A file replaced by a complete rescan (#1399) stays out of search.
+                        if not isinstance(file_record.superseded_by_id, int):
+                            index_document(file_record, extracted_text or "", metadata or {})
                     except Exception as search_exc:
                         logger.warning(f"[{task_id}] Meilisearch indexing failed (non-fatal): {search_exc}")
 

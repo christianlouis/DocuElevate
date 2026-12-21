@@ -399,7 +399,10 @@ def list_files_api(
     mime_type: Optional[str] = Query(None, description="Filter by MIME type"),
     status: Optional[str] = Query(
         None,
-        description="Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate)",
+        description=(
+            "Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate, "
+            "incomplete, superseded). Files replaced by a rescan are only listed with status=superseded."
+        ),
     ),
     date_from: Optional[str] = Query(None, description="Filter files created on or after this date (ISO 8601)"),
     date_to: Optional[str] = Query(None, description="Filter files created on or before this date (ISO 8601)"),
@@ -420,7 +423,9 @@ def list_files_api(
     - sort_order: asc or desc (default: desc)
     - search: Search in filename
     - mime_type: Filter by MIME type
-    - status: Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate).
+    - status: Filter by status (pending, processing, completed, failed, delivery_incomplete, duplicate,
+      incomplete, superseded). ``incomplete`` lists files whose page numbering shows missing pages.
+      Files replaced by a complete rescan are left out unless ``status=superseded``.
       ``failed`` means processing failed; a document that was processed but not delivered to every
       destination is ``delivery_incomplete``.
     - date_from: Filter files created on or after this date (ISO 8601, e.g. 2026-01-01)
@@ -528,6 +533,8 @@ def list_files_api(
                 "legal_hold": f.legal_hold,
                 "is_private": f.is_private,
                 "privacy_manual_override": f.privacy_manual_override,
+                "page_completeness": f.page_completeness,
+                "superseded_by_id": f.superseded_by_id,
                 "created_at": f.created_at.isoformat() if f.created_at else None,
                 "processing_status": statuses.get(f.id) or pending_status_dict(),
                 **_list_summary(f),
@@ -1339,7 +1346,8 @@ def bulk_redeliver_files(request: Request, body: BulkRedeliverRequest, db: DbSes
     if body.destination is not None and not body.destination.startswith("upload_to_"):
         raise HTTPException(status_code=400, detail="destination must be an upload step name (upload_to_...)")
 
-    files_query = apply_owner_filter(db.query(FileRecord), request)
+    # Files replaced by a complete rescan (#1399) are not delivered again.
+    files_query = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.superseded_by_id.is_(None))
     if body.file_ids:
         files_query = files_query.filter(FileRecord.id.in_(body.file_ids))
     if body.since is not None:
@@ -2375,6 +2383,8 @@ def _delivery_target(request: Request, file_id: int, destination: str, db: Sessi
     missing = HTTPException(status_code=404, detail=translate("delivery.not_found"))
     if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
         raise missing
+    if record.superseded_by_id is not None:
+        raise HTTPException(status_code=409, detail=translate("rescan.not_delivered"))
     step = db.query(FileProcessingStep).filter_by(file_id=file_id, step_name=destination).first()
     if not step or not destination.startswith("upload_to_"):
         raise missing
@@ -2460,6 +2470,27 @@ def redeliver(request: Request, file_id: int, body: RedeliverRequest, db: DbSess
         raise HTTPException(status_code=503, detail=translate("delivery.queue_failed")) from exc
     invalidate_attention_counts(get_current_owner_id(request))
     return result
+
+
+@router.post("/files/{file_id}/restore-superseded")
+@require_login
+def restore_superseded_file(request: Request, file_id: int, db: DbSession):
+    """Bring back a file that a complete rescan replaced (#1399).
+
+    The file returns to the documents list and to search. It is not delivered
+    again automatically; use the delivery actions for that.
+    """
+    from app.utils.page_completeness import restore_superseded
+
+    record = apply_owner_filter(db.query(FileRecord), request).filter(FileRecord.id == file_id).first()
+    if not record or not has_file_role(record, get_current_owner_id(request), db, minimum_role=FILE_SHARE_ROLE_EDITOR):
+        raise HTTPException(status_code=404, detail=translate("rescan.not_found"))
+    if record.superseded_by_id is None:
+        raise HTTPException(status_code=409, detail=translate("rescan.not_superseded"))
+    restore_superseded(db, record)
+    db.commit()
+    invalidate_attention_counts(get_current_owner_id(request))
+    return {"status": "restored", "file_id": file_id}
 
 
 @router.post("/files/{file_id}/retry-subtask")

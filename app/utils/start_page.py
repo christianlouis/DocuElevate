@@ -138,6 +138,7 @@ def attention_counts(db: Session, request: Request, owner_id: str | None) -> dic
         .select_from(FileProcessingStep)
         .join(FileRecord, FileRecord.id == FileProcessingStep.file_id)
         .filter(FileProcessingStep.status.in_(("failure", "in_progress")), or_(processing, delivery))
+        .filter(FileRecord.superseded_by_id.is_(None))
         .group_by(FileProcessingStep.file_id),
         request,
         owner_id,

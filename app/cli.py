@@ -730,6 +730,40 @@ def repair_text_command(ctx: click.Context, owner: str, limit: int | None, dry_r
                 return
 
 
+@cli.command("rescan-report")
+@click.option("--owner", required=True, help="Account whose own files should be checked.")
+@click.option("--limit", type=click.IntRange(min=1), help="Check only the newest N files.")
+@click.pass_context
+def rescan_report_command(ctx: click.Context, owner: str, limit: int | None) -> None:
+    """Dry run (#1399): list incomplete scans and the rescans that would replace them. Changes nothing."""
+    from fastapi import Request
+
+    from app.database import SessionLocal
+    from app.tasks.page_completeness import pdf_path
+    from app.utils.document_boundaries import extract_page_texts
+    from app.utils.page_completeness import rescan_report
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+
+    def page_texts(record: Any) -> list[str] | None:
+        path = pdf_path(record)
+        if not path:
+            return None
+        try:
+            return extract_page_texts(path)
+        except (ValueError, OSError):
+            return None
+
+    with SessionLocal() as db:
+        report = rescan_report(db, owner, page_texts, limit=limit)
+        db.rollback()
+    _output(report, "json")
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]
