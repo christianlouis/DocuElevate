@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.23 (2026-12-21)
+
+### Bug Fixes
+
+- **paperless**: Deliver to Paperless-ngx 3.x without failed status and duplicates
+  ([#1734](https://github.com/christianlouis/DocuElevate/pull/1734),
+  [`7fd5d20`](https://github.com/christianlouis/DocuElevate/commit/7fd5d20cb5fe2465bfd402eeff3b7c2a0e4882fe))
+
+
 ## v0.274.22 (2026-12-21)
 
 ### Bug Fixes
