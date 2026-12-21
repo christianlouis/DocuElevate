@@ -5,9 +5,9 @@
   <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <!-- PDF.js library for in-browser PDF preview -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/3.11.174/pdf.worker.min.js';
   </script>
   <script>
     window.uploadConfig = {
@@ -1024,7 +1024,7 @@
         '</div>' +
         '<div class="pm-canvas-wrap" id="pm-canvas-wrap"><div style="text-align:center;padding:3rem;color:#94a3b8;"><i class="fas fa-spinner fa-spin" style="font-size:2rem;"></i></div></div>';
 
-      pdfjsLib.getDocument(url).promise.then(function(pdf) {
+      pdfjsLib.getDocument({ url: url, isEvalSupported: false }).promise.then(function(pdf) {
         _pmPdf.doc = pdf;
         _pmPdf.total = pdf.numPages;
         _pmPdf.page = 1;

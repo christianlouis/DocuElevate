@@ -431,6 +431,17 @@ def require_admin(request: Request) -> dict:
     return user
 
 
+def require_admin_when_auth_enabled(request: Request) -> None:
+    """Allow only administrators, but keep installs without accounts working.
+
+    Use this for routes that act on the operator's global credentials or on
+    files of every account.  With ``AUTH_ENABLED=false`` there is one trusted
+    user and no admin flag, so nothing is checked.
+    """
+    if settings.auth_enabled:
+        require_admin(request)
+
+
 def _resolve_bearer_user(request: Request, db: Session) -> dict | None:
     """Resolve a user from a Bearer API token in the Authorization header.
 
@@ -1288,23 +1299,14 @@ def _create_mobile_redirect(request: Request, db: Session) -> RedirectResponse |
     separator = "&" if "?" in mobile_redirect_uri else "?"
     redirect_url = f"{mobile_redirect_uri}{separator}{urlencode({'token': plaintext})}"
 
-    # Log the full redirect URL at DEBUG so it's visible when debug logging is enabled.
-    # At INFO level, log a sanitised version (scheme + host only, token prefix only)
-    # so the plaintext token is never written to persistent info logs.
-    parsed = urlparse(redirect_url)
-    existing_params = f"&{parsed.query.replace(f'token={plaintext}', '')}" if parsed.query else ""
-    sanitised_url = (
-        f"{parsed.scheme}://{parsed.netloc}{parsed.path}?token={prefix}…[redacted]{existing_params.rstrip('&')}"
-    )
+    # Never log the query string: it carries the plaintext API token.
+    target = urlparse(mobile_redirect_uri)
+    redirect_target = f"{target.scheme}://{target.netloc}{target.path}"
     logger.info(
         "[MOBILE] MOBILE_SSO_TOKEN_ISSUED owner=%s token_id=%s redirect_target=%s",
         owner_id,
         db_token.id,
-        sanitised_url,
-    )
-    logger.debug(
-        "[MOBILE] Full redirect URL being sent to client: %s",
-        redirect_url,
+        redirect_target,
     )
     return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
 

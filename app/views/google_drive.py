@@ -11,6 +11,7 @@ from fastapi import Query, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.auth import require_admin_when_auth_enabled
 from app.models import UserIntegration
 from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.encryption import encrypt_value
@@ -85,6 +86,7 @@ async def google_drive_setup_page(
             )
 
     # ── Admin / global mode ──────────────────────────────────────────────────
+    require_admin_when_auth_enabled(request)
     use_oauth = getattr(settings, "google_drive_use_oauth", False)
 
     oauth_configured = bool(

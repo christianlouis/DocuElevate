@@ -12,10 +12,10 @@ Exposes three endpoints:
 import json
 import logging
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from app.auth import require_login
+from app.auth import require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.utils.metadata_prompt import METADATA_SYSTEM_PROMPT, build_metadata_prompt, extract_json_from_text
 
@@ -51,7 +51,7 @@ def _get_exception_chain_detail(exc: Exception) -> str:
     return " | ".join(parts)
 
 
-@router.get("/openai/test")
+@router.get("/openai/test", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_openai_connection(request: Request):
     """
@@ -162,7 +162,7 @@ async def test_openai_connection(request: Request):
         return {"status": "error", "message": f"Unexpected error: {str(e)}"}
 
 
-@router.get("/ai/test")
+@router.get("/ai/test", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_ai_provider_connection(request: Request):
     """
@@ -230,7 +230,7 @@ def _extract_json_from_text(text: str) -> str | None:
     return extract_json_from_text(text)
 
 
-@router.post("/ai/test-extraction")
+@router.post("/ai/test-extraction", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_ai_extraction(request: Request, body: ExtractionTestRequest):
     """

@@ -6,9 +6,9 @@
   <script src="/static/js/common.js"></script>
   <script src="/static/js/metadata-form.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/3.11.174/pdf.worker.min.js';
   </script>
   <style>
     .doc-container { max-width: 1200px; margin: 0 auto; }
@@ -656,7 +656,7 @@
   function pdfInit(url) {
     var wrap = document.getElementById('pdf-canvas-wrap');
     if (!wrap) return;
-    pdfjsLib.getDocument(url).promise.then(function(pdf) {
+    pdfjsLib.getDocument({ url: url, isEvalSupported: false }).promise.then(function(pdf) {
       _pdfState.doc = pdf;
       _pdfState.total = pdf.numPages;
       _pdfState.page = 1;

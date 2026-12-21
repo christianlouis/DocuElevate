@@ -10,7 +10,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_login
+from app.auth import get_current_user, require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.database import get_db
 from app.utils.oauth_helper import exchange_oauth_token
@@ -141,7 +141,7 @@ async def update_google_drive_settings(
         )
 
 
-@router.get("/google-drive/test-token")
+@router.get("/google-drive/test-token", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_google_drive_token(request: Request):
     """
@@ -267,7 +267,7 @@ async def test_google_drive_token(request: Request):
         return {"status": "error", "message": f"Unexpected error: {str(e)}"}
 
 
-@router.get("/google-drive/get-token-info")
+@router.get("/google-drive/get-token-info", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def get_google_drive_token_info(request: Request):
     """
