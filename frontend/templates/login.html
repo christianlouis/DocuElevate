@@ -37,6 +37,16 @@
         </div>
         {% endif %}
 
+        {% if first_password_file %}
+        <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-900 p-4 mb-6 text-sm" id="first-sign-in">
+            <p class="font-semibold">{{ _("auth.first_sign_in_title") }}</p>
+            <p class="mt-1">{{ _("auth.first_sign_in_user") }} <strong>{{ first_username }}</strong></p>
+            <p class="mt-1">{{ _("auth.first_sign_in_password") }}</p>
+            <code class="block mt-2 p-2 bg-white border border-blue-200 rounded text-xs break-all">docker exec docuelevate cat {{ first_password_file }}</code>
+            <p class="mt-2">{{ _("auth.first_sign_in_folder") }}</p>
+        </div>
+        {% endif %}
+
         <!-- Local authentication form -->
         <div class="mb-8" id="local-auth">
             <h2 class="text-lg font-semibold mb-4 text-gray-700">{{ _("auth.sign_in_with_username") }}</h2>
@@ -118,11 +128,13 @@
         </div>
         {% endif %}
 
+        {% if not home_mode %}
         <div class="mt-8 text-center">
             <a href="/" class="text-sm font-medium text-blue-600 hover:text-blue-500">
                 {{ _("auth.return_home") }}
             </a>
         </div>
+        {% endif %}
 
         {% if allow_signup %}
         <div class="mt-4 text-center">
@@ -135,7 +147,7 @@
       </div>
     </main>
     <div class="mt-8 text-center text-xs text-gray-600">
-        {{ _("app.name") }} {{ app_version|default('', true) }} · <a href="/privacy" class="hover:underline">Privacy</a> · <a href="/terms" class="hover:underline">Terms</a> · <a href="/support" class="hover:underline">Support</a>
+        {{ _("app.name") }} {{ app_version|default('', true) }} {% if legal_pages %}· <a href="/privacy" class="hover:underline">Privacy</a> · <a href="/terms" class="hover:underline">Terms</a> {% endif %}{% if not home_mode %}· <a href="/support" class="hover:underline">Support</a>{% endif %}
     </div>
 </body>
 </html>

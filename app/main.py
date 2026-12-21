@@ -34,6 +34,7 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.utils.config_validator import check_all_configs
 from app.utils.features import require_feature
 from app.utils.log_safety import restrict_sensitive_provider_logging
+from app.utils.network import hostname_without_port
 from app.utils.notification import init_apprise, notify_shutdown, notify_startup
 from app.utils.sentry import init_sentry
 
@@ -388,10 +389,11 @@ if settings.cors_enabled:
 # 4) Respect the X-Forwarded-* headers from reverse proxy (Traefik, Nginx)
 app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
-# 5) Restrict valid hosts to prevent Host header attacks
+# 5) Restrict valid hosts to prevent Host header attacks.
+#    The middleware compares names without the port, so EXTERNAL_HOSTNAME=nas.local:8000 must lose it here.
 app.add_middleware(
     TrustedHostMiddleware,
-    allowed_hosts=[settings.external_hostname, "localhost", "127.0.0.1"],
+    allowed_hosts=[hostname_without_port(settings.external_hostname) or "localhost", "localhost", "127.0.0.1"],
 )
 
 # Mount the static files directory

@@ -109,6 +109,7 @@ SECTIONS: tuple[SettingsSection, ...] = (
             "automation_hooks_enabled",
             "feature_document_chat",
             "feature_comments_annotations",
+            "home_mode",
             "feature_sharing",
             "feature_saved_searches",
             "feature_graphql",

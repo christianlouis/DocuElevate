@@ -20,13 +20,13 @@
 
     <div class="bg-white shadow-md rounded-lg p-6">
         <h2 class="text-xl font-semibold mb-4">{{ _("license.related_heading") }}</h2>
-        <p class="mb-3 text-gray-600">
+        {% if legal_pages_enabled() %}<p class="mb-3 text-gray-600">
             {{ _("license.related_p1_pre") }}
             <a href="/terms" class="text-blue-600 hover:underline">{{ _("license.related_terms_link") }}</a>
             {{ _("license.related_and") }}
             <a href="/privacy" class="text-blue-600 hover:underline">{{ _("license.related_privacy_link") }}</a>
             {{ _("license.related_p1_post") }}
-        </p>
+        </p>{% endif %}
         <p class="text-gray-600">
             {{ _("license.related_p2_pre") }}
             <a href="/about" class="text-blue-600 hover:underline">{{ _("license.related_about_link") }}</a>{{ _("license.related_p2_post") }}

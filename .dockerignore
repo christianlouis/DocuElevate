@@ -24,18 +24,15 @@ crowdin.yml
 tests/
 requirements-dev.txt
 coverage.json
-COVERAGE_REPORT.md
 .coverage
 htmlcov/
 .pytest_cache/
 junit.xml
 coverage.xml
 
-# ── Mobile app / browser extension / legacy placeholder ─────────────────────
-# backend/ is an empty placeholder directory not part of the Python application
+# ── Mobile app / browser extension ──────────────────────────────────────────
 mobile/
 browser-extension/
-backend/
 
 # ── Helm charts ──────────────────────────────────────────────────────────────
 helm/

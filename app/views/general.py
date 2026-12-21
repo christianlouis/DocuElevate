@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.utils.cache import cache_get, cache_set
 from app.utils.config_validator import get_provider_status, validate_storage_configs
+from app.utils.features import home_mode, require_hosted_service, require_legal_pages
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 
@@ -60,10 +61,15 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
         logger.info("System requires initial setup, redirecting to wizard")
         return RedirectResponse(url="/setup?step=1", status_code=303)
 
-    integration_counts = _integration_counts()
-
     from app.auth import get_admin_user, get_current_user
     from app.config import settings
+
+    # At home there is nothing to advertise: visitors go straight to the sign-in page.
+    if home_mode() and settings.auth_enabled and not get_current_user(request):
+        return RedirectResponse(url="/login", status_code=302)
+
+    integration_counts = _integration_counts()
+
     from app.models import FileRecord, UserProfile
     from app.utils.features import feature_availability, feature_enabled
     from app.utils.start_page import build_start_page, empty_start_page, own_files
@@ -158,7 +164,7 @@ async def serve_about(request: Request):
     return templates.TemplateResponse("about.html", {"request": request})
 
 
-@router.get("/privacy", include_in_schema=False)
+@router.get("/privacy", include_in_schema=False, dependencies=[Depends(require_legal_pages)])
 async def serve_privacy(request: Request):
     """Serve the privacy policy page."""
     return templates.TemplateResponse("privacy.html", {"request": request, "policy_revision": "November 1, 2026"})
@@ -183,7 +189,7 @@ async def serve_data_processors(request: Request, db: Session = Depends(get_db))
     )
 
 
-@router.get("/support", include_in_schema=False)
+@router.get("/support", include_in_schema=False, dependencies=[Depends(require_hosted_service)])
 async def serve_support(request: Request):
     """Serve public support and provider-review information."""
     return templates.TemplateResponse("support.html", {"request": request})
@@ -207,7 +213,7 @@ async def serve_account_deletion(request: Request):
     )
 
 
-@router.get("/imprint", include_in_schema=False)
+@router.get("/imprint", include_in_schema=False, dependencies=[Depends(require_hosted_service)])
 async def serve_imprint(request: Request):
     """Serve the imprint/impressum page."""
     return templates.TemplateResponse("imprint.html", {"request": request})
@@ -287,7 +293,7 @@ async def serve_cookies(request: Request):
     return templates.TemplateResponse("cookies.html", {"request": request, "current_date": current_date})
 
 
-@router.get("/terms", include_in_schema=False)
+@router.get("/terms", include_in_schema=False, dependencies=[Depends(require_legal_pages)])
 async def serve_terms(request: Request):
     """Serve the terms of service page."""
     current_date = date.today().strftime(_DATE_DISPLAY_FORMAT)

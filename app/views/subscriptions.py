@@ -10,6 +10,7 @@ import logging
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from app.utils.features import require_hosted_service
 from app.utils.subscription import (
     RANK_ORDER,
     TIER_ORDER,
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/pricing", include_in_schema=False)
+@router.get("/pricing", include_in_schema=False, dependencies=[Depends(require_hosted_service)])
 async def pricing_page(request: Request, db: Session = Depends(get_db)):
     """Public-facing pricing and plans page."""
     tiers = get_all_tiers(db)

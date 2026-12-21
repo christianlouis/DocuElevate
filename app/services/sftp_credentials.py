@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import SftpCredential
 from app.utils.local_auth import hash_password, verify_password
+from app.utils.network import hostname_without_port
 
 USERNAME_PREFIX = "scan-"
 _USERNAME_ALPHABET = string.ascii_lowercase + string.digits
@@ -57,7 +58,7 @@ def connection_info() -> ConnectionInfo:
     if not host and settings.public_base_url:
         host = urlparse(settings.public_base_url).hostname or ""
     if not host:
-        host = (getattr(settings, "external_hostname", "") or "").strip() or "localhost"
+        host = hostname_without_port(getattr(settings, "external_hostname", "") or "") or "localhost"
     return ConnectionInfo(host=host, port=settings.sftp_intake_public_port or settings.sftp_intake_port)
 
 

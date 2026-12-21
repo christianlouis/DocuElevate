@@ -37,7 +37,7 @@ External upload tasks use a 15-minute soft time limit and a 16-minute hard time 
 dedicated worker's 20-minute shutdown grace period lets active tasks finish cleanly. Late
 acknowledgement preserves the source for redelivery when retry publication fails. Provider
 operations remain at-least-once: an ambiguous provider result is not an exactly-once guarantee.
-| `EXTERNAL_HOSTNAME`    | The external hostname for the application.             | `docuelevate.example.com`      |
+| `EXTERNAL_HOSTNAME`    | The host name users open. Requests with any other host name are refused; a port is ignored for this check. | `docuelevate.example.com`      |
 | `PUBLIC_BASE_URL`      | Full public base URL including scheme (e.g., `https://docuelevate.example.com`). When set, overrides auto-detected URLs used for OAuth redirect URIs. **Required when your reverse proxy does not forward `X-Forwarded-Proto` headers.** | *(not set)* |
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
@@ -2020,6 +2020,7 @@ with an environment variable or on the settings page (category "Feature Flags").
 |--------------------------------|---------------------------------------------------------------------------------------------------------------------------|-------------|
 | `FEATURE_DOCUMENT_CHAT`        | Chat and research mode on the search page (`/api/knowledge/chat`, `/api/knowledge/research/…`). Plain search and `/api/knowledge/search` always work. | `False`     |
 | `FEATURE_COMMENTS_ANNOTATIONS` | Comments and annotations on documents (`/files/{id}/annotations`, `/api/files/{id}/comments`, `/api/files/{id}/annotations`). | `False`     |
+| `HOME_MODE`                    | For an installation at home. Visitors go straight to the sign-in page, nobody has plan limits, and prices and the legal pages of the hosted service are not shown. Terms and privacy policy stay available while open registration is on. The lite image sets it to `True`. | `False`     |
 | `FEATURE_SHARING`              | Named shares, public links and their information and download APIs. Disabling hides existing links without revoking them. Unexpired links can work again when enabled. Tribe transfers stay available. | `False`     |
 | `FEATURE_SAVED_SEARCHES`       | Saved searches on the search page (`/api/saved-searches`).                                                                 | `False`     |
 | `FEATURE_GRAPHQL`              | The GraphQL API at `/graphql`. The REST API and the MCP server are not affected.                                          | `False`     |

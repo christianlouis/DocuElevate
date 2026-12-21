@@ -87,6 +87,32 @@ def require_feature(name: str) -> Callable[[], None]:
     return _dependency
 
 
+def home_mode() -> bool:
+    """Return whether this is an installation at home instead of a hosted service."""
+    return bool(settings.home_mode)
+
+
+def legal_pages_enabled() -> bool:
+    """Return whether the terms and the privacy policy are shown.
+
+    At home there is no service provider to describe. Open registration asks people to accept both
+    texts, so they stay available while it is on.
+    """
+    return not home_mode() or bool(settings.multi_user_enabled and settings.allow_local_signup)
+
+
+def require_hosted_service() -> None:
+    """FastAPI dependency for pages that only a hosted service needs: 404 in home mode."""
+    if home_mode():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+
+def require_legal_pages() -> None:
+    """FastAPI dependency for the terms and the privacy policy: 404 while they are not shown."""
+    if not legal_pages_enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
