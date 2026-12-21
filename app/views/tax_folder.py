@@ -29,6 +29,14 @@ def tax_page(request: Request, year: int) -> HTMLResponse:
     return templates.TemplateResponse("tax_folder.html", {"request": request, "year": year})
 
 
+@router.get("/binder", include_in_schema=False)
+@require_login
+def binder_page(request: Request, year: int | None = None) -> HTMLResponse:
+    """Year binder to print (#1619); data comes from ``/api/binders``."""
+    chosen = year if year and 1990 <= year <= 2100 else dt.date.today().year - 1
+    return templates.TemplateResponse("binder.html", {"request": request, "year": chosen})
+
+
 @router.get("/tax-export/{token}", include_in_schema=False)
 def tax_download(token: str, request: Request, db: Session = Depends(get_db)) -> Response:
     """Download for the tax adviser.  The secret in the URL is the only authentication; every failure is a 404."""

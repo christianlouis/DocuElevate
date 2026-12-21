@@ -83,8 +83,12 @@ def get_folder(
     db: DbSession,
     year: int | None = Query(default=None, ge=1990, le=2100),
     person: str | None = Query(default=None, max_length=255),
+    purpose: str | None = Query(default=None, pattern="^(private|employee|business|rental)$"),
 ) -> dict[str, Any]:
-    """Years, person tabs, the to-check list, categories with sums and hints for one year and person."""
+    """Years, person tabs, the to-check list, categories with sums and hints for one year and person.
+
+    *purpose* filters the items by what they are for (#1581); sums count each item's share.
+    """
     me = _me(request)
     rows = visible_rows(db, me, request)
     years = years_of(rows)
@@ -92,7 +96,7 @@ def get_folder(
     persons = persons_of(rows, me)
     keys = [p["key"] for p in persons]
     person = person if person in keys else (keys[0] if keys else person_key(me))
-    data = folder_for(rows, year, person)
+    data = folder_for(rows, year, person, purpose=purpose)
     data.update({"years": years, "persons": persons, "hints": hints_for(rows, year, person), "me": me})
     return data
 

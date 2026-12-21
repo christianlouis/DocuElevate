@@ -18,6 +18,7 @@ from app.api.automation import router as automation_router
 from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
 from app.api.billing import router as billing_router
+from app.api.binders import router as binders_router  # Year binder to print (#1619)
 from app.api.bulk_upload import router as bulk_upload_router
 from app.api.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.api.carveout import router as carveout_router
@@ -170,6 +171,7 @@ router.include_router(comments_router, dependencies=[Depends(require_feature("co
 router.include_router(facts_router)
 router.include_router(tax_items_router)
 router.include_router(tax_folder_router)
+router.include_router(binders_router)
 router.include_router(calendar_feed_router)
 router.include_router(topic_folders_router)
 router.include_router(account_context_router)

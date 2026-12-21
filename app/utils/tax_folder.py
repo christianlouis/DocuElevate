@@ -28,7 +28,7 @@ from app.models import FileRecord, FileShare, TaxExport, TaxItem
 from app.utils.filename_utils import sanitize_filename
 from app.utils.paperless_fields import document_date
 from app.utils.start_page import own_files
-from app.utils.tax_categories import FOLDER_NAMES_DE, categories
+from app.utils.tax_categories import FOLDER_NAMES_DE, PURPOSE_NAMES_DE, categories, share_of
 from app.utils.upcoming import _correspondent
 
 logger = logging.getLogger(__name__)
@@ -85,6 +85,13 @@ def item_row(item: TaxItem, record: FileRecord) -> dict[str, Any]:
         "category": item.category,
         "status": item.status,
         "amount_cents": item.amount_cents,
+        "share_percent": 100 if item.share_percent is None else int(item.share_percent),
+        "counted_cents": share_of(item.amount_cents, item.share_percent),
+        "purpose": item.purpose,
+        "project_label": item.project_label,
+        "reason": item.reason,
+        "travel_kind": item.travel_kind,
+        "source": item.source,
         "person": person_key(item.person_owner_id),
         "date": document_date(_metadata(record)),
         "correspondent": _correspondent(record),
@@ -106,9 +113,16 @@ def persons_of(rows: list[tuple[TaxItem, FileRecord]], me: str | None) -> list[d
     return [{"key": k, "me": k == mine, "household": k == HOUSEHOLD} for k in ordered]
 
 
-def folder_for(rows: list[tuple[TaxItem, FileRecord]], year: int, person: str, me: str | None = None) -> dict[str, Any]:
-    """Build the page data for one year and person: a to-check list and the categories with sums."""
+def folder_for(
+    rows: list[tuple[TaxItem, FileRecord]], year: int, person: str, me: str | None = None, purpose: str | None = None
+) -> dict[str, Any]:
+    """Build the page data for one year and person: a to-check list and the categories with sums.
+
+    Sums count the share of each amount (#1581).  *purpose* keeps only items with that purpose.
+    """
     wanted = [(i, r) for i, r in rows if i.tax_year == year and person_key(i.person_owner_id) == person]
+    if purpose:
+        wanted = [(i, r) for i, r in wanted if i.purpose == purpose]
     to_check = [item_row(i, r) for i, r in wanted if i.status == "suggested"]
     sections = []
     for category in categories():
@@ -119,12 +133,12 @@ def folder_for(rows: list[tuple[TaxItem, FileRecord]], year: int, person: str, m
             {
                 "category": category,
                 "count": len(items),
-                "confirmed_cents": sum(x["amount_cents"] or 0 for x in items if x["status"] == "confirmed"),
-                "suggested_cents": sum(x["amount_cents"] or 0 for x in items if x["status"] == "suggested"),
+                "confirmed_cents": sum(x["counted_cents"] or 0 for x in items if x["status"] == "confirmed"),
+                "suggested_cents": sum(x["counted_cents"] or 0 for x in items if x["status"] == "suggested"),
                 "items": items,
             }
         )
-    return {"year": year, "person": person, "to_check": to_check, "categories": sections}
+    return {"year": year, "person": person, "purpose": purpose, "to_check": to_check, "categories": sections}
 
 
 def hints_for(rows: list[tuple[TaxItem, FileRecord]], year: int, person: str) -> list[dict[str, Any]]:
@@ -248,14 +262,19 @@ def build_zip(db: Session, export: TaxExport) -> int:
                 arcname = _unique(used, folder, sanitize_filename(source.name))
                 archive.write(source, arcname)
             data = item_row(item, record)
-            totals[item.category] = totals.get(item.category, 0) + (item.amount_cents or 0)
+            totals[item.category] = totals.get(item.category, 0) + (data["counted_cents"] or 0)
             table.append(
                 [str(item.category), data["date"] or "", data["correspondent"] or "", data["title"],
-                 _money(item.amount_cents), arcname]
+                 _money(item.amount_cents), arcname, PURPOSE_NAMES_DE.get(item.purpose or "", ""),
+                 data["project_label"] or "", str(data["share_percent"]), _money(data["counted_cents"]),
+                 data["reason"] or ""]
             )  # fmt: skip
         out = io.StringIO()
         writer = csv.writer(out, delimiter=";")
-        writer.writerow(["Kategorie", "Datum", "Absender", "Titel", "Betrag EUR", "Datei"])
+        writer.writerow(
+            ["Kategorie", "Datum", "Absender", "Titel", "Betrag EUR", "Datei", "Zweck", "Objekt", "Anteil %",
+             "Anteilig EUR", "Begründung"]
+        )  # fmt: skip
         for row in table:
             writer.writerow([_cell(FOLDER_NAMES_DE.get(row[0], row[0]))] + [_cell(c) for c in row[1:]])
         archive.writestr(OVERVIEW_CSV, "\ufeff" + out.getvalue())
@@ -267,7 +286,10 @@ def build_zip(db: Session, export: TaxExport) -> int:
             lines.append(
                 f"{FOLDER_NAMES_DE.get(category, category)}: {len(part)} Belege, Summe {_money(totals[category])} EUR"
             )
-            lines += [f"   {r[1]}  {r[2]}  {r[3]}  {r[4]}".rstrip() for r in part]
+            lines += [
+                f"   {r[1]}  {r[2]}  {r[3]}  {r[4]}{f' ({r[8]} % = {r[9]})' if r[8] != '100' else ''}".rstrip()
+                for r in part
+            ]
             lines.append("")
         if not table:
             lines.append("Keine bestätigten Belege.")

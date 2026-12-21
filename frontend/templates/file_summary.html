@@ -273,6 +273,9 @@
       {% endif %}
     {% endcall %}
 
+    {% set tax_labels = {'wage_statement': _('tax.category.wage_statement'), 'work_expenses': _('tax.category.work_expenses'), 'donations': _('tax.category.donations'), 'health': _('tax.category.health'), 'insurance_pension': _('tax.category.insurance_pension'), 'household_services': _('tax.category.household_services'), 'childcare': _('tax.category.childcare'), 'capital_income': _('tax.category.capital_income'), 'rental': _('tax.category.rental'), 'tax_office': _('tax.category.tax_office'), 'other': _('tax.category.other'), 'business_expense': _('tax.category.business_expense'), 'travel': _('tax.category.travel')} %}
+    {% set purpose_labels = {'private': _('tax.purpose.private'), 'employee': _('tax.purpose.employee'), 'business': _('tax.purpose.business'), 'rental': _('tax.purpose.rental')} %}
+    {% set travel_labels = {'lodging': _('tax.travel_kind.lodging'), 'transport': _('tax.travel_kind.transport'), 'meals_allowance': _('tax.travel_kind.meals_allowance')} %}
     {% call ui.card(_("tax.title"), extra_class="mb-6", attrs={
       "x-data": "documentTax(" ~ file.id ~ ", " ~ (can_edit | tojson) ~ ")",
       "id": "document-tax",
@@ -282,16 +285,20 @@
         <template x-for="item in items.filter(i => i.status !== 'rejected')" :key="item.id">
           <li class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center">
             <p class="min-w-0 flex-1 text-sm text-gray-900">
-              <span x-text="'{{ _('tax.year') }} ' + item.tax_year + ': ' + (({{ {'wage_statement': _('tax.category.wage_statement'), 'work_expenses': _('tax.category.work_expenses'), 'donations': _('tax.category.donations'), 'health': _('tax.category.health'), 'insurance_pension': _('tax.category.insurance_pension'), 'household_services': _('tax.category.household_services'), 'childcare': _('tax.category.childcare'), 'capital_income': _('tax.category.capital_income'), 'rental': _('tax.category.rental'), 'tax_office': _('tax.category.tax_office'), 'other': _('tax.category.other')} | tojson }})[item.category] || item.category)"></span>
+              <span x-text="'{{ _('tax.year') }} ' + item.tax_year + ': ' + (({{ tax_labels | tojson }})[item.category] || item.category)"></span>
               <span class="ml-2 text-xs text-gray-500" x-show="item.status === 'suggested'">{{ _("tax.suggested") }}</span>
               <span class="ml-2 text-xs text-green-700" x-show="item.status === 'confirmed'">{{ _("tax.confirmed") }}</span>
+              <span class="ml-2 text-xs text-gray-500" x-show="item.source === 'agent'">{{ _("tax.from_agent") }}</span>
+              <span class="block text-xs text-gray-600" x-show="item.purpose || item.share_percent !== 100 || item.project_label || item.travel_kind"
+                    x-text="[({{ purpose_labels | tojson }})[item.purpose], item.project_label, ({{ travel_labels | tojson }})[item.travel_kind], item.share_percent !== 100 ? item.share_percent + ' %' : ''].filter(Boolean).join(' · ')"></span>
+              <span class="block text-xs italic text-gray-600" x-show="item.reason" x-text="item.reason"></span>
             </p>
             {% if can_edit %}
             <div class="flex flex-wrap items-center gap-2">
               <select class="rounded border border-gray-300 px-2 py-1 text-sm" :aria-label="'{{ _('tax.change') }}'"
                       :value="item.category" @change="changeCategory(item, $event.target.value)">
                 <template x-for="key in categories" :key="key">
-                  <option :value="key" :selected="key === item.category" x-text="({{ {'wage_statement': _('tax.category.wage_statement'), 'work_expenses': _('tax.category.work_expenses'), 'donations': _('tax.category.donations'), 'health': _('tax.category.health'), 'insurance_pension': _('tax.category.insurance_pension'), 'household_services': _('tax.category.household_services'), 'childcare': _('tax.category.childcare'), 'capital_income': _('tax.category.capital_income'), 'rental': _('tax.category.rental'), 'tax_office': _('tax.category.tax_office'), 'other': _('tax.category.other')} | tojson }})[key] || key"></option>
+                  <option :value="key" :selected="key === item.category" x-text="({{ tax_labels | tojson }})[key] || key"></option>
                 </template>
               </select>
               <template x-if="item.status === 'suggested'">
@@ -303,7 +310,15 @@
               <template x-if="item.status === 'confirmed'">
                 {{ ui.button(_("tax.remove"), variant="secondary", size="sm", icon="fas fa-trash", attrs={"@click": "remove(item)", ":disabled": "busy"}) }}
               </template>
+              {{ ui.button(_("tax.details"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "editDetails(item)", ":disabled": "busy"}) }}
             </div>
+            <form class="grid w-full gap-2 sm:grid-cols-5" x-show="editing === item.id" style="display: none" @submit.prevent="saveDetails(item)">
+              {% include "components/tax_item_fields.html" %}
+              <div class="flex items-end gap-2">
+                {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
+                {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "editing = null"}) }}
+              </div>
+            </form>
             {% endif %}
           </li>
         </template>
@@ -317,7 +332,7 @@
             <span class="text-gray-700">{{ _("tax.field_category") }}</span>
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.category">
               <template x-for="key in categories" :key="key">
-                <option :value="key" x-text="({{ {'wage_statement': _('tax.category.wage_statement'), 'work_expenses': _('tax.category.work_expenses'), 'donations': _('tax.category.donations'), 'health': _('tax.category.health'), 'insurance_pension': _('tax.category.insurance_pension'), 'household_services': _('tax.category.household_services'), 'childcare': _('tax.category.childcare'), 'capital_income': _('tax.category.capital_income'), 'rental': _('tax.category.rental'), 'tax_office': _('tax.category.tax_office'), 'other': _('tax.category.other')} | tojson }})[key] || key"></option>
+                <option :value="key" x-text="({{ tax_labels | tojson }})[key] || key"></option>
               </template>
             </select>
           </label>
@@ -325,6 +340,7 @@
             <span class="text-gray-700">{{ _("tax.year") }}</span>
             <input type="number" min="1990" max="2100" required class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.tax_year">
           </label>
+          {% with details = "form" %}{% include "components/tax_item_fields.html" %}{% endwith %}
           <div class="flex items-end gap-2">
             {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
             {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "adding = false"}) }}

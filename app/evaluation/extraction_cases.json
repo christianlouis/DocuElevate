@@ -650,6 +650,30 @@
           "relevant": false
         }
       }
+    },
+    {
+      "id": "tax-business-expense",
+      "note": "Tax relevance (#1581). Synthetic, invented people and numbers.",
+      "text": "Bürobedarf Beispiel GmbH\nRechnung 2026-118 vom 03.03.2026\nKunde: Tine Muster, Fotografie Muster (Einzelunternehmen)\nUSt-IdNr. des Kunden: DE000000000\n2 x Druckerpatrone Großformat: 189,00 EUR\nSumme netto: 189,00 EUR\nUSt 19 %: 35,91 EUR\nSumme brutto: 224,91 EUR",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "business_expense"
+        }
+      }
+    },
+    {
+      "id": "tax-travel-lodging",
+      "note": "Tax relevance (#1581). Synthetic, invented people and numbers.",
+      "text": "Hotel Am Beispielplatz\nRechnung Nr. 55120 vom 22.09.2026\nGast: Tine Muster\nAnreise 20.09.2026, Abreise 22.09.2026\n2 Übernachtungen im Einzelzimmer à 96,00 EUR: 192,00 EUR\nAnlass laut Gast: Fotomesse Musterstadt\nGesamt: 192,00 EUR",
+      "expected": {
+        "tax": {
+          "relevant": true,
+          "year": 2026,
+          "category": "travel"
+        }
+      }
     }
   ]
 }

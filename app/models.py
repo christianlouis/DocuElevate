@@ -1147,7 +1147,8 @@ class ContractPrice(Base):
 class TaxItem(Base):
     """A document that belongs in the income tax return of a year (#1529).
 
-    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai`` or ``user``;
+    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai``, ``user`` or
+    ``agent`` (written with an API token; always ``suggested`` until the user confirms);
     items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is;
     ``None`` means the household.  A tax item never changes who may see the document.
     """
@@ -1163,8 +1164,15 @@ class TaxItem(Base):
     amount_cents = Column(Integer, nullable=True)
     note = Column(String(300), nullable=True)
     confidence = Column(Integer, nullable=True)
-    source = Column(String(4), nullable=False, default="ai")
+    source = Column(String(8), nullable=False, default="ai")  # ai, user, agent (an API token, #1581)
     status = Column(String(12), nullable=False, default="suggested", index=True)
+    # What the expense is for (#1581): private, employee, business, rental; the object or project by name until
+    # projects (#1564) exist; the share that counts (mixed trips) and why.
+    purpose = Column(String(12), nullable=True)
+    project_label = Column(String(120), nullable=True)
+    share_percent = Column(Integer, nullable=False, default=100, server_default="100")
+    reason = Column(String(300), nullable=True)
+    travel_kind = Column(String(20), nullable=True)  # lodging, transport, meals_allowance (category travel)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -1188,6 +1196,30 @@ class TaxExport(Base):
     item_count = Column(Integer, nullable=True)
     share_token_hash = Column(String(64), nullable=True, unique=True, index=True)
     share_expires_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class BinderExport(Base):
+    """A print-ready year binder PDF (#1619): cover, index, tab sheets and stamped documents.
+
+    ``plan`` holds the sections and file ids chosen when the user asked for it (JSON), so the worker renders
+    exactly what the preview showed.  The PDF and the row are removed by the cleanup task after ``expires_at``.
+    """
+
+    __tablename__ = "binder_exports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False)
+    scope = Column(String(300), nullable=False, default="all")
+    sort_order = Column(String(10), nullable=False, default="oldest")
+    locale = Column(String(10), nullable=True)
+    plan = Column(Text, nullable=False)
+    status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
+    file_path = Column(String, nullable=True)
+    page_count = Column(Integer, nullable=True)
+    document_count = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     expires_at = Column(DateTime(timezone=True), nullable=False)
 

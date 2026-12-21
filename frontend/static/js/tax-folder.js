@@ -2,7 +2,7 @@
 function taxFolder(initialYear, locale, labels) {
   const money = new Intl.NumberFormat(locale || undefined, { style: 'currency', currency: 'EUR' });
   return {
-    year: initialYear, person: null, data: null, loading: true, error: false, busy: false,
+    year: initialYear, person: null, purpose: '', data: null, loading: true, error: false, busy: false,
     includeUnchecked: false, exportState: null, shareUrl: '', hours: 24, labels,
 
     async init() { await this.load(); },
@@ -13,6 +13,7 @@ function taxFolder(initialYear, locale, labels) {
       try {
         const query = new URLSearchParams({ year: this.year });
         if (this.person) query.set('person', this.person);
+        if (this.purpose) query.set('purpose', this.purpose);
         const response = await fetch('/api/tax-folder?' + query, { cache: 'no-store' });
         if (!response.ok) throw new Error();
         this.data = await response.json();
@@ -27,6 +28,12 @@ function taxFolder(initialYear, locale, labels) {
 
     money(cents) { return money.format((cents || 0) / 100); },
     label(category) { return this.labels[category] || category; },
+    detailsText(item) {
+      return [
+        item.purpose ? this.labels['purpose_' + item.purpose] : '', item.project_label || '',
+        item.travel_kind ? this.labels['travel_' + item.travel_kind] : '', item.source === 'agent' ? this.labels.from_agent : '',
+      ].filter(Boolean).join(' · ');
+    },
     personLabel(p) { return p.me ? this.labels.me : (p.household ? this.labels.household : p.key); },
     date(value) { return value ? new Date(value + 'T00:00:00').toLocaleDateString(locale || undefined) : ''; },
     hintText(hint) { return this.labels['hint_' + hint.kind] + (hint.names.length ? ' ' + hint.names.join(', ') : ''); },

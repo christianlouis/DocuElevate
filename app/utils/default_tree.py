@@ -211,6 +211,24 @@ def _document_date(metadata: dict[str, Any]) -> date | None:
     return date.fromisoformat(found) if found else None
 
 
+def document_date(metadata: dict[str, Any]) -> date | None:
+    """Return the reliable document date of stored metadata (from the AI file name), or None."""
+    return _document_date(metadata)
+
+
+def label(key: str, locale: str | None) -> str:
+    """Return a top-level label (``private``, ``business``, ``property``, ``permanent``, ``no_date``)."""
+    lang = "de" if (locale or "de").lower().startswith("de") else "en"
+    return _name(tree()["labels"][key], lang)
+
+
+def leaf_name(sphere: str, kind: str, area: str, locale: str | None) -> str | None:
+    """Return the folder name of one area in the given language, or None for an unknown area."""
+    lang = "de" if (locale or "de").lower().startswith("de") else "en"
+    leaf = next((leaf for leaf in areas(sphere, kind) if leaf["key"] == area), None)
+    return _name(leaf, lang) if leaf else None
+
+
 def needs_date_review(metadata: dict[str, Any]) -> bool:
     """True when a year file has no reliable document date."""
     placement = metadata.get(METADATA_KEY)
