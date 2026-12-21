@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.14 (2026-12-21)
+
+### Bug Fixes
+
+- Keep bulk documents waiting for a free slot instead of failing them
+  ([#1713](https://github.com/christianlouis/DocuElevate/pull/1713),
+  [`28e49d2`](https://github.com/christianlouis/DocuElevate/commit/28e49d27167eadc09f1ba60f69aa6dabb203a36b))
+
+
 ## v0.274.13 (2026-12-21)
 
 ### Features
