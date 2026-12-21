@@ -1,0 +1,177 @@
+{% extends "admin/_layout.html" %}
+{% block title %}{{ _("admin_user_detail.page_title") }}{% endblock %}
+{% block admin_content %}
+{% import "components/ui.html" as ui %}
+{% set a = account %}
+{% set docs = a.documents %}
+{% macro when(value) -%}{{ value[:16] | replace("T", " ") if value else _("admin_user_detail.never") }}{%- endmacro %}
+
+<nav class="mb-3 text-sm" aria-label="{{ _('admin_user_detail.breadcrumb') }}">
+  <a href="/admin/users" class="text-indigo-600 hover:text-indigo-800">
+    <i class="fas fa-arrow-left mr-1" aria-hidden="true"></i>{{ _("admin_user_detail.back") }}</a>
+</nav>
+
+{% call ui.page_header(a.display_name or a.user_id, subtitle=a.user_id if a.display_name else None) %}
+  <a href="/files?owner_id={{ a.user_id | urlencode }}" class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+    <i class="fas fa-file-lines mr-1" aria-hidden="true"></i>{{ _("admin_user_detail.open_documents") }}</a>
+{% endcall %}
+
+<div id="detail-alert" class="mb-4 hidden rounded-lg border px-4 py-3 text-sm" role="status"></div>
+
+{# ── Profile and sign-in ───────────────────────────────────────────── #}
+<div class="mb-6 grid gap-4 lg:grid-cols-2">
+  {% call ui.card(_("admin_user_detail.profile")) %}
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+      <dt class="text-gray-500">{{ _("admin_user_detail.plan") }}</dt>
+      <dd class="text-gray-900">{{ a.plan.tier }} · {{ a.plan.billing_cycle }}
+        {% if a.plan.is_complimentary %}{{ ui.badge(_("admin_user_detail.complimentary"), "info") }}{% endif %}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.status") }}</dt>
+      <dd>{% if a.plan.is_blocked %}{{ ui.badge(_("admin_user_detail.blocked"), "danger") }}{% elif a.local_active == False %}{{ ui.badge(_("admin_user_detail.inactive"), "warning") }}{% else %}{{ ui.badge(_("admin_user_detail.active"), "success") }}{% endif %}
+        {% if a.is_admin %}{{ ui.badge(_("admin_user_detail.admin"), "info") }}{% endif %}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.daily_limit") }}</dt>
+      <dd class="text-gray-900">{{ a.plan.daily_upload_limit if a.plan.daily_upload_limit is not none else _("admin_user_detail.default") }}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.tribes") }}</dt>
+      <dd class="text-gray-900">{{ a.tribe_count }}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.created") }}</dt>
+      <dd class="text-gray-900">{{ when(a.created_at) }}</dd>
+    </dl>
+  {% endcall %}
+  {% call ui.card(_("admin_user_detail.sign_in")) %}
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+      <dt class="text-gray-500">{{ _("admin_user_detail.sign_in_method") }}</dt>
+      <dd class="text-gray-900">{{ _("admin_user_detail.method_" ~ a.sign_in_method) }}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.last_sign_in") }}</dt>
+      <dd class="text-gray-900">{{ when(a.last_sign_in) }}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.last_upload") }}</dt>
+      <dd class="text-gray-900">{{ when(a.last_upload) }}</dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.ai_switch") }}</dt>
+      <dd class="text-gray-900">
+        {% if a.ai.processing_enabled is none %}{{ _("admin_user_detail.ai_default") }}{% elif a.ai.processing_enabled %}{{ _("admin_user_detail.ai_on") }}{% else %}{{ _("admin_user_detail.ai_off") }}{% endif %}
+        {% if a.ai.own_ai_key %}{{ ui.badge(_("admin_user_detail.own_ai_key"), "neutral") }}{% endif %}
+        {% if a.ai.own_ocr_key %}{{ ui.badge(_("admin_user_detail.own_ocr_key"), "neutral") }}{% endif %}
+      </dd>
+    </dl>
+  {% endcall %}
+</div>
+
+{# ── Documents and usage ───────────────────────────────────────────── #}
+<h2 class="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">{{ _("admin_user_detail.documents") }}</h2>
+<div class="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+  {{ ui.stat_tile(_("admin_user_detail.docs_total"), docs.total, icon="fas fa-file-lines", tone="info") }}
+  {{ ui.stat_tile(_("admin_user_detail.docs_failed"), docs.failed, icon="fas fa-triangle-exclamation", tone="danger" if docs.failed else "neutral") }}
+  {{ ui.stat_tile(_("admin_user_detail.docs_undelivered"), docs.delivery_incomplete, icon="fas fa-truck", tone="warning" if docs.delivery_incomplete else "neutral") }}
+  {{ ui.stat_tile(_("admin_user_detail.docs_private"), docs.private, icon="fas fa-lock", tone="neutral") }}
+  {{ ui.stat_tile(_("admin_user_detail.docs_duplicates"), docs.duplicates, icon="fas fa-clone", tone="neutral") }}
+  {{ ui.stat_tile(_("admin_user_detail.storage"), docs.storage_bytes | filesizeformat, icon="fas fa-hard-drive", tone="neutral") }}
+  {{ ui.stat_tile(_("admin_user_detail.received_period"), docs.received_in_period, icon="fas fa-inbox", tone="info", hint=_("admin_user_detail.period_hint")) }}
+  {{ ui.stat_tile(_("admin_user_detail.ai_period"), docs.ai_processed_in_period, icon="fas fa-wand-magic-sparkles", tone="info", hint=_("admin_user_detail.period_hint")) }}
+</div>
+
+{# ── Sources and destinations ──────────────────────────────────────── #}
+{% set health_tone = {"ok": "success", "error": "danger", "paused": "warning", "off": "neutral"} %}
+{% call ui.card(_("admin_user_detail.integrations"), extra_class="mb-6") %}
+  {% if a.integrations %}
+  <table class="min-w-full text-sm">
+    <thead><tr class="text-left text-xs uppercase text-gray-500">
+      <th scope="col" class="py-2 pr-4">{{ _("admin_user_detail.col_name") }}</th>
+      <th scope="col" class="py-2 pr-4">{{ _("admin_user_detail.col_type") }}</th>
+      <th scope="col" class="py-2 pr-4">{{ _("admin_user_detail.col_health") }}</th>
+      <th scope="col" class="py-2">{{ _("admin_user_detail.col_last_used") }}</th>
+    </tr></thead>
+    <tbody class="divide-y divide-gray-100">
+    {% for item in a.integrations %}
+      <tr>
+        <td class="py-2 pr-4 text-gray-900">{{ item.name }}</td>
+        <td class="py-2 pr-4 text-gray-600">{{ item.type }} · {{ _("admin_user_detail.direction_" ~ (item.direction or "destination")) }}</td>
+        <td class="py-2 pr-4">{{ ui.badge(_("admin_user_detail.health_" ~ item.health), health_tone.get(item.health, "neutral")) }}</td>
+        <td class="py-2 text-gray-600">{{ when(item.last_used_at) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="text-sm text-gray-500">{{ _("admin_user_detail.none") }}</p>{% endif %}
+{% endcall %}
+
+{# ── Sessions and API tokens ───────────────────────────────────────── #}
+<div class="mb-6 grid gap-4 lg:grid-cols-2">
+  {% call ui.card(_("admin_user_detail.sessions")) %}
+    {% if a.sessions %}
+    <ul class="divide-y divide-gray-100 text-sm">
+      {% for s in a.sessions %}
+      <li class="flex items-center justify-between gap-3 py-2">
+        <span class="min-w-0">
+          <span class="block truncate text-gray-900">{{ s.device or _("admin_user_detail.unknown_device") }}</span>
+          <span class="block text-xs text-gray-500">{{ s.ip_address }} · {{ _("admin_user_detail.last_active") }} {{ when(s.last_active_at) }}</span>
+        </span>
+        <button type="button" class="js-revoke flex-shrink-0 rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                data-url="/api/admin/users/sessions/{{ s.id }}/revoke">{{ _("admin_user_detail.revoke") }}</button>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-sm text-gray-500">{{ _("admin_user_detail.none") }}</p>{% endif %}
+  {% endcall %}
+  {% call ui.card(_("admin_user_detail.tokens")) %}
+    {% if a.tokens %}
+    <ul class="divide-y divide-gray-100 text-sm">
+      {% for t in a.tokens %}
+      <li class="flex items-center justify-between gap-3 py-2">
+        <span class="min-w-0">
+          <span class="block truncate text-gray-900">{{ t.name }} <code class="text-xs text-gray-500">{{ t.prefix }}…</code></span>
+          <span class="block text-xs text-gray-500">{{ _("admin_user_detail.last_used") }} {{ when(t.last_used_at) }}</span>
+        </span>
+        {% if t.is_active %}
+        <button type="button" class="js-revoke flex-shrink-0 rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                data-url="/api/admin/users/tokens/{{ t.id }}/revoke">{{ _("admin_user_detail.revoke") }}</button>
+        {% else %}{{ ui.badge(_("admin_user_detail.revoked"), "neutral") }}{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-sm text-gray-500">{{ _("admin_user_detail.none") }}</p>{% endif %}
+  {% endcall %}
+</div>
+
+{# ── Audit ─────────────────────────────────────────────────────────── #}
+{% call ui.card(_("admin_user_detail.audit")) %}
+  {% if a.audit %}
+  <ul class="divide-y divide-gray-100 text-sm">
+    {% for row in a.audit %}
+    <li class="flex items-baseline gap-3 py-1.5">
+      <span class="w-36 flex-shrink-0 text-xs text-gray-400">{{ when(row.timestamp) }}</span>
+      <span class="flex-1 text-gray-700">{{ row.action }}{% if row.resource_type %} · {{ row.resource_type }}{% endif %}</span>
+      {% if row.severity and row.severity != "info" %}{{ ui.badge(row.severity, "warning") }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <a href="/admin/audit-logs" class="mt-3 inline-block text-xs font-medium text-indigo-600 hover:text-indigo-800">{{ _("admin_user_detail.all_audit") }}</a>
+  {% else %}<p class="text-sm text-gray-500">{{ _("admin_user_detail.none") }}</p>{% endif %}
+{% endcall %}
+
+<script>
+(function () {
+  var alertBox = document.getElementById("detail-alert");
+  var texts = {
+    confirm: {{ _("admin_user_detail.revoke_confirm") | tojson }},
+    failed: {{ _("admin_user_detail.revoke_failed") | tojson }}
+  };
+  document.querySelectorAll(".js-revoke").forEach(function (button) {
+    button.addEventListener("click", function () {
+      if (!window.confirm(texts.confirm)) { return; }
+      button.disabled = true;
+      var token = document.querySelector('meta[name="csrf-token"]');
+      fetch(button.dataset.url, {
+        method: "POST",
+        headers: { "X-CSRF-Token": token ? token.content : "" },
+        credentials: "same-origin"
+      }).then(function (response) {
+        if (!response.ok) { throw new Error(String(response.status)); }
+        window.location.reload();
+      }).catch(function () {
+        button.disabled = false;
+        alertBox.textContent = texts.failed;
+        alertBox.className = "mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700";
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -106,7 +106,8 @@
               <div class="flex items-center gap-2">
                 <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-semibold text-xs flex-shrink-0"
                       x-text="userInitials(user.user_id)" aria-hidden="true"></span>
-                <span class="font-mono text-gray-800 text-xs truncate max-w-xs" x-text="user.user_id" :title="user.user_id"></span>
+                <a class="font-mono text-indigo-700 hover:text-indigo-900 hover:underline text-xs truncate max-w-xs" x-text="user.user_id" :title="user.user_id"
+                   :href="`/admin/users/${encodeURIComponent(user.user_id)}`"></a>
               </div>
             </td>
             <!-- Display name -->

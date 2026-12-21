@@ -124,7 +124,7 @@
       <ul class="space-y-1 text-sm">
         <template x-for="row in (accounts ? accounts.most_active : [])" :key="row.user_id">
           <li class="flex justify-between gap-3">
-            <span class="truncate text-gray-700" x-text="row.user_id"></span>
+            <a class="truncate text-indigo-700 hover:text-indigo-900 hover:underline" x-text="row.user_id" :href="`/admin/users/${encodeURIComponent(row.user_id)}`"></a>
             <span class="font-medium text-gray-900" x-text="row.documents_last_30_days"></span>
           </li>
         </template>

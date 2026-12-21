@@ -273,6 +273,85 @@ def list_users(
 
 
 # ---------------------------------------------------------------------------
+# Account detail page (#1407): data and the revoke actions it offers
+# ---------------------------------------------------------------------------
+# NOTE: defined before /{user_id:path} so the catch-all does not swallow them.
+
+
+@router.get("/detail", summary="Everything the admin account page shows for one account")
+def get_account_detail(
+    db: DbSession,
+    _admin: AdminUser,
+    user_id: str = Query(..., min_length=1, max_length=255, description="The account's owner id"),
+) -> dict[str, Any]:
+    """Return plan, sign-in, document counts, usage, integrations, sessions, tokens and audit entries.
+
+    Numbers only: no document titles, file names or contents, no integration config or credentials.
+    """
+    from app.utils.admin_account_detail import account_detail
+
+    detail = account_detail(db, user_id)
+    if detail is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+    return detail
+
+
+@router.post("/sessions/{session_id}/revoke", summary="Revoke one session of an account")
+def admin_revoke_session(session_id: int, request: Request, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
+    """Sign one session of any account out; the account's next request with it is rejected."""
+    from app.models import UserSession
+    from app.utils.audit_service import record_event
+    from app.utils.session_manager import revoke_session
+
+    row = db.get(UserSession, session_id)
+    if row is None or row.is_revoked:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
+    owner = row.user_id
+    revoke_session(db, session_id, owner)
+    record_event(
+        db,
+        action="admin.session_revoked",
+        user=str(_admin.get("email") or _admin.get("preferred_username") or "admin"),
+        resource_type="user",
+        resource_id=owner,
+        ip_address=request.client.host if request.client else None,
+        details={"session_id": session_id},
+        severity="warning",
+    )
+    return {"revoked": True, "user_id": owner}
+
+
+@router.post("/tokens/{token_id}/revoke", summary="Revoke one API token of an account")
+def admin_revoke_token(token_id: int, request: Request, db: DbSession, _admin: AdminUser) -> dict[str, Any]:
+    """Revoke an API token of any account; the row stays for the audit trail."""
+    from app.models import ApiToken
+    from app.utils.audit_service import record_event
+
+    token = db.get(ApiToken, token_id)
+    if token is None or not token.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+    try:
+        token.is_active = False
+        token.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    record_event(
+        db,
+        action="admin.api_token_revoked",
+        user=str(_admin.get("email") or _admin.get("preferred_username") or "admin"),
+        resource_type="user",
+        resource_id=token.owner_id,
+        ip_address=request.client.host if request.client else None,
+        details={"token_id": token_id},
+        severity="warning",
+    )
+    logger.info("[SECURITY] ADMIN_REVOKE_TOKEN id=%s", token_id)
+    return {"revoked": True, "user_id": token.owner_id}
+
+
+# ---------------------------------------------------------------------------
 # Local user management (admin-only)
 # ---------------------------------------------------------------------------
 # NOTE: These routes MUST be defined before /{user_id:path} to avoid being
