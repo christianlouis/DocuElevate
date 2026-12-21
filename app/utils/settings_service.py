@@ -2979,7 +2979,7 @@ SETTING_METADATA = {
         "restart_required": False,
     },
     "metadata_learn_from_corrections": {
-        "category": "AI Provider",
+        "category": "AI Services",
         "description": "Use each user's own metadata corrections for the same sender as examples for the AI",
         "type": "boolean",
         "sensitive": False,
