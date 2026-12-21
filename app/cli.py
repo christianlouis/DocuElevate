@@ -787,6 +787,7 @@ def repair_text_command(ctx: click.Context, owner: str, limit: int | None, dry_r
 def rescan_report_command(ctx: click.Context, owner: str, limit: int | None) -> None:
     """Dry run (#1399): list incomplete scans and the rescans that would replace them. Changes nothing."""
     from fastapi import Request
+    from pypdf.errors import PyPdfError
 
     from app.database import SessionLocal
     from app.tasks.page_completeness import pdf_path
@@ -805,7 +806,7 @@ def rescan_report_command(ctx: click.Context, owner: str, limit: int | None) -> 
             return None
         try:
             return extract_page_texts(path)
-        except (ValueError, OSError):
+        except (ValueError, OSError, PyPdfError):  # broken or truncated PDFs count as not readable
             return None
 
     with SessionLocal() as db:
