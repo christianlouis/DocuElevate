@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.4 (2026-12-21)
+
+### Features
+
+- **property**: Property year file with completeness list
+  ([#1695](https://github.com/christianlouis/DocuElevate/pull/1695),
+  [`b1c324c`](https://github.com/christianlouis/DocuElevate/commit/b1c324c8aa99f4b599c67109ebae6bdae8bc3702))
+
+
 ## v0.274.3 (2026-12-21)
 
 ### Features
