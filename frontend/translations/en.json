@@ -3886,5 +3886,18 @@
   "admin_user_detail.revoke_failed": "Could not revoke. Reload the page and try again.",
   "setup_hub.health_count": "{count} set up",
   "setup_hub.health_attention": "{count} need attention",
-  "setup_hub.health_ok": "All working"
+  "setup_hub.health_ok": "All working",
+  "settings.sections_aria": "Settings sections",
+  "settings.section.basics": "Basics",
+  "settings.section.accounts": "Sign-in and accounts",
+  "settings.section.ai": "AI and text recognition",
+  "settings.section.processing": "Processing",
+  "settings.section.features": "Features",
+  "settings.section.operations": "Intake, storage and operations",
+  "settings.advanced_show": "Show advanced settings",
+  "settings.advanced_hide": "Hide advanced settings",
+  "settings.operations_hint": "Destinations per account are set up under Sources and destinations; the storage settings here are instance-wide fallbacks. Connection health and stored secrets each have their own page:",
+  "settings.link_status": "System status",
+  "settings.link_connections": "Connections",
+  "settings.link_credentials": "Credentials"
 }

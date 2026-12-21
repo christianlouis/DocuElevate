@@ -13,6 +13,14 @@ from sqlalchemy.orm import Session
 
 from app.utils.config_validator.masking import mask_database_url, mask_sensitive_value
 from app.utils.i18n import detect_language, translate
+from app.utils.settings_sections import (
+    COMMON_KEYS,
+    DEFAULT_SECTION,
+    SECTIONS,
+    get_section,
+    is_common,
+    section_of_category,
+)
 from app.utils.settings_service import (
     SETTING_METADATA,
     get_all_settings_from_db,
@@ -68,7 +76,11 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
     This page is a convenience feature to view and edit settings.
     Values are displayed in precedence order: Database > Environment > Defaults
     """
+    return _render_settings_page(request, db, DEFAULT_SECTION)
 
+
+def _render_settings_page(request: Request, db: Session, section_key: str):
+    """Render the settings page with *section_key* as the open tab (#1415); search still covers every setting."""
     try:
         # Get settings from database
         db_settings = get_all_settings_from_db(db)
@@ -124,12 +136,20 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
                     }
                 )
 
+        # Common settings first within each category; the rest sits behind "Advanced" (#1415).
+        for rows in settings_data.values():
+            rows.sort(key=lambda row: not is_common(row["key"]))
+
         return templates.TemplateResponse(
             "settings.html",
             {
                 "request": request,
                 "settings_data": settings_data,
                 "app_version": settings.version,
+                "settings_sections": SECTIONS,
+                "active_section": section_key,
+                "section_of_category": {category: section_of_category(category) for category in settings_data},
+                "common_keys": sorted(COMMON_KEYS),
             },
         )
     except Exception as e:
@@ -578,3 +598,13 @@ async def audit_log_page(request: Request, db: Session = Depends(get_db)):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to load audit log page",
         )
+
+
+@router.get("/admin/settings/{section}")
+@require_login
+@require_admin_access
+async def settings_section_page(request: Request, section: str, db: Session = Depends(get_db)):
+    """One section (tab) of the settings page, such as ``/admin/settings/ai`` (#1415)."""
+    if get_section(section) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown settings section")
+    return _render_settings_page(request, db, section)
