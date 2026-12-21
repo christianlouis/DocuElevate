@@ -893,6 +893,16 @@ def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: b
 @click.option("--check-price-out", type=click.FloatRange(min=0), default=None, help="USD/M output of the check model.")
 @click.option("--check-share", type=click.FloatRange(min=0, max=0.9), default=0.4, show_default=True)
 @click.option("--out", "out_path", type=click.Path(dir_okay=False), required=True, help="JSON Lines result file.")
+@click.option("--ocr-first", is_flag=True, help="PDFs without text: Azure OCR on a copy first, then metadata.")
+@click.option("--ocr-price-per-1k-pages", type=click.FloatRange(min=0), default=None, help="USD per 1,000 OCR pages.")
+@click.option("--ocr-share", type=click.FloatRange(min=0.05, max=0.9), default=0.3, show_default=True)
+@click.option("--ocr-max-pages", type=click.IntRange(min=1, max=200), default=20, show_default=True)
+@click.option(
+    "--exclude-ids",
+    type=click.Path(exists=True, dir_okay=False),
+    default=None,
+    help="JSON file; every list of integers in it names documents to leave out.",
+)
 def metadata_pilot_command(
     limit: int,
     max_usd: float,
@@ -904,17 +914,23 @@ def metadata_pilot_command(
     check_price_out: float | None,
     check_share: float,
     out_path: str,
+    ocr_first: bool,
+    ocr_price_per_1k_pages: float | None,
+    ocr_share: float,
+    ocr_max_pages: int,
+    exclude_ids: str | None,
 ) -> None:
     """Operator pilot (#1604): metadata for documents without it, into a file only. Runs on the server.
 
-    Nothing in the database changes and nothing is delivered. The ceiling covers the pilot and the check calls.
+    Nothing in the database changes and nothing is delivered. The ceiling covers the pilot, the check calls
+    and, with --ocr-first, the OCR pages.
     """
     from app.config import settings
     from app.database import SessionLocal
     from app.utils.ai_provider import get_ai_provider
     from app.utils.ai_quality import default_level, levels, model_for
     from app.utils.config_loader import reload_settings_from_db
-    from app.utils.metadata_pilot import Budget, candidates, run, to_json
+    from app.utils.metadata_pilot import Budget, azure_ocr, candidates, ocr_candidates, run, to_json
 
     reload_settings_from_db(settings)  # models and keys as the running service uses them
     model = model_for(default_level())
@@ -922,15 +938,29 @@ def metadata_pilot_command(
         check_model = list(levels().values())[-1]
     if not samples or check_model == model:
         check_model = None
+    if ocr_first and ocr_price_per_1k_pages is None:
+        raise click.ClickException("--ocr-price-per-1k-pages is needed with --ocr-first.")
+    ocr_budget = Budget(max_usd * ocr_share, 0.0, 0.0) if ocr_first else None
+    ai_usd = max_usd - (ocr_budget.max_usd if ocr_budget else 0.0)
     share = check_share if check_model else 0.0
-    budget = Budget(max_usd * (1 - share), price_in, price_out)
+    budget = Budget(ai_usd * (1 - share), price_in, price_out)
     check_budget = None
     if check_model:
         if check_price_in is None or check_price_out is None:
             raise click.ClickException("--check-price-in and --check-price-out are needed for the check model.")
-        check_budget = Budget(max_usd * share, check_price_in, check_price_out)
+        check_budget = Budget(ai_usd * share, check_price_in, check_price_out)
     with SessionLocal() as db, open(out_path, "a", encoding="utf-8") as out:
-        records = candidates(db, limit)
+        if ocr_first:
+            records = ocr_candidates(db, limit, _ids_in_file(exclude_ids) if exclude_ids else None)
+        else:
+            records = candidates(db, limit)
+        ocr = None
+        if ocr_budget is not None and ocr_price_per_1k_pages is not None:
+            price, cap, ocr_cost = ocr_price_per_1k_pages, ocr_max_pages, ocr_budget
+
+            def ocr(record: Any) -> tuple[str, int]:
+                return azure_ocr(record, ocr_cost, price, cap)
+
         summary = run(
             records,
             get_ai_provider(),
@@ -941,8 +971,33 @@ def metadata_pilot_command(
             samples=samples,
             max_input_tokens=settings.metadata_max_input_tokens,
             write=lambda result: out.write(to_json(result) + "\n"),
+            ocr=ocr,
         )
+    if ocr_budget is not None:
+        summary["ocr_usd"] = round(ocr_budget.reserved_usd, 4)
+        summary["ocr_calls"] = ocr_budget.calls
+        summary["reserved_usd"] = round(summary["reserved_usd"] + ocr_budget.reserved_usd, 4)
     click.echo(json.dumps({"candidates": len(records), **summary}, indent=2))
+
+
+def _ids_in_file(path: str) -> set[int]:
+    """Every integer inside a list anywhere in the JSON file at *path*."""
+    found: set[int] = set()
+
+    def walk(value: object) -> None:
+        if isinstance(value, list):
+            for item in value:
+                if isinstance(item, int) and not isinstance(item, bool):
+                    found.add(item)
+                else:
+                    walk(item)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item)
+
+    with open(path, encoding="utf-8") as handle:
+        walk(json.load(handle))
+    return found
 
 
 @cli.command("goldset-export")
