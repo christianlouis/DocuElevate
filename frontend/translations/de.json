@@ -3540,7 +3540,7 @@
   "context_profile.intro": "Was KI-Assistenten brauchen, um deine Dokumente einzuordnen: Kalender, Arbeitgeber, Gewerbe und Objekte.",
   "context_profile.calendar": "Kalender",
   "context_profile.calendar_label": "Kalenderadresse (ICS)",
-  "context_profile.calendar_stored": "Eine Kalenderadresse ist hinterlegt. Sie wird nicht wieder angezeigt; trag eine neue ein, um sie zu ersetzen.",
+  "context_profile.calendar_stored": "Eine Kalenderadresse ist hinterlegt. Die Adresse wird nicht wieder angezeigt; trag eine neue ein, um die alte zu ersetzen.",
   "context_profile.calendar_help": "DocuElevate speichert nur die Adresse, verschlüsselt, und keine Termine. Adressen in privaten Netzen werden abgelehnt.",
   "context_profile.calendar_remove": "Hinterlegte Kalenderadresse entfernen",
   "context_profile.work": "Arbeit und Gewerbe",
