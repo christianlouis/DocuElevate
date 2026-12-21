@@ -3995,3 +3995,15 @@ Tribe admins only (`403` otherwise). Page: `/tribe/<tribe_id>/carveout`.
 | `POST /api/tribes/{tribe_id}/carveout/deliveries/{id}/withdraw` | Mark a copy as withdrawn and stop further copies to that person. The file in their storage is not deleted; the report shows where it is. |
 
 The check is deterministic (no AI). Strong signals: a name, alias or household label in the address block, an e-mail address, a customer/contract/insurance number. Weak: a name elsewhere, an address line. Decisions: `auto` (one person, strong), `shared` (several, or a household label), `review` (only weak signals, or a health/finance document for several people), `unmatched`. The dry run moves, shares and delivers nothing; split stack scans are counted by their parts. "Deliver copies" adds each person as a delivery recipient (reason `carveout`) and uploads a copy to their own destinations; owner, Tribe, privacy flag, shares and the original's location stay unchanged.
+
+### Receipt inbox by mail (#1649)
+
+A mail destination (`integration_type: EMAIL`) with `"receipt_inbox": true` in its config sends only documents with a
+confirmed tax entry, once per document, when the entry is confirmed. `attachment_name` sets the file name pattern
+(placeholders `{date}`, `{sender}`, `{amount}`, `{category}`, `{year}`, `{title}`; `400` for others). Saving a mail
+destination refuses a recipient that is not one plain address (`400`).
+
+`POST /api/integrations/{id}/receipt-inbox/send-year` with `{"year": 2026, "apply": false}` lists the caller's own
+documents with a confirmed entry for that year that this inbox has not received yet (at most 500); `"apply": true`
+queues them. `404` for another owner's destination, `409` when the destination is not a receipt inbox or is off.
+See [howto/ReceiptInbox.md](howto/ReceiptInbox.md).

@@ -46,6 +46,7 @@ nav:
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Carve-out (copies per person): howto/CarveOut.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
+      - Receipts to Tax Software: howto/ReceiptInbox.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md

@@ -371,6 +371,21 @@ def _validate_folder_template(
         ) from exc
 
 
+def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
+    """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
+    from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
+
+    if integration_type != IntegrationType.EMAIL or not config:
+        return
+    recipient = config.get("recipient")
+    if (recipient or is_receipt_inbox(config)) and not valid_recipient(recipient):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter one valid recipient address")
+    if is_receipt_inbox(config) and config.get(PATTERN_KEY) is not None:
+        error = validate_pattern(config.get(PATTERN_KEY))
+        if error:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
+
+
 def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | None) -> None:
     """Reject configs that point at private or internal hosts (SSRF protection at save time)."""
     from app.utils.network import find_blocked_integration_host
@@ -497,6 +512,7 @@ def create_integration(
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
+    _validate_mail_destination(body.integration_type, body.config)
     _validate_folder_template(body.direction, body.integration_type, body.config, detect_language(request))
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
@@ -591,6 +607,7 @@ def update_integration(
         )
         _validate_ai_processing_config(body.config, db, owner_id)
         _validate_integration_hosts(integration.integration_type, body.config)
+        _validate_mail_destination(integration.integration_type, body.config)
         _validate_folder_template(
             integration.direction, integration.integration_type, body.config, detect_language(request)
         )
@@ -981,6 +998,56 @@ def sidecar_backfill(
         "days": body.days,
         "dry_run": not body.apply,
     }
+
+
+class ReceiptYear(BaseModel):
+    """Send the confirmed receipts of one tax year to a receipt inbox (#1649)."""
+
+    year: int = Field(..., ge=1990, le=2100)
+    apply: bool = Field(default=False, description="False lists what would be sent; True queues the mails")
+
+
+@router.post("/{integration_id}/receipt-inbox/send-year", summary="Send the confirmed receipts of a year")
+def send_receipt_year(
+    integration_id: int,
+    body: ReceiptYear,
+    db: DbSession,
+    owner_id: CurrentOwner,
+) -> dict[str, Any]:
+    """Dry run (default) or queue the mails for the caller's own confirmed receipts of *year* not sent yet.
+
+    Only the caller's own documents are considered, at most 500 per call.
+    """
+    from app.tasks.upload_to_user_integration import upload_to_user_integration
+    from app.utils.receipt_inbox import PATTERN_KEY, bulk_plan, delivery_path_of, is_receipt_inbox
+
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    try:
+        config = json.loads(integration.config) if integration.config else {}
+    except (json.JSONDecodeError, TypeError):
+        config = {}
+    if integration.integration_type != IntegrationType.EMAIL or not is_receipt_inbox(config):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination is not a receipt inbox")
+    if not integration.is_active:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination is switched off")
+    plan = bulk_plan(db, owner_id, integration_id, body.year, config.get(PATTERN_KEY))
+    queued = 0
+    if body.apply:
+        from app.models import FileRecord
+
+        for entry in plan:
+            record = db.get(FileRecord, entry["file_id"])
+            path = delivery_path_of(record)
+            if path:
+                upload_to_user_integration.delay(path, integration_id, entry["file_id"])
+                queued += 1
+    return {"year": body.year, "documents": plan, "queued": queued, "dry_run": not body.apply}
 
 
 @router.post("/{integration_id}/test", summary="Test a saved integration server-side")

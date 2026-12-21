@@ -11,6 +11,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, TaxItem
 from app.tasks.agent_sidecar import queue_sidecar_refresh
+from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories, normalize_category
 from app.utils.tax_items import STATUSES, item_to_dict
@@ -97,6 +98,7 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
     db.add(item)
     db.commit()
     queue_sidecar_refresh(int(record.id), db)
+    queue_after_confirm(db, int(record.id))  # receipt inbox by mail (#1649)
     return item_to_dict(item)
 
 
@@ -105,10 +107,13 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
 def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession) -> dict[str, Any]:
     """Confirm, reject or change an item.  A changed item belongs to the user and is not replaced by the AI."""
     item = _item(request, db, item_id)
+    was_confirmed = item.status == "confirmed"
     _apply(item, body)
     item.source = "user"
     db.commit()
     queue_sidecar_refresh(int(item.file_id), db)
+    if item.status == "confirmed" and not was_confirmed:
+        queue_after_confirm(db, int(item.file_id))  # receipt inbox by mail (#1649)
     return item_to_dict(item)
 
 

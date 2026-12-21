@@ -13,6 +13,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, TaxExport
 from app.tasks.tax_export import build_tax_export
+from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.tax_folder import (
     EXPORT_LIFETIME,
     create_export,
@@ -102,6 +103,7 @@ def bulk_confirm(request: Request, body: BulkBody, db: DbSession) -> dict[str, i
     """Confirm the suggested items of a year and person in one click.  Only documents you may edit change."""
     me = _me(request)
     changed = 0
+    confirmed_files: set[int] = set()
     for item, record in visible_rows(db, me, request, years=(body.year,)):
         if item.status != "suggested" or person_key(item.person_owner_id) != body.person:
             continue
@@ -112,7 +114,10 @@ def bulk_confirm(request: Request, body: BulkBody, db: DbSession) -> dict[str, i
         item.status = "confirmed"
         item.source = "user"
         changed += 1
+        confirmed_files.add(int(record.id))
     db.commit()
+    for file_id in sorted(confirmed_files):
+        queue_after_confirm(db, file_id)  # receipt inbox by mail (#1649)
     return {"confirmed": changed}
 
 

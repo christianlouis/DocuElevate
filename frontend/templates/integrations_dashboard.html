@@ -677,6 +677,45 @@
               <label for="email-to" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.recipient_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="email-to" type="email" x-model="form.config.recipient" placeholder="archive@example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
             </div>
+            <!-- Receipt inbox preset (#1649) -->
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-2">
+              <label class="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" :checked="form.config.receipt_inbox === true" @change="setReceiptInbox($event.target.checked)" />
+                {{ _("integrations.receipt_inbox_label") }}
+              </label>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                {{ _("integrations.receipt_inbox_where") }}
+                <a href="https://www.buhl.de/steuer/so-funktionierts/steuer-box/" target="_blank" rel="noopener noreferrer" class="underline">WISO Steuer-Box</a>,
+                <a href="https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten" target="_blank" rel="noopener noreferrer" class="underline">Lexware Office</a>
+              </p>
+              <template x-if="form.config.receipt_inbox === true">
+                <div class="space-y-2">
+                  <label for="receipt-pattern" class="block text-sm">{{ _("integrations.receipt_inbox_pattern") }}</label>
+                  <input id="receipt-pattern" type="text" x-model="form.config.attachment_name" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700" />
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.receipt_inbox_pattern_help") }}</p>
+                  <template x-if="editingIntegration">
+                    <div class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-2">
+                      <label for="receipt-year" class="block text-sm">{{ _("integrations.receipt_inbox_year") }}</label>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <input id="receipt-year" type="number" min="1990" max="2100" x-model.number="receiptYear" class="w-28 px-2 py-1 border border-gray-300 rounded-md text-sm dark:bg-gray-700" />
+                        <button type="button" class="rounded-md border border-gray-300 px-3 py-1 text-sm" :disabled="receiptBusy" @click="receiptSendYear(false)">{{ _("integrations.receipt_inbox_check") }}</button>
+                        <button type="button" class="rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-50" :disabled="receiptBusy || !receiptPlan || !receiptPlan.documents.length" @click="receiptSendYear(true)">{{ _("integrations.receipt_inbox_send") }}</button>
+                      </div>
+                      <template x-if="receiptPlan">
+                        <div class="text-xs text-gray-600 dark:text-gray-300">
+                          <p x-text="receiptPlanText()"></p>
+                          <ul class="list-disc pl-5">
+                            <template x-for="doc in receiptPlan.documents.slice(0, 20)" :key="doc.file_id">
+                              <li x-text="doc.attachment"></li>
+                            </template>
+                          </ul>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
           </div>
         </template>
 
@@ -1284,6 +1323,8 @@ print(response.json())</code></pre>
 
 <script>
 const integrationI18n = {
+  receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
+  receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
   reauthorize: {{ _("integrations.authorize_reauth") | tojson }},
   testConnection: {{ _("integrations.test_connection_aria") | tojson }},
@@ -1308,6 +1349,8 @@ function integrationsDashboard() {
   const DEFAULT_STORAGE_PATH = {{ default_storage_path | tojson }};
   // Destinations that can take an agent-readable companion file next to each PDF (#1578).
   const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT'];
+  // Default attachment name of a receipt inbox (#1649).
+  const RECEIPT_PATTERN = '{date}_{sender}_{amount}_{category}.pdf';
   const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
@@ -1765,6 +1808,42 @@ function integrationsDashboard() {
       }
       const idx = this.integrations.findIndex(i => i.id === data.id);
       if (idx !== -1) this.integrations.splice(idx, 1, data);
+    },
+
+    receiptYear: new Date().getFullYear() - 1,
+    receiptPlan: null,
+    receiptBusy: false,
+
+    setReceiptInbox(on) {
+      this.form.config.receipt_inbox = on;
+      if (on && !this.form.config.attachment_name) this.form.config.attachment_name = RECEIPT_PATTERN;
+    },
+
+    receiptPlanText() {
+      const p = this.receiptPlan;
+      if (!p) return '';
+      const text = p.dry_run ? integrationI18n.receiptWould : integrationI18n.receiptQueued;
+      return text.replace('__N__', String(p.dry_run ? p.documents.length : p.queued)).replace('__YEAR__', String(p.year));
+    },
+
+    async receiptSendYear(apply) {
+      if (!this.editingIntegration) return;
+      this.receiptBusy = true;
+      try {
+        const resp = await fetch(`/api/integrations/${this.editingIntegration.id}/receipt-inbox/send-year`, {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ year: Number(this.receiptYear), apply }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          this.formError = String(data.detail || resp.status);
+          return;
+        }
+        this.receiptPlan = data;
+      } finally {
+        this.receiptBusy = false;
+      }
     },
 
     async saveIntegration() {
