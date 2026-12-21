@@ -77,6 +77,32 @@ def _resolve_temperature(model: str, requested: float) -> Optional[float]:
     return requested
 
 
+# Rough token cost of one image part for the rate limiter (OpenAI low/auto detail is 85-1100 tokens).
+IMAGE_TOKEN_ESTIMATE = 1000
+
+
+def estimate_message_tokens(messages: List[Dict[str, Any]]) -> int:
+    """Estimate request tokens for the rate limiter.
+
+    Image parts (``{"type": "image_url"}``) count as a fixed amount instead of the length of their base64 data.
+    """
+    chars = 0
+    images = 0
+    for message in messages:
+        content = message.get("content", "")
+        if not isinstance(content, list):
+            chars += len(str(content))
+            continue
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "image_url":
+                images += 1
+            elif isinstance(part, dict):
+                chars += len(str(part.get("text", "")))
+            else:
+                chars += len(str(part))
+    return max(1, chars // 3 + images * IMAGE_TOKEN_ESTIMATE)
+
+
 def _require_text_content(content: Optional[str]) -> str:
     """Raise a clear error if the AI response contains no text content.
 
@@ -127,7 +153,7 @@ class AIProvider(ABC):
             ensure_ai_allowed("AI chat completion")
             # An account's own key: every call uses the model the account chose.
             model = getattr(self, "_forced_model", None) or model
-            estimated_tokens = max(1, sum(len(str(item.get("content", ""))) for item in messages) // 3)
+            estimated_tokens = estimate_message_tokens(messages)
             provider_name = (
                 "azure" if cls.__name__ == "AzureOpenAIProvider" else cls.__name__.removesuffix("Provider").lower()
             )

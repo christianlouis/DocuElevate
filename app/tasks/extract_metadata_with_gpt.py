@@ -7,7 +7,7 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
+from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import log_task_progress
@@ -25,6 +25,13 @@ from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_fact
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
+from app.utils.i18n import translate
+from app.utils.image_description import (
+    ImageDescription,
+    describe_document,
+    needs_image_description,
+    resolve_document_path,
+)
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
     AI_JSON_MAX_ATTEMPTS,
     AI_JSON_REPAIR_PROMPT,
@@ -35,6 +42,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     parse_metadata_json,
 )
 from app.utils.provider_limits import ProviderQuotaError
+from app.utils.summary_ai import LANGUAGE_NAMES
 from app.utils.tax_items import parse_tax, replace_ai_items
 from app.utils.text_repair import public_metadata, repair_text
 from app.utils.topic_folders import normalize_topic, topics_for_file_id
@@ -179,6 +187,68 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
 
 
+def _describe_pictures(
+    task_id: str, filename: str, file_id: int | None, own: dict | None, model: str
+) -> tuple[ImageDescription | None, str | None]:
+    """Ask the vision model what a document without readable text shows.
+
+    Returns the description, or None, and the original file name. Rate limits and quota errors are
+    raised for the task's retry policy; every other failure only skips the description.
+    """
+    original_name = None
+    language = settings.default_document_language
+    record_paths: list[str | None] = []
+    if file_id is not None:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None:
+                original_name = os.path.basename(record.original_filename or "") or None
+                record_paths = [record.processed_file_path, record.original_file_path]
+                profile = db.query(UserProfile).filter_by(user_id=record.owner_id).first() if record.owner_id else None
+                if profile is not None and profile.default_document_language:
+                    language = profile.default_document_language
+    path = resolve_document_path(filename, record_paths)
+    if path is None:
+        return None, original_name
+    code = (language or "en").strip().lower()[:2]
+    try:
+        provider = build_user_provider(own) if own else get_ai_provider()
+        description = describe_document(
+            path,
+            provider,
+            settings.image_description_model or model,
+            original_name=original_name,
+            language=LANGUAGE_NAMES.get(code, code),
+        )
+    except ProviderQuotaError:
+        raise
+    except Exception as exc:
+        logger.warning("[%s] Picture description failed (%s)", task_id, type(exc).__name__)
+        log_task_progress(
+            task_id,
+            "describe_images",
+            "failure",
+            translate("image_description.failed"),
+            file_id=file_id,
+            detail=type(exc).__name__,
+        )
+        return None, original_name
+    if description is None:
+        log_task_progress(
+            task_id, "describe_images", "skipped", translate("image_description.no_answer"), file_id=file_id
+        )
+        return None, original_name
+    log_task_progress(
+        task_id,
+        "describe_images",
+        "success",
+        translate("image_description.described"),
+        file_id=file_id,
+        detail=f"kind={description.kind}, pages={description.pages}",
+    )
+    return description, original_name
+
+
 @celery.task(base=ProviderTaskWithRetry, bind=True)
 def extract_metadata_with_gpt(
     self,
@@ -261,8 +331,17 @@ def extract_metadata_with_gpt(
         return {"s3_file": input_name, "metadata": existing, "skipped": True}
 
     model = (own or {}).get("model") or model_for(level)
+    # Photos and drawings give OCR nothing to read: describe the pictures instead (off by default).
+    ai_input = cleaned_text
+    image_description = None
+    # Not in the scheduled metadata backfill (allow_text_repair=False): no bulk vision calls.
+    describe = allow_text_repair and getattr(settings, "image_description_enabled", False) is True
+    if describe and needs_image_description(cleaned_text):
+        image_description, original_name = _describe_pictures(task_id, filename, file_id, own, model)
+        if image_description is not None:
+            ai_input = image_description.as_metadata_input(original_name, cleaned_text)
     metadata_text, original_tokens, sampled_tokens = _sample_text_for_metadata(
-        cleaned_text,
+        ai_input,
         model,
         settings.metadata_max_input_tokens,
     )
@@ -338,10 +417,12 @@ def extract_metadata_with_gpt(
 
         # Drop placeholder dates such as "0000-00-00", and dates whose year the text does not contain
         # (models write a default such as 2023-10-01 when a document has no date).
-        normalize_metadata(metadata, cleaned_text)
+        normalize_metadata(metadata, ai_input)
         # Own topic folders (#1609): only a name from the list or "Sonstiges"; no list, no field.
         normalize_topic(metadata, topics)
         metadata["quality_level"] = level
+        if image_description is not None:
+            metadata["image_description"] = image_description.as_metadata()
         # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
         raw_facts = metadata.pop("facts", None)
         raw_tax = metadata.pop("tax", None)  # kept in its own table too (#1529)
