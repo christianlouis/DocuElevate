@@ -73,7 +73,7 @@ All normal settings from the [Configuration Guide](ConfigurationGuide.md) work a
 | `PUID` / `PGID` | `1000` / `1000` | User and group the processes run as, and owner of `/data`. On Synology often `1026` / `100`. |
 | `LITE_WORKER_CONCURRENCY` | `2` | Documents processed at the same time. Use `1` on devices with 2 GB RAM. |
 | `DOCUELEVATE_DATA_DIR` | `/data` | Where everything is stored. |
-| `EXTERNAL_HOSTNAME` | `localhost:8000` | Host name and port users open; used for links in mails and the mobile app. |
+| `EXTERNAL_HOSTNAME` | `localhost:8000` | Host name and port users open; used for links in mails and the mobile app. Set it to the address in your browser, for example `192.168.1.20:8000`: any other host name is refused with `Invalid host header`. |
 
 The container can also run with `--user 1000:1000`; then `/data` must already belong to that user.
 

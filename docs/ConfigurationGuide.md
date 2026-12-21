@@ -37,7 +37,7 @@ External upload tasks use a 15-minute soft time limit and a 16-minute hard time 
 dedicated worker's 20-minute shutdown grace period lets active tasks finish cleanly. Late
 acknowledgement preserves the source for redelivery when retry publication fails. Provider
 operations remain at-least-once: an ambiguous provider result is not an exactly-once guarantee.
-| `EXTERNAL_HOSTNAME`    | The external hostname for the application.             | `docuelevate.example.com`      |
+| `EXTERNAL_HOSTNAME`    | The host name users open. Requests with any other host name are refused; a port is ignored for this check. | `docuelevate.example.com`      |
 | `PUBLIC_BASE_URL`      | Full public base URL including scheme (e.g., `https://docuelevate.example.com`). When set, overrides auto-detected URLs used for OAuth redirect URIs. **Required when your reverse proxy does not forward `X-Forwarded-Proto` headers.** | *(not set)* |
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
