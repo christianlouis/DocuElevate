@@ -21,7 +21,9 @@ from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
 from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
 from app.utils.features import require_feature
+from app.utils.similarity import embedding_signature
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
+from app.utils.vector_index import collection_name
 
 logger = logging.getLogger(__name__)
 
@@ -961,8 +963,8 @@ def knowledge_status(request: Request, db: DbSession) -> dict[str, Any]:
         index_status = {"available": False, "collection_exists": False, "points_count": 0}
     result = {
         "enabled": True,
-        "collection": settings.vector_index_collection,
-        "embedding_model": settings.embedding_model,
+        "collection": collection_name(),
+        "embedding_model": embedding_signature(),
         "chunk_tokens": settings.vector_chunk_tokens,
         "chunk_overlap_tokens": settings.vector_chunk_overlap_tokens,
         **index_status,

@@ -7,7 +7,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import FileRecord
-from app.utils.similarity import cosine_similarity, generate_embedding
+from app.utils.similarity import cosine_similarity, generate_embedding, signature_matches_condition
 from app.utils.user_scope import apply_owner_filter
 
 
@@ -20,8 +20,12 @@ def semantic_candidates(
     limit: int = 200,
 ) -> list[dict[str, Any]]:
     """Rank accessible documents using their cached embeddings."""
-    query_vector = generate_embedding(query)
-    rows = db.query(FileRecord).filter(FileRecord.embedding.isnot(None), FileRecord.embedding != "")
+    query_vector = generate_embedding(query, purpose="query")
+    rows = db.query(FileRecord).filter(
+        FileRecord.embedding.isnot(None),
+        FileRecord.embedding != "",
+        signature_matches_condition(FileRecord.embedding_model),
+    )
     rows = apply_owner_filter(rows, request)
     if mime_type:
         rows = rows.filter(FileRecord.mime_type == mime_type)

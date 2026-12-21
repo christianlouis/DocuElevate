@@ -2276,6 +2276,11 @@ After OCR processes a document, its extracted text is converted to a vector embe
 |---|---|---|
 | `NEAR_DUPLICATE_THRESHOLD` | Minimum cosine similarity (0–1) for two documents to be considered near-duplicates. `0.85` means ≥ 85 % semantic overlap. | `0.85` |
 | `EMBEDDING_MODEL` | Model name for generating text embeddings via the OpenAI-compatible API.  Must be supported by the endpoint configured with `OPENAI_BASE_URL`. | `text-embedding-3-small` |
+| `EMBEDDING_PROVIDER` | `api` calls the OpenAI-compatible endpoint with `EMBEDDING_MODEL`. `local` computes embeddings on this server's CPU with a small pinned model, so no text leaves the machine. Needs `onnxruntime` (in the lite image, or `requirements-local-ai.txt`). Switching re-embeds all documents in the background. See [Local embeddings](SingleContainer.md#local-embeddings-on-the-cpu). | `api` |
+| `LOCAL_EMBEDDING_MODEL` | Local model; only pinned models with fixed revision and checksums. | `multilingual-e5-small` |
+| `LOCAL_EMBEDDING_DIR` | Where the local model files are stored. Put them there yourself to run offline. | `<workdir>/models/embeddings` |
+| `LOCAL_EMBEDDING_THREADS` | CPU threads for local embeddings; `0` lets onnxruntime decide. | `0` |
+| `LOCAL_NEAR_DUPLICATE_THRESHOLD` | Near-duplicate threshold used instead of `NEAR_DUPLICATE_THRESHOLD` with local embeddings; the local model needs a stricter value. | `0.95` |
 | `EMBEDDING_MAX_TOKENS` | Maximum tokens to send to the embedding model.  Text is truncated to approximately this many tokens before calling the API.  Set below the model's context window (e.g. 8 000 for an 8 192-token model). | `8000` |
 
 Near-duplicate detection:

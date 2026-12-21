@@ -107,15 +107,84 @@ def _truncate_text_for_embedding(text: str, model: str, configured_limit: int) -
         return _truncate_utf8_bytes(text, token_limit)
 
 
-def generate_embedding(text: str, model: str | None = None) -> list[float]:
-    """Generate a text embedding vector using the OpenAI-compatible API.
+def local_embeddings_active() -> bool:
+    """Return True when embeddings are computed on this machine's CPU."""
+    return (getattr(settings, "embedding_provider", "api") or "api") == "local"
+
+
+def embedding_signature() -> str:
+    """Return the provider and model identifier stored next to every embedding.
+
+    Vectors from different models live in different spaces, so similarity
+    only compares vectors with the same signature, and a change of provider
+    or model makes the backfill recompute the stored ones.
+    """
+    if local_embeddings_active():
+        from app.utils.local_embeddings import signature
+
+        return signature()
+    return f"api:{settings.embedding_model}"
+
+
+def signature_matches_condition(column: Any) -> Any:
+    """SQL condition: the stored embedding was made with the current provider and model.
+
+    Rows written before signatures existed (NULL) count as API vectors of the
+    configured ``embedding_model``.
+    """
+    from sqlalchemy import or_
+
+    current = embedding_signature()
+    if current.startswith("api:"):
+        return or_(column == current, column.is_(None))
+    return column == current
+
+
+def signature_stale_condition(column: Any) -> Any:
+    """SQL condition: the stored embedding was made with another provider or model.
+
+    The exact negation of :func:`signature_matches_condition`, written out so
+    that NULL rows are classified correctly (SQL ``NOT`` of NULL is NULL).
+    """
+    from sqlalchemy import and_, or_
+
+    current = embedding_signature()
+    if current.startswith("api:"):
+        return and_(column.isnot(None), column != current)
+    return or_(column.is_(None), column != current)
+
+
+def signature_is_current(stored: str | None) -> bool:
+    """Python counterpart of :func:`signature_matches_condition`."""
+    current = embedding_signature()
+    if not isinstance(stored, str):
+        return current.startswith("api:")
+    return stored == current
+
+
+def effective_near_duplicate_threshold() -> float:
+    """Return the near-duplicate threshold for the active embedding provider."""
+    if local_embeddings_active():
+        return float(settings.local_near_duplicate_threshold)
+    return float(settings.near_duplicate_threshold)
+
+
+def generate_embedding(text: str, model: str | None = None, purpose: str = "document") -> list[float]:
+    """Generate a text embedding vector.
+
+    With ``EMBEDDING_PROVIDER=local`` the vector is computed on this
+    machine's CPU and no text leaves it; otherwise the OpenAI-compatible
+    API is called.
 
     Args:
         text: The input text to embed.  Truncated to stay within the
             model's context window based on ``settings.embedding_max_tokens``
             and the model tokenizer.
-        model: The embedding model to use.  When ``None`` (the default), the
-            value of ``settings.embedding_model`` is used.
+        model: The API embedding model to use.  When ``None`` (the default),
+            the value of ``settings.embedding_model`` is used.  Ignored for
+            local embeddings.
+        purpose: ``"document"`` for stored texts, ``"query"`` for search
+            queries.  Local models that are trained with prefixes use it.
 
     Returns:
         A list of floats representing the embedding vector.
@@ -124,8 +193,10 @@ def generate_embedding(text: str, model: str | None = None) -> list[float]:
         RuntimeError: If the OpenAI client cannot be created.
         Exception: If the API call fails.
     """
-    if model is None:
-        model = settings.embedding_model
+    if local_embeddings_active():
+        from app.utils.local_embeddings import embed_texts
+
+        return embed_texts([text], "query" if purpose == "query" else "document")[0]
 
     model = model or settings.embedding_model
     truncated = _truncate_text_for_embedding(text, model, settings.embedding_max_tokens)
@@ -135,10 +206,19 @@ def generate_embedding(text: str, model: str | None = None) -> list[float]:
     return response.data[0].embedding
 
 
-def generate_embeddings(texts: list[str], model: str | None = None) -> list[list[float]]:
-    """Generate embeddings for a batch while preserving input order."""
+def generate_embeddings(texts: list[str], model: str | None = None, purpose: str = "document") -> list[list[float]]:
+    """Generate embeddings for a batch while preserving input order.
+
+    Local embeddings never leave the machine, so they need no AI consent;
+    API embeddings do.
+    """
     if not texts:
         return []
+    if local_embeddings_active():
+        from app.utils.local_embeddings import embed_texts
+
+        return embed_texts(texts, "query" if purpose == "query" else "document")
+
     from app.utils.ai_consent import ensure_ai_allowed
 
     ensure_ai_allowed("Embedding")
@@ -197,6 +277,8 @@ def _get_cached_embedding(file_record: Any) -> list[float] | None:
     raw = file_record.embedding if hasattr(file_record, "embedding") else None
     if not raw:
         return None
+    if not signature_is_current(getattr(file_record, "embedding_model", None)):
+        return None
     try:
         cached = json.loads(raw)
         logger.debug("Using cached embedding for file %s (%d dimensions)", file_record.id, len(cached))
@@ -223,8 +305,8 @@ def compute_and_store_embedding(db: Session, file_record: Any) -> list[float] | 
         The embedding vector, or ``None`` if the document has no OCR text
         or embedding generation fails.
     """
-    # Return cached embedding if already present
-    if file_record.embedding:
+    # Return cached embedding if already present and made by the current model
+    if file_record.embedding and signature_is_current(getattr(file_record, "embedding_model", None)):
         try:
             cached = json.loads(file_record.embedding)
             logger.debug("Embedding already cached for file %s (%d dims)", file_record.id, len(cached))
@@ -242,6 +324,7 @@ def compute_and_store_embedding(db: Session, file_record: Any) -> list[float] | 
         embedding = generate_embedding(file_record.ocr_text)
         # Persist in the database
         file_record.embedding = json.dumps(embedding)
+        file_record.embedding_model = embedding_signature()
         db.commit()
         logger.info("Embedding computed and cached for file %s (%d dimensions)", file_record.id, len(embedding))
         return embedding
@@ -315,6 +398,7 @@ def find_similar_documents(
         FileRecord.id != file_id,
         FileRecord.embedding.isnot(None),
         FileRecord.embedding != "",
+        signature_matches_condition(FileRecord.embedding_model),
     )
     if accessible_file_ids is not None:
         candidates = candidates.filter(FileRecord.id.in_(accessible_file_ids))

@@ -3864,6 +3864,58 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "embedding_provider": {
+        "category": "AI Services",
+        "description": (
+            "Where embeddings are computed: 'api' (OpenAI-compatible endpoint) or 'local' (small model on "
+            "this server's CPU, no document text leaves the machine). Switching re-embeds all documents "
+            "in the background. Default: api."
+        ),
+        "type": "string",
+        "options": ["api", "local"],
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "local_embedding_model": {
+        "category": "AI Services",
+        "description": "Pinned local embedding model (fixed revision and checksums). Default: multilingual-e5-small.",
+        "type": "string",
+        "options": ["multilingual-e5-small"],
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "local_embedding_dir": {
+        "category": "AI Services",
+        "description": "Directory for the local embedding model files. Default: <workdir>/models/embeddings.",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "local_embedding_threads": {
+        "category": "AI Services",
+        "description": "CPU threads for local embeddings; 0 lets onnxruntime decide. Default: 0.",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
+    "local_near_duplicate_threshold": {
+        "category": "Processing",
+        "description": (
+            "Near-duplicate threshold used with local embeddings instead of near_duplicate_threshold. "
+            "The local model needs a stricter value. Default: 0.95."
+        ),
+        "type": "slider",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "min": 0,
+        "max": 1,
+        "step": 0.01,
+    },
     "embedding_max_tokens": {
         "category": "AI Services",
         "description": (

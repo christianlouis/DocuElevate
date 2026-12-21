@@ -17,7 +17,7 @@ from typing import Any, Iterable
 import requests
 
 from app.config import settings
-from app.utils.similarity import generate_embeddings
+from app.utils.similarity import embedding_signature, generate_embeddings, local_embeddings_active
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +86,24 @@ def _character_chunks(text: str, size: int, overlap: int) -> list[TextChunk]:
     return chunks
 
 
+LOCAL_CHUNK_TOKENS = 300
+
+
+def collection_name() -> str:
+    """Return the Qdrant collection for the active embedding provider.
+
+    Local vectors have another size and live in another space than API
+    vectors, so they get their own collection. Switching back and forth
+    keeps both; the old one can be deleted by the operator.
+    """
+    base = settings.vector_index_collection
+    if local_embeddings_active():
+        from app.utils.local_embeddings import current_spec
+
+        return f"{base}__local_{current_spec().name.replace('-', '_')}"
+    return base
+
+
 def chunk_text(
     text: str,
     *,
@@ -101,6 +119,11 @@ def chunk_text(
     model = model or settings.embedding_model
     size = size or settings.vector_chunk_tokens
     overlap = settings.vector_chunk_overlap_tokens if overlap is None else overlap
+    if local_embeddings_active():
+        # The local model reads at most 512 of its own tokens; keep chunks well
+        # below that so nothing is cut off.
+        size = min(size, LOCAL_CHUNK_TOKENS)
+        overlap = min(overlap, size // 5)
     if size <= 0 or overlap < 0 or overlap >= size:
         raise ValueError("vector chunk overlap must be non-negative and smaller than chunk size")
 
@@ -132,7 +155,7 @@ class QdrantVectorIndex:
 
     def __init__(self) -> None:
         self.base_url = settings.vector_index_url.rstrip("/")
-        self.collection = settings.vector_index_collection
+        self.collection = collection_name()
         self.timeout = settings.vector_index_timeout_seconds
         self.headers = {"Content-Type": "application/json"}
         if settings.vector_index_api_key:
@@ -180,7 +203,7 @@ class QdrantVectorIndex:
             if current_size is not None and int(current_size) != dimensions:
                 raise VectorIndexError(
                     f"Collection {self.collection!r} uses {current_size} dimensions, but "
-                    f"{settings.embedding_model!r} returned {dimensions}"
+                    f"{embedding_signature()!r} returned {dimensions}"
                 )
 
         # Qdrant needs payload indexes to evaluate tenant and document filters
@@ -342,7 +365,7 @@ class QdrantVectorIndex:
         digest = content_hash(text)
         index_version = hashlib.sha256(
             (
-                f"{digest}:{settings.embedding_model}:"
+                f"{digest}:{embedding_signature()}:"
                 f"{settings.vector_chunk_tokens}:{settings.vector_chunk_overlap_tokens}"
             ).encode("utf-8")
         ).hexdigest()
@@ -460,7 +483,7 @@ class QdrantVectorIndex:
         include_unowned: bool = False,
         tribe_scopes: list[tuple[str, str]] | None = None,
     ) -> list[dict[str, Any]]:
-        vector = generate_embeddings([query])[0]
+        vector = generate_embeddings([query], purpose="query")[0]
         body: dict[str, Any] = {
             "query": vector,
             "limit": limit,

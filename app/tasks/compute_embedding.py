@@ -87,8 +87,12 @@ def compute_document_embedding(self, file_id: int) -> dict:
         now = datetime.now(timezone.utc)
         update_step_status(db, file_id, "compute_embedding", "in_progress", started_at=now)
 
-        # Already has a cached embedding – nothing to do
-        if file_record.embedding:
+        from app.utils.similarity import local_embeddings_active, signature_is_current
+
+        local = local_embeddings_active()
+
+        # Already has a cached embedding from the current model – nothing to do
+        if file_record.embedding and signature_is_current(file_record.embedding_model):
             logger.info("[%s] File %s already has a cached embedding", task_id, file_id)
             log_task_progress(
                 task_id,
@@ -115,13 +119,15 @@ def compute_document_embedding(self, file_id: int) -> dict:
 
         from app.utils.ai_consent import ai_enabled_for_file
 
-        if not ai_enabled_for_file(file_record.id, db=db):
+        # Local embeddings never leave the machine, so the AI switch (which is
+        # about sending text to an AI provider) does not apply to them.
+        if not local and not ai_enabled_for_file(file_record.id, db=db):
             message = "AI processing is turned off for this account; embedding skipped"
             log_task_progress(task_id, "compute_embedding", "skipped", message, file_id=file_id)
             update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
             return {"status": "skipped", "detail": message}
 
-        if not is_ai_provider_configured():
+        if not local and not is_ai_provider_configured():
             provider = (settings.ai_provider or "openai").lower()
             message = f"AI provider '{provider}' is not configured; embedding skipped"
             logger.info("[%s] %s for file %s", task_id, message, file_id)
@@ -210,25 +216,35 @@ def backfill_missing_embeddings(self) -> dict:
     task_id = self.request.id
     logger.info("[%s] Backfill: scanning for files missing embeddings (batch_size=%d)", task_id, batch_size)
 
-    if not is_ai_provider_configured():
+    from app.utils.similarity import local_embeddings_active, signature_stale_condition
+
+    local = local_embeddings_active()
+    if not local and not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
         logger.info("[%s] Backfill skipped: AI provider '%s' is not configured", task_id, provider)
         return {"queued": 0, "status": "skipped", "detail": "AI provider is not configured"}
 
+    from sqlalchemy import or_
+
     from app.utils.ai_consent import ai_enabled_file_condition
 
     with SessionLocal() as db:
-        candidates = (
-            db.query(FileRecord.id)
-            .filter(
-                FileRecord.ocr_text.isnot(None),
-                FileRecord.ocr_text != "",
-                (FileRecord.embedding.is_(None)) | (FileRecord.embedding == ""),
-                ai_enabled_file_condition(db),
-            )
-            .limit(batch_size)
-            .all()
+        # Missing embeddings, and embeddings made by another provider or model
+        # (after a switch). Each run takes one bounded batch, so a switch
+        # re-embeds the archive in the background and resumes after restarts.
+        needs_embedding = or_(
+            FileRecord.embedding.is_(None),
+            FileRecord.embedding == "",
+            signature_stale_condition(FileRecord.embedding_model),
         )
+        query = db.query(FileRecord.id).filter(
+            FileRecord.ocr_text.isnot(None),
+            FileRecord.ocr_text != "",
+            needs_embedding,
+        )
+        if not local:
+            query = query.filter(ai_enabled_file_condition(db))
+        candidates = query.order_by(FileRecord.id).limit(batch_size).all()
 
     queued = 0
     for (file_id,) in candidates:
