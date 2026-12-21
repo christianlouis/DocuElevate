@@ -1294,6 +1294,26 @@ The original file remains intact. A replacement keeps the first 20,000 character
 
 A normal rerun can use a previously repaired PDF when both the original and the processed copy still match the recorded file versions and owner. Forced OCR keeps its requested source. Newly readable content is checked against the owner's privacy rules before the transaction commits. The scheduled metadata backfill uses existing text without running OCR repair. A document with only scan or repair history still qualifies for missing metadata. File tag filters exclude archived text and internal repair details.
 
+### Picture descriptions for documents without text
+
+| Setting | Purpose | Default |
+|---|---|---|
+| `IMAGE_DESCRIPTION_ENABLED` | When OCR (and text repair) find no usable text, send a few small page images to the AI model and use its description as input for metadata extraction. | `false` |
+| `IMAGE_DESCRIPTION_MAX_PAGES` | Maximum pages sent as images, spread evenly from the first to the last page (1–10). | `4` |
+| `IMAGE_DESCRIPTION_MODEL` | Vision model for the description. Empty uses the model of the document's AI quality level, or the account's own key and model. The model must accept image input. | *(empty)* |
+
+Typical cases are photos of damage for an insurance claim, drawings, or screenshots saved as PDF. Without this step the metadata AI only sees OCR noise and files such a document as "unreadable".
+
+How it works:
+
+1. A document qualifies when its text has fewer than 15 words of three or more letters, or when the local text check marks it unusable (the same check as text repair above).
+2. The pages are rendered at 72 dpi, scaled to at most 1024 pixels on the long side and sent as JPEG with `detail: low`. The original file name and the owner's document language go with them.
+3. The model answers with the kind of content (photo, drawing, diagram, screenshot, scanned text, blank), a description of two to five sentences, and short legible text such as signs or labels.
+4. Metadata extraction reads this description instead of the noise, so title, tags, category and the short description fit the pictures. The answer is stored under `image_description` in the document's metadata. The OCR text itself is not changed.
+
+The step respects the account's and the source's AI switch, and uses the account's own key when one is set. It costs one extra AI call per qualifying document. If the model rejects images or gives no usable answer, processing continues without a description and the processing log shows the step `describe_images`. Rate limits are retried like every other AI call. The scheduled metadata backfill never sends images, so turning the setting on does not start a bulk run over old documents. To describe an existing document, turn the setting on and reprocess that document.
+
+
 Existing documents are processed only by explicit operator action. Use a configured local application host and a personal `DOCUELEVATE_API_TOKEN` belonging to the requested account. Check the candidate IDs with `docuelevate repair-text --owner <id> --limit 10 --dry-run` before an approved run. For a live run, start a separate worker sharing the database and work directory, then omit `--dry-run`.
 
 ```sh

@@ -1767,6 +1767,27 @@ class Settings(BaseSettings):
     # Text quality check - AI-based assessment of embedded PDF text
     text_repair_enabled: bool = Field(default=True, description="Repair unusable text before metadata extraction.")
     text_repair_max_pages: int = Field(default=60, ge=1, description="Maximum pages for forced OCR text repair.")
+    image_description_enabled: bool = Field(
+        default=False,
+        description=(
+            "Describe picture-only documents (photos, drawings) with the AI vision model when OCR finds no "
+            "usable text. The description replaces the OCR noise as input for metadata extraction. "
+            "Costs one extra AI call with a few small page images per such document. Default: off."
+        ),
+    )
+    image_description_max_pages: int = Field(
+        default=4,
+        ge=1,
+        le=10,
+        description="Maximum pages sent as images for one picture description, spread over the document.",
+    )
+    image_description_model: str | None = Field(
+        default=None,
+        description=(
+            "Vision model for picture descriptions. Empty: the model of the document's AI quality level. "
+            "Must accept image input."
+        ),
+    )
 
     enable_text_quality_check: bool = Field(
         default=True,

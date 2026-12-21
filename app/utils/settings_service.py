@@ -2785,6 +2785,40 @@ SETTING_METADATA = {
         "restart_required": False,
         "min": 1,
     },
+    "image_description_enabled": {
+        "category": "Processing",
+        "description": (
+            "Describe picture-only documents (photos, drawings) with the AI vision model when OCR finds no "
+            "usable text. Costs one extra AI call per such document (default: off)."
+        ),
+        "description_key": "image_description.setting_enabled",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "image_description_max_pages": {
+        "category": "Processing",
+        "description": "Maximum pages sent as images for one picture description (default 4).",
+        "description_key": "image_description.setting_max_pages",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "min": 1,
+        "max": 10,
+    },
+    "image_description_model": {
+        "category": "Processing",
+        "description": (
+            "Vision model for picture descriptions. Empty uses the model of the document's AI quality level."
+        ),
+        "description_key": "image_description.setting_model",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "enable_text_quality_check": {
         "category": "Processing",
         "description": (
