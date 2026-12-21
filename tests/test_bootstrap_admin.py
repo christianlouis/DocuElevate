@@ -411,7 +411,7 @@ def test_own_key_is_checked_then_stored_encrypted(web, db_session):
     ("base_url", "model", "detail"),
     [
         ("file:///etc/passwd", "qwen2.5", "local_address"),
-        ("http://user:pw@nas:11434", "qwen2.5", "local_address"),
+        ("http://someone@nas:11434", "qwen2.5", "local_address"),
         ("http://nas:11434", "missing", "local_model_missing"),
         ("http://nas:11434/v1/", "qwen2.5", None),
     ],
