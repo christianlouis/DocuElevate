@@ -32,6 +32,11 @@ or browser; the persistent-storage request is best effort. See the
 [Service Worker lifecycle](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
 and [persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist).
 
+The **Upload-Diagnose** button (service worker, queue, WebSocket and storage state)
+is off by default. Each user can turn it on for their own account under
+Account > Profile > Preferences > Show upload diagnostics
+(`user_profiles.show_upload_diagnostics`).
+
 The websocket carries capacity/status hints, not file contents. REST capacity
 checks and paginated snapshots provide reconciliation after disconnection.
 Capacity zero pauses transmission. Retries retain the original client ID so a

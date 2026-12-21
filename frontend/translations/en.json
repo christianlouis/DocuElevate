@@ -2321,6 +2321,8 @@
   "profile.default_document_language_hint": "Documents in other languages are automatically translated into this language. Leave blank to use the system default (English).",
   "profile.default_document_language_label": "Default Document Language",
   "profile.dismiss": "Dismiss",
+  "profile.upload_diagnostics_label": "Show upload diagnostics",
+  "profile.upload_diagnostics_hint": "Adds a button to every page that shows technical details about running uploads. Only useful when an upload gets stuck.",
   "profile.display_name_hint": "Leave blank to use your account username or email.",
   "profile.display_name_label": "Display Name",
   "profile.display_name_placeholder": "Your name as shown in the UI",

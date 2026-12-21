@@ -1537,6 +1537,8 @@ class UserProfile(Base):
     preferred_theme = Column(String(10), nullable=True)
     # UI design (migration 085): "docuelevate" | "calm" | "paper" | "precision" | "classic" (NULL = instance default UI_THEME)
     preferred_design = Column(String(20), nullable=True)
+    # Show the "upload diagnostics" button on every page (migration 132). Off unless the user turns it on.
+    show_upload_diagnostics = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # Custom profile avatar stored as a base64 data-URL (e.g. "data:image/png;base64,...")
     # NULL means use the Gravatar fallback derived from the user's e-mail address.

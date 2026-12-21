@@ -104,6 +104,8 @@ class ProfileResponse(BaseModel):
     preferred_theme: str | None
     preferred_design: str | None = None
     """The account's UI design; ``None`` means it follows the instance default (UI_THEME)."""
+    show_upload_diagnostics: bool = False
+    """Whether every page shows the upload diagnostics button for this account."""
     default_document_language: str | None
     """ISO 639-1 code for the user's preferred document translation target language."""
     avatar_url: str
@@ -130,6 +132,10 @@ class ProfileUpdateRequest(BaseModel):
         default=None,
         description="UI design: 'docuelevate', 'calm', 'paper', 'precision' or 'classic'. Empty string = instance default. "
         "Omit to keep it.",
+    )
+    show_upload_diagnostics: bool | None = Field(
+        default=None,
+        description="Show the upload diagnostics button on every page. Omit to leave it unchanged.",
     )
     default_document_language: str | None = Field(
         default=None,
@@ -177,6 +183,7 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
         preferred_design=profile.preferred_design,  # type: ignore[arg-type]
+        show_upload_diagnostics=bool(profile.show_upload_diagnostics),
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,
@@ -248,6 +255,11 @@ async def update_profile(
         if hasattr(request, "session"):
             request.session["ui_design"] = design or ""
 
+    if body.show_upload_diagnostics is not None:
+        profile.show_upload_diagnostics = body.show_upload_diagnostics  # type: ignore[assignment]
+        if hasattr(request, "session"):
+            request.session["ui_upload_diagnostics"] = body.show_upload_diagnostics
+
     # Validate default document language
     if body.default_document_language is not None:
         doc_lang = body.default_document_language.lower().strip()
@@ -287,6 +299,7 @@ async def update_profile(
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
         preferred_design=profile.preferred_design,  # type: ignore[arg-type]
+        show_upload_diagnostics=bool(profile.show_upload_diagnostics),
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
         is_local_user=is_local,

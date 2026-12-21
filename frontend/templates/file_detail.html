@@ -624,7 +624,7 @@
         } else {
           statusDiv.innerHTML = `
             <div class="error-message" style="margin-top: 1rem;">
-              <i class="fas fa-exclamation-triangle"></i> Error: ${data.detail || 'Failed to reprocess file'}
+              <i class="fas fa-exclamation-triangle"></i> Error: ${window.escapeHtml(data.detail || 'Failed to reprocess file')}
             </div>
           `;
           button.disabled = false;
@@ -633,7 +633,7 @@
       } catch (error) {
         statusDiv.innerHTML = `
           <div class="error-message" style="margin-top: 1rem;">
-            <i class="fas fa-exclamation-triangle"></i> Network error: ${error.message}
+            <i class="fas fa-exclamation-triangle"></i> Network error: ${window.escapeHtml(error.message)}
           </div>
         `;
         button.disabled = false;
@@ -679,7 +679,7 @@
           if (statusDiv) {
             statusDiv.innerHTML = `
               <div style="background-color: #FEE2E2; color: #991B1B; padding: 0.5rem; border-radius: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem;">
-                <i class="fas fa-exclamation-triangle"></i> Error: ${data.detail || 'Failed to retry'}
+                <i class="fas fa-exclamation-triangle"></i> Error: ${window.escapeHtml(data.detail || 'Failed to retry')}
               </div>
             `;
           }
@@ -690,7 +690,7 @@
         if (statusDiv) {
           statusDiv.innerHTML = `
             <div style="background-color: #FEE2E2; color: #991B1B; padding: 0.5rem; border-radius: 0.25rem; margin-top: 0.5rem; font-size: 0.75rem;">
-              <i class="fas fa-exclamation-triangle"></i> Network error: ${error.message}
+              <i class="fas fa-exclamation-triangle"></i> Network error: ${window.escapeHtml(error.message)}
             </div>
           `;
         }
