@@ -35,6 +35,19 @@ def is_private_ip(hostname: str) -> bool:
             return True
 
 
+def hostname_without_port(value: str) -> str:
+    """Return the bare host name of a configured host.
+
+    ``EXTERNAL_HOSTNAME`` may carry a port (``nas.local:8000``) or a scheme. Host header checks compare
+    the name alone, so everything else is dropped. Wildcards such as ``*.example.com`` are kept.
+    """
+    value = value.strip()
+    try:
+        return urlsplit(value if "://" in value else f"//{value}").hostname or ""
+    except ValueError:
+        return ""
+
+
 def join_url(base: str, *parts: str) -> str:
     """
     Safely join a base URL with one or more path parts.
