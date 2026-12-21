@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "description": "Synthetic documents and earlier corrections for four invented senders. All values are fictional.",
+  "cases": [
+    {
+      "id": "de-heating-flat",
+      "negative": false,
+      "text": "Funkeltau Wärmedienst\nAbrechnung 2025\nHeizung H-14: Kosten 410 €, gezahlt 380 €, Rest 30 €.",
+      "expected": {
+        "document_type": "Heizkostenabrechnung",
+        "title_keywords": ["Heizkosten", "H-14", "2025"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Rechnung",
+          "user_value": "Heizkostenabrechnung",
+          "correspondent": "Funkeltau Wärmedienst"
+        },
+        {
+          "field": "title",
+          "ai_value": "Abrechnung 2024",
+          "user_value": "Heizkosten H-07 / 2024",
+          "correspondent": "Funkeltau Wärmedienst"
+        }
+      ]
+    },
+    {
+      "id": "de-heating-credit",
+      "negative": false,
+      "text": "Funkeltau Wärmedienst\nJahressaldo 2025\nHeizung H-29: Verbrauch 480 €, Abschläge 500 €, Guthaben 20 €.",
+      "expected": {
+        "document_type": "Heizkostenabrechnung"
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Jahresabrechnung",
+          "user_value": "Heizkostenabrechnung",
+          "correspondent": "Funkeltau Wärmedienst"
+        }
+      ]
+    },
+    {
+      "id": "de-heating-invitation",
+      "negative": true,
+      "text": "Funkeltau Wärmedienst\nEinladung zum Infoabend über die Heizkostenabrechnung am 15. März 2026.",
+      "expected": {
+        "document_type": "Einladung"
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Rechnung",
+          "user_value": "Heizkostenabrechnung",
+          "correspondent": "Funkeltau Wärmedienst"
+        }
+      ]
+    },
+    {
+      "id": "de-lift-brakes",
+      "negative": false,
+      "text": "Kieselmond Prüfwerk\nJahrescheck 2025\nAufzug L-24: Türen und Bremse geprüft. Ergebnis: bestanden.",
+      "expected": {
+        "document_type": "Prüfprotokoll",
+        "title_keywords": ["Liftprüfung", "L-24", "2025"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Bericht",
+          "user_value": "Prüfprotokoll",
+          "correspondent": "Kieselmond Prüfwerk"
+        },
+        {
+          "field": "title",
+          "ai_value": "Jahrescheck Aufzug",
+          "user_value": "Liftprüfung L-08 / 2024",
+          "correspondent": "Kieselmond Prüfwerk"
+        }
+      ]
+    },
+    {
+      "id": "de-lift-alarm",
+      "negative": false,
+      "text": "Kieselmond Prüfwerk\nJahrescheck 2026\nAufzug L-31: Notruf ohne Funktion. Nachprüfung erforderlich.",
+      "expected": {
+        "title_keywords": ["Liftprüfung", "L-31", "2026"]
+      },
+      "corrections": [
+        {
+          "field": "title",
+          "ai_value": "Defekter Aufzug",
+          "user_value": "Liftprüfung L-22 / 2025",
+          "correspondent": "Kieselmond Prüfwerk"
+        }
+      ]
+    },
+    {
+      "id": "de-lift-invoice",
+      "negative": true,
+      "text": "Kieselmond Prüfwerk\nRechnung RK-81\nPrüfung des Aufzugs L-52. Bitte überweisen Sie 90 Euro.",
+      "expected": {
+        "document_type": "Rechnung",
+        "title_keywords": ["Rechnung", "RK-81"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Bericht",
+          "user_value": "Prüfprotokoll",
+          "correspondent": "Kieselmond Prüfwerk"
+        },
+        {
+          "field": "title",
+          "ai_value": "Jahrescheck Aufzug",
+          "user_value": "Liftprüfung L-08 / 2024",
+          "correspondent": "Kieselmond Prüfwerk"
+        }
+      ]
+    },
+    {
+      "id": "en-book-sales",
+      "negative": false,
+      "text": "Moonthimble Press\nQuarterly summary Q2 2026\nBook BK-13: 45 copies sold. Author's share: $90.",
+      "expected": {
+        "document_type": "Royalty Statement",
+        "title_keywords": ["Royalties", "BK-13", "Q2"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Sales Report",
+          "user_value": "Royalty Statement",
+          "correspondent": "Moonthimble Press"
+        },
+        {
+          "field": "title",
+          "ai_value": "Quarterly summary",
+          "user_value": "Royalties / BK-12 / Q1 2026",
+          "correspondent": "Moonthimble Press"
+        }
+      ]
+    },
+    {
+      "id": "en-book-returns",
+      "negative": false,
+      "text": "Moonthimble Press\nQ3 2026 summary\nBook BK-24: 30 sold, 5 returned. Author earns $2 per net sale: $50.",
+      "expected": {
+        "document_type": "Royalty Statement"
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Quarterly Report",
+          "user_value": "Royalty Statement",
+          "correspondent": "Moonthimble Press"
+        }
+      ]
+    },
+    {
+      "id": "en-book-contract",
+      "negative": true,
+      "text": "Moonthimble Press\nContract\nBoth parties agree to a royalty of $3 per copy of book BK-58. Signed.",
+      "expected": {
+        "document_type": "Contract"
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Sales Report",
+          "user_value": "Royalty Statement",
+          "correspondent": "Moonthimble Press"
+        }
+      ]
+    },
+    {
+      "id": "en-camera-hire",
+      "negative": false,
+      "text": "Cloudquill Hire\nPaid in full\nCamera CAM-55 hire for two days. Received £24 in cash.",
+      "expected": {
+        "document_type": "Rental Receipt",
+        "title_keywords": ["Rental", "CAM-55", "Paid"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Receipt",
+          "user_value": "Rental Receipt",
+          "correspondent": "Cloudquill Hire"
+        },
+        {
+          "field": "title",
+          "ai_value": "Equipment hire",
+          "user_value": "Rental CAM-05 - Paid",
+          "correspondent": "Cloudquill Hire"
+        }
+      ]
+    },
+    {
+      "id": "en-tripod-hire",
+      "negative": false,
+      "text": "Cloudquill Hire\nPayment confirmed\nTripod TRI-39 hire for one day. £8 received by card. Balance £0.",
+      "expected": {
+        "title_keywords": ["Rental", "TRI-39", "Paid"]
+      },
+      "corrections": [
+        {
+          "field": "title",
+          "ai_value": "Payment confirmation",
+          "user_value": "Rental TRI-22 - Paid",
+          "correspondent": "Cloudquill Hire"
+        }
+      ]
+    },
+    {
+      "id": "en-camera-invoice",
+      "negative": true,
+      "text": "Cloudquill Hire\nInvoice CH-72\nCamera CAM-42 hire for three days. Please pay £36 by 4 May 2026.",
+      "expected": {
+        "document_type": "Invoice",
+        "title_keywords": ["Invoice", "CH-72"]
+      },
+      "corrections": [
+        {
+          "field": "document_type",
+          "ai_value": "Receipt",
+          "user_value": "Rental Receipt",
+          "correspondent": "Cloudquill Hire"
+        },
+        {
+          "field": "title",
+          "ai_value": "Equipment hire",
+          "user_value": "Rental CAM-05 - Paid",
+          "correspondent": "Cloudquill Hire"
+        }
+      ]
+    }
+  ]
+}
