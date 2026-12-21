@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.7 (2026-12-21)
+
+### Features
+
+- **files**: Sort an imported archive as copies
+  ([#1697](https://github.com/christianlouis/DocuElevate/pull/1697),
+  [`e637181`](https://github.com/christianlouis/DocuElevate/commit/e63718199394685b799cd7738d60685b1af10928))
+
+
 ## v0.274.6 (2026-12-21)
 
 ### Features
