@@ -2020,6 +2020,7 @@ with an environment variable or on the settings page (category "Feature Flags").
 |--------------------------------|---------------------------------------------------------------------------------------------------------------------------|-------------|
 | `FEATURE_DOCUMENT_CHAT`        | Chat and research mode on the search page (`/api/knowledge/chat`, `/api/knowledge/research/…`). Plain search and `/api/knowledge/search` always work. | `False`     |
 | `FEATURE_COMMENTS_ANNOTATIONS` | Comments and annotations on documents (`/files/{id}/annotations`, `/api/files/{id}/comments`, `/api/files/{id}/annotations`). | `False`     |
+| `HOME_MODE`                    | For an installation at home. Visitors go straight to the sign-in page, nobody has plan limits, and prices and the legal pages of the hosted service are not shown. Terms and privacy policy stay available while open registration is on. The lite image sets it to `True`. | `False`     |
 | `FEATURE_SHARING`              | Named shares, public links and their information and download APIs. Disabling hides existing links without revoking them. Unexpired links can work again when enabled. Tribe transfers stay available. | `False`     |
 | `FEATURE_SAVED_SEARCHES`       | Saved searches on the search page (`/api/saved-searches`).                                                                 | `False`     |
 | `FEATURE_GRAPHQL`              | The GraphQL API at `/graphql`. The REST API and the MCP server are not affected.                                          | `False`     |

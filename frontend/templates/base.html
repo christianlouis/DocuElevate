@@ -404,7 +404,7 @@
               <div class="flex items-center gap-2 ml-1">
                 <a href="/login"
                    class="px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 border border-gray-300">{{ _("nav.login") }}</a>
-                {% if multi_user_enabled %}
+                {% if multi_user_enabled and (allow_signup or not home_mode()) %}
                 <a href="{{ '/signup' if allow_signup else '/pricing' }}"
                    class="px-3 py-1.5 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ _("nav.signup") if allow_signup else _("nav.get_started") }}</a>
                 {% endif %}
@@ -494,7 +494,7 @@
                  class="block px-3 py-3 rounded-md text-base font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50">
                 <i class="fas fa-sign-in-alt mr-2" aria-hidden="true"></i>{{ _("nav.login") }}
               </a>
-              {% if multi_user_enabled %}
+              {% if multi_user_enabled and (allow_signup or not home_mode()) %}
               <a href="{{ '/signup' if allow_signup else '/pricing' }}"
                  class="block px-3 py-3 rounded-md text-base font-medium text-white bg-blue-600 hover:text-white hover:bg-blue-700">
                 <i class="fas fa-arrow-right mr-2" aria-hidden="true"></i>{{ _("nav.signup") if allow_signup else _("nav.get_started") }}
@@ -518,13 +518,21 @@
         <span>{{ _("footer.copyright", year="2025") }}</span>
         <nav aria-label="{{ _('footer.navigation') }}">
           <ul class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+            {% if legal_pages_enabled() %}
             <li><a href="/privacy" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.privacy") }}</a></li>
+            {% endif %}
+            {% if not home_mode() %}
             <li><a href="/imprint" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.imprint") }}</a></li>
+            {% endif %}
+            {% if legal_pages_enabled() %}
             <li><a href="/terms" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.terms") }}</a></li>
+            {% endif %}
             <li><a href="/cookies" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.cookies") }}</a></li>
             <li><a href="/license" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.license") }}</a></li>
             <li><a href="/attribution" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.attributions") }}</a></li>
+            {% if not home_mode() %}
             <li><a href="/support" class="text-blue-600 dark:text-blue-400 hover:underline">{{ _("footer.support") }}</a></li>
+            {% endif %}
           </ul>
         </nav>
         {% set footer_version = app_version|default(version, true) ~ (' "' ~ release_name ~ '"' if release_name else '') %}
@@ -532,6 +540,7 @@
       </div>
     </footer>
 
+    {% if not home_mode() %}
     <!-- Cookie Notice Banner -->
     <!-- DocuElevate uses only strictly necessary session cookies (no tracking/analytics).
          Under GDPR Art. 5(3) ePrivacy Directive, strictly necessary cookies do not require
@@ -544,8 +553,9 @@
          aria-label="{{ _('cookie.notice_label') }}">
       <p class="text-center sm:text-left">
         {{ _("cookie.notice") }}
-        <a href="/cookies" class="underline hover:text-blue-300 ml-1">{{ _("cookie.policy_link") }}</a> &middot;
-        <a href="/privacy" class="underline hover:text-blue-300 ml-1">{{ _("cookie.privacy_link") }}</a>
+        <a href="/cookies" class="underline hover:text-blue-300 ml-1">{{ _("cookie.policy_link") }}</a>
+        {% if legal_pages_enabled() %}&middot;
+        <a href="/privacy" class="underline hover:text-blue-300 ml-1">{{ _("cookie.privacy_link") }}</a>{% endif %}
       </p>
       <button
         id="cookieNoticeAccept"
@@ -571,6 +581,7 @@
         }
       })();
     </script>
+    {% endif %}
 
     <!-- i18n strings for common.js (user menu) -->
     <script>

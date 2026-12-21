@@ -390,6 +390,7 @@
         </div>
       </div>
 
+      {% if legal_pages_enabled() %}
       <div class="bg-white shadow rounded-lg">
         <button type="button"
                 class="w-full flex justify-between items-center px-6 py-4 text-left font-medium text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400 rounded-lg"
@@ -402,6 +403,7 @@
         <div id="faq-5" x-show="open === 5" x-collapse class="px-6 pb-4 text-gray-600 text-sm leading-relaxed">
           {{ _("help.faq_5_a_pre") }}<a href="/privacy" class="text-blue-600 hover:underline">{{ _("help.privacy_notice") }}</a>{{ _("help.faq_5_a_post") }}
         </div>
+      {% endif %}
       </div>
 
     </div>

@@ -66,9 +66,9 @@
     <p class="mt-2 text-sm text-gray-700 dark:text-gray-300">{{ _("processors.own_body") }}</p>
   </section>
 
-  <p class="mt-6 text-sm text-gray-600 dark:text-gray-400">
+  {% if legal_pages_enabled() %}<p class="mt-6 text-sm text-gray-600 dark:text-gray-400">
     {{ _("processors.more_in_policy") }}
     <a href="/privacy#third-parties" class="text-blue-600 dark:text-blue-400 underline">{{ _("processors.privacy_policy_link") }}</a>
-  </p>
+  </p>{% endif %}
 </div>
 {% endblock %}

@@ -10,7 +10,7 @@ docker run -d --name docuelevate \
   ghcr.io/christianlouis/docuelevate:lite
 ```
 
-Open `http://<host>:8000`, sign in as `admin` and read the first password with:
+Open `http://<host>:8000`. You land on the sign-in page, which also shows how to find the first password. Sign in as `admin` and read the password with:
 
 ```bash
 docker exec docuelevate cat /data/secrets/admin_password
@@ -73,6 +73,7 @@ All normal settings from the [Configuration Guide](ConfigurationGuide.md) work a
 | `PUID` / `PGID` | `1000` / `1000` | User and group the processes run as, and owner of `/data`. On Synology often `1026` / `100`. |
 | `LITE_WORKER_CONCURRENCY` | `2` | Documents processed at the same time. Use `1` on devices with 2 GB RAM. |
 | `DOCUELEVATE_DATA_DIR` | `/data` | Where everything is stored. |
+| `HOME_MODE` | `true` | Visitors go straight to the sign-in page. There are no plans and no plan limits, and prices, imprint, support page, terms, privacy policy and cookie notice of the hosted service are not shown (with open registration on, terms and privacy policy stay, because people must accept them). |
 | `EXTERNAL_HOSTNAME` | `localhost:8000` | Host name and port users open; used for links in mails and the mobile app. Set it to the address in your browser, for example `192.168.1.20:8000`: any other host name is refused with `Invalid host header`. |
 
 The container can also run with `--user 1000:1000`; then `/data` must already belong to that user.

@@ -9,6 +9,7 @@ from app.config import Settings
 from app.config import settings as _settings
 from app.models import UserIntegration, UserProfile
 from app.utils.config_validator.providers import get_provider_status
+from app.utils.features import home_mode
 from app.utils.subscription import TIER_DEFAULTS, get_all_tiers
 from app.views.base import APIRouter, get_db, require_login, templates
 
@@ -136,7 +137,8 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
             "instance_label": instance_label,
             "suggested_storage_path": _settings.default_storage_path,
             "tiers": tiers,
-            "is_complimentary": bool(profile and profile.is_complimentary),
+            "is_complimentary": home_mode() or bool(profile and profile.is_complimentary),
+            "skip_plan": home_mode(),
             "ai_configured": ai_configured,
         },
     )

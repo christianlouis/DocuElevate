@@ -3117,6 +3117,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "home_mode": {
+        "category": "Feature Flags",
+        "description": (
+            "For an installation at home: no advertising start page, no prices and no legal pages of the hosted "
+            "service. Visitors go straight to the sign-in page. Default: False (the lite image sets it to True)."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "feature_sharing": {
         "category": "Feature Flags",
         "description": (

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.config import settings
-from app.utils.features import feature_availability
+from app.utils.features import feature_availability, home_mode
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
                 "plans",
                 "/admin/plans",
                 "fas fa-layer-group",
-                enabled=lambda: bool(settings.multi_user_enabled),
+                enabled=lambda: bool(settings.multi_user_enabled) and not home_mode(),
             ),
         ),
     ),

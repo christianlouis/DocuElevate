@@ -26,6 +26,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.utils.features import home_mode
 
 logger = logging.getLogger(__name__)
 
@@ -252,6 +253,29 @@ TIER_DEFAULTS["free"].update({"currency": "EUR", "max_seats": 1})
 for _legacy in LEGACY_TIER_DEFAULTS.values():
     _legacy.update({"currency": "USD", "max_seats": 1})
 
+# What everybody has in home mode: 0 means unlimited. Never stored, listed or sold.
+HOME_TIER: dict[str, Any] = {
+    **TIER_DEFAULTS["friends"],
+    "id": "home",
+    "name": "Home",
+    "tagline": "",
+    "price_monthly": 0,
+    "price_yearly": 0,
+    "trial_days": 0,
+    "highlight": False,
+    "lifetime_file_limit": 0,
+    "daily_upload_limit": 0,
+    "monthly_upload_limit": 0,
+    "max_storage_destinations": 0,
+    "max_ocr_pages_monthly": 0,
+    "max_file_size_mb": 0,
+    "max_mailboxes": 0,
+    "max_seats": 0,
+    "api_access": True,
+    "features": [],
+    "badge": None,
+}
+
 # Every plan id that is valid for an account (current catalogue plus former plans)
 TIERS = {**LEGACY_TIER_DEFAULTS, **TIER_DEFAULTS}
 
@@ -315,7 +339,12 @@ def _plan_to_dict(plan: Any) -> dict[str, Any]:
 
 
 def get_tier(tier_id: str, db: Session | None = None) -> dict[str, Any]:
-    """Return plan config dict; DB-first when db is provided, falls back to TIER_DEFAULTS."""
+    """Return plan config dict; DB-first when db is provided, falls back to TIER_DEFAULTS.
+
+    At home nobody buys a plan, so home mode returns one plan without limits for everybody.
+    """
+    if home_mode():
+        return dict(HOME_TIER)
     if db is not None:
         from app.models import SubscriptionPlan
 

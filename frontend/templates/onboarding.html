@@ -24,14 +24,14 @@
            :style="`width: ${progressPercent}%`" aria-hidden="true"></div>
 
       <template x-for="(label, i) in stepLabels" :key="i">
-        <div class="flex flex-col items-center z-10" role="listitem">
+        <div class="flex flex-col items-center z-10" role="listitem" x-show="!(skipPlan && i === 2)">
           <div class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-all duration-300 bg-white"
                :class="i + 1 < step ? 'bg-indigo-600 border-indigo-600 text-white' : i + 1 === step ? 'border-indigo-600 text-indigo-600' : 'border-gray-300 text-gray-400'"
                :aria-current="i + 1 === step ? 'step' : undefined">
             <span x-show="i + 1 < step" aria-label="{{ _('onboarding.completed_aria') }}">
               <i class="fas fa-check text-xs" aria-hidden="true"></i>
             </span>
-            <span x-show="i + 1 >= step" x-text="i + 1" aria-hidden="true"></span>
+            <span x-show="i + 1 >= step" x-text="skipPlan && i > 2 ? i : i + 1" aria-hidden="true"></span>
           </div>
           <span class="text-xs mt-1 hidden sm:block transition-all duration-300"
                 :class="i + 1 === step ? 'text-indigo-600 font-semibold' : 'text-gray-400'"
@@ -454,6 +454,7 @@
               <span x-show="spaceMode === 'personal'">{{ _("onboarding.personal_space_ready") }}</span>
               <span x-show="spaceMode === 'shared'">{{ _("onboarding.shared_space_summary") }} <strong x-text="tribeName"></strong></span>
             </li>
+            {% if not skip_plan %}
             <li class="flex items-center gap-3 text-gray-700">
               <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center shrink-0">
                 <i class="fas fa-check text-green-600 text-sm" aria-hidden="true"></i>
@@ -464,6 +465,7 @@
               <span>{{ _("onboarding.plan_selected") }} <strong x-text="tierLabel(selectedTier)"></strong></span>
               {% endif %}
             </li>
+            {% endif %}
             <li class="flex items-center gap-3 text-gray-700">
               <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 {{ 'bg-green-100' if ai_configured else 'bg-amber-100' }}">
                 <i class="fas {{ 'fa-check text-green-600' if ai_configured else 'fa-minus text-amber-700' }} text-sm" aria-hidden="true"></i>
@@ -513,10 +515,12 @@
             <i class="fas fa-circle-info text-indigo-600 mr-1" aria-hidden="true"></i>
             {{ _("onboarding.review_deferred_hint") }}
           </p>
+          {% if legal_pages_enabled() %}
           <label class="flex items-start gap-2 text-sm text-gray-700 mb-5">
             <input type="checkbox" x-model="legalAccepted" class="mt-1">
             <span>{{ _('onboarding.legal_accept') }} <a :href="capabilities?.terms_url" target="_blank" rel="noopener" class="text-blue-600 underline">{{ _('onboarding.legal_terms') }}</a> &amp; <a :href="capabilities?.privacy_url" target="_blank" rel="noopener" class="text-blue-600 underline">{{ _('onboarding.legal_privacy') }}</a>.</span>
           </label>
+          {% endif %}
           <button type="button" @click="goNext()"
                   :disabled="loading || !legalAccepted || !capabilities"
                   class="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold rounded-xl transition min-h-[44px]">
@@ -574,7 +578,7 @@ function onboardingWizard() {
     loading: false,
     error: '',
     capabilities: null,
-    legalAccepted: false,
+    legalAccepted: {{ (not legal_pages_enabled()) | tojson }},
 
     // Form data – pre-populated from Jinja2 context
     displayName: '{{ user.name | default("") | e }}',
@@ -593,6 +597,8 @@ function onboardingWizard() {
     completedTopics: [],
     skippedTopics: [],
     complimentary: {{ is_complimentary | tojson }},
+    // At home there are no plans, so step 3 is left out.
+    skipPlan: {{ skip_plan | default(false) | tojson }},
 
     get progressPercent() {
       return ((this.step - 1) / (this.totalSteps - 1)) * 100;
@@ -655,7 +661,7 @@ function onboardingWizard() {
           if (!this.selectedDestination && this.configuredDestinationIds.length === 1) {
             this.selectedDestination = this.configuredDestinationIds[0];
           }
-          if (data.step) this.step = Math.max(1, Math.min(this.totalSteps, data.step));
+          if (data.step) this.step = this.withoutPlan(Math.max(1, Math.min(this.totalSteps, data.step)), 1);
         }
       } catch (_) {
         // Non-fatal: proceed with defaults
@@ -673,7 +679,7 @@ function onboardingWizard() {
     async goBack() {
       if (this.step <= 1) return;
       this.error = '';
-      const previousStep = this.step - 1;
+      const previousStep = this.withoutPlan(this.step - 1, -1);
       try { await this.persistProgress(previousStep); this.step = previousStep; }
       catch (_) { this.error = onboardingI18n.progressSaveFailed; }
     },
@@ -698,14 +704,14 @@ function onboardingWizard() {
 
     async advance(topic = null) {
       this.error = '';
-      const nextStep = Math.min(this.totalSteps, this.step + 1);
+      const nextStep = this.withoutPlan(Math.min(this.totalSteps, this.step + 1), 1);
       try { await this.persistProgress(nextStep, topic, null); this.step = nextStep; }
       catch (_) { this.error = onboardingI18n.progressSaveFailed; }
     },
 
     async skip(topic) {
       this.error = '';
-      const nextStep = Math.min(this.totalSteps, this.step + 1);
+      const nextStep = this.withoutPlan(Math.min(this.totalSteps, this.step + 1), 1);
       try { await this.persistProgress(nextStep, null, topic); this.step = nextStep; }
       catch (_) { this.error = onboardingI18n.progressSaveFailed; }
     },
@@ -737,6 +743,10 @@ function onboardingWizard() {
         }
       } catch (_) { this.error = onboardingI18n.networkError; }
       finally { this.loading = false; }
+    },
+
+    withoutPlan(step, direction) {
+      return this.skipPlan && step === 3 ? step + direction : step;
     },
 
     async savePlan() {

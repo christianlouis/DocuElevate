@@ -79,7 +79,7 @@
       {{ _("about.legal_description") }}
     </p>
     <div class="flex space-x-4">
-      <a href="/privacy" class="text-blue-600 hover:underline">{{ _("about.legal_privacy") }}</a>
+      {% if legal_pages_enabled() %}<a href="/privacy" class="text-blue-600 hover:underline">{{ _("about.legal_privacy") }}</a>{% endif %}
       <a href="/license" class="text-blue-600 hover:underline">{{ _("about.legal_license") }}</a>
     </div>
   </section>
