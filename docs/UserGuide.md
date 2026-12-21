@@ -516,6 +516,16 @@ To find documents that still need a delivery, filter the Files page by **Status:
 
 > **Tip:** When documents are being processed, a blue banner appears at the top of the Files page showing how many items are queued or currently processing. Files will appear in the list once their processing completes. Admins can click "View Queue" in the banner to open the Queue Monitor dashboard.
 
+### Merge single-page scans
+
+Older scans sometimes hold one letter as several files, one page each. Open `/files/merges` (linked from the split proposals page, and from the Documents page while proposals are open):
+
+1. Click **Check only** to see how many of your recent single-page files look like pages of one document. Nothing is saved.
+2. Click **Find and keep proposals** to keep the proposals for review.
+3. Each proposal shows the first page of every file in the order they would be merged. Click **Merge** to create one new document from them, or **Not one document** to drop the proposal.
+
+The merged document is filed and delivered like any new document. The single files stay as they are, so you can delete them yourself once the merged one looks right. Only your own files of the same Tribe and privacy setting that arrived within a few minutes of each other are proposed together.
+
 ## Queue Monitor (Admin)
 
 The **Queue Monitor** dashboard provides real-time visibility into the document processing pipeline. It is available to admin users under **Admin → Queue Monitor** in the navigation bar.

@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}{{ _("merges.page_title") }}{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-6xl px-4 py-6" x-data="mergeReview()" x-init="load(true)">
+  {% call ui.page_header(_("merges.heading"), subtitle=_("merges.intro"), icon="fas fa-object-group") %}
+    {{ ui.button(_("splits.back_to_files"), variant="secondary", href="/files", icon="fas fa-arrow-left", size="sm") }}
+  {% endcall %}
+
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="{{ _('merges.tabs_aria') }}">
+      <template x-for="tab in tabs" :key="tab.key">
+        <button type="button" role="tab" :aria-selected="statusFilter === tab.key"
+                class="rounded-full border px-3 py-1.5 text-sm font-medium transition"
+                :class="statusFilter === tab.key ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200'"
+                @click="setStatus(tab.key)" x-text="tab.label"></button>
+      </template>
+    </div>
+    <div class="ml-auto flex flex-wrap gap-2">
+      <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+              :disabled="scanning" @click="runScan(true)">
+        <i class="fas fa-magnifying-glass" aria-hidden="true"></i> {{ _("merges.btn_dry_run") }}</button>
+      <button type="button" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              :disabled="scanning" @click="runScan(false)">
+        <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i> {{ _("merges.btn_scan") }}</button>
+    </div>
+  </div>
+
+  <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">{{ _("merges.what_happens") }}</p>
+
+  <template x-if="scanResult">
+    <div class="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900 dark:border-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-100" role="status"
+         x-text="scanText()"></div>
+  </template>
+  <template x-if="error">
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert" x-text="error"></div>
+  </template>
+
+  <template x-if="!loading && !items.length && !error">
+    <div>{{ ui.empty_state(_("merges.empty_title"), description=_("merges.empty_body"), icon="fas fa-object-group") }}</div>
+  </template>
+
+  <ul class="space-y-6">
+    <template x-for="item in items" :key="item.id">
+      <li class="rounded-xl bg-white p-4 shadow dark:bg-gray-800">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-semibold text-gray-900 dark:text-gray-100" x-text="fmt(i18n.files, item.files.length)"></p>
+            <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+              <span x-show="item.confidence !== null" x-text="fmt(i18n.confidence, Math.round((item.confidence || 0) * 100))"></span>
+              <template x-for="reason in item.reasons" :key="reason">
+                <span x-text="i18n.reasons[reason] || reason"></span>
+              </template>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <template x-if="item.status === 'proposed'">
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        :disabled="busy === item.id" @click="decide(item, 'apply')">
+                  <i class="fas fa-check" aria-hidden="true"></i> {{ _("merges.btn_apply") }}</button>
+                <button type="button" class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                        :disabled="busy === item.id" @click="decide(item, 'reject')">
+                  <i class="fas fa-xmark" aria-hidden="true"></i> {{ _("merges.btn_reject") }}</button>
+              </div>
+            </template>
+            <template x-if="item.status !== 'proposed'">
+              <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100"
+                    x-text="i18n.status[item.status] || item.status"></span>
+            </template>
+            <template x-if="item.merged_file_id">
+              <a :href="'/files/' + item.merged_file_id" class="text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-300">{{ _("merges.open_merged") }}</a>
+            </template>
+          </div>
+        </div>
+
+        <ol class="mt-4 flex flex-wrap gap-3">
+          <template x-for="(file, index) in item.files" :key="file.id">
+            <li class="w-28">
+              <a :href="'/files/' + file.id" class="block overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-600"
+                 :title="file.filename || ('#' + file.id)">
+                <img alt="" x-init="queueThumb($el, thumb(file.id, 160))" width="96" height="136"
+                     class="h-36 w-full object-contain" :alt="fmt(i18n.pageTitle, index + 1)">
+              </a>
+              <p class="mt-1 truncate text-xs text-gray-600 dark:text-gray-300">
+                <span class="font-semibold" x-text="(index + 1) + '.'"></span>
+                <span x-text="file.filename || ('#' + file.id)"></span>
+              </p>
+            </li>
+          </template>
+        </ol>
+      </li>
+    </template>
+  </ul>
+
+  <div class="mt-6 flex justify-center" x-show="items.length < total">
+    {{ ui.button(_("splits.load_more"), variant="secondary", attrs={"@click": "load(false)", ":disabled": "loading"}) }}
+  </div>
+  <p class="mt-4 text-center text-sm text-gray-400" x-show="loading">{{ _("splits.loading") }}</p>
+</div>
+
+<script>
+function mergeReview() {
+  const i18n = {{ {
+    "files": _("merges.meta_files"),
+    "confidence": _("splits.meta_confidence"),
+    "pageTitle": _("splits.page_title_n"),
+    "failed": _("splits.failed"),
+    "dryRunResult": _("merges.dry_run_result"),
+    "scanResult": _("merges.scan_result"),
+    "proposed": _("merges.tab_proposed"),
+    "applied": _("merges.tab_applied"),
+    "rejected": _("merges.tab_rejected"),
+    "status": {
+      "applying": _("merges.status_applying"),
+      "applied": _("merges.status_applied"),
+      "rejected": _("merges.status_rejected"),
+    },
+    "reasons": {
+      "page_numbering_continues": _("merges.reason_numbering"),
+      "same_letterhead_no_new_letter": _("merges.reason_letterhead"),
+    },
+  } | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const PAGE_SIZE = 10;
+
+  // Load page images a few at a time and only when they come into view (see the split review page).
+  const MAX_PARALLEL_THUMBS = 3;
+  const waiting = [];
+  let inFlight = 0;
+  const pump = () => {
+    while (inFlight < MAX_PARALLEL_THUMBS && waiting.length) {
+      const { el, url } = waiting.shift();
+      if (!el.isConnected) continue;
+      inFlight += 1;
+      const done = () => { inFlight -= 1; pump(); };
+      el.addEventListener('load', done, { once: true });
+      el.addEventListener('error', done, { once: true });
+      el.src = url;
+    }
+  };
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      waiting.push({ el: entry.target, url: entry.target.dataset.thumb });
+    });
+    pump();
+  }, { rootMargin: '200px' }) : null;
+
+  return {
+    i18n,
+    tabs: [
+      { key: 'proposed', label: i18n.proposed },
+      { key: 'applied', label: i18n.applied },
+      { key: 'rejected', label: i18n.rejected },
+    ],
+    statusFilter: 'proposed',
+    items: [], total: 0, loading: false, scanning: false, scanResult: null, error: '', busy: null,
+
+    queueThumb(el, url) {
+      el.dataset.thumb = url;
+      if (observer) { observer.observe(el); } else { waiting.push({ el, url }); pump(); }
+    },
+    fmt(text, n) { return String(text).replace('{n}', n); },
+    thumb(fileId, width) {
+      return '/api/files/' + encodeURIComponent(fileId) + '/pages/1/thumbnail?width=' + width;
+    },
+    scanText() {
+      const r = this.scanResult;
+      const text = r.dry_run ? i18n.dryRunResult : i18n.scanResult;
+      return String(text).replace('{files}', r.candidates).replace('{proposals}', r.proposals.length).replace('{stored}', r.stored);
+    },
+    setStatus(key) { this.statusFilter = key; this.load(true); },
+
+    async load(reset) {
+      this.loading = true;
+      this.error = '';
+      const offset = reset ? 0 : this.items.length;
+      const params = new URLSearchParams({ status: this.statusFilter, limit: PAGE_SIZE, offset });
+      try {
+        const response = await fetch('/api/document-merges?' + params.toString(), { credentials: 'same-origin' });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = await response.json();
+        this.items = reset ? data.items : this.items.concat(data.items);
+        this.total = data.total;
+      } catch (err) {
+        this.error = i18n.failed;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async runScan(dryRun) {
+      this.scanning = true;
+      this.error = '';
+      try {
+        const response = await fetch('/api/document-merges/scan', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify({ dry_run: dryRun }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        this.scanResult = await response.json();
+        if (!dryRun) { this.statusFilter = 'proposed'; await this.load(true); }
+      } catch (err) {
+        this.error = i18n.failed;
+      } finally {
+        this.scanning = false;
+      }
+    },
+
+    async decide(item, action) {
+      this.busy = item.id;
+      this.error = '';
+      try {
+        const response = await fetch('/api/document-merges/' + encodeURIComponent(item.id) + '/' + action, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRF-Token': csrf() },
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        this.items = this.items.filter((other) => other.id !== item.id);
+        this.total = Math.max(0, this.total - 1);
+      } catch (err) {
+        this.error = i18n.failed;
+      } finally {
+        this.busy = null;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

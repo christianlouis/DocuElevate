@@ -388,6 +388,33 @@ class DocumentSplitProposal(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class DocumentMergeProposal(Base):
+    """A proposal to merge single-page files that are pages of one document (#1394).
+
+    ``file_ids`` is the JSON list of the source files in page order; ``merge_key`` is the same ids sorted and
+    joined, so one set of files is proposed once. ``status`` is ``proposed``, ``applying``, ``applied`` or
+    ``rejected``. Applying writes one new file (``merged_file_id``); the source files stay as they are.
+    """
+
+    __tablename__ = "document_merge_proposals"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    first_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    merge_key = Column(String(500), nullable=False, unique=True)
+    file_ids = Column(Text, nullable=False)
+    status = Column(String(20), nullable=False, default="proposed", server_default="proposed", index=True)
+    confidence = Column(Float, nullable=True)
+    reasons = Column(Text, nullable=True)
+    merger_version = Column(Integer, nullable=False)
+    merged_file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True)
+    merged_path = Column(Text, nullable=True)
+    merged_filehash = Column(String(64), nullable=True, index=True)
+    resolved_by = Column(String(255), nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class SeparatorSheet(Base):
     """A printed separator sheet that names a recipient (#1487).
 

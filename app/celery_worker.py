@@ -42,6 +42,7 @@ from app.tasks.dispatch_uploads import (  # noqa: F401
     reconcile_upload_states,
 )
 from app.tasks.document_bridge import deliver_document_bridge  # noqa: F401
+from app.tasks.document_merge import apply_document_merge  # noqa: F401
 from app.tasks.document_split import scan_split_candidates  # noqa: F401
 from app.tasks.dropbox_corpus_import import run_dropbox_corpus_import  # noqa: F401
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf  # noqa: F401

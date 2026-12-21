@@ -1188,6 +1188,26 @@ Store a verdict: `{"review": "correct" | "wrong" | "later" | null}` (`null` rese
 
 Page `page` (1-based) of the PDF the split check read, rendered with `pdftoppm` as PNG (`width` 60–1200). Goes through the owner filter.
 
+#### Merging single-page scans (`/files/merges`)
+
+The opposite of a split: older scans sometimes hold one letter as several files, one page each. The page **Documents → Merge single pages** (`/files/merges`, linked from the split review page) looks through the user's own recent single-page files and proposes runs of them as one document, in page order. Only files of the same owner, Tribe, privacy flag and way in that arrived at most 10 minutes apart are merged. Signals: page numbers that continue across files ("Seite 1 von 3" … "Seite 3 von 3", confidence 0.95 when complete) or the same letterhead without a new letter start (confidence 0.6). A page that restarts the numbering, starts another letter or follows a closing ends the run. No AI is used. The documents page shows a link with the number of open proposals.
+
+**POST** `/api/document-merges/scan`
+
+Body `{"dry_run": true, "limit": 1000}`. Looks at the caller's `limit` most recent single-page files (at most 5000). With `dry_run` (default) nothing is stored; otherwise new proposals are stored once per set of files. No document, share or destination changes either way. Returns `candidates`, `proposals` (`file_ids`, `confidence`, `reasons`) and `stored`.
+
+**GET** `/api/document-merges?status=proposed&limit=20&offset=0`
+
+The caller's proposals, newest first. `status` is `proposed`, `applying`, `applied`, `rejected` or `all`. Each item has `id`, `status`, `confidence`, `reasons`, `files` (page order, with `filename`) and `merged_file_id` once the new document exists.
+
+**POST** `/api/document-merges/{id}/apply`
+
+Writes one PDF with the pages in order and hands it to the normal intake, which creates a new document with its own metadata and delivery. The source files stay stored and downloadable. Returns `202`; a second call does nothing. The new document keeps the privacy flag of its sources. `404` for proposals of other users, `409` for rejected ones.
+
+**POST** `/api/document-merges/{id}/reject`
+
+Marks the proposal as wrong; the same set of files is not proposed again.
+
 #### Splitting new stack scans on ingest
 
 With `SPLIT_ON_INGEST_ENABLED` (off by default), every newly ingested PDF with two or more pages is checked before OCR, metadata extraction and delivery. When the check returns `proposed` with a confidence of at least `SPLIT_ON_INGEST_MIN_CONFIDENCE` (default 0.6) on which the AI agreed in every vote (`SPLIT_ON_INGEST_AI_VOTES`, default 2), DocuElevate writes one PDF per document (`<name>_part01of03.pdf`, …) and processes each as a new file with `split_parent_id` set to the scan. The scan keeps its immutable original, its proposal gets the status `applied`, and its remaining steps are marked skipped, so it is never delivered. A proposal below that confidence is kept as `needs_review` (detail `below_ingest_threshold:…`). In every other case (`single`, `needs_review`, `skipped`, `error`, or a failure while writing the parts) the scan continues through the normal pipeline in one piece. Files that already exist are never split automatically, and reprocessing a file does not trigger the check. Scans from IMAP mailboxes (for example scan-to-email from a multifunction printer) and bulk uploads get the check too, even though their intake creates the file record first; a retry of such an intake does not check the scan a second time. The proposal row doubles as an outbox: it is `checking` during the check and `applying` while the parts are handed on, and becomes `applied` only after every part is queued. The task acks late and retries when the broker refuses a message; the beat task `resume_stalled_splits` (every 15 minutes, only when the switch is on) restarts scans left in `checking` or `applying` for more than 20 minutes and deletes the part files under `workdir/tmp/split-<file_id>` once every part has its own immutable original. Resuming never queues a part that already has a file record.

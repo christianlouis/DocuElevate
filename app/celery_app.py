@@ -115,6 +115,7 @@ celery.conf.task_routes = {
     "carveout_dry_run": {"queue": "document_processor"},
     "carveout_deliver": {"queue": "document_processor"},
     "split_incoming_document": {"queue": "document_processor"},
+    "apply_document_merge": {"queue": "document_processor"},
     "check_page_completeness": {"queue": "document_processor"},
     "resume_stalled_splits": {"queue": "default"},
     "app.tasks.*": {"queue": "document_processor"},

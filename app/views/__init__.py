@@ -27,6 +27,7 @@ from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
 from app.views.license_routes import router as license_router  # Add the license router
+from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
 from app.views.notifications import router as notifications_router
 from app.views.onboarding import router as onboarding_router
 from app.views.onedrive import router as onedrive_router
@@ -59,6 +60,7 @@ from app.views.wizard import router as wizard_router
 router = APIRouter()
 router.include_router(wizard_router)  # Wizard first (for /setup)
 router.include_router(split_review_router)  # /files/splits, before any /files/{file_id} route
+router.include_router(merge_review_router)  # /files/merges, before any /files/{file_id} route
 router.include_router(db_wizard_router)  # Database wizard
 router.include_router(admin_router)  # Admin area landing page
 router.include_router(admin_users_router)  # Admin user management
