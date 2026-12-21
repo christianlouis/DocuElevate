@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Chores
+
+- **deps**: Update mkdocs-material requirement from >=9.7.7 to >=9.8.2
+  ([#1383](https://github.com/christianlouis/DocuElevate/pull/1383),
+  [`8de881c`](https://github.com/christianlouis/DocuElevate/commit/8de881c2f36b617f8f8e695ec8f9cb5234ed957d))
+
+
 ## v0.274.17 (2026-12-21)
 
 ### Features
