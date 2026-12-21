@@ -3883,5 +3883,8 @@
   "admin_user_detail.audit": "Recent audit entries",
   "admin_user_detail.all_audit": "All audit entries",
   "admin_user_detail.revoke_confirm": "Revoke this access now? The account has to sign in again or create a new token.",
-  "admin_user_detail.revoke_failed": "Could not revoke. Reload the page and try again."
+  "admin_user_detail.revoke_failed": "Could not revoke. Reload the page and try again.",
+  "setup_hub.health_count": "{count} set up",
+  "setup_hub.health_attention": "{count} need attention",
+  "setup_hub.health_ok": "All working"
 }

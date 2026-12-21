@@ -65,7 +65,9 @@ The main menu has three entries:
 - **Documents**: For viewing, searching and managing processed documents
 - **Sources and destinations**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
-  account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan
+  account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan.
+  The cards for sources, storage destinations and email import say how many you have set up and how many
+  need attention (switched on but failing or paused); the card leads straight to that list
 
 ### Start page
 
