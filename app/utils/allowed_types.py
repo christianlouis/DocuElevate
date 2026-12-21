@@ -81,7 +81,15 @@ IMAGE_MIME_TYPES: set[str] = {
 # ---------------------------------------------------------------------------
 # Combined set – every MIME type accepted by the upload endpoints
 # ---------------------------------------------------------------------------
-ALLOWED_MIME_TYPES: set[str] = DOCUMENT_MIME_TYPES | IMAGE_MIME_TYPES
+# ---------------------------------------------------------------------------
+# E-invoice XML (#1559): accepted only when the content is an invoice
+# (XRechnung CII/UBL, ZUGFeRD).  convert_to_pdf renders it locally and refuses
+# any other XML, so these are not Gotenberg conversions.
+# ---------------------------------------------------------------------------
+EINVOICE_MIME_TYPES: set[str] = {"application/xml", "text/xml"}
+EINVOICE_EXTENSIONS: set[str] = {".xml"}
+
+ALLOWED_MIME_TYPES: set[str] = DOCUMENT_MIME_TYPES | IMAGE_MIME_TYPES | EINVOICE_MIME_TYPES
 
 # ---------------------------------------------------------------------------
 # File extensions (lower-case, with leading dot) accepted by Gotenberg
@@ -140,6 +148,8 @@ ALLOWED_EXTENSIONS: set[str] = {
     # Markdown
     ".md",
     ".markdown",
+    # E-invoice XML (content-checked, see EINVOICE_EXTENSIONS)
+    ".xml",
 }
 
 # ---------------------------------------------------------------------------
@@ -307,8 +317,10 @@ LOCAL_IMAGE_FORMATS = ("JPEG", "PNG", "TIFF", "GIF", "BMP", "WEBP")
 LOCAL_IMAGE_MIME_TYPES = frozenset(f"image/{fmt.lower()}" for fmt in LOCAL_IMAGE_FORMATS) | {"image/jpg"}
 LOCAL_IMAGE_EXTENSIONS = frozenset(f".{fmt.lower()}" for fmt in LOCAL_IMAGE_FORMATS) | {".jpg", ".tif"}
 
-CONVERSION_MIME_TYPES = frozenset(ALLOWED_MIME_TYPES - {"application/pdf"} - LOCAL_IMAGE_MIME_TYPES)
-CONVERSION_EXTENSIONS = frozenset(ALLOWED_EXTENSIONS - {".pdf"} - LOCAL_IMAGE_EXTENSIONS)
+CONVERSION_MIME_TYPES = frozenset(
+    ALLOWED_MIME_TYPES - {"application/pdf"} - LOCAL_IMAGE_MIME_TYPES - EINVOICE_MIME_TYPES
+)
+CONVERSION_EXTENSIONS = frozenset(ALLOWED_EXTENSIONS - {".pdf"} - LOCAL_IMAGE_EXTENSIONS - EINVOICE_EXTENSIONS)
 _CONVERSION_MIMES_LOWER = frozenset(mime.lower() for mime in CONVERSION_MIME_TYPES)
 
 

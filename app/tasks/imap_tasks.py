@@ -30,6 +30,8 @@ from app.utils.allowed_types import (
     DEFAULT_CATEGORIES,
     get_allowed_types_for_categories,
 )
+from app.utils.einvoice import syntax_of
+from app.utils.einvoice_pdf import embed_invoice_xml, is_xml, pair_mail_parts, pdf_has_invoice
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
 from app.utils.imap_bodystructure import bodystructure_proves_no_named_attachment, metadata_uid_and_structure
 from app.utils.junk_attachments import is_excluded_attachment
@@ -1402,7 +1404,7 @@ def fetch_attachments_and_enqueue(
     if effective_mime_types is None or effective_extensions is None:
         effective_mime_types, effective_extensions = get_allowed_types_for_categories(DEFAULT_CATEGORIES)
 
-    has_attachment = False
+    candidates: list[dict] = []
     for part_index, part in enumerate(email_message.walk()):
         if part.get_content_maintype() == "multipart":
             continue
@@ -1416,9 +1418,16 @@ def fetch_attachments_and_enqueue(
 
         mime_type = part.get_content_type()
         file_ext = os.path.splitext(filename)[1].lower()
+        # XML is taken only when its content is an e-invoice (#1559), whatever the profile's categories say.
+        xml_attachment = is_xml(filename, mime_type)
 
         # Accept file if it has an allowed MIME type, an allowed extension, OR is a PDF by extension
-        if mime_type not in effective_mime_types and file_ext not in effective_extensions and not is_pdf_by_extension:
+        if (
+            not xml_attachment
+            and mime_type not in effective_mime_types
+            and file_ext not in effective_extensions
+            and not is_pdf_by_extension
+        ):
             logger.info(
                 "Skipping attachment %s (MIME: %s, ext: %s) — not in effective allowed set",
                 filename,
@@ -1431,36 +1440,74 @@ def fetch_attachments_and_enqueue(
             logger.info("Skipping attachment %s — matches IMAP_ATTACHMENT_EXCLUDE_PATTERNS", filename)
             continue
 
+        payload = _decode_attachment_payload(part)
+        if payload is None:
+            raise ValueError("Attachment payload could not be decoded")
+        if xml_attachment and not syntax_of(payload):
+            logger.info("Skipping attachment %s — XML that is not an e-invoice", filename)
+            continue
+        candidates.append(
+            {
+                "index": part_index,
+                "filename": filename,
+                "mime_type": mime_type,
+                "file_ext": file_ext,
+                "is_pdf": mime_type == "application/pdf" or is_pdf_by_extension,
+                "invoice": xml_attachment,
+                "payload": payload,
+                "digest": hashlib.sha256(payload).hexdigest(),
+            }
+        )
+
+    # A PDF and its invoice XML in the same mail become one document: the XML goes into the PDF.
+    by_index = {candidate["index"]: candidate for candidate in candidates}
+    absorbed: set[int] = set()
+    for xml_index, pdf_index in pair_mail_parts(candidates).items():
+        pdf_part, xml_part = by_index[pdf_index], by_index[xml_index]
+        if pdf_has_invoice(pdf_part["payload"]):
+            absorbed.add(xml_index)  # the PDF already carries the invoice
+            continue
+        combined = embed_invoice_xml(pdf_part["payload"], xml_part["payload"])
+        if combined is not None:
+            pdf_part["payload"] = combined
+            absorbed.add(xml_index)
+            logger.info("Attached invoice XML %s to %s", xml_part["filename"], pdf_part["filename"])
+
+    has_attachment = False
+    for candidate in candidates:
+        if candidate["index"] in absorbed:
+            continue
+        filename = candidate["filename"]
+        mime_type = candidate["mime_type"]
+        payload = candidate["payload"]
+        is_pdf = candidate["is_pdf"]
         # Attachment names are untrusted.  Keep the original name for the
         # document record while writing only a basename inside the workdir.
         safe_filename = os.path.basename(filename.replace("\\", "/"))
         if safe_filename in {"", ".", ".."}:
             safe_filename = "attachment"
-        payload = _decode_attachment_payload(part)
-        if payload is None:
-            raise ValueError("Attachment payload could not be decoded")
         if ingestion_prefix:
             from app.tasks.imap_intake import prepare_imap_attachment
 
-            digest = hashlib.sha256(payload).hexdigest()
+            # The key uses the attachment as received, so a re-run after a merge stays idempotent.
             prepare_kwargs = dict(
                 owner_id=owner_id,
                 source_integration_id=source_integration_id,
-                idempotency_key=f"{ingestion_prefix}:{part_index}:{digest}",
+                idempotency_key=f"{ingestion_prefix}:{candidate['index']}:{candidate['digest']}",
                 filename=safe_filename,
                 payload=payload,
                 mime_type=mime_type,
-                is_pdf=mime_type == "application/pdf" or is_pdf_by_extension,
+                is_pdf=is_pdf,
             )
             prepare_imap_attachment(**prepare_kwargs, background=background)
         else:
             # Direct callers also need collision-free paths; scheduled imports
             # always use the durable intake path above.
             os.makedirs(settings.workdir, exist_ok=True)
-            fd, file_path = tempfile.mkstemp(prefix="imap-", suffix=file_ext, dir=settings.workdir)
+            fd, file_path = tempfile.mkstemp(prefix="imap-", suffix=candidate["file_ext"], dir=settings.workdir)
             with os.fdopen(fd, "wb") as stream:
                 stream.write(payload)
-            task = process_document if mime_type == "application/pdf" or is_pdf_by_extension else convert_to_pdf
+            task = process_document if is_pdf else convert_to_pdf
             task.delay(
                 file_path,
                 original_filename=safe_filename,

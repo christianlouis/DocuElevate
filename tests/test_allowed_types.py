@@ -6,6 +6,7 @@ from app.utils.allowed_types import (
     ALLOWED_EXTENSIONS,
     ALLOWED_MIME_TYPES,
     DOCUMENT_MIME_TYPES,
+    EINVOICE_MIME_TYPES,
     IMAGE_MIME_TYPES,
 )
 
@@ -15,8 +16,8 @@ class TestAllowedTypesStructure:
     """Structural sanity checks on the exported sets."""
 
     def test_allowed_mime_types_is_union(self):
-        """ALLOWED_MIME_TYPES must equal DOCUMENT_MIME_TYPES ∪ IMAGE_MIME_TYPES."""
-        assert ALLOWED_MIME_TYPES == DOCUMENT_MIME_TYPES | IMAGE_MIME_TYPES
+        """ALLOWED_MIME_TYPES must equal DOCUMENT ∪ IMAGE ∪ EINVOICE (#1559, content-checked XML)."""
+        assert ALLOWED_MIME_TYPES == DOCUMENT_MIME_TYPES | IMAGE_MIME_TYPES | EINVOICE_MIME_TYPES
 
     def test_sets_are_disjoint(self):
         """DOCUMENT_MIME_TYPES and IMAGE_MIME_TYPES should not overlap."""

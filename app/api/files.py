@@ -58,6 +58,7 @@ from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
+from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
 from app.utils.file_operations import hash_file
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
@@ -2901,6 +2902,14 @@ async def ui_upload(
     # Log the mapping between original and safe filename
     logger.info(f"Saved uploaded file '{safe_filename}' as '{target_filename}'")
     file_size = written_size
+
+    # Plain XML is accepted only when it is an e-invoice (#1559); anything else is refused as before.
+    if is_xml(safe_filename, file.content_type) and invoice_xml_from_file(target_path) is None:
+        os.remove(target_path)
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=translate("einvoice.not_an_invoice", detect_language(request)),
+        )
 
     # ── Early duplicate rejection ──────────────────────────────────────────
     # Check for exact duplicates (same SHA-256 hash) BEFORE enqueuing a
