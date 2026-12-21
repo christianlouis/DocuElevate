@@ -6,7 +6,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
-{% from "components/facts.html" import fact_row with context %}
+{% from "components/facts.html" import fact_row, payment_dialog with context %}
 {% set group_titles = {
   "overdue": _("upcoming.group_overdue"),
   "this_week": _("upcoming.group_this_week"),
@@ -16,6 +16,7 @@
 } %}
 <div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="upcomingPage({{ (current_locale | default('en')) | tojson }})">
   {% call ui.page_header(_("upcoming.title"), subtitle=_("upcoming.intro"), icon="fas fa-calendar-check") %}
+    {{ ui.button(_("contracts.title"), href="/contracts", variant="secondary", icon="fas fa-file-signature") }}
     {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
   {% endcall %}
 
@@ -44,5 +45,6 @@
       </ul>
     </section>
   </template>
+  {{ payment_dialog() }}
 </div>
 {% endblock %}

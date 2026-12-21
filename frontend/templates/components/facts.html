@@ -19,6 +19,9 @@
       </p>
       {% endif %}
     </div>
+    <template x-if="fact.can_pay">
+      {{ ui.button(_("payment.pay"), size="sm", icon="fas fa-qrcode", attrs={"@click": "openPay(fact)", ":disabled": "busy"}) }}
+    </template>
     {% if can_edit %}
     <div class="flex flex-wrap gap-2">
       <template x-if="fact.status === 'open'">
@@ -55,4 +58,62 @@
   </form>
   {% endif %}
 </li>
+{%- endmacro %}
+
+
+{# Payment dialog (#1527): an EPC QR code for the person's banking app plus the values as text. Needs the
+   pay state from factsBase() in /static/js/facts.js. DocuElevate never initiates a payment. #}
+{% macro payment_dialog() -%}
+{% import "components/ui.html" as ui %}
+<script>
+  window.PAYMENT_LABELS = {{ {
+    "payee": _("payment.payee"),
+    "iban": _("payment.iban"),
+    "amount": _("payment.amount"),
+    "reference": _("payment.reference"),
+    "unavailable_default": _("payment.unavailable_default"),
+    "unavailable": {
+      "not_eur": _("payment.unavailable_not_eur"),
+      "invalid_iban": _("payment.unavailable_invalid_iban"),
+    },
+  } | tojson }};
+</script>
+<div x-show="pay" style="display: none" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+     role="dialog" aria-modal="true" aria-labelledby="payment-dialog-title" @keydown.escape.window="pay && closePay()">
+  <div class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800" @click.outside="closePay()">
+    <template x-if="pay && !pay.askPaid">
+      <div>
+        <h2 id="payment-dialog-title" class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ _("payment.title") }}</h2>
+        <p class="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900">{{ _("payment.check_warning") }}</p>
+        <template x-if="pay.qr">
+          <img :src="pay.qr" alt="{{ _('payment.qr_alt') }}" class="mx-auto my-4 h-56 w-56">
+        </template>
+        <p class="my-3 text-sm text-gray-600 dark:text-gray-300" x-show="!pay.qr" x-text="payUnavailable(pay.qr_unavailable)"></p>
+        <dl class="space-y-2 text-sm">
+          <template x-for="row in payRows()" :key="row.key">
+            <div class="flex items-center justify-between gap-2">
+              <dt class="text-gray-500 dark:text-gray-400" x-text="row.label"></dt>
+              <dd class="flex min-w-0 items-center gap-2">
+                <span class="truncate font-mono text-gray-900 dark:text-gray-100" x-text="row.value"></span>
+                <button type="button" class="text-indigo-700 hover:underline dark:text-indigo-300" @click="copyValue(row.value)">{{ _("payment.copy") }}</button>
+              </dd>
+            </div>
+          </template>
+        </dl>
+        <div class="mt-4 flex justify-end">
+          {{ ui.button(_("payment.close"), variant="secondary", size="sm", attrs={"@click": "closePay()"}) }}
+        </div>
+      </div>
+    </template>
+    <template x-if="pay && pay.askPaid">
+      <div>
+        <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ _("payment.mark_paid_question") }}</h2>
+        <div class="mt-4 flex justify-end gap-2">
+          {{ ui.button(_("payment.mark_paid_yes"), size="sm", icon="fas fa-check", attrs={"@click": "markPaid()", ":disabled": "busy"}) }}
+          {{ ui.button(_("payment.mark_paid_no"), variant="secondary", size="sm", attrs={"@click": "pay = null"}) }}
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
 {%- endmacro %}

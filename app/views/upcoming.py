@@ -14,3 +14,10 @@ router = APIRouter(dependencies=[Depends(require_feature("tax_and_deadlines"))])
 def upcoming_page(request: Request) -> HTMLResponse:
     """Render the shell; the list itself comes from ``GET /api/facts`` so that actions can refresh it."""
     return templates.TemplateResponse("upcoming.html", {"request": request})
+
+
+@router.get("/contracts", include_in_schema=False)
+@require_login
+def contracts_page(request: Request) -> HTMLResponse:
+    """Render the contracts overview (#1531); the rows come from ``GET /api/contracts``."""
+    return templates.TemplateResponse("contracts.html", {"request": request})

@@ -1860,6 +1860,7 @@ A processed document can carry facts: things the reader must do or know by a dat
 | `POST /api/files/{id}/facts` | Add a fact by hand. Needs `kind` and `label`; `due_date` is required except for `payment_due`; an amount needs `currency`. |
 | `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. |
 | `DELETE /api/facts/{id}` | Delete a fact that was created by hand. Facts from extraction can only be dismissed (`409`). |
+| `GET /api/facts/{id}/payment` | Payment values of a `payment_due` fact (`payee`, `iban`, `amount`, `currency`, `reference`) and an EPC QR code (`qr`, SVG data URI) for banking apps. Only for the document's owner, otherwise `404`. |
 
 `kind` is one of `payment_due`, `deadline`, `appointment`, `contract_end`, `cancel_by`, `price_change`. Dates are
 `YYYY-MM-DD`, amounts are integer cents. The IBAN is checked (mod 97) and stored encrypted. Reading needs
@@ -1868,6 +1869,51 @@ from extraction are replaced; facts a person edited, finished or dismissed stay.
 the past is stored as `done`. Advertising and newsletters never get facts, and nothing is extracted while AI is
 switched off for the account.
 
+The IBAN is decrypted only for the document's owner; other members who can see the document get `iban: null`.
+`can_pay` is true on the owner's open `payment_due` facts.
+
+**Pay with a banking app.** The document page and the "Coming up" list show **Pay** on such a fact. The dialog
+shows an EPC QR code ("GiroCode", EPC069-12 version 002, UTF-8, SEPA credit transfer, error correction M) plus
+the values as text with copy buttons, and reminds the reader to check payee and amount against the letter,
+because AI read them. No QR code is drawn when payee, IBAN or amount is missing, the IBAN fails the check or the
+amount is not in euros (`qr_unavailable` says why); the text values are still shown. After closing, the dialog
+asks whether to mark the fact as paid. DocuElevate never initiates a payment and never talks to a bank.
+
+**Dates in older documents.** Documents filed before facts existed have none. On **Account → Calendar** a user
+picks a start day (default: twelve months back), sees how many of their own documents a run would read and
+roughly how many AI tokens it uses, and starts it. A run reads only documents with stored text, no facts yet,
+AI allowed and not advertising or a newsletter, asks the model only for facts at the lowest quality level, and
+never changes metadata or filenames. Batches of 10 run on the `document_processor` queue at
+`CORPUS_BACKFILL_TASK_PRIORITY`, behind new uploads. Each document is read once (`files.facts_checked_at`).
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/facts/backfill?since=YYYY-MM-DD` | `estimate` (`documents`, `approx_tokens`, `level`) and the latest run (`job`: `status`, `total`, `processed`, `facts_found`). |
+| `POST /api/facts/backfill` | Body `{"since": "YYYY-MM-DD"}`. Starts a run, or continues a stopped one. `202`. |
+| `POST /api/facts/backfill/stop` | Stops the open run after the current document; `404` without one. |
+
+Operators can run the same with `docuelevate facts backfill --owner <id> [--since YYYY-MM-DD] [--dry-run]`
+(the API token must belong to that account).
+
+
+## Contracts
+
+A contract groups the documents of one provider with one contract or customer number. When a contract, a policy
+or a price notice is filed (communication type `Vertrag`, a document type naming a contract, policy or price, or a
+`contract_end`, `cancel_by` or `price_change` fact) and has a reference number, DocuElevate joins it to the
+owner's contract with the same provider **and** the same reference, or suggests a new one. Matching never crosses
+providers and never guesses: no reference, no contract. `cancel_by` and `contract_end` facts set the dates; a
+`price_change` fact with an amount sets the new price and keeps the old one in the price history. Contracts a
+person edited keep their values.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. |
+| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
+| `POST /api/contracts/{id}/merge` | Body `{"other_id": n}`: move the other contract's documents and price history into this one. |
+
+Every endpoint works on the caller's own contracts; another user's get `404`. The page is `/contracts`, linked
+from "Coming up". Writing or sending a cancellation is not part of it.
 
 ## Tax relevance
 

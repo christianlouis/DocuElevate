@@ -516,6 +516,25 @@ To find documents that still need a delivery, filter the Files page by **Status:
 
 > **Tip:** When documents are being processed, a blue banner appears at the top of the Files page showing how many items are queued or currently processing. Files will appear in the list once their processing completes. Admins can click "View Queue" in the banner to open the Queue Monitor dashboard.
 
+### Deadlines and payments
+
+DocuElevate lists due dates, payments and contract dates it finds in your letters under **Deadlines**. On a payment
+with payee, IBAN and amount in euros, **Pay** opens a QR code ("GiroCode") that your banking app reads; check payee
+and amount against the letter before you confirm the transfer in your bank's app. Afterwards you can mark the
+payment as paid. DocuElevate never starts a payment itself. Only you, as the owner of the document, see the IBAN.
+
+Older documents have no dates yet. Open **Account → Calendar**, choose since when, and see how many documents a
+run would read before you click **Start**. You can stop it any time and continue later; titles and file names of
+those documents stay as they are.
+
+### Contracts
+
+**Contracts** (`/contracts`, linked from the deadlines list) shows insurance, phone, energy, subscriptions and rent
+as one row each: provider, price per period, since, renews on and cancel by, with the newest letter. A contract,
+policy or price notice with a contract number appears as a suggestion; confirm it, correct the values, merge two
+rows that are the same contract, or mark it ended. The top shows what your active contracts cost per month and the
+next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+
 ### Merge single-page scans
 
 Older scans sometimes hold one letter as several files, one page each. Open `/files/merges` (linked from the split proposals page, and from the Documents page while proposals are open):
