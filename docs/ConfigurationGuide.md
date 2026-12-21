@@ -1308,7 +1308,7 @@ Typical cases are photos of damage for an insurance claim, drawings, or screensh
 How it works:
 
 1. A document qualifies when its text has fewer than 15 words of three or more letters, or when the local text check marks it unusable (the same check as text repair above).
-2. The pages are rendered at 72 dpi, scaled to at most 1024 pixels on the long side and sent as JPEG with `detail: low`. The original file name and the owner's document language go with them.
+2. The pages are rendered at 72 dpi, scaled to at most 1024 pixels on the long side and sent as JPEG with `detail: low`. The original file name goes with them. The description is written in the language of legible text in the pictures, else of the file name, else the owner's document language.
 3. The model answers with the kind of content (photo, drawing, diagram, screenshot, scanned text, blank), a description of two to five sentences, and short legible text such as signs or labels.
 4. Metadata extraction reads this description instead of the noise, so title, tags, category and the short description fit the pictures. The answer is stored under `image_description` in the document's metadata. The OCR text itself is not changed.
 

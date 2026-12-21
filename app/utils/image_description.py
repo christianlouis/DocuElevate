@@ -39,7 +39,7 @@ IMAGE_DESCRIPTION_SYSTEM_PROMPT = (
     "the pages show in a few factual sentences: objects, places, damage, people's roles (never guess names "
     "or identities of people), and anything that hints at the purpose, such as an insurance claim or a "
     "product. Copy short legible text you can see (signs, labels, dates) into visible_text. Answer in the "
-    "language given by the user message. Reply with one JSON object only."
+    "language chosen by the rule in the user message. Reply with one JSON object only."
 )
 
 
@@ -141,7 +141,8 @@ def render_pages(path: Path, pages: list[int]) -> list[str]:
 def build_messages(images: list[str], original_name: str | None, language: str) -> list[dict[str, Any]]:
     """Return one chat request with the pictures attached as ``image_url`` parts."""
     instruction = (
-        f"Language for description: {language}.\n"
+        "Write the description in the language of the legible text in the pictures; "
+        f"if there is none, in the language of the file name; if that shows none either, in {language}.\n"
         f"Original file name (may hint at the content): {original_name or 'unknown'}\n"
         "Return JSON with these keys: "
         '"is_picture" (true if the pages are mainly pictures, false if they are a text document), '
@@ -203,6 +204,6 @@ def describe_document(
         return None
     if not images:
         return None
-    messages = build_messages(images, original_name, language or "the language of any text in the pictures")
+    messages = build_messages(images, original_name, language or "English")
     content = provider.chat_completion(messages=messages, model=model, temperature=0)
     return parse_description(content, pages)
