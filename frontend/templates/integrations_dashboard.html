@@ -547,6 +547,7 @@
               <div>
                 <label for="s3-prefix" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_prefix_label") }}</label>
                 <input id="s3-prefix" type="text" x-model="form.config.folder_prefix" placeholder="documents/" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              {% with field="form.config.folder_prefix" %}{% include "components/folder_template_help.html" %}{% endwith %}
               </div>
             </div>
             <div>
@@ -579,6 +580,7 @@
             <div>
               <label for="webdav-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
               <input id="webdav-folder" type="text" x-model="form.config.folder" placeholder="/Documents" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
             </div>
             <div>
               <label for="webdav-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
@@ -612,6 +614,7 @@
             <div>
               <label for="ftp-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.remote_path_label") }}</label>
               <input id="ftp-folder" type="text" x-model="form.config.folder" placeholder="/upload" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
             </div>
             <div>
               <label for="ftp-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
@@ -635,6 +638,7 @@
             <div>
               <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
               <input id="oauth-folder" type="text" x-model="form.config.folder" placeholder="/DocuElevate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
             </div>
             <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
               <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
@@ -1305,6 +1309,7 @@ const integrationI18n = {
 
 function integrationsDashboard() {
   const DEFAULT_STORAGE_PATH = {{ default_storage_path | tojson }};
+  const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
   const SOURCE_TYPES = ['IMAP', 'WATCH_FOLDER', 'WEBHOOK'];
@@ -1353,6 +1358,26 @@ function integrationsDashboard() {
   };
 
   return {
+    // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month}.
+    folderHasTemplate(value) {
+      return /\{[^{}]*\}/.test(value || '');
+    },
+    folderTemplateFill(value, year, month) {
+      const values = {
+        Eingangsjahr: year, intake_year: year, Dokumentjahr: year, document_year: year,
+        Monat: month, month: month,
+      };
+      return String(value || '').replace(/\{([^{}]*)\}/g, (match, name) => (name in values ? values[name] : match));
+    },
+    folderTemplatePreview(value) {
+      const now = new Date();
+      const year = String(now.getFullYear());
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      return FOLDER_TEMPLATE_PREVIEW
+        .replace('__TODAY__', this.folderTemplateFill(value, year, month))
+        .replace('__NEXT__', this.folderTemplateFill(value, String(now.getFullYear() + 1), '01'))
+        .replace('__YEAR__', String(now.getFullYear() + 1));
+    },
     integrations: [],
     adminTribes: [],
     quota: {

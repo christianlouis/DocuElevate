@@ -218,3 +218,7 @@ ONEDRIVE_TENANT_ID=87654321-4321-4321-4321-210987654321
 # No refresh token needed for app-only access
 ONEDRIVE_FOLDER_PATH=Documents/Uploads
 ```
+
+## Year folders that switch by themselves
+
+The destination folder can contain placeholders such as `{Eingangsjahr}`, for example `/Posteingang/{Eingangsjahr}ff`. From 1 January new documents land in the next year's folder without any change. See [Folder templates](FolderTemplates.md).
