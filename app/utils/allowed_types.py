@@ -63,7 +63,7 @@ DOCUMENT_MIME_TYPES: set[str] = {
 }
 
 # ---------------------------------------------------------------------------
-# Image MIME types (converted via Gotenberg LibreOffice route)
+# Image MIME types (Gotenberg, or Pillow for supported raster formats)
 # ---------------------------------------------------------------------------
 IMAGE_MIME_TYPES: set[str] = {
     "image/jpeg",
@@ -301,11 +301,14 @@ def get_allowed_types_for_categories(
     return frozenset(mime_types), frozenset(extensions)
 
 
-# These formats use Gotenberg's LibreOffice, HTML or Markdown routes.
-# Keep the complete catalog intact for configured instances and IMAP profiles.
-CONVERSION_MIME_TYPES, CONVERSION_EXTENSIONS = get_allowed_types_for_categories(
-    ["office", "opendocument", "text", "web"]
-)
+# Restrict Pillow to the same raster formats offered by the Lite uploader.
+# Keep the full catalog above intact for configured instances and IMAP profiles.
+LOCAL_IMAGE_FORMATS = ("JPEG", "PNG", "TIFF", "GIF", "BMP", "WEBP")
+LOCAL_IMAGE_MIME_TYPES = frozenset(f"image/{fmt.lower()}" for fmt in LOCAL_IMAGE_FORMATS) | {"image/jpg"}
+LOCAL_IMAGE_EXTENSIONS = frozenset(f".{fmt.lower()}" for fmt in LOCAL_IMAGE_FORMATS) | {".jpg", ".tif"}
+
+CONVERSION_MIME_TYPES = frozenset(ALLOWED_MIME_TYPES - {"application/pdf"} - LOCAL_IMAGE_MIME_TYPES)
+CONVERSION_EXTENSIONS = frozenset(ALLOWED_EXTENSIONS - {".pdf"} - LOCAL_IMAGE_EXTENSIONS)
 _CONVERSION_MIMES_LOWER = frozenset(mime.lower() for mime in CONVERSION_MIME_TYPES)
 
 

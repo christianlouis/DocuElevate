@@ -12,7 +12,7 @@
   "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
   "image/*"
-] if office_conversion else ["application/pdf", "image/*"] %}
+] if office_conversion else upload_allowed_mime_types %}
 <div class="flex flex-col items-center justify-center p-4 sm:p-8">
   <h1 class="text-2xl sm:text-3xl font-bold mb-6 sm:mb-8">{{ _("upload.page_title") }}</h1>
 
