@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.21 (2026-12-21)
+
+### Features
+
+- **carveout**: Review results and deliver copies to each person's storage
+  ([#1681](https://github.com/christianlouis/DocuElevate/pull/1681),
+  [`5f636fd`](https://github.com/christianlouis/DocuElevate/commit/5f636fd2842889d54f400a0cb7ef0fe256be5d94))
+
+
 ## v0.272.20 (2026-12-21)
 
 ### Features
