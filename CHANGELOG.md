@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.20 (2026-12-21)
+
+### Bug Fixes
+
+- **ui**: Make the tax, deadline, contract and receipt pages load again
+  ([#1725](https://github.com/christianlouis/DocuElevate/pull/1725),
+  [`82270aa`](https://github.com/christianlouis/DocuElevate/commit/82270aa42114e30886277cdbd00126d8b766cb1f))
+
+
 ## v0.274.19 (2026-12-21)
 
 ### Documentation
