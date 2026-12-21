@@ -294,6 +294,23 @@ class TestUpdateProfileHandler:
         assert req.session["ui_design"] == ""
 
     @pytest.mark.asyncio
+    async def test_upload_diagnostics_switch_is_off_until_turned_on(self, prof_session):
+        """The switch defaults to off, is stored per account and survives unrelated updates."""
+        from app.api.profile import ProfileUpdateRequest, get_profile, update_profile
+
+        req = MagicMock()
+        req.session = {"user": {"preferred_username": "diag", "email": "diag@example.com"}}
+        other = MagicMock()
+        other.session = {"user": {"preferred_username": "other", "email": "other@example.com"}}
+
+        assert (await get_profile(req, prof_session)).show_upload_diagnostics is False
+        await update_profile(ProfileUpdateRequest(show_upload_diagnostics=True), req, MagicMock(), prof_session)
+        assert req.session["ui_upload_diagnostics"] is True
+        kept = await update_profile(ProfileUpdateRequest(display_name="D"), req, MagicMock(), prof_session)
+        assert kept.show_upload_diagnostics is True
+        assert (await get_profile(other, prof_session)).show_upload_diagnostics is False
+
+    @pytest.mark.asyncio
     async def test_omitted_fields_keep_design_and_scheme(self, prof_session):
         """A name change must not reset the colour scheme or design."""
         from app.api.profile import ProfileUpdateRequest, update_profile

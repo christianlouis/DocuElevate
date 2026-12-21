@@ -55,3 +55,22 @@ def test_global_queue_template_keeps_diagnostics_and_reselection_action_in_base_
     assert "globalUploadQueueFileInput" in template
     assert "speichert nur Metadaten" in template
     assert template.index("{% block scripts %}") < template.index("/static/js/upload-bulk.js")
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("enabled", [False, True])
+def test_diagnostics_button_follows_the_account_switch(monkeypatch, enabled):
+    """The button is only rendered for accounts that turned it on; the queue itself always is."""
+    monkeypatch.setattr(base.settings, "auth_enabled", True)
+    monkeypatch.setattr(base.settings, "multi_user_enabled", True)
+    monkeypatch.setattr("app.utils.user_scope.get_current_owner_id", lambda request: request.session["user"]["sub"])
+    request = _request("alice@example.test")
+    request.url = SimpleNamespace(path="/")
+    request.session.update(ui_design="", ui_color_scheme="", ui_upload_diagnostics=enabled)
+    context = {"request": request}
+
+    base._inject_global_context(context)
+    html = base.templates.env.get_template("base.html").render(context)
+
+    assert ('id="globalUploadQueueDiagnosticsButton"' in html) is enabled
+    assert 'id="globalUploadQueue"' in html
