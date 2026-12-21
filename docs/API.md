@@ -1860,6 +1860,8 @@ curl -X POST "http://<your-instance>/api/diagnostic/compute-all-embeddings"
 
 Process all PDF files in the configured workdir directory.
 
+**Authentication:** administrator. The same applies to `/api/process/` and every `/api/send_to_*` route, because they work on files of all accounts and use the global destinations. With `AUTH_ENABLED=false` no sign-in is needed.
+
 **Throttling**: For large batches (>20 files by default), tasks are automatically staggered to prevent overwhelming downstream APIs. The throttling behavior can be configured via environment variables:
 
 - `PROCESSALL_THROTTLE_THRESHOLD`: Number of files above which throttling is applied (default: 20)
@@ -2582,7 +2584,7 @@ Checks the database and Redis connectivity and returns a machine-readable JSON s
   "timestamp": "2024-01-15T10:30:00+00:00",
   "checks": {
     "database": {"status": "ok"},
-    "redis":    {"status": "error", "detail": "Connection refused"}
+    "redis":    {"status": "error", "detail": "Connection failed. See the application log."}
   }
 }
 ```
@@ -2611,7 +2613,7 @@ The `status` field is always one of:
 
 Send a test notification through all configured notification channels.
 
-**Authentication:** Required
+**Authentication:** administrator
 
 **Response (200 OK):**
 ```json

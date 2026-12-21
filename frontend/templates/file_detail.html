@@ -5,10 +5,10 @@
 {% block head_extra %}
   <script src="/static/js/list-return.js" defer></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
     // Configure PDF.js worker
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/3.11.174/pdf.worker.min.js';
   </script>
   <style>
     .detail-container {
@@ -882,7 +882,7 @@
 
       try {
         // Load PDF document
-        const loadingTask = pdfjsLib.getDocument(url);
+        const loadingTask = pdfjsLib.getDocument({ url: url, isEvalSupported: false });
         const pdf = await loadingTask.promise;
 
         pdfViewers[type].pdfDoc = pdf;

@@ -705,7 +705,7 @@ document.addEventListener('DOMContentLoaded', function() {
               // Add option to go to config page
               modalClose.textContent = i18nStrings.configureNow;
               modalClose.addEventListener('click', function redirectToConfig() {
-                window.location.href = `/${provider.replace('_', '-')}-setup`;
+                window.location.href = `/${encodeURIComponent(provider.replace('_', '-'))}-setup`;
                 modalClose.removeEventListener('click', redirectToConfig);
               }, { once: true });
             } else {

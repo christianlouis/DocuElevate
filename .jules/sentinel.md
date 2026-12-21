@@ -1,3 +1,18 @@
+## 2026-12-21 - Restrict global credential and work-directory routes to administrators
+**Vulnerability:** Any signed-in account could open `/dropbox-setup` without an `integration_id` and read the global Dropbox app secret and refresh token, call `/api/google-drive/get-token-info` for a live access token of the global Google Drive, and pass any path in the work directory to `/api/process/`, `/api/processall` and `/api/send_to_*`. The provider test routes were open to every account as well.
+**Learning:** `@require_login` only proves that somebody signed in. Routes from the single-user time act on the operator's credentials or on the files of every account, so they became a cross-account leak once several people had accounts.
+**Prevention:** Put `dependencies=[Depends(require_admin_when_auth_enabled)]` on every route that uses global credentials or a raw work-directory path. `tests/test_global_credential_routes.py` checks each of them with a normal account.
+
+## 2026-12-21 - Serve PDF.js from our own host and switch off eval
+**Vulnerability:** The document pages loaded PDF.js 3.11.174 from a CDN without an integrity check, and that version can run script from a crafted PDF font (CVE-2024-4367).
+**Learning:** A library that opens files from outside needs the same attention as the server parsers. Dependabot does not see a version in a script tag.
+**Prevention:** Keep PDF.js under `frontend/static/vendor/` and pass `isEvalSupported: false` to every `getDocument` call.
+
+## 2026-12-21 - Keep the mobile sign-in token out of the debug log
+**Vulnerability:** The mobile SSO redirect logged the full URL, including the plaintext API token, at debug level.
+**Learning:** Debug logs end up in the same log store as everything else.
+**Prevention:** Log scheme, host and path of a redirect only, never its query string.
+
 ## 2026-12-16 - Require editors for failed document retries
 **Vulnerability:** The single and bulk reprocess routes checked visibility alone, allowing a viewer to start processing.
 **Learning:** A file visible through a share or Tribe can be read without permission to modify it.

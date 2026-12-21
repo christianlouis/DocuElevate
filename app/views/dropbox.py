@@ -7,6 +7,7 @@ import json
 from fastapi import Query, Request
 from sqlalchemy.orm import Session
 
+from app.auth import require_admin_when_auth_enabled
 from app.models import UserIntegration
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, settings, templates
@@ -87,6 +88,8 @@ async def dropbox_setup_page(
             )
 
     # ── Admin / global mode ──────────────────────────────────────────────────
+    # This page renders the global app secret and refresh token.
+    require_admin_when_auth_enabled(request)
     is_configured = bool(settings.dropbox_app_key and settings.dropbox_app_secret and settings.dropbox_refresh_token)
 
     return templates.TemplateResponse(

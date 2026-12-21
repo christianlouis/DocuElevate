@@ -11,7 +11,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_login
+from app.auth import get_current_user, require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.database import get_db
 from app.utils.oauth_helper import exchange_oauth_token
@@ -215,7 +215,7 @@ async def update_dropbox_settings(
         )
 
 
-@router.get("/dropbox/test-token")
+@router.get("/dropbox/test-token", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_dropbox_token(request: Request):
     """
