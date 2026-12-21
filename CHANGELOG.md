@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.12 (2026-12-21)
+
+### Features
+
+- Per-account switch to lift the storage-destination limit
+  ([#1702](https://github.com/christianlouis/DocuElevate/pull/1702),
+  [`2f764a0`](https://github.com/christianlouis/DocuElevate/commit/2f764a04a284c43b14ef49bb381769dde2294b0d))
+
+
 ## v0.274.11 (2026-12-21)
 
 ### Features
