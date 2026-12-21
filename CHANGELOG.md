@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.273.3 (2026-12-21)
+
+### Features
+
+- **facts**: Pay by GiroCode, dates in older documents, contracts overview
+  ([#1689](https://github.com/christianlouis/DocuElevate/pull/1689),
+  [`49787d6`](https://github.com/christianlouis/DocuElevate/commit/49787d6671304db65c13a43e251eddea6bb54908))
+
+
 ## v0.273.2 (2026-12-21)
 
 ### Features
