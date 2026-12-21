@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.3 (2026-12-21)
+
+### Features
+
+- Year binder to print and tax entry purpose/share/reason
+  ([#1693](https://github.com/christianlouis/DocuElevate/pull/1693),
+  [`91cf0f8`](https://github.com/christianlouis/DocuElevate/commit/91cf0f8b7763f7f412f953873684b166f6a3807b))
+
+
 ## v0.274.2 (2026-12-21)
 
 ### Features
