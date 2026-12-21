@@ -10,6 +10,7 @@ import itsdangerous
 import pytest
 
 from app.config import settings
+from app.main import app
 from app.models import (
     ApiToken,
     DocumentFact,
@@ -39,6 +40,8 @@ def enabled(monkeypatch):
     monkeypatch.setattr(settings, "auth_enabled", True)
     monkeypatch.setattr(settings, "multi_user_enabled", True)
     monkeypatch.setattr(settings, "public_base_url", BASE)
+    # The CSRF middleware reads AUTH_ENABLED when the stack is built: build one for these tests and drop it again.
+    monkeypatch.setattr(app, "middleware_stack", None)
 
 
 @pytest.fixture()
