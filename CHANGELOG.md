@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Refactoring
+
+- **admin**: Move similarity dashboard to /admin/similarity
+  ([#1678](https://github.com/christianlouis/DocuElevate/pull/1678),
+  [`0394df2`](https://github.com/christianlouis/DocuElevate/commit/0394df203f7672842c3e6923e06f81ab31958fb0))
+
+
 ## v0.272.18 (2026-12-21)
 
 ### Features
