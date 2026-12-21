@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.23 (2026-12-21)
+
+### Features
+
+- Retire Evernote, companion files, topic folders, receipt inbox by mail
+  ([#1683](https://github.com/christianlouis/DocuElevate/pull/1683),
+  [`774e8f9`](https://github.com/christianlouis/DocuElevate/commit/774e8f9617c8c19d4ad86afb48ef5eee327b01cc))
+
+- **context**: Context profile per person with Kontext.md for agents
+  ([#1684](https://github.com/christianlouis/DocuElevate/pull/1684),
+  [`143becc`](https://github.com/christianlouis/DocuElevate/commit/143becc6605de8854e2ad28b20d3677dc384dc87))
+
+
 ## v0.272.22 (2026-12-21)
 
 ### Features
