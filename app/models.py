@@ -1721,8 +1721,16 @@ class UserImapAccount(Base):
     # New records are always encrypted; legacy plaintext records are transparently
     # handled by decrypt_value which returns the value unchanged when no "enc:" prefix
     # is present.
-    password = Column(String(1024), nullable=False)
+    # NULL for accounts that sign in with OAuth (``auth_type != "password"``).
+    password = Column(String(1024), nullable=True)
     use_ssl = Column(Boolean, nullable=False, default=True)
+
+    # How DocuElevate signs in: "password" (IMAP LOGIN) or "oauth_microsoft" (XOAUTH2, #1704).
+    auth_type = Column(String(32), nullable=False, default="password", server_default="password")
+    # OAuth tokens, encrypted with app.utils.encryption.  Never returned by the API and never logged.
+    oauth_refresh_token = Column(Text, nullable=True)
+    oauth_access_token = Column(Text, nullable=True)
+    oauth_token_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     # Processing options
     # When True, emails are deleted from the mailbox after their attachments are processed

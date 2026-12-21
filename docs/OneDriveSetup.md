@@ -222,3 +222,23 @@ ONEDRIVE_FOLDER_PATH=Documents/Uploads
 ## Year folders that switch by themselves
 
 The destination folder can contain placeholders such as `{Eingangsjahr}`, for example `/Posteingang/{Eingangsjahr}ff`. From 1 January new documents land in the next year's folder without any change. See [Folder templates](FolderTemplates.md).
+
+## Reading Microsoft mailboxes (IMAP sign-in)
+
+The same app registration lets users connect Outlook.com, Hotmail and Microsoft 365 mailboxes for mail intake on the
+**Email import** page (`/imap-accounts`, button **Connect Microsoft mailbox**). Microsoft has switched off password
+sign-in for IMAP, so this is the only way to read those mailboxes. No extra secret is needed:
+`ONEDRIVE_CLIENT_ID`, `ONEDRIVE_CLIENT_SECRET` and `ONEDRIVE_TENANT_ID` are reused.
+
+In the Azure portal, open the app registration and add:
+
+1. **Redirect URI** (platform *Web*): `https://<your DocuElevate address>/api/imap-accounts/oauth/microsoft/callback`.
+   Set `PUBLIC_BASE_URL` when DocuElevate runs behind a proxy, so the address matches.
+2. **API permissions → Add a permission → APIs my organization uses → Office 365 Exchange Online → Delegated →
+   `IMAP.AccessAsUser.All`**, plus `offline_access`, `openid` and `email` from Microsoft Graph.
+3. For personal accounts (Outlook.com, Hotmail) the tenant must be `common` or `consumers`.
+4. Microsoft 365 work accounts: IMAP must be enabled for the mailbox, and an administrator may have to grant consent.
+
+Tokens are stored encrypted. DocuElevate refreshes the access token before it expires and stores a new refresh token
+when Microsoft sends one. When a refresh is refused, the mailbox shows "Sign in to the mailbox again" and is skipped
+until the user signs in again.
