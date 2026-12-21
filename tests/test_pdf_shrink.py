@@ -60,3 +60,22 @@ def test_pdf_tools_policy() -> None:
     assert prepare_delivery_copy.acks_late
     assert prepare_delivery_copy.max_retries == 0
     assert prepare_delivery_copy.app.conf.task_routes[prepare_delivery_copy.name]["queue"] == "pdf_tools"
+
+
+@pytest.mark.parametrize(("sizes", "expected"), [([180, 120], 120), ([300, 260], 0), ([180, 200], 180)])
+def test_best_effort_keeps_smallest_copy(tmp_path: Path, sizes: list[int], expected: int) -> None:
+    """A copy above the target is still returned for split delivery when it beats the source."""
+    source = tmp_path / "input.pdf"
+    source.write_bytes(b"x" * 250)
+    attempts = iter(sizes)
+
+    def convert(command: list[str], **kwargs) -> subprocess.CompletedProcess:
+        target = next(arg.split("=", 1)[1] for arg in command if arg.startswith("-sOutputFile="))
+        Path(target).write_bytes(b"y" * next(attempts))
+        return subprocess.CompletedProcess(command, 0)
+
+    with patch("app.utils.pdf_repair.subprocess.run", side_effect=convert):
+        assert shrink_pdf(str(source), 100) is None
+    attempts = iter(sizes)
+    with patch("app.utils.pdf_repair.subprocess.run", side_effect=convert):
+        assert shrink_pdf(str(source), 100, best_effort=True) == (b"y" * expected or None)

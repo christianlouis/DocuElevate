@@ -1795,6 +1795,8 @@ server URL and access to the document; it creates no public file share.
 blocks on the same Notion page. For email, every
 page is checked before the first message is sent. A single page that still
 exceeds the limit stops the whole attempt. Non-PDF files cannot be split.
+For Notion, **Reduce scan quality** together with **Split** first shrinks the PDF and
+splits the smaller copy only when it still exceeds the workspace limit.
 
 Email checks the entire serialized MIME message, including Base64 overhead,
 against the lower of the configured limit and SMTP's advertised `SIZE` limit.
