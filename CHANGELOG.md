@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.2 (2026-12-21)
+
+### Features
+
+- **accounts**: Accounts list from statements; protect borrowed cloud destinations
+  ([#1690](https://github.com/christianlouis/DocuElevate/pull/1690),
+  [`c7dc041`](https://github.com/christianlouis/DocuElevate/commit/c7dc04188ebd002f710ca3e583539dfe78366ae5))
+
+
 ## v0.274.1 (2026-12-21)
 
 ### Features
