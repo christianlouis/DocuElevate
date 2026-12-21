@@ -3669,5 +3669,14 @@
   "einvoice.pdf.method_card": "Karte",
   "einvoice.pdf.method_unknown": "Nicht angegeben",
   "einvoice.pdf.lines": "Positionen",
-  "einvoice.pdf.more_lines": "… und {count} weitere Positionen (siehe angehängtes XML)."
+  "einvoice.pdf.more_lines": "… und {count} weitere Positionen (siehe angehängtes XML).",
+  "filing_structure.card": "Ablagestruktur",
+  "filing_structure.intro": "Wähle, wie neue Dokumente abgelegt werden, wenn ein Zielordner {Standardablage} enthält.",
+  "filing_structure.inherit": "Vorgabe meines Tribes verwenden (einfach, wenn es keine gibt)",
+  "filing_structure.simple": "Einfach: ein Ordner pro Jahr",
+  "filing_structure.recommended": "Empfohlene Struktur: Dauerakte getrennt von Jahresakten, privat getrennt von geschäftlich, ein Ordner pro Immobilie",
+  "filing_structure.example": "Beispiele: Privat/Dauerakte/Versicherungen, Privat/2026/Steuer, Geschäftlich/2026/Bank/03, Immobilie Gartenweg/2026/Hausgeld und Nebenkosten. Geschäftliche Ordner gibt es, wenn dein Kontextprofil ein Gewerbe nennt; Immobilien-Ordner für die Objekte in deinem Kontextprofil.",
+  "filing_structure.placeholder_help": "Nutze {Standardablage} als ganzen Ordner in einem Ziel, zum Beispiel /Ablage/{Standardablage}. Dokumente ohne Datum landen in „Ohne Jahr“ und auf der Prüfliste. Bereits abgelegte Dokumente werden nicht verschoben.",
+  "filing_structure.tribe_help": "Gilt für Mitglieder, die keine eigene Struktur gewählt haben.",
+  "review.no_date": "Kein Dokumentdatum: Prüfe das Datum, damit das Dokument im richtigen Jahr landet"
 }

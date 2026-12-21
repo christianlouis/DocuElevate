@@ -1,0 +1,62 @@
+{
+  "_about": "Recommended filing structure (#1617). Permanent files apart from year files, private apart from business, one folder per property. Keys are stable; names are the folder names in German (de) and English (en). Every year list ends with a fallback leaf 'other'.",
+  "labels": {
+    "private": {"de": "Privat", "en": "Private"},
+    "business": {"de": "Geschäftlich", "en": "Business"},
+    "property": {"de": "Immobilie", "en": "Property"},
+    "permanent": {"de": "Dauerakte", "en": "Permanent file"},
+    "no_date": {"de": "Ohne Jahr", "en": "No year"}
+  },
+  "areas": {
+    "private": {
+      "permanent": [
+        {"key": "ids", "de": "Ausweise und Urkunden", "en": "IDs and certificates"},
+        {"key": "insurance", "de": "Versicherungen", "en": "Insurance"},
+        {"key": "contracts", "de": "Verträge und Abos", "en": "Contracts and subscriptions"},
+        {"key": "banking", "de": "Bank und Geldanlage", "en": "Banking and investments"},
+        {"key": "health", "de": "Gesundheit", "en": "Health"},
+        {"key": "work", "de": "Arbeit und Rente", "en": "Work and pension"},
+        {"key": "vehicles", "de": "Fahrzeuge", "en": "Vehicles"}
+      ],
+      "year": [
+        {"key": "tax", "de": "Steuer", "en": "Tax"},
+        {"key": "receipts", "de": "Rechnungen und Belege", "en": "Invoices and receipts"},
+        {"key": "bank", "de": "Bank", "en": "Bank"},
+        {"key": "health", "de": "Gesundheit", "en": "Health"},
+        {"key": "other", "de": "Sonstiges", "en": "Other"}
+      ]
+    },
+    "business": {
+      "permanent": [
+        {"key": "contracts", "de": "Verträge und Kunden", "en": "Contracts and clients"},
+        {"key": "tax_office", "de": "Finanzamt", "en": "Tax office"},
+        {"key": "insurance", "de": "Versicherungen", "en": "Insurance"}
+      ],
+      "year": [
+        {"key": "invoices_out", "de": "Ausgangsrechnungen", "en": "Invoices issued"},
+        {"key": "invoices_in", "de": "Eingangsrechnungen", "en": "Invoices received"},
+        {"key": "bank", "de": "Bank", "en": "Bank", "monthly": true},
+        {"key": "cash", "de": "Kasse und Quittungen", "en": "Cash and receipts"},
+        {"key": "tax_office", "de": "Finanzamt", "en": "Tax office"},
+        {"key": "adviser", "de": "Für den Steuerberater", "en": "For the tax adviser"},
+        {"key": "other", "de": "Sonstiges", "en": "Other"}
+      ]
+    },
+    "property": {
+      "permanent": [
+        {"key": "purchase", "de": "Kauf und Grundbuch", "en": "Purchase and land register"},
+        {"key": "plans", "de": "Pläne", "en": "Plans"},
+        {"key": "financing", "de": "Finanzierung", "en": "Financing"},
+        {"key": "insurance", "de": "Versicherungen", "en": "Insurance"}
+      ],
+      "year": [
+        {"key": "service_charges", "de": "Hausgeld und Nebenkosten", "en": "Service charges"},
+        {"key": "maintenance", "de": "Instandhaltung und Handwerker", "en": "Maintenance and repairs"},
+        {"key": "property_tax", "de": "Grundsteuer und Abgaben", "en": "Property tax and levies"},
+        {"key": "bank", "de": "Bank", "en": "Bank", "monthly": true},
+        {"key": "tenants", "de": "Mieter", "en": "Tenants"},
+        {"key": "other", "de": "Sonstiges", "en": "Other"}
+      ]
+    }
+  }
+}

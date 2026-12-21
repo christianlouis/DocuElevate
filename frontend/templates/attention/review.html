@@ -71,6 +71,7 @@
     {% set nothing = item.confidence_score == 0 or not file.has_text %}
     {% set reason = "no_text" if not file.has_text else "zero" if nothing else "low" %}
     {% if item.reason == "text_unreadable" %}{% set reason = "unreadable" %}{% endif %}
+    {% if item.reason == "no_document_date" %}{% set reason = "no_date" %}{% endif %}
     {% set locked = "busy || editing !== null" %}
     {% call ui.card(tag="article", padding="sm", attrs={"aria-labelledby": "review-" ~ item.id}) %}
       <div class="flex items-start gap-3">

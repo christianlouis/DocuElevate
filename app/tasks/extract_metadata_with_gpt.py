@@ -22,6 +22,8 @@ from app.utils.ai_quality import (
     superseded_level,
 )
 from app.utils.contracts import attach_document
+from app.utils.default_tree import config_for_file_id as filing_config_for_file_id
+from app.utils.default_tree import normalize as normalize_filing
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
@@ -378,7 +380,8 @@ def extract_metadata_with_gpt(
         log_task_progress(task_id, "call_ai_provider", "in_progress", "Calling AI provider API", file_id=file_id)
         provider = build_user_provider(own) if own else get_ai_provider()
         topics = topics_for_file_id(file_id)
-        messages = build_metadata_messages(metadata_text, topics)
+        filing = filing_config_for_file_id(file_id)  # recommended structure (#1617), off by default
+        messages = build_metadata_messages(metadata_text, topics, filing)
         metadata: dict | None = None
         content = ""
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
@@ -432,6 +435,8 @@ def extract_metadata_with_gpt(
         normalize_metadata(metadata, ai_input)
         # Own topic folders (#1609): only a name from the list or "Sonstiges"; no list, no field.
         normalize_topic(metadata, topics)
+        # Recommended structure (#1617): only places from the tree; no structure, no field.
+        normalize_filing(metadata, filing)
         metadata["quality_level"] = level
         if image_description is not None:
             metadata["image_description"] = image_description.as_metadata()
