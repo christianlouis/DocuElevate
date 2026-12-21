@@ -55,7 +55,7 @@
       </header>
       {% for group in dest.causes %}
         <section class="border-b border-gray-200 px-4 py-5 last:border-0 sm:px-6"
-                 data-destination="{{ dest.key }}" data-ids="{{ group.file_ids | tojson }}"
+                 data-destination="{{ dest.key }}" data-ids="{{ group.file_ids | tojson | forceescape }}"
                  data-confirm="{{ _('delivery_list.confirm_skip') }}"
                  x-data="deliveryGroup($el.dataset.destination, JSON.parse($el.dataset.ids), activity)">
           <div class="flex flex-wrap items-center justify-between gap-2">

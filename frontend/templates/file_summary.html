@@ -228,7 +228,7 @@
 
     {% from "components/facts.html" import fact_row, payment_dialog with context %}
     {% call ui.card(_("upcoming.in_this_letter"), extra_class="mb-6", attrs={
-      "x-data": "documentFacts(" ~ file.id ~ ", " ~ (can_edit | tojson) ~ ", " ~ (current_locale | default('en') | tojson) ~ ")",
+      "x-data": "documentFacts(" ~ file.id ~ ", " ~ (can_edit | tojson | forceescape) ~ ", " ~ (current_locale | default('en') | tojson | forceescape) ~ ")",
       "id": "document-facts",
       "x-show": "items.length || adding",
     }) %}
@@ -248,7 +248,7 @@
             <span class="text-gray-700">{{ _("upcoming.field_kind") }}</span>
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="add.kind">
               <template x-for="kind in kinds" :key="kind">
-                <option :value="kind" x-text="({{ {'payment_due': _('upcoming.kind_payment_due'), 'deadline': _('upcoming.kind_deadline'), 'appointment': _('upcoming.kind_appointment'), 'contract_end': _('upcoming.kind_contract_end'), 'cancel_by': _('upcoming.kind_cancel_by'), 'price_change': _('upcoming.kind_price_change')} | tojson }})[kind]"></option>
+                <option :value="kind" x-text="({{ {'payment_due': _('upcoming.kind_payment_due'), 'deadline': _('upcoming.kind_deadline'), 'appointment': _('upcoming.kind_appointment'), 'contract_end': _('upcoming.kind_contract_end'), 'cancel_by': _('upcoming.kind_cancel_by'), 'price_change': _('upcoming.kind_price_change')} | tojson | forceescape }})[kind]"></option>
               </template>
             </select>
           </label>
@@ -277,7 +277,7 @@
     {% set purpose_labels = {'private': _('tax.purpose.private'), 'employee': _('tax.purpose.employee'), 'business': _('tax.purpose.business'), 'rental': _('tax.purpose.rental')} %}
     {% set travel_labels = {'lodging': _('tax.travel_kind.lodging'), 'transport': _('tax.travel_kind.transport'), 'meals_allowance': _('tax.travel_kind.meals_allowance')} %}
     {% call ui.card(_("tax.title"), extra_class="mb-6", attrs={
-      "x-data": "documentTax(" ~ file.id ~ ", " ~ (can_edit | tojson) ~ ")",
+      "x-data": "documentTax(" ~ file.id ~ ", " ~ (can_edit | tojson | forceescape) ~ ")",
       "id": "document-tax",
     }) %}
       <p class="text-sm text-gray-500" x-show="loaded && !items.length">{{ _("tax.none") }}</p>
@@ -285,12 +285,12 @@
         <template x-for="item in items.filter(i => i.status !== 'rejected')" :key="item.id">
           <li class="flex flex-col gap-2 py-2 sm:flex-row sm:items-center">
             <p class="min-w-0 flex-1 text-sm text-gray-900">
-              <span x-text="'{{ _('tax.year') }} ' + item.tax_year + ': ' + (({{ tax_labels | tojson }})[item.category] || item.category)"></span>
+              <span x-text="'{{ _('tax.year') }} ' + item.tax_year + ': ' + (({{ tax_labels | tojson | forceescape }})[item.category] || item.category)"></span>
               <span class="ml-2 text-xs text-gray-500" x-show="item.status === 'suggested'">{{ _("tax.suggested") }}</span>
               <span class="ml-2 text-xs text-green-700" x-show="item.status === 'confirmed'">{{ _("tax.confirmed") }}</span>
               <span class="ml-2 text-xs text-gray-500" x-show="item.source === 'agent'">{{ _("tax.from_agent") }}</span>
               <span class="block text-xs text-gray-600" x-show="item.purpose || item.share_percent !== 100 || item.project_label || item.travel_kind"
-                    x-text="[({{ purpose_labels | tojson }})[item.purpose], item.project_label, ({{ travel_labels | tojson }})[item.travel_kind], item.share_percent !== 100 ? item.share_percent + ' %' : ''].filter(Boolean).join(' · ')"></span>
+                    x-text="[({{ purpose_labels | tojson | forceescape }})[item.purpose], item.project_label, ({{ travel_labels | tojson | forceescape }})[item.travel_kind], item.share_percent !== 100 ? item.share_percent + ' %' : ''].filter(Boolean).join(' · ')"></span>
               <span class="block text-xs italic text-gray-600" x-show="item.reason" x-text="item.reason"></span>
             </p>
             {% if can_edit %}
@@ -298,7 +298,7 @@
               <select class="rounded border border-gray-300 px-2 py-1 text-sm" :aria-label="'{{ _('tax.change') }}'"
                       :value="item.category" @change="changeCategory(item, $event.target.value)">
                 <template x-for="key in categories" :key="key">
-                  <option :value="key" :selected="key === item.category" x-text="({{ tax_labels | tojson }})[key] || key"></option>
+                  <option :value="key" :selected="key === item.category" x-text="({{ tax_labels | tojson | forceescape }})[key] || key"></option>
                 </template>
               </select>
               <template x-if="item.status === 'suggested'">
@@ -332,7 +332,7 @@
             <span class="text-gray-700">{{ _("tax.field_category") }}</span>
             <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="form.category">
               <template x-for="key in categories" :key="key">
-                <option :value="key" x-text="({{ tax_labels | tojson }})[key] || key"></option>
+                <option :value="key" x-text="({{ tax_labels | tojson | forceescape }})[key] || key"></option>
               </template>
             </select>
           </label>

@@ -2,7 +2,7 @@
 {% block title %}{{ _("contracts.title") }} - DocuElevate{% endblock %}
 {% block content %}
 {% import "components/ui.html" as ui %}
-<div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="contractsPage({{ (current_locale | default('en')) | tojson }})" x-init="load()">
+<div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="contractsPage({{ (current_locale | default('en')) | tojson | forceescape }})" x-init="load()">
   {% call ui.page_header(_("contracts.title"), subtitle=_("contracts.intro"), icon="fas fa-file-signature") %}
     {{ ui.button(_("upcoming.title"), href="/upcoming", variant="secondary", icon="fas fa-arrow-left") }}
   {% endcall %}

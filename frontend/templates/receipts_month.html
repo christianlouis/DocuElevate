@@ -12,7 +12,7 @@
   "state_open": _("receipts.state_open"), "state_closed": _("receipts.state_closed"),
   "state_closed_gaps": _("receipts.state_closed_gaps")
 } %}
-<div class="mx-auto max-w-4xl px-4 py-6" x-data="receiptsMonth({{ month | tojson }}, {{ (current_locale | default('en')) | tojson }}, {{ labels | tojson }})">
+<div class="mx-auto max-w-4xl px-4 py-6" x-data="receiptsMonth({{ month | tojson | forceescape }}, {{ (current_locale | default('en')) | tojson | forceescape }}, {{ labels | tojson | forceescape }})">
   {{ ui.page_header(_("receipts.page_title"), subtitle=_("receipts.intro"), icon="fas fa-receipt") }}
   <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" style="display: none">{{ _("receipts.error") }}</p>
 

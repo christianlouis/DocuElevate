@@ -79,7 +79,7 @@
       <p class="mt-2 break-words text-sm text-red-700" role="alert" x-text="groupError"></p>
       <ul class="mt-4 divide-y divide-gray-200 border-t border-gray-200">
         {% for doc in group.documents %}
-        <li class="py-4 last:pb-0" x-data="attentionRow({{ doc.id }}, {{ doc.copies | tojson }})" x-show="first()">
+        <li class="py-4 last:pb-0" x-data="attentionRow({{ doc.id }}, {{ doc.copies | tojson | forceescape }})" x-show="first()">
           <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div class="min-w-0 flex-1">
               <a class="break-words font-semibold text-blue-600 hover:underline dark:text-blue-400"

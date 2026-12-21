@@ -345,7 +345,7 @@
           </span>
           {% endif %}
           {% if multi_user_enabled and current_user_role == "owner" %}
-          <button type="button" class="action-btn btn-secondary" id="owner-transfer-btn" onclick="openFileTransfer({{ file.id | tojson }})">
+          <button type="button" class="action-btn btn-secondary" id="owner-transfer-btn" onclick="openFileTransfer({{ file.id | tojson | forceescape }})">
             <i class="fas fa-people-arrows" aria-hidden="true"></i> {{ _("file_transfer.button") }}
           </button>
           {% endif %}
