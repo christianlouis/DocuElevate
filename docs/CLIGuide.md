@@ -281,6 +281,23 @@ counted with the tokenizer plus 15 %, 2,000 output tokens, and every retry for a
 prices you give per million tokens. `--check-share` (default 0.4) of the ceiling is kept for the check calls. The
 summary prints the documents done, failures, the reserved amount and per field how often both models agree.
 
+**OCR first.** Documents that never got text cannot take part in the plain pilot. With `--ocr-first` the pilot
+instead takes the newest PDFs that have neither text nor metadata, runs Azure Document Intelligence on a temporary
+copy (the stored file is not touched) and asks the AI with that fresh text. The OCR text is used only in memory; it
+is not saved and not written to the output file.
+
+```bash
+docuelevate metadata-pilot --ocr-first --ocr-price-per-1k-pages 1.5 --ocr-max-pages 20 \
+  --exclude-ids /workdir/pilots/skip-ids.json \
+  --limit 200 --max-usd 5 --price-in 0.25 --price-out 2.0 \
+  --samples 20 --check-model gpt-6.3-astra --check-price-in 10 --check-price-out 50 \
+  --out /workdir/pilots/metadata-pilot-ocr.jsonl
+```
+
+`--ocr-share` (default 0.3) of `--max-usd` is kept for OCR, which reserves pages × price / 1000 before each call.
+Longer PDFs than `--ocr-max-pages` are skipped. `--exclude-ids` takes a JSON file and skips every integer found in
+its lists, for example documents another job is already reprocessing.
+
 ## Token Rotation
 
 Rotate an API token safely without any downtime:

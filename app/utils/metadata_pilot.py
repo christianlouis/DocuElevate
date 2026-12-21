@@ -61,6 +61,13 @@ class Budget:
         self.reserved_usd += price
         self.calls += 1
 
+    def reserve_usd(self, price: float) -> None:
+        """Reserve a fixed amount (an OCR call priced per page) or raise ``BudgetExceeded``."""
+        if self.reserved_usd + price > self.max_usd + 1e-9:
+            raise BudgetExceeded(f"next call needs {price:.4f} USD, {self.max_usd - self.reserved_usd:.4f} USD left")
+        self.reserved_usd += price
+        self.calls += 1
+
 
 @dataclass
 class PilotResult:
@@ -74,6 +81,8 @@ class PilotResult:
     check_model: str | None = None
     check_metadata: dict[str, Any] | None = None
     agreement: dict[str, bool] = field(default_factory=dict)
+    ocr_pages: int | None = None
+    ocr_chars: int | None = None
 
 
 def candidates(db: Session, limit: int) -> list[FileRecord]:
@@ -94,6 +103,78 @@ def candidates(db: Session, limit: int) -> list[FileRecord]:
     return list(islice((r for r in rows if _missing_metadata(r.ai_metadata)), limit))
 
 
+def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None) -> list[FileRecord]:
+    """Newest PDFs with neither text nor metadata, AI allowed, not a duplicate, not being processed.
+
+    Only columns are read here; the file itself is read later, one at a time.
+    """
+    from sqlalchemy import or_
+
+    from app.utils.ai_consent import ai_enabled_file_condition
+
+    busy = db.query(FileProcessingStep.file_id).filter(FileProcessingStep.status == "in_progress").distinct()
+    query = (
+        db.query(FileRecord)
+        .filter(FileRecord.is_duplicate.is_(False), FileRecord.mime_type == "application/pdf")
+        .filter(or_(FileRecord.ocr_text.is_(None), FileRecord.ocr_text == ""))
+        .filter(or_(FileRecord.ai_metadata.is_(None), FileRecord.ai_metadata == ""))
+        .filter(ai_enabled_file_condition(db))
+        .filter(~FileRecord.id.in_(busy))
+        .order_by(FileRecord.id.desc())
+        .yield_per(200)
+    )
+    excluded = exclude_ids or set()
+    return list(islice((r for r in query if r.id not in excluded and _pdf_path(r)), limit))
+
+
+def _pdf_path(record: FileRecord) -> str | None:
+    """The stored PDF of *record*, original first, if it is on disk."""
+    import os
+
+    for path in (record.original_file_path, record.local_filename):
+        if path and os.path.isfile(str(path)):
+            return str(path)
+    return None
+
+
+def pdf_pages(path: str) -> int:
+    """Page count of a PDF, 1 when it cannot be read."""
+    try:
+        from pypdf import PdfReader
+
+        return max(1, len(PdfReader(path).pages))
+    except Exception:  # noqa: BLE001 - an unreadable PDF still counts as one page for the price
+        return 1
+
+
+def azure_ocr(record: FileRecord, budget: Budget, usd_per_1k_pages: float, max_pages: int) -> tuple[str, int]:
+    """Fresh text for *record* from Azure Document Intelligence, on a temporary copy; nothing is stored.
+
+    Raises ``BudgetExceeded`` before the call when the pages would pass the ceiling, and ``ValueError``
+    when the PDF has more than *max_pages* pages or is missing.
+    """
+    import os
+    import shutil
+    import tempfile
+
+    from app.utils.ocr_provider import AzureOCRProvider
+
+    path = _pdf_path(record)
+    if not path:
+        raise ValueError("file_missing")
+    pages = pdf_pages(path)
+    if pages > max_pages:
+        raise ValueError("too_many_pages")
+    budget.reserve_usd(pages * usd_per_1k_pages / 1000)
+    folder = tempfile.mkdtemp(prefix="pilot-ocr-")
+    try:
+        copy = os.path.join(folder, "document.pdf")
+        shutil.copyfile(path, copy)  # the provider writes the searchable PDF over its input
+        return AzureOCRProvider().process(copy).text or "", pages
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def count_tokens(text: str, model: str) -> int:
     """Tokens of *text*; a generous character estimate when no tokenizer is available."""
     try:
@@ -112,8 +193,18 @@ def _messages_tokens(messages: list[dict[str, str]], model: str) -> int:
     return sum(count_tokens(m.get("content") or "", model) + 8 for m in messages)
 
 
-def ask(provider: Any, model: str, record: FileRecord, budget: Budget, max_input_tokens: int) -> dict[str, Any] | None:
-    """One metadata answer for *record*, exactly as the normal task builds the prompt; nothing is stored."""
+def ask(
+    provider: Any,
+    model: str,
+    record: FileRecord,
+    budget: Budget,
+    max_input_tokens: int,
+    text: str | None = None,
+) -> dict[str, Any] | None:
+    """One metadata answer for *record*, exactly as the normal task builds the prompt; nothing is stored.
+
+    *text* replaces the stored OCR text (the OCR-first pilot passes the fresh text here).
+    """
     from app.tasks.extract_metadata_with_gpt import _sample_text_for_metadata
     from app.utils.default_tree import config_for_file_id
     from app.utils.metadata_prompt import (
@@ -125,7 +216,8 @@ def ask(provider: Any, model: str, record: FileRecord, budget: Budget, max_input
     )
     from app.utils.topic_folders import topics_for_file_id
 
-    text, _, _ = _sample_text_for_metadata(record.ocr_text or "", model, max_input_tokens)
+    source = text if text is not None else (record.ocr_text or "")
+    text, _, _ = _sample_text_for_metadata(source, model, max_input_tokens)
     messages = build_metadata_messages(text, topics_for_file_id(record.id), config_for_file_id(record.id))
     for _attempt in range(AI_JSON_MAX_ATTEMPTS):
         budget.reserve(_messages_tokens(messages, model))
@@ -172,8 +264,12 @@ def run(
     samples: int,
     max_input_tokens: int,
     write: Callable[[PilotResult], None],
+    ocr: Callable[[FileRecord], tuple[str, int]] | None = None,
 ) -> dict[str, Any]:
-    """Run the pilot over *records*, check every n-th of them with *check_model*, and return the summary."""
+    """Run the pilot over *records*, check every n-th of them with *check_model*, and return the summary.
+
+    With *ocr*, each document first gets fresh text from it (and is skipped when that text is empty).
+    """
     records = list(records)
     step = max(1, len(records) // samples) if samples and check_model else 0
     done = failed = checked = 0
@@ -181,13 +277,21 @@ def run(
     field_hits = {key: 0 for key in COMPARED_FIELDS}
     for index, record in enumerate(records):
         result = PilotResult(file_id=record.id, owner_id=record.owner_id, model=model, metadata=None)
+        text: str | None = None
         try:
-            result.metadata = ask(provider, model, record, budget, max_input_tokens)
+            if ocr is not None:
+                text, result.ocr_pages = ocr(record)
+                result.ocr_chars = len(text.strip())
+                if not text.strip():
+                    raise ValueError("no_text")
+            result.metadata = ask(provider, model, record, budget, max_input_tokens, text)
             if result.metadata is None:
                 result.error = "no_json"
         except BudgetExceeded as exc:
             stopped = str(exc)
             break
+        except ValueError as exc:
+            result.error = str(exc) if str(exc) in {"no_text", "too_many_pages", "file_missing"} else "ValueError"
         except Exception as exc:  # noqa: BLE001 - one document must not stop the pilot
             result.error = type(exc).__name__
             logger.warning("Metadata pilot: file %s failed (%s)", record.id, type(exc).__name__)
@@ -198,7 +302,7 @@ def run(
         if step and check_model and check_budget and result.metadata and index % step == 0 and checked < samples:
             try:
                 result.check_model = check_model
-                result.check_metadata = ask(provider, check_model, record, check_budget, max_input_tokens)
+                result.check_metadata = ask(provider, check_model, record, check_budget, max_input_tokens, text)
                 result.agreement = agreement(result.metadata, result.check_metadata)
                 checked += 1
                 for key, same in result.agreement.items():
