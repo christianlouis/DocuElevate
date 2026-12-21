@@ -1214,14 +1214,14 @@
               const currentStatus = document.getElementById("first-document-status");
               if (nextStatus && currentStatus) {
                 currentStatus.replaceWith(nextStatus);
-                const nextHistory = page.getElementById("processing-history");
-                const currentHistory = document.getElementById("processing-history");
-                if (nextHistory && currentHistory) currentHistory.replaceWith(nextHistory);
+                for (const id of ["processing-summary", "processing-steps", "processing-history"]) {
+                  const next = page.getElementById(id);
+                  const current = document.getElementById(id);
+                  if (next && current) current.replaceWith(next);
+                }
                 if (nextStatus.dataset.onboardingState !== "processing") {
                   window.sessionStorage.removeItem(storageKey);
                   window.clearInterval(elapsedTimer);
-                  // The summary and the steps below still show the state from the first load.
-                  window.location.reload();
                   return;
                 }
               }
@@ -1240,7 +1240,7 @@
 
   <!-- Overall Processing Status Banner -->
   {% if step_summary %}
-  <div style="margin-bottom: 1.5rem; padding: 1.5rem; background-color: #f0f9ff; border-left: 4px solid #3b82f6; border-radius: 0.5rem;">
+  <div id="processing-summary" style="margin-bottom: 1.5rem; padding: 1.5rem; background-color: #f0f9ff; border-left: 4px solid #3b82f6; border-radius: 0.5rem;">
     <div style="display: flex; align-items: center; justify-content: space-between;">
       <div>
         <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 0.5rem;">{{ _("file_processing.status") }}</div>
@@ -1305,7 +1305,7 @@
 
   <!-- Process Flow Visualization Card -->
   {% if flow_data %}
-  <div class="detail-card">
+  <div id="processing-steps" class="detail-card">
     <h3>{{ _("file_processing.steps_heading") }}</h3>
     <div style="padding: 1rem 0;">
       {% for stage in flow_data %}
