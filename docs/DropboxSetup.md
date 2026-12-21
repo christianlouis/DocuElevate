@@ -166,3 +166,7 @@ When `PUBLIC_BASE_URL` is set, DocuElevate uses it directly for all OAuth redire
 After setting `PUBLIC_BASE_URL`, ensure the Dropbox app console redirect URI matches exactly (e.g., `https://docuelevate.example.com/dropbox-callback`). The setup wizard at `/dropbox-setup` will show you the exact URI to register.
 
 For more general configuration issues, see the [Configuration Troubleshooting Guide](ConfigurationTroubleshooting.md).
+
+## Year folders that switch by themselves
+
+The destination folder can contain placeholders such as `{Eingangsjahr}`, for example `/Posteingang/{Eingangsjahr}ff`. From 1 January new documents land in the next year's folder without any change. See [Folder templates](FolderTemplates.md).

@@ -3699,5 +3699,8 @@
   "file_transfer.done": "{count} document(s) now belong to {name}.",
   "file_transfer.failed": "Could not hand over: {error}",
   "admin.nav.pipelines": "Pipelines and rules",
-  "admin.desc.pipelines": "Processing pipelines, classification rules and routing rules."
+  "admin.desc.pipelines": "Processing pipelines, classification rules and routing rules.",
+  "integrations.folder_template_help": "Placeholders: {Eingangsjahr} (year the document arrived), {Dokumentjahr} (year on the document), {Monat} (month it arrived). Example: /Posteingang/{Eingangsjahr}ff",
+  "integrations.folder_template_preview": "Today: __TODAY__ · from 1 January __YEAR__: __NEXT__",
+  "integrations.folder_template_unknown": "Unknown placeholder in the folder: {names}. Use {allowed}."
 }

@@ -1,0 +1,6 @@
+{# Help and live preview for destination folder templates (#1599). Expects `field`, an Alpine expression. #}
+<p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.folder_template_help") }}</p>
+<p class="mt-1 text-xs text-indigo-700 dark:text-indigo-300"
+   x-show="folderHasTemplate({{ field }})"
+   x-text="folderTemplatePreview({{ field }})"
+   aria-live="polite"></p>

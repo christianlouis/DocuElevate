@@ -56,6 +56,7 @@ nav:
       - Configuration Guide: ConfigurationGuide.md
       - Settings Management: SettingsManagement.md
       - Database: DatabaseConfiguration.md
+      - Folder templates: FolderTemplates.md
       - Dropbox: DropboxSetup.md
       - Google Drive: GoogleDriveSetup.md
       - OneDrive: OneDriveSetup.md

@@ -348,6 +348,29 @@ def _validate_ai_processing_config(
 # ---------------------------------------------------------------------------
 
 
+def _validate_folder_template(
+    direction: str, integration_type: str, config: dict[str, Any] | None, locale: str | None
+) -> None:
+    """Refuse a destination folder with an unknown placeholder on save, never at upload time (#1599)."""
+    from app.utils.folder_template import FOLDER_KEYS, FolderTemplateError, validate_folder_template
+
+    key = FOLDER_KEYS.get(str(integration_type).upper())
+    if direction != IntegrationDirection.DESTINATION or not key or not config:
+        return
+    try:
+        validate_folder_template(config.get(key))
+    except FolderTemplateError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=translate(
+                "integrations.folder_template_unknown",
+                locale,
+                names=", ".join(exc.unknown),
+                allowed="{Eingangsjahr}, {Dokumentjahr}, {Monat}",
+            ),
+        ) from exc
+
+
 def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | None) -> None:
     """Reject configs that point at private or internal hosts (SSRF protection at save time)."""
     from app.utils.network import find_blocked_integration_host
@@ -474,6 +497,7 @@ def create_integration(
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
+    _validate_folder_template(body.direction, body.integration_type, body.config, detect_language(request))
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
 
@@ -561,6 +585,9 @@ def update_integration(
         )
         _validate_ai_processing_config(body.config, db, owner_id)
         _validate_integration_hosts(integration.integration_type, body.config)
+        _validate_folder_template(
+            integration.direction, integration.integration_type, body.config, detect_language(request)
+        )
         integration.config = json.dumps(body.config)
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)

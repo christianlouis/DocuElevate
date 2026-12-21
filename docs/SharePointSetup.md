@@ -183,3 +183,7 @@ SHAREPOINT_FOLDER_PATH=DocuElevate/Processed
 - Ensure an admin has granted consent for `Sites.ReadWrite.All`
 - Verify the app registration has the correct permissions
 - Check that the site's sharing settings allow API access
+
+## Year folders that switch by themselves
+
+The destination folder can contain placeholders such as `{Eingangsjahr}`, for example `/Posteingang/{Eingangsjahr}ff`. From 1 January new documents land in the next year's folder without any change. See [Folder templates](FolderTemplates.md).

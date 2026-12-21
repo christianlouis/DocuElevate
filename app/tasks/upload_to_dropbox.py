@@ -9,10 +9,13 @@ from dropbox.exceptions import ApiError, AuthError
 
 from app.celery_app import celery
 from app.config import settings
+from app.database import SessionLocal
+from app.models import FileRecord
 from app.tasks.retry_config import UploadTaskWithRetry
 from app.utils import log_task_progress
 from app.utils.dropbox_utils import dropbox_path_exists
 from app.utils.filename_utils import extract_remote_path, get_unique_filename
+from app.utils.folder_template import has_placeholders, resolve_folder_template
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +152,13 @@ def upload_to_dropbox(self, file_path: str, file_id: int = None, folder_override
 
         # Calculate remote path based on local file structure
         remote_base = folder_override if folder_override is not None else (settings.dropbox_folder or "")
+        if has_placeholders(remote_base):
+            # Fill folder templates such as /Posteingang/{Eingangsjahr}ff with this file's intake date (#1599).
+            record = None
+            if file_id is not None:
+                with SessionLocal() as db:
+                    record = db.get(FileRecord, file_id)
+            remote_base = resolve_folder_template(remote_base, record)
         remote_path = extract_remote_path(file_path, settings.workdir, remote_base)
 
         # Get a unique path in case of collision

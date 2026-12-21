@@ -70,6 +70,7 @@ from app.utils import destination_health
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
+from app.utils.folder_template import resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
 from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_delivery_copies, size_message
@@ -1554,6 +1555,8 @@ def upload_to_user_integration(
             raise ValueError(f"Integration {integration_id} has invalid JSON in credentials: {exc}") from exc
 
         cfg = _effective_size_config(cfg, file_record)
+        # Fill folder templates such as /Posteingang/{Eingangsjahr}ff for this file (#1599).
+        cfg = resolve_destination_config(itype, cfg, file_record)
         destination = f"upload_to_user_integration_{integration_id}"
         # Never accept internal paths or a one-off override from a settings payload.
         cfg.pop("_prepared_copy", None)
