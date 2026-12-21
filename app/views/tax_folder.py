@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.utils.features import require_feature
-from app.utils.tax_folder import export_for_token
+from app.utils.tax_folder import download_name, export_for_token
 from app.views.base import APIRouter, require_login, templates
 from app.views.calendar_feed import _limited
 
@@ -55,6 +55,26 @@ def property_year_page(request: Request, code: str, year: int, db: Session = Dep
     )
 
 
+@router.get("/receipts", include_in_schema=False)
+@require_login
+def receipts_home(request: Request) -> RedirectResponse:
+    """Open the session of last month, the one a session at the start of a month is about (#1620)."""
+    from app.utils.receipt_session import previous_month
+
+    return RedirectResponse(url=f"/receipts/{previous_month(dt.date.today())}", status_code=302)
+
+
+@router.get("/receipts/{month}", include_in_schema=False)
+@require_login
+def receipts_page(request: Request, month: str) -> HTMLResponse:
+    """Monthly receipts session (#1620); data comes from ``/api/receipt-months``, which scopes to the caller."""
+    from app.utils.receipt_session import valid_month
+
+    if not valid_month(month):
+        return HTMLResponse(status_code=404)
+    return templates.TemplateResponse("receipts_month.html", {"request": request, "month": month})
+
+
 @router.get("/tax-export/{token}", include_in_schema=False)
 def tax_download(token: str, request: Request, db: Session = Depends(get_db)) -> Response:
     """Download for the tax adviser.  The secret in the URL is the only authentication; every failure is a 404."""
@@ -67,6 +87,6 @@ def tax_download(token: str, request: Request, db: Session = Depends(get_db)) ->
     return FileResponse(
         export.file_path,
         media_type="application/zip",
-        filename=f"Steuermappe-{export.tax_year}.zip",
+        filename=download_name(export),
         headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"},
     )

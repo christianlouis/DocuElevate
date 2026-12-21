@@ -1228,6 +1228,9 @@ class TaxExport(Base):
     tax_year = Column(Integer, nullable=False)
     person_owner_id = Column(String, nullable=True)
     include_unchecked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    # "folder" = folders by category with overview (#1530); "datev" = DATEV XML interface online (#1622).
+    export_format = Column(String(12), nullable=False, default="folder", server_default="folder")
+    month = Column(Integer, nullable=True)  # only for "datev": one month instead of the year
     status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
     file_path = Column(String, nullable=True)
     item_count = Column(Integer, nullable=True)
@@ -2607,3 +2610,38 @@ class FinancialAccountDocument(Base):
     owner_id = Column(String, nullable=False, index=True)
     statement_month = Column(String(7), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class ReceiptMonth(Base):
+    """State of one person's monthly receipts session (#1620): open, closed, or closed with gaps.
+
+    The month is the intake month (``YYYY-MM``).  Closing can be undone; then the row goes back to ``open``.
+    """
+
+    __tablename__ = "receipt_months"
+    __table_args__ = (UniqueConstraint("owner_id", "month", name="uq_receipt_month"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    month = Column(String(7), nullable=False)
+    state = Column(String(12), nullable=False, default="open")  # open, closed, closed_gaps
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ReceiptReminder(Base):
+    """The monthly receipts reminder of one person (#1620).  Off until the person switches it on.
+
+    ``week`` is the week of the month (1 to 4, or 5 for the last); ``weekday`` is 0 = Monday to 6 = Sunday.
+    ``last_sent_month`` is the session month the last reminder was about, so a day is never reminded twice.
+    """
+
+    __tablename__ = "receipt_reminders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    enabled = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    weekday = Column(Integer, nullable=False, default=5, server_default="5")
+    week = Column(Integer, nullable=False, default=1, server_default="1")
+    last_sent_month = Column(String(7), nullable=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
