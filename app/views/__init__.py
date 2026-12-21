@@ -13,6 +13,7 @@ from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
 from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
+from app.views.context_profile import router as context_profile_router  # Context profile (#1579)
 from app.views.db_wizard import router as db_wizard_router
 from app.views.demo import router as demo_router  # Public demo (#1534)
 from app.views.devices import router as devices_router  # Mobile devices dashboard
@@ -95,6 +96,7 @@ router.include_router(webhooks_router)  # Outbound webhook management dashboard
 router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
 router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
+router.include_router(context_profile_router)  # /account/context (#1579)
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)

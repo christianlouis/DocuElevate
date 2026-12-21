@@ -2335,3 +2335,25 @@ class FileShare(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (UniqueConstraint("file_id", "shared_with_user_id", name="uq_file_share_file_user"),)
+
+
+class UserContextProfile(Base):
+    """What an agent needs to sort a person's documents (#1579): calendar, employer, business, objects.
+
+    ``calendar_ics_url`` is encrypted with ``app.utils.encryption`` and never returned by the API; DocuElevate
+    stores only the address, no appointments. ``employer_reimburses`` and ``objects`` are JSON lists.
+    """
+
+    __tablename__ = "user_context_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    calendar_ics_url = Column(Text, nullable=True)
+    employer = Column(String(200), nullable=True)
+    employer_reimburses = Column(Text, nullable=True)
+    has_business = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    business_profit_method = Column(String(10), nullable=True)
+    objects = Column(Text, nullable=True)
+    notes_for_agents = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, Depends
 
 from app.api.account import router as account_router
+from app.api.account_context import router as account_context_router  # Context profile for agents (#1579)
 from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
@@ -166,4 +167,5 @@ router.include_router(tax_items_router)
 router.include_router(tax_folder_router)
 router.include_router(calendar_feed_router)
 router.include_router(topic_folders_router)
+router.include_router(account_context_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
