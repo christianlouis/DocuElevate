@@ -1,0 +1,39 @@
+{
+  "as_of": "2026-12",
+  "price_source": "heise Preisvergleich",
+  "models": [
+    {
+      "key": "brother_ads_1800w",
+      "name": "Brother ADS-1800W",
+      "pages_per_minute": 30,
+      "sheets": 20,
+      "price_from_eur": 316,
+      "route": "email",
+      "cloud_services": [],
+      "setup_once_with_pc": false,
+      "price_url": "https://www.heise.de/preisvergleich/?fs=Brother+ADS-1800W"
+    },
+    {
+      "key": "epson_es_c380w",
+      "name": "Epson ES-C380W",
+      "pages_per_minute": 30,
+      "sheets": 20,
+      "price_from_eur": 355,
+      "route": "cloud",
+      "cloud_services": ["Dropbox", "Google Drive", "OneDrive"],
+      "setup_once_with_pc": false,
+      "price_url": "https://www.heise.de/preisvergleich/?fs=Epson+ES-C380W"
+    },
+    {
+      "key": "scansnap_ix1600",
+      "name": "ScanSnap iX1600",
+      "pages_per_minute": 40,
+      "sheets": 50,
+      "price_from_eur": 444,
+      "route": "cloud",
+      "cloud_services": ["Dropbox", "Google Drive", "OneDrive", "Box"],
+      "setup_once_with_pc": true,
+      "price_url": "https://www.heise.de/preisvergleich/?fs=ScanSnap+iX1600"
+    }
+  ]
+}

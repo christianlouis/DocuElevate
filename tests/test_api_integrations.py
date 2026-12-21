@@ -1677,3 +1677,33 @@ class TestQuotaEndpoint:
                 assert data["sources"]["can_add"] is False
         finally:
             app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------------------
+# Folder templates (#1599)
+# ---------------------------------------------------------------------------
+
+
+class TestFolderTemplateValidation:
+    """Unknown placeholders are refused when a destination is saved, never at upload time."""
+
+    def test_known_placeholder_is_saved(self, int_client: TestClient) -> None:
+        """A destination with {Eingangsjahr} is stored as written."""
+        body = {**_S3_DESTINATION, "config": {**_S3_DESTINATION["config"], "folder_prefix": "in/{Eingangsjahr}ff"}}
+        resp = int_client.post("/api/integrations/", json=body)
+        assert resp.status_code == 201
+        assert resp.json()["config"]["folder_prefix"] == "in/{Eingangsjahr}ff"
+
+    def test_unknown_placeholder_is_refused_on_create_and_update(self, int_client: TestClient) -> None:
+        """{Person} is not supported yet: 400 with a plain message on create and on update."""
+        body = {**_S3_DESTINATION, "config": {**_S3_DESTINATION["config"], "folder_prefix": "in/{Person}"}}
+        resp = int_client.post("/api/integrations/", json=body)
+        assert resp.status_code == 400
+        assert "Person" in resp.json()["detail"] and "{Eingangsjahr}" in resp.json()["detail"]
+
+        created = int_client.post("/api/integrations/", json=_S3_DESTINATION).json()
+        resp = int_client.put(
+            f"/api/integrations/{created['id']}",
+            json={"config": {**_S3_DESTINATION["config"], "folder_prefix": "in/{Person}"}},
+        )
+        assert resp.status_code == 400

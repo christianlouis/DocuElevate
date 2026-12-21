@@ -6,7 +6,15 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import TribeMembership, UserImapAccount
-from app.utils.scanner_guide import EMAIL_SETTINGS, POLL_INTERVAL_SECONDS, TEST_TIMEOUT_SECONDS, VENDORS, WAYS
+from app.utils.scanner_guide import (
+    EMAIL_SETTINGS,
+    POLL_INTERVAL_SECONDS,
+    POSTMARK_MAIL_LIMIT_MB,
+    TEST_TIMEOUT_SECONDS,
+    VENDORS,
+    WAYS,
+    load_recommendations,
+)
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, require_login, templates
 
@@ -52,5 +60,7 @@ def scanner_setup_page(request: Request, db: Session = Depends(get_db)):
             "max_upload_mb": max(1, settings.max_upload_size // (1024 * 1024)),
             "poll_seconds": POLL_INTERVAL_SECONDS,
             "timeout_seconds": TEST_TIMEOUT_SECONDS,
+            "recommendations": load_recommendations(),
+            "postmark_limit_mb": POSTMARK_MAIL_LIMIT_MB,
         },
     )

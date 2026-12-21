@@ -98,3 +98,7 @@ Common ACL values include:
 - `bucket-owner-full-control` - Useful for cross-account uploads
 
 For most document storage scenarios, `private` is recommended for security.
+
+## Year folders that switch by themselves
+
+The destination folder can contain placeholders such as `{Eingangsjahr}`, for example `/Posteingang/{Eingangsjahr}ff`. From 1 January new documents land in the next year's folder without any change. See [Folder templates](FolderTemplates.md).

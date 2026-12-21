@@ -122,6 +122,42 @@
       </p>
     </div>
   {% endcall %}
+
+  {# 6. Which scanner? Neutral list from app/data/scanner_recommendations.json; links carry no partner parameters. #}
+  {% call ui.card(_("scanner_guide.recommend.title"), extra_class="mb-6") %}
+    <div data-testid="scanner-recommendations">
+    <p class="mt-3 text-sm text-gray-700">{{ _("scanner_guide.recommend.intro") }}</p>
+    <div class="mt-3 overflow-x-auto">
+      <table class="min-w-full text-left text-sm">
+        <thead class="border-b border-gray-200 text-gray-600">
+          <tr>
+            <th scope="col" class="py-2 pr-4 font-semibold">{{ _("scanner_guide.recommend.col_model") }}</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">{{ _("scanner_guide.recommend.col_route") }}</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">{{ _("scanner_guide.recommend.col_capacity") }}</th>
+            <th scope="col" class="py-2 font-semibold">{{ _("scanner_guide.recommend.col_price") }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {% for model in recommendations.models %}
+          <tr data-testid="scanner-recommendation">
+            <th scope="row" class="py-2 pr-4 font-medium text-gray-900">{{ model.name }}</th>
+            <td class="py-2 pr-4 text-gray-700">
+              {% if model.route == "email" %}{{ _("scanner_guide.recommend.route.email") }}{% else %}{{ _("scanner_guide.recommend.route.cloud", services=model.cloud_services | join(", ")) }}{% endif %}
+              {% if model.setup_once_with_pc %}<span class="block text-gray-500">{{ _("scanner_guide.recommend.setup_once") }}</span>{% endif %}
+            </td>
+            <td class="py-2 pr-4 text-gray-700">{{ _("scanner_guide.recommend.capacity", sheets=model.sheets, ppm=model.pages_per_minute) }}</td>
+            <td class="py-2 text-gray-700">
+              <a class="text-blue-700 underline" href="{{ model.price_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ _("scanner_guide.recommend.price_from", price=model.price_from_eur) }}</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 text-sm text-gray-600">{{ _("scanner_guide.recommend.mail_limit", limit=postmark_limit_mb) }}</p>
+    <p class="mt-2 text-xs text-gray-500" data-testid="recommendations-as-of">{{ _("scanner_guide.recommend.as_of", month=recommendations.as_of, source=recommendations.price_source) }}</p>
+    </div>
+  {% endcall %}
 </div>
 
 <script>

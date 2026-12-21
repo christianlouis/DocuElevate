@@ -12,6 +12,7 @@ Choose the method that matches your hardware or workflow:
 
 | Guide | Description |
 |-------|-------------|
+| [Which Scanner?](howto/ScannerRecommendations.md) | Three sheet-fed scanners that reach DocuElevate without a PC, with neutral price links |
 | [HP Enterprise Printer Setup](howto/HPPrinterSetup.md) | Configure HP MFPs for automatic scan-to-DocuElevate via email, network folder, or WebDAV |
 | [Fujitsu ScanSnap Setup](howto/SnapScanSetup.md) | Set up ScanSnap iX1600/iX1500/iX500 to send scans directly to DocuElevate |
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
