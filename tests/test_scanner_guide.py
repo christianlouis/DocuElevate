@@ -1,8 +1,10 @@
 """Scanner setup guide: page, live arrival check and translations."""
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord, UserImapAccount
-from app.utils.scanner_guide import MAX_ARRIVALS, VENDORS, WAYS
+from app.utils.scanner_guide import MAX_ARRIVALS, RECOMMENDATION_ROUTES, VENDORS, WAYS, load_recommendations
 from app.utils.tribe_scope import ensure_document_scope
 from app.views.main_nav import SETUP_NAV
 
@@ -110,3 +112,96 @@ def test_german_and_english_have_the_same_guide_keys() -> None:
         return {key for key in data if key.startswith("scanner_guide.")}
 
     assert keys("en") and keys("en") == keys("de")
+
+
+# Partner, affiliate and tracking parameters that must never appear in a recommendation link.
+_PARTNER_PARAMETERS = {
+    "tag",
+    "ref",
+    "aff",
+    "affid",
+    "affiliate",
+    "partner",
+    "partnerid",
+    "campaign",
+    "camp",
+    "clickref",
+}
+
+
+def test_recommendations_come_from_the_data_file_with_three_models() -> None:
+    data = load_recommendations()
+    assert len(data.models) == 3
+    assert {model.route for model in data.models} <= set(RECOMMENDATION_ROUTES)
+    assert len(data.as_of) == 7 and data.as_of[4] == "-"
+    for model in data.models:
+        assert model.sheets > 0 and model.pages_per_minute > 0 and model.price_from_eur > 0
+        if model.route == "cloud":
+            assert model.cloud_services
+
+
+def test_recommendation_links_carry_no_partner_parameter() -> None:
+    for model in load_recommendations().models:
+        url = urlsplit(model.price_url)
+        assert url.scheme == "https"
+        keys = {key.lower() for key in parse_qs(url.query)}
+        assert keys <= {"fs"}, f"{model.name}: unexpected query parameters {keys}"
+        assert not keys & _PARTNER_PARAMETERS
+        assert not any(key.startswith("utm_") for key in keys)
+        assert not url.fragment
+
+
+def test_unknown_route_in_the_data_file_is_rejected(tmp_path: Path) -> None:
+    bad = tmp_path / "scanners.json"
+    bad.write_text(
+        json.dumps(
+            {
+                "as_of": "2026-12",
+                "price_source": "x",
+                "models": [
+                    {
+                        "key": "k",
+                        "name": "N",
+                        "pages_per_minute": 1,
+                        "sheets": 1,
+                        "price_from_eur": 1,
+                        "route": "fax",
+                        "price_url": "https://example.org/",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        load_recommendations(bad)
+
+
+@pytest.mark.usefixtures("signed_in")
+@pytest.mark.parametrize(
+    ("lang", "title", "as_of"),
+    [
+        ("en", "No scanner yet?", "Prices as of 2026-12"),
+        ("de", "Noch kein Scanner?", "Preise Stand 2026-12"),
+    ],
+)
+def test_scanner_block_renders_in_english_and_german(client: TestClient, lang: str, title: str, as_of: str) -> None:
+    client.cookies.set("docuelevate_lang", lang)
+    response = client.get("/setup/scanner")
+    client.cookies.clear()
+    assert response.status_code == 200
+    assert title in response.text
+    assert as_of in response.text
+    for model in load_recommendations().models:
+        assert model.name in response.text
+        assert model.price_url.replace("&", "&amp;") in response.text or model.price_url in response.text
+    assert response.text.count('data-testid="scanner-recommendation"') == 3
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_every_external_link_on_the_guide_is_free_of_partner_parameters(client: TestClient) -> None:
+    html = client.get("/setup/scanner").text
+    for href in re.findall(r'href="(https?://[^"]+)"', html):
+        keys = {key.lower() for key in parse_qs(urlsplit(href.replace("&amp;", "&")).query)}
+        assert not keys & _PARTNER_PARAMETERS, href
+        assert not any(key.startswith("utm_") for key in keys), href

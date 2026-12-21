@@ -36,6 +36,7 @@ nav:
       - Browser Extension: BrowserExtension.md
   - How-To Guides:
       - Overview: HowToGuides.md
+      - Which Scanner?: howto/ScannerRecommendations.md
       - HP Enterprise Printer: howto/HPPrinterSetup.md
       - Fujitsu ScanSnap: howto/SnapScanSetup.md
       - Watched Folder: howto/WatchedFolderSetup.md
