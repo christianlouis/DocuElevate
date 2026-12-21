@@ -253,7 +253,8 @@ class TestExtractMetadataWithPictures:
         vision_messages = provider.chat_completion.call_args_list[0].kwargs["messages"]
         assert any(part["type"] == "image_url" for part in vision_messages[1]["content"])
         instruction = vision_messages[1]["content"][0]["text"]
-        assert "German" in instruction  # the owner's document language
+        assert "German" in instruction  # the owner's document language as the last fallback
+        assert "language of the file name" in instruction
         assert "Rohrbruch_Fotos_PDF.pdf" in instruction
         metadata_prompt = provider.chat_completion.call_args_list[1].kwargs["messages"][1]["content"]
         assert "geplatzte Kupferleitung" in metadata_prompt
