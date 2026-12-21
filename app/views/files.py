@@ -10,6 +10,7 @@ from typing import Optional
 from urllib.parse import urlencode
 
 from fastapi import Depends, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.utils.ai_quality import quality_info
@@ -30,7 +31,7 @@ from app.utils.pipeline_stages import (
 )
 from app.utils.processing_logs import visible_processing_logs
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
-from app.views.base import APIRouter, get_db, logger, require_login, templates
+from app.views.base import APIRouter, get_db, logger, redirect_to_moved_page, require_login, templates
 from app.views.split_review import count_open_split_proposals
 
 router = APIRouter()
@@ -1474,23 +1475,33 @@ def duplicates_page(
         )
 
 
-@router.get("/similarity")
+@router.get("/similarity", include_in_schema=False)
+def similarity_dashboard_moved(request: Request) -> RedirectResponse:
+    """Redirect the former address of the similarity dashboard to ``/admin/similarity``."""
+    return redirect_to_moved_page(request, "/admin/similarity")
+
+
+@router.get("/admin/similarity")
 @require_login
 def similarity_dashboard_page(
     request: Request,
     db: Session = Depends(get_db),
 ):
-    """Render the corpus-wide similarity dashboard.
+    """Render the corpus-wide similarity dashboard (admin only, inside the admin layout).
 
     Passes the configured threshold and embedding coverage stats so the
     template can display them immediately while the JS fetches the actual
     pairs from the API asynchronously.
     """
+    from app.auth import get_admin_user
     from app.config import settings
     from app.models import FileRecord
 
     if not feature_availability().similarity:
         raise HTTPException(status_code=404)
+    if get_admin_user(request) is None:
+        logger.warning("Non-admin user attempted to access /admin/similarity")
+        return RedirectResponse(url="/", status_code=302)
 
     try:
         accessible_files = apply_owner_filter(db.query(FileRecord), request)

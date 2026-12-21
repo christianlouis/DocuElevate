@@ -1,7 +1,8 @@
-{% extends "base.html" %}
+{% extends "admin/_layout.html" %}
 {% block title %}{{ _("similarity.page_title") }}{% endblock %}
 
 {% block head_extra %}
+{{ super() }}
 <style>
   .sim-container { max-width: 1100px; margin: 0 auto; }
 
@@ -93,8 +94,8 @@
 </style>
 {% endblock %}
 
-{% block content %}
-<main id="main-content" class="sim-container px-4 py-8">
+{% block admin_content %}
+<div class="sim-container">
   <h1 class="text-2xl font-bold mb-2">
     <i class="fas fa-project-diagram text-blue-500" aria-hidden="true"></i>
     {{ _("similarity.heading") }}
@@ -182,7 +183,7 @@
 
   <!-- Pagination -->
   <nav id="pairs-pagination" class="pagination" style="display: none;" aria-label="{{ _('similarity.pagination_aria') }}"></nav>
-</main>
+</div>
 {% endblock %}
 
 {% block scripts %}
