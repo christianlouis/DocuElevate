@@ -573,6 +573,15 @@ def _split_check_started(file_id: int | None) -> bool:
         return db.query(DocumentSplitProposal.id).filter(DocumentSplitProposal.file_id == file_id).first() is not None
 
 
+def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
+    """Keep a part of a split scan as private, and as locked for AI, as the scan it was cut from."""
+    parent = db.get(FileRecord, split_parent_id) if split_parent_id is not None else None
+    if parent is None:
+        return scope
+    inherited = {name: True for name in ("is_private", "ai_source_locked") if getattr(parent, name)}
+    return {**scope, **inherited}
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def process_document(
     self,
@@ -741,7 +750,7 @@ def process_document(
                 logger.info(f"[{task_id}] Duplicate file detected (hash={filehash[:10]}...) Skipping processing.")
                 from app.utils.tribe_inbox import document_scope
 
-                scope = document_scope(db, owner_id, source_integration_id)
+                scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
                 duplicate_record = FileRecord(
                     filehash=filehash,
                     original_filename=original_filename,
@@ -803,7 +812,7 @@ def process_document(
             log_task_progress(task_id, "create_file_record", "in_progress", "Creating file record")
             from app.utils.tribe_inbox import document_scope
 
-            scope = document_scope(db, owner_id, source_integration_id)
+            scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
             new_record = FileRecord(
                 filehash=filehash,
                 original_filename=original_filename,
