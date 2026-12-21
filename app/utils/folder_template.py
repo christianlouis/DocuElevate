@@ -2,6 +2,9 @@
 
 ``{Bereich}`` (alias ``{area}``) is the document's own topic folder (#1609), "Sonstiges" when it has none.
 
+``{Standardablage}`` (alias ``{default_tree}``) is the document's place in the recommended structure (#1617), a
+relative path such as ``Privat/2026/Steuer``. A document without a place (simple structure) gets its document year.
+
 A template is resolved when a file is delivered, so year folders switch on 1 January without anyone editing
 the destination. Dates are taken in the instance time zone (``REMINDER_TIME_ZONE``, default Europe/Berlin):
 a file received on 31 December 23:59 Berlin time still lands in that year's folder.
@@ -17,6 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.config import settings
+from app.utils.default_tree import path_for_record
 from app.utils.filename_utils import sanitize_filename
 from app.utils.metadata_prompt import filename_date
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of
@@ -47,6 +51,8 @@ PLACEHOLDERS: dict[str, str] = {
     "month": "month",
     "Bereich": "area",
     "area": "area",
+    "Standardablage": "default_tree",
+    "default_tree": "default_tree",
 }
 
 _PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
@@ -110,8 +116,11 @@ def _document_date(file_record: Any) -> date | None:
     return date.fromisoformat(found) if found else None
 
 
-def placeholder_values(file_record: Any | None, now: datetime | None = None) -> dict[str, str]:
-    """Return the canonical placeholder values for *file_record* (intake time) or *now* without a record."""
+def placeholder_values(file_record: Any | None, now: datetime | None = None, with_tree: bool = True) -> dict[str, str]:
+    """Return the canonical placeholder values for *file_record* (intake time) or *now* without a record.
+
+    ``with_tree=False`` skips the recommended-structure path, which reads the owner's language from the database.
+    """
     intake = _local(getattr(file_record, "created_at", None) or now)
     document = _document_date(file_record) if file_record is not None else None
     return {
@@ -119,6 +128,8 @@ def placeholder_values(file_record: Any | None, now: datetime | None = None) -> 
         "document_year": f"{(document or intake).year:04d}",
         "month": f"{intake.month:02d}",
         "area": topic_of(file_record) if file_record is not None else FALLBACK_TOPIC,
+        "default_tree": (path_for_record(file_record) if with_tree and file_record is not None else None)
+        or f"{(document or intake).year:04d}",
     }
 
 
@@ -131,11 +142,15 @@ def resolve_folder_template(template: str | None, file_record: Any | None, now: 
     if not template or not has_placeholders(template):
         return template or ""
     validate_folder_template(template)
-    values = placeholder_values(file_record, now)
+    names = {PLACEHOLDERS[name] for name in _PLACEHOLDER_RE.findall(template)}
+    values = placeholder_values(file_record, now, with_tree="default_tree" in names)
 
     def fill(segment: str) -> str:
         if not has_placeholders(segment):
             return segment
+        if PLACEHOLDERS.get(segment[1:-1]) == "default_tree" and segment == "{" + segment[1:-1] + "}":
+            # A path of several folders; default_tree.path_for already cleaned every part.
+            return values["default_tree"]
         filled = _PLACEHOLDER_RE.sub(lambda m: values[PLACEHOLDERS[m.group(1)]], segment)
         return sanitize_filename(filled)
 

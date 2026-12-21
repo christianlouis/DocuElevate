@@ -477,39 +477,49 @@ def update_tribe_ai_settings(
 
 
 class TribeTopicList(BaseModel):
-    """Default topic folders for members without their own list (#1609)."""
+    """Default topic folders for members without their own list (#1609), and the default filing structure (#1617)."""
 
     topics: list[str] = Field(default_factory=list, max_length=60)
+    filing_structure: str | None = Field(default=None, max_length=20)
 
 
 @router.get("/{tribe_id}/topic-folders")
 def get_tribe_topic_folders(request: Request, tribe_id: str, db: DbSession) -> dict[str, Any]:
     """Return the Tribe's default topic list. Members can read it; other Tribes cannot see it."""
+    from app.utils.default_tree import tribe_structure
     from app.utils.topic_folders import tribe_topics
 
     _require_membership(db, tribe_id, _current_user_id(request))
-    return {"tribe_id": tribe_id, "topics": tribe_topics(db, tribe_id)}
+    return {
+        "tribe_id": tribe_id,
+        "topics": tribe_topics(db, tribe_id),
+        "filing_structure": tribe_structure(db, tribe_id),
+    }
 
 
 @router.put("/{tribe_id}/topic-folders")
 def update_tribe_topic_folders(request: Request, tribe_id: str, body: TribeTopicList, db: DbSession) -> dict[str, Any]:
     """Set the Tribe's default topic list (Tribe admins only). Members with their own list keep theirs."""
+    from app.utils.default_tree import clean_structure
     from app.utils.topic_folders import TopicListError, clean_topics, dump
 
     actor_id = _current_user_id(request)
     _require_admin(db, tribe_id, actor_id)
     try:
         topics = clean_topics(body.topics)
-    except TopicListError as exc:
+        structure = clean_structure(body.filing_structure)
+    except (TopicListError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
     if row is None:
         row = TribeSettings(tribe_id=tribe_id)
         db.add(row)
     row.topic_folders = dump(topics)
+    if body.filing_structure is not None:
+        row.filing_structure = structure
     row.updated_by = actor_id
     db.commit()
-    return {"tribe_id": tribe_id, "topics": topics}
+    return {"tribe_id": tribe_id, "topics": topics, "filing_structure": row.filing_structure}
 
 
 # ---------------------------------------------------------------------------
