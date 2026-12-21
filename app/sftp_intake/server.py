@@ -414,8 +414,14 @@ def load_or_create_host_key(path: str | None = None) -> paramiko.PKey:
     return key
 
 
-def handle_connection(sock: socket.socket, address: tuple[str, int], host_key: paramiko.PKey) -> None:
-    """Serve one client until it disconnects."""
+def handle_connection(
+    sock: socket.socket,
+    address: tuple[str, int],
+    host_key: paramiko.PKey,
+    stop: threading.Event | None = None,
+) -> None:
+    """Serve one client until it disconnects or the server stops."""
+    stop = stop or threading.Event()
     transport = paramiko.Transport(sock)
     transport.banner_timeout = 30
     transport.auth_timeout = 30
@@ -425,8 +431,9 @@ def handle_connection(sock: socket.socket, address: tuple[str, int], host_key: p
     transport.set_subsystem_handler("sftp", paramiko.SFTPServer, IntakeSFTPServer)
     try:
         transport.start_server(server=IntakeSSHServer(address[0]))
-        while transport.is_active():
-            time.sleep(1)
+        # Event.wait instead of time.sleep: wakes at once when the server stops.
+        while transport.is_active() and not stop.wait(1):
+            pass
     except (paramiko.SSHException, EOFError, OSError) as exc:
         logger.debug("SFTP connection from %s ended: %s", address[0], type(exc).__name__)
     finally:
@@ -467,7 +474,7 @@ def serve(stop: threading.Event | None = None, on_ready: Callable[[int], None] |
 
             def _run(s: socket.socket = sock, a: tuple[str, int] = address) -> None:
                 try:
-                    handle_connection(s, a, host_key)
+                    handle_connection(s, a, host_key, stop)
                 finally:
                     slots.release()
 

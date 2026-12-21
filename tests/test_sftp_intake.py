@@ -152,6 +152,10 @@ def running_server(db_session: Session, enabled):
         yield bound["port"]
         stop.set()
         thread.join(5)
+        for leftover in threading.enumerate():
+            if leftover.name == "sftp-intake-conn":
+                leftover.join(5)
+        assert not [t for t in threading.enumerate() if t.name == "sftp-intake-conn"]
 
 
 def _login(db_session: Session, owner: str) -> tuple[str, str]:
@@ -161,8 +165,13 @@ def _login(db_session: Session, owner: str) -> tuple[str, str]:
 
 def _connect(port: int, username: str, password: str) -> tuple[paramiko.Transport, paramiko.SFTPClient]:
     transport = paramiko.Transport(("127.0.0.1", port))
-    transport.connect(username=username, password=password)
-    return transport, paramiko.SFTPClient.from_transport(transport)
+    try:
+        transport.connect(username=username, password=password)
+        return transport, paramiko.SFTPClient.from_transport(transport)
+    except Exception:
+        # Leave no client thread behind: other tests patch time.sleep globally.
+        transport.close()
+        raise
 
 
 def _ready_meta() -> list[dict]:
