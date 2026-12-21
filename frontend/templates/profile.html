@@ -294,6 +294,23 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
           {{ _("profile.default_document_language_hint") }}
         </p>
       </div>
+
+      <!-- Upload diagnostics button (off by default) -->
+      <div>
+        <label for="upload-diagnostics" class="inline-flex cursor-pointer items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-300" style="min-height:44px;">
+          <input
+            id="upload-diagnostics"
+            type="checkbox"
+            x-model="form.show_upload_diagnostics"
+            class="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-2 focus:ring-blue-500"
+            aria-describedby="upload-diagnostics-hint"
+          />
+          {{ _("profile.upload_diagnostics_label") }}
+        </label>
+        <p id="upload-diagnostics-hint" class="text-xs text-gray-500 dark:text-gray-400">
+          {{ _("profile.upload_diagnostics_hint") }}
+        </p>
+      </div>
     </div>
   </section>
 
@@ -609,6 +626,7 @@ function profileSettings() {
       contact_email: '',
       preferred_language: '',
       default_document_language: '',
+      show_upload_diagnostics: null, // null until loaded: the API then keeps the stored value
     },
 
     pwForm: {
@@ -619,6 +637,7 @@ function profileSettings() {
 
     // ── Init ───────────────────────────────────────────────────────────────
     _initialLanguage: '',
+    _initialDiagnostics: null,
 
     async init() {
       try {
@@ -632,7 +651,9 @@ function profileSettings() {
         this.form.contact_email    = data.contact_email    || '';
         this.form.preferred_language = data.preferred_language || '';
         this.form.default_document_language = data.default_document_language || '';
+        this.form.show_upload_diagnostics = !!data.show_upload_diagnostics;
         this._initialLanguage = this.form.preferred_language;
+        this._initialDiagnostics = this.form.show_upload_diagnostics;
       } catch (_e) {
         // Silently ignore — user might not be logged in (rare for this page)
       }
@@ -667,8 +688,9 @@ function profileSettings() {
           this._showBanner(data.detail || 'Failed to save settings.', true);
           return;
         }
-        // If the UI language changed, reload so the page renders in the new locale
-        if (this.form.preferred_language !== previousLang) {
+        // Language and the diagnostics button are rendered by the server, so reload to show the change
+        if (this.form.preferred_language !== previousLang
+            || this.form.show_upload_diagnostics !== this._initialDiagnostics) {
           window.location.reload();
           return;
         }

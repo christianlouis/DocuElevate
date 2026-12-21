@@ -111,7 +111,7 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
 
 
 def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
-    """Load the account's design and colour scheme into the session (once per session).
+    """Load the account's design, colour scheme and upload diagnostics switch into the session (once per session).
 
     Empty strings mean "follow the instance default", so the lookup is not repeated.
     """
@@ -133,6 +133,7 @@ def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
         profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
         request.session["ui_design"] = (profile.preferred_design if profile else None) or ""
         request.session["ui_color_scheme"] = (profile.preferred_theme if profile else None) or ""
+        request.session["ui_upload_diagnostics"] = bool(profile and profile.show_upload_diagnostics)
     except Exception:  # noqa: BLE001 — DB may be temporarily unavailable; defaults still apply
         logger.debug("Could not hydrate UI preferences for user_id=%s", user_id)
     finally:
@@ -229,7 +230,7 @@ def _inject_global_context(ctx: dict) -> None:
 
         # --- Account design and colour scheme (once per session) ---
         if hasattr(req, "session") and session_user is not None:
-            if "ui_design" not in req.session:
+            if "ui_design" not in req.session or "ui_upload_diagnostics" not in req.session:
                 _hydrate_ui_prefs_from_db(req, session_user)
             account_design = str(req.session.get("ui_design") or "")
             account_scheme = str(req.session.get("ui_color_scheme") or "")
@@ -238,6 +239,7 @@ def _inject_global_context(ctx: dict) -> None:
                 ctx["ui_account_design"] = account_design
             if account_scheme in ("light", "dark", "system"):
                 ctx["ui_account_color_scheme"] = account_scheme
+            ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
 
         # --- i18n: detect language and register template helpers ---

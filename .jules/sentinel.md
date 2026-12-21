@@ -3,6 +3,11 @@
 **Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.
 **Prevention:** Write values into `x-data`, `x-init` and `@click` with `| tojson | forceescape`, or read them from a `data-` attribute.
 
+## 2026-12-21 - Escape error text on the document page
+**Vulnerability:** `file_detail.html` put `data.detail` and `error.message` into `innerHTML` when a reprocess or retry failed.
+**Learning:** Older template literals survive every XSS sweep that looks at one page at a time.
+**Prevention:** Search all templates for `${data.detail` and `${error.message` instead of fixing the reported line only.
+
 ## 2026-12-21 - Restrict global credential and work-directory routes to administrators
 **Vulnerability:** Any signed-in account could open `/dropbox-setup` without an `integration_id` and read the global Dropbox app secret and refresh token, call `/api/google-drive/get-token-info` for a live access token of the global Google Drive, and pass any path in the work directory to `/api/process/`, `/api/processall` and `/api/send_to_*`. The provider test routes were open to every account as well.
 **Learning:** `@require_login` only proves that somebody signed in. Routes from the single-user time act on the operator's credentials or on the files of every account, so they became a cross-account leak once several people had accounts.

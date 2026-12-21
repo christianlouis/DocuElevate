@@ -4453,5 +4453,7 @@
   "sftp.revoke_confirm": "Den SFTP-Zugang entfernen?",
   "sftp.revoked": "Der SFTP-Zugang wurde entfernt.",
   "sftp.failed": "Das hat nicht geklappt. Versuche es erneut.",
-  "sftp.never": "Nie"
+  "sftp.never": "Nie",
+  "profile.upload_diagnostics_label": "Upload-Diagnose anzeigen",
+  "profile.upload_diagnostics_hint": "Blendet auf jeder Seite einen Knopf ein, der technische Details zu laufenden Uploads zeigt. Nur nützlich, wenn ein Upload hängen bleibt."
 }
