@@ -3311,6 +3311,8 @@
   "push.delivery_failed_many": "{count} Dokumente konnten nicht abgelegt werden.",
   "setup_hub.nav.scanner": "Scanner einrichten",
   "setup_hub.desc.scanner": "Wähle dein Gerät, hol dir die Werte zum Eintippen und schick einen Testscan.",
+  "setup_hub.nav.paperless_import": "Aus Paperless-ngx importieren",
+  "setup_hub.desc.paperless_import": "Hol dein bestehendes Paperless-ngx-Archiv mit Titeln, Korrespondenten, Typen und Tags herüber.",
   "scanner_guide.title": "Scanner einrichten",
   "scanner_guide.intro": "In wenigen Minuten vom Scanner zum abgelegten Dokument. Wähle, wie dein Gerät Scans verschickt, übernimm die Werte und schick eine Testseite.",
   "scanner_guide.step_way": "1. Wie schickt dein Scanner Dokumente?",

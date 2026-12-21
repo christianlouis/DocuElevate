@@ -39,6 +39,7 @@ nav:
       - Which Scanner?: howto/ScannerRecommendations.md
       - HP Enterprise Printer: howto/HPPrinterSetup.md
       - Scan over SFTP: howto/SftpScannerIntake.md
+      - Import from Paperless-ngx: howto/PaperlessImport.md
       - Fujitsu ScanSnap: howto/SnapScanSetup.md
       - Watched Folder: howto/WatchedFolderSetup.md
       - Email Ingestion: howto/EmailIngestion.md

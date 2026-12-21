@@ -112,6 +112,7 @@ celery.conf.task_routes = {
     "app.tasks.demo_cleanup.wipe_demo": {"queue": "upload_maintenance"},
     "app.tasks.trash_purge.purge_trash": {"queue": "upload_maintenance"},
     "app.tasks.sftp_intake.ingest_sftp_uploads": {"queue": "upload_maintenance"},
+    "app.tasks.paperless_import.run_paperless_import": {"queue": "upload_maintenance"},
     "app.tasks.uptime_kuma_tasks.ping_uptime_kuma": {"queue": "upload_maintenance"},
     # Backups may be isolated on a dedicated worker in production. The default
     # remains document_processor for standalone deployments.

@@ -375,6 +375,12 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 - Click **Edit** to update the configuration or credentials.
 - Click **Delete** to permanently remove the integration.
 
+### Import an existing Paperless-ngx archive
+
+**Sources and destinations → Import from Paperless-ngx** takes over your Paperless documents with their text,
+title, correspondent, type, tags and date, without OCR or AI. Start with a dry run. Step by step:
+[Import from Paperless-ngx](howto/PaperlessImport.md).
+
 ### Scanner upload over SFTP
 
 If your operator has switched it on, **Account → Scanner upload (SFTP)** gives you a login that a network scanner

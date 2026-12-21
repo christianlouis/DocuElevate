@@ -829,6 +829,44 @@ class DropboxImportObject(Base):
     imported_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class PaperlessImportJob(Base):
+    """Progress ledger for a resumable import of a Paperless-ngx archive (#1708)."""
+
+    __tablename__ = "paperless_import_jobs"
+
+    id = Column(String(36), primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="CASCADE"), nullable=False, index=True)
+    # keep = take over Paperless text and metadata, no AI; pipeline = run the normal processing
+    mode = Column(String(20), nullable=False, default="keep", server_default="keep")
+    dry_run = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    state = Column(String(20), nullable=False, default="queued", server_default="queued", index=True)
+    next_page = Column(Integer, nullable=False, default=1, server_default="1")
+    total = Column(Integer, nullable=True)
+    imported = Column(Integer, nullable=False, default=0, server_default="0")
+    skipped = Column(Integer, nullable=False, default=0, server_default="0")
+    failed = Column(Integer, nullable=False, default=0, server_default="0")
+    sample = Column(Text, nullable=True)  # JSON list of the first documents (dry run)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PaperlessImportObject(Base):
+    """A Paperless document already imported for an owner, so a rerun skips it."""
+
+    __tablename__ = "paperless_import_objects"
+    __table_args__ = (UniqueConstraint("owner_id", "paperless_host", "paperless_id", name="uq_paperless_import_doc"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    paperless_host = Column(String(255), nullable=False)
+    paperless_id = Column(Integer, nullable=False)
+    checksum = Column(String(64), nullable=True, index=True)
+    file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True)
+    imported_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
 class CorpusLlmDailyUsage(Base):
     """Durable conservative LLM reservations for corpus imports by UTC day."""
 
