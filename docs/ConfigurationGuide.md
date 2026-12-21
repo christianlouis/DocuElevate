@@ -1299,6 +1299,7 @@ A normal rerun can use a previously repaired PDF when both the original and the 
 | Setting | Purpose | Default |
 |---|---|---|
 | `IMAGE_DESCRIPTION_ENABLED` | When OCR (and text repair) find no usable text, send a few small page images to the AI model and use its description as input for metadata extraction. | `false` |
+| `ARCHIVE_SORT_ENABLED` | Lets users copy an imported Dropbox archive into the recommended folder tree under `/DocuElevate sortiert` ([Sort an archive as copies](howto/ArchiveSort.md)). Preview and dry run work without it; originals are never moved or deleted. | `false` |
 | `IMAGE_DESCRIPTION_MAX_PAGES` | Maximum pages sent as images, spread evenly from the first to the last page (1–10). | `4` |
 | `IMAGE_DESCRIPTION_MODEL` | Vision model for the description. Empty uses the model of the document's AI quality level, or the account's own key and model. The model must accept image input. | *(empty)* |
 

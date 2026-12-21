@@ -1775,6 +1775,14 @@ class Settings(BaseSettings):
             "Costs one extra AI call with a few small page images per such document. Default: off."
         ),
     )
+    archive_sort_enabled: bool = Field(
+        default=False,
+        description=(
+            "Allow users to copy an imported Dropbox archive into the recommended folder tree under "
+            "/DocuElevate sortiert (#1610). Preview and dry run work without it; originals are never moved. "
+            "Default: off."
+        ),
+    )
     image_description_max_pages: int = Field(
         default=4,
         ge=1,

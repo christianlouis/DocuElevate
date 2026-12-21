@@ -12,6 +12,7 @@ from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
 from app.api.api_tokens import router as api_tokens_router
+from app.api.archive_sort import router as archive_sort_router  # Sort an archive as copies (#1610)
 from app.api.attention import router as attention_router
 from app.api.audit_logs import router as audit_logs_router
 from app.api.automation import router as automation_router
@@ -176,6 +177,7 @@ router.include_router(tax_folder_router)
 router.include_router(binders_router)
 router.include_router(properties_router)
 router.include_router(receipt_session_router)
+router.include_router(archive_sort_router)
 router.include_router(calendar_feed_router)
 router.include_router(topic_folders_router)
 router.include_router(account_context_router)
