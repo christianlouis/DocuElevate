@@ -1991,6 +1991,9 @@ class ApiToken(Base):
     # Optional expiry: if set, the token is rejected after this timestamp.
     expires_at = Column(DateTime(timezone=True), nullable=True)
 
+    # JSON list of scopes (#1580, app/utils/token_scopes.py). ["*"] = everything the owner may do (old tokens).
+    scopes = Column(Text, nullable=False, default='["*"]', server_default='["*"]')
+
 
 class SharedLink(Base):
     """Shareable, time-limited or view-limited document link.

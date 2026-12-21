@@ -1,0 +1,154 @@
+"""Scopes for API tokens (#1580).
+
+A token with ``*`` may do everything its owner may do (all tokens created before scopes existed). Any other token
+may only call the routes listed in :data:`ROUTE_SCOPES`, and only when it holds the scope named there: everything
+not listed is refused (403). Session logins are never affected.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from fastapi import HTTPException, Request, status
+
+ALL = "*"
+SCOPES = (
+    "read",
+    "read_fulltext",
+    "tax:read",
+    "tax:write",
+    "profile:read",
+    "profile:write",
+    "profile:read_secrets",
+    "questions:write",
+    "upload",
+    ALL,
+)
+#: Preset "Agent (read only)" offered when a token is created in the UI.
+AGENT_READ_ONLY = ("read", "tax:read", "profile:read", "questions:write")
+#: Longest lifetime of a token with limited scopes.
+MAX_SCOPED_DAYS = 365
+#: Marker for routes every token may call (e.g. "which scopes do I have").
+ANY_TOKEN = ""
+
+_FILE = r"/api/files/\d+"
+#: (methods, path pattern, scope). The first matching row wins. Paths are matched as full strings.
+ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
+    (frozenset(methods.split(",")), re.compile(pattern), scope)
+    for methods, pattern, scope in (
+        ("GET", r"/api/api-tokens/current", ANY_TOKEN),
+        # read: lists, metadata, the PDF itself and search results
+        ("GET", r"/api/files", "read"),
+        ("GET", _FILE, "read"),
+        ("GET", _FILE + r"/(download|preview|facts|duplicates|similar|embedding-status|split-proposal)", "read"),
+        ("GET", _FILE + r"/pages/\d+/thumbnail", "read"),
+        ("GET", r"/api/search", "read"),
+        ("POST", r"/api/knowledge/search", "read"),
+        ("GET", r"/api/facts", "read"),
+        ("GET", r"/api/facts/\d+/payment", "read"),
+        ("GET", r"/api/contracts", "read"),
+        # read_fulltext: the OCR text of a document
+        ("GET", r"/api/knowledge/documents/\d+", "read_fulltext"),
+        # tax
+        ("GET", r"/api/tax-items", "tax:read"),
+        ("GET", _FILE + r"/tax-items", "tax:read"),
+        ("GET", r"/api/tax-folder", "tax:read"),
+        ("POST", _FILE + r"/tax-items", "tax:write"),
+        ("PATCH", r"/api/tax-items/\d+", "tax:write"),
+        # profile
+        ("GET", r"/api/account/context", "profile:read"),
+        ("GET", r"/api/financial-accounts", "profile:read"),
+        ("PUT", r"/api/account/context", "profile:write"),
+        # upload
+        ("POST", r"/api/ui-upload", "upload"),
+        ("POST", r"/api/uploads/(batches|files|preflight)", "upload"),
+        ("GET", r"/api/uploads/(capacity|batches/[^/]+)", "upload"),
+        ("POST", r"/api/automation/actions/upload", "upload"),
+    )
+)
+
+
+class TokenScopeDenied(HTTPException):
+    """The API token lacks the scope this route needs (403)."""
+
+    def __init__(self, required: str | None) -> None:
+        self.required = required
+        detail = (
+            f"This API token lacks the scope '{required}'"
+            if required
+            else "This API token's scopes do not allow this request"
+        )
+        super().__init__(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
+def parse_scopes(raw: Any) -> list[str]:
+    """Return the stored scope list.
+
+    A missing value means ``["*"]`` (tokens from before #1580).  A value that cannot be read fails closed: it
+    yields an empty list, which allows nothing but ``GET /api/api-tokens/current``.
+    """
+    if raw is None or raw == "":
+        return [ALL]
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    if not isinstance(raw, list):
+        return []
+    return [s for s in raw if isinstance(s, str)]
+
+
+def validate_scopes(scopes: list[str]) -> list[str]:
+    """Return the scopes sorted and without duplicates; raise ValueError for unknown or empty lists."""
+    cleaned = sorted({str(s).strip() for s in scopes if str(s).strip()})
+    if not cleaned:
+        raise ValueError("At least one scope is required")
+    unknown = [s for s in cleaned if s not in SCOPES]
+    if unknown:
+        raise ValueError(f"Unknown scope: {', '.join(unknown)}")
+    return [ALL] if ALL in cleaned else cleaned
+
+
+def required_scope(method: str, path: str) -> str | None:
+    """Return the scope a route needs, ``""`` when any token may call it, or ``None`` when it is not listed."""
+    method = method.upper()
+    if method == "HEAD":
+        method = "GET"
+    path = path.rstrip("/") or "/"
+    for methods, pattern, scope in ROUTE_SCOPES:
+        if method in methods and pattern.fullmatch(path):
+            return scope
+    return None
+
+
+def token_allows(scopes: list[str], method: str, path: str) -> bool:
+    """Return whether a token with *scopes* may call *method* *path*."""
+    if ALL in scopes:
+        return True
+    needed = required_scope(method, path)
+    if needed is None:
+        return False
+    return needed == ANY_TOKEN or needed in scopes
+
+
+def check_request(scopes: list[str], request: Request) -> None:
+    """Raise :class:`TokenScopeDenied` when the token may not make this request."""
+    if not token_allows(scopes, request.method, request.url.path):
+        raise TokenScopeDenied(required_scope(request.method, request.url.path))
+
+
+def request_token_scopes(request: Request) -> list[str] | None:
+    """Return the scopes of the API token behind this request, or ``None`` for a session login."""
+    user = getattr(request.state, "api_token_user", None)
+    if isinstance(user, dict) and "_api_token_scopes" in user:
+        return list(user["_api_token_scopes"])
+    return None
+
+
+def is_limited_token(request: Request) -> bool:
+    """Return whether the request comes from a token without ``*``."""
+    scopes = request_token_scopes(request)
+    return scopes is not None and ALL not in scopes

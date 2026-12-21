@@ -173,6 +173,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "alice@example.com"
         mock_token.expires_at = None
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -195,6 +196,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "bob@example.com"
         mock_token.expires_at = expired
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -214,6 +216,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "carol@example.com"
         mock_token.expires_at = expired_naive
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -232,6 +235,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "dave@example.com"
         mock_token.expires_at = future
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -250,6 +254,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "eve@example.com"
         mock_token.expires_at = None
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
         mock_db.commit.side_effect = Exception("DB write error")
@@ -270,6 +275,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "frank@example.com"
         mock_token.expires_at = None
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -296,6 +302,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "grace@example.com"
         mock_token.expires_at = None
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 
@@ -318,6 +325,7 @@ class TestResolveBearerUser:
         mock_token.owner_id = "holly@example.com"
         mock_token.expires_at = None
         mock_token.is_active = True
+        mock_token.scopes = None  # stored before #1580: everything
 
         mock_db = self._make_db(mock_token)
 

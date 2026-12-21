@@ -3073,16 +3073,49 @@ is stored server-side; the plaintext is returned exactly once at creation time.
 
 Usage tracking records when each token was last used and from which IP address.
 
+### Token scopes
+
+A token can be limited to what an agent needs (#1580). Without `scopes` a token
+gets `["*"]` and may do everything its owner may do; every token created before
+scopes existed behaves like that. A token without `*` may only call the routes
+its scopes open and gets `403` everywhere else, including the token API itself.
+Session logins are not affected.
+
+| Scope | Opens |
+|---|---|
+| `read` | `GET /api/files`, `/api/files/{id}` (download, preview, facts, similar …), `/api/search`, `POST /api/knowledge/search`, `GET /api/facts`, `/api/contracts` |
+| `read_fulltext` | `GET /api/knowledge/documents/{id}` (whole text) |
+| `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
+| `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only. Items are created as `suggested`; setting `confirmed` or changing a confirmed item answers `403` |
+| `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
+| `profile:write` | `PUT /api/account/context` |
+| `profile:read_secrets`, `questions:write` | reserved for the agent profile and questions work; open no route yet |
+| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload` |
+| `*` | everything |
+
+A token with limited scopes needs `expires_in_days` between 1 and 365. The
+preset **Agent (read only)** on the API Tokens page is
+`read, tax:read, profile:read, questions:write`. `read` is not yet narrowed by
+the agent view of #1577.
+
+### GET /api/api-tokens/current
+
+Any token may call this. Returns `name`, `scopes` and `expires_at` of the token
+that makes the request; `404` for a browser session. The MCP adapter calls it
+at start to log its scopes.
+
 ### POST /api/api-tokens/
 
 Create a new API token.  Optionally specify a lifetime in days via
 `expires_in_days` (1–3650).  If omitted the token never expires.
+Optionally pass `scopes` (see above); unknown scopes answer `422`.
 
 **Request:**
 ```json
 {
   "name": "CI Pipeline",
-  "expires_in_days": 90
+  "expires_in_days": 90,
+  "scopes": ["read", "tax:read"]
 }
 ```
 
@@ -3098,7 +3131,8 @@ Create a new API token.  Optionally specify a lifetime in days via
   "last_used_ip": null,
   "created_at": "2026-03-08T12:00:00Z",
   "revoked_at": null,
-  "expires_at": "2026-06-06T12:00:00Z"
+  "expires_at": "2026-06-06T12:00:00Z",
+  "scopes": ["read", "tax:read"]
 }
 ```
 

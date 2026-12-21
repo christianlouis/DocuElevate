@@ -11,6 +11,7 @@ plaintext is returned exactly once at creation time.
 """
 
 import hashlib
+import json
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -22,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import ApiToken
+from app.utils.token_scopes import ALL, MAX_SCOPED_DAYS, parse_scopes, validate_scopes
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -106,6 +108,7 @@ def _token_to_dict(t: ApiToken) -> dict[str, Any]:
         "created_at": t.created_at,
         "revoked_at": t.revoked_at,
         "expires_at": t.expires_at,
+        "scopes": parse_scopes(getattr(t, "scopes", None)),
     }
 
 
@@ -124,6 +127,13 @@ class TokenCreate(BaseModel):
         le=3650,  # Maximum 10 years; keeps tokens from being effectively permanent while allowing long-lived CI/CD tokens.
         description="Optional lifetime in days. If omitted the token never expires.",
     )
+    scopes: list[str] | None = Field(
+        default=None,
+        description=(
+            'What the token may do (#1580), e.g. ["read", "tax:read"]. Omitted = ["*"] (everything you may do). '
+            f'A token without "*" needs a lifetime of at most {MAX_SCOPED_DAYS} days.'
+        ),
+    )
 
 
 class TokenResponse(BaseModel):
@@ -138,6 +148,7 @@ class TokenResponse(BaseModel):
     created_at: datetime | None
     revoked_at: datetime | None
     expires_at: datetime | None
+    scopes: list[str] = Field(default_factory=lambda: [ALL])
 
     model_config = {"from_attributes": True}
 
@@ -164,6 +175,15 @@ async def create_token(
     The full token is returned **only once** in the response.  Subsequent
     ``GET`` requests will only show the prefix for identification.
     """
+    try:
+        scopes = validate_scopes(body.scopes) if body.scopes is not None else [ALL]
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from None
+    if ALL not in scopes and (body.expires_in_days is None or body.expires_in_days > MAX_SCOPED_DAYS):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"A token with limited scopes needs a lifetime of 1 to {MAX_SCOPED_DAYS} days",
+        )
     plaintext = generate_api_token()
     token_hash_value = hash_token(plaintext)
     prefix = plaintext[:12]  # "de_" prefix + 9 random chars = 12 chars total
@@ -178,6 +198,7 @@ async def create_token(
         token_hash=token_hash_value,
         token_prefix=prefix,
         expires_at=expires_at,
+        scopes=json.dumps(scopes),
     )
     try:
         db.add(db_token)
@@ -187,7 +208,7 @@ async def create_token(
         db.rollback()
         raise
 
-    logger.info("API token created: id=%s owner=%s name=%r", db_token.id, owner_id, body.name)
+    logger.info("API token created: id=%s owner=%s name=%r scopes=%s", db_token.id, owner_id, body.name, scopes)
 
     return {
         "id": db_token.id,
@@ -199,6 +220,7 @@ async def create_token(
         "created_at": db_token.created_at,
         "revoked_at": db_token.revoked_at,
         "expires_at": db_token.expires_at,
+        "scopes": scopes,
         "token": plaintext,
     }
 
@@ -224,6 +246,22 @@ async def list_tokens(
         .all()
     )
     return [_token_to_dict(t) for t in tokens]
+
+
+@router.get("/current")
+async def current_token(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, Any]:
+    """Return name, scopes and expiry of the token that makes this request (any token may call it).
+
+    Agents and the MCP server use it to report what they are allowed to do. 404 for a session login.
+    """
+    user = getattr(request.state, "api_token_user", None)
+    token_id = user.get("_api_token_id") if isinstance(user, dict) else None
+    token = (
+        db.query(ApiToken).filter(ApiToken.id == token_id, ApiToken.owner_id == owner_id).first() if token_id else None
+    )
+    if token is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This request was not made with an API token")
+    return {"name": token.name, "scopes": parse_scopes(token.scopes), "expires_at": token.expires_at}
 
 
 @router.get("/mobile", response_model=list[TokenResponse])

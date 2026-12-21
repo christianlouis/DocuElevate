@@ -26,6 +26,19 @@
           aria-required="true"
         />
       </div>
+      <div class="sm:w-52">
+        <label for="token-access" class="sr-only">{{ _("api_tokens.access_label") }}</label>
+        <select
+          id="token-access"
+          x-model="newTokenAccess"
+          @change="if (newTokenAccess === 'agent' && !newTokenExpiresDays) newTokenExpiresDays = 90"
+          class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm
+                 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
+        >
+          <option value="full">{{ _("api_tokens.access_full") }}</option>
+          <option value="agent">{{ _("api_tokens.access_agent") }}</option>
+        </select>
+      </div>
       <div class="sm:w-44">
         <label for="token-lifetime" class="sr-only">{{ _("api_tokens.expires_in_days_label") }}</label>
         <input
@@ -34,7 +47,8 @@
           x-model.number="newTokenExpiresDays"
           placeholder="{{ _('api_tokens.expires_at_placeholder') }}"
           min="1"
-          max="3650"
+          :max="newTokenAccess === 'agent' ? 365 : 3650"
+          :required="newTokenAccess === 'agent'"
           class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm
                  focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
           aria-label="{{ _('api_tokens.expires_in_days_label') }}"
@@ -52,6 +66,7 @@
         <span x-text="creating ? '{{ _('api_tokens.creating') }}' : '{{ _('api_tokens.create_token') }}'"></span>
       </button>
     </form>
+    <p x-show="newTokenAccess === 'agent'" x-cloak class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("api_tokens.access_agent_help") }}</p>
 
     <!-- Newly created token display -->
     <template x-if="newlyCreatedToken">
@@ -160,6 +175,11 @@
               <tr class="hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <span class="font-medium text-gray-900 dark:text-white" x-text="token.name"></span>
+                  <span
+                    x-show="token.scopes && !token.scopes.includes('*')"
+                    class="block text-xs text-gray-500 dark:text-gray-400"
+                    :title="(token.scopes || []).join(', ')"
+                  >{{ _("api_tokens.scopes_limited") }}: <span x-text="(token.scopes || []).join(', ')"></span></span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <code class="bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded text-xs font-mono" x-text="token.token_prefix + '…'"></code>
@@ -255,6 +275,8 @@ function apiTokens() {
     error: null,
     newTokenName: '',
     newTokenExpiresDays: null,
+    newTokenAccess: 'full',
+    agentScopes: {{ agent_scopes | tojson }},
     newlyCreatedToken: null,
     copied: false,
     baseUrl: window.location.origin,
@@ -283,6 +305,7 @@ function apiTokens() {
       try {
         const body = { name: this.newTokenName.trim() };
         if (this.newTokenExpiresDays) body.expires_in_days = parseInt(this.newTokenExpiresDays);
+        if (this.newTokenAccess === 'agent') body.scopes = this.agentScopes;
         const res = await fetch('/api/api-tokens/', {
           method: 'POST',
           headers: {
@@ -299,6 +322,7 @@ function apiTokens() {
         this.newlyCreatedToken = data.token;
         this.newTokenName = '';
         this.newTokenExpiresDays = null;
+        this.newTokenAccess = 'full';
         await this.loadTokens();
       } catch (e) {
         this.error = e.message;

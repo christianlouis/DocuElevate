@@ -201,6 +201,7 @@ def test_stdio_client_initializes_lists_tools_and_redacts_upstream_error(caplog)
         assert token not in str(denied)
         assert token not in caplog.text
         assert paths == [
+            "/api/api-tokens/current",  # start report of the token's scopes (#1580)
             "/api/knowledge/search",
             "/api/knowledge/documents/7",
             "/api/knowledge/documents/8",

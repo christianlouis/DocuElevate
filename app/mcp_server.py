@@ -91,6 +91,30 @@ class DocuElevateClient:
     def document(self, document_id: int) -> dict[str, Any]:
         return self._request("GET", f"/api/knowledge/documents/{document_id}")
 
+    def token_info(self) -> dict[str, Any]:
+        """Return name, scopes and expiry of the configured token (#1580)."""
+        return self._request("GET", "/api/api-tokens/current")
+
+
+def report_token_scopes(client: DocuElevateClient | None = None) -> list[str] | None:
+    """Log at start which scopes the configured token has, and which tools they leave out.
+
+    Never raises: a server that cannot be reached yet must still start.  Returns the scopes, or ``None``.
+    """
+    try:
+        info = (client or DocuElevateClient()).token_info()
+    except (RuntimeError, ValueError) as error:
+        logger.warning("Could not read the token's scopes: %s", error)
+        return None
+    scopes = [str(scope) for scope in info.get("scopes") or [] if isinstance(scope, str)]
+    logger.info("DocuElevate token scopes: %s", ", ".join(scopes) or "none")
+    if "*" not in scopes:
+        if "read" not in scopes:
+            logger.warning("Token lacks scope 'read': search_documents will be refused")
+        if "read_fulltext" not in scopes:
+            logger.warning("Token lacks scope 'read_fulltext': get_document will be refused")
+    return scopes
+
 
 def _validate_base_url(value: str) -> str:
     parsed = urlparse(value)
@@ -190,4 +214,6 @@ mcp.tool(annotations=_READ_ONLY)(get_document)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    report_token_scopes()
     mcp.run()
