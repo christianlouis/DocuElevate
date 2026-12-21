@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.20 (2026-12-21)
+
+### Features
+
+- **scans**: Detect missing pages and let a complete rescan replace the incomplete file
+  ([#1679](https://github.com/christianlouis/DocuElevate/pull/1679),
+  [`f081961`](https://github.com/christianlouis/DocuElevate/commit/f081961e95df5072f0ea73b99b14f90b057eb843))
+
+
 ## v0.272.19 (2026-12-21)
 
 ### Documentation
