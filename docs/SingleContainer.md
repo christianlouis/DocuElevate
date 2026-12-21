@@ -27,7 +27,7 @@ Then create your own admin account under **Admin → Users**. As soon as a datab
 | Queue, locks, cache | Redis container | Redis inside the container, bound to `127.0.0.1`, never published |
 | Database | PostgreSQL | SQLite in `/data/db` (WAL mode, automatic backups in `/data/workdir/backups`) |
 | OCR | Tesseract | Tesseract (same) |
-| AI | any provider | any provider; none is bundled, see [Local AI](#local-ai) |
+| AI | any provider | any provider; no language model is bundled, see [Local AI](#local-ai) |
 | Full-text search | Meilisearch | **off**. Search by filename in **Documents**. |
 | Similar documents, knowledge search | Qdrant | **off**. Exact duplicates are still available. |
 | Office files (DOCX, XLSX, ...) | Gotenberg | **off**. The upload picker offers PDFs and images. |
@@ -98,7 +98,8 @@ Lite is designed for one household with up to about 10,000 documents. Beyond tha
 
 ## Local AI
 
-DocuElevate does not bundle an AI model. It talks to one you already run. There are five common kinds of local AI:
+DocuElevate does not bundle a language model. It talks to one you already run. The one exception is the small
+[local embedding model](#local-embeddings-on-the-cpu) for similarity and search. There are five common kinds of local AI:
 
 | Kind | Examples | How to connect |
 |---|---|---|
@@ -111,6 +112,45 @@ DocuElevate does not bundle an AI model. It talks to one you already run. There 
 The AI runs on the other machine, not in the DocuElevate container. A Raspberry Pi is fine for DocuElevate itself, but too slow to run a useful language model.
 
 The [LiteLLM](https://docs.litellm.ai/) Python library is already part of DocuElevate (providers `anthropic`, `gemini`, `litellm`). The LiteLLM *proxy* is a separate server and is not included.
+
+### Local embeddings on the CPU
+
+Similar documents, near-duplicates and semantic search need *embeddings*: a list of numbers per document.
+By default they come from the embedding API (`EMBEDDING_MODEL`). With `EMBEDDING_PROVIDER=local` the lite image
+computes them itself on the CPU, and no document text leaves the machine for this.
+
+- Model: `multilingual-e5-small` (MIT licence, about 100 languages, 384 numbers per text), int8 ONNX file from a fixed
+  revision. On first use the worker downloads about 135 MB from huggingface.co into
+  `/data/workdir/models/embeddings` and checks each file against a pinned SHA-256. Without internet access, put the two
+  files (`model_quantized.onnx`, `tokenizer.json`) into `<LOCAL_EMBEDDING_DIR>/multilingual-e5-small/761b726dd34f/`.
+- `onnxruntime` is included in the lite image. For the full image install `requirements-local-ai.txt`.
+- Switching the provider re-embeds every document in the background, in batches of `EMBEDDING_BACKFILL_BATCH_SIZE`
+  every 5 minutes. Intake is not blocked, and the work resumes after a restart. Similarity only compares documents
+  that were embedded by the same model, so results are incomplete until the backfill is through.
+- The Qdrant vector index uses its own collection for local vectors (`<collection>__local_multilingual_e5_small`).
+  After switching, start a reindex with `POST /api/knowledge/reindex` (each user for their documents) or the
+  `reindex_document_vectors` task (operator). The old collection is kept.
+- Near-duplicates use `LOCAL_NEAR_DUPLICATE_THRESHOLD` (default 0.95) instead of `NEAR_DUPLICATE_THRESHOLD`,
+  because this model rates unrelated texts higher (about 0.82 to 0.86) than the API models do. Two scans of the
+  same letter score about 0.96 to 0.98. Like every embedding model, it also rates last year's bill from the same
+  sender as very similar (about 0.98), so near-duplicates stay suggestions, never automatic deletions.
+- Local embeddings do not need an AI provider and are not affected by the per-account AI switch, because the text
+  stays on the server.
+
+Measured on amd64 (Intel Xeon 2.1 GHz, December 2026):
+
+| | 1 thread | 4 threads |
+|---|---|---|
+| One document (first 512 tokens) | 0.14 s | 0.05 s |
+| One search chunk (about 300 words) | 0.15 s | 0.03 s |
+| Model load | 0.3 s | 0.4 s |
+
+RAM: the worker needs about **0.45 GB** more once the model is loaded (0.2 GB model, 0.27 GB tokenizer) and about
+0.1 GB more while it embeds. Plan for about 1.4 GB in total for lite with local embeddings.
+
+arm64 was not measured yet. The quantised file needs no AVX-512 and runs on arm64; expect a Raspberry Pi 5 to be a
+few times slower than the numbers above, which is still well under a second per document.
+Set `LOCAL_EMBEDDING_THREADS` to leave cores free for OCR.
 
 ## Moving from lite to the full setup
 

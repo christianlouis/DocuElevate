@@ -1,0 +1,3 @@
+# Optional: local CPU embeddings (EMBEDDING_PROVIDER=local, see docs/SingleContainer.md).
+# Included in the lite image. The tokenizer ("tokenizers") already comes with LiteLLM; numpy comes with onnxruntime.
+onnxruntime>=1.20,<2

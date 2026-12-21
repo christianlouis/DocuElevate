@@ -74,6 +74,7 @@ SECTIONS: tuple[SettingsSection, ...] = (
             "default_document_language",
             "auto_translate_enabled",
             "confidence_review_threshold",
+            "embedding_provider",
             "embedding_model",
             "vector_index_enabled",
         ),

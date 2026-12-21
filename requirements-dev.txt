@@ -12,6 +12,7 @@ pytest-xdist>=3.6.0  # Parallel test runs (-n auto), used by CI
 httpx>=0.28.1  # For async test client
 testcontainers>=4.15.0  # For integration tests with real containers
 fpdf2>=2.8.7  # For generating test PDF documents in integration tests
+numpy>=1.26  # Local embedding tests (onnxruntime brings it in production)
 minio>=7.2.20  # For MinIO/S3 integration tests
 redis>=8.1.0  # For Redis integration tests
 boto3>=1.43.60  # For S3 integration tests

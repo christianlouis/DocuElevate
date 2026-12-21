@@ -301,6 +301,9 @@ class FileRecord(Base):
 
     # Pre-computed text embedding vector stored as JSON array of floats
     embedding = Column(Text, nullable=True)
+    # Provider and model that made ``embedding`` ("api:<model>" or "local:<model>@<rev>");
+    # NULL for vectors written before this was recorded (API vectors).
+    embedding_model = Column(String(160), nullable=True, index=True)
 
     # Processing pipeline assigned to this file (NULL = use system default)
     pipeline_id = Column(Integer, ForeignKey(_PIPELINES_ID_FK), nullable=True, index=True)

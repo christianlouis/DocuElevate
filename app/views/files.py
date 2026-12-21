@@ -31,6 +31,7 @@ from app.utils.pipeline_stages import (
     stage_keys_for_pipeline_steps,
 )
 from app.utils.processing_logs import visible_processing_logs
+from app.utils.similarity import effective_near_duplicate_threshold, embedding_signature, signature_matches_condition
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, redirect_to_moved_page, require_login, templates
 from app.views.merge_review import count_open_merge_proposals
@@ -1373,7 +1374,6 @@ def duplicates_page(
     Passes exact-duplicate group data (server-side) plus the configured
     near-duplicate threshold so the JS finder can pre-populate the form.
     """
-    from app.config import settings
     from app.models import FileRecord
     from app.utils.duplicate_scope import apply_duplicate_scope
 
@@ -1441,7 +1441,7 @@ def duplicates_page(
                     "total": total_groups,
                     "pages": total_pages,
                 },
-                "near_duplicate_threshold": settings.near_duplicate_threshold,
+                "near_duplicate_threshold": effective_near_duplicate_threshold(),
             },
         )
     except Exception as e:
@@ -1479,7 +1479,6 @@ def similarity_dashboard_page(
     pairs from the API asynchronously.
     """
     from app.auth import get_admin_user
-    from app.config import settings
     from app.models import FileRecord
 
     if not feature_availability().similarity:
@@ -1492,7 +1491,9 @@ def similarity_dashboard_page(
         accessible_files = apply_owner_filter(db.query(FileRecord), request)
         total_files = accessible_files.count()
         files_with_embedding = accessible_files.filter(
-            FileRecord.embedding.isnot(None), FileRecord.embedding != ""
+            FileRecord.embedding.isnot(None),
+            FileRecord.embedding != "",
+            signature_matches_condition(FileRecord.embedding_model),
         ).count()
         files_with_ocr = accessible_files.filter(FileRecord.ocr_text.isnot(None), FileRecord.ocr_text != "").count()
 
@@ -1500,8 +1501,8 @@ def similarity_dashboard_page(
             "similarity_dashboard.html",
             {
                 "request": request,
-                "default_threshold": settings.near_duplicate_threshold,
-                "embedding_model": settings.embedding_model,
+                "default_threshold": effective_near_duplicate_threshold(),
+                "embedding_model": embedding_signature(),
                 "total_files": total_files,
                 "files_with_embedding": files_with_embedding,
                 "files_with_ocr": files_with_ocr,

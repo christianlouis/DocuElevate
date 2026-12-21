@@ -15,7 +15,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
-from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
 from app.utils.duplicate_scope import apply_duplicate_scope
@@ -195,8 +194,10 @@ def get_file_duplicates(
     exact_duplicate_dicts = [_file_record_to_dict(f) for f in exact_duplicates_of_this]
 
     # --- Near-duplicates (embedding-based) ---
+    from app.utils.similarity import effective_near_duplicate_threshold
+
     effective_threshold = (
-        near_duplicate_threshold if near_duplicate_threshold >= 0.0 else settings.near_duplicate_threshold
+        near_duplicate_threshold if near_duplicate_threshold >= 0.0 else effective_near_duplicate_threshold()
     )
 
     near_duplicates: list[dict] = []

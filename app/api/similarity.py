@@ -13,9 +13,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth import require_login
-from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.similarity import embedding_signature, signature_matches_condition, signature_stale_condition
 from app.utils.user_scope import apply_owner_filter
 
 logger = logging.getLogger(__name__)
@@ -173,7 +173,7 @@ def get_embedding_status(
         "embedding_dimensions": embedding_dimensions,
         "has_ocr_text": has_ocr_text,
         "ocr_text_length": len(file_record.ocr_text) if file_record.ocr_text else 0,
-        "embedding_model": settings.embedding_model,
+        "embedding_model": embedding_signature(),
     }
 
 
@@ -218,6 +218,7 @@ def trigger_compute_embedding(
 
         embedding = generate_embedding(file_record.ocr_text)
         file_record.embedding = json.dumps(embedding)
+        file_record.embedding_model = embedding_signature()
         db.commit()
 
         return {
@@ -318,7 +319,7 @@ def get_embeddings_overview(
         "files_with_ocr_text": total_with_ocr,
         "files_with_embedding": total_with_embedding,
         "files_missing_embedding": total_with_ocr - total_with_embedding,
-        "embedding_model": settings.embedding_model,
+        "embedding_model": embedding_signature(),
         "files": files_info,
     }
 
@@ -347,7 +348,9 @@ def trigger_compute_all_embeddings(
         .filter(
             FileRecord.ocr_text.isnot(None),
             FileRecord.ocr_text != "",
-            (FileRecord.embedding.is_(None)) | (FileRecord.embedding == ""),
+            (FileRecord.embedding.is_(None))
+            | (FileRecord.embedding == "")
+            | signature_stale_condition(FileRecord.embedding_model),
         )
         .all()
     )
@@ -423,6 +426,7 @@ def get_similarity_pairs(
         .filter(
             FileRecord.embedding.isnot(None),
             FileRecord.embedding != "",
+            signature_matches_condition(FileRecord.embedding_model),
         )
         .order_by(FileRecord.id)
         .all()

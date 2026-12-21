@@ -1690,6 +1690,45 @@ class Settings(BaseSettings):
             "Embeddings drive the document similarity feature.  Default: text-embedding-3-small."
         ),
     )
+    embedding_provider: Literal["api", "local"] = Field(
+        default="api",
+        description=(
+            "Where document embeddings are computed. 'api' calls the OpenAI-compatible endpoint with "
+            "EMBEDDING_MODEL. 'local' runs a small multilingual model on this machine's CPU, so no "
+            "document text leaves the server. Needs onnxruntime (requirements-local-ai.txt, included "
+            "in the lite image). Default: api."
+        ),
+    )
+    local_embedding_model: Literal["multilingual-e5-small"] = Field(
+        default="multilingual-e5-small",
+        description=(
+            "Local embedding model used when EMBEDDING_PROVIDER=local. Only pinned models with a fixed "
+            "revision and checksums are allowed. Default: multilingual-e5-small (int8, about 120 MB)."
+        ),
+    )
+    local_embedding_dir: str | None = Field(
+        default=None,
+        description=(
+            "Directory for the downloaded local embedding model. Defaults to <workdir>/models/embeddings. "
+            "Put the files there yourself to run without internet access."
+        ),
+    )
+    local_embedding_threads: int = Field(
+        default=0,
+        ge=0,
+        le=64,
+        description="CPU threads for local embeddings. 0 lets onnxruntime decide. Default: 0.",
+    )
+    local_near_duplicate_threshold: float = Field(
+        default=0.95,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Near-duplicate threshold used instead of NEAR_DUPLICATE_THRESHOLD when "
+            "EMBEDDING_PROVIDER=local. The local model scores unrelated texts higher than API models, "
+            "so it needs a stricter value. Default: 0.95."
+        ),
+    )
     embedding_max_tokens: int = Field(
         default=8000,
         description=(

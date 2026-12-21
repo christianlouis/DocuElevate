@@ -142,10 +142,14 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 # See docs/SingleContainer.md.
 FROM runtime AS lite
 
+# onnxruntime for local CPU embeddings (EMBEDDING_PROVIDER=local); wheels exist for amd64 and arm64.
+COPY requirements-local-ai.txt /tmp/requirements-local-ai.txt
 RUN apt-get -o Acquire::Retries=5 update --error-on=any \
     && apt-get install -y --no-install-recommends redis-server \
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir "supervisor==4.3.0" \
+    && pip install --no-cache-dir -r /tmp/requirements-local-ai.txt \
+    && rm /tmp/requirements-local-ai.txt \
     && groupadd --gid 1000 docuelevate \
     && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home --shell /usr/sbin/nologin docuelevate \
     && mkdir -p /etc/docuelevate /data
