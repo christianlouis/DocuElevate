@@ -1220,6 +1220,8 @@
                 if (nextStatus.dataset.onboardingState !== "processing") {
                   window.sessionStorage.removeItem(storageKey);
                   window.clearInterval(elapsedTimer);
+                  // The summary and the steps below still show the state from the first load.
+                  window.location.reload();
                   return;
                 }
               }

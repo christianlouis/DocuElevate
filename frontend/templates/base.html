@@ -570,13 +570,26 @@
         var NOTICE_KEY = 'cookieNoticeDismissed';
         var notice = document.getElementById('cookieNotice');
         var btn = document.getElementById('cookieNoticeAccept');
+        var raised = ['globalUploadQueueReopen', 'globalUploadQueueDiagnosticsButton'];
+        // The bar must not cover the end of the page or the upload buttons at the bottom edge.
+        function makeRoom() {
+          var height = notice.style.display === 'none' ? 0 : notice.offsetHeight;
+          document.body.style.paddingBottom = height ? height + 'px' : '';
+          raised.forEach(function (id) {
+            var button = document.getElementById(id);
+            if (button) button.style.marginBottom = height ? height + 'px' : '';
+          });
+        }
         if (!localStorage.getItem(NOTICE_KEY)) {
           notice.style.removeProperty('display');
+          makeRoom();
+          window.addEventListener('resize', makeRoom);
         }
         if (btn) {
           btn.addEventListener('click', function () {
             localStorage.setItem(NOTICE_KEY, '1');
             notice.style.display = 'none';
+            makeRoom();
           });
         }
       })();

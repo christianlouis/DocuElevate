@@ -27,3 +27,43 @@ def test_unfinished_or_failed_summary_is_left_alone() -> None:
         _settle_finished_summary(summary, exists)
         assert summary["main"]["queued"] == before
     _settle_finished_summary(None, True)
+
+
+def test_document_without_destinations_is_finished_once_dispatched() -> None:
+    from app.views.files import _settle_finished_summary
+
+    summary = _summary()
+    summary["uploads"]["success"] = 0
+    _settle_finished_summary(summary, True)
+    assert summary["main"]["queued"] == 3
+    _settle_finished_summary(summary, True, dispatched=True)
+    assert summary["main"]["queued"] == 0
+
+
+def test_first_document_page_reports_ready_without_destinations(client, db_session, tmp_path) -> None:
+    """A plain PDF never records the early steps; the wizard's last page must still come to an end."""
+    from app.models import FileProcessingStep, FileRecord
+
+    done = tmp_path / "done.pdf"
+    done.write_bytes(b"%PDF-1.4")
+    record = FileRecord(
+        filehash="first",
+        original_filename="brief.pdf",
+        local_filename=str(done),
+        processed_file_path=str(done),
+        file_size=8,
+        mime_type="application/pdf",
+    )
+    db_session.add(record)
+    db_session.commit()
+    for name in ("create_file_record", "check_for_duplicates"):
+        db_session.add(FileProcessingStep(file_id=record.id, step_name=name, status="pending"))
+    last = FileProcessingStep(file_id=record.id, step_name="send_to_all_destinations", status="in_progress")
+    db_session.add(last)
+    db_session.commit()
+
+    url = f"/files/{record.id}/process?onboarding=first-document"
+    assert 'data-onboarding-state="processing"' in client.get(url).text
+    last.status = "success"
+    db_session.commit()
+    assert 'data-onboarding-state="finished"' in client.get(url).text
