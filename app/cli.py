@@ -16,6 +16,7 @@ download    Download a processed (or original) file by ID.
 search      Full-text search across all documents.
 list        List documents with optional filtering.
 token       Sub-commands: create / list / revoke API tokens.
+db          Copy a local lite database to the full setup.
 """
 
 import json
@@ -26,6 +27,8 @@ from urllib.parse import unquote
 
 import click
 import requests
+
+from app.utils.i18n import translate
 
 # ---------------------------------------------------------------------------
 # Environment-variable defaults
@@ -177,7 +180,7 @@ def _print_table(data: Any) -> None:
     envvar=ENV_TOKEN,
     default=None,
     show_envvar=True,
-    help="API token (de_…).  Required for all commands except help.",
+    help=translate("cli.token_help"),
     metavar="TOKEN",
 )
 @click.option(
@@ -667,8 +670,55 @@ def token_revoke(ctx: click.Context, token_id: int, yes: bool) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Entry point
+# Local operator commands
 # ---------------------------------------------------------------------------
+
+
+@cli.group("db", help=translate("cli.db_help"))
+def db_group() -> None:
+    """Local database operations."""
+
+
+@db_group.command("copy", help=translate("cli.copy_help"))
+@click.option("--from", "source_url", required=True, metavar="URL", help=translate("cli.copy_from"))
+@click.option(
+    "--to",
+    "target_url",
+    required=True,
+    metavar="URL",
+    envvar="DOCUELEVATE_DB_COPY_TO",
+    show_envvar=True,
+    help=translate("cli.copy_to"),
+)
+@click.option("--force", is_flag=True, allow_from_autoenv=False, help=translate("cli.copy_force"))
+@click.option("--dry-run", is_flag=True, help=translate("cli.copy_dry_run"))
+@click.pass_context
+def db_copy_command(ctx: click.Context, source_url: str, target_url: str, force: bool, dry_run: bool) -> None:
+    """Copy the whole installation using operator-supplied database connections."""
+    from pydantic import ValidationError
+
+    from app.utils.db_copy import CopyError, copy_database
+
+    def report(counts: dict[str, tuple[int, int]]) -> None:
+        rows = [
+            {
+                translate("cli.copy_table"): name,
+                translate("cli.copy_source"): source,
+                translate("cli.copy_target"): target,
+            }
+            for name, (source, target) in counts.items()
+        ]
+        _output(rows, ctx.obj["fmt"])
+
+    try:
+        copy_database(source_url, target_url, force=force, dry_run=dry_run, report=report)
+    except CopyError as exc:
+        raise click.ClickException(str(exc)) from None
+    except ValidationError:
+        raise click.ClickException(translate("cli.copy_config")) from None
+    except Exception as exc:
+        # A driver error can include the connection URL, SQL parameters or an entire document.
+        raise click.ClickException(translate("cli.copy_failed", error=type(exc).__name__)) from None
 
 
 @cli.command("repair-text")
