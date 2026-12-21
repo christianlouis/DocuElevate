@@ -1940,6 +1940,14 @@ The tax folder (`/tax/{year}`) shows tax items per year and person: persons as t
 
 The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
 
+## Year binder
+
+A print-ready PDF of one year (`/binder`, see [Print a year as a binder](howto/YearBinder.md)): cover, index, a tab sheet per section with a QR code, and every document stamped with its receipt and section number. Only your own documents; duplicates once.
+
+- `GET /api/binders/preview?year=&scope=&order=&exclude=` returns the scopes (`all`, `private`, `business`, `property:<code>`), the sections with documents and page numbers, `all_sections` (with `selected`), `page_count` and `width_mm`.
+- `POST /api/binders` queues the PDF (`{"year", "scope", "order": "oldest"|"newest", "exclude": [section keys]}`, 202; 409 when nothing is left to print).
+- `GET /api/binders/{id}` shows its status; `GET /api/binders/{id}/download` downloads it as its owner. PDF and row are deleted 24 hours after the request.
+
 ## Calendar subscription
 
 Open due dates can be subscribed to from Apple, Google or Outlook calendar.

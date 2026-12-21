@@ -102,6 +102,8 @@ celery.conf.task_routes = {
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.build_tax_export": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.delete_expired_tax_exports": {"queue": "upload_maintenance"},
+    "app.tasks.binder_export.build_binder": {"queue": "upload_maintenance"},
+    "app.tasks.binder_export.delete_expired_binders": {"queue": "upload_maintenance"},
     "app.tasks.demo_cleanup.expire_demo_accounts": {"queue": "upload_maintenance"},
     "app.tasks.demo_cleanup.wipe_demo": {"queue": "upload_maintenance"},
     "app.tasks.uptime_kuma_tasks.ping_uptime_kuma": {"queue": "upload_maintenance"},

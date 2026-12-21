@@ -28,6 +28,7 @@ from app.tasks.batch_tasks import (  # noqa: F401
     reprocess_failed_documents,
     sync_search_index,
 )
+from app.tasks.binder_export import build_binder, delete_expired_binders  # noqa: F401
 from app.tasks.carveout import carveout_deliver, carveout_dry_run  # noqa: F401
 from app.tasks.check_credentials import check_credentials
 from app.tasks.classify_document import classify_document_task  # noqa: F401
@@ -164,6 +165,12 @@ celery.conf.beat_schedule = {
     "delete-expired-tax-exports": {
         "task": "app.tasks.tax_export.delete_expired_tax_exports",
         "schedule": crontab(minute="25"),
+        "options": {"expires": 3000},
+    },
+    # Year binder PDFs live for 24 hours (#1619)
+    "delete-expired-binders": {
+        "task": "app.tasks.binder_export.delete_expired_binders",
+        "schedule": crontab(minute="35"),
         "options": {"expires": 3000},
     },
     # Public demo (#1534): the tasks do nothing unless DEMO_MODE is on

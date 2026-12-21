@@ -1192,6 +1192,30 @@ class TaxExport(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class BinderExport(Base):
+    """A print-ready year binder PDF (#1619): cover, index, tab sheets and stamped documents.
+
+    ``plan`` holds the sections and file ids chosen when the user asked for it (JSON), so the worker renders
+    exactly what the preview showed.  The PDF and the row are removed by the cleanup task after ``expires_at``.
+    """
+
+    __tablename__ = "binder_exports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    year = Column(Integer, nullable=False)
+    scope = Column(String(300), nullable=False, default="all")
+    sort_order = Column(String(10), nullable=False, default="oldest")
+    locale = Column(String(10), nullable=True)
+    plan = Column(Text, nullable=False)
+    status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
+    file_path = Column(String, nullable=True)
+    page_count = Column(Integer, nullable=True)
+    document_count = Column(Integer, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class CalendarFeedToken(Base):
     """Secret behind a user's calendar subscription URL (#1526).
 
