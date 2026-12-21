@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.10 (2026-12-21)
+
+### Bug Fixes
+
+- **notion**: Split the smaller copy when shrinking alone is not enough
+  ([#1700](https://github.com/christianlouis/DocuElevate/pull/1700),
+  [`db3eef0`](https://github.com/christianlouis/DocuElevate/commit/db3eef0c3f1a462337cb68c243d7435ee351ed8f))
+
+
 ## v0.274.9 (2026-12-21)
 
 ### Bug Fixes
