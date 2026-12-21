@@ -1,0 +1,41 @@
+{# Undo banner after a delete (#1706). Pages call window.rememberTrashed(ids) before they reload. #}
+<div id="trash-undo" class="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg"
+     role="status" aria-live="polite" style="display:none;">
+  <span id="trash-undo-text"></span>
+  <button type="button" id="trash-undo-button" class="ml-3 font-semibold text-blue-300 underline hover:text-blue-200">{{ _("trash.undo") }}</button>
+  <a href="/trash" class="ml-3 text-gray-300 underline hover:text-white">{{ _("trash.open") }}</a>
+</div>
+<script>
+(function () {
+  const KEY = 'docuelevate.trashUndo';
+  const text = {{ _("trash.moved_count")|tojson }};
+  const failed = {{ _("trash.failed")|tojson }};
+  window.rememberTrashed = function (ids) {
+    try { sessionStorage.setItem(KEY, JSON.stringify({ ids: ids, at: Date.now() })); } catch (e) { /* private mode */ }
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    let state = null;
+    try { state = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) { state = null; }
+    if (!state || !Array.isArray(state.ids) || !state.ids.length || Date.now() - state.at > 60000) return;
+    const box = document.getElementById('trash-undo');
+    document.getElementById('trash-undo-text').textContent = text.replace('{count}', String(state.ids.length));
+    box.style.display = 'block';
+    const hide = setTimeout(function () { box.style.display = 'none'; }, 12000);
+    document.getElementById('trash-undo-button').addEventListener('click', async function () {
+      clearTimeout(hide);
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      try {
+        const resp = await fetch('/api/trash/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': meta ? meta.content : '' },
+          body: JSON.stringify({ file_ids: state.ids }),
+        });
+        if (!resp.ok) throw new Error('restore failed');
+        window.location.reload();
+      } catch (e) {
+        document.getElementById('trash-undo-text').textContent = failed;
+      }
+    });
+  });
+})();
+</script>

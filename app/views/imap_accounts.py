@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ImapIngestionProfile, UserImapAccount
 from app.utils.allowed_types import DEFAULT_CATEGORIES, FILE_TYPE_CATEGORIES
-from app.utils.mail_oauth import microsoft_configured
+from app.utils.mail_oauth import google_configured, microsoft_configured
 from app.utils.subscription import get_tier, get_user_tier_id
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
@@ -106,6 +106,7 @@ async def imap_accounts_page(request: Request, db: Session = Depends(get_db)):
             "categories": categories,
             "default_categories": DEFAULT_CATEGORIES,
             "microsoft_oauth": microsoft_configured(),
+            "google_oauth": google_configured(),
             "current_count": current_count,
             "max_mailboxes": max_mailboxes,
             "can_add": can_add,

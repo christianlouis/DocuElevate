@@ -316,6 +316,12 @@ address you signed in with and keeps the sign-in fresh on its own. If Microsoft 
 password change), the mailbox shows an error and a **Sign in again** button. The button only appears when your
 administrator has set up the Microsoft app registration (see [OneDrive setup](OneDriveSetup.md#reading-microsoft-mailboxes-imap-sign-in)).
 
+**Gmail:** click **Connect Gmail**, sign in with Google and allow access to Gmail. This saves you from creating an
+app password. As with Microsoft, the mailbox shows **Sign in again** when Google ends the sign-in. The button only
+appears when your administrator has set up the Google client for it (see
+[Google Drive setup](GoogleDriveSetup.md#reading-gmail-mailboxes-imap-sign-in)). An app password in the form above still
+works.
+
 **Account options:**
 - **Active** — when checked, the mailbox is polled on each cycle; uncheck to pause without deleting.
 - **Delete emails after processing** — when checked, processed emails are permanently deleted from the mailbox instead of being marked as read/labelled.
@@ -369,6 +375,26 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 - Click **Test** on any card to re-verify the connection.
 - Click **Edit** to update the configuration or credentials.
 - Click **Delete** to permanently remove the integration.
+
+### Learning from your corrections
+
+When the operator switches on `METADATA_LEARN_FROM_CORRECTIONS`, DocuElevate remembers the fields you correct on a
+document (title, sender, recipient, type, tags, date, file name) together with what the AI had suggested. When a
+later document of yours names the same sender, the AI sees your last few corrections for that sender as examples,
+so it does not repeat the same mistake. Only your own corrections are used, never those of other people in your
+Tribe, and no text from other documents is sent along. Fields you had already corrected before are not counted twice.
+
+### Import an existing Paperless-ngx archive
+
+**Sources and destinations → Import from Paperless-ngx** takes over your Paperless documents with their text,
+title, correspondent, type, tags and date, without OCR or AI. Start with a dry run. Step by step:
+[Import from Paperless-ngx](howto/PaperlessImport.md).
+
+### Scanner upload over SFTP
+
+If your operator has switched it on, **Account → Scanner upload (SFTP)** gives you a login that a network scanner
+can upload to. Every finished scan becomes one of your documents; there is no mail size limit, and uploads that
+break off are thrown away. Step by step: [Scan over SFTP](howto/SftpScannerIntake.md).
 
 ### Watch Folders (Automatic Folder Ingestion)
 
@@ -570,6 +596,16 @@ Older scans sometimes hold one letter as several files, one page each. Open `/fi
 3. Each proposal shows the first page of every file in the order they would be merged. Click **Merge** to create one new document from them, or **Not one document** to drop the proposal.
 
 The merged document is filed and delivered like any new document. The single files stay as they are, so you can delete them yourself once the merged one looks right. Only your own files of the same Tribe and privacy setting that arrived within a few minutes of each other are proposed together.
+
+### Trash
+
+Deleting a document from the Documents page moves it to the trash instead of removing it right away. A banner lets you undo the delete. You find all deleted documents under **Trash** (`/trash`), next to the Documents heading.
+
+- **Restore** puts a document back in your list and in search.
+- **Delete now** removes it for good, including its files. This cannot be undone.
+- Documents in the trash are removed for good after 30 days. The operator can change this with `TRASH_RETENTION_DAYS`. Documents under legal hold are never removed automatically.
+
+Documents in the trash do not show up in lists, search, counts or the MCP and API results.
 
 ## Queue Monitor (Admin)
 

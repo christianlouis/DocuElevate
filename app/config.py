@@ -995,6 +995,56 @@ class Settings(BaseSettings):
 
     # Feature flags
     allow_file_delete: bool = True  # Default to allowing file deletion from database
+    metadata_learn_from_corrections: bool = Field(
+        default=False,
+        description=(
+            "Remember a user's corrections of AI metadata (title, sender, type, tags, date) and show the most recent "
+            "ones for the same sender to the AI as examples when a later document of that user mentions that sender. "
+            "Off by default because it changes what the AI is asked (#1709)."
+        ),
+    )
+    sftp_intake_enabled: bool = Field(
+        default=False,
+        description=(
+            "Offer the built-in SFTP intake service (#1707). Each user creates an upload-only login under "
+            "/account/sftp; scanners upload there and the files become that user's documents. The server itself runs "
+            "as a separate process: python -m app.sftp_intake."
+        ),
+    )
+    sftp_intake_port: int = Field(default=2222, ge=1, le=65535, description="Port the SFTP intake service listens on.")
+    sftp_intake_bind: str = Field(
+        default="0.0.0.0",  # noqa: S104  # nosec B104 - a network service; the operator restricts access
+        description="Address the SFTP intake service binds to.",
+    )
+    sftp_intake_public_host: str | None = Field(
+        default=None,
+        description="Host name shown to users for SFTP intake. Defaults to the host of PUBLIC_BASE_URL.",
+    )
+    sftp_intake_public_port: int | None = Field(
+        default=None,
+        ge=1,
+        le=65535,
+        description="Port shown to users when it differs from SFTP_INTAKE_PORT (for example behind a load balancer).",
+    )
+    sftp_intake_spool_dir: str | None = Field(
+        default=None,
+        description="Folder shared by the SFTP service and the workers for finished uploads. Default: WORKDIR/sftp-intake.",
+    )
+    sftp_intake_host_key_path: str | None = Field(
+        default=None,
+        description="Private host key of the SFTP service; created on first start. Default: WORKDIR/sftp-intake-host-key.",
+    )
+    sftp_intake_max_file_mb: int = Field(
+        default=500, ge=1, description="Largest file one SFTP upload may write, in MB. Bigger uploads are cut off."
+    )
+    trash_retention_days: int = Field(
+        default=30,
+        ge=1,
+        description=(
+            "Days a deleted document stays in the trash and can be restored. After that the daily purge removes it "
+            "for good. Default: 30."
+        ),
+    )
 
     # System reset / factory reset settings
     factory_reset_on_startup: bool = Field(

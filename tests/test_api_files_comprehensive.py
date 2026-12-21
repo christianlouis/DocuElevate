@@ -411,11 +411,11 @@ class TestDeleteFileRecord:
 
         response = client.delete(f"/api/files/{file_id}")
         assert response.status_code == 200
-        assert "deleted successfully" in response.json()["message"]
+        assert "moved to the trash" in response.json()["message"]
 
-        # Verify file is deleted
-        deleted_file = db_session.query(FileRecord).filter(FileRecord.id == file_id).first()
-        assert deleted_file is None
+        # The file is hidden everywhere but stays restorable in the trash (#1706)
+        assert db_session.query(FileRecord).filter(FileRecord.id == file_id).first() is None
+        assert client.get("/api/trash").json()["items"][0]["id"] == file_id
 
     @patch("app.config.settings.allow_file_delete", False)
     def test_delete_file_disabled(self, client: TestClient, db_session):
@@ -1241,7 +1241,7 @@ class TestDeleteFileExceptions:
 
         with (
             patch("app.config.settings") as mock_settings,
-            patch.object(db_session, "delete", side_effect=Exception("Database error")),
+            patch.object(db_session, "commit", side_effect=Exception("Database error")),
         ):
             mock_settings.allow_file_delete = True
             response = client.delete(f"/api/files/{file_id}")

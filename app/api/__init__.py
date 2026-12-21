@@ -51,6 +51,7 @@ from app.api.notifications import router as notifications_router
 from app.api.onboarding import router as onboarding_router
 from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
+from app.api.paperless_imports import router as paperless_imports_router
 from app.api.pdf_passwords import router as pdf_passwords_router
 from app.api.pipelines import router as pipelines_router
 from app.api.plans import router as plans_router
@@ -70,6 +71,7 @@ from app.api.search import router as search_router
 from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
+from app.api.sftp_intake import router as sftp_intake_router
 from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
 from app.api.sharing import router as sharing_router
@@ -140,6 +142,8 @@ router.include_router(user_ocr_router)
 router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
+router.include_router(sftp_intake_router)
+router.include_router(paperless_imports_router)
 router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)
 router.include_router(carveout_router)

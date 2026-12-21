@@ -128,7 +128,11 @@ def test_every_moved_page_points_into_the_account_area():
 @pytest.mark.unit
 @pytest.mark.parametrize("path", _SECTIONS)
 def test_section_renders_inside_the_account_frame(client, path):
-    with patch.object(settings, "multi_user_enabled", True), patch.object(settings, "stripe_secret_key", "sk_test"):
+    with (
+        patch.object(settings, "multi_user_enabled", True),
+        patch.object(settings, "stripe_secret_key", "sk_test"),
+        patch.object(settings, "sftp_intake_enabled", True),
+    ):
         response = client.get(path, follow_redirects=False)
     assert response.status_code == 200
     sidebar = _sidebar(response.text)

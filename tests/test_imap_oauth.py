@@ -1,4 +1,4 @@
-"""Tests for signing in to Microsoft mailboxes with OAuth (XOAUTH2, #1704)."""
+"""Tests for signing in to Microsoft (#1704) and Gmail (#1705) mailboxes with OAuth (XOAUTH2)."""
 
 import base64
 import json
@@ -437,7 +437,7 @@ def test_poller_records_a_needed_sign_in(session, engine, configured):
 
 
 @pytest.mark.integration
-def test_page_shows_microsoft_mailbox_without_tokens(engine, session, configured):
+def test_page_shows_microsoft_mailbox_without_tokens(engine, session, configured, google_configured):
     from app.main import app
 
     _oauth_account(session)
@@ -465,7 +465,140 @@ def test_page_shows_microsoft_mailbox_without_tokens(engine, session, configured
         app.dependency_overrides.clear()
     assert resp.status_code == 200
     assert "Connect Microsoft mailbox" in resp.text
+    assert "Connect Gmail" in resp.text
     assert "oauth_microsoft" in resp.text
     assert _TOKEN not in resp.text
     assert _REFRESH not in resp.text
     assert "enc:" not in resp.text
+
+
+# ---------------------------------------------------------------------------
+# Gmail (#1705)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture()
+def google_configured(monkeypatch):
+    """The Google Drive OAuth client is configured (and reused for Gmail)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "google_drive_client_id", "g-client")
+    monkeypatch.setattr(settings, "google_drive_client_secret", "g-secret")
+    monkeypatch.setattr(settings, "public_base_url", "https://docs.example.com")
+
+
+def _google_payload(email="alice@gmail.com", scope="https://mail.google.com/ openid email"):
+    return {
+        "access_token": _TOKEN,
+        "refresh_token": _REFRESH,
+        "expires_in": 3599,
+        "scope": scope,
+        "id_token": _id_token({"email": email, "email_verified": True}),
+    }
+
+
+def _start_google(api, body=None):
+    return api.client.post("/api/imap-accounts/oauth/google/start", json=body or {"name": "Gmail"})
+
+
+@pytest.mark.integration
+class TestGmailOAuth:
+    def test_hidden_without_google_client(self, api, monkeypatch):
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "google_drive_client_id", "")
+        assert api.client.get("/api/imap-accounts/oauth/google/status").json()["configured"] is False
+        assert _start_google(api).status_code == 400
+
+    def test_unknown_provider_is_rejected(self, api, google_configured):
+        assert api.client.post("/api/imap-accounts/oauth/yahoo/start", json={}).status_code == 422
+
+    def test_full_gmail_sign_in(self, api, session, google_configured, fake_store):
+        _plan(session)
+        resp = _start_google(api)
+        assert resp.status_code == 200
+        url = resp.json()["authorize_url"]
+        assert url.startswith(mail_oauth.GOOGLE_AUTHORIZE_URL)
+        assert "https%3A%2F%2Fmail.google.com%2F" in url
+        assert "access_type=offline" in url
+        assert "consent" in url
+        assert "%2Fapi%2Fimap-accounts%2Foauth%2Fgoogle%2Fcallback" in url
+        (state,) = fake_store.keys()
+        assert fake_store[state]["provider"] == "google"
+
+        with patch("app.utils.mail_oauth.requests.post", return_value=_response(200, _google_payload())) as post:
+            cb = api.client.get(
+                "/api/imap-accounts/oauth/google/callback",
+                params={"state": state, "code": "abc"},
+                follow_redirects=False,
+            )
+        assert cb.headers["location"] == "/imap-accounts?oauth=connected"
+        assert post.call_args.args[0] == mail_oauth.GOOGLE_TOKEN_URL
+        acct = session.query(UserImapAccount).one()
+        assert acct.auth_type == mail_oauth.AUTH_GOOGLE
+        assert acct.host == "imap.gmail.com"
+        assert acct.username == "alice@gmail.com"
+        assert decrypt_value(acct.oauth_access_token) == _TOKEN
+
+    def test_microsoft_state_cannot_finish_a_google_callback(
+        self, api, session, configured, google_configured, fake_store
+    ):
+        _plan(session)
+        _start(api)
+        (state,) = fake_store.keys()
+        with patch("app.utils.mail_oauth.requests.post") as post:
+            cb = api.client.get(
+                "/api/imap-accounts/oauth/google/callback",
+                params={"state": state, "code": "abc"},
+                follow_redirects=False,
+            )
+        assert cb.headers["location"] == "/imap-accounts?oauth=invalid"
+        post.assert_not_called()
+        assert session.query(UserImapAccount).count() == 0
+
+    def test_missing_mail_scope_is_refused(self, api, session, google_configured, fake_store):
+        _plan(session)
+        _start_google(api)
+        (state,) = fake_store.keys()
+        payload = _google_payload(scope="openid email")
+        with patch("app.utils.mail_oauth.requests.post", return_value=_response(200, payload)):
+            cb = api.client.get(
+                "/api/imap-accounts/oauth/google/callback",
+                params={"state": state, "code": "abc"},
+                follow_redirects=False,
+            )
+        assert cb.headers["location"] == "/imap-accounts?oauth=failed"
+        assert session.query(UserImapAccount).count() == 0
+
+    def test_second_user_cannot_sign_in_first_users_gmail_again(self, api, session, google_configured, fake_store):
+        acct = _oauth_account(session)
+        acct.auth_type = mail_oauth.AUTH_GOOGLE
+        session.commit()
+        api.owner = _OTHER
+        assert _start_google(api, {"account_id": acct.id}).status_code == 404
+        assert fake_store == {}
+
+
+@pytest.mark.unit
+def test_gmail_token_refresh_uses_google_endpoint(session, google_configured):
+    acct = _oauth_account(session, expires_in=timedelta(minutes=-1))
+    acct.auth_type = mail_oauth.AUTH_GOOGLE
+    session.commit()
+    payload = {"access_token": "fresh", "expires_in": 3599}
+    with patch("app.utils.mail_oauth.requests.post", return_value=_response(200, payload)) as post:
+        cred = mail_oauth.access_credential(acct, session)
+    assert cred.access_token == "fresh"
+    assert post.call_args.args[0] == mail_oauth.GOOGLE_TOKEN_URL
+    assert post.call_args.kwargs["data"]["grant_type"] == "refresh_token"
+    # Google keeps the refresh token; the stored one must survive a refresh without rotation.
+    assert decrypt_value(acct.oauth_refresh_token) == _REFRESH
+
+
+@pytest.mark.unit
+def test_gmail_revoked_grant_message_names_google(session, google_configured):
+    acct = _oauth_account(session, expires_in=timedelta(minutes=-1))
+    acct.auth_type = mail_oauth.AUTH_GOOGLE
+    session.commit()
+    with patch("app.utils.mail_oauth.requests.post", return_value=_response(400, {"error": "invalid_grant"})):
+        with pytest.raises(mail_oauth.MailOAuthError, match="Google sign-in has expired"):
+            mail_oauth.access_credential(acct, session)

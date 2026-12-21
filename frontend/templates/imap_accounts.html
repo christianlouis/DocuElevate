@@ -34,12 +34,23 @@
     {% if microsoft_oauth %}
     <button
       type="button"
-      @click="connectMicrosoft(null)"
+      @click="connectOAuth('microsoft', null)"
       :disabled="!canAdd || connecting"
       class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
       style="min-height:44px;"
     >
       <i class="fab fa-microsoft mr-2" aria-hidden="true"></i> {{ _("imap_oauth.connect_microsoft") }}
+    </button>
+    {% endif %}
+    {% if google_oauth %}
+    <button
+      type="button"
+      @click="connectOAuth('google', null)"
+      :disabled="!canAdd || connecting"
+      class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+      style="min-height:44px;"
+    >
+      <i class="fab fa-google mr-2" aria-hidden="true"></i> {{ _("imap_oauth.connect_google") }}
     </button>
     {% endif %}
     </div>
@@ -180,6 +191,11 @@
                       <i class="fab fa-microsoft mr-1" aria-hidden="true"></i>{{ _("imap_oauth.signed_in_microsoft") }}
                     </span>
                   </template>
+                  <template x-if="acct.auth_type === 'oauth_google'">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                      <i class="fab fa-google mr-1" aria-hidden="true"></i>{{ _("imap_oauth.signed_in_google") }}
+                    </span>
+                  </template>
                   <template x-if="!acct.is_active">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
                       <i class="fas fa-pause mr-1" aria-hidden="true"></i>Paused
@@ -219,12 +235,23 @@
               <template x-if="acct.auth_type === 'oauth_microsoft' && acct.last_error">
                 <button
                   type="button"
-                  @click="connectMicrosoft(acct.id)"
+                  @click="connectOAuth('microsoft', acct.id)"
                   :disabled="connecting"
                   class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-blue-300 text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
                   style="min-height:36px;"
                 >
                   <i class="fab fa-microsoft mr-1" aria-hidden="true"></i>{{ _("imap_oauth.sign_in_again") }}
+                </button>
+              </template>
+              <template x-if="acct.auth_type === 'oauth_google' && acct.last_error">
+                <button
+                  type="button"
+                  @click="connectOAuth('google', acct.id)"
+                  :disabled="connecting"
+                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-blue-300 text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  style="min-height:36px;"
+                >
+                  <i class="fab fa-google mr-1" aria-hidden="true"></i>{{ _("imap_oauth.sign_in_again") }}
                 </button>
               </template>
               <button
@@ -409,7 +436,13 @@
       </div>
       </template>
       <template x-if="isOAuth">
-        <p class="text-sm text-gray-600 dark:text-gray-300"><i class="fab fa-microsoft mr-1" aria-hidden="true"></i><span x-text="editingAccount ? editingAccount.username : ''"></span> · {{ _("imap_oauth.signed_in_microsoft") }}</p>
+        <p class="text-sm text-gray-600 dark:text-gray-300">
+          <span x-show="editingAccount && editingAccount.auth_type === 'oauth_google'"><i class="fab fa-google mr-1" aria-hidden="true"></i></span>
+          <span x-show="editingAccount && editingAccount.auth_type === 'oauth_microsoft'"><i class="fab fa-microsoft mr-1" aria-hidden="true"></i></span>
+          <span x-text="editingAccount ? editingAccount.username : ''"></span> ·
+          <span x-show="editingAccount && editingAccount.auth_type === 'oauth_google'">{{ _("imap_oauth.signed_in_google") }}</span>
+          <span x-show="editingAccount && editingAccount.auth_type === 'oauth_microsoft'">{{ _("imap_oauth.signed_in_microsoft") }}</span>
+        </p>
       </template>
 
       <!-- SSL + Delete toggles -->
@@ -878,7 +911,7 @@ function imapAccountsApp() {
     // Test (saved account) state
     testingId: null,
 
-    // Sign in with Microsoft (#1704)
+    // Sign in with Microsoft or Google (#1704, #1705)
     connecting: false,
     oauthMessages: {
       connected: {{ _("imap_oauth.result_connected")|tojson }},
@@ -911,33 +944,34 @@ function imapAccountsApp() {
     },
 
     init() {
-      // Data is server-rendered; only the result of a Microsoft sign-in comes back in the URL.
+      // Data is server-rendered; only the result of a mailbox sign-in comes back in the URL.
       const params = new URLSearchParams(window.location.search);
       const result = params.get('oauth');
       if (result && Object.prototype.hasOwnProperty.call(this.oauthMessages, result)) {
-        this.showAlert(result === 'connected' ? 'success' : 'error', {{ _("imap_oauth.connect_microsoft")|tojson }}, this.oauthMessages[result]);
+        this.showAlert(result === 'connected' ? 'success' : 'error', {{ _("imap_oauth.title")|tojson }}, this.oauthMessages[result]);
         params.delete('oauth');
         const query = params.toString();
         window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
       }
     },
 
-    async connectMicrosoft(accountId) {
+    async connectOAuth(provider, accountId) {
+      if (provider !== 'microsoft' && provider !== 'google') return;
       this.connecting = true;
       try {
-        const resp = await fetch('/api/imap-accounts/oauth/microsoft/start', {
+        const resp = await fetch(`/api/imap-accounts/oauth/${provider}/start`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
           body: JSON.stringify(accountId ? { account_id: accountId } : {}),
         });
         const data = await resp.json();
         if (!resp.ok || !data.authorize_url) {
-          this.showAlert('error', {{ _("imap_oauth.connect_microsoft")|tojson }}, data.detail || this.oauthMessages.failed);
+          this.showAlert('error', {{ _("imap_oauth.title")|tojson }}, data.detail || this.oauthMessages.failed);
           return;
         }
         window.location.assign(data.authorize_url);
       } catch (err) {
-        this.showAlert('error', {{ _("imap_oauth.connect_microsoft")|tojson }}, this.oauthMessages.unavailable);
+        this.showAlert('error', {{ _("imap_oauth.title")|tojson }}, this.oauthMessages.unavailable);
       } finally {
         this.connecting = false;
       }

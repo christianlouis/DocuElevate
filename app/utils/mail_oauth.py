@@ -1,7 +1,8 @@
-"""OAuth sign-in for IMAP mailboxes (XOAUTH2), starting with Microsoft (#1704).
+"""OAuth sign-in for IMAP mailboxes (XOAUTH2): Microsoft (#1704) and Google (#1705).
 
 Microsoft switched off password (Basic) authentication for IMAP on Outlook.com and Exchange Online, so those
-mailboxes can only be read with an OAuth access token.  This module holds everything that is not HTTP routing:
+mailboxes can only be read with an OAuth access token.  Gmail still takes app passwords, but signing in with Google
+is what people expect.  This module holds everything that is not HTTP routing:
 
 * the one-time OAuth transaction (state) kept encrypted in Redis, as for the OneDrive wizard,
 * the authorize URL, the code exchange and the token refresh,
@@ -33,13 +34,57 @@ logger = logging.getLogger(__name__)
 
 AUTH_PASSWORD = "password"
 AUTH_MICROSOFT = "oauth_microsoft"
-OAUTH_AUTH_TYPES = frozenset({AUTH_MICROSOFT})
+AUTH_GOOGLE = "oauth_google"
+OAUTH_AUTH_TYPES = frozenset({AUTH_MICROSOFT, AUTH_GOOGLE})
+
+MICROSOFT = "microsoft"
+GOOGLE = "google"
 
 MICROSOFT_IMAP_HOST = "outlook.office365.com"
 MICROSOFT_IMAP_PORT = 993
 # IMAP needs the Outlook resource; a token for Microsoft Graph is not accepted by the IMAP server.
 MICROSOFT_SCOPES = "https://outlook.office.com/IMAP.AccessAsUser.All offline_access openid email"
-CALLBACK_PATH = "/api/imap-accounts/oauth/microsoft/callback"
+
+GOOGLE_IMAP_HOST = "imap.gmail.com"
+GOOGLE_IMAP_PORT = 993
+# IMAP needs the full Gmail scope, which Google classes as "restricted" (see docs/GoogleDriveSetup.md).
+GOOGLE_SCOPES = "https://mail.google.com/ openid email"
+GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # nosec B105 - endpoint URL, not a secret
+
+
+@dataclass(frozen=True)
+class MailProvider:
+    """A mail provider whose IMAP server accepts XOAUTH2."""
+
+    key: str
+    auth_type: str
+    label: str
+    imap_host: str
+    imap_port: int
+    scopes: str
+
+
+PROVIDERS: dict[str, MailProvider] = {
+    MICROSOFT: MailProvider(
+        MICROSOFT, AUTH_MICROSOFT, "Microsoft", MICROSOFT_IMAP_HOST, MICROSOFT_IMAP_PORT, MICROSOFT_SCOPES
+    ),
+    GOOGLE: MailProvider(GOOGLE, AUTH_GOOGLE, "Google", GOOGLE_IMAP_HOST, GOOGLE_IMAP_PORT, GOOGLE_SCOPES),
+}
+_BY_AUTH_TYPE = {p.auth_type: p for p in PROVIDERS.values()}
+
+
+def provider_for(auth_type: str | None) -> MailProvider | None:
+    """Return the provider of an OAuth ``auth_type``, or ``None`` for password accounts."""
+    return _BY_AUTH_TYPE.get(auth_type or "")
+
+
+def callback_path(provider: str = MICROSOFT) -> str:
+    """Path of the OAuth callback route for *provider*."""
+    return f"/api/imap-accounts/oauth/{provider}/callback"
+
+
+CALLBACK_PATH = callback_path(MICROSOFT)
 
 _KEY_PREFIX = "docuelevate:mail-oauth:"
 _TTL_SECONDS = 600
@@ -106,9 +151,35 @@ def microsoft_configured() -> bool:
     return microsoft_client() is not None
 
 
-def redirect_uri(base_url: str) -> str:
+def google_client() -> tuple[str, str] | None:
+    """Return ``(client_id, client_secret)`` of the Google OAuth client, or ``None``.
+
+    The Google Drive OAuth client is reused: the operator adds the Gmail scope and the redirect URI to it.
+    """
+    client_id = (settings.google_drive_client_id or "").strip()
+    client_secret = (settings.google_drive_client_secret or "").strip()
+    if not client_id or not client_secret:
+        return None
+    return client_id, client_secret
+
+
+def google_configured() -> bool:
+    """Whether "Connect Gmail" can be offered."""
+    return google_client() is not None
+
+
+def configured(provider: str) -> bool:
+    """Whether sign-in for *provider* can be offered."""
+    if provider == MICROSOFT:
+        return microsoft_configured()
+    if provider == GOOGLE:
+        return google_configured()
+    return False
+
+
+def redirect_uri(base_url: str, provider: str = MICROSOFT) -> str:
     """Absolute callback URL; ``PUBLIC_BASE_URL`` wins over the request's own base URL."""
-    return (settings.public_base_url or base_url).rstrip("/") + CALLBACK_PATH
+    return (settings.public_base_url or base_url).rstrip("/") + callback_path(provider)
 
 
 def microsoft_authorize_url(*, client_id: str, tenant: str, redirect: str, state: str, login_hint: str = "") -> str:
@@ -122,6 +193,36 @@ def microsoft_authorize_url(*, client_id: str, tenant: str, redirect: str, state
     if login_hint:
         url += f"&login_hint={quote(login_hint, safe='')}"
     return url
+
+
+def google_authorize_url(*, client_id: str, redirect: str, state: str, login_hint: str = "") -> str:
+    """Build the Google authorize URL with offline access, so a refresh token is issued."""
+    url = (
+        f"{GOOGLE_AUTHORIZE_URL}?client_id={quote(client_id, safe='')}&response_type=code"
+        f"&redirect_uri={quote(redirect, safe='')}&scope={quote(GOOGLE_SCOPES, safe='')}"
+        f"&state={quote(state, safe='')}&access_type=offline&include_granted_scopes=false"
+        f"&prompt={quote('consent select_account', safe='')}"
+    )
+    if login_hint:
+        url += f"&login_hint={quote(login_hint, safe='')}"
+    return url
+
+
+def authorize_url(provider: str, *, redirect: str, state: str, login_hint: str = "") -> str:
+    """Build the authorize URL for *provider*; raise :class:`MailOAuthError` when it is not configured."""
+    if provider == MICROSOFT:
+        ms = microsoft_client()
+        if ms is None:
+            raise MailOAuthError("Microsoft sign-in is not configured.")
+        return microsoft_authorize_url(
+            client_id=ms[0], tenant=ms[2], redirect=redirect, state=state, login_hint=login_hint
+        )
+    if provider == GOOGLE:
+        google = google_client()
+        if google is None:
+            raise MailOAuthError("Google sign-in is not configured.")
+        return google_authorize_url(client_id=google[0], redirect=redirect, state=state, login_hint=login_hint)
+    raise MailOAuthError("Unknown mail provider.")
 
 
 # ---------------------------------------------------------------------------
@@ -178,14 +279,18 @@ def consume_transaction(state: str) -> dict[str, Any] | None:
 # ---------------------------------------------------------------------------
 
 
-def _token_request(tenant: str, payload: dict[str, str]) -> dict[str, Any]:
-    """POST to the Microsoft token endpoint; raise :class:`MailOAuthError` with a safe message on failure."""
-    url = f"https://login.microsoftonline.com/{quote(tenant, safe='')}/oauth2/v2.0/token"
+def _token_request(tenant: str, payload: dict[str, str], provider: str = MICROSOFT) -> dict[str, Any]:
+    """POST to the provider's token endpoint; raise :class:`MailOAuthError` with a safe message on failure."""
+    label = PROVIDERS[provider].label
+    if provider == GOOGLE:
+        url = GOOGLE_TOKEN_URL
+    else:
+        url = f"https://login.microsoftonline.com/{quote(tenant, safe='')}/oauth2/v2.0/token"
     try:
         response = requests.post(url, data=payload, timeout=settings.http_request_timeout)
     except requests.exceptions.RequestException as exc:
-        logger.warning("Microsoft token endpoint unreachable: %s", type(exc).__name__)
-        raise MailOAuthError("Microsoft sign-in service is not reachable. DocuElevate will try again.") from exc
+        logger.warning("%s token endpoint unreachable: %s", label, type(exc).__name__)
+        raise MailOAuthError(f"{label} sign-in service is not reachable. DocuElevate will try again.") from exc
     try:
         data = response.json()
     except ValueError:
@@ -193,11 +298,17 @@ def _token_request(tenant: str, payload: dict[str, str]) -> dict[str, Any]:
     if response.status_code != 200 or not isinstance(data, dict) or not data.get("access_token"):
         code = str(data.get("error") or "provider_error") if isinstance(data, dict) else "provider_error"
         # Only the OAuth error code is logged, never the response body (it can echo tokens or user data).
-        logger.warning("Microsoft token request failed: status=%s error=%s", response.status_code, code[:64])
+        logger.warning("%s token request failed: status=%s error=%s", label, response.status_code, code[:64])
         if code in {"invalid_grant", "interaction_required", "consent_required"}:
-            raise MailOAuthError("Microsoft sign-in has expired. Sign in to the mailbox again.")
-        raise MailOAuthError("Microsoft sign-in failed. Sign in to the mailbox again.")
+            raise MailOAuthError(expired_message(provider))
+        raise MailOAuthError(f"{label} sign-in failed. Sign in to the mailbox again.")
     return data
+
+
+def expired_message(provider: str) -> str:
+    """The fixed, user-safe message for a sign-in that has to be repeated."""
+    label = PROVIDERS[provider].label if provider in PROVIDERS else "Mailbox"
+    return f"{label} sign-in has expired. Sign in to the mailbox again."
 
 
 def _jwt_claims(token: str) -> dict[str, Any]:
@@ -244,6 +355,47 @@ def exchange_microsoft_code(*, code: str, redirect: str) -> dict[str, Any]:
     }
 
 
+def exchange_google_code(*, code: str, redirect: str) -> dict[str, Any]:
+    """Exchange a Google authorization code; return tokens, expiry and the signed-in Gmail address."""
+    client = google_client()
+    if client is None:
+        raise MailOAuthError("Google sign-in is not configured.")
+    client_id, client_secret = client
+    data = _token_request(
+        "",
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "grant_type": "authorization_code",
+            "code": code,
+            "redirect_uri": redirect,
+        },
+        GOOGLE,
+    )
+    if not data.get("refresh_token"):
+        raise MailOAuthError("Google did not allow offline access. Sign in again and accept all permissions.")
+    granted = set(str(data.get("scope") or GOOGLE_SCOPES).split())
+    if "https://mail.google.com/" not in granted:
+        raise MailOAuthError("Google did not grant mail access. Sign in again and allow access to Gmail.")
+    claims = _jwt_claims(str(data.get("id_token") or ""))
+    email = str(claims.get("email") or "").strip() if claims.get("email_verified", True) else ""
+    return {
+        "access_token": data["access_token"],
+        "refresh_token": data["refresh_token"],
+        "expires_at": _expires_at(data),
+        "email": email,
+    }
+
+
+def exchange_code(provider: str, *, code: str, redirect: str) -> dict[str, Any]:
+    """Exchange an authorization code with *provider*."""
+    if provider == MICROSOFT:
+        return exchange_microsoft_code(code=code, redirect=redirect)
+    if provider == GOOGLE:
+        return exchange_google_code(code=code, redirect=redirect)
+    raise MailOAuthError("Unknown mail provider.")
+
+
 def _expires_at(data: dict[str, Any]) -> datetime:
     try:
         seconds = int(data.get("expires_in") or 3600)
@@ -272,7 +424,8 @@ def access_credential(account: Any, db: Any | None = None) -> XOAuth2Credential:
     A refreshed token (and a rotated refresh token) is stored on the account and committed when *db* is given.
     Raises :class:`MailOAuthError` when the account has to be signed in again.
     """
-    if account.auth_type != AUTH_MICROSOFT:
+    provider = provider_for(account.auth_type)
+    if provider is None:
         raise MailOAuthError("This mailbox does not use sign-in.")
     expires_at = _aware(account.oauth_token_expires_at)
     cached = decrypt_value(account.oauth_access_token) if account.oauth_access_token else None
@@ -281,21 +434,8 @@ def access_credential(account: Any, db: Any | None = None) -> XOAuth2Credential:
 
     refresh_token = decrypt_value(account.oauth_refresh_token) if account.oauth_refresh_token else None
     if not refresh_token:
-        raise MailOAuthError("Microsoft sign-in has expired. Sign in to the mailbox again.")
-    client = microsoft_client()
-    if client is None:
-        raise MailOAuthError("Microsoft sign-in is not configured.")
-    client_id, client_secret, tenant = client
-    data = _token_request(
-        tenant,
-        {
-            "client_id": client_id,
-            "client_secret": client_secret,
-            "grant_type": "refresh_token",
-            "refresh_token": refresh_token,
-            "scope": MICROSOFT_SCOPES,
-        },
-    )
+        raise MailOAuthError(expired_message(provider.key))
+    data = _refresh(provider.key, refresh_token)
     store_tokens(
         account,
         access_token=data["access_token"],
@@ -305,6 +445,38 @@ def access_credential(account: Any, db: Any | None = None) -> XOAuth2Credential:
     if db is not None:
         db.commit()
     return XOAuth2Credential(data["access_token"])
+
+
+def _refresh(provider: str, refresh_token: str) -> dict[str, Any]:
+    """Trade a refresh token for a new access token at *provider*."""
+    if provider == GOOGLE:
+        google = google_client()
+        if google is None:
+            raise MailOAuthError("Google sign-in is not configured.")
+        return _token_request(
+            "",
+            {
+                "client_id": google[0],
+                "client_secret": google[1],
+                "grant_type": "refresh_token",
+                "refresh_token": refresh_token,
+            },
+            GOOGLE,
+        )
+    ms = microsoft_client()
+    if ms is None:
+        raise MailOAuthError("Microsoft sign-in is not configured.")
+    client_id, client_secret, tenant = ms
+    return _token_request(
+        tenant,
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "scope": MICROSOFT_SCOPES,
+        },
+    )
 
 
 def account_secret(account: Any, db: Any | None = None) -> str | XOAuth2Credential | None:

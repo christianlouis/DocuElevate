@@ -59,6 +59,7 @@ from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
+from app.tasks.paperless_import import run_paperless_import  # noqa: F401
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
@@ -69,11 +70,13 @@ from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
 from app.tasks.repair_text import repair_backlog_document  # noqa: F401
 from app.tasks.rotate_pdf_pages import rotate_pdf_pages  # noqa: F401
 from app.tasks.send_to_all import send_to_all_destinations  # noqa: F401
+from app.tasks.sftp_intake import ingest_sftp_uploads  # noqa: F401
 from app.tasks.split_on_ingest import resume_stalled_splits, split_incoming_document  # noqa: F401
 from app.tasks.subscription_tasks import apply_pending_subscription_changes_all  # noqa: F401
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
 from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
+from app.tasks.trash_purge import purge_trash  # noqa: F401
 
 # Import new send tasks
 from app.tasks.upload_to_dropbox import upload_to_dropbox  # noqa: F401
@@ -186,6 +189,18 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.demo_cleanup.expire_demo_accounts",
         "schedule": crontab(minute="*/5"),
         "options": {"expires": 240},
+    },
+    # Trash (#1706): remove documents whose TRASH_RETENTION_DAYS are over
+    # SFTP intake (#1707): take finished scanner uploads in; does nothing while SFTP_INTAKE_ENABLED is off
+    "ingest-sftp-uploads": {
+        "task": "app.tasks.sftp_intake.ingest_sftp_uploads",
+        "schedule": 30.0,
+        "options": {"expires": 25},
+    },
+    "purge-trash-daily": {
+        "task": "app.tasks.trash_purge.purge_trash",
+        "schedule": crontab(hour="2", minute="50"),
+        "options": {"expires": 3000},
     },
     "wipe-demo-nightly": {
         "task": "app.tasks.demo_cleanup.wipe_demo",

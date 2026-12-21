@@ -8,7 +8,7 @@ test-connection endpoint so users can verify credentials before saving.
 import logging
 import secrets
 from datetime import datetime, timezone
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -187,6 +187,11 @@ def _to_response(acct: UserImapAccount) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _provider_key(auth_type: str | None) -> str:
+    provider = mail_oauth.provider_for(auth_type)
+    return provider.key if provider else ""
+
+
 def _validate_imap_host(host: str | None) -> None:
     """Reject private or internal IMAP hosts at save time; the poller rejects them too (SSRF protection)."""
     if find_blocked_integration_host("IMAP", {"host": host}):
@@ -344,7 +349,7 @@ def test_saved_imap_account(account_id: int, request: Request, db: DbSession, ow
         try:
             secret: str | mail_oauth.XOAuth2Credential = mail_oauth.access_credential(acct, db)
         except mail_oauth.MailOAuthError:
-            return {"success": False, "message": "Microsoft sign-in has expired. Sign in to the mailbox again."}
+            return {"success": False, "message": mail_oauth.expired_message(_provider_key(acct.auth_type))}
     else:
         secret = decrypt_value(acct.password) if acct.password else ""
     return test_imap_connection(acct.host, acct.port, acct.username, secret, acct.use_ssl)
@@ -378,35 +383,40 @@ def get_imap_quota(request: Request, db: DbSession, owner_id: CurrentOwner) -> d
 
 
 # ---------------------------------------------------------------------------
-# Sign in with Microsoft (OAuth / XOAUTH2, #1704)
+# Sign in with Microsoft or Google (OAuth / XOAUTH2, #1704, #1705)
 # ---------------------------------------------------------------------------
 
 _SESSION_KEY = "imap_oauth"
 _PAGE = "/imap-accounts"
 
 
-class MicrosoftOAuthStart(BaseModel):
-    """Start a Microsoft sign-in for a new mailbox, or sign an existing one in again."""
+MailProviderKey = Literal["microsoft", "google"]
+
+
+class MailOAuthStart(BaseModel):
+    """Start a mailbox sign-in for a new mailbox, or sign an existing one in again."""
 
     name: str | None = Field(default=None, min_length=1, max_length=255, description="Label for a new mailbox")
-    account_id: int | None = Field(default=None, gt=0, description="Existing Microsoft mailbox to sign in again")
+    account_id: int | None = Field(default=None, gt=0, description="Existing mailbox of this provider to sign in again")
 
 
-@router.get("/oauth/microsoft/status", summary="Whether Microsoft mailbox sign-in is available")
-def microsoft_oauth_status(owner_id: CurrentOwner) -> dict[str, Any]:
-    """Tell the UI whether to show "Connect Microsoft mailbox"."""
-    return {"configured": mail_oauth.microsoft_configured(), "callback_path": mail_oauth.CALLBACK_PATH}
+MicrosoftOAuthStart = MailOAuthStart  # backwards-compatible name
 
 
-@router.post("/oauth/microsoft/start", summary="Start signing in to a Microsoft mailbox")
-def start_microsoft_oauth(
-    request: Request, body: MicrosoftOAuthStart, db: DbSession, owner_id: CurrentOwner
+@router.get("/oauth/{provider}/status", summary="Whether mailbox sign-in with this provider is available")
+def mail_oauth_status(provider: MailProviderKey, owner_id: CurrentOwner) -> dict[str, Any]:
+    """Tell the UI whether to show "Connect Microsoft mailbox" or "Connect Gmail"."""
+    return {"configured": mail_oauth.configured(provider), "callback_path": mail_oauth.callback_path(provider)}
+
+
+@router.post("/oauth/{provider}/start", summary="Start signing in to a Microsoft or Gmail mailbox")
+def start_mail_oauth(
+    provider: MailProviderKey, request: Request, body: MailOAuthStart, db: DbSession, owner_id: CurrentOwner
 ) -> dict[str, str]:
-    """Create a one-time, owner-bound sign-in and return the Microsoft authorize URL."""
-    client = mail_oauth.microsoft_client()
-    if client is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Microsoft sign-in is not configured")
-    client_id, _secret, tenant = client
+    """Create a one-time, owner-bound sign-in and return the provider's authorize URL."""
+    info = mail_oauth.PROVIDERS[provider]
+    if not mail_oauth.configured(provider):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{info.label} sign-in is not configured")
     login_hint = ""
     if body.account_id is not None:
         acct = (
@@ -414,18 +424,19 @@ def start_microsoft_oauth(
             .filter(UserImapAccount.id == body.account_id, UserImapAccount.owner_id == owner_id)
             .first()
         )
-        if not acct or acct.auth_type != mail_oauth.AUTH_MICROSOFT:
+        if not acct or acct.auth_type != info.auth_type:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="IMAP account not found")
         login_hint = acct.username or ""
     else:
         _check_quota(db, owner_id)
 
     state = secrets.token_urlsafe(32)
-    redirect = mail_oauth.redirect_uri(str(request.base_url))
+    redirect = mail_oauth.redirect_uri(str(request.base_url), provider)
     try:
         mail_oauth.store_transaction(
             state,
             {
+                "provider": provider,
                 "owner_id": owner_id,
                 "account_id": body.account_id,
                 "name": body.name,
@@ -434,10 +445,11 @@ def start_microsoft_oauth(
         )
     except mail_oauth.MailOAuthTransactionUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
-    request.session[_SESSION_KEY] = {"state": state, "owner_id": owner_id}
-    url = mail_oauth.microsoft_authorize_url(
-        client_id=client_id, tenant=tenant, redirect=redirect, state=state, login_hint=login_hint
-    )
+    request.session[_SESSION_KEY] = {"state": state, "owner_id": owner_id, "provider": provider}
+    try:
+        url = mail_oauth.authorize_url(provider, redirect=redirect, state=state, login_hint=login_hint)
+    except mail_oauth.MailOAuthError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Sign-in is not configured") from exc
     return {"authorize_url": url}
 
 
@@ -446,8 +458,9 @@ def _back(result: str) -> RedirectResponse:
     return RedirectResponse(url=f"{_PAGE}?oauth={result}", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@router.get("/oauth/microsoft/callback", include_in_schema=False)
-def microsoft_oauth_callback(
+@router.get("/oauth/{provider}/callback", include_in_schema=False)
+def mail_oauth_callback(
+    provider: MailProviderKey,
     request: Request,
     db: DbSession,
     owner_id: CurrentOwner,
@@ -455,27 +468,33 @@ def microsoft_oauth_callback(
     code: str = "",
     error: str = "",
 ) -> RedirectResponse:
-    """Finish the Microsoft sign-in: check state and owner, exchange the code, save the mailbox."""
+    """Finish the sign-in: check state, owner and provider, exchange the code, save the mailbox."""
+    info = mail_oauth.PROVIDERS[provider]
     pending_session = request.session.pop(_SESSION_KEY, None) or {}
     if (
         not state
         or not isinstance(pending_session, dict)
         or not secrets.compare_digest(state, str(pending_session.get("state", "")))
         or not secrets.compare_digest(owner_id, str(pending_session.get("owner_id", "")))
+        or str(pending_session.get("provider", mail_oauth.MICROSOFT)) != provider
     ):
         return _back("invalid")
     try:
         pending = mail_oauth.consume_transaction(state)
     except mail_oauth.MailOAuthTransactionUnavailable:
         return _back("unavailable")
-    if not pending or not secrets.compare_digest(owner_id, str(pending.get("owner_id", ""))):
+    if (
+        not pending
+        or not secrets.compare_digest(owner_id, str(pending.get("owner_id", "")))
+        or str(pending.get("provider", mail_oauth.MICROSOFT)) != provider
+    ):
         return _back("invalid")
     if error or not code:
         # The user cancelled or the provider refused; the provider's text is not echoed back.
         return _back("cancelled")
 
     try:
-        tokens = mail_oauth.exchange_microsoft_code(code=code, redirect=str(pending.get("redirect_uri", "")))
+        tokens = mail_oauth.exchange_code(provider, code=code, redirect=str(pending.get("redirect_uri", "")))
     except mail_oauth.MailOAuthError:
         return _back("failed")
     email = tokens["email"]
@@ -489,17 +508,17 @@ def microsoft_oauth_callback(
             .filter(UserImapAccount.id == int(account_id), UserImapAccount.owner_id == owner_id)
             .first()
         )
-        if not acct or acct.auth_type != mail_oauth.AUTH_MICROSOFT:
+        if not acct or acct.auth_type != info.auth_type:
             return _back("invalid")
         if acct.username.lower() != email.lower():
-            # Signing in again with a different Microsoft account would silently switch the mailbox.
+            # Signing in again with a different account would silently switch the mailbox.
             return _back("other_account")
     else:
         acct = (
             db.query(UserImapAccount)
             .filter(
                 UserImapAccount.owner_id == owner_id,
-                UserImapAccount.auth_type == mail_oauth.AUTH_MICROSOFT,
+                UserImapAccount.auth_type == info.auth_type,
                 UserImapAccount.username == email,
             )
             .first()
@@ -512,12 +531,12 @@ def microsoft_oauth_callback(
             acct = UserImapAccount(
                 owner_id=owner_id,
                 name=(pending.get("name") or email)[:255],
-                host=mail_oauth.MICROSOFT_IMAP_HOST,
-                port=mail_oauth.MICROSOFT_IMAP_PORT,
+                host=info.imap_host,
+                port=info.imap_port,
                 username=email,
                 password=None,
                 use_ssl=True,
-                auth_type=mail_oauth.AUTH_MICROSOFT,
+                auth_type=info.auth_type,
                 delete_after_process=False,
                 is_active=True,
             )
@@ -536,5 +555,5 @@ def microsoft_oauth_callback(
     except Exception:
         db.rollback()
         raise
-    logger.info("User %s connected Microsoft mailbox account %s", owner_id, acct.id)
+    logger.info("User %s connected %s mailbox account %s", owner_id, info.label, acct.id)
     return _back("connected")

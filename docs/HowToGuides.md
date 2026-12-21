@@ -14,6 +14,7 @@ Choose the method that matches your hardware or workflow:
 |-------|-------------|
 | [Which Scanner?](howto/ScannerRecommendations.md) | Three sheet-fed scanners that reach DocuElevate without a PC, with neutral price links |
 | [HP Enterprise Printer Setup](howto/HPPrinterSetup.md) | Configure HP MFPs for automatic scan-to-DocuElevate via email, network folder, or WebDAV |
+| [Scan over SFTP](howto/SftpScannerIntake.md) | Let a network scanner upload big stacks straight into your account over SFTP, with no mail size limit |
 | [Fujitsu ScanSnap Setup](howto/SnapScanSetup.md) | Set up ScanSnap iX1600/iX1500/iX500 to send scans directly to DocuElevate |
 | [Watched Folder Setup](howto/WatchedFolderSetup.md) | Monitor a local or network folder and automatically ingest any files dropped into it |
 | [Missing pages and rescans](howto/MissingPagesAndRescans.md) | See which scans lack pages, and let a complete rescan replace the incomplete one |
@@ -27,6 +28,7 @@ Choose the method that matches your hardware or workflow:
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
 | [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |
 | [Send receipts to your tax software](howto/ReceiptInbox.md) | Mail confirmed tax receipts to WISO Steuer-Box, Lexware Office and similar inboxes |
+| [Import from Paperless-ngx](howto/PaperlessImport.md) | Bring an existing Paperless-ngx archive over with its titles, correspondents, types and tags, without AI costs |
 
 ---
 
@@ -38,6 +40,7 @@ Choose the method that matches your hardware or workflow:
 | **Watched Folder** | Any scanner that saves to a folder | ⭐⭐ Easy |
 | **Email Ingestion** | Scanners with Scan-to-Email, fax services | ⭐⭐ Easy |
 | **HP Printer (SMB)** | HP Enterprise MFPs on a corporate network | ⭐⭐⭐ Medium |
+| **Scan over SFTP** | Network scanners with SFTP, large scans | ⭐⭐ Easy |
 | **ScanSnap + Cloud** | Home/office ScanSnap via Dropbox/Drive | ⭐⭐ Easy |
 | **Mobile App** | On-the-go document capture | ⭐ Very Easy |
 | **API Integration** | Custom workflows, developer integrations | ⭐⭐⭐⭐ Advanced |

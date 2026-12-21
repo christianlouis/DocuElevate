@@ -178,6 +178,9 @@ def test_delete_with_processing_history(client: TestClient, db_session: Session,
                 response = client.post("/api/files/bulk-delete", json=[file_id])
             else:
                 response = client.delete(f"/api/files/{file_id}")
+            assert response.status_code == 200
+            # The history stays with the file while it is in the trash; deleting it for good releases it (#1706)
+            response = client.post("/api/trash/delete", json={"file_ids": [file_id]})
         assert response.status_code == 200
         assert db_session.query(FileProcessingStep).one().file_id == other_id
         assert db_session.query(ProcessingLog).one().file_id is None

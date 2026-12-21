@@ -42,6 +42,7 @@ operations remain at-least-once: an ambiguous provider result is not an exactly-
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
 | `ALLOW_FILE_DELETE`    | Enable file deletion in the web interface (`true`/`false`). | `true`                      |
+| `TRASH_RETENTION_DAYS` | Days a deleted document stays in the trash and can be restored; then the daily purge removes it for good. | `30` |
 | `FACTORY_RESET_ON_STARTUP` | Wipe all user data on every startup (demo/testing). | `false` |
 | `ENABLE_FACTORY_RESET` | Show the System Reset page in the admin UI.         | `false` |
 
@@ -455,6 +456,22 @@ FTP and SFTP polling remains a system-level feature configured with the ingest s
 
 - Individual scan failures are handled gracefully and recorded on the integration's `last_error` field without interrupting the scanning of other integrations.
 - The scan runs alongside the system-level watch folder polling cycle.
+
+### SFTP intake for scanners
+
+A built-in, upload-only SFTP server (`python -m app.sftp_intake`, Compose profile `sftp`). Each user creates a login
+under `/account/sftp`; every finished upload becomes that user's document. How-to: [Scan over SFTP](howto/SftpScannerIntake.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `SFTP_INTAKE_ENABLED` | Offer the service: shows the account page and lets the workers take uploads in. Set it for the API, the workers and the SFTP process. | `false` |
+| `SFTP_INTAKE_PORT` | Port the SFTP process listens on. | `2222` |
+| `SFTP_INTAKE_BIND` | Address the SFTP process binds to. | `0.0.0.0` |
+| `SFTP_INTAKE_PUBLIC_HOST` | Host name shown to users. | host of `PUBLIC_BASE_URL` |
+| `SFTP_INTAKE_PUBLIC_PORT` | Port shown to users when it differs from the listening port. | `SFTP_INTAKE_PORT` |
+| `SFTP_INTAKE_SPOOL_DIR` | Folder shared by the SFTP process and the workers for finished uploads. | `WORKDIR/sftp-intake` |
+| `SFTP_INTAKE_HOST_KEY_PATH` | Private host key; created (RSA 3072) on first start. Keep it. | `WORKDIR/sftp-intake-host-key` |
+| `SFTP_INTAKE_MAX_FILE_MB` | Largest single upload in MB; bigger uploads are cut off and discarded. | `500` |
 
 ### IMAP Email Ingestion
 
@@ -1090,6 +1107,7 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 | `OPENAI_MODEL`    | Default model name (used when `AI_MODEL` is not set).                 | `gpt-5-mini`      |
 | `AI_QUALITY_LEVELS` | Server-only JSON list of metadata extraction levels in ascending order. | One `standard` level using `AI_MODEL` or `OPENAI_MODEL` |
 | `AI_QUALITY_DEFAULT_LEVEL` | Key used on new documents, scheduled work and retries. | `standard` when available, otherwise the first configured level |
+| `METADATA_LEARN_FROM_CORRECTIONS` | Remember each user's corrections of AI metadata and give the AI up to 6 recent ones for a sender named in the new document as examples. Only the user's own corrections, never document text. See [Learning from your corrections](UserGuide.md#learning-from-your-corrections). | `false` |
 
 **Supported `AI_PROVIDER` values**: `openai`, `azure`, `anthropic`, `gemini`, `ollama`, `openrouter`, `portkey`, `litellm`
 

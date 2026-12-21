@@ -1,0 +1,175 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.sftp") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="max-w-4xl" x-data="sftpLogin()" x-init="load()">
+  {{ ui.page_header(_("account.nav.sftp"), subtitle=_("sftp.intro"), icon="fas fa-server") }}
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+
+  {% call ui.card(_("sftp.connection"), extra_class="mb-6") %}
+    <p role="status" x-show="loading" class="mt-3 text-sm text-gray-500">{{ _("common.loading") }}</p>
+    <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2" x-show="!loading" x-cloak>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.host") }}</dt><dd class="font-mono break-all" x-text="state.host"></dd></div>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.port") }}</dt><dd class="font-mono" x-text="state.port"></dd></div>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.username") }}</dt><dd class="font-mono" x-text="state.username || '—'"></dd></div>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.folder") }}</dt><dd class="font-mono">/</dd></div>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.last_login") }}</dt><dd x-text="date(state.last_login_at)"></dd></div>
+      <div><dt class="text-xs text-gray-500">{{ _("sftp.max_size") }}</dt><dd x-text="state.max_file_mb + ' MB'"></dd></div>
+    </dl>
+    <p class="mt-4 text-sm text-gray-600">{{ _("sftp.how") }}</p>
+  {% endcall %}
+
+  {% call ui.card(_("sftp.password_title"), extra_class="mb-6") %}
+    <template x-if="password">
+      <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+        <p class="text-sm font-medium text-amber-900">{{ _("sftp.password_once") }}</p>
+        <p class="mt-2 font-mono text-base break-all text-gray-900" x-text="password"></p>
+        {{ ui.button(_("sftp.copy"), size="sm", variant="secondary", icon="fas fa-copy",
+                     attrs={"@click": "copy()"}) }}
+      </div>
+    </template>
+    <p class="mt-3 text-sm text-gray-600" x-show="!password && state.has_password">{{ _("sftp.password_set") }}</p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {{ ui.button(_("sftp.create"), icon="fas fa-key",
+                   attrs={"x-show": "!state.username", "@click": "newPassword()", ":disabled": "busy || loading"}) }}
+      {{ ui.button(_("sftp.rotate"), variant="secondary", icon="fas fa-rotate",
+                   attrs={"x-show": "state.username", "@click": "newPassword()", ":disabled": "busy || loading"}) }}
+    </div>
+  {% endcall %}
+
+  {% call ui.card(_("sftp.key_title"), extra_class="mb-6") %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("sftp.key_hint") }}</p>
+    <p class="mt-3 text-sm" x-show="state.public_key_fingerprint" x-cloak>
+      <span class="text-gray-500">{{ _("sftp.key_fingerprint") }}</span>
+      <span class="font-mono break-all" x-text="state.public_key_fingerprint"></span>
+    </p>
+    <form class="mt-3" @submit.prevent="saveKey()" autocomplete="off">
+      <label class="block text-sm font-medium text-gray-700">
+        {{ _("sftp.key_label") }}
+        <textarea x-model="keyDraft" rows="3" maxlength="16384" class="{{ field }} font-mono" :disabled="busy"
+                  placeholder="ssh-ed25519 AAAA…"></textarea>
+      </label>
+      <div class="mt-2 flex flex-wrap gap-2">
+        {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy || !keyDraft.trim()"}) }}
+        {{ ui.button(_("sftp.key_remove"), variant="secondary", size="sm",
+                     attrs={"x-show": "state.public_key_fingerprint", "@click": "removeKey()", ":disabled": "busy"}) }}
+      </div>
+    </form>
+  {% endcall %}
+
+  {% call ui.card(_("sftp.revoke_title")) %}
+    <p class="mt-1 text-sm text-gray-600">{{ _("sftp.revoke_hint") }}</p>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      {{ ui.button(_("sftp.revoke"), variant="danger", size="sm", icon="fas fa-ban",
+                   attrs={"x-show": "state.username && !confirmRevoke", "@click": "confirmRevoke = true", ":disabled": "busy"}) }}
+      <template x-if="confirmRevoke">
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-sm text-gray-700">{{ _("sftp.revoke_confirm") }}</p>
+          {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "confirmRevoke = false"}) }}
+          {{ ui.button(_("sftp.revoke"), variant="danger", size="sm", attrs={"@click": "revoke()", ":disabled": "busy"}) }}
+        </div>
+      </template>
+    </div>
+  {% endcall %}
+</div>
+
+<script>
+function sftpLogin() {
+  const messages = {
+    failed: {{ _("sftp.failed")|tojson }},
+    keySaved: {{ _("sftp.key_saved")|tojson }},
+    keyRemoved: {{ _("sftp.key_removed")|tojson }},
+    revoked: {{ _("sftp.revoked")|tojson }},
+    copied: {{ _("sftp.copied")|tojson }},
+    never: {{ _("sftp.never")|tojson }},
+  };
+  return {
+    state: { host: '', port: '', username: null, has_password: false, public_key_fingerprint: null, max_file_mb: '' },
+    loading: true, busy: false, password: '', keyDraft: '', status: '', error: '', confirmRevoke: false,
+
+    date(value) {
+      return value ? new Date(value).toLocaleString() : messages.never;
+    },
+
+    async call(method, url, body) {
+      this.busy = true;
+      this.error = '';
+      this.status = '';
+      try {
+        const init = { method, cache: 'no-store', headers: {} };
+        if (body !== undefined) {
+          init.headers['Content-Type'] = 'application/json';
+          init.body = JSON.stringify(body);
+        }
+        const response = await fetch(url, init);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          this.error = typeof data.detail === 'string' ? data.detail : messages.failed;
+          return null;
+        }
+        return data;
+      } catch {
+        this.error = messages.failed;
+        return null;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    apply(data) {
+      if (!data) return;
+      const { host, port, username, has_password, public_key_fingerprint, max_file_mb, last_login_at } = data;
+      this.state = { host, port, username, has_password, public_key_fingerprint, max_file_mb, last_login_at };
+    },
+
+    async load() {
+      this.apply(await this.call('GET', '/api/sftp-intake'));
+      this.loading = false;
+    },
+
+    async newPassword() {
+      const data = await this.call('POST', '/api/sftp-intake/password');
+      if (!data) return;
+      this.apply(data);
+      this.password = typeof data.password === 'string' ? data.password : '';
+    },
+
+    async copy() {
+      try {
+        await navigator.clipboard.writeText(this.password);
+        this.status = messages.copied;
+      } catch {
+        this.error = messages.failed;
+      }
+    },
+
+    async saveKey() {
+      const data = await this.call('PUT', '/api/sftp-intake/public-key', { public_key: this.keyDraft });
+      if (!data) return;
+      this.apply(data);
+      this.keyDraft = '';
+      this.status = messages.keySaved;
+    },
+
+    async removeKey() {
+      const data = await this.call('DELETE', '/api/sftp-intake/public-key');
+      if (!data) return;
+      this.apply(data);
+      this.status = messages.keyRemoved;
+    },
+
+    async revoke() {
+      const data = await this.call('DELETE', '/api/sftp-intake');
+      this.confirmRevoke = false;
+      if (!data) return;
+      this.apply(data);
+      this.password = '';
+      this.status = messages.revoked;
+    },
+  };
+}
+</script>
+{% endblock %}

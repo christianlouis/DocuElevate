@@ -19,9 +19,13 @@ from sqlalchemy import (
     text,
     true,
 )
+from sqlalchemy import event as _sa_event
 from sqlalchemy import (
     false as sa_false,
 )
+from sqlalchemy.orm import ORMExecuteState as _ORMExecuteState
+from sqlalchemy.orm import Session as _SaSession
+from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
 
 from app.database import Base
 
@@ -339,6 +343,11 @@ class FileRecord(Base):
     # stays stored but leaves the documents list, search and delivery until restored.
     superseded_by_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     superseded_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Trash (#1706): a deleted file keeps its row until TRASH_RETENTION_DAYS have passed.  Every ORM SELECT leaves
+    # trashed rows out (app.utils.trash); only the trash page, restore and the purge job ask for them explicitly.
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    deleted_by = Column(String, nullable=True)
 
     # When the facts backfill (#1528) last looked for dates in this older document; NULL = never.
     facts_checked_at = Column(DateTime(timezone=True), nullable=True)
@@ -818,6 +827,61 @@ class DropboxImportObject(Base):
     task_id = Column(String, nullable=True)
     state = Column(String(20), nullable=False, default="queued", server_default="queued")
     imported_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaperlessImportJob(Base):
+    """Progress ledger for a resumable import of a Paperless-ngx archive (#1708)."""
+
+    __tablename__ = "paperless_import_jobs"
+
+    id = Column(String(36), primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="CASCADE"), nullable=False, index=True)
+    # keep = take over Paperless text and metadata, no AI; pipeline = run the normal processing
+    mode = Column(String(20), nullable=False, default="keep", server_default="keep")
+    dry_run = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    state = Column(String(20), nullable=False, default="queued", server_default="queued", index=True)
+    next_page = Column(Integer, nullable=False, default=1, server_default="1")
+    total = Column(Integer, nullable=True)
+    imported = Column(Integer, nullable=False, default=0, server_default="0")
+    skipped = Column(Integer, nullable=False, default=0, server_default="0")
+    failed = Column(Integer, nullable=False, default=0, server_default="0")
+    sample = Column(Text, nullable=True)  # JSON list of the first documents (dry run)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PaperlessImportObject(Base):
+    """A Paperless document already imported for an owner, so a rerun skips it."""
+
+    __tablename__ = "paperless_import_objects"
+    __table_args__ = (UniqueConstraint("owner_id", "paperless_host", "paperless_id", name="uq_paperless_import_doc"),)
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    paperless_host = Column(String(255), nullable=False)
+    paperless_id = Column(Integer, nullable=False)
+    checksum = Column(String(64), nullable=True, index=True)
+    file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True)
+    imported_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class MetadataCorrection(Base):
+    """A user's correction of an AI metadata field, used as an example for later documents (#1709)."""
+
+    __tablename__ = "metadata_corrections"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True, index=True)
+    field = Column(String(40), nullable=False)
+    ai_value = Column(Text, nullable=True)
+    user_value = Column(Text, nullable=True)
+    # Sender as the AI named it (shown in the prompt) and its normalised form for matching.
+    correspondent = Column(String(300), nullable=True)
+    correspondent_key = Column(String(300), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
 class CorpusLlmDailyUsage(Base):
@@ -1688,6 +1752,26 @@ class ImapIngestionProfile(Base):
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class SftpCredential(Base):
+    """A user's login for the built-in SFTP intake service (#1707).
+
+    One row per account. The password is stored as a bcrypt hash and shown to the user only once; a public key may
+    be added instead of (or in addition to) the password. Revoking deletes the row.
+    """
+
+    __tablename__ = "sftp_credentials"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    username = Column(String(64), nullable=False, unique=True, index=True)
+    password_hash = Column(String(255), nullable=True)
+    public_key = Column(Text, nullable=True)
+    public_key_fingerprint = Column(String(128), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    last_login_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class UserImapAccount(Base):
@@ -2689,3 +2773,30 @@ class ArchiveSortItem(Base):
     #: pending, copied, exists (target was already there, left alone), failed
     state = Column(String(12), nullable=False, default="pending", server_default="pending", index=True)
     error = Column(String(255), nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Trash (#1706): hide trashed documents from every ORM query
+# ---------------------------------------------------------------------------
+
+#: Execution option that lets a query see trashed documents (trash page, restore, purge).
+INCLUDE_TRASHED = "include_trashed"
+
+
+@_sa_event.listens_for(_SaSession, "do_orm_execute")
+def _hide_trashed_files(orm_execute_state: _ORMExecuteState) -> None:
+    """Add ``files.deleted_at IS NULL`` to every ORM SELECT that touches ``FileRecord``.
+
+    About 400 places query documents; filtering once here keeps a trashed document out of lists, search, counts,
+    deliveries and workers without changing each of them.  Refreshing an object that is already loaded is left alone,
+    so code that just trashed a record can still read it.
+    """
+    if (
+        orm_execute_state.is_select
+        and not orm_execute_state.is_column_load
+        and not orm_execute_state.is_relationship_load
+        and not orm_execute_state.execution_options.get(INCLUDE_TRASHED, False)
+    ):
+        orm_execute_state.statement = orm_execute_state.statement.options(
+            _with_loader_criteria(FileRecord, lambda cls: cls.deleted_at.is_(None), include_aliases=True)
+        )
