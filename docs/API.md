@@ -4007,3 +4007,12 @@ destination refuses a recipient that is not one plain address (`400`).
 documents with a confirmed entry for that year that this inbox has not received yet (at most 500); `"apply": true`
 queues them. `404` for another owner's destination, `409` when the destination is not a receipt inbox or is off.
 See [howto/ReceiptInbox.md](howto/ReceiptInbox.md).
+
+### Context profile for agents (#1579)
+
+`GET /api/account/context` returns the caller's own profile: `calendar_configured`, `employer`,
+`employer_reimburses` (`travel`, `overnight`, `meals`), `has_business`, `business_profit_method` (`euer`, `balance`,
+`none`), `objects` (`name`, `address`, `kind` = `rental` | `own_use`, max. 20) and `notes_for_agents` (max. 2,000
+characters). `PUT` changes only the fields sent. `calendar_ics_url` is write-only: stored encrypted, refused with `422`
+when it is not http(s)/webcal or points at a private host; an empty string removes it. Saving refreshes `Kontext.md`
+in the `_index` folder of destinations with companion files. See [howto/AgentCompanionFiles.md](howto/AgentCompanionFiles.md).

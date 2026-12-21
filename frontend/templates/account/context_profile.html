@@ -1,0 +1,147 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.context") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-3xl" x-data="contextProfile()" x-init="load()">
+  {{ ui.page_header(_("account.nav.context"), subtitle=_("context_profile.intro"), icon="fas fa-address-card") }}
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+  <form class="space-y-6" @submit.prevent="save()">
+    {% call ui.card(_("context_profile.calendar")) %}
+      <label for="ctx-ics" class="block text-sm font-medium text-gray-700">{{ _("context_profile.calendar_label") }}</label>
+      <input id="ctx-ics" type="url" x-model="ics" autocomplete="off" placeholder="webcal://…"
+             class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+      <p class="mt-2 text-sm text-gray-600" x-show="profile.calendar_configured">{{ _("context_profile.calendar_stored") }}</p>
+      <p class="mt-2 text-sm text-gray-600">{{ _("context_profile.calendar_help") }}</p>
+      <label class="mt-2 inline-flex items-center gap-2 text-sm text-gray-700" x-show="profile.calendar_configured">
+        <input type="checkbox" x-model="removeIcs">
+        {{ _("context_profile.calendar_remove") }}
+      </label>
+    {% endcall %}
+    {% call ui.card(_("context_profile.work")) %}
+      <label for="ctx-employer" class="block text-sm font-medium text-gray-700">{{ _("context_profile.employer") }}</label>
+      <input id="ctx-employer" type="text" maxlength="200" x-model="profile.employer"
+             class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+      <fieldset class="mt-3">
+        <legend class="text-sm font-medium text-gray-700">{{ _("context_profile.reimburses") }}</legend>
+        <template x-for="kind in reimburseKinds" :key="kind">
+          <label class="mr-4 inline-flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" :value="kind" x-model="profile.employer_reimburses">
+            <span x-text="labels[kind]"></span>
+          </label>
+        </template>
+      </fieldset>
+      <label class="mt-4 inline-flex items-center gap-2 text-sm text-gray-700">
+        <input type="checkbox" x-model="profile.has_business">
+        {{ _("context_profile.has_business") }}
+      </label>
+      <div class="mt-2" x-show="profile.has_business">
+        <label for="ctx-method" class="block text-sm font-medium text-gray-700">{{ _("context_profile.profit_method") }}</label>
+        <select id="ctx-method" x-model="profile.business_profit_method"
+                class="mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+          <option value="">{{ _("context_profile.not_set") }}</option>
+          <option value="euer">{{ _("context_profile.method_euer") }}</option>
+          <option value="balance">{{ _("context_profile.method_balance") }}</option>
+          <option value="none">{{ _("context_profile.method_none") }}</option>
+        </select>
+      </div>
+    {% endcall %}
+    {% call ui.card(_("context_profile.objects")) %}
+      <p class="mb-3 text-sm text-gray-600">{{ _("context_profile.objects_help") }}</p>
+      <template x-for="(obj, i) in profile.objects" :key="i">
+        <div class="mb-3 grid gap-2 sm:grid-cols-3">
+          <input type="text" maxlength="120" x-model="obj.name" :aria-label="labels.name" :placeholder="labels.name"
+                 class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+          <input type="text" maxlength="300" x-model="obj.address" :aria-label="labels.address" :placeholder="labels.address"
+                 class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+          <div class="flex gap-2">
+            <select x-model="obj.kind" :aria-label="labels.kind"
+                    class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+              <option value="rental">{{ _("context_profile.kind_rental") }}</option>
+              <option value="own_use">{{ _("context_profile.kind_own_use") }}</option>
+            </select>
+            <button type="button" class="text-sm text-red-700 underline" @click="profile.objects.splice(i, 1)">{{ _("context_profile.remove") }}</button>
+          </div>
+        </div>
+      </template>
+      <button type="button" class="text-sm font-semibold text-blue-700 underline"
+              @click="profile.objects.push({name: '', address: '', kind: 'rental'})">{{ _("context_profile.add_object") }}</button>
+    {% endcall %}
+    {% call ui.card(_("context_profile.notes")) %}
+      <label for="ctx-notes" class="block text-sm font-medium text-gray-700">{{ _("context_profile.notes_label") }}</label>
+      <textarea id="ctx-notes" rows="6" maxlength="2000" x-model="profile.notes_for_agents"
+                class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"></textarea>
+      <p class="mt-2 text-sm text-gray-600">{{ _("context_profile.mirror_help") }}</p>
+    {% endcall %}
+    {{ ui.button(_("context_profile.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+  </form>
+</div>
+<script>
+function contextProfile() {
+  const messages = {{ {"saved": _("context_profile.saved"), "failed": _("context_profile.failed")} | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    profile: { calendar_configured: false, employer: '', employer_reimburses: [], has_business: false,
+               business_profit_method: '', objects: [], notes_for_agents: '' },
+    ics: '', removeIcs: false, busy: false, status: '', error: '',
+    reimburseKinds: ['travel', 'overnight', 'meals'],
+    labels: {{ {
+      "travel": _("context_profile.reimburse_travel"),
+      "overnight": _("context_profile.reimburse_overnight"),
+      "meals": _("context_profile.reimburse_meals"),
+      "name": _("context_profile.object_name"),
+      "address": _("context_profile.object_address"),
+      "kind": _("context_profile.object_kind"),
+    } | tojson }},
+    async call(method, body) {
+      const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
+      if (body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const response = await fetch('/api/account/context', opts);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : String(response.status));
+      return data;
+    },
+    use(data) {
+      this.profile = Object.assign(this.profile, data);
+      this.profile.employer = data.employer || '';
+      this.profile.business_profit_method = data.business_profit_method || '';
+      this.profile.notes_for_agents = data.notes_for_agents || '';
+      this.ics = ''; this.removeIcs = false;
+    },
+    async load() {
+      try {
+        this.use(await this.call('GET'));
+      } catch (e) {
+        this.error = messages.failed + ' ' + e.message;
+      }
+    },
+    async save() {
+      this.busy = true; this.status = ''; this.error = '';
+      const p = this.profile;
+      const body = {
+        employer: p.employer || null,
+        employer_reimburses: p.employer_reimburses,
+        has_business: !!p.has_business,
+        business_profit_method: p.has_business ? (p.business_profit_method || null) : null,
+        objects: p.objects.filter(o => (o.name || '').trim()),
+        notes_for_agents: p.notes_for_agents || null,
+      };
+      if (this.ics.trim()) body.calendar_ics_url = this.ics.trim();
+      else if (this.removeIcs) body.calendar_ics_url = '';
+      try {
+        this.use(await this.call('PUT', body));
+        this.status = messages.saved;
+      } catch (e) {
+        this.error = messages.failed + ' ' + e.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -95,3 +95,21 @@ curl -X POST https://docs.example.com/api/integrations/12/sidecar-backfill \
 
 The answer says how many documents qualify. Send `"apply": true` to queue them, then check a few files in the
 destination before you widen `days`.
+
+## Context profile (Kontext.md)
+
+Under **Account → Context for agents** (`/account/context`) you note what an assistant needs to sort your documents:
+
+| Field | Meaning |
+|---|---|
+| Calendar address (ICS) | Your calendar feed, e.g. `webcal://…`. Stored encrypted; DocuElevate keeps no appointments. Addresses on private or internal hosts are refused. It is never shown again after saving. |
+| Employer, pays back | Your employer and what it reimburses (travel, overnight stays, meals). |
+| Self-employed, profit calculation | Whether you run a business and how profit is calculated (EÜR, balance sheet, none). |
+| Objects | Flats or houses you rent out or use yourself (name, address, kind). |
+| Notes for agents | Free text, up to 2,000 characters. |
+
+Each destination with companion files switched on gets the profile as `Kontext.md` in its `_index` folder, refreshed
+whenever you save. The calendar address is never part of that file.
+
+API: `GET /api/account/context` and `PUT /api/account/context` (own profile only; fields you leave out keep their
+value; `"calendar_ics_url": ""` removes the address). The response says only `calendar_configured: true/false`.

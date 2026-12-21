@@ -11,7 +11,11 @@ from app import tasks  # noqa: F401 - Imports app/tasks.py so Celery can registe
 from app.celery_app import celery
 from app.config import settings
 from app.imap_pipeline import download_imap_batch, publish_candidate_batches  # noqa: F401
-from app.tasks.agent_sidecar import backfill_agent_sidecars, deliver_agent_sidecar  # noqa: F401
+from app.tasks.agent_sidecar import (  # noqa: F401
+    backfill_agent_sidecars,
+    deliver_agent_sidecar,
+    deliver_context_file,
+)
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401
