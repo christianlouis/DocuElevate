@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.13 (2026-12-21)
+
+### Features
+
+- Connect Microsoft mailboxes for mail intake by signing in (OAuth)
+  ([#1712](https://github.com/christianlouis/DocuElevate/pull/1712),
+  [`ed938ba`](https://github.com/christianlouis/DocuElevate/commit/ed938ba58f566e46d3e6ecabc57528fe5c2a2cc6))
+
+
 ## v0.274.12 (2026-12-21)
 
 ### Features
