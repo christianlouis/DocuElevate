@@ -854,6 +854,33 @@ def facts_backfill_command(ctx: click.Context, owner: str, since: Any, dry_run: 
         _output(job_to_dict(job), "json")
 
 
+@cli.command("accounts-detect")
+@click.option("--owner", required=True, help="Account whose own statements should be read.")
+@click.option("--days", type=click.IntRange(min=1, max=3650), default=90, show_default=True)
+@click.option("--apply", "apply_", is_flag=True, help="Store the accounts as suggestions (default: dry run).")
+@click.pass_context
+def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: bool) -> None:
+    """Backfill (#1629): propose accounts from filed statements. A dry run unless --apply is given."""
+    from fastapi import Request
+
+    from app.database import SessionLocal
+    from app.utils.financial_accounts import apply_proposals, candidate_files, detect
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    with SessionLocal() as db:
+        proposals = detect(candidate_files(db, owner, days))
+        result: dict[str, Any] = {"dry_run": not apply_, "proposals": [p.as_dict() for p in proposals]}
+        if apply_:
+            result.update(apply_proposals(db, owner, proposals))
+        else:
+            db.rollback()
+    _output(result, "json")
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]

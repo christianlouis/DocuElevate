@@ -19,6 +19,7 @@ from app.views.demo import router as demo_router  # Public demo (#1534)
 from app.views.devices import router as devices_router  # Mobile devices dashboard
 from app.views.dropbox import router as dropbox_router
 from app.views.filemanager import router as filemanager_router
+from app.views.financial_accounts import router as financial_accounts_router  # Accounts list (#1629)
 
 # Import all the view routers
 from app.views.general import router as general_router
@@ -99,6 +100,7 @@ router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scann
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
 router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
 router.include_router(context_profile_router)  # /account/context (#1579)
+router.include_router(financial_accounts_router)  # /account/financial-accounts (#1629)
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
