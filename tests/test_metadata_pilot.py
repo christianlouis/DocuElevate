@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile
 
@@ -54,6 +56,8 @@ def test_budget_reserves_and_refuses_before_passing_the_ceiling() -> None:
 def test_candidates_only_without_metadata_newest_first(db_session: Session, docs: list[FileRecord]) -> None:
     found = pilot.candidates(db_session, 5)
     assert [r.id for r in found] == [r.id for r in reversed(docs)][:5]
+    assert found[0] == pilot.PilotCandidate(docs[-1].id, "alice", docs[-1].ocr_text, None, "10.pdf")
+    assert not hasattr(found[0], "ai_metadata")
 
 
 def test_run_writes_file_only_and_checks_samples(db_session: Session, docs: list[FileRecord], monkeypatch) -> None:
@@ -100,12 +104,18 @@ def test_json_retries_count_against_the_budget(db_session: Session, docs: list[F
     assert summary["failed"] == 1 and budget.calls == len(provider.calls) >= 2
 
 
-def test_cli_needs_check_prices(monkeypatch, tmp_path) -> None:
-    from app.cli import cli
-
+@pytest.fixture
+def pilot_cli_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the CLI on fixed test models without loading operator settings."""
     monkeypatch.setattr("app.utils.ai_quality.levels", lambda: {"standard": "cheap", "maximal": "strong"})
     monkeypatch.setattr("app.utils.ai_quality.default_level", lambda: "standard")
     monkeypatch.setattr("app.utils.config_loader.reload_settings_from_db", lambda s: True)
+
+
+@pytest.mark.usefixtures("pilot_cli_settings")
+def test_cli_needs_check_prices(tmp_path: Path) -> None:
+    from app.cli import cli
+
     result = CliRunner().invoke(cli, ["metadata-pilot", "--max-usd", "5", "--price-in", "1", "--price-out", "1",
                                       "--out", str(tmp_path / "p.jsonl")])  # fmt: skip
     assert result.exit_code != 0 and "--check-price-in" in result.output
@@ -121,6 +131,66 @@ def _pdf_doc(db: Session, n: int, tmp_path, *, metadata: str | None = None, text
     return record
 
 
+@pytest.mark.usefixtures("pilot_cli_settings")
+@pytest.mark.parametrize("ocr_first", [False, True])
+def test_cli_closes_sessions_before_calls_and_flushes_results(
+    db_session: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ocr_first: bool
+) -> None:
+    """Observe session lifetimes inside the calls, including the sample check."""
+    from app import database
+    from app.cli import cli
+
+    for n in (1, 2):
+        if ocr_first:
+            _pdf_doc(db_session, n, tmp_path)
+        else:
+            _doc(db_session, n)
+
+    out = tmp_path / "pilot.jsonl"
+    factory = database.SessionLocal
+    open_sessions = 0
+    calls: list[tuple[str, int]] = []
+    visible_lines: list[int] = []
+
+    @contextmanager
+    def tracked_session() -> Iterator[Session]:
+        nonlocal open_sessions
+        open_sessions += 1
+        try:
+            with factory() as db:
+                yield db
+        finally:
+            open_sessions -= 1
+
+    def fake_ocr(record: pilot.PilotCandidate, budget: pilot.Budget, price: float, cap: int) -> tuple[str, int]:
+        calls.append(("ocr", open_sessions))
+        return "Rechnung Stadtwerke 2026", 1
+
+    class Provider:
+        def chat_completion(self, *, model: str, **kwargs: object) -> str:
+            calls.append((model, open_sessions))
+            visible_lines.append(len(out.read_text(encoding="utf-8").splitlines()))
+            return json.dumps(ANSWER)
+
+    monkeypatch.setattr(database, "SessionLocal", tracked_session)
+    monkeypatch.setattr(pilot, "azure_ocr", fake_ocr)
+    monkeypatch.setattr("app.utils.ai_provider.get_ai_provider", Provider)
+    args = [
+        "metadata-pilot", "--max-usd", "5", "--price-in", "1", "--price-out", "1",
+        "--samples", "1", "--check-price-in", "1", "--check-price-out", "1", "--out", str(out),
+    ]  # fmt: skip
+    if ocr_first:
+        args.extend(["--ocr-first", "--ocr-price-per-1k-pages", "1"])
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    # run() catches provider exceptions, so assert the observations outside the callbacks.
+    ocr_calls = [("ocr", 0)] if ocr_first else []
+    assert calls == [*ocr_calls, ("cheap", 0), ("strong", 0), *ocr_calls, ("cheap", 0)]
+    assert visible_lines == [0, 0, 1]
+    assert json.loads(result.output)["documents"] == 2
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 2
+
+
 def test_ocr_candidates_only_pdfs_without_text_and_metadata(db_session: Session, tmp_path) -> None:
     wanted = [_pdf_doc(db_session, n, tmp_path) for n in range(1, 4)]
     _pdf_doc(db_session, 10, tmp_path, text="Text vorhanden")
@@ -131,6 +201,7 @@ def test_ocr_candidates_only_pdfs_without_text_and_metadata(db_session: Session,
     db_session.commit()
     found = pilot.ocr_candidates(db_session, 10, exclude_ids={wanted[0].id})
     assert [r.id for r in found] == [wanted[2].id, wanted[1].id]
+    assert all(r.ocr_text is None for r in found)
 
 
 def test_ocr_skips_mislabelled_files_before_applying_limit(db_session: Session, tmp_path: Path) -> None:
@@ -142,7 +213,7 @@ def test_ocr_skips_mislabelled_files_before_applying_limit(db_session: Session, 
     archive = _pdf_doc(db_session, 10, tmp_path)
     with ZipFile(archive.local_filename, "w", compression=ZIP_STORED) as zipped:
         zipped.writestr("inside.pdf", b"%PDF-1.4")
-    assert pilot.ocr_candidates(db_session, 1) == [wanted]
+    assert [r.id for r in pilot.ocr_candidates(db_session, 1)] == [wanted.id]
 
 
 @pytest.mark.parametrize(
@@ -151,7 +222,7 @@ def test_ocr_skips_mislabelled_files_before_applying_limit(db_session: Session, 
 def test_ocr_accepts_prefixed_original_and_falls_back_to_local_pdf(tmp_path: Path, prefix: bytes) -> None:
     original = tmp_path / "original.pdf"
     local = tmp_path / "local.pdf"
-    record = FileRecord(original_file_path=str(original), local_filename=str(local))
+    record = pilot.PilotCandidate(1, "alice", None, str(original), str(local))
     original.write_bytes(prefix + b"%PDF-1.4")
     local.write_bytes(b"%PDF-1.7")
     assert pilot._pdf_path(record) == str(original)
@@ -160,7 +231,8 @@ def test_ocr_accepts_prefixed_original_and_falls_back_to_local_pdf(tmp_path: Pat
 
 
 def test_azure_ocr_works_on_a_copy_and_reserves_pages(db_session: Session, tmp_path, monkeypatch) -> None:
-    record = _pdf_doc(db_session, 1, tmp_path)
+    _pdf_doc(db_session, 1, tmp_path)
+    (record,) = pilot.ocr_candidates(db_session, 1)
     seen: list[str] = []
 
     class FakeAzure:
@@ -186,7 +258,9 @@ def test_azure_ocr_works_on_a_copy_and_reserves_pages(db_session: Session, tmp_p
 
 
 def test_run_with_ocr_uses_fresh_text_and_skips_empty(db_session: Session, tmp_path) -> None:
-    records = [_pdf_doc(db_session, n, tmp_path) for n in range(1, 3)]
+    _pdf_doc(db_session, 1, tmp_path)
+    newest = _pdf_doc(db_session, 2, tmp_path)
+    records = pilot.ocr_candidates(db_session, 2)
     texts = {records[0].id: ("Rechnung Stadtwerke 2026", 1), records[1].id: ("   ", 2)}
     provider = FakeProvider({"cheap": ANSWER})
     lines: list = []
@@ -196,8 +270,8 @@ def test_run_with_ocr_uses_fresh_text_and_skips_empty(db_session: Session, tmp_p
     assert summary["documents"] == 1 and summary["failed"] == 1
     assert lines[0].ocr_chars == len("Rechnung Stadtwerke 2026") and lines[0].metadata["title"] == "Stromrechnung"
     assert lines[1].error == "no_text" and provider.calls == ["cheap"]
-    db_session.refresh(records[0])
-    assert not records[0].ocr_text and not records[0].ai_metadata  # nothing stored
+    db_session.refresh(newest)
+    assert not newest.ocr_text and not newest.ai_metadata  # nothing stored
 
 
 def test_ids_in_file_collects_every_integer_list(tmp_path) -> None:

@@ -69,6 +69,17 @@ class Budget:
         self.calls += 1
 
 
+@dataclass(frozen=True, slots=True)
+class PilotCandidate:
+    """Only the values needed after the selection session closes."""
+
+    id: int
+    owner_id: str | None
+    ocr_text: str | None = field(repr=False)
+    original_file_path: str | None
+    local_filename: str
+
+
 @dataclass
 class PilotResult:
     """One document of the pilot."""
@@ -85,14 +96,21 @@ class PilotResult:
     ocr_chars: int | None = None
 
 
-def candidates(db: Session, limit: int) -> list[FileRecord]:
+def candidates(db: Session, limit: int) -> list[PilotCandidate]:
     """Newest documents with text, without metadata, AI allowed, not a duplicate, not being processed."""
     from app.tasks.batch_tasks import _missing_metadata
     from app.utils.ai_consent import ai_enabled_file_condition
 
     busy = db.query(FileProcessingStep.file_id).filter(FileProcessingStep.status == "in_progress").distinct()
     rows = (
-        db.query(FileRecord)
+        db.query(
+            FileRecord.id,
+            FileRecord.owner_id,
+            FileRecord.ocr_text,
+            FileRecord.original_file_path,
+            FileRecord.local_filename,
+            FileRecord.ai_metadata,
+        )
         .filter(FileRecord.is_duplicate.is_(False))
         .filter(FileRecord.ocr_text.isnot(None), FileRecord.ocr_text != "")
         .filter(ai_enabled_file_condition(db))
@@ -100,10 +118,15 @@ def candidates(db: Session, limit: int) -> list[FileRecord]:
         .order_by(FileRecord.id.desc())
         .yield_per(200)
     )
-    return list(islice((r for r in rows if _missing_metadata(r.ai_metadata)), limit))
+    eligible = (
+        PilotCandidate(r.id, r.owner_id, r.ocr_text, r.original_file_path, r.local_filename)
+        for r in rows
+        if _missing_metadata(r.ai_metadata)
+    )
+    return list(islice(eligible, limit))
 
 
-def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None) -> list[FileRecord]:
+def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None) -> list[PilotCandidate]:
     """Newest PDFs with neither text nor metadata, AI allowed, not a duplicate, not being processed.
 
     Check the stored header before counting a file towards the paid pilot's limit.
@@ -114,7 +137,7 @@ def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None)
 
     busy = db.query(FileProcessingStep.file_id).filter(FileProcessingStep.status == "in_progress").distinct()
     query = (
-        db.query(FileRecord)
+        db.query(FileRecord.id, FileRecord.owner_id, FileRecord.original_file_path, FileRecord.local_filename)
         .filter(FileRecord.is_duplicate.is_(False), FileRecord.mime_type == "application/pdf")
         .filter(or_(FileRecord.ocr_text.is_(None), FileRecord.ocr_text == ""))
         .filter(or_(FileRecord.ai_metadata.is_(None), FileRecord.ai_metadata == ""))
@@ -124,10 +147,15 @@ def ocr_candidates(db: Session, limit: int, exclude_ids: set[int] | None = None)
         .yield_per(200)
     )
     excluded = exclude_ids or set()
-    return list(islice((r for r in query if r.id not in excluded and _pdf_path(r)), limit))
+    records = (
+        PilotCandidate(r.id, r.owner_id, None, r.original_file_path, r.local_filename)
+        for r in query
+        if r.id not in excluded
+    )
+    return list(islice((record for record in records if _pdf_path(record)), limit))
 
 
-def _pdf_path(record: FileRecord) -> str | None:
+def _pdf_path(record: PilotCandidate) -> str | None:
     """Prefer the original PDF, then try the local copy if the original is missing or mislabelled."""
     import os
 
@@ -154,7 +182,7 @@ def pdf_pages(path: str) -> int:
         return 1
 
 
-def azure_ocr(record: FileRecord, budget: Budget, usd_per_1k_pages: float, max_pages: int) -> tuple[str, int]:
+def azure_ocr(record: PilotCandidate, budget: Budget, usd_per_1k_pages: float, max_pages: int) -> tuple[str, int]:
     """Fresh text for *record* from Azure Document Intelligence, on a temporary copy; nothing is stored.
 
     Raises ``BudgetExceeded`` before the call when the pages would pass the ceiling, and ``ValueError``
@@ -203,7 +231,7 @@ def _messages_tokens(messages: list[dict[str, str]], model: str) -> int:
 def ask(
     provider: Any,
     model: str,
-    record: FileRecord,
+    record: PilotCandidate,
     budget: Budget,
     max_input_tokens: int,
     text: str | None = None,
@@ -261,7 +289,7 @@ def agreement(first: dict[str, Any] | None, second: dict[str, Any] | None) -> di
 
 
 def run(
-    records: Iterable[FileRecord],
+    records: Iterable[PilotCandidate],
     provider: Any,
     model: str,
     budget: Budget,
@@ -271,7 +299,7 @@ def run(
     samples: int,
     max_input_tokens: int,
     write: Callable[[PilotResult], None],
-    ocr: Callable[[FileRecord], tuple[str, int]] | None = None,
+    ocr: Callable[[PilotCandidate], tuple[str, int]] | None = None,
 ) -> dict[str, Any]:
     """Run the pilot over *records*, check every n-th of them with *check_model*, and return the summary.
 
