@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "113_integration_credentials_owner"
-down_revision = "112_financial_accounts"
+revision = "117_integration_credentials_owner"
+down_revision = "116_financial_accounts"
 branch_labels = None
 depends_on = None
 

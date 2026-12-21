@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "112_financial_accounts"
-down_revision = "111_contracts"
+revision = "116_financial_accounts"
+down_revision = "114_filing_structure"
 branch_labels = None
 depends_on = None
 
