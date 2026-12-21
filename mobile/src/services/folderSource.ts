@@ -1,7 +1,8 @@
 /**
  * A phone folder (Downloads, a folder in Files) as a document source (#1520).
  *
- * One folder per account. The first scan lists what was found and the user
+ * An account can have several folders, each with its own state. The first scan
+ * of a folder lists what was found and the user
  * deselects what should stay on the phone; after that, every time the app
  * opens, new or changed files are uploaded without asking. Files on the phone
  * are only read: never moved, changed or deleted.
@@ -183,15 +184,65 @@ export async function uploadEntries(
  */
 export async function syncFolder(
   deps: FolderDeps,
-  onProgress?: ProgressListener
+  onProgress?: ProgressListener,
+  gate: Gate = (job) => job()
 ): Promise<{ pending: FolderEntry[]; result: SyncResult | null }> {
   const state = await deps.load();
   const entries = await deps.scan();
   const pending = pendingEntries(entries, state);
   if (!state.confirmed) return { pending, result: null };
-  const result = await uploadEntries(deps, pending, onProgress);
+  const result = pending.length
+    ? await gate(() => uploadEntries(deps, pending, onProgress))
+    : await uploadEntries(deps, pending);
   const after = await deps.load();
   after.lastScan = deps.now();
   await deps.save(after);
   return { pending: [], result };
+}
+
+/** Runs jobs one after another, so several folders never upload at the same time. */
+export type Gate = <T>(job: () => Promise<T>) => Promise<T>;
+
+export function createGate(): Gate {
+  let last: Promise<unknown> = Promise.resolve();
+  return (job) => {
+    const next = last.then(job, job);
+    last = next.catch(() => undefined);
+    return next;
+  };
+}
+
+/** One picked folder. The id is part of its storage keys. */
+export type FolderRef = { id: string; name: string };
+
+/**
+ * Id of the folder picked before several folders were possible. Its bookmark
+ * and state stay under the old keys, so nothing is confirmed or uploaded again.
+ */
+export const LEGACY_FOLDER_ID = "";
+
+/** Storage key of one folder: the account's key, plus the folder id for all but the first-generation folder. */
+export function folderKey(accountKey: string, folderId: string): string {
+  return folderId === LEGACY_FOLDER_ID ? accountKey : `${accountKey}.${folderId}`;
+}
+
+/**
+ * The account's folders. Without a stored list (first start after the update),
+ * a folder picked earlier becomes the first entry.
+ */
+export async function loadFolders(
+  readList: () => Promise<string | null>,
+  legacyName: () => Promise<string | null>
+): Promise<FolderRef[]> {
+  const raw = await readList();
+  if (raw !== null) {
+    try {
+      const list = JSON.parse(raw) as unknown;
+      if (Array.isArray(list)) return list as FolderRef[];
+    } catch {
+      // Unreadable list: fall back to the folder under the old key, if any.
+    }
+  }
+  const name = await legacyName();
+  return name ? [{ id: LEGACY_FOLDER_ID, name }] : [];
 }
