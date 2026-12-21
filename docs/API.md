@@ -3114,7 +3114,7 @@ Session logins are not affected.
 | `read` | `GET /api/files`, `/api/files/{id}` (download, preview, facts, similar …), `/api/search`, `POST /api/knowledge/search`, `GET /api/facts`, `/api/contracts` |
 | `read_fulltext` | `GET /api/knowledge/documents/{id}` (whole text) |
 | `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
-| `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only. Items are created as `suggested`; setting `confirmed` or changing a confirmed item answers `403` |
+| `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
 | `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
 | `profile:write` | `PUT /api/account/context` |
 | `profile:read_secrets`, `questions:write` | reserved for the agent profile and questions work; open no route yet |

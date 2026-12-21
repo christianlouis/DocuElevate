@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "119_api_token_scopes"
-down_revision = "117_integration_credentials_owner"
+down_revision = "118_tax_item_purpose"
 branch_labels = None
 depends_on = None
 

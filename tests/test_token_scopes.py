@@ -199,10 +199,19 @@ def test_agent_tax_write_only_suggests(client: TestClient, db_session: Session, 
 
 def test_agent_cannot_change_a_confirmed_item(client: TestClient, db_session: Session, bearer) -> None:
     record = _file(db_session)
-    full = bearer()
-    item_id = client.post(f"/api/files/{record.id}/tax-items", json={"category": "health"}, headers=full).json()["id"]
+    item = TaxItem(
+        file_id=record.id,
+        owner_id=OWNER,
+        tax_year=2026,
+        person_owner_id=OWNER,
+        category="health",
+        source="user",
+        status="confirmed",
+    )
+    db_session.add(item)
+    db_session.commit()
     agent = bearer(["tax:write"])
-    assert client.patch(f"/api/tax-items/{item_id}", json={"note": "x"}, headers=agent).status_code == 403
+    assert client.patch(f"/api/tax-items/{item.id}", json={"note": "x"}, headers=agent).status_code == 409
 
 
 # ---------------------------------------------------------------------------
