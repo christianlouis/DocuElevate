@@ -2247,7 +2247,7 @@ After OCR processes a document, its extracted text is converted to a vector embe
 Near-duplicate detection:
 - Embeddings are computed **automatically during document ingestion** as a processing step ("Compute Embedding").
 - A periodic **backfill task** (every 5 minutes) picks up any files that were processed before the embedding pipeline was enabled.
-- The **Similarity dashboard** (`/similarity`) shows all pairs of documents above the threshold, ranked by score.
+- The **Similarity dashboard** (`/admin/similarity`, admins only; the old address `/similarity` redirects there) shows all pairs of documents above the threshold, ranked by score.
 - The **Duplicates** management page (`/duplicates` → "Near-Duplicate Finder" tab) allows per-file lookup.
 - Debug endpoints are available to inspect embedding status and trigger recomputation (see API docs).
 - Documents without OCR text cannot be compared and are excluded from results.

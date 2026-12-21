@@ -80,11 +80,33 @@ def test_similarity_navigation_follows_vector_index(client: TestClient, enabled:
     with (
         patch.object(settings, "vector_index_enabled", enabled),
         patch("app.views.admin.get_admin_user", return_value={"is_admin": True}),
+        patch("app.auth.get_admin_user", return_value={"is_admin": True}),
     ):
         home = client.get("/admin")
         assert home.status_code == 200
-        assert ('href="/similarity"' in home.text) is enabled
-        assert client.get("/similarity").status_code == (200 if enabled else 404)
+        assert ('href="/admin/similarity"' in home.text) is enabled
+        assert client.get("/admin/similarity").status_code == (200 if enabled else 404)
+
+
+@pytest.mark.unit
+def test_old_similarity_address_redirects_permanently(client: TestClient) -> None:
+    """Bookmarks of ``/similarity`` keep working through a 308 that keeps the query string."""
+    response = client.get("/similarity?page=2", follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == "/admin/similarity?page=2"
+
+
+@pytest.mark.unit
+def test_similarity_dashboard_uses_the_admin_layout_and_requires_an_admin(client: TestClient) -> None:
+    with patch.object(settings, "vector_index_enabled", True):
+        with patch("app.auth.get_admin_user", return_value={"is_admin": True}):
+            page = client.get("/admin/similarity")
+        assert page.status_code == 200
+        assert 'id="adminSidebarNav"' in page.text or "adminSidebarNav" in page.text
+        with patch("app.auth.get_admin_user", return_value=None):
+            denied = client.get("/admin/similarity", follow_redirects=False)
+        assert denied.status_code == 302
+        assert denied.headers["location"] == "/"
 
 
 @pytest.mark.unit

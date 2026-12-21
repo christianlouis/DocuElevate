@@ -1609,9 +1609,10 @@ class TestDuplicatesPage:
 
 
 @pytest.mark.unit
+@patch("app.auth.get_admin_user", Mock(return_value={"is_admin": True}))
 @patch("app.config.settings.vector_index_enabled", True)
 class TestSimilarityDashboardPage:
-    """Tests for GET /similarity endpoint."""
+    """Tests for GET /admin/similarity endpoint."""
 
     def test_similarity_dashboard_page_success(self, client: TestClient, db_session):
         """Test similarity dashboard renders successfully (lines 836-857)."""
@@ -1648,12 +1649,12 @@ class TestSimilarityDashboardPage:
         db_session.add(file3)
         db_session.commit()
 
-        response = client.get("/similarity")
+        response = client.get("/admin/similarity")
         assert response.status_code == 200
 
     def test_similarity_dashboard_page_empty_database(self, client: TestClient, db_session):
         """Test similarity dashboard with no files (lines 836-857)."""
-        response = client.get("/similarity")
+        response = client.get("/admin/similarity")
         assert response.status_code == 200
 
     def test_similarity_dashboard_page_error_handling(self, client: TestClient, db_session):
@@ -1664,7 +1665,7 @@ class TestSimilarityDashboardPage:
                 Mock(status_code=200),
             ]
             try:
-                response = client.get("/similarity")
+                response = client.get("/admin/similarity")
                 assert response.status_code in (200, 500)
             except Exception:
                 pass

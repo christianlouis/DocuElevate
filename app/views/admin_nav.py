@@ -76,7 +76,10 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
             AdminNavItem("statistics", "/admin/statistics", "fas fa-chart-column"),
             AdminNavItem("files", "/admin/files", "fas fa-folder-open"),
             AdminNavItem(
-                "similarity", "/similarity", "fas fa-project-diagram", enabled=lambda: feature_availability().similarity
+                "similarity",
+                "/admin/similarity",
+                "fas fa-project-diagram",
+                enabled=lambda: feature_availability().similarity,
             ),
         ),
     ),
