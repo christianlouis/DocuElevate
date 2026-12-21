@@ -45,7 +45,7 @@ def cii(
     issued: str,
     due: str | None,
     means: str,
-    iban: str | None,
+    payee_account: str | None,
     net: str,
     tax: str,
     gross: str,
@@ -58,9 +58,9 @@ def cii(
         for name in lines
     )
     account = (
-        f"<ram:PayeePartyCreditorFinancialAccount><ram:IBANID>{iban}</ram:IBANID>"
+        f"<ram:PayeePartyCreditorFinancialAccount><ram:IBANID>{payee_account}</ram:IBANID>"
         "</ram:PayeePartyCreditorFinancialAccount>"
-        if iban
+        if payee_account
         else ""
     )
     terms = (
@@ -208,7 +208,7 @@ def build() -> dict[str, bytes]:
         issued="20261105",
         due="20261119",
         means="58",
-        iban="DE89370400440532013000",
+        payee_account="DE89370400440532013000",
         net="100.00",
         tax="19.00",
         gross="119.00",
@@ -223,7 +223,7 @@ def build() -> dict[str, bytes]:
         issued="20261110",
         due="20261124",
         means="58",
-        iban="DE75512108001245126199",
+        payee_account="DE75512108001245126199",
         net="10.00",
         tax="1.90",
         gross="11.90",
@@ -238,7 +238,7 @@ def build() -> dict[str, bytes]:
         issued="20261111",
         due=None,
         means="10",
-        iban=None,
+        payee_account=None,
         net="8.40",
         tax="1.60",
         gross="10.00",
@@ -253,7 +253,7 @@ def build() -> dict[str, bytes]:
         issued="20261201",
         due="20261231",
         means="58",
-        iban="DE89370400440532013000",
+        payee_account="DE89370400440532013000",
         net="500.00",
         tax="95.00",
         gross="595.00",
@@ -268,7 +268,7 @@ def build() -> dict[str, bytes]:
         issued="20261201",
         due="20261215",
         means="58",
-        iban="DE89370400440532013000",
+        payee_account="DE89370400440532013000",
         net="20.00",
         tax="3.80",
         gross="23.80",
