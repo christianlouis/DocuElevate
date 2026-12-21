@@ -189,8 +189,12 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
     return added
 
 
-def fact_to_dict(fact: DocumentFact) -> dict[str, Any]:
-    """Return the JSON shape the API uses; the IBAN is decrypted for the owner."""
+def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, Any]:
+    """Return the JSON shape the API uses.
+
+    The IBAN is decrypted only when *owner_view* is true, that is for the document's owner; ``can_pay`` says
+    whether the payment dialog (#1527) may be offered.
+    """
     return {
         "id": fact.id,
         "file_id": fact.file_id,
@@ -199,7 +203,8 @@ def fact_to_dict(fact: DocumentFact) -> dict[str, Any]:
         "amount_cents": fact.amount_cents,
         "currency": fact.currency,
         "payee": fact.payee,
-        "iban": decrypt_value(fact.iban) if fact.iban else None,
+        "iban": decrypt_value(fact.iban) if fact.iban and owner_view else None,
+        "can_pay": owner_view and fact.kind == "payment_due" and fact.status == "open",
         "payment_reference": fact.payment_reference,
         "label": fact.label,
         "evidence": fact.evidence,

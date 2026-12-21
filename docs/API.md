@@ -1860,6 +1860,7 @@ A processed document can carry facts: things the reader must do or know by a dat
 | `POST /api/files/{id}/facts` | Add a fact by hand. Needs `kind` and `label`; `due_date` is required except for `payment_due`; an amount needs `currency`. |
 | `PATCH /api/facts/{id}` | Edit fields or set `status` to `open`, `done` or `dismissed`. |
 | `DELETE /api/facts/{id}` | Delete a fact that was created by hand. Facts from extraction can only be dismissed (`409`). |
+| `GET /api/facts/{id}/payment` | Payment values of a `payment_due` fact (`payee`, `iban`, `amount`, `currency`, `reference`) and an EPC QR code (`qr`, SVG data URI) for banking apps. Only for the document's owner, otherwise `404`. |
 
 `kind` is one of `payment_due`, `deadline`, `appointment`, `contract_end`, `cancel_by`, `price_change`. Dates are
 `YYYY-MM-DD`, amounts are integer cents. The IBAN is checked (mod 97) and stored encrypted. Reading needs
@@ -1867,6 +1868,16 @@ viewer access to the document, changing needs editor access. When a document is 
 from extraction are replaced; facts a person edited, finished or dismissed stay. A due date more than 30 days in
 the past is stored as `done`. Advertising and newsletters never get facts, and nothing is extracted while AI is
 switched off for the account.
+
+The IBAN is decrypted only for the document's owner; other members who can see the document get `iban: null`.
+`can_pay` is true on the owner's open `payment_due` facts.
+
+**Pay with a banking app.** The document page and the "Coming up" list show **Pay** on such a fact. The dialog
+shows an EPC QR code ("GiroCode", EPC069-12 version 002, UTF-8, SEPA credit transfer, error correction M) plus
+the values as text with copy buttons, and reminds the reader to check payee and amount against the letter,
+because AI read them. No QR code is drawn when payee, IBAN or amount is missing, the IBAN fails the check or the
+amount is not in euros (`qr_unavailable` says why); the text values are still shown. After closing, the dialog
+asks whether to mark the fact as paid. DocuElevate never initiates a payment and never talks to a bank.
 
 
 ## Tax relevance

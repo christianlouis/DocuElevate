@@ -6,7 +6,7 @@
 
 {% block content %}
 {% import "components/ui.html" as ui %}
-{% from "components/facts.html" import fact_row with context %}
+{% from "components/facts.html" import fact_row, payment_dialog with context %}
 {% set group_titles = {
   "overdue": _("upcoming.group_overdue"),
   "this_week": _("upcoming.group_this_week"),
@@ -44,5 +44,6 @@
       </ul>
     </section>
   </template>
+  {{ payment_dialog() }}
 </div>
 {% endblock %}

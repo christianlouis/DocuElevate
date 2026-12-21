@@ -318,3 +318,10 @@ Watch Folder hosts were absent from the shared host checks, and bare IPv6 addres
 **Learning:** A folder check must stay bound to the owner's provider and endpoint even when the form changes.
 **Prevention:** Allow only known Watch Folder checks, validate hosts on save and before connecting, and keep
 stored credentials server-side. Test private IPv4 and IPv6 hosts, changed endpoints and a second owner.
+
+## 2026-12-21 - IBAN of payment facts shown to Tribe members (#1527)
+**Vulnerability:** `GET /api/files/{id}/facts` decrypted the stored IBAN of a payment fact for everyone with
+viewer access to the document, so other Tribe members of a shared bill saw the owner's bank details.
+**Learning:** Viewer access to a document is not consent to read the encrypted fields it produced.
+**Prevention:** Decrypt the IBAN only for the document's owner (`fact_to_dict(owner_view=...)`); the payment
+dialog endpoint answers `404` to everyone else. Tested with a Tribe admin who can see the document.

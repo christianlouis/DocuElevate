@@ -3964,5 +3964,21 @@
   "context_profile.mirror_help": "Destinations with companion files also get this as Kontext.md in the _index folder, without the calendar address.",
   "context_profile.save": "Save",
   "context_profile.saved": "Saved.",
-  "context_profile.failed": "Could not save:"
+  "context_profile.failed": "Could not save:",
+  "payment.pay": "Pay",
+  "payment.title": "Pay with your banking app",
+  "payment.check_warning": "Check payee and amount against the letter. The values were read by AI and can be wrong.",
+  "payment.qr_alt": "QR code for your banking app (GiroCode)",
+  "payment.payee": "Payee",
+  "payment.iban": "IBAN",
+  "payment.amount": "Amount",
+  "payment.reference": "Reference",
+  "payment.copy": "Copy",
+  "payment.close": "Close",
+  "payment.mark_paid_question": "Mark as paid?",
+  "payment.mark_paid_yes": "Yes, paid",
+  "payment.mark_paid_no": "Not yet",
+  "payment.unavailable_default": "No QR code: payee, IBAN or amount is missing. Use the values below.",
+  "payment.unavailable_not_eur": "No QR code: the amount is not in euros. Use the values below.",
+  "payment.unavailable_invalid_iban": "No QR code: the IBAN is not valid. Check it against the letter."
 }

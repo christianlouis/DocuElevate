@@ -3594,5 +3594,21 @@
   "context_profile.mirror_help": "Ziele mit Begleitdateien bekommen das auch als Kontext.md im Ordner _index, ohne Kalenderadresse.",
   "context_profile.save": "Speichern",
   "context_profile.saved": "Gespeichert.",
-  "context_profile.failed": "Speichern fehlgeschlagen:"
+  "context_profile.failed": "Speichern fehlgeschlagen:",
+  "payment.pay": "Bezahlen",
+  "payment.title": "Mit deiner Banking-App bezahlen",
+  "payment.check_warning": "Prüfe Empfänger und Betrag mit dem Brief. Die Werte hat eine KI gelesen, sie können falsch sein.",
+  "payment.qr_alt": "QR-Code für deine Banking-App (GiroCode)",
+  "payment.payee": "Empfänger",
+  "payment.iban": "IBAN",
+  "payment.amount": "Betrag",
+  "payment.reference": "Verwendungszweck",
+  "payment.copy": "Kopieren",
+  "payment.close": "Schließen",
+  "payment.mark_paid_question": "Als bezahlt markieren?",
+  "payment.mark_paid_yes": "Ja, bezahlt",
+  "payment.mark_paid_no": "Noch nicht",
+  "payment.unavailable_default": "Kein QR-Code: Empfänger, IBAN oder Betrag fehlt. Nutze die Werte unten.",
+  "payment.unavailable_not_eur": "Kein QR-Code: Der Betrag ist nicht in Euro. Nutze die Werte unten.",
+  "payment.unavailable_invalid_iban": "Kein QR-Code: Die IBAN ist ungültig. Prüfe sie mit dem Brief."
 }

@@ -84,6 +84,54 @@ function factsBase(locale) {
     async remove(fact) {
       if (await this.send('/api/facts/' + fact.id, 'DELETE')) await this.reload();
     },
+
+    // Payment dialog (#1527). The values come from AI and are shown as text, never as HTML.
+    pay: null,
+    payLabels: {},
+
+    async openPay(fact) {
+      this.error = false;
+      try {
+        const response = await fetch('/api/facts/' + encodeURIComponent(fact.id) + '/payment');
+        if (!response.ok) throw new Error();
+        this.pay = Object.assign({ askPaid: false, fact }, await response.json());
+      } catch {
+        this.error = true;
+      }
+    },
+
+    payRows() {
+      if (!this.pay) return [];
+      const labels = window.PAYMENT_LABELS || {};
+      const rows = [
+        { key: 'payee', label: labels.payee, value: this.pay.payee },
+        { key: 'iban', label: labels.iban, value: this.pay.iban },
+        { key: 'amount', label: labels.amount, value: this.pay.amount ? this.pay.amount + ' ' + (this.pay.currency || '') : '' },
+        { key: 'reference', label: labels.reference, value: this.pay.reference },
+      ];
+      return rows.filter((row) => row.value);
+    },
+
+    payUnavailable(reason) {
+      const labels = window.PAYMENT_LABELS || {};
+      return (labels.unavailable || {})[reason] || labels.unavailable_default || '';
+    },
+
+    async copyValue(value) {
+      try { await navigator.clipboard.writeText(String(value).trim()); } catch { /* clipboard blocked */ }
+    },
+
+    closePay() {
+      if (!this.pay) return;
+      if (this.pay.askPaid) { this.pay = null; return; }
+      this.pay.askPaid = true;
+    },
+
+    async markPaid() {
+      const fact = this.pay.fact;
+      this.pay = null;
+      await this.setStatus(fact, 'done');
+    },
   };
 }
 
