@@ -12,7 +12,7 @@ updates:
     open-pull-requests-limit: 10
 
   - package-ecosystem: "npm"
-    directory: "/frontend/static"
+    directory: "/frontend"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5

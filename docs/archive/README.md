@@ -13,6 +13,7 @@ This directory contains historical documentation that was created for specific o
 - **`IMPLEMENTATION_CHECKLIST.md`** - Task-specific checklist for a completed feature
 - **`FILENAME_FIX_SUMMARY.md`** - Summary of filename-related fixes
 - **`PRODUCTION_IMPROVEMENTS_2026-10-26.md`** - Validation notes for the October 2026 reliability work
+- **`CI_DEDUPLICATION_SUMMARY.md`** - Audit of the CI tools from February 2026
 
 ### Test Reports
 - **`COVERAGE_REPORT.md`**, **`TEST_COVERAGE_IMPROVEMENTS.md`**, **`TODO_TESTS.md`** - Coverage snapshots from February 2026; current numbers are on Codecov
