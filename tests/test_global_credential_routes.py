@@ -83,3 +83,12 @@ def test_health_check_hides_connection_details(client, caplog):
         response = client.get("/api/diagnostic/health")
     assert "host-x" not in response.text
     assert "host-x" in caplog.text
+
+
+@pytest.mark.security
+def test_error_text_is_escaped_on_the_document_page():
+    """Server and network error text is untrusted and must not reach innerHTML unescaped."""
+    template = Path(__file__).parent.parent / "frontend" / "templates" / "file_detail.html"
+    text = template.read_text(encoding="utf-8")
+    assert not re.findall(r"\$\{(?:data\.detail|error\.message)", text)
+    assert text.count("window.escapeHtml(data.detail") == 2

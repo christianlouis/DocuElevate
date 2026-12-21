@@ -54,7 +54,8 @@
     "decode-uri-component": "0.5.1",
     "query-string": {
       "decode-uri-component": "0.5.1"
-    }
+    },
+    "plist": "5.2.2"
   },
   "dependencies": {
     "@docuelevate/auth-bridge": "file:./modules/docuelevate-auth",
