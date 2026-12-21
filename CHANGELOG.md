@@ -10,6 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.19 (2026-12-21)
+
+### Documentation
+
+- Rewrite the README around the mail room story and refresh screenshots
+  ([#1720](https://github.com/christianlouis/DocuElevate/pull/1720),
+  [`7561047`](https://github.com/christianlouis/DocuElevate/commit/7561047313ed83cb4346cf609c086a51e86d43e2))
+
+- **changelog**: Update changelog [skip ci]
+  ([`9af723f`](https://github.com/christianlouis/DocuElevate/commit/9af723fee0ea3a64325e5102510267fcac879620))
+
+### Features
+
+- Home mode for the lite image ([#1724](https://github.com/christianlouis/DocuElevate/pull/1724),
+  [`010eb35`](https://github.com/christianlouis/DocuElevate/commit/010eb35161f4ea48252a8748509659c7d437a04d))
+
+
 ## Unreleased
 
 ### Documentation
