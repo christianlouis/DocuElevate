@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.16 (2026-12-21)
+
+### Features
+
+- **integrations**: Year and month placeholders in destination folders
+  ([#1675](https://github.com/christianlouis/DocuElevate/pull/1675),
+  [`b63d8b1`](https://github.com/christianlouis/DocuElevate/commit/b63d8b1a0c6a197e94274ce3d77ee87e0a53b434))
+
+
 ## v0.272.15 (2026-12-20)
 
 ### Features
