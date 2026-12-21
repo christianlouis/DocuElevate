@@ -129,6 +129,8 @@ class TribeSettings(Base):
     ai_key_provider = Column(String(20), nullable=True)
     ai_key_model = Column(String(200), nullable=True)
     ai_key_encrypted = Column(Text, nullable=True)
+    # Default topic folders for members without their own list (#1609): JSON list of names.
+    topic_folders = Column(Text, nullable=True)
     ai_key_set_by = Column(String, nullable=True)
     updated_by = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -1223,6 +1225,8 @@ class UserProfile(Base):
     contact_email = Column(String(255), nullable=True)
     preferred_destination = Column(String(50), nullable=True)
     stripe_customer_id = Column(String(64), nullable=True)
+    # Own topic folders (#1609): JSON list of up to 30 names the AI chooses from; NULL = none.
+    topic_folders = Column(Text, nullable=True)
     # Legal acknowledgements for OAuth/social accounts, which do not pass
     # through LocalUser signup.
     terms_accepted_version = Column(String(64), nullable=True)
@@ -1621,7 +1625,6 @@ class IntegrationType:
     ICLOUD = "ICLOUD"
     VECTOR_DATABASE = "VECTOR_DATABASE"
     NOTION = "NOTION"
-    EVERNOTE = "EVERNOTE"
 
     ALL = {
         IMAP,
@@ -1642,7 +1645,6 @@ class IntegrationType:
         ICLOUD,
         VECTOR_DATABASE,
         NOTION,
-        EVERNOTE,
     }
 
 

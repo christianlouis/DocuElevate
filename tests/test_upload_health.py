@@ -77,7 +77,7 @@ def test_external_upload_tasks_use_configured_upload_queue():
         for name, route in celery.conf.task_routes.items()
         if name.startswith("app.tasks.upload_to_")
     }
-    assert len(upload_routes) == 16
+    assert len(upload_routes) == 15  # Evernote retired (#1566)
     assert all(queue == settings.celery_upload_queue for queue in upload_routes.values())
 
 

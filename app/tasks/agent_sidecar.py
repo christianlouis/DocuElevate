@@ -1,0 +1,258 @@
+"""Deliver agent-readable companion files (#1578) next to delivered PDFs and keep the month index current.
+
+The companion file is a second, small artefact. Its failure never fails the PDF delivery: the PDF task queues
+:func:`deliver_agent_sidecar` only after the PDF arrived, and this task logs its own step.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy.orm import Session
+
+from app.celery_app import celery
+from app.config import settings
+from app.database import SessionLocal
+from app.models import FileProcessingStep, FileRecord, IntegrationDirection, TaxItem, UserIntegration
+from app.utils.agent_sidecar import (
+    INDEX_FOLDER,
+    SIDECAR_TYPES,
+    TaxSummary,
+    index_month,
+    index_root,
+    render_month_index,
+    render_sidecar,
+    sidecar_enabled,
+    sidecar_name,
+)
+from app.utils.encryption import decrypt_value
+from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
+from app.utils.logging import log_task_progress
+from app.utils.network import find_blocked_integration_host
+
+logger = logging.getLogger(__name__)
+
+#: Most documents listed in one month index. A month with more is cut, and the cut is noted in the file.
+MAX_INDEX_ROWS = 2000
+#: Seconds to wait before a correction is written, so several edits in a row cause one upload.
+REFRESH_DELAY_SECONDS = 60
+
+
+def _step(integration_id: int) -> str:
+    return f"agent_sidecar_{integration_id}"
+
+
+def _base_url() -> str:
+    return (settings.public_base_url or f"https://{settings.external_hostname}").rstrip("/")
+
+
+def _tax_summary(db: Session, file_id: int) -> TaxSummary | None:
+    item = (
+        db.query(TaxItem)
+        .filter(TaxItem.file_id == file_id, TaxItem.status != "rejected")
+        .order_by(TaxItem.tax_year.desc(), TaxItem.id)
+        .first()
+    )
+    return TaxSummary(int(item.tax_year), str(item.category), str(item.status)) if item else None
+
+
+def _load_destination(db: Session, integration_id: int) -> tuple[UserIntegration, dict[str, Any]] | None:
+    """Return the destination and its config when it is active, takes companion files and has them on."""
+    integration = db.query(UserIntegration).filter(UserIntegration.id == integration_id).first()
+    if integration is None or not integration.is_active:
+        return None
+    if integration.direction != IntegrationDirection.DESTINATION or integration.integration_type not in SIDECAR_TYPES:
+        return None
+    try:
+        cfg = json.loads(integration.config) if integration.config else {}
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(cfg, dict) or not sidecar_enabled(cfg):
+        return None
+    return integration, cfg
+
+
+def _credentials(integration: UserIntegration) -> dict[str, Any]:
+    raw = decrypt_value(integration.credentials) if integration.credentials else None
+    creds = json.loads(raw) if raw else {}
+    return creds if isinstance(creds, dict) else {}
+
+
+def _delivered_files(
+    db: Session, integration_id: int, since: datetime | None = None, newest_first: bool = False
+) -> list[FileRecord]:
+    """Return the documents this destination received successfully, oldest first unless *newest_first*."""
+    query = (
+        db.query(FileRecord)
+        .join(FileProcessingStep, FileProcessingStep.file_id == FileRecord.id)
+        .filter(
+            FileProcessingStep.step_name == f"upload_to_user_integration_{integration_id}",
+            FileProcessingStep.status == "success",
+        )
+    )
+    if since is not None:
+        query = query.filter(FileRecord.created_at >= since)
+    order = FileRecord.id.desc() if newest_first else FileRecord.id
+    return query.order_by(order).limit(MAX_INDEX_ROWS * 10).all()
+
+
+def delivered_name(record: FileRecord) -> str:
+    """Return the file name the PDF has in destinations (the processed file's name)."""
+    path = record.processed_file_path or record.local_filename or f"{record.id}.pdf"
+    return os.path.basename(str(path))
+
+
+def _upload_text(
+    itype: str, cfg: dict[str, Any], creds: dict[str, Any], name: str, text: str, task_id: str
+) -> dict[str, Any]:
+    """Write *text* to a temporary file called *name* and send it with the destination's own upload handler."""
+    from app.tasks.upload_to_user_integration import _UPLOAD_HANDLERS
+
+    handler = _UPLOAD_HANDLERS[itype]
+    with tempfile.TemporaryDirectory(prefix="sidecar-") as folder:
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        return handler(path, cfg, creds, task_id)
+
+
+def _index_config(itype: str, raw_cfg: dict[str, Any]) -> dict[str, Any] | None:
+    """Return a config whose folder is ``<root>/_index``, or None when the type has no folder setting."""
+    key = FOLDER_KEYS.get(itype)
+    if not key:
+        return None
+    configured = raw_cfg.get(key)
+    if configured is None and itype == "DROPBOX":
+        configured = "/DocuElevate"  # the Dropbox handler's own default
+    root = index_root(configured)
+    cfg = dict(raw_cfg)
+    cfg[key] = f"{root}/{INDEX_FOLDER}" if root else INDEX_FOLDER
+    return cfg
+
+
+def build_month_index(db: Session, integration_id: int, year: int, month: int) -> str:
+    """Return the month index text for one destination: every document it received that belongs to the month."""
+    since = datetime(year, month, 1, tzinfo=timezone.utc) - timedelta(days=1)
+    rows = []
+    for record in _delivered_files(db, integration_id, since):
+        if index_month(record) == (year, month):
+            rows.append((record, delivered_name(record), _tax_summary(db, int(record.id))))
+    text = render_month_index(year, month, rows[:MAX_INDEX_ROWS])
+    if len(rows) > MAX_INDEX_ROWS:
+        text += f"\n_{len(rows) - MAX_INDEX_ROWS} weitere Dokumente sind nicht aufgeführt._\n"
+    return text
+
+
+@celery.task(bind=True, soft_time_limit=120, time_limit=150)
+def deliver_agent_sidecar(
+    self: Any, file_id: int, integration_id: int, name: str | None = None, index: bool = True
+) -> dict[str, Any]:
+    """Write ``<name>.md`` next to the delivered PDF and rewrite the destination's month index.
+
+    Idempotent: the same document always produces the same file names, and uploads overwrite.
+    """
+    task_id = self.request.id or "sidecar"
+    step = _step(integration_id)
+    with SessionLocal() as db:
+        loaded = _load_destination(db, integration_id)
+        record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
+        if loaded is None or record is None:
+            return {"status": "Skipped", "reason": "destination off or document gone"}
+        integration, raw_cfg = loaded
+        if record.owner_id != integration.owner_id:
+            from app.utils.document_recipients import is_delivery_recipient
+
+            if not is_delivery_recipient(db, int(record.id), str(integration.owner_id)):
+                return {"status": "Skipped", "reason": "document does not belong to the destination owner"}
+        itype = str(integration.integration_type)
+        creds = _credentials(integration)
+        cfg = resolve_destination_config(itype, raw_cfg, record)
+        text = render_sidecar(record, base_url=_base_url(), tax=_tax_summary(db, file_id))
+        file_name = sidecar_name(name or delivered_name(record))
+        year, month = index_month(record)
+        index_text = build_month_index(db, integration_id, year, month) if index else None
+
+    blocked = find_blocked_integration_host(itype, cfg)
+    if blocked:
+        log_task_progress(task_id, step, "failure", f"Destination host {blocked} is not allowed", file_id=file_id)
+        return {"status": "Blocked"}
+    try:
+        if text is not None:
+            _upload_text(itype, cfg, creds, file_name, text, task_id)
+        index_cfg = _index_config(itype, raw_cfg) if index_text is not None else None
+        if index_cfg is not None and index_text is not None:
+            _upload_text(itype, index_cfg, creds, f"{year:04d}-{month:02d}.md", index_text, task_id)
+    except SoftTimeLimitExceeded:
+        log_task_progress(task_id, step, "failure", "Companion file upload took too long", file_id=file_id)
+        raise
+    except Exception as exc:  # noqa: BLE001 - the PDF is delivered; only the companion file failed
+        logger.warning(
+            "[%s] Companion file for file %s to destination %s failed: %s", task_id, file_id, integration_id, exc
+        )
+        log_task_progress(task_id, step, "failure", f"Companion file failed: {str(exc)[:300]}", file_id=file_id)
+        return {"status": "Failed"}
+    log_task_progress(task_id, step, "success", f"Companion file written: {file_name}", file_id=file_id)
+    return {"status": "Completed", "file": file_name}
+
+
+def queue_sidecar_refresh(file_id: int, db: Session | None = None) -> int:
+    """Queue a rewrite of the companion files of *file_id* after a correction; return how many were queued.
+
+    Only destinations that already received the document and have the switch on are refreshed. Never raises:
+    a correction is saved even when the queue is unreachable.
+    """
+    try:
+        if db is not None:
+            return _queue_refresh(db, file_id)
+        with SessionLocal() as own:
+            return _queue_refresh(own, file_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not queue companion file refresh for file %s: %s", file_id, exc)
+        return 0
+
+
+def _queue_refresh(db: Session, file_id: int) -> int:
+    steps = (
+        db.query(FileProcessingStep.step_name)
+        .filter(
+            FileProcessingStep.file_id == file_id,
+            FileProcessingStep.status == "success",
+            FileProcessingStep.step_name.startswith("upload_to_user_integration_", autoescape=True),
+        )
+        .all()
+    )
+    ids = {int(suffix) for (name,) in steps if (suffix := str(name).rsplit("_", 1)[-1]).isdigit()}
+    queued = 0
+    for integration_id in sorted(ids):
+        if _load_destination(db, integration_id) is not None:
+            deliver_agent_sidecar.apply_async((file_id, integration_id), countdown=REFRESH_DELAY_SECONDS)
+            queued += 1
+    return queued
+
+
+def backfill_candidates(db: Session, integration_id: int, days: int) -> list[int]:
+    """Return the ids of documents the destination received in the last *days* days (intake date), newest first."""
+    since = datetime.now(timezone.utc) - timedelta(days=max(1, days))
+    return [int(r.id) for r in _delivered_files(db, integration_id, since, newest_first=True)]
+
+
+@celery.task(soft_time_limit=300, time_limit=360)
+def backfill_agent_sidecars(integration_id: int, file_ids: list[int]) -> dict[str, Any]:
+    """Write companion files for existing documents in a slice, one month index per month at the end."""
+    months: dict[tuple[int, int], int] = {}
+    for position, file_id in enumerate(file_ids):
+        # One upload per document; the month index is rewritten once per month below.
+        deliver_agent_sidecar.apply_async((file_id, integration_id), {"index": False}, countdown=position // 10)
+    with SessionLocal() as db:
+        for record in db.query(FileRecord).filter(FileRecord.id.in_(file_ids)).all():
+            months.setdefault(index_month(record), int(record.id))
+    for position, file_id in enumerate(months.values()):
+        # One document per month writes the month index again, after the companion files are out.
+        deliver_agent_sidecar.apply_async((file_id, integration_id), countdown=len(file_ids) // 10 + 30 + position)
+    return {"queued": len(file_ids), "months": len(months)}

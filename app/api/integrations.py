@@ -30,8 +30,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.watch_folder_connection import check_watch_folder
-from app.tasks.upload_to_evernote import test_evernote_connection
 from app.tasks.upload_to_notion import test_notion_connection
+from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.i18n import detect_language, translate
@@ -366,9 +366,24 @@ def _validate_folder_template(
                 "integrations.folder_template_unknown",
                 locale,
                 names=", ".join(exc.unknown),
-                allowed="{Eingangsjahr}, {Dokumentjahr}, {Monat}",
+                allowed="{Eingangsjahr}, {Dokumentjahr}, {Monat}, {Bereich}",
             ),
         ) from exc
+
+
+def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
+    """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
+    from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
+
+    if integration_type != IntegrationType.EMAIL or not config:
+        return
+    recipient = config.get("recipient")
+    if (recipient or is_receipt_inbox(config)) and not valid_recipient(recipient):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter one valid recipient address")
+    if is_receipt_inbox(config) and config.get(PATTERN_KEY) is not None:
+        error = validate_pattern(config.get(PATTERN_KEY))
+        if error:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error)
 
 
 def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | None) -> None:
@@ -497,16 +512,23 @@ def create_integration(
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
+    _validate_mail_destination(body.integration_type, body.config)
     _validate_folder_template(body.direction, body.integration_type, body.config, detect_language(request))
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
+
+    config = body.config
+    if body.direction == IntegrationDirection.DESTINATION and body.integration_type in SIDECAR_TYPES:
+        # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
+        config = dict(config or {})
+        config.setdefault(SIDECAR_CONFIG_KEY, True)
 
     integration = UserIntegration(
         owner_id=owner_id,
         direction=body.direction,
         integration_type=body.integration_type,
         name=body.name,
-        config=json.dumps(body.config) if body.config is not None else None,
+        config=json.dumps(config) if config is not None else None,
         credentials=_encode_credentials(body.credentials),
         is_active=body.is_active,
     )
@@ -585,6 +607,7 @@ def update_integration(
         )
         _validate_ai_processing_config(body.config, db, owner_id)
         _validate_integration_hosts(integration.integration_type, body.config)
+        _validate_mail_destination(integration.integration_type, body.config)
         _validate_folder_template(
             integration.direction, integration.integration_type, body.config, detect_language(request)
         )
@@ -592,6 +615,9 @@ def update_integration(
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
     if body.is_active is not None:
+        if body.is_active and integration.integration_type not in _VALID_TYPES:
+            # A retired type (#1566) stays switched off; its row is kept only so nothing is lost.
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination type is retired")
         integration.is_active = body.is_active
 
     # Reset last_error so the next operation gives a fresh result
@@ -922,7 +948,106 @@ _CONNECTION_TESTERS: dict[str, Any] = {
     IntegrationType.VECTOR_DATABASE: _test_vector_database_connection,
     IntegrationType.NOTION: test_notion_connection,
 }
-_CONNECTION_TESTERS[IntegrationType.EVERNOTE] = test_evernote_connection
+
+
+class SidecarBackfill(BaseModel):
+    """Write companion files for documents a destination already received (#1578)."""
+
+    days: int = Field(default=90, ge=1, le=3650, description="Documents received in the last N days")
+    apply: bool = Field(default=False, description="False only counts; True queues the uploads")
+
+
+#: Most documents queued by one backfill call; call again for the next slice.
+SIDECAR_BACKFILL_SLICE = 500
+
+
+@router.post("/{integration_id}/sidecar-backfill", summary="Write companion files for existing documents")
+def sidecar_backfill(
+    integration_id: int,
+    body: SidecarBackfill,
+    db: DbSession,
+    owner_id: CurrentOwner,
+) -> dict[str, Any]:
+    """Count (dry run) or queue companion files for documents this destination received in the last *days* days.
+
+    Starts with a slice: at most ``SIDECAR_BACKFILL_SLICE`` documents per call, newest first.
+    """
+    from app.tasks.agent_sidecar import backfill_agent_sidecars, backfill_candidates
+
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    try:
+        config = json.loads(integration.config) if integration.config else {}
+    except (json.JSONDecodeError, TypeError):
+        config = {}
+    if not integration.is_active or not isinstance(config, dict) or config.get(SIDECAR_CONFIG_KEY) is not True:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Companion files are switched off here")
+    candidates = backfill_candidates(db, integration_id, body.days)
+    selected = candidates[:SIDECAR_BACKFILL_SLICE]
+    if body.apply and selected:
+        backfill_agent_sidecars.delay(integration_id, selected)
+    return {
+        "documents": len(candidates),
+        "queued": len(selected) if body.apply else 0,
+        "slice": SIDECAR_BACKFILL_SLICE,
+        "days": body.days,
+        "dry_run": not body.apply,
+    }
+
+
+class ReceiptYear(BaseModel):
+    """Send the confirmed receipts of one tax year to a receipt inbox (#1649)."""
+
+    year: int = Field(..., ge=1990, le=2100)
+    apply: bool = Field(default=False, description="False lists what would be sent; True queues the mails")
+
+
+@router.post("/{integration_id}/receipt-inbox/send-year", summary="Send the confirmed receipts of a year")
+def send_receipt_year(
+    integration_id: int,
+    body: ReceiptYear,
+    db: DbSession,
+    owner_id: CurrentOwner,
+) -> dict[str, Any]:
+    """Dry run (default) or queue the mails for the caller's own confirmed receipts of *year* not sent yet.
+
+    Only the caller's own documents are considered, at most 500 per call.
+    """
+    from app.tasks.upload_to_user_integration import upload_to_user_integration
+    from app.utils.receipt_inbox import PATTERN_KEY, bulk_plan, delivery_path_of, is_receipt_inbox
+
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    try:
+        config = json.loads(integration.config) if integration.config else {}
+    except (json.JSONDecodeError, TypeError):
+        config = {}
+    if integration.integration_type != IntegrationType.EMAIL or not is_receipt_inbox(config):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination is not a receipt inbox")
+    if not integration.is_active:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination is switched off")
+    plan = bulk_plan(db, owner_id, integration_id, body.year, config.get(PATTERN_KEY))
+    queued = 0
+    if body.apply:
+        from app.models import FileRecord
+
+        for entry in plan:
+            record = db.get(FileRecord, entry["file_id"])
+            path = delivery_path_of(record)
+            if path:
+                upload_to_user_integration.delay(path, integration_id, entry["file_id"])
+                queued += 1
+    return {"year": body.year, "documents": plan, "queued": queued, "dry_run": not body.apply}
 
 
 @router.post("/{integration_id}/test", summary="Test a saved integration server-side")

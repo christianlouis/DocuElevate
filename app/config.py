@@ -289,17 +289,6 @@ class Settings(BaseSettings):
         ),
     )
 
-    # Evernote destination settings
-    evernote_enabled: bool = Field(
-        default=True,
-        description="Enable Evernote as an upload destination. Set to False to disable uploads even when credentials are configured.",
-    )
-    evernote_auth_token: Optional[str] = None
-    evernote_sandbox: bool = False
-    evernote_notebook_guid: Optional[str] = None
-    evernote_default_tags: Optional[str] = None
-    evernote_include_metadata: bool = True
-
     # Global Notion destination settings. This is opt-in and single-user-only.
     notion_enabled: bool = Field(
         default=False,

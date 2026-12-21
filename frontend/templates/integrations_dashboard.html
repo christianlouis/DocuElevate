@@ -220,6 +220,17 @@
                       {{ _("integrations.destination_paused") }}
                     </p>
                   </template>
+                  <template x-if="intg.integration_type === 'EVERNOTE'">
+                    <p class="mt-1.5 text-xs text-gray-700 bg-gray-100 rounded px-2 py-1 break-words">{{ _("integrations.retired_evernote") }}</p>
+                  </template>
+                  <template x-if="sidecarUndecided(intg)">
+                    <div class="mt-2 flex flex-wrap items-center gap-2 rounded bg-blue-50 px-2 py-1.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-200">
+                      <i class="fas fa-file-alt" aria-hidden="true"></i>
+                      <span>{{ _("integrations.sidecar_prompt") }}</span>
+                      <button type="button" class="font-semibold underline" @click="decideSidecar(intg, true)">{{ _("integrations.sidecar_turn_on") }}</button>
+                      <button type="button" class="underline" @click="decideSidecar(intg, false)">{{ _("integrations.sidecar_no_thanks") }}</button>
+                    </div>
+                  </template>
                   <template x-if="intg.last_error">
                     <p class="mt-1.5 text-xs text-red-600 bg-red-50 rounded px-2 py-1 break-words" x-text="displayIntegrationError(intg)"></p>
                   </template>
@@ -666,6 +677,45 @@
               <label for="email-to" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.recipient_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="email-to" type="email" x-model="form.config.recipient" placeholder="archive@example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
             </div>
+            <!-- Receipt inbox preset (#1649) -->
+            <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-2">
+              <label class="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" :checked="form.config.receipt_inbox === true" @change="setReceiptInbox($event.target.checked)" />
+                {{ _("integrations.receipt_inbox_label") }}
+              </label>
+              <p class="text-xs text-gray-500 dark:text-gray-400">
+                {{ _("integrations.receipt_inbox_where") }}
+                <a href="https://www.buhl.de/steuer/so-funktionierts/steuer-box/" target="_blank" rel="noopener noreferrer" class="underline">WISO Steuer-Box</a>,
+                <a href="https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten" target="_blank" rel="noopener noreferrer" class="underline">Lexware Office</a>
+              </p>
+              <template x-if="form.config.receipt_inbox === true">
+                <div class="space-y-2">
+                  <label for="receipt-pattern" class="block text-sm">{{ _("integrations.receipt_inbox_pattern") }}</label>
+                  <input id="receipt-pattern" type="text" x-model="form.config.attachment_name" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700" />
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.receipt_inbox_pattern_help") }}</p>
+                  <template x-if="editingIntegration">
+                    <div class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-2">
+                      <label for="receipt-year" class="block text-sm">{{ _("integrations.receipt_inbox_year") }}</label>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <input id="receipt-year" type="number" min="1990" max="2100" x-model.number="receiptYear" class="w-28 px-2 py-1 border border-gray-300 rounded-md text-sm dark:bg-gray-700" />
+                        <button type="button" class="rounded-md border border-gray-300 px-3 py-1 text-sm" :disabled="receiptBusy" @click="receiptSendYear(false)">{{ _("integrations.receipt_inbox_check") }}</button>
+                        <button type="button" class="rounded-md bg-indigo-600 px-3 py-1 text-sm text-white disabled:opacity-50" :disabled="receiptBusy || !receiptPlan || !receiptPlan.documents.length" @click="receiptSendYear(true)">{{ _("integrations.receipt_inbox_send") }}</button>
+                      </div>
+                      <template x-if="receiptPlan">
+                        <div class="text-xs text-gray-600 dark:text-gray-300">
+                          <p x-text="receiptPlanText()"></p>
+                          <ul class="list-disc pl-5">
+                            <template x-for="doc in receiptPlan.documents.slice(0, 20)" :key="doc.file_id">
+                              <li x-text="doc.attachment"></li>
+                            </template>
+                          </ul>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
           </div>
         </template>
 
@@ -693,6 +743,16 @@
               </template>
             </div>
           </details>
+        </template>
+
+        <!-- Agent-readable companion files (#1578) -->
+        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type)">
+          <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" x-model="form.config.agent_sidecar" /> {{ _("integrations.sidecar_label") }}
+            </label>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.sidecar_hint") }}</p>
+          </div>
         </template>
 
         <!-- Size handling for personal destinations -->
@@ -967,30 +1027,6 @@
                 </label>
               </template>
             </div>
-          </div>
-        </template>
-
-        <!-- Paperless fields -->
-        <template x-if="form.integration_type === 'EVERNOTE'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Evernote Settings</p>
-            <div>
-              <label for="evernote-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Developer token <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="evernote-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.auth_token" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <div>
-              <label for="evernote-notebook" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Notebook GUID <span class="text-gray-400">(optional)</span></label>
-              <input id="evernote-notebook" type="text" x-model="form.config.notebook_guid" placeholder="Notebook GUID" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <div>
-              <label for="evernote-tags" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Default tags <span class="text-gray-400">(comma-separated)</span></label>
-              <input id="evernote-tags" type="text" x-model="form.config.default_tags" placeholder="docuelevate, archive" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <div class="flex gap-4 text-sm text-gray-700 dark:text-gray-200">
-              <label class="inline-flex items-center gap-2"><input type="checkbox" x-model="form.config.include_metadata" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" /> Include metadata</label>
-              <label class="inline-flex items-center gap-2"><input type="checkbox" x-model="form.config.sandbox" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" /> Sandbox</label>
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer"><input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" /> Show token</label>
           </div>
         </template>
 
@@ -1287,6 +1323,8 @@ print(response.json())</code></pre>
 
 <script>
 const integrationI18n = {
+  receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
+  receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
   reauthorize: {{ _("integrations.authorize_reauth") | tojson }},
   testConnection: {{ _("integrations.test_connection_aria") | tojson }},
@@ -1309,12 +1347,16 @@ const integrationI18n = {
 
 function integrationsDashboard() {
   const DEFAULT_STORAGE_PATH = {{ default_storage_path | tojson }};
+  // Destinations that can take an agent-readable companion file next to each PDF (#1578).
+  const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT'];
+  // Default attachment name of a receipt inbox (#1649).
+  const RECEIPT_PATTERN = '{date}_{sender}_{amount}_{category}.pdf';
   const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
   const SOURCE_TYPES = ['IMAP', 'WATCH_FOLDER', 'WEBHOOK'];
-  const DEST_TYPES = ['VECTOR_DATABASE', 'NOTION', 'EVERNOTE', 'S3', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'EMAIL', 'PAPERLESS', 'RCLONE'];
-  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'EVERNOTE', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS']);
+  const DEST_TYPES = ['VECTOR_DATABASE', 'NOTION', 'S3', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'EMAIL', 'PAPERLESS', 'RCLONE'];
+  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS']);
   const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE']);
 
   const TYPE_LABELS = {
@@ -1334,7 +1376,6 @@ function integrationsDashboard() {
     NOTION: 'Notion',
     RCLONE: 'Rclone',
     VECTOR_DATABASE: 'Qdrant / Vector Database',
-    EVERNOTE: 'Evernote',
   };
 
   const TYPE_ICONS = {
@@ -1354,18 +1395,18 @@ function integrationsDashboard() {
     NOTION: 'fa-book text-gray-700',
     RCLONE: 'fa-sync text-teal-500',
     VECTOR_DATABASE: 'fa-database text-purple-500',
-    EVERNOTE: 'fa-sticky-note text-yellow-600',
   };
 
   return {
-    // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month}.
+    // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month},
+    // {Bereich}/{area} (#1609; the preview shows the fallback topic).
     folderHasTemplate(value) {
       return /\{[^{}]*\}/.test(value || '');
     },
     folderTemplateFill(value, year, month) {
       const values = {
         Eingangsjahr: year, intake_year: year, Dokumentjahr: year, document_year: year,
-        Monat: month, month: month,
+        Monat: month, month: month, Bereich: 'Sonstiges', area: 'Sonstiges',
       };
       return String(value || '').replace(/\{([^{}]*)\}/g, (match, name) => (name in values ? values[name] : match));
     },
@@ -1587,12 +1628,13 @@ function integrationsDashboard() {
       } else if (this.form.integration_type === 'NOTION') {
         this.form.config = { data_source_id: '', database_id: '', title_property: '', document_url_base: '', attach_pdf: false, size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
         this.form.credentials = { api_token: '' };
-      } else if (this.form.integration_type === 'EVERNOTE') {
-        this.form.config = { notebook_guid: '', default_tags: '', include_metadata: true, sandbox: false };
-        this.form.credentials = { auth_token: '' };
       } else if (this.form.integration_type === 'VECTOR_DATABASE') {
         this.form.config = { provider: 'qdrant' };
         this.form.credentials = {};
+      }
+      if (this.form.direction === 'DESTINATION' && SIDECAR_TYPES.includes(this.form.integration_type)) {
+        // New destinations write companion files unless switched off (#1578).
+        this.form.config.agent_sidecar = true;
       }
     },
 
@@ -1741,6 +1783,67 @@ function integrationsDashboard() {
         if (hasValue) payload.credentials = creds;
       }
       return payload;
+    },
+
+    isSidecarType(type) {
+      return SIDECAR_TYPES.includes(type);
+    },
+
+    sidecarUndecided(intg) {
+      return intg.direction === 'DESTINATION' && intg.is_active && SIDECAR_TYPES.includes(intg.integration_type)
+        && !(intg.config && typeof intg.config.agent_sidecar === 'boolean');
+    },
+
+    async decideSidecar(intg, on) {
+      const config = Object.assign({}, intg.config || {}, { agent_sidecar: on });
+      const resp = await fetch(`/api/integrations/${intg.id}`, {
+        method: 'PUT',
+        headers: authHeaders(true),
+        body: JSON.stringify({ config }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        this.showAlert('error', integrationI18n.saved, String(data.detail || resp.status));
+        return;
+      }
+      const idx = this.integrations.findIndex(i => i.id === data.id);
+      if (idx !== -1) this.integrations.splice(idx, 1, data);
+    },
+
+    receiptYear: new Date().getFullYear() - 1,
+    receiptPlan: null,
+    receiptBusy: false,
+
+    setReceiptInbox(on) {
+      this.form.config.receipt_inbox = on;
+      if (on && !this.form.config.attachment_name) this.form.config.attachment_name = RECEIPT_PATTERN;
+    },
+
+    receiptPlanText() {
+      const p = this.receiptPlan;
+      if (!p) return '';
+      const text = p.dry_run ? integrationI18n.receiptWould : integrationI18n.receiptQueued;
+      return text.replace('__N__', String(p.dry_run ? p.documents.length : p.queued)).replace('__YEAR__', String(p.year));
+    },
+
+    async receiptSendYear(apply) {
+      if (!this.editingIntegration) return;
+      this.receiptBusy = true;
+      try {
+        const resp = await fetch(`/api/integrations/${this.editingIntegration.id}/receipt-inbox/send-year`, {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ year: Number(this.receiptYear), apply }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          this.formError = String(data.detail || resp.status);
+          return;
+        }
+        this.receiptPlan = data;
+      } finally {
+        this.receiptBusy = false;
+      }
     },
 
     async saveIntegration() {

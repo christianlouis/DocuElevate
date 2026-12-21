@@ -32,8 +32,13 @@ _LEADING_DATE_RE = re.compile(
 _MIN_PLAUSIBLE_YEAR = 1900
 
 
-def build_metadata_prompt(text: str) -> str:
-    """Return the user prompt that asks the AI provider for document metadata as JSON."""
+def build_metadata_prompt(text: str, topics: list[str] | None = None) -> str:
+    """Return the user prompt that asks the AI provider for document metadata as JSON.
+
+    With *topics* (#1609) the model also picks one topic folder from that list.
+    """
+    from app.utils.topic_folders import prompt_rule
+
     return (
         "You are a specialized document analyzer trained to extract structured metadata from documents.\n"
         "Your task is to analyze the given text and return a well-structured JSON object.\n\n"
@@ -72,7 +77,8 @@ def build_metadata_prompt(text: str) -> str:
         '"confidence" (0-100).\n'
         "16. **summary**: Two to three plain sentences in the document's language that say what this document is "
         "and what it is about, for a reader who has not opened it. No addresses, account numbers or other "
-        "personal identifiers.\n\n"
+        "personal identifiers.\n"
+        f"{prompt_rule(topics or [])}\n"
         "### Important Rules:\n"
         "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
         "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
@@ -98,11 +104,11 @@ def build_metadata_prompt(text: str) -> str:
     )
 
 
-def build_metadata_messages(text: str) -> list[dict[str, str]]:
+def build_metadata_messages(text: str, topics: list[str] | None = None) -> list[dict[str, str]]:
     """Return the chat messages for one metadata request."""
     return [
         {"role": "system", "content": METADATA_SYSTEM_PROMPT},
-        {"role": "user", "content": build_metadata_prompt(text)},
+        {"role": "user", "content": build_metadata_prompt(text, topics)},
     ]
 
 

@@ -80,7 +80,6 @@ celery.conf.task_routes = {
     # maintenance tasks must remain on their existing queues.
     "app.tasks.upload_to_dropbox.upload_to_dropbox": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_email.upload_to_email": {"queue": settings.celery_upload_queue},
-    "app.tasks.upload_to_evernote.upload_to_evernote": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_ftp.upload_to_ftp": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_google_drive.upload_to_google_drive": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_icloud.upload_to_icloud": {"queue": settings.celery_upload_queue},
@@ -94,6 +93,9 @@ celery.conf.task_routes = {
     "app.tasks.upload_to_sharepoint.upload_to_sharepoint": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_user_integration.upload_to_user_integration": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_webdav.upload_to_webdav": {"queue": settings.celery_upload_queue},
+    # Agent-readable companion files (#1578) are small second uploads to the same destinations.
+    "app.tasks.agent_sidecar.deliver_agent_sidecar": {"queue": settings.celery_upload_queue},
+    "app.tasks.agent_sidecar.backfill_agent_sidecars": {"queue": "upload_maintenance"},
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},

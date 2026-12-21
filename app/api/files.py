@@ -49,6 +49,7 @@ from app.models import (
     ProcessingLog,
     TribeMembership,
 )
+from app.tasks.agent_sidecar import queue_sidecar_refresh
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
@@ -265,6 +266,8 @@ def clear_file_privacy_override(request: Request, file_id: int, db: DbSession):
     db.commit()
     db.refresh(file_record)
     queue_privacy_reconciliation([cast(int, file_record.id)])
+    # A private document's companion file loses its description (#1578).
+    queue_sidecar_refresh(cast(int, file_record.id), db)
     return {
         "file_id": file_record.id,
         "is_private": file_record.is_private,
@@ -1581,6 +1584,7 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
     )
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     db.commit()
+    await run_in_threadpool(queue_sidecar_refresh, file_id, db)
     if pending:
         await run_in_threadpool(invalidate_attention_counts, review_owner)
     return {"metadata": text_repair.public_metadata(metadata), "refile_available": delivered is not None}
@@ -2211,7 +2215,6 @@ def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
         return {}
     from app.tasks.upload_to_dropbox import upload_to_dropbox
     from app.tasks.upload_to_email import upload_to_email
-    from app.tasks.upload_to_evernote import upload_to_evernote
     from app.tasks.upload_to_ftp import upload_to_ftp
     from app.tasks.upload_to_google_drive import upload_to_google_drive
     from app.tasks.upload_to_icloud import upload_to_icloud
@@ -2237,7 +2240,6 @@ def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
         "upload_to_ftp": upload_to_ftp,
         "upload_to_sftp": upload_to_sftp,
         "upload_to_email": upload_to_email,
-        "upload_to_evernote": upload_to_evernote,
         "upload_to_icloud": upload_to_icloud,
         **({} if settings.multi_user_enabled else {"upload_to_notion": upload_to_notion_global}),
         "upload_to_sharepoint": upload_to_sharepoint,

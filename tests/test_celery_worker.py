@@ -73,7 +73,6 @@ class TestCeleryWorkerConfig:
         expected = {
             "app.tasks.upload_to_dropbox.upload_to_dropbox",
             "app.tasks.upload_to_email.upload_to_email",
-            "app.tasks.upload_to_evernote.upload_to_evernote",
             "app.tasks.upload_to_ftp.upload_to_ftp",
             "app.tasks.upload_to_google_drive.upload_to_google_drive",
             "app.tasks.upload_to_icloud.upload_to_icloud",

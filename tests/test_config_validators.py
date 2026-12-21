@@ -36,7 +36,6 @@ class TestValidateStorageConfigs:
             "google_drive",
             "onedrive",
             "email",
-            "evernote",
             "paperless",
             "uptime_kuma",
         ]
@@ -85,12 +84,10 @@ class TestValidateStorageConfigs:
             assert "DEST_EMAIL_HOST is not configured" in result["email"]
             assert "DEST_EMAIL_DEFAULT_RECIPIENT is not configured" in result["email"]
 
-    def test_evernote_missing_token(self):
-        """Test validation when Evernote destination auth token is missing."""
-        with patch("app.utils.config_validator.validators.settings") as mock_settings:
-            mock_settings.evernote_auth_token = None
-            result = validate_storage_configs()
-            assert "EVERNOTE_AUTH_TOKEN is not configured" in result["evernote"]
+    def test_evernote_is_no_longer_validated(self):
+        """Evernote was retired (#1566), so it has no validator entry."""
+        result = validate_storage_configs()
+        assert "evernote" not in result
 
 
 @pytest.mark.unit

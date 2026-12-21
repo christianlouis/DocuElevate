@@ -127,7 +127,6 @@ def test_secondary_destination_queues_independently_of_primary(tmp_path: Path):
         "ftp",
         "sftp",
         "email",
-        "evernote",
         "notion",
         "onedrive",
         "s3",

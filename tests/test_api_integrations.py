@@ -680,31 +680,40 @@ class TestImapPasswordEncryption:
 
 
 @pytest.mark.integration
-class TestEvernoteIntegration:
-    def test_create_encrypts_token_and_saved_tester_uses_it(self, int_client, int_session):
+class TestRetiredEvernoteIntegration:
+    """Evernote was retired (#1566): no new rows, and old rows stay switched off."""
+
+    def test_create_is_rejected(self, int_client):
         payload = {
             "direction": "DESTINATION",
             "integration_type": "EVERNOTE",
             "name": "Personal Evernote",
-            "config": {"notebook_guid": "notebook-user", "sandbox": True},
+            "config": {"notebook_guid": "notebook-user"},
             "credentials": {"auth_token": "USER-TOKEN"},
         }
-        created = int_client.post("/api/integrations/", json=payload)
-        assert created.status_code == 201
-        row = int_session.query(UserIntegration).first()
-        assert row.credentials.startswith("enc:")
-        assert json.loads(decrypt_value(row.credentials))["auth_token"] == "USER-TOKEN"
-        assert "USER-TOKEN" not in created.text
+        response = int_client.post("/api/integrations/", json=payload)
+        assert response.status_code == 400
 
-        fake_store = unittest.mock.Mock()
-        fake_store.listNotebooks.return_value = [unittest.mock.Mock(guid="notebook-user")]
-        with unittest.mock.patch(
-            "app.tasks.upload_to_evernote._get_note_store", return_value=(fake_store, unittest.mock.Mock())
-        ):
-            response = int_client.post(f"/api/integrations/{created.json()['id']}/test")
-        assert response.status_code == 200
-        assert response.json()["success"] is True
-        fake_store.listNotebooks.assert_called_once_with("USER-TOKEN")
+    def test_existing_row_cannot_be_reactivated(self, int_client, int_session):
+        row = UserIntegration(
+            owner_id=_OWNER,
+            direction="DESTINATION",
+            integration_type="EVERNOTE",
+            name="Old Evernote",
+            config=json.dumps({"notebook_guid": "nb"}),
+            is_active=False,
+        )
+        int_session.add(row)
+        int_session.commit()
+
+        response = int_client.put(f"/api/integrations/{row.id}", json={"is_active": True})
+        assert response.status_code == 409
+        int_session.refresh(row)
+        assert row.is_active is False
+
+        renamed = int_client.put(f"/api/integrations/{row.id}", json={"name": "Archiv"})
+        assert renamed.status_code == 200
+        assert int_client.get("/api/integrations/").status_code == 200
 
 
 # ---------------------------------------------------------------------------
@@ -1707,3 +1716,85 @@ class TestFolderTemplateValidation:
             json={"config": {**_S3_DESTINATION["config"], "folder_prefix": "in/{Person}"}},
         )
         assert resp.status_code == 400
+
+
+@pytest.mark.integration
+class TestAgentSidecarSwitch:
+    """Companion files (#1578): on for new folder destinations, a dry-run backfill per destination."""
+
+    def _create(self, client, config):
+        payload = {"direction": "DESTINATION", "integration_type": "WEBDAV", "name": "Dav", "config": config}
+        return client.post("/api/integrations/", json=payload)
+
+    def test_new_folder_destination_has_switch_on(self, int_client):
+        created = self._create(int_client, {"url": "https://dav.example.com", "folder": "Docs"})
+        assert created.status_code == 201
+        assert created.json()["config"]["agent_sidecar"] is True
+
+    def test_explicit_off_is_kept(self, int_client):
+        created = self._create(int_client, {"url": "https://dav.example.com", "agent_sidecar": False})
+        assert created.json()["config"]["agent_sidecar"] is False
+
+    def test_email_destination_gets_no_switch(self, int_client):
+        payload = {
+            "direction": "DESTINATION",
+            "integration_type": "EMAIL",
+            "name": "Mail",
+            "config": {"recipient": "a@example.com"},
+        }
+        created = int_client.post("/api/integrations/", json=payload)
+        assert "agent_sidecar" not in (created.json()["config"] or {})
+
+    def test_backfill_dry_run_then_apply(self, int_client, int_session):
+        from datetime import datetime, timezone
+
+        from app.models import FileProcessingStep, FileRecord
+
+        integration_id = self._create(int_client, {"url": "https://dav.example.com"}).json()["id"]
+        record = FileRecord(
+            owner_id=_OWNER,
+            filehash="h1",
+            local_filename="/tmp/a.pdf",
+            file_size=1,
+            created_at=datetime.now(timezone.utc),
+        )
+        int_session.add(record)
+        int_session.commit()
+        int_session.add(
+            FileProcessingStep(
+                file_id=record.id, step_name=f"upload_to_user_integration_{integration_id}", status="success"
+            )
+        )
+        int_session.commit()
+
+        dry = int_client.post(f"/api/integrations/{integration_id}/sidecar-backfill", json={"days": 90})
+        assert dry.status_code == 200
+        assert dry.json()["documents"] == 1
+        assert dry.json()["queued"] == 0
+        with unittest.mock.patch("app.tasks.agent_sidecar.backfill_agent_sidecars.delay") as delay:
+            applied = int_client.post(
+                f"/api/integrations/{integration_id}/sidecar-backfill", json={"days": 90, "apply": True}
+            )
+        assert applied.json()["queued"] == 1
+        delay.assert_called_once_with(integration_id, [record.id])
+
+    def test_backfill_needs_switch_on(self, int_client):
+        integration_id = self._create(int_client, {"url": "https://dav.example.com", "agent_sidecar": False}).json()[
+            "id"
+        ]
+        response = int_client.post(f"/api/integrations/{integration_id}/sidecar-backfill", json={})
+        assert response.status_code == 409
+
+    def test_backfill_of_other_users_destination_is_404(self, int_client, int_session):
+        other = UserIntegration(
+            owner_id=_OTHER_OWNER,
+            direction="DESTINATION",
+            integration_type="WEBDAV",
+            name="Theirs",
+            config=json.dumps({"url": "https://dav.example.com", "agent_sidecar": True}),
+            is_active=True,
+        )
+        int_session.add(other)
+        int_session.commit()
+        response = int_client.post(f"/api/integrations/{other.id}/sidecar-backfill", json={"apply": True})
+        assert response.status_code == 404

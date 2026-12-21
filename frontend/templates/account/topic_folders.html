@@ -1,0 +1,61 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.topic_folders") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-3xl" x-data="topicFolders()" x-init="load()">
+  {{ ui.page_header(_("account.nav.topic_folders"), subtitle=_("topic_folders.intro"), icon="fas fa-folder-tree") }}
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+  {% call ui.card(_("topic_folders.card")) %}
+    <form class="space-y-3" @submit.prevent="save()">
+      <label for="own-topics" class="block text-sm font-medium text-gray-700">{{ _("topic_folders.list_label") }}</label>
+      <textarea id="own-topics" x-model="text" rows="10"
+                class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"></textarea>
+      <p class="text-sm text-gray-600">{{ _("topic_folders.list_help") }}</p>
+      <p class="text-sm text-gray-600">{{ _("topic_folders.placeholder_help") }}</p>
+      <p class="text-sm text-gray-600">{{ _("topic_folders.no_move") }}</p>
+      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+    </form>
+  {% endcall %}
+</div>
+<script>
+function topicFolders() {
+  const messages = {{ {"saved": _("topic_folders.saved"), "failed": _("topic_folders.failed")} | tojson }};
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    text: '', busy: false, status: '', error: '',
+    async call(method, body) {
+      const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
+      if (body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const response = await fetch('/api/account/topic-folders', opts);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : String(response.status));
+      return data;
+    },
+    async load() {
+      try {
+        this.text = ((await this.call('GET')).topics || []).join('\n');
+      } catch (e) {
+        this.error = messages.failed + ' ' + e.message;
+      }
+    },
+    async save() {
+      this.busy = true; this.status = ''; this.error = '';
+      try {
+        const topics = this.text.split('\n').map(s => s.trim()).filter(Boolean);
+        this.text = ((await this.call('PUT', { topics })).topics || []).join('\n');
+        this.status = messages.saved;
+      } catch (e) {
+        this.error = messages.failed + ' ' + e.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  };
+}
+</script>
+{% endblock %}

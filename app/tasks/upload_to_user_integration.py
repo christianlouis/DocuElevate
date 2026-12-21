@@ -64,9 +64,9 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DestinationDeliveryPart, FileRecord, IntegrationDirection, IntegrationType, UserIntegration
 from app.tasks.retry_config import UploadTaskWithRetry
-from app.tasks.upload_to_evernote import upload_to_evernote_integration
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
 from app.utils import destination_health
+from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
@@ -74,6 +74,7 @@ from app.utils.folder_template import resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
 from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_delivery_copies, size_message
+from app.utils.receipt_inbox import PATTERN_KEY, SKIPPED_REASON, attachment_name, confirmed_item, is_receipt_inbox
 
 logger = logging.getLogger(__name__)
 
@@ -718,7 +719,9 @@ def _upload_email(
     sender_name = cfg.get("sender_name") or "DocuElevate"
     sender = cfg.get("sender") or ""
     password = creds.get("password") or ""
-    filename = os.path.basename(file_path)
+    # A receipt inbox (#1649) gets a telling attachment name, a plain subject and a two-line body.
+    filename = cfg.get("_attachment_name") or os.path.basename(file_path)
+    receipt_mail = is_receipt_inbox(cfg) and bool(cfg.get("_attachment_name"))
 
     if not (host and recipient):
         raise ValueError("Email integration is missing host or recipient in config")
@@ -742,8 +745,14 @@ def _upload_email(
         msg = MIMEMultipart()
         msg["From"] = f"{sender_name} <{sender}>" if sender_name else sender
         msg["To"] = recipient
-        msg["Subject"] = f"Document: {filename}{subject_suffix}"
+        msg["Subject"] = (
+            f"{os.path.splitext(filename)[0]}{subject_suffix}"
+            if receipt_mail
+            else f"Document: {filename}{subject_suffix}"
+        )
         body = f"Please find the attached document: {filename}" if attach else f"Document: {filename}"
+        if receipt_mail:
+            body = f"Beleg: {filename}\nGesendet von DocuElevate"
         if link:
             base = str(
                 cfg.get("public_url_base") or cfg.get("document_url_base") or getattr(settings, "public_base_url", "")
@@ -761,7 +770,7 @@ def _upload_email(
             if file_id is None:
                 raise ValueError("Email link fallback requires a file ID")
             body += f"\n\nView it in DocuElevate: {base}/files/{file_id}"
-        elif file_id is not None:
+        elif file_id is not None and not receipt_mail:
             body += f"\n\nView it in DocuElevate: https://app.docuelevate.org/files/{file_id}"
         msg.attach(MIMEText(body, "plain"))
         if attach:
@@ -1380,12 +1389,20 @@ _UPLOAD_HANDLERS = {
     IntegrationType.NOTION: upload_to_notion,
 }
 
-_UPLOAD_HANDLERS[IntegrationType.EVERNOTE] = upload_to_evernote_integration
-
 
 # ---------------------------------------------------------------------------
 # Celery task
 # ---------------------------------------------------------------------------
+
+
+def _queue_sidecar(task_id: str, file_id: int, integration_id: int, filename: str) -> None:
+    """Queue the agent-readable companion file (#1578); a queueing problem never fails the PDF delivery."""
+    try:
+        from app.tasks.agent_sidecar import deliver_agent_sidecar
+
+        deliver_agent_sidecar.delay(file_id, integration_id, filename)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[%s] Could not queue companion file for file %s: %s", task_id, file_id, exc)
 
 
 def _defer_delivery(
@@ -1561,6 +1578,15 @@ def upload_to_user_integration(
         # Never accept internal paths or a one-off override from a settings payload.
         cfg.pop("_prepared_copy", None)
         cfg.pop("_delivery_override", None)
+        cfg.pop("_attachment_name", None)
+        # Receipt inbox (#1649): only documents with a confirmed tax entry, under a telling name.
+        skipped_by_rule = False
+        if itype == IntegrationType.EMAIL and is_receipt_inbox(cfg) and file_record is not None:
+            receipt = confirmed_item(db, int(file_record.id))
+            if receipt is None:
+                skipped_by_rule = True
+            else:
+                cfg["_attachment_name"] = attachment_name(file_record, receipt, cfg.get(PATTERN_KEY))
         if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
             from app.models import FileProcessingStep
 
@@ -1578,6 +1604,12 @@ def upload_to_user_integration(
                 copy = delivery_path(file_id, destination)
                 if copy.is_file() and copy.stat().st_mtime_ns >= os.stat(file_path).st_mtime_ns:
                     cfg["_prepared_copy"] = str(copy)
+
+    if skipped_by_rule:
+        log_task_progress(
+            task_id, f"upload_to_user_integration_{integration_id}", "skipped", SKIPPED_REASON, file_id=file_id
+        )
+        return {"status": "Skipped", "reason": "rule"}
 
     # SSRF protection at connect time: the host may have changed or now resolve to an internal address.
     blocked_host = find_blocked_integration_host(itype, cfg)
@@ -1630,8 +1662,6 @@ def upload_to_user_integration(
         elif itype == IntegrationType.NOTION:
             result = handler(file_path, cfg, creds, task_id, file_id=file_id)
             notion_page_created = True
-        elif itype == IntegrationType.EVERNOTE:
-            result = handler(file_path, cfg, creds, task_id, file_id=file_id)
         elif itype == IntegrationType.EMAIL:
             result = handler(file_path, cfg, creds, task_id, file_id=file_id, integration_id=integration_id)
         else:
@@ -1662,6 +1692,8 @@ def upload_to_user_integration(
             record_destination_link(
                 file_id, f"user_integration_{integration_id}", build_destination_link(itype, cfg, result)
             )
+            if file_id is not None and itype in SIDECAR_TYPES and sidecar_enabled(cfg):
+                _queue_sidecar(task_id, file_id, integration_id, filename)
         log_task_progress(
             task_id,
             f"upload_to_user_integration_{integration_id}",

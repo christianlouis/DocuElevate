@@ -1,5 +1,7 @@
 """Folder templates for destinations: ``/Posteingang/{Eingangsjahr}ff`` becomes ``/Posteingang/2027ff`` (#1599).
 
+``{Bereich}`` (alias ``{area}``) is the document's own topic folder (#1609), "Sonstiges" when it has none.
+
 A template is resolved when a file is delivered, so year folders switch on 1 January without anyone editing
 the destination. Dates are taken in the instance time zone (``REMINDER_TIME_ZONE``, default Europe/Berlin):
 a file received on 31 December 23:59 Berlin time still lands in that year's folder.
@@ -17,6 +19,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.config import settings
 from app.utils.filename_utils import sanitize_filename
 from app.utils.metadata_prompt import filename_date
+from app.utils.topic_folders import FALLBACK_TOPIC, topic_of
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,8 @@ PLACEHOLDERS: dict[str, str] = {
     "document_year": "document_year",
     "Monat": "month",
     "month": "month",
+    "Bereich": "area",
+    "area": "area",
 }
 
 _PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
@@ -113,6 +118,7 @@ def placeholder_values(file_record: Any | None, now: datetime | None = None) -> 
         "intake_year": f"{intake.year:04d}",
         "document_year": f"{(document or intake).year:04d}",
         "month": f"{intake.month:02d}",
+        "area": topic_of(file_record) if file_record is not None else FALLBACK_TOPIC,
     }
 
 

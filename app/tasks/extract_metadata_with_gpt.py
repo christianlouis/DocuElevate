@@ -37,6 +37,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
 from app.utils.provider_limits import ProviderQuotaError
 from app.utils.tax_items import parse_tax, replace_ai_items
 from app.utils.text_repair import public_metadata, repair_text
+from app.utils.topic_folders import normalize_topic, topics_for_file_id
 from app.utils.user_ai import build_user_provider, effective_ai_config
 from app.utils.user_scope import has_file_role
 
@@ -285,7 +286,8 @@ def extract_metadata_with_gpt(
         logger.info(f"[{task_id}] Sending classification request for {filename}...")
         log_task_progress(task_id, "call_ai_provider", "in_progress", "Calling AI provider API", file_id=file_id)
         provider = build_user_provider(own) if own else get_ai_provider()
-        messages = build_metadata_messages(metadata_text)
+        topics = topics_for_file_id(file_id)
+        messages = build_metadata_messages(metadata_text, topics)
         metadata: dict | None = None
         content = ""
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
@@ -337,6 +339,8 @@ def extract_metadata_with_gpt(
         # Drop placeholder dates such as "0000-00-00", and dates whose year the text does not contain
         # (models write a default such as 2023-10-01 when a document has no date).
         normalize_metadata(metadata, cleaned_text)
+        # Own topic folders (#1609): only a name from the list or "Sonstiges"; no list, no field.
+        normalize_topic(metadata, topics)
         metadata["quality_level"] = level
         # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
         raw_facts = metadata.pop("facts", None)
