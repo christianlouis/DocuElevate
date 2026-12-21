@@ -203,7 +203,7 @@ def _describe_pictures(
             record = db.get(FileRecord, file_id)
             if record is not None:
                 original_name = os.path.basename(record.original_filename or "") or None
-                record_paths = [record.processed_file_path, record.original_file_path]
+                record_paths = [str(p) for p in (record.processed_file_path, record.original_file_path) if p]
                 profile = db.query(UserProfile).filter_by(user_id=record.owner_id).first() if record.owner_id else None
                 if profile is not None and profile.default_document_language:
                     language = profile.default_document_language
