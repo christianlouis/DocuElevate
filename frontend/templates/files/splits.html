@@ -4,6 +4,7 @@
 {% import "components/ui.html" as ui %}
 <div class="mx-auto w-full max-w-6xl px-4 py-6" x-data="splitReview()" x-init="load(true)">
   {% call ui.page_header(_("splits.heading"), subtitle=_("splits.intro"), icon="fas fa-scissors") %}
+    {{ ui.button(_("splits.to_merges"), variant="secondary", href="/files/merges", icon="fas fa-object-group", size="sm") }}
     {{ ui.button(_("splits.back_to_files"), variant="secondary", href="/files", icon="fas fa-arrow-left", size="sm") }}
   {% endcall %}
 

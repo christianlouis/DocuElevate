@@ -478,12 +478,20 @@
 {%- endmacro %}
 
 <div class="container mx-auto px-4 py-6">
-  {% if open_split_proposals %}
+  {% if open_split_proposals or open_merge_proposals %}
   {% call ui.page_header(_("files.heading")) %}
+    {% if open_split_proposals %}
     <a href="/files/splits" class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-200">
       <i class="fas fa-scissors" aria-hidden="true"></i>{{ _("files.split_review_link") }}
       <span class="rounded-full bg-white/70 px-2 text-xs">{{ open_split_proposals }}</span>
     </a>
+    {% endif %}
+    {% if open_merge_proposals %}
+    <a href="/files/merges" class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-200">
+      <i class="fas fa-object-group" aria-hidden="true"></i>{{ _("files.merge_review_link") }}
+      <span class="rounded-full bg-white/70 px-2 text-xs">{{ open_merge_proposals }}</span>
+    </a>
+    {% endif %}
   {% endcall %}
   {% else %}
   {{ ui.page_header(_("files.heading")) }}

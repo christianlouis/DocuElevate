@@ -33,6 +33,7 @@ from app.utils.pipeline_stages import (
 from app.utils.processing_logs import visible_processing_logs
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, redirect_to_moved_page, require_login, templates
+from app.views.merge_review import count_open_merge_proposals
 from app.views.split_review import count_open_split_proposals
 
 router = APIRouter()
@@ -278,6 +279,7 @@ def files_page(
                 "upload_queue_delay_ms": settings.upload_queue_delay_ms,
                 "upload_enable_deduplication": settings.enable_deduplication,
                 "open_split_proposals": count_open_split_proposals(db, request),
+                "open_merge_proposals": count_open_merge_proposals(db, request),
                 "multi_user_enabled": settings.multi_user_enabled,
             },
         )
