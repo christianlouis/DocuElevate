@@ -4473,7 +4473,7 @@
   "assistants.consent_title": "{app} möchte deine Dokumente lesen",
   "assistants.consent_title_plain": "Zugriff auf deine Dokumente erlauben",
   "assistants.answers_go_to": "Was er findet, geht an {host}.",
-  "assistants.unknown_app": "DocuElevate kennt diese App nicht. Ihre Adresse ist {host}. Mach nur weiter, wenn du das dort gerade selbst gestartet hast.",
+  "assistants.unknown_app": "DocuElevate kennt diese App mit der Adresse {host} nicht. Mach nur weiter, wenn du das dort gerade selbst gestartet hast.",
   "assistants.local_app": "Diese Anfrage kommt von einem Programm auf diesem Computer. Mach nur weiter, wenn du es gerade selbst gestartet hast.",
   "assistants.choice": "Was darf er lesen?",
   "assistants.choice_missing": "Bitte wähle eine der beiden Möglichkeiten.",
