@@ -6,6 +6,7 @@ them as ``&#34;``, which the browser turns back into quotes.
 """
 
 import re
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -14,19 +15,51 @@ from jinja2 import Environment
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "frontend" / "templates"
 
-_SCRIPT = re.compile(r"<script\b.*?</script>", re.DOTALL | re.IGNORECASE)
-# A double-quoted attribute value; Jinja expressions, statements and comments in it may contain quotes of their own.
-_ATTRIBUTE = re.compile(r'[\w:@.-]+="((?:\{\{.*?\}\}|\{%.*?%\}|\{#.*?#\}|[^"])*)"', re.DOTALL)
 # An attribute handed to a component macro: ``attrs={"x-data": "page(" ~ (value | tojson) ~ ")"}``.
 _MACRO_ATTRIBUTE = re.compile(r"""^\s*["'](?:x-|:|@|on|data-)[\w:.-]*["']\s*:.*$""", re.MULTILINE)
 _UNESCAPED = re.compile(r"\|\s*tojson\b(?!\s*\|\s*forceescape\b)")
+_MARKER = "RAW-JSON"
+
+
+def _markup(source: str) -> str:
+    """Return *source* as plain HTML: raw JSON expressions become a marker, all other Jinja code disappears."""
+    parts: list[str] = []
+    expression: list[str] | None = None
+    for _line, kind, value in Environment(autoescape=True).lex(source):
+        if kind == "variable_begin":
+            expression = []
+        elif kind == "variable_end":
+            parts.append(_MARKER if _UNESCAPED.search("".join(expression or [])) else "value")
+            expression = None
+        elif expression is not None:
+            expression.append(value)
+        elif kind == "data":
+            parts.append(value)
+    return "".join(parts)
+
+
+class _AttributeScan(HTMLParser):
+    """Collect the attributes that contain the marker, except single-quoted ones, where raw JSON is safe."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        text = unescape(self.get_starttag_text() or "")
+        for name, value in attrs:
+            if value and _MARKER in value and f"'{value}'" not in text:
+                self.found.append(f'{name}="{value}"')
 
 
 def _unescaped_attributes(source: str) -> list[str]:
-    """Return the double-quoted attributes of *source* that contain ``tojson`` without ``forceescape``."""
-    markup = _SCRIPT.sub("", source)
-    found = [match.group(0) for match in _ATTRIBUTE.finditer(markup) if _UNESCAPED.search(match.group(1))]
-    return found + [match.group(0) for match in _MACRO_ATTRIBUTE.finditer(markup) if _UNESCAPED.search(match.group(0))]
+    """Return the attributes of *source* that contain ``tojson`` without ``forceescape``."""
+    scan = _AttributeScan()
+    scan.feed(_markup(source))
+    scan.close()
+    return scan.found + [
+        match.group(0) for match in _MACRO_ATTRIBUTE.finditer(source) if _UNESCAPED.search(match.group(0))
+    ]
 
 
 @pytest.mark.unit
@@ -45,6 +78,7 @@ def test_the_check_finds_the_broken_pattern_and_accepts_the_escaped_one():
     assert _unescaped_attributes('<p x-text="a ? {{ _("x")|tojson }} : 1"></p>')
     assert _unescaped_attributes("""  "x-data": "page(" ~ (lang | tojson) ~ ")",""")
     assert not _unescaped_attributes('<div x-data="page({{ lang | tojson | forceescape }})">')
+    assert not _unescaped_attributes("<div x-data='page({{ lang | tojson }})'>")
     assert not _unescaped_attributes('<script>const a = "x=" + {{ lang | tojson }};</script>')
 
 
