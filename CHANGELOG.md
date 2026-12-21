@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.16 (2026-12-21)
+
+### Features
+
+- Trash with undo, Gmail sign-in, SFTP intake, Paperless import and learning from corrections
+  ([#1714](https://github.com/christianlouis/DocuElevate/pull/1714),
+  [`b989abc`](https://github.com/christianlouis/DocuElevate/commit/b989abcd5dfc2c7fb8a219bb3b3934a953d394e6))
+
+
 ## v0.274.15 (2026-12-21)
 
 ### Bug Fixes
