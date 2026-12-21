@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Add the Paperless comparison issues and refresh the tables
+  ([#1745](https://github.com/christianlouis/DocuElevate/pull/1745),
+  [`447db4c`](https://github.com/christianlouis/DocuElevate/commit/447db4cb1a81dc8864ca18312d87699612d1d138))
+
+
 ## v0.274.24 (2026-12-21)
 
 ### Features
