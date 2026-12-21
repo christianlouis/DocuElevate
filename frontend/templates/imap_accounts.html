@@ -20,6 +20,7 @@
         DocuElevate polls each active account at regular intervals.
       </p>
     </div>
+    <div class="flex flex-wrap gap-2">
     <button
       type="button"
       @click="openCreateModal()"
@@ -30,6 +31,18 @@
     >
       <i class="fas fa-plus mr-2" aria-hidden="true"></i> Add Account
     </button>
+    {% if microsoft_oauth %}
+    <button
+      type="button"
+      @click="connectMicrosoft(null)"
+      :disabled="!canAdd || connecting"
+      class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+      style="min-height:44px;"
+    >
+      <i class="fab fa-microsoft mr-2" aria-hidden="true"></i> {{ _("imap_oauth.connect_microsoft") }}
+    </button>
+    {% endif %}
+    </div>
   </div>
 
   <!-- ── Quota banner ─────────────────────────────────────────────────────── -->
@@ -162,6 +175,11 @@
 
                 <!-- Status row -->
                 <div class="mt-1.5 flex flex-wrap gap-2 text-xs">
+                  <template x-if="acct.auth_type === 'oauth_microsoft'">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                      <i class="fab fa-microsoft mr-1" aria-hidden="true"></i>{{ _("imap_oauth.signed_in_microsoft") }}
+                    </span>
+                  </template>
                   <template x-if="!acct.is_active">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
                       <i class="fas fa-pause mr-1" aria-hidden="true"></i>Paused
@@ -198,6 +216,17 @@
 
             <!-- Actions -->
             <div class="flex items-center gap-2 shrink-0">
+              <template x-if="acct.auth_type === 'oauth_microsoft' && acct.last_error">
+                <button
+                  type="button"
+                  @click="connectMicrosoft(acct.id)"
+                  :disabled="connecting"
+                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-blue-300 text-blue-700 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  style="min-height:36px;"
+                >
+                  <i class="fab fa-microsoft mr-1" aria-hidden="true"></i>{{ _("imap_oauth.sign_in_again") }}
+                </button>
+              </template>
               <button
                 type="button"
                 @click="testSavedAccount(acct)"
@@ -294,6 +323,8 @@
         />
       </div>
 
+      <template x-if="!isOAuth">
+      <div class="space-y-4">
       <!-- Host + Port -->
       <div class="grid grid-cols-3 gap-3">
         <div class="col-span-2">
@@ -375,9 +406,15 @@
         </div>
       </div>
 
+      </div>
+      </template>
+      <template x-if="isOAuth">
+        <p class="text-sm text-gray-600 dark:text-gray-300"><i class="fab fa-microsoft mr-1" aria-hidden="true"></i><span x-text="editingAccount ? editingAccount.username : ''"></span> · {{ _("imap_oauth.signed_in_microsoft") }}</p>
+      </template>
+
       <!-- SSL + Delete toggles -->
       <div class="flex flex-col sm:flex-row gap-4">
-        <label class="flex items-center gap-2 cursor-pointer select-none">
+        <label class="flex items-center gap-2 cursor-pointer select-none" x-show="!isOAuth">
           <input type="checkbox" x-model="form.use_ssl" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-sm text-gray-700 dark:text-gray-200">Use SSL/TLS</span>
         </label>
@@ -841,6 +878,19 @@ function imapAccountsApp() {
     // Test (saved account) state
     testingId: null,
 
+    // Sign in with Microsoft (#1704)
+    connecting: false,
+    oauthMessages: {
+      connected: {{ _("imap_oauth.result_connected")|tojson }},
+      cancelled: {{ _("imap_oauth.result_cancelled")|tojson }},
+      failed: {{ _("imap_oauth.result_failed")|tojson }},
+      invalid: {{ _("imap_oauth.result_invalid")|tojson }},
+      unavailable: {{ _("imap_oauth.result_unavailable")|tojson }},
+      no_email: {{ _("imap_oauth.result_no_email")|tojson }},
+      other_account: {{ _("imap_oauth.result_other_account")|tojson }},
+      quota: {{ _("imap_oauth.result_quota")|tojson }},
+    },
+
     // Profiles panel & modal state
     showProfilesSection: false,
     profileModalOpen: false,
@@ -856,8 +906,41 @@ function imapAccountsApp() {
       return this.quota.can_add;
     },
 
+    get isOAuth() {
+      return !!(this.editingAccount && this.editingAccount.auth_type && this.editingAccount.auth_type !== 'password');
+    },
+
     init() {
-      // Nothing to do — data is server-rendered
+      // Data is server-rendered; only the result of a Microsoft sign-in comes back in the URL.
+      const params = new URLSearchParams(window.location.search);
+      const result = params.get('oauth');
+      if (result && Object.prototype.hasOwnProperty.call(this.oauthMessages, result)) {
+        this.showAlert(result === 'connected' ? 'success' : 'error', {{ _("imap_oauth.connect_microsoft")|tojson }}, this.oauthMessages[result]);
+        params.delete('oauth');
+        const query = params.toString();
+        window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
+      }
+    },
+
+    async connectMicrosoft(accountId) {
+      this.connecting = true;
+      try {
+        const resp = await fetch('/api/imap-accounts/oauth/microsoft/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+          body: JSON.stringify(accountId ? { account_id: accountId } : {}),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.authorize_url) {
+          this.showAlert('error', {{ _("imap_oauth.connect_microsoft")|tojson }}, data.detail || this.oauthMessages.failed);
+          return;
+        }
+        window.location.assign(data.authorize_url);
+      } catch (err) {
+        this.showAlert('error', {{ _("imap_oauth.connect_microsoft")|tojson }}, this.oauthMessages.unavailable);
+      } finally {
+        this.connecting = false;
+      }
     },
 
     formatDate(iso) {
@@ -942,6 +1025,10 @@ function imapAccountsApp() {
         // For edits: omit password if blank (backend keeps existing)
         if (this.editingAccount && payload.password === '') {
           delete payload.password;
+        }
+        // A mailbox that signs in with its provider keeps its server and login.
+        if (this.isOAuth) {
+          for (const key of ['host', 'port', 'username', 'password', 'use_ssl']) delete payload[key];
         }
         // Normalise profile_id: empty string → null
         if (payload.profile_id === '' || payload.profile_id === 0) payload.profile_id = null;

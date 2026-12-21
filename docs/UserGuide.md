@@ -308,6 +308,13 @@ In addition to the system-wide IMAP mailboxes configured by the administrator vi
 5. Click **Test Connection** to verify the credentials before saving.
 6. Click **Add Account** to save.
 
+**Microsoft mailboxes (Outlook.com, Hotmail, Microsoft 365):** Microsoft no longer accepts passwords or app
+passwords from mail programs, so these mailboxes cannot be added with the form above. Click
+**Connect Microsoft mailbox** instead, sign in with Microsoft and allow access. DocuElevate adds the mailbox with the
+address you signed in with and keeps the sign-in fresh on its own. If Microsoft ends the sign-in (for example after a
+password change), the mailbox shows an error and a **Sign in again** button. The button only appears when your
+administrator has set up the Microsoft app registration (see [OneDrive setup](OneDriveSetup.md#reading-microsoft-mailboxes-imap-sign-in)).
+
 **Account options:**
 - **Active** — when checked, the mailbox is polled on each cycle; uncheck to pause without deleting.
 - **Delete emails after processing** — when checked, processed emails are permanently deleted from the mailbox instead of being marked as read/labelled.

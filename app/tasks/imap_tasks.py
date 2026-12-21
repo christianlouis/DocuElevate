@@ -35,6 +35,7 @@ from app.utils.einvoice_pdf import embed_invoice_xml, is_xml, pair_mail_parts, p
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
 from app.utils.imap_bodystructure import bodystructure_proves_no_named_attachment, metadata_uid_and_structure
 from app.utils.junk_attachments import is_excluded_attachment
+from app.utils.mail_oauth import account_secret, imap_login
 from app.utils.network import is_private_ip
 
 # Database session for per-user IMAP accounts (imported lazily to avoid circular imports)
@@ -390,7 +391,7 @@ def _pull_user_imap_accounts(*, deadline=None) -> None:
                         host=acct.host,
                         port=acct.port,
                         username=acct.username,
-                        password=_decrypt_imap_password(acct.password),
+                        password=account_secret(acct, db),
                         use_ssl=acct.use_ssl,
                         delete_after_process=acct.delete_after_process,
                         owner_id=acct.owner_id,
@@ -939,7 +940,7 @@ def pull_inbox(
             if use_ssl
             else imaplib.IMAP4(host, port, timeout=IMAP_SOCKET_TIMEOUT_SECONDS)
         )
-        mail.login(username, password)
+        imap_login(mail, username, password)
 
         is_gmail_host = "gmail" in host.lower()
         if is_gmail_host:

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ImapIngestionProfile, UserImapAccount
 from app.utils.allowed_types import DEFAULT_CATEGORIES, FILE_TYPE_CATEGORIES
+from app.utils.mail_oauth import microsoft_configured
 from app.utils.subscription import get_tier, get_user_tier_id
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
@@ -41,6 +42,13 @@ def _serialize_profile(profile: ImapIngestionProfile) -> dict:
         "allowed_categories": categories,
         "is_builtin": profile.is_builtin,
     }
+
+
+def _account_to_response(account: UserImapAccount) -> dict:
+    """Same shape as ``GET /api/imap-accounts/`` so the page and its later API updates agree."""
+    from app.api.imap_accounts import _to_response
+
+    return _to_response(account)
 
 
 @router.get("/imap-accounts")
@@ -92,10 +100,12 @@ async def imap_accounts_page(request: Request, db: Session = Depends(get_db)):
         "imap_accounts.html",
         {
             "request": request,
-            "accounts": accounts,
+            # Serialised like the API (no password, no tokens); raw ORM rows cannot go through ``tojson``.
+            "accounts": [_account_to_response(a) for a in accounts],
             "profiles": [_serialize_profile(p) for p in profiles],
             "categories": categories,
             "default_categories": DEFAULT_CATEGORIES,
+            "microsoft_oauth": microsoft_configured(),
             "current_count": current_count,
             "max_mailboxes": max_mailboxes,
             "can_add": can_add,

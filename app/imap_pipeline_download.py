@@ -14,9 +14,10 @@ import hashlib
 import imaplib
 import json
 import logging
+import secrets
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -28,7 +29,6 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import ImapMessageLedger, IntegrationDirection, IntegrationType, UserImapAccount, UserIntegration
 from app.tasks.imap_tasks import (
-    _decrypt_imap_password,
     _extract_uidvalidity,
     _resolve_categories_for_profile,
     fetch_attachments_and_enqueue,
@@ -38,9 +38,30 @@ from app.tasks.imap_tasks import (
 )
 from app.utils.allowed_types import get_allowed_types_for_categories
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
+from app.utils.mail_oauth import MailOAuthError, XOAuth2Credential, account_secret, imap_login
 from app.utils.network import is_private_ip
 
 logger = logging.getLogger(__name__)
+
+
+def _user_account_secret(account: UserImapAccount, db: Any) -> str | XOAuth2Credential | None:
+    """Password or OAuth token of a per-user account.
+
+    A token refresh is written in its own session, so it never commits the caller's claimed ledger rows.  When the
+    user has to sign in again the poller records that on the account; here the download is only deferred.
+    """
+    if account.auth_type == "password":
+        return account_secret(account)
+    own = SessionLocal()
+    try:
+        fresh = own.query(UserImapAccount).filter(UserImapAccount.id == account.id).first()
+        return account_secret(fresh, own) if fresh else None
+    except MailOAuthError:
+        logger.info("IMAP account %s needs a new sign-in; download deferred", account.id)
+        return None
+    finally:
+        own.close()
+
 
 MIN_WORKDIR_FREE_BYTES = 5 * 1024**3
 DOWNLOAD_LEASE_SECONDS = 900
@@ -59,6 +80,7 @@ class _CachedConnection:
     created_at: float
     last_used_at: float
     in_use: bool = False
+    secret: str = field(default="", repr=False)
 
 
 _CONNECTION_CACHE: dict[str, _CachedConnection] = {}
@@ -68,22 +90,33 @@ _CONNECTION_CLEANUP_THREAD: threading.Thread | None = None
 
 
 def _connection_fingerprint(account: dict[str, Any], readonly: bool) -> str:
-    # Keep credentials out of logs and cache keys while invalidating reuse when
-    # the current password or mailbox settings change.
-    secret = hashlib.sha256(str(account.get("password") or "").encode()).hexdigest()
+    """Fingerprint the non-secret mailbox settings used to decide connection reuse.
+
+    The secret is deliberately left out; it is compared separately with
+    :func:`_reusable_secret` so credentials never enter a hash or cache key.
+    """
     return hashlib.sha256(
         json.dumps(
             [
                 account.get("host"),
                 account.get("port"),
                 account.get("username"),
-                secret,
                 account.get("use_ssl", True),
                 readonly,
             ],
             sort_keys=True,
         ).encode()
     ).hexdigest()
+
+
+def _reusable_secret(account: dict[str, Any]) -> str:
+    """Return the password that a cached connection must match to be reused.
+
+    OAuth credentials rotate their access token every hour while the logged-in
+    session stays valid, so they do not invalidate a cached connection.
+    """
+    password = account.get("password")
+    return password if isinstance(password, str) else ""
 
 
 def _close_connection(entry: _CachedConnection) -> None:
@@ -173,11 +206,13 @@ def _open_or_reuse_connection(
     _start_connection_cleanup()
     now = time.monotonic()
     fingerprint = _connection_fingerprint(account, readonly)
+    secret = _reusable_secret(account)
     cache_key = account_ref
     with _CONNECTION_CACHE_LOCK:
         entry = _CONNECTION_CACHE.get(cache_key)
         if entry and (
             entry.fingerprint != fingerprint
+            or not secrets.compare_digest(entry.secret.encode(), secret.encode())
             or now - entry.created_at >= int(settings.imap_pipeline_connection_ttl_seconds)
             or now - entry.last_used_at >= int(settings.imap_pipeline_connection_idle_seconds)
         ):
@@ -236,14 +271,14 @@ def _open_or_reuse_connection(
         else imaplib.IMAP4(host, port, timeout=IMAP_SOCKET_TIMEOUT_SECONDS)
     )
     try:
-        mail.login(account["username"], account["password"])
+        imap_login(mail, account["username"], account["password"])
         folder = find_all_mail_folder(mail) if "gmail" in host.lower() else "INBOX"
         folder = folder or "INBOX"
         status, select_data = mail.select(f'"{folder}"' if "gmail" in host.lower() else folder, readonly=readonly)
         if status != "OK":
             raise imaplib.IMAP4.error("mailbox select failed")
         uidvalidity = _extract_uidvalidity(mail, select_data)
-        entry = _CachedConnection(mail, fingerprint, folder, uidvalidity, now, now, True)
+        entry = _CachedConnection(mail, fingerprint, folder, uidvalidity, now, now, True, secret)
         evicted: _CachedConnection | None = None
         with _CONNECTION_CACHE_LOCK:
             if cache_key not in _CONNECTION_CACHE and len(_CONNECTION_CACHE) >= MAX_CACHED_CONNECTIONS:
@@ -364,7 +399,7 @@ def _account_from_ref(db, account_ref: str) -> dict[str, Any] | None:
             "host": account.host,
             "port": account.port,
             "username": account.username,
-            "password": _decrypt_imap_password(account.password),
+            "password": _user_account_secret(account, db),
             "use_ssl": account.use_ssl,
             "delete_after_process": account.delete_after_process,
             "profile_id": account.profile_id,

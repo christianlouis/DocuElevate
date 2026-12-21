@@ -2,6 +2,7 @@ import imaplib
 import logging
 from typing import Any
 
+from app.utils.mail_oauth import XOAuth2Credential, imap_login
 from app.utils.network import is_private_ip
 
 logger = logging.getLogger(__name__)
@@ -19,7 +20,9 @@ def _shutdown_imap_connection(mail: imaplib.IMAP4) -> None:
         logger.debug("Failed to shut down IMAP connection", exc_info=True)
 
 
-def test_imap_connection(host: str, port: int, username: str, password: str, use_ssl: bool) -> dict[str, Any]:
+def test_imap_connection(
+    host: str, port: int, username: str, password: str | XOAuth2Credential, use_ssl: bool
+) -> dict[str, Any]:
     """Attempt to connect and log in to the IMAP server.
 
     Returns a dict with ``{"success": bool, "message": str}``.
@@ -37,7 +40,7 @@ def test_imap_connection(host: str, port: int, username: str, password: str, use
         )
 
         try:
-            mail.login(username, password)
+            imap_login(mail, username, password)
             mail.logout()
         except Exception:
             _shutdown_imap_connection(mail)

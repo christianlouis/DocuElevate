@@ -138,17 +138,15 @@ is.
 <!-- generated:waiting -->
 | Issue | What is waiting | Milestone | Priority |
 |---|---|---|---|
-| #1592 | Verify that production runs in multi-user mode before anyone else gets a login | Kernjob | critical |
-| #880 | Extraction evaluation harness (datasets + metrics + regressions) | Kernjob | high |
 | #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
+| #1513 | Restore drill: bring production back from backup once, and time it | Kernjob | high |
 | #1593 | Give a login to a Tribe member who exists only as a profile | Mitglieder an Bord | high |
-| #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | Kernjob | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
-| #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
+| #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | Kernjob | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -191,58 +189,55 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 1 in progress, 3 ready, 1 blocked, 3 needs decision.
+Open: 2 in progress, 3 ready, 1 blocked, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1513 | Restore drill: bring production back from backup once, and time it | in progress | high |
-| #1566 | Remove Evernote as a destination | ready | high |
-| #1045 | Add provider-aware connection tests for Watch Folder integrations | ready | medium |
-| #1195 | Handle configured Uptime Kuma ping failures without noisy worker errors | ready | low |
+| #880 | Extraction evaluation harness (datasets + metrics + regressions) | in progress | high |
+| #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
+| #1706 | Move deleted documents to a trash with undo and restore for 30 days | ready | high |
+| #1703 | Files stored as PDF that are really XML, base64 text or ZIP | ready | medium |
+| #1709 | Use a user's own metadata corrections as examples for later documents from the same sender | ready | medium |
 | #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
-| #1592 | Verify that production runs in multi-user mode before anyone else gets a login | needs decision | critical |
-| #880 | Extraction evaluation harness (datasets + metrics + regressions) | needs decision | high |
-| #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | needs decision | high |
+| #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
+| #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | needs decision | low |
 
 ### Trennung
 
-Epic: #1142. Open: 4 ready, 1 needs decision, 1 needs concept.
+Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1145 | Carve-out: review the dry-run results and deliver copies to each person's storage | ready | high |
-| #1147 | Owner-controlled document privacy inside a strictly isolated Tribe | ready | high |
-| #1394 | Merge single-page scans of one document into one PDF | ready | high |
-| #1399 | Detect missing pages and sort out superseded rescans | ready | high |
+| #1147 | Owner-controlled document privacy inside a strictly isolated Tribe | in progress | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | needs decision | high |
 | #1555 | AI key per person: training opt-in only for the owner's own documents | needs concept | medium |
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 5 ready, 1 blocked, 1 needs decision, 1 needs concept.
+Epic: #1538. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
-| #1614 | Add a command to move a lite install to the full setup | ready | medium |
-| #1616 | Hide features whose services are off on lite instances | ready | medium |
+| #1707 | Let network scanners deliver scans over SFTP into a user's inbox | ready | medium |
+| #1711 | Compute document embeddings locally on the CPU (ONNX) as an option | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
 | #1615 | Run the lite image smoke test in CI | needs decision | medium |
+| #1663 | Verify a common recovery point for PostgreSQL and document storage | needs concept | high |
+| #1664 | Define a volume-only restore into an isolated test namespace | needs concept | high |
 | #1134 | Make a fresh Docker install complete, guided, and multi-user safe | needs concept | medium |
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 4 ready, 4 blocked, 1 needs concept.
+Epic: #1583. Open: 1 ready, 5 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1578 | Agent-readable companion file: Markdown with YAML header next to every PDF, plus a monthly index | ready | high |
-| #1579 | Context profile per person: calendar (ICS), employer, business, objects as parameters | ready | high |
-| #1580 | API tokens with scopes for agents | ready | high |
 | #1605 | Destinations per document type: keep a class of documents out of a destination | ready | high |
 | #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | blocked | high |
+| #1578 | Agent-readable companion file: Markdown with YAML header next to every PDF, plus a monthly index | blocked | high |
 | #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
 | #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
@@ -250,53 +245,40 @@ Epic: #1583. Open: 4 ready, 4 blocked, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 3 ready, 7 blocked, 5 needs concept.
+Epic: #1624. Open: 5 blocked, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1629 | Accounts list: learn from filed documents which bank accounts and cards a person has | ready | high |
-| #1649 | Receipt inbox by mail: send confirmed tax receipts with telling file names to WISO Steuer-Box or Lexware | ready | high |
-| #1619 | Print a year file as a ready-to-file binder with cover, index, tab sheets and stamped receipts | ready | low |
-| #1617 | Offer an opinionated default filing structure: year files and permanent files, private and business, one folder per property | blocked | high |
-| #1621 | Property year file: complete and checkable, so an external tool can do the statement | blocked | high |
 | #1630 | Monthly fetch checklist: per account, where to go and what to download | blocked | high |
-| #1581 | Tax entry: purpose, object, share and reason | blocked | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
+| #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | blocked | medium |
 | #1632 | Read bank lines from statement PDFs and CSV exports | blocked | medium |
 | #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | blocked | medium |
-| #1610 | Propose a folder structure for an unstructured archive and write it as sorted copies | needs concept | high |
-| #1620 | Monthly receipts session: remind, fetch the bank statement, confirm pre-sorted documents | needs concept | high |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
-| #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 10 ready, 1 needs decision, 2 needs concept.
+Epic: #1603. Open: 6 ready, 1 needs decision, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1594 | Keep the Tribe invitation through sign-in with a public invitation page | ready | high |
-| #1596 | Stop members from redirecting a destination that uses someone else's cloud account | ready | high |
 | #1597 | Show invited members a three-card welcome instead of the eight-step setup wizard | ready | high |
-| #1599 | Add folder templates to destinations, starting with {Eingangsjahr}ff (year folders that switch on 1 January) | ready | high |
 | #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | ready | medium |
 | #1598 | Tell every user in plain words where their documents are stored | ready | medium |
 | #1600 | Check the folder structure when a destination is created and suggest a template | ready | medium |
-| #1609 | Let users define their own topic folders and file into them with a {Bereich} placeholder | ready | medium |
 | #1601 | Warn in December when a destination still writes into a fixed year folder | ready | low |
-| #1608 | Recommend a document scanner in the scanner guide, neutral and without affiliate tags by default | ready | low |
 | #1593 | Give a login to a Tribe member who exists only as a profile | needs decision | high |
 | #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login
 
-Epic: #1591. Open: 2 ready, 5 blocked.
+Epic: #1591. Open: 1 ready, 5 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1585 | Answer every "Needs you" item through one question model with fixed answers | ready | high |
 | #1626 | Let a Tribe admin connect the app for a member without a password | ready | medium |
 | #1586 | Answer a single open question from a link without signing in | blocked | high |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
@@ -304,53 +286,32 @@ Epic: #1591. Open: 2 ready, 5 blocked.
 | #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
 | #1589 | Answer questions from webhooks, API tokens and the calendar feed | blocked | low |
 
-### Nach dem Ablegen
-
-Epic: #1522. Open: 4 ready.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1559 | E-invoices: read plain XML and mails with PDF plus XML (ZUGFeRD, Factur-X, XRechnung) | ready | high |
-| #1527 | Payment QR code: scan with the banking app instead of typing the IBAN | ready | low |
-| #1528 | Facts for documents already filed: opt-in backfill with a cost estimate | ready | low |
-| #1531 | Contracts and fixed costs: one overview with term, price and cancel-by date | ready | low |
-
 ### Mobile
 
-Epic: #1492. Open: 3 needs decision.
+Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | in progress | medium |
 | #1498 | App: crash and error reporting | needs decision | high |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | needs decision | medium |
-| #1520 | App: use a phone folder (Downloads, Files) as a source and sort what is in it | needs decision | medium |
 
 ### Einstieg
 
-Epic: #1532. Open: 2 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 1 in progress, 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1704 | Connect a Microsoft mailbox for mail intake by signing in (OAuth, no password) | in progress | high |
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
+| #1705 | Connect a Gmail mailbox for mail intake by signing in with Google (OAuth) | ready | medium |
+| #1708 | Import an existing Paperless-ngx archive with its metadata | ready | medium |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
 | #1625 | Give self-employed people their own landing page and story | needs concept | medium |
-
-### Oberfläche
-
-Epic: #1416. Open: 4 ready, 2 needs concept.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1623 | Start page: ask "Was willst du heute machen?" and show only task cards | ready | high |
-| #1407 | Admin: account detail page with usage, documents, integrations and sessions | ready | medium |
-| #1406 | Move existing admin pages into the admin layout and under /admin | ready | low |
-| #1568 | Admin statistics page: documents per year, without date, without embedding | ready | low |
-| #1412 | Setup area: sources, destinations and rules in one place | needs concept | medium |
-| #1415 | Settings: split the single page into grouped admin pages | needs concept | low |
 
 ### SaaS
 
@@ -371,9 +332,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 1 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #866, #865, #864, #863. Open: 1 ready, 11 needs concept, 13 parked.
+Epic: #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 13 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710
 <!-- /generated:milestones -->
 
 ## Already done
