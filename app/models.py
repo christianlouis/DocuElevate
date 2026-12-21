@@ -2645,3 +2645,36 @@ class ReceiptReminder(Base):
     week = Column(Integer, nullable=False, default=1, server_default="1")
     last_sent_month = Column(String(7), nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ArchiveSortRun(Base):
+    """One run of "sort the archive as copies" (#1610): the stored dry-run plan of an imported Dropbox archive."""
+
+    __tablename__ = "archive_sort_runs"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id"), nullable=False, index=True)
+    #: Slice in days (newest documents), None = the whole archive.
+    days = Column(Integer, nullable=True)
+    #: queued, running, done, failed
+    state = Column(String(12), nullable=False, default="queued", server_default="queued")
+    total = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ArchiveSortItem(Base):
+    """One file of an archive sort run: copy *source_path* to *target_path*; the original is never touched."""
+
+    __tablename__ = "archive_sort_items"
+    __table_args__ = (UniqueConstraint("run_id", "source_path", name="uq_archive_sort_item_source"),)
+
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("archive_sort_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, nullable=True)
+    source_path = Column(Text, nullable=False)
+    target_path = Column(Text, nullable=False)
+    #: pending, copied, exists (target was already there, left alone), failed
+    state = Column(String(12), nullable=False, default="pending", server_default="pending", index=True)
+    error = Column(String(255), nullable=True)

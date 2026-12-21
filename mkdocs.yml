@@ -52,6 +52,7 @@ nav:
       - Start Your Assistant on a Property Year: howto/PropertyYearFile.md
       - Receipts for DATEV: howto/DatevExport.md
       - Monthly Receipts Session: howto/ReceiptsSession.md
+      - Sort an Archive as Copies: howto/ArchiveSort.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md

@@ -30,6 +30,16 @@ async def merge_review_page(request: Request):
     )
 
 
+@router.get("/files/archive-sort")
+@require_login
+async def archive_sort_page(request: Request):
+    """Sort an imported archive as copies (#1610); the data comes from ``/api/archive-sort``."""
+    return templates.TemplateResponse(
+        "files/archive_sort.html",
+        {"request": request, "app_version": settings.version},
+    )
+
+
 def count_open_merge_proposals(db: Session, request: Request) -> int:
     """Count the user's merge proposals that still wait for a decision."""
     owner_id = get_current_owner_id(request)

@@ -2797,6 +2797,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "archive_sort_enabled": {
+        "category": "Processing",
+        "description": (
+            "Allow users to copy an imported Dropbox archive into the recommended folder tree under "
+            "/DocuElevate sortiert. Preview and dry run work without it; originals are never moved (default: off)."
+        ),
+        "description_key": "archive_sort.setting_enabled",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "image_description_max_pages": {
         "category": "Processing",
         "description": "Maximum pages sent as images for one picture description (default 4).",

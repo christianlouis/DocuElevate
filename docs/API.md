@@ -1987,6 +1987,15 @@ The monthly round through the documents of one intake month (#1620, see [Monthly
 - `POST /api/receipt-months/{month}/close` closes the month (`closed_gaps` when a statement is missing or something is unclear or unconfirmed); `POST /api/receipt-months/{month}/reopen` opens it again.
 - `GET /api/receipt-months/reminder` and `PUT /api/receipt-months/reminder` (`{"enabled", "weekday": 0-6, "week": 1-5}`, 5 = last) read and set the reminder; off by default.
 
+### Sort an archive as copies
+
+An imported Dropbox archive sorted into the recommended tree, as copies (#1610, see [Sort an Archive as Copies](howto/ArchiveSort.md)). Only the caller's own integrations and documents; another person's archive or run answers 404.
+
+- `GET /api/archive-sort/sources` lists the caller's integrations with imported Dropbox files (`integration_id`, `name`, `files`) and `enabled` (the `ARCHIVE_SORT_ENABLED` switch).
+- `GET /api/archive-sort/preview?integration_id=&days=` returns `total`, `folders` (`folder`, `count`, `examples`) and `samples` (`title`, `source_path`, `folder`, `reason`: `placed`, `no_place`, `not_processed`). `days` limits it to the newest documents.
+- `GET /api/archive-sort/plan.csv?integration_id=&days=` is the dry run: `source_path;target_path`, every file once, targets under `/DocuElevate sortiert`.
+- `POST /api/archive-sort/runs` with `{"integration_id", "days", "expected_total"}` stores the plan and starts copying (403 when switched off, 409 when the archive changed since the dry run). `GET /api/archive-sort/runs/{id}` shows `state` and `counts` per item state (`pending`, `copied`, `exists`, `failed`).
+
 ## Year binder
 
 A print-ready PDF of one year (`/binder`, see [Print a year as a binder](howto/YearBinder.md)): cover, index, a tab sheet per section with a QR code, and every document stamped with its receipt and section number. Only your own documents; duplicates once.
