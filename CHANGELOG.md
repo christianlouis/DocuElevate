@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.1 (2026-12-21)
+
+### Features
+
+- **filing**: Recommended default structure with {Standardablage}
+  ([#1692](https://github.com/christianlouis/DocuElevate/pull/1692),
+  [`5a9bb7f`](https://github.com/christianlouis/DocuElevate/commit/5a9bb7f313d32b008f079859462a1579514abc22))
+
+
+## v0.274.0 (2026-12-21)
+
+
 ## v0.273.4 (2026-12-21)
 
 ### Features

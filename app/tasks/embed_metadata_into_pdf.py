@@ -438,6 +438,12 @@ def embed_metadata_into_pdf(
                             )
                             # A row without an id is new; an existing pending item keeps its id.
                             new_review_item = review_item is not None and review_item.id is None
+                            if review_item is None:
+                                # Recommended structure (#1617): a year file without a reliable date is
+                                # reviewed instead of filed under a guessed year.
+                                from app.utils.default_tree import enqueue_date_review
+
+                                new_review_item = enqueue_date_review(db, file_record, stored) is not None
                     db.commit()
                     if new_review_item:
                         from app.utils.attention_push import notify_attention

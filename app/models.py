@@ -131,6 +131,8 @@ class TribeSettings(Base):
     ai_key_encrypted = Column(Text, nullable=True)
     # Default topic folders for members without their own list (#1609): JSON list of names.
     topic_folders = Column(Text, nullable=True)
+    # Default filing structure for members without their own choice (#1617): simple / recommended, NULL = simple.
+    filing_structure = Column(String(20), nullable=True)
     ai_key_set_by = Column(String, nullable=True)
     updated_by = Column(String, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
@@ -1337,6 +1339,8 @@ class UserProfile(Base):
     stripe_customer_id = Column(String(64), nullable=True)
     # Own topic folders (#1609): JSON list of up to 30 names the AI chooses from; NULL = none.
     topic_folders = Column(Text, nullable=True)
+    # Filing structure (#1617): "simple" or "recommended"; NULL = the Tribe default, else simple.
+    filing_structure = Column(String(20), nullable=True)
     # Legal acknowledgements for OAuth/social accounts, which do not pass
     # through LocalUser signup.
     terms_accepted_version = Column(String(64), nullable=True)

@@ -160,6 +160,13 @@
       <textarea id="tribe-topics" x-model="topicsText" rows="6"
                 class="block w-full rounded-md border-gray-300 text-sm shadow-sm dark:bg-gray-700"></textarea>
       <p class="text-xs text-gray-500">{{ _("topic_folders.list_help") }}</p>
+      <label for="tribe-filing-structure" class="block text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("filing_structure.card") }}</label>
+      <select id="tribe-filing-structure" x-model="filingStructure"
+              class="block w-full rounded-md border-gray-300 text-sm shadow-sm dark:bg-gray-700">
+        <option value="simple">{{ _("filing_structure.simple") }}</option>
+        <option value="recommended">{{ _("filing_structure.recommended") }}</option>
+      </select>
+      <p class="text-xs text-gray-500">{{ _("filing_structure.tribe_help") }}</p>
       <button type="submit" :disabled="busy"
               class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
         {{ _("tribe_manage.save") }}
@@ -249,7 +256,7 @@ function tribeManage() {
   return {
     members: [], invitations: [], key: null, busy: false, notice: '', noticeError: false,
     draft: { invitee_id: '', role: 'member' }, inviteLink: '',
-    aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '',
+    aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '', filingStructure: 'simple',
     keyForm: { provider: '', model: '', api_key: '' },
 
     say(text, isError) { this.notice = text; this.noticeError = !!isError; },
@@ -279,6 +286,7 @@ function tribeManage() {
           this.request(api + '/topic-folders'),
         ]);
         this.topicsText = (topics.topics || []).join('\n');
+        this.filingStructure = topics.filing_structure || 'simple';
         this.members = members;
         this.invitations = invitations;
         this.aiDefault = settings.ai_default_enabled === null ? 'inherit' : (settings.ai_default_enabled ? 'on' : 'off');
@@ -358,7 +366,8 @@ function tribeManage() {
 
     saveTopics() {
       const topics = this.topicsText.split('\n').map(s => s.trim()).filter(Boolean);
-      return this.run(() => this.request(api + '/topic-folders', { method: 'PUT', body: { topics } }));
+      const body = { topics, filing_structure: this.filingStructure };
+      return this.run(() => this.request(api + '/topic-folders', { method: 'PUT', body }));
     },
 
     saveKey() {

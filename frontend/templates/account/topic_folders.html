@@ -7,6 +7,28 @@
   {{ ui.page_header(_("account.nav.topic_folders"), subtitle=_("topic_folders.intro"), icon="fas fa-folder-tree") }}
   <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
   <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+  {% call ui.card(_("filing_structure.card")) %}
+    <form class="space-y-3" @submit.prevent="save()">
+      <fieldset class="space-y-2">
+        <legend class="text-sm text-gray-600">{{ _("filing_structure.intro") }}</legend>
+        <label class="flex items-start gap-2 text-sm text-gray-800">
+          <input type="radio" name="filing-structure" value="" x-model="structure" class="mt-1" />
+          <span>{{ _("filing_structure.inherit") }}</span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-gray-800">
+          <input type="radio" name="filing-structure" value="simple" x-model="structure" class="mt-1" />
+          <span>{{ _("filing_structure.simple") }}</span>
+        </label>
+        <label class="flex items-start gap-2 text-sm text-gray-800">
+          <input type="radio" name="filing-structure" value="recommended" x-model="structure" class="mt-1" />
+          <span>{{ _("filing_structure.recommended") }}</span>
+        </label>
+      </fieldset>
+      <p class="text-sm text-gray-600">{{ _("filing_structure.example") }}</p>
+      <p class="text-sm text-gray-600">{{ _("filing_structure.placeholder_help") }}</p>
+      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+    </form>
+  {% endcall %}
   {% call ui.card(_("topic_folders.card")) %}
     <form class="space-y-3" @submit.prevent="save()">
       <label for="own-topics" class="block text-sm font-medium text-gray-700">{{ _("topic_folders.list_label") }}</label>
@@ -24,7 +46,7 @@ function topicFolders() {
   const messages = {{ {"saved": _("topic_folders.saved"), "failed": _("topic_folders.failed")} | tojson }};
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   return {
-    text: '', busy: false, status: '', error: '',
+    text: '', structure: '', busy: false, status: '', error: '',
     async call(method, body) {
       const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
       if (body !== undefined) {
@@ -38,7 +60,9 @@ function topicFolders() {
     },
     async load() {
       try {
-        this.text = ((await this.call('GET')).topics || []).join('\n');
+        const data = await this.call('GET');
+        this.text = (data.topics || []).join('\n');
+        this.structure = data.filing_structure || '';
       } catch (e) {
         this.error = messages.failed + ' ' + e.message;
       }
@@ -47,7 +71,9 @@ function topicFolders() {
       this.busy = true; this.status = ''; this.error = '';
       try {
         const topics = this.text.split('\n').map(s => s.trim()).filter(Boolean);
-        this.text = ((await this.call('PUT', { topics })).topics || []).join('\n');
+        const data = await this.call('PUT', { topics, filing_structure: this.structure });
+        this.text = (data.topics || []).join('\n');
+        this.structure = data.filing_structure || '';
         this.status = messages.saved;
       } catch (e) {
         this.error = messages.failed + ' ' + e.message;

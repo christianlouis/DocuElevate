@@ -4086,5 +4086,14 @@
   "einvoice.pdf.method_card": "Card",
   "einvoice.pdf.method_unknown": "Not stated",
   "einvoice.pdf.lines": "Items",
-  "einvoice.pdf.more_lines": "… and {count} more items (see the attached XML)."
+  "einvoice.pdf.more_lines": "… and {count} more items (see the attached XML).",
+  "filing_structure.card": "Filing structure",
+  "filing_structure.intro": "Choose how new documents are placed when a destination folder uses {Standardablage}.",
+  "filing_structure.inherit": "Use the default of my Tribe (simple when it has none)",
+  "filing_structure.simple": "Simple: one folder per year",
+  "filing_structure.recommended": "Recommended structure: permanent files apart from year files, private apart from business, one folder per property",
+  "filing_structure.example": "Examples: Privat/Dauerakte/Versicherungen, Privat/2026/Steuer, Geschäftlich/2026/Bank/03, Immobilie Gartenweg/2026/Hausgeld und Nebenkosten. Business folders appear when your context profile says you run a business; property folders for the objects in your context profile.",
+  "filing_structure.placeholder_help": "Use {Standardablage} as a whole folder in a destination, for example /Ablage/{Standardablage}. Documents without a date go to \"Ohne Jahr\" and onto the review list. Filed documents do not move.",
+  "filing_structure.tribe_help": "Applies to members who have not chosen their own structure.",
+  "review.no_date": "No document date: check the date so it can be filed in the right year"
 }

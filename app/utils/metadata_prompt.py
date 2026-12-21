@@ -32,11 +32,14 @@ _LEADING_DATE_RE = re.compile(
 _MIN_PLAUSIBLE_YEAR = 1900
 
 
-def build_metadata_prompt(text: str, topics: list[str] | None = None) -> str:
+def build_metadata_prompt(text: str, topics: list[str] | None = None, filing: Any = None) -> str:
     """Return the user prompt that asks the AI provider for document metadata as JSON.
 
-    With *topics* (#1609) the model also picks one topic folder from that list.
+    With *topics* (#1609) the model also picks one topic folder from that list. With *filing* (a
+    :class:`app.utils.default_tree.FilingConfig` that is enabled, #1617) it also places the document in the
+    recommended structure.
     """
+    from app.utils.default_tree import prompt_rule as filing_rule
     from app.utils.topic_folders import prompt_rule
 
     return (
@@ -78,7 +81,8 @@ def build_metadata_prompt(text: str, topics: list[str] | None = None) -> str:
         "16. **summary**: Two to three plain sentences in the document's language that say what this document is "
         "and what it is about, for a reader who has not opened it. No addresses, account numbers or other "
         "personal identifiers.\n"
-        f"{prompt_rule(topics or [])}\n"
+        f"{prompt_rule(topics or [])}"
+        f"{filing_rule(filing) if filing is not None else ''}\n"
         "### Important Rules:\n"
         "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
         "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"
@@ -104,11 +108,11 @@ def build_metadata_prompt(text: str, topics: list[str] | None = None) -> str:
     )
 
 
-def build_metadata_messages(text: str, topics: list[str] | None = None) -> list[dict[str, str]]:
+def build_metadata_messages(text: str, topics: list[str] | None = None, filing: Any = None) -> list[dict[str, str]]:
     """Return the chat messages for one metadata request."""
     return [
         {"role": "system", "content": METADATA_SYSTEM_PROMPT},
-        {"role": "user", "content": build_metadata_prompt(text, topics)},
+        {"role": "user", "content": build_metadata_prompt(text, topics, filing)},
     ]
 
 
