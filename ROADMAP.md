@@ -189,13 +189,12 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 2 in progress, 3 ready, 1 blocked, 2 needs decision.
+Open: 2 in progress, 2 ready, 1 blocked, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | in progress | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
-| #1706 | Move deleted documents to a trash with undo and restore for 30 days | ready | high |
 | #1703 | Files stored as PDF that are really XML, base64 text or ZIP | ready | medium |
 | #1709 | Use a user's own metadata corrections as examples for later documents from the same sender | ready | medium |
 | #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
@@ -214,14 +213,13 @@ Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
-| #1707 | Let network scanners deliver scans over SFTP into a user's inbox | ready | medium |
 | #1711 | Compute document embeddings locally on the CPU (ONNX) as an option | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
 | #1615 | Run the lite image smoke test in CI | needs decision | medium |
@@ -298,15 +296,12 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 1 in progress, 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 2 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1704 | Connect a Microsoft mailbox for mail intake by signing in (OAuth, no password) | in progress | high |
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
-| #1705 | Connect a Gmail mailbox for mail intake by signing in with Google (OAuth) | ready | medium |
-| #1708 | Import an existing Paperless-ngx archive with its metadata | ready | medium |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
@@ -332,9 +327,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 1 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 13 parked.
+Epic: #866, #865, #864, #863. Open: 2 ready, 10 needs concept, 13 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710
 <!-- /generated:milestones -->
 
 ## Already done
