@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feedback>
+ <report_metadata><org_name>mail.example</org_name><report_id>0000000001</report_id>
+  <date_range><begin>1764547200</begin><end>1764633599</end></date_range></report_metadata>
+ <policy_published><domain>example.org</domain><p>none</p></policy_published>
+ <record><row><source_ip>192.0.2.1</source_ip><count>1</count></row></record>
+</feedback>

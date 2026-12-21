@@ -413,6 +413,8 @@ The DocuElevate browser extension uses this endpoint to send files directly from
 **Supported File Types**:
 - Documents: PDF, DOC, DOCX, XLS, XLSX, PPT, PPTX, TXT, CSV, RTF
 - Images: JPG, PNG, GIF, BMP, TIFF, WebP, SVG
+- E-invoices: XRechnung as plain XML (CII or UBL). DocuElevate renders a readable PDF and attaches the XML to it.
+  Any other XML is answered with `415 Unsupported Media Type`.
 
 **POST** `/api/ui-upload`
 

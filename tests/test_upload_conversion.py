@@ -13,7 +13,13 @@ from pypdf import PdfReader
 
 from app.config import settings
 from app.tasks.convert_to_pdf import convert_to_pdf
-from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, get_allowed_types_for_categories
+from app.utils.allowed_types import (
+    ALLOWED_EXTENSIONS,
+    ALLOWED_MIME_TYPES,
+    EINVOICE_EXTENSIONS,
+    EINVOICE_MIME_TYPES,
+    get_allowed_types_for_categories,
+)
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 CONVERSION_REQUIRED = "This format needs the conversion service. Upload a PDF or a supported image."
@@ -38,6 +44,9 @@ def test_picker_and_queue_agree_on_upload_formats(client: TestClient, configured
     mimes, extensions = get_allowed_types_for_categories(["pdf", "images"])
     mimes -= {"image/svg+xml", "image/heic", "image/heif"}
     extensions -= {".svg", ".heic", ".heif"}
+    # E-invoice XML is rendered locally (#1559), so lite instances accept it too.
+    mimes |= EINVOICE_MIME_TYPES
+    extensions |= EINVOICE_EXTENSIONS
     if not configured:
         assert set(picker.split('accept="', 1)[1].split('"', 1)[0].split(",")) == mimes
     for key, expected in (

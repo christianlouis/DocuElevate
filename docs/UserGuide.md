@@ -261,7 +261,8 @@ DocuElevate provides multiple convenient ways to upload documents to the system.
 #### Supported File Types
 - **Documents**: PDF, Word (.doc, .docx), Excel (.xls, .xlsx), PowerPoint (.ppt, .pptx)
 - **Images**: JPEG, PNG, GIF, BMP, TIFF, WebP, SVG, HEIC, HEIF
-- **Text**: Plain text (.txt), CSV, RTF, HTML, XML, Markdown
+- **Text**: Plain text (.txt), CSV, RTF, HTML, Markdown
+- **E-invoices**: XRechnung as plain XML (CII or UBL); any other XML is refused (see [E-invoices](#e-invoices))
 - **Maximum file size**: 500MB per file
 
 ### Drag-and-Drop on Files Page
@@ -534,6 +535,23 @@ as one row each: provider, price per period, since, renews on and cancel by, wit
 policy or price notice with a contract number appears as a suggestion; confirm it, correct the values, merge two
 rows that are the same contract, or mark it ended. The top shows what your active contracts cost per month and the
 next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+
+### E-invoices
+
+An e-invoice carries its values as data, so DocuElevate reads them exactly, without OCR or AI: invoice number, date,
+seller with VAT ID, buyer, net, tax and total, due date, payment method, the seller's IBAN and the service period.
+These values win over what the AI reads; the AI only adds title and tags.
+
+- **PDF with embedded XML** (ZUGFeRD 1.0, ZUGFeRD 2.x / Factur-X in every profile, XRechnung inside a PDF): upload or
+  send it like any PDF.
+- **Plain XRechnung** (XML in CII or UBL syntax, common from public authorities): upload it or send it by mail.
+  DocuElevate makes a readable PDF page from it and attaches the original XML to that PDF.
+- **Mail with a PDF and a separate XML**: both become one document. The XML goes into the PDF with the same name,
+  or into the only PDF of the mail.
+- **Other XML** (for example DMARC reports) is refused on upload and skipped in mail, as before. Watch folders and
+  Dropbox imports still skip XML.
+
+Only invoices you pay by transfer appear under **Deadlines**; invoices paid by direct debit or card do not.
 
 ### Merge single-page scans
 
