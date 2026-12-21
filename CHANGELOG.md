@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.17 (2026-12-21)
+
+### Features
+
+- Local CPU embeddings for similarity and search
+  ([#1716](https://github.com/christianlouis/DocuElevate/pull/1716),
+  [`52e6594`](https://github.com/christianlouis/DocuElevate/commit/52e6594d1e45648027621ad72686ca192ebdc6b4))
+
+
 ## v0.274.16 (2026-12-21)
 
 ### Features
