@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.18 (2026-12-21)
+
+### Features
+
+- **start**: Start page with task cards only
+  ([#1676](https://github.com/christianlouis/DocuElevate/pull/1676),
+  [`4b2b83a`](https://github.com/christianlouis/DocuElevate/commit/4b2b83ace0258fd0a11e0fc2a3620b6be54916b0))
+
+
 ## v0.272.17 (2026-12-21)
 
 ### Features
