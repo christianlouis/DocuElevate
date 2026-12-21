@@ -1085,6 +1085,63 @@ class FactBackfillJob(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
+class Contract(Base):
+    """A running contract of one provider and one contract or customer number (#1531).
+
+    Suggested when a contract, policy or price notice arrives; ``status`` is ``suggested``, ``active`` or
+    ``ended``. ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
+    contract with the same provider and the same reference, never across providers. ``period`` is ``month``,
+    ``quarter``, ``half_year`` or ``year``.
+    """
+
+    __tablename__ = "contracts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    provider = Column(String(200), nullable=False)
+    provider_key = Column(String(200), nullable=False, index=True)
+    kind = Column(String(40), nullable=True)
+    reference = Column(String(200), nullable=True)
+    reference_key = Column(String(200), nullable=True, index=True)
+    price_cents = Column(Integer, nullable=True)
+    currency = Column(String(3), nullable=True)
+    period = Column(String(12), nullable=True)
+    start_date = Column(Date, nullable=True)
+    renews_on = Column(Date, nullable=True)
+    cancel_by = Column(Date, nullable=True)
+    status = Column(String(12), nullable=False, default="suggested", server_default="suggested", index=True)
+    source = Column(String(4), nullable=False, default="ai", server_default="ai")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ContractDocument(Base):
+    """A document that belongs to a contract (#1531)."""
+
+    __tablename__ = "contract_documents"
+    __table_args__ = (UniqueConstraint("contract_id", "file_id", name="uq_contract_documents_contract_file"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(Integer, ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ContractPrice(Base):
+    """An earlier price of a contract, valid until ``valid_until`` (#1531)."""
+
+    __tablename__ = "contract_prices"
+
+    id = Column(Integer, primary_key=True, index=True)
+    contract_id = Column(Integer, ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False, index=True)
+    price_cents = Column(Integer, nullable=False)
+    currency = Column(String(3), nullable=True)
+    period = Column(String(12), nullable=True)
+    valid_until = Column(Date, nullable=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class TaxItem(Base):
     """A document that belongs in the income tax return of a year (#1529).
 

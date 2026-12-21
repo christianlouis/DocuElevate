@@ -1896,6 +1896,25 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 (the API token must belong to that account).
 
 
+## Contracts
+
+A contract groups the documents of one provider with one contract or customer number. When a contract, a policy
+or a price notice is filed (communication type `Vertrag`, a document type naming a contract, policy or price, or a
+`contract_end`, `cancel_by` or `price_change` fact) and has a reference number, DocuElevate joins it to the
+owner's contract with the same provider **and** the same reference, or suggests a new one. Matching never crosses
+providers and never guesses: no reference, no contract. `cancel_by` and `contract_end` facts set the dates; a
+`price_change` fact with an amount sets the new price and keeps the old one in the price history. Contracts a
+person edited keep their values.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. |
+| `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
+| `POST /api/contracts/{id}/merge` | Body `{"other_id": n}`: move the other contract's documents and price history into this one. |
+
+Every endpoint works on the caller's own contracts; another user's get `404`. The page is `/contracts`, linked
+from "Coming up". Writing or sending a cancellation is not part of it.
+
 ## Tax relevance
 
 A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.

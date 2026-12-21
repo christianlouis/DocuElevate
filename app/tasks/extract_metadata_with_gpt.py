@@ -21,6 +21,7 @@ from app.utils.ai_quality import (
     resolve_level,
     superseded_level,
 )
+from app.utils.contracts import attach_document
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
@@ -169,8 +170,19 @@ def _store_facts(file_id: int | None, metadata: dict, raw_facts: object) -> None
             record = db.get(FileRecord, file_id)
             if record is not None:
                 replace_ai_facts(db, record, facts)
+                _attach_contract(db, record, metadata)
     except Exception as exc:  # noqa: BLE001 - facts are optional
         logger.warning("Could not store document facts for file %s (%s)", file_id, type(exc).__name__)
+
+
+def _attach_contract(db, record: FileRecord, metadata: dict) -> None:
+    """Join the document to its contract or suggest one (#1531). A failure here never stops the pipeline."""
+    try:
+        if attach_document(db, record, metadata) is not None:
+            db.commit()
+    except Exception as exc:  # noqa: BLE001 - contracts are optional
+        db.rollback()
+        logger.warning("Could not attach file %s to a contract (%s)", record.id, type(exc).__name__)
 
 
 def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:

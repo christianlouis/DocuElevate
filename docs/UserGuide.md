@@ -527,6 +527,14 @@ Older documents have no dates yet. Open **Account → Calendar**, choose since w
 run would read before you click **Start**. You can stop it any time and continue later; titles and file names of
 those documents stay as they are.
 
+### Contracts
+
+**Contracts** (`/contracts`, linked from the deadlines list) shows insurance, phone, energy, subscriptions and rent
+as one row each: provider, price per period, since, renews on and cancel by, with the newest letter. A contract,
+policy or price notice with a contract number appears as a suggestion; confirm it, correct the values, merge two
+rows that are the same contract, or mark it ended. The top shows what your active contracts cost per month and the
+next three cancel-by dates; a confirmed contract's cancel-by date also appears in your deadlines.
+
 ### Merge single-page scans
 
 Older scans sometimes hold one letter as several files, one page each. Open `/files/merges` (linked from the split proposals page, and from the Documents page while proposals are open):
