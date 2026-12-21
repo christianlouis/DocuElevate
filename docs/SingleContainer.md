@@ -114,7 +114,87 @@ The [LiteLLM](https://docs.litellm.ai/) Python library is already part of DocuEl
 
 ## Moving from lite to the full setup
 
-Lite and full use the same code and data model. To move, stop lite, copy `/data/workdir` and the secrets to the full setup and migrate the SQLite database to PostgreSQL (for example with `pgloader`). A built-in migration command is planned.
+Use matching releases and a **fresh** [Compose setup](DeploymentGuide.md#docker-compose-deployment).
+Run these commands in one shell on the Docker host, from the directory containing the full `docker-compose.yaml`.
+The example assumes the lite container is called `docuelevate` and uses the defaults above. Stop if any step fails.
+
+### 1. Stop lite and back up the entire volume
+
+Make sure you can sign in with a database admin account. The generated lite bootstrap login is separate.
+Let active jobs finish. Keep the stopped container and its volume intact until you have verified the move.
+The backup contains documents and secrets. Keep it private and outside the project directory.
+
+```bash
+docker stop -t 300 docuelevate
+backup=$(mktemp -d "$HOME/docuelevate-lite.XXXXXX")
+docker cp docuelevate:/data/. "$backup/"
+```
+
+### 2. Copy the workdir
+
+Some database rows contain absolute document paths. In the shared `x-docuelevate-service` section of your full
+`docker-compose.yaml`, change `working_dir`, `WORKDIR` and the destination of the `workdir-data` volume from
+`/workdir` to `/data/workdir`. Keep these paths on future upgrades. This lets the API and all workers open old files.
+Copy the contents of lite's `/data/workdir` into the empty full volume.
+
+```bash
+docker compose build api
+docker compose run --rm --no-deps --entrypoint sh -v "$backup:/lite:ro" api -ec '
+  test "$WORKDIR" = /data/workdir
+  grep -q " $WORKDIR " /proc/mounts
+  test -z "$(ls -A "$WORKDIR")"
+  cp -a /lite/workdir/. "$WORKDIR/"
+'
+```
+
+### 3. Preserve the encryption key
+
+The full entrypoint sets `SESSION_SECRET` from the bootstrap volume. Put lite's `/data/secrets/session_secret`
+there **before** starting PostgreSQL, or Compose will generate a new key. Leave `SESSION_SECRET` and `DATABASE_URL`
+unset in the full `.env` so they do not override the bootstrap values.
+
+```bash
+docker compose run --rm --no-deps -v "$backup:/lite:ro" bootstrap sh -ec '
+  test -s /lite/secrets/session_secret
+  test ! -e /bootstrap/session_secret
+  umask 077
+  cat /lite/secrets/session_secret > /bootstrap/session_secret
+'
+```
+
+If you supplied your own `SESSION_SECRET` on lite, skip this command and configure that exact value for all full
+services instead. A different key makes stored credentials unreadable even when every row count matches.
+
+### 4. Start PostgreSQL and copy the database
+
+Keep the API and workers stopped. The command is `docuelevate db copy --from <sqlite-url> --to <postgresql-url>`.
+The image runs it as `python -m app.cli`. Here `DOCUELEVATE_DB_COPY_TO` supplies `--to` from the entrypoint so the
+password stays out of the command line. Use a temporary copy of `/data/db/docuelevate.db` and its write-ahead log
+so SQLite can create any files it needs without changing the backup.
+
+```bash
+docker compose up -d --wait postgres
+docker compose run --rm --no-deps -v "$backup:/lite:ro" api sh -ec '
+  cp -a /lite/db /tmp/db
+  export DOCUELEVATE_DB_COPY_TO="$DATABASE_URL"
+  python -m app.cli db copy --from sqlite:////tmp/db/docuelevate.db
+'
+```
+
+Append `--dry-run` to the Python command to check the source schema, foreign keys and current counts without writing.
+The copy refuses a populated target. **`--force` replaces target rows.** Back up the target before using it.
+The command upgrades the target schema with Alembic, copies the tables in batches and verifies every row count
+before resetting PostgreSQL sequences. If any counts differ, it prints the comparison, rolls back the copy
+and exits with an error. Resolve the problem before starting the full setup.
+
+### 5. Start and verify the full setup
+
+The copy includes users, settings and encrypted credentials. Reapply any settings you supplied through environment
+variables. Meilisearch and Qdrant indexes are outside the database copy.
+
+After a successful copy, run `docker compose up -d`. Sign in with an existing user, open an old document and test
+a saved integration. If verification fails, stop the full setup with `docker compose down` before restarting lite.
+Changes made on the full setup will stay there.
 
 ## Smoke test
 
