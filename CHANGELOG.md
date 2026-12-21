@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.9 (2026-12-21)
+
+### Bug Fixes
+
+- Write picture descriptions in the language of the document
+  ([#1699](https://github.com/christianlouis/DocuElevate/pull/1699),
+  [`c3c17d2`](https://github.com/christianlouis/DocuElevate/commit/c3c17d289bd35ca001a8d6b4db972bf132fc001d))
+
+
 ## v0.274.8 (2026-12-21)
 
 ### Features
