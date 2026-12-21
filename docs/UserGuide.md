@@ -375,6 +375,14 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 - Click **Edit** to update the configuration or credentials.
 - Click **Delete** to permanently remove the integration.
 
+### Learning from your corrections
+
+When the operator switches on `METADATA_LEARN_FROM_CORRECTIONS`, DocuElevate remembers the fields you correct on a
+document (title, sender, recipient, type, tags, date, file name) together with what the AI had suggested. When a
+later document of yours names the same sender, the AI sees your last few corrections for that sender as examples,
+so it does not repeat the same mistake. Only your own corrections are used, never those of other people in your
+Tribe, and no text from other documents is sent along. Fields you had already corrected before are not counted twice.
+
 ### Import an existing Paperless-ngx archive
 
 **Sources and destinations → Import from Paperless-ngx** takes over your Paperless documents with their text,

@@ -995,6 +995,14 @@ class Settings(BaseSettings):
 
     # Feature flags
     allow_file_delete: bool = True  # Default to allowing file deletion from database
+    metadata_learn_from_corrections: bool = Field(
+        default=False,
+        description=(
+            "Remember a user's corrections of AI metadata (title, sender, type, tags, date) and show the most recent "
+            "ones for the same sender to the AI as examples when a later document of that user mentions that sender. "
+            "Off by default because it changes what the AI is asked (#1709)."
+        ),
+    )
     sftp_intake_enabled: bool = Field(
         default=False,
         description=(

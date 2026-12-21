@@ -2978,6 +2978,14 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "metadata_learn_from_corrections": {
+        "category": "AI Provider",
+        "description": "Use each user's own metadata corrections for the same sender as examples for the AI",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "sftp_intake_enabled": {
         "category": "Feature Flags",
         "description": "Offer the built-in SFTP intake service (upload-only logins under /account/sftp)",

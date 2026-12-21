@@ -381,7 +381,11 @@ def extract_metadata_with_gpt(
         provider = build_user_provider(own) if own else get_ai_provider()
         topics = topics_for_file_id(file_id)
         filing = filing_config_for_file_id(file_id)  # recommended structure (#1617), off by default
-        messages = build_metadata_messages(metadata_text, topics, filing)
+        # The user's own earlier corrections for this sender (#1709), off by default.
+        from app.utils.metadata_learning import prompt_section_for_file_id
+
+        corrections = prompt_section_for_file_id(file_id, metadata_text)
+        messages = build_metadata_messages(metadata_text, topics, filing, corrections)
         metadata: dict | None = None
         content = ""
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):

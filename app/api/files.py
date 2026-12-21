@@ -68,6 +68,7 @@ from app.utils.file_status import get_files_processing_status, pending_status_di
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
+from app.utils.metadata_learning import record_corrections
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.pdf_unlock import (
     UNLOCKED_SUFFIX,
@@ -1657,7 +1658,9 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
         .first()
     )
     before = await run_in_threadpool(property_memberships, db, file_id)
+    previous = stored_metadata(record)
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
+    record_corrections(db, record, previous, body.model_dump(exclude_unset=True), record.owner_id or reviewer)
     db.commit()
     await run_in_threadpool(queue_sidecar_refresh, file_id, db)
     # A reassigned document leaves its old property year file (#1621); the new one is refreshed with it.

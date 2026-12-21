@@ -867,6 +867,23 @@ class PaperlessImportObject(Base):
     imported_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
+class MetadataCorrection(Base):
+    """A user's correction of an AI metadata field, used as an example for later documents (#1709)."""
+
+    __tablename__ = "metadata_corrections"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey("files.id", ondelete="SET NULL"), nullable=True, index=True)
+    field = Column(String(40), nullable=False)
+    ai_value = Column(Text, nullable=True)
+    user_value = Column(Text, nullable=True)
+    # Sender as the AI named it (shown in the prompt) and its normalised form for matching.
+    correspondent = Column(String(300), nullable=True)
+    correspondent_key = Column(String(300), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class CorpusLlmDailyUsage(Base):
     """Durable conservative LLM reservations for corpus imports by UTC day."""
 

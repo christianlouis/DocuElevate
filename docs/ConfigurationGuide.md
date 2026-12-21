@@ -1107,6 +1107,7 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 | `OPENAI_MODEL`    | Default model name (used when `AI_MODEL` is not set).                 | `gpt-5-mini`      |
 | `AI_QUALITY_LEVELS` | Server-only JSON list of metadata extraction levels in ascending order. | One `standard` level using `AI_MODEL` or `OPENAI_MODEL` |
 | `AI_QUALITY_DEFAULT_LEVEL` | Key used on new documents, scheduled work and retries. | `standard` when available, otherwise the first configured level |
+| `METADATA_LEARN_FROM_CORRECTIONS` | Remember each user's corrections of AI metadata and give the AI up to 6 recent ones for a sender named in the new document as examples. Only the user's own corrections, never document text. See [Learning from your corrections](UserGuide.md#learning-from-your-corrections). | `false` |
 
 **Supported `AI_PROVIDER` values**: `openai`, `azure`, `anthropic`, `gemini`, `ollama`, `openrouter`, `portkey`, `litellm`
 
