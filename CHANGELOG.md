@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.19 (2026-12-21)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`211490c`](https://github.com/christianlouis/DocuElevate/commit/211490c3ff433c44f4c32e750c5498d884462d00))
+
+### Features
+
+- **lite**: Convert image uploads to PDF without Gotenberg
+  ([#1680](https://github.com/christianlouis/DocuElevate/pull/1680),
+  [`456b95f`](https://github.com/christianlouis/DocuElevate/commit/456b95fc23aefa8097c77ac65e9550431e0832f1))
+
+### Refactoring
+
+- **admin**: Move similarity dashboard to /admin/similarity
+  ([#1678](https://github.com/christianlouis/DocuElevate/pull/1678),
+  [`0394df2`](https://github.com/christianlouis/DocuElevate/commit/0394df203f7672842c3e6923e06f81ab31958fb0))
+
+
 ## Unreleased
 
 ### Refactoring
