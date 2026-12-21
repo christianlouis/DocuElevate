@@ -113,7 +113,7 @@ def test_read_only_file_cannot_retry(client: TestClient, delivery) -> None:
         send.assert_not_called()
 
 
-@pytest.mark.parametrize("provider", ["evernote", "icloud", "notion", "sharepoint", "email", "google_drive"])
+@pytest.mark.parametrize("provider", ["icloud", "notion", "sharepoint", "email", "google_drive"])
 def test_global_options_match_dispatch(client: TestClient, delivery, db_session: Session, provider: str) -> None:
     path, step = delivery
     destination = f"upload_to_{provider}"

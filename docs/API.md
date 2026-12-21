@@ -1873,18 +1873,19 @@ The same switch is on the account page **Calendar** (`/account/calendar`). The f
 
 Manage per-user integrations (sources and destinations). All endpoints require authentication and are scoped to the current user's integrations. Subscription-tier quota enforcement is applied on creation.
 
-The `NOTION` and `EVERNOTE` destination types use the same create, update, and
-connection-test endpoints. Their tokens belong in `credentials`, never `config`:
+The `NOTION` destination type uses the same create, update, and
+connection-test endpoints. Its token belongs in `credentials`, never `config`:
 
 | Type | Configuration | Credentials |
 |------|---------------|-------------|
 | `NOTION` | `data_source_id` or `database_id`, optional `title_property`, `document_url_base`, `attach_pdf` (default false) | `api_token` |
-| `EVERNOTE` | optional `notebook_guid`, `default_tags`, `include_metadata` (default true), `sandbox` (default false) | `auth_token` |
 
 Credentials are encrypted at rest and omitted from responses. Omit `credentials`
 on updates to retain the saved token. Saved connection tests read these tokens
-server-side and create no pages or notes. See [Notion](Notion.md) and
-[Evernote](Evernote.md) for provider setup and limitations.
+server-side and create no pages. See [Notion](Notion.md) for provider setup and limitations.
+
+`EVERNOTE` is retired: creating one returns 400, and switching an existing
+(inactive) Evernote row back on returns 409.
 
 ### Destination size handling
 

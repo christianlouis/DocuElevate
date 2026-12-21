@@ -11,7 +11,7 @@ Matches documents by their original filename against the groups in
 * ``--purge BACKUP`` deletes the quarantine folder of a run once it is clear nothing needs to come back.
 
 Documents under legal hold, or that a user shared, commented on or annotated, are never touched.
-Copies already delivered to storage destinations (Dropbox, Evernote by mail, ...) are not removed.
+Copies already delivered to storage destinations (Dropbox, mail, ...) are not removed.
 
 Run inside a DocuElevate container::
 

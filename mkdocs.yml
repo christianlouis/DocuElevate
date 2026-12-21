@@ -65,8 +65,6 @@ nav:
       - OneDrive: OneDriveSetup.md
       - Amazon S3: AmazonS3Setup.md
       - Notion: Notion.md
-      - Evernote (per-user): Evernote.md
-      - Evernote (global): EvernoteSetup.md
       - Authentication: AuthenticationSetup.md
       - Notifications: NotificationsSetup.md
   - Security:

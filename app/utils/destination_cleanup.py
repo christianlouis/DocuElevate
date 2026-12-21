@@ -24,7 +24,7 @@ Run it *before* ``junk_cleanup --apply``: it reads the delivered file names from
   Notion           move page to trash                                          restore page
   ===============  ==========================================================  ===============================
 
-* E-mail destinations (for example Evernote mail-in) cannot be reached and are only reported.
+* E-mail destinations (for example a mail-in address of a notes app) cannot be reached and are only reported.
 
 A remote item is matched only by its exact delivered name (or, for Notion and Paperless, its exact title) and only
 when no other document of the same owner carries that name, so real documents are never touched.

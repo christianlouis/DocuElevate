@@ -2211,7 +2211,6 @@ def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
         return {}
     from app.tasks.upload_to_dropbox import upload_to_dropbox
     from app.tasks.upload_to_email import upload_to_email
-    from app.tasks.upload_to_evernote import upload_to_evernote
     from app.tasks.upload_to_ftp import upload_to_ftp
     from app.tasks.upload_to_google_drive import upload_to_google_drive
     from app.tasks.upload_to_icloud import upload_to_icloud
@@ -2237,7 +2236,6 @@ def _global_upload_tasks(owner_id: str | None = None) -> dict[str, Any]:
         "upload_to_ftp": upload_to_ftp,
         "upload_to_sftp": upload_to_sftp,
         "upload_to_email": upload_to_email,
-        "upload_to_evernote": upload_to_evernote,
         "upload_to_icloud": upload_to_icloud,
         **({} if settings.multi_user_enabled else {"upload_to_notion": upload_to_notion_global}),
         "upload_to_sharepoint": upload_to_sharepoint,

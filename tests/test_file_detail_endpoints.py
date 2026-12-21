@@ -621,7 +621,7 @@ class TestProcessingFlowComputation:
         assert branches["upload_to_s3"]["can_retry"] is True
 
     def test_flow_includes_all_global_destination_statuses(self, monkeypatch):
-        """Every dispatcher destination, including Notion and Evernote, is visible."""
+        """Every dispatcher destination, including Notion, is visible."""
         from app.config import settings
         from app.views.files import _compute_processing_flow
 
@@ -639,8 +639,6 @@ class TestProcessingFlowComputation:
             MockLog("queue_notion", "in_progress", "Queueing upload to notion"),
             MockLog("queue_notion", "success", "Queued for notion"),
             MockLog("upload_to_notion", "success", "Uploaded to Notion"),
-            MockLog("queue_evernote", "success", "Queued for evernote"),
-            MockLog("upload_to_evernote", "failure", "Evernote upload failed"),
             # A queue log arriving later must not hide the terminal failure.
             MockLog("queue_email", "success", "Queued for email"),
             MockLog("upload_to_email", "failure", "Email delivery failed"),
@@ -654,9 +652,8 @@ class TestProcessingFlowComputation:
 
         assert branches["upload_to_notion"]["label"] == "Notion"
         assert branches["upload_to_notion"]["status"] == "success"
-        assert branches["upload_to_evernote"]["label"] == "Evernote"
-        assert branches["upload_to_evernote"]["status"] == "failure"
-        assert branches["upload_to_email"]["label"] == "Evernote"
+        assert "upload_to_evernote" not in branches
+        assert branches["upload_to_email"]["label"] == "Email"
         assert branches["upload_to_email"]["status"] == "failure"
         assert branches["upload_to_sharepoint"]["label"] == "SharePoint"
         assert branches["upload_to_icloud"]["label"] == "iCloud Drive"

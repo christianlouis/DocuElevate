@@ -151,12 +151,6 @@ def validate_storage_configs() -> dict[str, list[str]]:
         email_issues.append("DEST_EMAIL_DEFAULT_RECIPIENT is not configured")
     issues["email"] = email_issues
 
-    # Validate Evernote
-    evernote_issues = []
-    if not getattr(settings, "evernote_auth_token", None):
-        evernote_issues.append("EVERNOTE_AUTH_TOKEN is not configured")
-    issues["evernote"] = evernote_issues
-
     notion_issues = []
     if not (isinstance(getattr(settings, "notion_api_token", None), str) and settings.notion_api_token.strip()):
         notion_issues.append("NOTION_API_TOKEN is not configured")
@@ -326,7 +320,6 @@ def check_all_configs(*, configured_only: bool = False) -> dict[str, list[str] |
             "nextcloud": ("nextcloud_upload_url", "nextcloud_username", "nextcloud_password"),
             "sftp": ("sftp_host", "sftp_private_key", "sftp_password"),
             "email": ("dest_email_host", "dest_email_default_recipient"),
-            "evernote": ("evernote_auth_token",),
             "notion": ("notion_api_token", "notion_data_source_id", "notion_database_id"),
             "s3": ("s3_bucket_name", "aws_access_key_id", "aws_secret_access_key"),
             "s3_secondary": (

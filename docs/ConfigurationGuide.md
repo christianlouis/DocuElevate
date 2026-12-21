@@ -1753,13 +1753,17 @@ For detailed setup instructions, see the [Google Drive Setup Guide](GoogleDriveS
 | `DEST_EMAIL_SENDER`             | From address for delivered documents (e.g., `"DocuElevate Delivery <docuelevate@example.com>"`). |
 | `DEST_EMAIL_DEFAULT_RECIPIENT`  | Fallback recipient email when none is specified for a delivery task.  |
 
-### Notion and per-user Evernote destinations
+### Notion destinations
 
-Configure [Notion](Notion.md) and [Evernote](Evernote.md) from **Integrations →
-Add destination**. Each connection stores its own encrypted token and settings.
+Configure [Notion](Notion.md) from **Integrations → Add destination**. Each
+connection stores its own encrypted token and settings.
 Notion requires a data source or database ID; PDF attachments are optional.
 Notion document links default to `PUBLIC_BASE_URL`, with an optional per-connection
-HTTPS base URL override. Per-user Evernote does not inherit the global settings below.
+HTTPS base URL override.
+
+Evernote is no longer a destination. On upgrade, existing Evernote connections
+are switched off and kept, so nothing is lost; the integrations list marks them
+as retired. The `EVERNOTE_*` variables are ignored.
 
 ### Size policies for personal destinations
 
@@ -1803,19 +1807,6 @@ The [read-only MCP adapter](MCP.md) runs as a separate local process. Configure
 `DOCUELEVATE_URL` and `DOCUELEVATE_API_TOKEN` in that process's environment.
 Use HTTPS outside localhost and a dedicated, expiring DocuElevate API token.
 No additional server-side database or storage credentials are required.
-
-### Evernote
-
-| **Variable**                  | **Description**                                                     |
-|-------------------------------|---------------------------------------------------------------------|
-| `EVERNOTE_ENABLED`            | Set to `false` to disable Evernote uploads without removing credentials. Default: `true` |
-| `EVERNOTE_AUTH_TOKEN`         | Evernote developer token or OAuth access token used to create notes. |
-| `EVERNOTE_SANDBOX`            | Use Evernote sandbox API endpoints. Default: `false`                 |
-| `EVERNOTE_NOTEBOOK_GUID`      | Optional target notebook GUID. If omitted, Evernote uses the default notebook. |
-| `EVERNOTE_DEFAULT_TAGS`       | Optional comma-separated tags applied to every created note.         |
-| `EVERNOTE_INCLUDE_METADATA`   | Include extracted metadata in the Evernote note body. Default: `true` |
-
-For detailed setup instructions, see the [Evernote Setup Guide](EvernoteSetup.md).
 
 ### OneDrive / Microsoft Graph
 

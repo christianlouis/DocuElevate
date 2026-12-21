@@ -47,7 +47,6 @@ BUILTIN_DESTINATION_LABELS: dict[str, str] = {
     "ftp": "FTP",
     "sftp": "SFTP",
     "email": "Email",
-    "evernote": "Evernote",
     "notion": "Notion",
     "sharepoint": "SharePoint",
     "icloud": "iCloud Drive",

@@ -3794,5 +3794,6 @@
   "carveout.state_withdrawn": "Withdrawn",
   "carveout.withdraw": "Withdraw",
   "carveout.withdraw_confirm": "Mark this copy as withdrawn? The file in the person's storage is not deleted. Delete it there yourself if needed.",
-  "carveout.still_at": "The copy is still at"
+  "carveout.still_at": "The copy is still at",
+  "integrations.retired_evernote": "Evernote is no longer supported as a destination. This destination was switched off and receives nothing. Copies already in Evernote stay there."
 }

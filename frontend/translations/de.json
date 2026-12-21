@@ -2925,6 +2925,7 @@
   "delivery.not_found": "Dokument oder Ziel nicht gefunden.",
   "delivery.busy": "Die Zustellung läuft bereits oder ist abgeschlossen.",
   "integrations.size_optimize": "Kleinere PDF ohne Qualitätsverlust versuchen",
+  "integrations.retired_evernote": "Evernote wird als Ziel nicht mehr unterstützt. Dieses Ziel ist abgeschaltet und bekommt nichts mehr. Kopien, die schon in Evernote liegen, bleiben dort.",
   "integrations.size_policy_hint": "Das Original bleibt unverändert. Links erfordern Zugriff auf DocuElevate. Große PDFs werden für Notion automatisch in Teilen übertragen, innerhalb der Arbeitsplatzgrenze.",
   "integrations.size_limit_label": "Maximale E-Mail-Größe in MiB (optional)",
   "integrations.size_limit_hint": "Gilt für die gesamte E-Mail samt kodiertem Anhang. Der Mailserver kann eine kleinere Grenze vorgeben. Leer lassen, um seine gemeldete Grenze zu verwenden.",

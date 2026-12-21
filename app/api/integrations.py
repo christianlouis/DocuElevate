@@ -30,7 +30,6 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.watch_folder_connection import check_watch_folder
-from app.tasks.upload_to_evernote import test_evernote_connection
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
@@ -592,6 +591,9 @@ def update_integration(
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
     if body.is_active is not None:
+        if body.is_active and integration.integration_type not in _VALID_TYPES:
+            # A retired type (#1566) stays switched off; its row is kept only so nothing is lost.
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This destination type is retired")
         integration.is_active = body.is_active
 
     # Reset last_error so the next operation gives a fresh result
@@ -922,7 +924,6 @@ _CONNECTION_TESTERS: dict[str, Any] = {
     IntegrationType.VECTOR_DATABASE: _test_vector_database_connection,
     IntegrationType.NOTION: test_notion_connection,
 }
-_CONNECTION_TESTERS[IntegrationType.EVERNOTE] = test_evernote_connection
 
 
 @router.post("/{integration_id}/test", summary="Test a saved integration server-side")

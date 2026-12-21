@@ -911,23 +911,6 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
     # Filter out deduplication step if not enabled or if not showing it
     from app.config import settings
 
-    def _email_destination_label() -> str:
-        """Describe email delivery without exposing the configured recipient."""
-        from email.utils import parseaddr
-
-        configured = getattr(settings, "dest_email_default_recipient", None)
-        if not isinstance(configured, str) or not configured.strip():
-            return "Email"
-
-        recipients = [part.strip() for part in configured.replace(";", ",").split(",") if part.strip()]
-        evernote_domains = []
-        for recipient in recipients:
-            _, address = parseaddr(recipient)
-            domain = address.rsplit("@", 1)[-1].strip().lower().rstrip(".") if "@" in address else ""
-            evernote_domains.append(domain == "evernote.com" or domain.endswith(".evernote.com"))
-
-        return "Evernote" if evernote_domains and all(evernote_domains) else "Email"
-
     if not settings.enable_deduplication or not settings.show_deduplication_step:
         stages.pop("check_for_duplicates", None)
         # Update the next pointer for create_file_record
@@ -958,8 +941,7 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
         "upload_to_webdav": "WebDAV",
         "upload_to_ftp": "FTP Storage",
         "upload_to_sftp": "SFTP Storage",
-        "upload_to_email": _email_destination_label(),
-        "upload_to_evernote": "Evernote",
+        "upload_to_email": "Email",
         "upload_to_notion": "Notion",
         "upload_to_sharepoint": "SharePoint",
         "upload_to_icloud": "iCloud Drive",
@@ -973,8 +955,7 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
         "queue_webdav": "WebDAV",
         "queue_ftp": "FTP Storage",
         "queue_sftp": "SFTP Storage",
-        "queue_email": _email_destination_label(),
-        "queue_evernote": "Evernote",
+        "queue_email": "Email",
         "queue_notion": "Notion",
         "queue_sharepoint": "SharePoint",
         "queue_icloud": "iCloud Drive",

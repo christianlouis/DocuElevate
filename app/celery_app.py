@@ -80,7 +80,6 @@ celery.conf.task_routes = {
     # maintenance tasks must remain on their existing queues.
     "app.tasks.upload_to_dropbox.upload_to_dropbox": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_email.upload_to_email": {"queue": settings.celery_upload_queue},
-    "app.tasks.upload_to_evernote.upload_to_evernote": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_ftp.upload_to_ftp": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_google_drive.upload_to_google_drive": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_icloud.upload_to_icloud": {"queue": settings.celery_upload_queue},

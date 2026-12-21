@@ -64,7 +64,6 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DestinationDeliveryPart, FileRecord, IntegrationDirection, IntegrationType, UserIntegration
 from app.tasks.retry_config import UploadTaskWithRetry
-from app.tasks.upload_to_evernote import upload_to_evernote_integration
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
 from app.utils import destination_health
 from app.utils.destination_links import build_destination_link, record_destination_link
@@ -1380,8 +1379,6 @@ _UPLOAD_HANDLERS = {
     IntegrationType.NOTION: upload_to_notion,
 }
 
-_UPLOAD_HANDLERS[IntegrationType.EVERNOTE] = upload_to_evernote_integration
-
 
 # ---------------------------------------------------------------------------
 # Celery task
@@ -1630,8 +1627,6 @@ def upload_to_user_integration(
         elif itype == IntegrationType.NOTION:
             result = handler(file_path, cfg, creds, task_id, file_id=file_id)
             notion_page_created = True
-        elif itype == IntegrationType.EVERNOTE:
-            result = handler(file_path, cfg, creds, task_id, file_id=file_id)
         elif itype == IntegrationType.EMAIL:
             result = handler(file_path, cfg, creds, task_id, file_id=file_id, integration_id=integration_id)
         else:
