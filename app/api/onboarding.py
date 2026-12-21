@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
 from app.database import get_db
 from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegration, UserProfile
+from app.utils.features import legal_pages_enabled
 from app.utils.subscription import TIERS
 from app.utils.tribe_scope import (
     canonical_tribe_name,
@@ -467,16 +468,20 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     preserved.
     """
     user_id = _get_current_user_id(request)
-    if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
-        raise HTTPException(status_code=422, detail="Current terms must be accepted")
-    if not body.accept_privacy or body.privacy_version != CURRENT_PRIVACY_VERSION:
-        raise HTTPException(status_code=422, detail="Current privacy notice must be acknowledged")
+    # At home there are no terms of a service provider, so nothing is asked or recorded.
+    consent_required = legal_pages_enabled()
+    if consent_required:
+        if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
+            raise HTTPException(status_code=422, detail="Current terms must be accepted")
+        if not body.accept_privacy or body.privacy_version != CURRENT_PRIVACY_VERSION:
+            raise HTTPException(status_code=422, detail="Current privacy notice must be acknowledged")
     profile = _get_or_create_profile(db, user_id)
     now = datetime.now(tz=timezone.utc)
-    profile.terms_accepted_version = body.terms_version
-    profile.terms_accepted_at = now
-    profile.privacy_accepted_version = body.privacy_version
-    profile.privacy_accepted_at = now
+    if consent_required:
+        profile.terms_accepted_version = body.terms_version
+        profile.terms_accepted_at = now
+        profile.privacy_accepted_version = body.privacy_version
+        profile.privacy_accepted_at = now
     profile.onboarding_completed = True
     profile.onboarding_completed_at = now
     profile.onboarding_current_step = 8

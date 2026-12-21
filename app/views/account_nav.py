@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.config import settings
-from app.utils.features import feature_switch
+from app.utils.features import feature_switch, home_mode
 
 ACCOUNT_HOME_PATH = "/account"
 
@@ -23,7 +23,7 @@ def billing_configured() -> bool:
 
     The start page uses the same rule to decide whether it shows plan and usage.
     """
-    return bool(settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
+    return bool(not home_mode() and settings.multi_user_enabled and getattr(settings, "stripe_secret_key", None))
 
 
 @dataclass(frozen=True)

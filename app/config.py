@@ -1320,6 +1320,13 @@ class Settings(BaseSettings):
         default=False,
         description="Enable comments and annotations on documents.",
     )
+    home_mode: bool = Field(
+        default=False,
+        description=(
+            "For an installation at home: no advertising start page, no prices and no legal pages of the hosted "
+            "service. Visitors go straight to the sign-in page. The lite image switches this on."
+        ),
+    )
     feature_sharing: bool = Field(
         default=False,
         description=(

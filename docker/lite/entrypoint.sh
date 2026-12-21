@@ -63,6 +63,8 @@ first_start=false
 if [ -z "${ADMIN_PASSWORD:-}" ]; then
   [ -s "$SECRETS_DIR/admin_password" ] || first_start=true
   ADMIN_PASSWORD="$(secret_file admin_password 18)"
+  # The sign-in page tells people where to find the generated password.
+  export DOCUELEVATE_ADMIN_PASSWORD_FILE="$SECRETS_DIR/admin_password"
 fi
 export ADMIN_PASSWORD
 export ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
@@ -81,6 +83,7 @@ export UNOWNED_DOCS_VISIBLE_TO_ALL="${UNOWNED_DOCS_VISIBLE_TO_ALL:-false}"
 export EXTERNAL_HOSTNAME="${EXTERNAL_HOSTNAME:-localhost:8000}"
 export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-http://$EXTERNAL_HOSTNAME}"
 export CELERY_UPLOAD_QUEUE="${CELERY_UPLOAD_QUEUE:-upload_delivery}"
+export HOME_MODE="${HOME_MODE:-true}"
 export DOCUELEVATE_EDITION=lite
 export LITE_WORKER_CONCURRENCY="${LITE_WORKER_CONCURRENCY:-2}"
 export LITE_QUEUES="document_processor,default,celery,pdf_tools,$CELERY_UPLOAD_QUEUE,upload_maintenance,imap_polling,imap_download_backlog,text_repair_backlog,search_index,knowledge_research"

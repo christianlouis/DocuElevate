@@ -1,6 +1,7 @@
 import hashlib
 import inspect
 import logging
+import os
 import pathlib
 from datetime import datetime, timezone
 from functools import wraps
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.responses import RedirectResponse
 
@@ -24,6 +26,7 @@ from app.middleware.rate_limit import check_auth_rate_limit
 # Guards at call-sites ensure they are never *called* in single-user mode.
 from app.models import LocalUser as _LocalUser
 from app.models import UserProfile as _UserProfile
+from app.utils.features import home_mode, legal_pages_enabled
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
 from app.utils.local_auth import build_session_user as _build_session_user
@@ -592,6 +595,32 @@ def get_gravatar_url(email):
     return f"https://www.gravatar.com/avatar/{email_hash}?d=identicon"
 
 
+def _first_password_file() -> str | None:
+    """Return where the generated first password is stored, while it still works.
+
+    The lite image generates the password and names the file. The path is shown on the sign-in page, never
+    the password. As soon as a database admin exists the bootstrap login is off, and so is the hint.
+    """
+    path = os.environ.get("DOCUELEVATE_ADMIN_PASSWORD_FILE")
+    if not path or not home_mode():
+        return None
+    if settings.multi_user_enabled:
+        from app.database import SessionLocal
+
+        try:
+            with SessionLocal() as db:
+                if (
+                    db.query(_LocalUser.id)
+                    .filter(_LocalUser.is_admin.is_(True), _LocalUser.is_active.is_(True))
+                    .first()
+                ):
+                    return None
+        except SQLAlchemyError:
+            logger.warning("[AUTH] Could not check for local admins; hiding the first sign-in hint")
+            return None
+    return path
+
+
 async def login(request: Request):
     """Show login page with appropriate authentication options."""
     # Persist the mobile deep-link redirect URI in the session so it survives
@@ -655,6 +684,10 @@ async def login(request: Request):
             "_": lambda key, **kwargs: _translate(key, current_locale, **kwargs),
             # "Create account" link is only shown when multi-user mode AND local signup are both enabled
             "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
+            "home_mode": home_mode(),
+            "legal_pages": legal_pages_enabled(),
+            "first_password_file": _first_password_file(),
+            "first_username": settings.admin_username,
         },
     )
 

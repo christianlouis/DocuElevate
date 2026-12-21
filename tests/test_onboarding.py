@@ -534,6 +534,20 @@ class TestOnboardingAPI:
     # POST /api/onboarding/complete
     # ------------------------------------------------------------------
 
+    def test_complete_at_home_asks_for_no_consent(self, ob_client_authed, ob_session, monkeypatch):
+        """Home mode has no service provider whose terms could be accepted, so none are recorded."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "home_mode", True)
+        monkeypatch.setattr(settings, "allow_local_signup", False)
+        _make_profile(ob_session, _TEST_USER["sub"])
+        payload = {**_consent_payload(), "accept_terms": False, "accept_privacy": False}
+        assert ob_client_authed.post("/api/onboarding/complete", json=payload).status_code == 200
+        profile = ob_session.query(UserProfile).filter(UserProfile.user_id == _TEST_USER["sub"]).first()
+        ob_session.refresh(profile)
+        assert profile.onboarding_completed is True
+        assert profile.terms_accepted_version is None
+
     def test_complete_rejects_missing_legal_consent(self, ob_client_authed, ob_session):
         _make_profile(ob_session, _TEST_USER["sub"])
         response = ob_client_authed.post(
