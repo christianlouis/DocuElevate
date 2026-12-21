@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.273.1 (2026-12-21)
+
+### Features
+
+- Describe picture-only documents with the AI vision model
+  ([#1687](https://github.com/christianlouis/DocuElevate/pull/1687),
+  [`37aef47`](https://github.com/christianlouis/DocuElevate/commit/37aef47a52a0d99cbecdcff32542ff147e625c30))
+
+
 ## v0.273.0 (2026-12-21)
 
 
