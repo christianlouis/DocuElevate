@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.6 (2026-12-21)
+
+### Features
+
+- **tax**: DATEV export and monthly receipts session
+  ([#1696](https://github.com/christianlouis/DocuElevate/pull/1696),
+  [`4bc68c8`](https://github.com/christianlouis/DocuElevate/commit/4bc68c82f7ba6d4cc0eb0b6cc0957130bed209b3))
+
+
 ## v0.274.5 (2026-12-21)
 
 ### Features
