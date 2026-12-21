@@ -222,6 +222,12 @@ def store_proposal(db, file_id: int, values: dict) -> DocumentSplitProposal:
     row.parts = values.get("parts")
     row.detail = values.get("detail")
     row.detector_version = DETECTOR_VERSION
+    from app.utils.attention_items import KIND_SPLIT, STATE_OBSOLETE, close_for_file, produce_split, safe_produce
+
+    if row.status == STATUS_NEEDS_REVIEW and row.review is None:
+        safe_produce("split", produce_split, db, file_id)  # one question per proposal (#1585)
+    else:
+        close_for_file(db, KIND_SPLIT, file_id, state=STATE_OBSOLETE)
     return row
 
 

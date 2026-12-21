@@ -4170,5 +4170,18 @@
   "property_year.expected.building_insurance": "Building insurance",
   "property_year.expected.service_charge_statement": "Annual service charge statement",
   "property_year.expected.bank_statements": "Bank statements of the property account",
-  "property_year.expected.tenancy_agreement": "Tenancy agreement in force"
+  "property_year.expected.tenancy_agreement": "Tenancy agreement in force",
+  "attention_items.question.review": "Is the information for \"{title}\" right?",
+  "attention_items.question.split": "Is the proposed split of \"{title}\" right?",
+  "attention_items.question.assign_person": "Who gets \"{title}\"?",
+  "attention_items.question.delivery": "\"{title}\" could not be delivered. Try again?",
+  "attention_items.question.fact_due": "\"{label}\" from \"{title}\" is due soon. Done?",
+  "attention_items.option.ok": "Looks right",
+  "attention_items.option.open_web": "Fix in DocuElevate",
+  "attention_items.option.correct": "Split is right",
+  "attention_items.option.wrong": "Split is wrong",
+  "attention_items.option.later": "Later",
+  "attention_items.option.retry": "Try again",
+  "attention_items.option.done": "Done",
+  "attention_items.option.remind_3d": "Remind me in 3 days"
 }

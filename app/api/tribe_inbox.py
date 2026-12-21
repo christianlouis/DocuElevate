@@ -87,18 +87,39 @@ def assign_document(request: Request, tribe_id: str, file_id: int, body: AssignB
     tribe_members = set(members(db, tribe_id))
     if not body.everyone and (not body.user_ids or not set(body.user_ids) <= tribe_members):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose members of this Tribe or everyone")
+    return hand_over(db, record, list(body.user_ids), everyone=body.everyone, actor=actor, channel="web")
+
+
+def hand_over(
+    db: Session,
+    record: FileRecord,
+    user_ids: list[str],
+    *,
+    everyone: bool,
+    actor: str | None,
+    channel: str,
+) -> dict[str, Any]:
+    """Give a waiting document to *user_ids* (first owns it) or the whole Tribe, then deliver it.
+
+    Shared by the inbox page and the question model (#1585); the caller checked that *actor* is an admin of
+    the record's Tribe and that *user_ids* are its members. Commits.
+    """
+    from app.utils.attention_items import KIND_ASSIGN, close_for_file
+
+    file_id = int(record.id)
     already = {record.owner_id, *pending_admins(db, record)}
     previous_owner = record.owner_id
-    if not body.everyone:
+    if not everyone:
         # Vector chunks carry the inbox owner; drop them before the owner changes.
         drop_vector_chunks([record])
     targets = assign(
         db,
         record,
-        audience=AUDIENCE_TRIBE if body.everyone else "person",
-        people=list(body.user_ids),
+        audience=AUDIENCE_TRIBE if everyone else "person",
+        people=list(user_ids),
         reason=REASON_TRIBE_ASSIGNMENT,
     )
+    close_for_file(db, KIND_ASSIGN, file_id, actor=actor, channel=channel)
     db.commit()
     logger.info("Tribe inbox document %s assigned to %d people", file_id, len(targets))
     if record.owner_id != previous_owner and settings.vector_index_enabled:

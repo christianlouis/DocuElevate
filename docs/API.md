@@ -826,6 +826,34 @@ destination and cause (`too_large`, `sign_in`, `unreachable`, `other`) with the 
 
 `page_size` is capped at 100. The lists show at most the newest 500 documents, like the web pages.
 
+### Questions with fixed answers (attention items)
+
+Everything that needs a person is also stored as one question with 2–4 fixed answers (#1585), so every
+channel (web, app, mail link, chat, assistant) answers it the same way and with the same permission check.
+Questions name the document title only, never its text.
+
+| Kind | When it opens | Answers (`key`) | What the answer does |
+|---|---|---|---|
+| `review` | extracted data needs a check | `ok`, `open_web` | `ok` resolves the review like the review page without changes |
+| `split` | a split proposal needs a verdict | `correct`, `wrong`, `later` | stores the verdict like the split review page |
+| `assign_person` | a Tribe intake document waits in the Tribe inbox | `person_1`…`person_3`, `open_web` | gives the document to that member like the Tribe inbox; Tribe admins answer |
+| `delivery` | delivering to a destination failed | `retry`, `open_web` | queues every failed delivery step again |
+| `fact_due` | a date or payment is due within 7 days | `done`, `remind_3d` | marks it done, or hides the question for three days |
+
+`open_web` never changes anything; it returns the page to fix the item on. Resolving a source on its own
+page (review page, Tribe inbox, split page, date list, retry button) closes the matching question too.
+Items that were open before this existed are created by the Celery task
+`app.tasks.attention_backfill.backfill_attention_items` (safe to run more than once).
+
+**GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
+person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
+`options` (`key`, `label`), `agent_may_answer`, `due_at`, `state` and `url`.
+
+**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
+`result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
+answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes
+yet; the MCP channel comes with its own issue.
+
 ### Saved PDF passwords
 
 Use HTTPS and authenticate as the account owner. These routes never return passwords or ciphertext. Shared editors can still enter a one-time password, but saved credentials can only be used on the caller's own files.

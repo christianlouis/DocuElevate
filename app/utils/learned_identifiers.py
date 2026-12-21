@@ -254,6 +254,12 @@ def route_or_learn(db: Session, file_id: int | None) -> str | None:
         person = route_waiting(db, record)
         if person is None:
             learn(db, record)
+        from app.utils.attention_items import KIND_ASSIGN, STATE_OBSOLETE, close_for_file, produce_assign, safe_produce
+
+        if record.assignment_pending:
+            safe_produce("assign_person", produce_assign, db, record)  # ask the Tribe admins (#1585)
+        else:
+            close_for_file(db, KIND_ASSIGN, int(record.id), state=STATE_OBSOLETE)
         db.commit()
         return person
     except Exception as exc:  # noqa: BLE001 - routing help must never block delivery

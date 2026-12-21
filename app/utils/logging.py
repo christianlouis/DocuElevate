@@ -177,12 +177,25 @@ def log_task_progress(
 
             db.commit()
             if status == "failure" and file_id and step_name.startswith("upload_to_"):
+                _open_delivery_question(db, file_id, step_name)
                 _push_delivery_failed(db, file_id)
     except Exception:
         # Database errors in logging should never crash the calling task
         logging.getLogger(__name__).debug(
             f"Failed to log task progress to database: {step_name} - {status}", exc_info=True
         )
+
+
+def _open_delivery_question(db: Any, file_id: int, step_name: str) -> None:
+    """Ask the owner whether to retry a failed delivery (#1585). Never raises."""
+    try:
+        from app.utils.attention_items import produce_delivery
+
+        produce_delivery(db, file_id, step_name)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logging.getLogger(__name__).debug("Delivery question skipped", exc_info=True)
 
 
 def _push_delivery_failed(db: Any, file_id: int) -> None:

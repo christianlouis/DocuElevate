@@ -4,6 +4,7 @@ import logging
 
 from app.celery_app import celery
 from app.database import SessionLocal
+from app.utils.attention_items import produce_due_facts
 from app.utils.fact_reminders import send_due_reminders
 
 logger = logging.getLogger(__name__)
@@ -13,6 +14,11 @@ logger = logging.getLogger(__name__)
 def send_fact_reminders() -> dict[str, int]:
     """Send one message per owner for the facts due today. Idempotent: reminders that went out are marked."""
     with SessionLocal() as db:
+        try:
+            produce_due_facts(db)  # questions for dates due within a week (#1585)
+        except Exception as exc:  # noqa: BLE001 - reminders must still go out
+            db.rollback()
+            logger.warning("Due-date questions failed: %s", type(exc).__name__)
         result = send_due_reminders(db)
     logger.info("Fact reminders: %d owner(s), %d fact(s)", result["owners"], result["facts"])
     return result

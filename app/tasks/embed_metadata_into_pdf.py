@@ -445,6 +445,10 @@ def embed_metadata_into_pdf(
 
                                 new_review_item = enqueue_date_review(db, file_record, stored) is not None
                     db.commit()
+                    if not refile:
+                        from app.utils.attention_items import produce_pending_review, safe_produce
+
+                        safe_produce("review", produce_pending_review, db, file_record)
                     if new_review_item:
                         from app.utils.attention_push import notify_attention
                         from app.utils.user_notification import EVENT_NEEDS_REVIEW

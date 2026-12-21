@@ -1030,6 +1030,43 @@ class DocumentReviewItem(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class AttentionItem(Base):
+    """One question that needs a person, with 2–4 fixed answers (#1585).
+
+    Every "Needs you" source (review, split check, person assignment, failed delivery, due date, agent
+    question) writes one open item per ``kind`` + ``file_id`` + ``owner_id``, so any channel (web, app,
+    mail link, chat, MCP) answers it through :func:`app.utils.attention_items.answer_question` with the
+    same permission check. ``question`` never holds document text beyond the title. ``options`` is a JSON
+    list of ``{key, label}``; ``answerable_by`` is ``"owner"``, ``"tribe_admin"`` or a JSON list of owner
+    ids; ``context`` holds what the action needs (review item id, fact id, failed steps, candidates).
+    ``state`` is ``open``, ``answered``, ``expired`` or ``obsolete``.
+    """
+
+    __tablename__ = "attention_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    kind = Column(String(20), nullable=False, index=True)
+    owner_id = Column(String(255), nullable=True)
+    tribe_id = Column(String(64), nullable=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=True, index=True)
+    question = Column(String(300), nullable=False)
+    options = Column(Text, nullable=False)
+    answerable_by = Column(Text, nullable=False, default='"owner"', server_default='"owner"')
+    agent_may_answer = Column(Boolean, nullable=False, default=True, server_default=true())
+    context = Column(Text, nullable=True)
+    due_at = Column(DateTime(timezone=True), nullable=True)
+    snooze_until = Column(DateTime(timezone=True), nullable=True)
+    state = Column(String(12), nullable=False, default="open", server_default="open")
+    answer_key = Column(String(100), nullable=True)
+    answered_by = Column(String(255), nullable=True)
+    answered_via = Column(String(10), nullable=True)
+    answered_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (Index("ix_attention_items_owner_state", "owner_id", "state"),)
+
+
 class DocumentFact(Base):
     """Something the reader must do or know by a date, taken from a document (#1523).
 
