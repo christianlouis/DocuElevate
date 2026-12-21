@@ -6,12 +6,12 @@ import datetime
 import logging
 
 import redis as redis_lib
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
-from app.auth import require_login
+from app.auth import require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.database import engine
 from app.utils.upload_health import SCHEDULER_KEY, freshness
@@ -69,7 +69,7 @@ async def readiness_probe() -> JSONResponse:
         db_ok = True
     except Exception as exc:
         logger.warning("Readiness probe: database check failed: %s", exc)
-        checks["database"] = {"status": "error", "detail": str(exc)}
+        checks["database"] = {"status": "error", "detail": "Connection failed. See the application log."}
 
     # ── Redis check ────────────────────────────────────────────────────
     try:
@@ -79,7 +79,7 @@ async def readiness_probe() -> JSONResponse:
         checks["redis"] = {"status": "ok"}
     except Exception as exc:
         logger.warning("Readiness probe: Redis check failed: %s", exc)
-        checks["redis"] = {"status": "error", "detail": str(exc)}
+        checks["redis"] = {"status": "error", "detail": "Connection failed. See the application log."}
 
     # Low work-directory space pauses intake but does not make the pod unready:
     # accepted documents must keep processing so the backlog can drain.
@@ -135,7 +135,7 @@ async def health_check(request: Request):
       "timestamp": "2024-01-15T10:30:00+00:00",
       "checks": {
         "database": {"status": "ok"},
-        "redis":    {"status": "error", "detail": "Connection refused"}
+        "redis":    {"status": "error", "detail": "Connection failed. See the application log."}
       }
     }
     ```
@@ -157,7 +157,7 @@ async def health_check(request: Request):
         db_ok = True
     except Exception as exc:
         logger.warning("Health check: database probe failed: %s", exc)
-        checks["database"] = {"status": "error", "detail": str(exc)}
+        checks["database"] = {"status": "error", "detail": "Connection failed. See the application log."}
 
     # ── Redis check ────────────────────────────────────────────────────────
     try:
@@ -167,7 +167,7 @@ async def health_check(request: Request):
         checks["redis"] = {"status": "ok"}
     except Exception as exc:
         logger.warning("Health check: Redis probe failed: %s", exc)
-        checks["redis"] = {"status": "error", "detail": str(exc)}
+        checks["redis"] = {"status": "error", "detail": "Connection failed. See the application log."}
 
     # ── Overall status ─────────────────────────────────────────────────────
     if not db_ok:
@@ -189,7 +189,7 @@ async def health_check(request: Request):
     return JSONResponse(content=payload, status_code=http_status)
 
 
-@router.post("/diagnostic/test-notification")
+@router.post("/diagnostic/test-notification", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_notification(request: Request):
     # Add request_time to request.state
@@ -240,7 +240,7 @@ async def test_notification(request: Request):
         return {"status": "error", "message": f"Error sending notification: {str(e)}"}
 
 
-@router.get("/diagnostic/test-uptime-kuma")
+@router.get("/diagnostic/test-uptime-kuma", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_uptime_kuma(request: Request):
     """Run a safe, bounded Uptime Kuma connection test for the status dashboard."""

@@ -9,9 +9,9 @@ from azure.ai.documentintelligence import DocumentIntelligenceAdministrationClie
 
 # Import the Azure modules including the administration client
 from azure.core.credentials import AzureKeyCredential
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
-from app.auth import require_login
+from app.auth import require_admin_when_auth_enabled, require_login
 from app.config import settings
 
 # Set up logging
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-@router.get("/azure/test")
+@router.get("/azure/test", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_azure_connection(request: Request):
     """

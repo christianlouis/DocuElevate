@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_login
+from app.auth import get_current_user, require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import UserIntegration
@@ -165,7 +165,7 @@ async def exchange_onedrive_token(
     }
 
 
-@router.get("/onedrive/test-token")
+@router.get("/onedrive/test-token", dependencies=[Depends(require_admin_when_auth_enabled)])
 @require_login
 async def test_onedrive_token(request: Request):
     """

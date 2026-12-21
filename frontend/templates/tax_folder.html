@@ -23,7 +23,7 @@
   "datevProblems": {"no_date": _("tax_folder.datev_no_date"), "no_amount": _("tax_folder.datev_no_amount"),
                     "no_file": _("tax_folder.datev_no_file")}
 } %}
-<div class="mx-auto max-w-5xl px-4 py-6" x-data="taxFolder({{ year }}, {{ (current_locale | default('en')) | tojson }}, {{ labels | tojson }})">
+<div class="mx-auto max-w-5xl px-4 py-6" x-data="taxFolder({{ year }}, {{ (current_locale | default('en')) | tojson | forceescape }}, {{ labels | tojson | forceescape }})">
   {{ ui.page_header(_("tax_folder.title"), subtitle=_("tax_folder.intro"), icon="fas fa-folder-open") }}
   <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" style="display: none">{{ _("tax_folder.error") }}</p>
   <p class="text-sm text-gray-500" x-show="loading">{{ _("common.loading") }}</p>

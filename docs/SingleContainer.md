@@ -154,7 +154,12 @@ Measured on amd64 (Intel Xeon 2.1 GHz, December 2026):
 | Model load | 0.3 s | 0.4 s |
 
 RAM: the worker needs about **0.45 GB** more once the model is loaded (0.2 GB model, 0.27 GB tokenizer) and about
-0.1 GB more while it embeds. Plan for about 1.4 GB in total for lite with local embeddings.
+0.1 GB more while it embeds. Plan for **2 to 2.5 GB in total** for lite with local embeddings and
+`LITE_WORKER_CONCURRENCY=2`, and set a memory limit of 4 GB if the device has it.
+
+Measured on a QNAP TS-873A (Ryzen V1500B, 8 threads, December 2026) with 9 short test PDFs and two documents at a time:
+**2.06 GB RAM** after the run and about 1 % CPU when idle. OCR took 10 to 13 s per scanned page. The embedding step took
+1 to 2 s per document, and 6 s for the first one because the model is loaded then.
 
 arm64 was not measured yet. The quantised file needs no AVX-512 and runs on arm64; expect a Raspberry Pi 5 to be a
 few times slower than the numbers above, which is still well under a second per document.
