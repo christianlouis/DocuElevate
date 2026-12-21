@@ -16,6 +16,7 @@ import {
   type FolderDeps,
   type FolderEntry,
   type FolderState,
+  type SyncProgress,
   type SyncResult,
 } from "../services/folderSource";
 import { mimeTypeFromFilename } from "../utils/mimeTypes";
@@ -25,6 +26,8 @@ interface FolderSourceState {
   available: boolean;
   folderName: string | null;
   busy: boolean;
+  /** Set while files are checked and uploaded; null while the folder is only being read. */
+  progress: SyncProgress | null;
   /** Files found by the first scan, waiting for the user's confirmation. */
   pending: FolderEntry[] | null;
   lastResult: SyncResult | null;
@@ -39,6 +42,7 @@ const FolderSourceContext = createContext<FolderSourceState>({
   available: false,
   folderName: null,
   busy: false,
+  progress: null,
   pending: null,
   lastResult: null,
   error: null,
@@ -89,6 +93,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
   const bridge = folderBridge();
   const [folderName, setFolderName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<SyncProgress | null>(null);
   const [pending, setPending] = useState<FolderEntry[] | null>(null);
   const [lastResult, setLastResult] = useState<SyncResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +110,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       const name = await bridge.getFolder(bridgeKey(ownerId));
       setFolderName(name);
       if (!name) return;
-      const { pending: found, result } = await syncFolder(deps);
+      const { pending: found, result } = await syncFolder(deps, setProgress);
       if (result) {
         setPending(null);
         setLastResult(result);
@@ -117,6 +122,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
     } finally {
       running.current = false;
       setBusy(false);
+      setProgress(null);
     }
   }, [deps, bridge, ownerId]);
 
@@ -160,12 +166,13 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       try {
         await confirmFirstScan(deps, pending.filter((entry) => !chosen.has(entry.path)));
         setPending(null);
-        setLastResult(await uploadEntries(deps, selected));
+        setLastResult(await uploadEntries(deps, selected, setProgress));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {
         running.current = false;
         setBusy(false);
+        setProgress(null);
       }
     },
     [deps, pending]
@@ -176,6 +183,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       available: Boolean(bridge) && Boolean(ownerId),
       folderName,
       busy,
+      progress,
       pending,
       lastResult,
       error,
@@ -184,7 +192,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       scanNow: run,
       confirm,
     }),
-    [bridge, ownerId, folderName, busy, pending, lastResult, error, pick, forget, run, confirm]
+    [bridge, ownerId, folderName, busy, progress, pending, lastResult, error, pick, forget, run, confirm]
   );
   return <FolderSourceContext.Provider value={value}>{children}</FolderSourceContext.Provider>;
 }

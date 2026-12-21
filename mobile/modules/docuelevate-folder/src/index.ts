@@ -9,6 +9,8 @@ export type FolderEntry = {
   size: number;
   /** Last change, milliseconds since 1970. */
   modified: number;
+  /** The content is only in iCloud; reading the file downloads it first. */
+  cloud?: boolean;
 };
 
 type FolderBridge = {
