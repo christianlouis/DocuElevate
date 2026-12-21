@@ -882,6 +882,66 @@ def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: b
     _output(result, "json")
 
 
+@cli.command("metadata-pilot")
+@click.option("--limit", type=click.IntRange(min=1, max=1000), default=200, show_default=True)
+@click.option("--max-usd", type=click.FloatRange(min=0.01, max=50), required=True, help="Hard ceiling for all calls.")
+@click.option("--price-in", type=click.FloatRange(min=0), required=True, help="USD per million input tokens.")
+@click.option("--price-out", type=click.FloatRange(min=0), required=True, help="USD per million output tokens.")
+@click.option("--samples", type=click.IntRange(min=0, max=100), default=20, show_default=True)
+@click.option("--check-level", default="maximal", show_default=True, help="Quality level of the stronger model.")
+@click.option("--check-price-in", type=click.FloatRange(min=0), default=None, help="USD/M input of the check model.")
+@click.option("--check-price-out", type=click.FloatRange(min=0), default=None, help="USD/M output of the check model.")
+@click.option("--check-share", type=click.FloatRange(min=0, max=0.9), default=0.4, show_default=True)
+@click.option("--out", "out_path", type=click.Path(dir_okay=False), required=True, help="JSON Lines result file.")
+def metadata_pilot_command(
+    limit: int,
+    max_usd: float,
+    price_in: float,
+    price_out: float,
+    samples: int,
+    check_level: str,
+    check_price_in: float | None,
+    check_price_out: float | None,
+    check_share: float,
+    out_path: str,
+) -> None:
+    """Operator pilot (#1604): metadata for documents without it, into a file only. Runs on the server.
+
+    Nothing in the database changes and nothing is delivered. The ceiling covers the pilot and the check calls.
+    """
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.utils.ai_provider import get_ai_provider
+    from app.utils.ai_quality import default_level, levels, model_for
+    from app.utils.metadata_pilot import Budget, candidates, run, to_json
+
+    model = model_for(default_level())
+    check_model = levels().get(check_level) if samples else None
+    if check_model == model:
+        check_model = None
+    share = check_share if check_model else 0.0
+    budget = Budget(max_usd * (1 - share), price_in, price_out)
+    check_budget = None
+    if check_model:
+        if check_price_in is None or check_price_out is None:
+            raise click.ClickException("--check-price-in and --check-price-out are needed for the check model.")
+        check_budget = Budget(max_usd * share, check_price_in, check_price_out)
+    with SessionLocal() as db, open(out_path, "a", encoding="utf-8") as out:
+        records = candidates(db, limit)
+        summary = run(
+            records,
+            get_ai_provider(),
+            model,
+            budget,
+            check_model=check_model,
+            check_budget=check_budget,
+            samples=samples,
+            max_input_tokens=settings.metadata_max_input_tokens,
+            write=lambda result: out.write(to_json(result) + "\n"),
+        )
+    click.echo(json.dumps({"candidates": len(records), **summary}, indent=2))
+
+
 def main() -> None:
     """Entry point for the ``docuelevate`` console script."""
     cli(auto_envvar_prefix="DOCUELEVATE")  # type: ignore[call-arg]

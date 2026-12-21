@@ -262,6 +262,25 @@ docuelevate --token de_… rescan-report --owner alice --limit 2000
 The token must belong to the account given with `--owner`. The output is JSON
 with `counts`, `incomplete` and `superseded_pairs`.
 
+### `metadata-pilot` — Capped pilot for documents without metadata
+
+Operator command (#1604), run on the server (for example in the worker container), because it reads the database
+directly. It asks the AI for metadata of the newest documents that have text but no metadata, writes the answers to a
+JSON Lines file and checks a sample against a stronger quality level. **Nothing in the database changes and nothing
+is delivered.** The file holds only metadata fields, never document text.
+
+```bash
+docuelevate metadata-pilot --limit 200 --max-usd 5 \
+  --price-in 0.25 --price-out 2.0 \
+  --samples 20 --check-level maximal --check-price-in 3 --check-price-out 15 \
+  --out /workdir/pilots/metadata-pilot.jsonl
+```
+
+`--max-usd` is a hard ceiling for all calls. Before each call the pilot reserves the most it can cost: input tokens
+counted with the tokenizer plus 15 %, 2,000 output tokens, and every retry for an answer without valid JSON, at the
+prices you give per million tokens. `--check-share` (default 0.4) of the ceiling is kept for the check calls. The
+summary prints the documents done, failures, the reserved amount and per field how often both models agree.
+
 ## Token Rotation
 
 Rotate an API token safely without any downtime:
