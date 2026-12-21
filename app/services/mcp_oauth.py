@@ -157,23 +157,22 @@ def create_grant(db: Session, owner_id: str, consent: dict[str, Any], *, full_te
     ]
     code = secrets.token_urlsafe(32)
     now = _now()
-    db.add(
-        McpOAuthGrant(
-            owner_id=owner_id,
-            client_id=consent["client_id"],
-            client_name=consent.get("client_name"),
-            redirect_host=(urlsplit(consent["redirect_uri"]).hostname or "")[:255],
-            scopes=json.dumps(scopes),
-            resource=consent["resource"],
-            code_hash=_hash(code),
-            code_params=json.dumps({key: consent[key] for key in ("redirect_uri", "explicit", "code_challenge")}),
-            code_expires_at=now + CODE_LIFETIME,
-            created_at=now,
-            expires_at=now + GRANT_LIFETIME,
-        )
+    grant = McpOAuthGrant(
+        owner_id=owner_id,
+        client_id=consent["client_id"],
+        client_name=consent.get("client_name"),
+        redirect_host=(urlsplit(consent["redirect_uri"]).hostname or "")[:255],
+        scopes=json.dumps(scopes),
+        resource=consent["resource"],
+        code_hash=_hash(code),
+        code_params=json.dumps({key: consent[key] for key in ("redirect_uri", "explicit", "code_challenge")}),
+        code_expires_at=now + CODE_LIFETIME,
+        created_at=now,
+        expires_at=now + GRANT_LIFETIME,
     )
+    db.add(grant)
     db.commit()
-    logger.info("MCP access allowed: owner=%s client=%s scopes=%s", owner_id, consent["client_id"], scopes)
+    logger.info("MCP access allowed: grant=%s", grant.id)
     return redirect_with(consent["redirect_uri"], code=code, state=consent.get("state"))
 
 
@@ -213,7 +212,7 @@ def revoke_grant(db: Session, owner_id: str, grant_id: int) -> bool:
     )
     db.commit()
     if changed:
-        logger.info("MCP access revoked: owner=%s grant=%s", owner_id, grant_id)
+        logger.info("MCP access revoked: grant=%s", grant_id)
     return bool(changed)
 
 

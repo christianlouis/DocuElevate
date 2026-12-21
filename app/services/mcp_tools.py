@@ -77,7 +77,7 @@ def _caller(tool: str):
     token = get_access_token()
     if token is None or not token.subject:
         raise ToolError("Not signed in")
-    logger.info("MCP tool call: tool=%s owner=%s grant=%s", tool, token.subject, (token.claims or {}).get("grant_id"))
+    logger.info("MCP tool call: tool=%s grant=%s", tool, (token.claims or {}).get("grant_id"))
     user = {
         "id": token.subject,
         "email": token.subject,
