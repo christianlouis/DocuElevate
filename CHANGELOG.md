@@ -14,6 +14,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Chores
 
+- **deps**: Update litellm requirement from <1.110.0,>=1.109.1 to >=1.113.1,<1.114.0
+  ([#1382](https://github.com/christianlouis/DocuElevate/pull/1382),
+  [`ab2aa45`](https://github.com/christianlouis/DocuElevate/commit/ab2aa45031d5473307c3ae69825cfaa0107577c1))
+
+- **deps**: Update mkdocs-material requirement from >=9.7.7 to >=9.8.2
+  ([#1383](https://github.com/christianlouis/DocuElevate/pull/1383),
+  [`8de881c`](https://github.com/christianlouis/DocuElevate/commit/8de881c2f36b617f8f8e695ec8f9cb5234ed957d))
+
+### Documentation
+
+- Refresh roadmap tables ([#1717](https://github.com/christianlouis/DocuElevate/pull/1717),
+  [`c22d702`](https://github.com/christianlouis/DocuElevate/commit/c22d702063ce84c0af235f0a52343edae0c2ef10))
+
+- **changelog**: Update changelog [skip ci]
+  ([`6ca35a5`](https://github.com/christianlouis/DocuElevate/commit/6ca35a57faa1469d34f3b9b6fcb90125dc79eb2c))
+
+
+## Unreleased
+
+### Chores
+
 - **deps**: Update mkdocs-material requirement from >=9.7.7 to >=9.8.2
   ([#1383](https://github.com/christianlouis/DocuElevate/pull/1383),
   [`8de881c`](https://github.com/christianlouis/DocuElevate/commit/8de881c2f36b617f8f8e695ec8f9cb5234ed957d))
