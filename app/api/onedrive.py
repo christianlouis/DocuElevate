@@ -17,6 +17,7 @@ from app.auth import get_current_user, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import UserIntegration
+from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.encryption import encrypt_value
 from app.utils.env_utils import update_env_file
 from app.utils.oauth_helper import exchange_oauth_token
@@ -99,6 +100,11 @@ async def exchange_onedrive_token(
         )
         if not integration:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+        if is_borrowed_for(db, integration, owner_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This connection uses someone else's account. Ask a Tribe admin.",
+            )
     else:
         _require_admin(request)
     if not client_id or not client_secret or not redirect_uri or not code or not _valid_tenant_id(tenant_id):

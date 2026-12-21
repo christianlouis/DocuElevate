@@ -1887,6 +1887,10 @@ class UserIntegration(Base):
     paused_at = Column(DateTime(timezone=True), nullable=True)
     paused_reason = Column(String(20), nullable=True)
 
+    # Set when the credentials belong to someone else (#1596), e.g. a Tribe admin's Dropbox used for a member's
+    # folder. NULL means the owner's own credentials. Only that person or a shared Tribe admin may redirect it.
+    credentials_owner_id = Column(String, nullable=True, index=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

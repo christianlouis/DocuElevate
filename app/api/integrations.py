@@ -32,6 +32,7 @@ from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.watch_folder_connection import check_watch_folder
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
+from app.utils.borrowed_credentials import changed_location_keys, is_borrowed_for, lender_name
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.i18n import detect_language, translate
@@ -402,12 +403,16 @@ def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | 
         )
 
 
-def _to_response(integration: UserIntegration) -> dict[str, Any]:
+def _to_response(
+    integration: UserIntegration, db: Session | None = None, caller_id: str | None = None
+) -> dict[str, Any]:
     """Serialise a :class:`UserIntegration` row to a response dict.
 
     Credentials are **never** included; only a boolean flag indicating
-    whether credentials have been configured is returned.
+    whether credentials have been configured is returned. With *db* and *caller_id*, ``credentials_borrowed``
+    says whether the caller uses someone else's account here and may not redirect it (#1596).
     """
+    borrowed = bool(db is not None and is_borrowed_for(db, integration, caller_id))
     config_data: dict[str, Any] | None = None
     if integration.config:
         try:
@@ -423,6 +428,8 @@ def _to_response(integration: UserIntegration) -> dict[str, Any]:
         "name": integration.name,
         "config": config_data,
         "has_credentials": bool(integration.credentials),
+        "credentials_borrowed": borrowed,
+        "credentials_owner_name": lender_name(db, integration) if borrowed and db is not None else None,
         "is_active": integration.is_active,
         "last_used_at": integration.last_used_at.isoformat() if integration.last_used_at else None,
         "last_error": integration.last_error,
@@ -489,7 +496,7 @@ def list_integrations(
         query = query.filter(UserIntegration.integration_type == integration_type)
 
     integrations = query.order_by(UserIntegration.id).all()
-    return [_to_response(i) for i in integrations]
+    return [_to_response(i, db, owner_id) for i in integrations]
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED, summary="Create a new integration")
@@ -566,7 +573,7 @@ def get_integration(
     )
     if not integration:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
-    return _to_response(integration)
+    return _to_response(integration, db, owner_id)
 
 
 @router.put("/{integration_id}", summary="Update an integration")
@@ -598,6 +605,18 @@ def update_integration(
         previous_config = {}
     previous_folder_path = str(previous_config.get("folder_path") or "").strip()
     credentials_changed = body.credentials is not None
+
+    if is_borrowed_for(db, integration, owner_id):
+        # Someone else's account (#1596): the member may not change where it writes or whose sign-in it uses.
+        redirects = body.credentials is not None or (
+            body.config is not None and changed_location_keys(previous_config, body.config)
+        )
+        if redirects:
+            logger.warning("User %s tried to redirect borrowed integration %d", owner_id, integration_id)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=translate("integrations.borrowed_locked", detect_language(request)),
+            )
 
     if body.name is not None:
         integration.name = body.name
@@ -631,7 +650,7 @@ def update_integration(
         raise
 
     logger.info("User %s updated integration %d", owner_id, integration_id)
-    response = _to_response(integration)
+    response = _to_response(integration, db, owner_id)
 
     current_config = response.get("config") or {}
     current_folder_path = str(current_config.get("folder_path") or "").strip()
@@ -1128,6 +1147,8 @@ def test_integration_connection(
             )
             if not saved:
                 raise HTTPException(status_code=404, detail=translate("integrations.watch_test_not_found", locale))
+            if is_borrowed_for(db, saved, owner_id):
+                raise HTTPException(status_code=403, detail=translate("integrations.borrowed_locked", locale))
             stored = json.loads(saved.config or "{}")
             # Only the folder selector can change. Never forward a stored grant to a different target.
             target = ("source_type", "url", "endpoint_url", "bucket", "region", "host", "port", "username", "use_tls")

@@ -4061,5 +4061,8 @@
   "financial_accounts.rhythm_none": "no fixed rhythm",
   "financial_accounts.purpose_private": "private",
   "financial_accounts.purpose_business": "business",
-  "financial_accounts.purpose_rental": "rental property"
+  "financial_accounts.purpose_rental": "rental property",
+  "integrations.borrowed_locked": "This connection uses someone else's account. Only a Tribe admin can change where it writes or its sign-in.",
+  "integrations.borrowed_notice": "Uses __NAME__'s account. Only a Tribe admin can change the folder or the sign-in.",
+  "integrations.borrowed_someone": "someone else"
 }

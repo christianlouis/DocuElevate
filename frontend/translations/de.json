@@ -3691,5 +3691,8 @@
   "financial_accounts.rhythm_none": "ohne festen Rhythmus",
   "financial_accounts.purpose_private": "privat",
   "financial_accounts.purpose_business": "geschäftlich",
-  "financial_accounts.purpose_rental": "Vermietung"
+  "financial_accounts.purpose_rental": "Vermietung",
+  "integrations.borrowed_locked": "Diese Verbindung nutzt das Konto einer anderen Person. Nur ein Tribe-Admin kann das Ziel oder die Anmeldung ändern.",
+  "integrations.borrowed_notice": "Nutzt das Konto von __NAME__. Nur ein Tribe-Admin kann den Ordner oder die Anmeldung ändern.",
+  "integrations.borrowed_someone": "einer anderen Person"
 }

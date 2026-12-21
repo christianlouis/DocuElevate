@@ -12,6 +12,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.models import UserIntegration
+from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.encryption import encrypt_value
 from app.utils.oauth_helper import exchange_oauth_token
 from app.utils.user_scope import get_current_owner_id
@@ -181,6 +182,14 @@ async def google_drive_callback(
             "google_drive_callback_error.html",
             {"request": request, "error": "The Google Drive integration no longer exists."},
             status_code=404,
+        )
+    if is_borrowed_for(db, integration, owner_id):
+        # Someone else's account (#1596): only that person or a shared Tribe admin may sign it in again.
+        request.session.pop("google_drive_oauth", None)
+        return templates.TemplateResponse(
+            "google_drive_callback_error.html",
+            {"request": request, "error": "This connection uses someone else's account. Ask a Tribe admin."},
+            status_code=403,
         )
 
     try:
