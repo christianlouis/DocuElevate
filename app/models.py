@@ -1147,7 +1147,8 @@ class ContractPrice(Base):
 class TaxItem(Base):
     """A document that belongs in the income tax return of a year (#1529).
 
-    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai`` or ``user``;
+    ``status``: ``suggested`` (the model found it), ``confirmed`` or ``rejected``.  ``source`` is ``ai``, ``user`` or
+    ``agent`` (written with an API token; always ``suggested`` until the user confirms);
     items a person touched are never replaced by a later extraction.  ``person_owner_id`` is whose return it is;
     ``None`` means the household.  A tax item never changes who may see the document.
     """
@@ -1163,8 +1164,15 @@ class TaxItem(Base):
     amount_cents = Column(Integer, nullable=True)
     note = Column(String(300), nullable=True)
     confidence = Column(Integer, nullable=True)
-    source = Column(String(4), nullable=False, default="ai")
+    source = Column(String(8), nullable=False, default="ai")  # ai, user, agent (an API token, #1581)
     status = Column(String(12), nullable=False, default="suggested", index=True)
+    # What the expense is for (#1581): private, employee, business, rental; the object or project by name until
+    # projects (#1564) exist; the share that counts (mixed trips) and why.
+    purpose = Column(String(12), nullable=True)
+    project_label = Column(String(120), nullable=True)
+    share_percent = Column(Integer, nullable=False, default=100, server_default="100")
+    reason = Column(String(300), nullable=True)
+    travel_kind = Column(String(20), nullable=True)  # lodging, transport, meals_allowance (category travel)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

@@ -135,4 +135,9 @@ def item_to_dict(item: TaxItem) -> dict[str, Any]:
         "confidence": item.confidence,
         "source": item.source,
         "status": item.status,
+        "purpose": item.purpose,
+        "project_label": item.project_label,
+        "share_percent": 100 if item.share_percent is None else item.share_percent,
+        "reason": item.reason,
+        "travel_kind": item.travel_kind,
     }

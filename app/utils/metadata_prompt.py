@@ -73,10 +73,12 @@ def build_metadata_prompt(text: str, topics: list[str] | None = None, filing: An
         '"payee", "iban", "payment_reference", "label" (one short line in the document\'s language), '
         '"evidence" (the sentence from the document, max 300 characters) and "confidence" (0-100). '
         "An empty list is the normal case.\n"
-        '15. **tax**: Whether the document belongs in a private income tax return: an object with "relevant" '
+        '15. **tax**: Whether the document belongs in an income tax return: an object with "relevant" '
         '(true or false), "year" (the year the cost or income belongs to), "category" (one of wage_statement, '
         "work_expenses, donations, health, insurance_pension, household_services, childcare, capital_income, "
-        'rental, tax_office, other), "amount_cents" (integer, optional), "note" (one short line, optional) and '
+        "rental, tax_office, business_expense (a cost of the person's own business), travel (hotel, tickets or "
+        'other costs of a business or work trip), other), "amount_cents" (integer, optional), "note" (one short '
+        "line, optional) and "
         '"confidence" (0-100).\n'
         "16. **summary**: Two to three plain sentences in the document's language that say what this document is "
         "and what it is about, for a reader who has not opened it. No addresses, account numbers or other "

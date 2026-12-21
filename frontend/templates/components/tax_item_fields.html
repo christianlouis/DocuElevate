@@ -1,0 +1,33 @@
+{# Purpose, object, share, travel kind and reason of a tax item (#1581). Binds to `details` (default "draft"). #}
+{% set target = details | default("draft") %}
+<label class="block text-sm">
+  <span class="text-gray-700">{{ _("tax.field_purpose") }}</span>
+  <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="{{ target }}.purpose">
+    <option value="">{{ _("tax.purpose.none") }}</option>
+    <option value="private">{{ _("tax.purpose.private") }}</option>
+    <option value="employee">{{ _("tax.purpose.employee") }}</option>
+    <option value="business">{{ _("tax.purpose.business") }}</option>
+    <option value="rental">{{ _("tax.purpose.rental") }}</option>
+  </select>
+</label>
+<label class="block text-sm">
+  <span class="text-gray-700">{{ _("tax.field_object") }}</span>
+  <input type="text" maxlength="120" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="{{ target }}.project_label">
+</label>
+<label class="block text-sm">
+  <span class="text-gray-700">{{ _("tax.field_share") }}</span>
+  <input type="number" min="0" max="100" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model.number="{{ target }}.share_percent">
+</label>
+<label class="block text-sm" x-show="({{ target }}.category || form.category) === 'travel'">
+  <span class="text-gray-700">{{ _("tax.field_travel_kind") }}</span>
+  <select class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="{{ target }}.travel_kind">
+    <option value="">{{ _("tax.purpose.none") }}</option>
+    <option value="lodging">{{ _("tax.travel_kind.lodging") }}</option>
+    <option value="transport">{{ _("tax.travel_kind.transport") }}</option>
+    <option value="meals_allowance">{{ _("tax.travel_kind.meals_allowance") }}</option>
+  </select>
+</label>
+<label class="block text-sm sm:col-span-2">
+  <span class="text-gray-700">{{ _("tax.field_reason") }}</span>
+  <input type="text" maxlength="300" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1" x-model="{{ target }}.reason">
+</label>

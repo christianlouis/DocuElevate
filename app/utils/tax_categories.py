@@ -21,8 +21,15 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
         "rental",  # Vermietung
         "tax_office",  # Bescheide, Vorauszahlungen
         "other",
+        "business_expense",  # Betriebsausgaben (#1581)
+        "travel",  # Reisekosten, with travel_kind (#1581)
     )
 }
+
+# What an expense is for (#1581).  ``None`` means not said.
+PURPOSES = ("private", "employee", "business", "rental")
+# Kinds of travel expense for the category ``travel``.
+TRAVEL_KINDS = ("lodging", "transport", "meals_allowance")
 # Older or looser answers of a model are mapped to the stable keys.
 ALIASES = {"craftsman": "household_services", "handwerker": "household_services"}
 
@@ -75,4 +82,16 @@ FOLDER_NAMES_DE = {
     "rental": "Vermietung",
     "tax_office": "Finanzamt",
     "other": "Sonstiges",
+    "business_expense": "Betriebsausgaben",
+    "travel": "Reisekosten",
 }
+
+PURPOSE_NAMES_DE = {"private": "privat", "employee": "Arbeitnehmer", "business": "Gewerbe", "rental": "Vermietung"}
+
+
+def share_of(amount_cents: int | None, share_percent: int | None) -> int | None:
+    """The part of an amount that counts: amount × share, rounded half up to whole cents."""
+    if amount_cents is None:
+        return None
+    share = 100 if share_percent is None else max(0, min(100, int(share_percent)))
+    return (int(amount_cents) * share + 50) // 100

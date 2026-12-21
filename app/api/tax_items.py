@@ -13,7 +13,7 @@ from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecor
 from app.tasks.agent_sidecar import queue_sidecar_refresh
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
-from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories, normalize_category
+from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
 from app.utils.tax_items import STATUSES, item_to_dict
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
@@ -32,6 +32,16 @@ class TaxItemBody(BaseModel):
     amount_cents: int | None = Field(default=None, ge=0, le=10**10)
     note: str | None = Field(default=None, max_length=300)
     status: str | None = None
+    purpose: str | None = None
+    project_label: str | None = Field(default=None, max_length=120)
+    share_percent: int | None = Field(default=None, ge=0, le=100)
+    reason: str | None = Field(default=None, max_length=300)
+    travel_kind: str | None = None
+
+
+def _by_token(request: Request) -> bool:
+    """True when the caller authenticated with an API token (an agent), not a browser session."""
+    return bool(getattr(request.state, "api_token_user", None))
 
 
 def _file(request: Request, db: Session, file_id: int, role: str) -> FileRecord:
@@ -49,6 +59,22 @@ def _item(request: Request, db: Session, item_id: int) -> TaxItem:
     return item
 
 
+def _clean_extras(data: dict[str, Any]) -> None:
+    """Validate purpose, travel kind, share and the free texts of #1581 in place."""
+    if data.get("purpose") is not None and data["purpose"] not in PURPOSES:
+        raise HTTPException(status_code=422, detail="Unknown purpose")
+    if data.get("travel_kind") is not None and data["travel_kind"] not in TRAVEL_KINDS:
+        raise HTTPException(status_code=422, detail="Unknown travel kind")
+    if "share_percent" in data and data["share_percent"] is None:
+        data["share_percent"] = 100
+    for key in ("project_label", "reason"):
+        if isinstance(data.get(key), str):
+            data[key] = " ".join(data[key].split()) or None
+
+
+EXTRA_FIELDS = ("amount_cents", "note", "purpose", "project_label", "share_percent", "reason", "travel_kind")
+
+
 def _apply(item: TaxItem, body: TaxItemBody) -> None:
     data = body.model_dump(exclude_unset=True)
     if "category" in data:
@@ -58,12 +84,15 @@ def _apply(item: TaxItem, body: TaxItemBody) -> None:
         data["category"] = category
     if "status" in data and data["status"] not in STATUSES:
         raise HTTPException(status_code=422, detail="Unknown status")
+    _clean_extras(data)
     if data.get("tax_year") is None:
         data.pop("tax_year", None)
     if data.get("category") is None:
         data.pop("category", None)
     for key, value in data.items():
         setattr(item, key, value)
+    if item.category != "travel":
+        item.travel_kind = None
 
 
 @router.get("/files/{file_id}/tax-items")
@@ -78,11 +107,18 @@ def list_items(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
 @router.post("/files/{file_id}/tax-items", status_code=201)
 @require_login
 def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession) -> dict[str, Any]:
-    """Mark a document as tax relevant by hand.  Works with AI switched off; the item is confirmed at once."""
+    """Mark a document as tax relevant by hand.  Works with AI switched off; the item is confirmed at once.
+
+    With an API token (an agent) the item is only ``suggested`` and keeps ``source=agent`` until the user
+    confirms it in the browser (#1581).
+    """
     record = _file(request, db, file_id, FILE_SHARE_ROLE_EDITOR)
     category = normalize_category(body.category)
     if category is None:
         raise HTTPException(status_code=422, detail="Unknown category")
+    agent = _by_token(request)
+    if agent and body.status == "confirmed":
+        raise HTTPException(status_code=403, detail="Only the user can confirm a tax item")
     year = body.tax_year or dt.date.today().year - 1
     item = TaxItem(
         file_id=record.id,
@@ -90,15 +126,21 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
         tax_year=year,
         person_owner_id=body.person_owner_id or record.owner_id,
         category=category,
-        amount_cents=body.amount_cents,
-        note=body.note,
-        source="user",
-        status="confirmed",
+        source="agent" if agent else "user",
+        status="suggested" if agent else "confirmed",
+        share_percent=100,
     )
+    extras = {key: value for key, value in body.model_dump(exclude_unset=True).items() if key in EXTRA_FIELDS}
+    _clean_extras(extras)
+    for key, value in extras.items():
+        setattr(item, key, value)
+    if category != "travel":
+        item.travel_kind = None
     db.add(item)
     db.commit()
     queue_sidecar_refresh(int(record.id), db)
-    queue_after_confirm(db, int(record.id))  # receipt inbox by mail (#1649)
+    if not agent:
+        queue_after_confirm(db, int(record.id))  # receipt inbox by mail (#1649)
     return item_to_dict(item)
 
 
@@ -108,6 +150,17 @@ def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession
     """Confirm, reject or change an item.  A changed item belongs to the user and is not replaced by the AI."""
     item = _item(request, db, item_id)
     was_confirmed = item.status == "confirmed"
+    if _by_token(request):
+        # An agent may suggest and refine, never confirm or overrule the user (#1581).
+        if body.status == "confirmed":
+            raise HTTPException(status_code=403, detail="Only the user can confirm a tax item")
+        if item.status != "suggested" or item.source == "user":
+            raise HTTPException(status_code=409, detail="The user has decided on this item")
+        _apply(item, body)
+        item.source = "agent"
+        db.commit()
+        queue_sidecar_refresh(int(item.file_id), db)
+        return item_to_dict(item)
     _apply(item, body)
     item.source = "user"
     db.commit()

@@ -1919,7 +1919,7 @@ from "Coming up". Writing or sending a cancellation is not part of it.
 
 ## Tax relevance
 
-A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.
+A document can be marked as relevant for the income tax return of a year, in a category (`wage_statement`, `work_expenses`, `donations`, `health`, `insurance_pension`, `household_services`, `childcare`, `capital_income`, `rental`, `tax_office`, `other`, `business_expense`, `travel`). The AI suggests (`status: suggested`); nothing is `confirmed` without the user, except documents whose type names the category unmistakably (wage statement, bank tax certificate, donation receipt) and that state the year. A tax item never changes who can see the document. Hints only, no tax advice.
 
 - `GET /api/files/{id}/tax-items` lists the items of a document you may see, with the category keys.
 - `POST /api/files/{id}/tax-items` marks a document by hand (`category`, `tax_year`); works with AI switched off. Needs editor rights.
@@ -1929,16 +1929,25 @@ A document can be marked as relevant for the income tax return of a year, in a c
 
 When a document has recorded recipients (QR separator sheets), every recipient gets an item for their own return; otherwise the owner does.
 
+Each item can also say what it is for and how much of it counts (#1581):
+
+- `purpose`: `private`, `employee`, `business` or `rental` (or `null`); `project_label`: the object or project by name (max. 120 characters).
+- `share_percent` (0–100, default 100): the part that counts, for example for a trip that was partly private. Sums in the tax folder and the export use amount × share.
+- `travel_kind` for the category `travel`: `lodging`, `transport` or `meals_allowance`.
+- `reason` (max. 300 characters): why the item belongs there.
+
+An item created or changed with an API token (an assistant) gets `source: agent` and stays `suggested`: a token cannot set `status: confirmed` (403), and it cannot change an item the user has confirmed or rejected (409). Only the user confirms, in the browser.
+
 ## Tax folder
 
 The tax folder (`/tax/{year}`) shows tax items per year and person: persons as tabs, a "to check" list, categories with sums, and modest hints (a wage statement or donation receipts existed last year but not this year). You see the items on your own documents and on documents shared with you; a Tribe admin gets no extra view.
 
-- `GET /api/tax-folder?year=&person=` returns years, persons, the to-check list, categories with sums and hints.
+- `GET /api/tax-folder?year=&person=&purpose=` returns years, persons, the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
 - `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
 - `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
 - `POST /api/tax-folder/exports/{id}/share` creates a download link for the tax adviser (`{"hours": 1-24}`), shown once. `GET /tax-export/<secret>` needs no login and returns an empty 404 for anything wrong.
 
-The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
+The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM; columns Kategorie, Datum, Absender, Titel, Betrag EUR, Datei, Zweck, Objekt, Anteil %, Anteilig EUR, Begründung). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
 
 ## Year binder
 
