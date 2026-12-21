@@ -46,9 +46,10 @@ from app.tasks.finalize_document_storage import finalize_document_storage  # noq
 from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
-from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 
 # **Ensure all tasks are imported before Celery starts**
+from app.tasks.page_completeness import check_page_completeness  # noqa: F401
+from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
 from app.tasks.process_with_ocr import process_with_ocr  # noqa: F401

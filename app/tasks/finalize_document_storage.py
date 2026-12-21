@@ -64,6 +64,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     owner_id = None
     privacy_changed_file_id = None
     unlocked = False
+    superseded = False
     if file_id is None:
         with SessionLocal() as db:
             # Only as a last resort, try to find by exact match on local_filename
@@ -83,6 +84,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             file_record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
             if file_record:
                 owner_id = file_record.owner_id
+                superseded = isinstance(file_record.superseded_by_id, int)
                 unlocked = str(file_record.original_file_path or "").endswith(UNLOCKED_SUFFIX)
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
@@ -119,18 +121,33 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             logger.error("[%s] Could not query user destination count for owner=%s; retrying: %s", task_id, owner_id, e)
             raise
 
-    if owner_id and user_dest_count > 0:
-        logger.info("[%s] Routing to %d user-specific destination(s) for owner=%s", task_id, user_dest_count, owner_id)
-    elif not owner_id or not settings.strict_user_destination_routing:
-        logger.info("[%s] No user-specific destinations found; using global destinations", task_id)
-    dispatch_document_destinations(
-        processed_file,
-        owner_id=owner_id,
-        file_id=file_id,
-        destination_count=user_dest_count,
-        user_task=send_to_user_destinations,
-        global_task=send_to_all_destinations,
-    )
+    if superseded:
+        # A file replaced by a complete rescan (#1399) is kept but not delivered again.
+        logger.info("[%s] File %s is superseded by a rescan; skipping delivery", task_id, file_id)
+    else:
+        if owner_id and user_dest_count > 0:
+            logger.info(
+                "[%s] Routing to %d user-specific destination(s) for owner=%s", task_id, user_dest_count, owner_id
+            )
+        elif not owner_id or not settings.strict_user_destination_routing:
+            logger.info("[%s] No user-specific destinations found; using global destinations", task_id)
+        dispatch_document_destinations(
+            processed_file,
+            owner_id=owner_id,
+            file_id=file_id,
+            destination_count=user_dest_count,
+            user_task=send_to_user_destinations,
+            global_task=send_to_all_destinations,
+        )
+
+    # 4d. Check the page numbering and look for the incomplete scan this one replaces (#1399)
+    if file_id is not None and settings.page_completeness_check_enabled:
+        try:
+            from app.tasks.page_completeness import check_page_completeness
+
+            check_page_completeness.delay(file_id)
+        except Exception as e:
+            logger.warning("[%s] Could not queue page completeness check: %s", task_id, e)
 
     # 4a. Trigger PDF/A archival conversion if enabled
     if settings.enable_pdfa_conversion:

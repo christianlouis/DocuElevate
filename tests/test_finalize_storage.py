@@ -24,6 +24,7 @@ def _patch_celery_background_tasks(mocker):
     """Module-level autouse fixture: prevent lazy-imported Celery tasks from connecting to Redis."""
     mocker.patch("app.tasks.compute_embedding.compute_document_embedding")
     mocker.patch("app.tasks.convert_to_pdfa.convert_to_pdfa", create=True)
+    mocker.patch("app.tasks.page_completeness.check_page_completeness")
 
 
 @pytest.mark.unit
@@ -766,3 +767,30 @@ class TestFinalizeDocumentStorageUserNotification:
 
         assert result["status"] == "Completed"
         mock_notify_user.assert_called_once()
+
+
+@pytest.mark.unit
+@patch("app.tasks.finalize_document_storage.route_or_learn")
+@patch("app.tasks.finalize_document_storage.notify_file_processed")
+@patch("app.tasks.finalize_document_storage.dispatch_document_destinations")
+@patch("app.tasks.finalize_document_storage.get_user_destination_count", return_value=0)
+@patch("app.tasks.finalize_document_storage.get_configured_services_from_validator", return_value={})
+@patch("app.tasks.finalize_document_storage.log_task_progress")
+@patch("app.tasks.finalize_document_storage.SessionLocal")
+def test_superseded_file_is_not_delivered_but_checked(
+    mock_session_local, _log, _services, _count, mock_dispatch, _notify, _route
+):
+    """A file replaced by a complete rescan (#1399) is kept but not delivered again."""
+    from app.tasks.page_completeness import check_page_completeness
+
+    mock_db = MagicMock()
+    mock_session_local.return_value.__enter__.return_value = mock_db
+    record = _make_file_record(7, owner_id="christian")
+    record.superseded_by_id = 9
+    mock_db.query.return_value.filter.return_value.first.return_value = record
+    with patch("app.tasks.finalize_document_storage.apply_first_matching_privacy_rule", return_value=False):
+        finalize_document_storage.__wrapped__(
+            original_file="/tmp/original.pdf", processed_file="/tmp/doc.pdf", metadata={}, file_id=7
+        )
+    mock_dispatch.assert_not_called()
+    check_page_completeness.delay.assert_called_once_with(7)

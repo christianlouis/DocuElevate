@@ -37,6 +37,9 @@ DELIVERY_STEP_PREFIXES: tuple[str, ...] = ("upload_to_", "queue_")
 
 # Overall status values. ``status`` stays the field current clients read.
 STATUS_DELIVERY_INCOMPLETE = "delivery_incomplete"
+# Page numbering shows missing pages, and files replaced by a complete rescan (#1399).
+STATUS_INCOMPLETE = "incomplete"
+STATUS_SUPERSEDED = "superseded"
 
 _RESOLVED = {"success", "skipped"}
 

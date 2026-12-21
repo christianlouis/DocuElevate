@@ -474,6 +474,7 @@ def test_only_successful_current_run_can_retire_verified_sibling(
         patch(FINALIZE + "notify_file_processed"),
         patch(FINALIZE + "notify_user_document_processed"),
         patch("app.tasks.compute_embedding.compute_document_embedding.delay"),
+        patch("app.tasks.page_completeness.check_page_completeness.delay"),
         patch.object(settings, "enable_pdfa_conversion", False),
         patch.object(settings, "document_bridge_enabled", False),
     ):

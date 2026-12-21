@@ -43,6 +43,7 @@ nav:
       - Email Ingestion: howto/EmailIngestion.md
       - Durable Bulk Uploads: BulkUploads.md
       - Mobile Scanning: howto/MobileScanning.md
+      - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
   - API: API.md
   - MCP: MCP.md
   - CLI: CLIGuide.md

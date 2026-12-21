@@ -15,7 +15,13 @@ from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord
-from app.utils.delivery_status import PROCESSING_STATUS_STEPS, STATUS_DELIVERY_INCOMPLETE, TERMINAL_STEP
+from app.utils.delivery_status import (
+    PROCESSING_STATUS_STEPS,
+    STATUS_DELIVERY_INCOMPLETE,
+    STATUS_INCOMPLETE,
+    STATUS_SUPERSEDED,
+    TERMINAL_STEP,
+)
 from app.utils.meilisearch_client import search_documents
 from app.utils.user_scope import apply_owner_filter
 
@@ -158,7 +164,11 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
             - "failed": Files whose processing failed (delivery failures excluded)
             - "delivery_incomplete": Processed files with at least one failed destination
             - "completed": Files with all real steps success/skipped
-            - None: No filter applied (returns query unchanged)
+            - "incomplete": Files whose page numbering shows missing pages
+            - "superseded": Files replaced by a complete rescan (only shown with this filter)
+            - None: No status filter
+
+        Files replaced by a complete rescan (#1399) are left out unless ``status`` is "superseded".
 
     Returns:
         Modified query with status filter applied
@@ -168,6 +178,9 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
         >>> query = apply_status_filter(query, db, "completed")
         >>> files = query.all()
     """
+    if status == STATUS_SUPERSEDED:
+        return query.filter(FileRecord.superseded_by_id.isnot(None))
+    query = query.filter(FileRecord.superseded_by_id.is_(None))
     if not status:
         return query
 
@@ -254,6 +267,9 @@ def apply_status_filter(query: Query, db: Session, status: Optional[str]) -> Que
     elif status == "duplicate":
         # Files marked as duplicates
         query = query.filter(FileRecord.is_duplicate.is_(True))
+    elif status == STATUS_INCOMPLETE:
+        # Page numbering shows missing pages (#1399)
+        query = query.filter(FileRecord.page_completeness == "incomplete")
 
     return query
 

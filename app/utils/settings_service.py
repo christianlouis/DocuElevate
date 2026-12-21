@@ -3685,6 +3685,29 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "page_completeness_check_enabled": {
+        "category": "Processing",
+        "description": (
+            "Read the page numbering ('Seite 2 von 3') of each new PDF and mark it as incomplete when pages "
+            "are missing. Only sets a mark and a filter; nothing is moved or deleted. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "rescan_supersede_enabled": {
+        "category": "Processing",
+        "description": (
+            "When a complete rescan of an incomplete document arrives, mark the old file as replaced: it "
+            "leaves the documents list, search and delivery and can be restored from the list 'Ersetzt "
+            "durch Neuscan'. Nothing is deleted. Run 'docuelevate rescan-report' first. Default: False."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "split_on_ingest_min_confidence": {
         "category": "Processing",
         "description": (
