@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Rewrite the README around the mail room story and refresh screenshots
+  ([#1720](https://github.com/christianlouis/DocuElevate/pull/1720),
+  [`7561047`](https://github.com/christianlouis/DocuElevate/commit/7561047313ed83cb4346cf609c086a51e86d43e2))
+
+
 ## v0.274.18 (2026-12-21)
 
 ### Bug Fixes
