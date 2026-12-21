@@ -245,6 +245,23 @@ class TestTask:
         db_session.expire_all()
         assert db_session.get(FileRecord, old.id).superseded_by_id is None
 
+    def test_broken_pdf_is_skipped(self, db_session, monkeypatch):
+        from pypdf.errors import PdfStreamError
+
+        from app import database
+        from app.tasks import page_completeness as task
+
+        monkeypatch.setattr(task, "SessionLocal", database.SessionLocal)
+        record = _record(db_session)
+        monkeypatch.setattr(task, "pdf_path", lambda record: "/x.pdf")
+
+        def broken(path):
+            raise PdfStreamError("Stream has ended unexpectedly")
+
+        monkeypatch.setattr(task, "extract_page_texts", broken)
+        result = task.check_page_completeness.run(record.id)
+        assert result == {"status": "skipped", "detail": "unreadable_pdf:PdfStreamError"}
+
     def test_disabled_check(self, monkeypatch):
         from app.tasks import page_completeness as task
 

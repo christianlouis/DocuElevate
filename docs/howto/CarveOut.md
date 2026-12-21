@@ -25,3 +25,13 @@ and choose **Carve-out**.
    failed, with the reason. Download it as CSV. **Withdraw** marks a copy as
    withdrawn and stops further copies to that person; the file in their storage
    is not deleted, the report says where it is.
+
+## A destination in your own cloud account for a member
+
+If a member has no cloud storage of their own, a Tribe admin can give them a destination that writes into a
+folder of the admin's account (for example `/Julia` in the admin's Dropbox). Mark it with
+`credentials_owner_id` = the admin's user id on the integration. The member then sees "Uses <name>'s account"
+and can still pause the destination or change options such as the size policy, but cannot change the folder,
+the sign-in or test other folders with it. Only the admin who lent the account, or another admin of a Tribe
+you both belong to, can change those. There is no button for this yet; an operator sets the value in the
+database (`user_integrations.credentials_owner_id`).

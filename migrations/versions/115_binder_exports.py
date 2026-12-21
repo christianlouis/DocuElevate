@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "115_binder_exports"
-down_revision = "114_filing_structure"
+down_revision = "117_integration_credentials_owner"
 branch_labels = None
 depends_on = None
 
