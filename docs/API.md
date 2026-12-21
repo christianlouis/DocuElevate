@@ -973,7 +973,8 @@ Reprocess a specific file with forced Cloud OCR, regardless of embedded text qua
 
 **POST** `/api/files/bulk-delete`
 
-Delete multiple file records in a single request.
+Move multiple file records to the trash in a single request. They stay restorable until the trash
+retention (`TRASH_RETENTION_DAYS`, default 30 days) has passed. `DELETE /api/files/{file_id}` works the same way for one record.
 
 **Request body**: JSON array of file IDs
 
@@ -987,8 +988,10 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
 ```json
 {
   "status": "success",
-  "message": "Successfully deleted 3 file records",
+  "message": "Moved 3 file records to the trash",
   "deleted_ids": [1, 2, 3],
+  "trashed_ids": [1, 2, 3],
+  "retention_days": 30,
   "bulk_action": {
     "operation_id": "270df38f-225e-43bb-8070-7b88676bd8f0",
     "action": "delete",
@@ -998,6 +1001,16 @@ curl -X POST "http://<your-instance>/api/files/bulk-delete" \
   }
 }
 ```
+
+### Trash
+
+**GET** `/api/trash` lists your documents in the trash (newest first, at most 500) with `deleted_at` and `purge_after`.
+
+**POST** `/api/trash/restore` with `{"file_ids": [1, 2]}` puts documents back.
+
+**POST** `/api/trash/delete` with `{"file_ids": [1, 2]}` deletes documents for good, including their files. It needs
+`ALLOW_FILE_DELETE` and refuses documents under legal hold (`409`). Only documents in your own trash are accepted;
+any other ID returns `404`.
 
 **Error Responses**:
 - `403`: File deletion is disabled in configuration

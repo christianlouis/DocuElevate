@@ -51,6 +51,7 @@ from app.views.subscriptions import router as subscriptions_router  # Pricing + 
 from app.views.system_reset import router as system_reset_router  # System reset / factory reset
 from app.views.tax_folder import router as tax_folder_router  # Tax folder (#1530)
 from app.views.topic_folders import router as topic_folders_router  # Own topic folders (#1609)
+from app.views.trash import router as trash_router
 from app.views.tribe_manage import router as tribe_manage_router
 from app.views.tribes import router as tribes_router
 from app.views.upcoming import router as upcoming_router  # What is coming up (#1524)
@@ -91,6 +92,7 @@ router.include_router(privacy_rules_router)  # Owner-controlled document privacy
 router.include_router(tribes_router)  # Tenant-safe family/team spaces
 router.include_router(qr_login_router)  # QR code mobile login page
 router.include_router(imap_accounts_router)  # Per-user IMAP ingestion accounts
+router.include_router(trash_router)  # Trash for deleted documents (#1706)
 router.include_router(integrations_router)  # Unified integrations dashboard
 router.include_router(notifications_router)  # User notification dashboard
 router.include_router(scheduled_jobs_router)  # Admin scheduled batch jobs

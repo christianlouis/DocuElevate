@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from limits import RateLimitItemPerMinute
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, PrivateAttr, SecretStr, StrictBool, ValidationError
 from sqlalchemy import asc, desc, or_
+from sqlalchemy.orm import Query as OrmQuery
 from sqlalchemy.orm import Session, load_only
 from starlette.concurrency import run_in_threadpool
 
@@ -53,7 +54,7 @@ from app.tasks.agent_sidecar import property_memberships, queue_property_index, 
 from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
-from app.utils import text_repair
+from app.utils import text_repair, trash
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
@@ -717,14 +718,90 @@ def set_file_privacy(request: Request, file_id: int, body: FilePrivacyRequest, d
     return {"file_id": file_record.id, "is_private": file_record.is_private}
 
 
+class TrashSelection(BaseModel):
+    """Documents in the trash to restore or to delete for good."""
+
+    file_ids: list[Annotated[int, Field(gt=0, le=2**63 - 1)]] = Field(min_length=1, max_length=500)
+
+
+def _own_trash(request: Request, db: Session) -> OrmQuery:
+    """The signed-in user's trashed documents; Tribe members never see each other's trash."""
+    query = trash.trashed_only(db.query(FileRecord))
+    query = apply_owner_filter(query, request)
+    if settings.multi_user_enabled:
+        query = query.filter(FileRecord.owner_id == get_current_owner_id(request))
+    return query
+
+
+def _trash_title(record: FileRecord) -> str | None:
+    try:
+        metadata = json.loads(record.ai_metadata or "{}")
+    except (TypeError, ValueError):
+        return None
+    title = metadata.get("title") if isinstance(metadata, dict) else None
+    return str(title) if title else None
+
+
+def _trash_selection(request: Request, db: Session, file_ids: list[int]) -> list[FileRecord]:
+    records = _own_trash(request, db).filter(FileRecord.id.in_(set(file_ids))).all()
+    if len(records) != len(set(file_ids)):
+        raise HTTPException(status_code=404, detail="Some documents are not in your trash")
+    return records
+
+
+@router.get("/trash")
+@require_login
+def list_trash(request: Request, db: DbSession) -> dict[str, Any]:
+    """List the signed-in user's documents in the trash, newest first."""
+    records = _own_trash(request, db).order_by(FileRecord.deleted_at.desc(), FileRecord.id.desc()).limit(500).all()
+    return {
+        "retention_days": trash.retention_days(),
+        "items": [
+            {
+                "id": r.id,
+                "filename": r.original_filename,
+                "title": _trash_title(r),
+                "deleted_at": r.deleted_at.isoformat() if r.deleted_at else None,
+                "purge_after": (p.isoformat() if (p := trash.purge_after(r)) else None),
+            }
+            for r in records
+        ],
+    }
+
+
+@router.post("/trash/restore")
+@require_login
+def restore_from_trash(request: Request, body: TrashSelection, db: DbSession) -> dict[str, Any]:
+    """Take documents out of the trash."""
+    records = _trash_selection(request, db, body.file_ids)
+    restored = trash.restore(db, records)
+    invalidate_attention_counts(get_current_owner_id(request))
+    for record in records:
+        queue_property_index(record.owner_id, property_memberships(db, record.id))
+    return {"status": "success", "restored_ids": restored}
+
+
+@router.post("/trash/delete")
+@require_login
+def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> dict[str, Any]:
+    """Delete documents in the trash for good, without waiting for the purge."""
+    if not settings.allow_file_delete:
+        raise HTTPException(status_code=403, detail="File deletion is disabled in the configuration")
+    records = _trash_selection(request, db, body.file_ids)
+    if any(r.legal_hold for r in records):
+        raise HTTPException(status_code=409, detail="Files under legal hold cannot be deleted")
+    deleted = trash.delete_permanently(db, records)
+    return {"status": "success", "deleted_ids": deleted}
+
+
 @router.delete("/files/{file_id}")
 @require_login
 def delete_file_record(request: Request, file_id: int, db: DbSession):
     """
-    Delete a file record from the database.
-    This only removes the database entry, not the actual file.
-    Only the file owner may delete a document. Administrative status never
-    overrides owner control.
+    Move a document to the trash (#1706).
+
+    It can be restored for ``TRASH_RETENTION_DAYS``; the daily purge then removes the database entry for good.
+    Only the file owner may delete a document. Administrative status never overrides owner control.
     """
     # Check if file deletion is allowed
     if not settings.allow_file_delete:
@@ -749,27 +826,19 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
                 detail="Only the file owner can delete this document",
             )
 
-        # Log the deletion
-        logger.info(f"Deleting file record: ID={file_id}, Filename={file_record.original_filename}")
-
-        # Derived vector chunks contain source text and must be removed before
-        # the authoritative record disappears. Owner scope is retained in the
-        # Qdrant delete filter as defense in depth.
-        _delete_vector_chunks([file_record])
+        logger.info("Moving file record %s to the trash", file_id)
         property_years = property_memberships(db, file_id)
         record_owner = file_record.owner_id
-
-        # Delete the record
-        _detach_processing_history(db, [file_id])
-        db.delete(file_record)
-        db.commit()
+        trash.move_to_trash(db, [file_record], owner_id)
         invalidate_attention_counts(owner_id)
         discard_delivery_copies(file_id)
         queue_property_index(record_owner, property_years)  # the property year file loses it (#1621)
 
         return {
             "status": "success",
-            "message": f"File record {file_id} deleted successfully",
+            "message": f"File record {file_id} moved to the trash",
+            "trashed_ids": [file_id],
+            "retention_days": trash.retention_days(),
         }
 
     except HTTPException:
@@ -827,19 +896,13 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
             result={"deleted_ids": deleted_ids},
         )
 
-        # Log the deletion
-        logger.info(f"Bulk deleting {deleted_count} file records: IDs={deleted_ids}")
+        logger.info("Moving %d file records to the trash: IDs=%s", deleted_count, deleted_ids)
 
-        _delete_vector_chunks(file_records)
         property_years: dict[str, set[tuple[str, int]]] = {}
         for record in file_records:
             property_years.setdefault(str(record.owner_id or ""), set()).update(property_memberships(db, record.id))
 
-        # Delete the selected records in one statement after access checks.
-        _detach_processing_history(db, deleted_ids)
-        query.filter(FileRecord.id.in_(deleted_ids)).delete(synchronize_session=False)
-
-        db.commit()
+        trash.move_to_trash(db, file_records, owner_id)
         invalidate_attention_counts(owner_id)
         for deleted_id in deleted_ids:
             discard_delivery_copies(deleted_id)
@@ -848,8 +911,10 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
 
         return {
             "status": "success",
-            "message": f"Successfully deleted {deleted_count} file records",
+            "message": f"Moved {deleted_count} file records to the trash",
             "deleted_ids": deleted_ids,
+            "trashed_ids": deleted_ids,
+            "retention_days": trash.retention_days(),
             "bulk_action": _bulk_action_status("delete", deleted_count, deleted_ids, operation.id),
         }
 

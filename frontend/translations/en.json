@@ -4287,5 +4287,20 @@
   "imap_oauth.result_unavailable": "Sign-in is not available right now. Try again in a moment.",
   "imap_oauth.result_no_email": "Microsoft did not tell us the mailbox address. Try again and allow access to your email address.",
   "imap_oauth.result_other_account": "You signed in with a different Microsoft account. Sign in with the account of this mailbox.",
-  "imap_oauth.result_quota": "Your plan does not allow another mailbox."
+  "imap_oauth.result_quota": "Your plan does not allow another mailbox.",
+  "trash.title": "Trash",
+  "trash.intro": "Deleted documents stay here for {days} days. You can restore them until then; after that they are removed for good.",
+  "trash.empty_title": "The trash is empty",
+  "trash.empty_hint": "Documents you delete show up here and can be restored.",
+  "trash.restore": "Restore",
+  "trash.delete_now": "Delete now",
+  "trash.deleted_on": "Deleted {date}",
+  "trash.purge_on": "removed for good on {date}",
+  "trash.restored": "The document is back in your documents.",
+  "trash.deleted_now": "The document was deleted for good.",
+  "trash.confirm_delete": "Delete this document for good? This cannot be undone.",
+  "trash.failed": "That did not work. Reload the page and try again.",
+  "trash.undo": "Undo",
+  "trash.open": "Open trash",
+  "trash.moved_count": "{count} document(s) moved to the trash."
 }

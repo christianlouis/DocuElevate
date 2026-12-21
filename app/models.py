@@ -19,9 +19,13 @@ from sqlalchemy import (
     text,
     true,
 )
+from sqlalchemy import event as _sa_event
 from sqlalchemy import (
     false as sa_false,
 )
+from sqlalchemy.orm import ORMExecuteState as _ORMExecuteState
+from sqlalchemy.orm import Session as _SaSession
+from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
 
 from app.database import Base
 
@@ -339,6 +343,11 @@ class FileRecord(Base):
     # stays stored but leaves the documents list, search and delivery until restored.
     superseded_by_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     superseded_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Trash (#1706): a deleted file keeps its row until TRASH_RETENTION_DAYS have passed.  Every ORM SELECT leaves
+    # trashed rows out (app.utils.trash); only the trash page, restore and the purge job ask for them explicitly.
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    deleted_by = Column(String, nullable=True)
 
     # When the facts backfill (#1528) last looked for dates in this older document; NULL = never.
     facts_checked_at = Column(DateTime(timezone=True), nullable=True)
@@ -2689,3 +2698,30 @@ class ArchiveSortItem(Base):
     #: pending, copied, exists (target was already there, left alone), failed
     state = Column(String(12), nullable=False, default="pending", server_default="pending", index=True)
     error = Column(String(255), nullable=True)
+
+
+# ---------------------------------------------------------------------------
+# Trash (#1706): hide trashed documents from every ORM query
+# ---------------------------------------------------------------------------
+
+#: Execution option that lets a query see trashed documents (trash page, restore, purge).
+INCLUDE_TRASHED = "include_trashed"
+
+
+@_sa_event.listens_for(_SaSession, "do_orm_execute")
+def _hide_trashed_files(orm_execute_state: _ORMExecuteState) -> None:
+    """Add ``files.deleted_at IS NULL`` to every ORM SELECT that touches ``FileRecord``.
+
+    About 400 places query documents; filtering once here keeps a trashed document out of lists, search, counts,
+    deliveries and workers without changing each of them.  Refreshing an object that is already loaded is left alone,
+    so code that just trashed a record can still read it.
+    """
+    if (
+        orm_execute_state.is_select
+        and not orm_execute_state.is_column_load
+        and not orm_execute_state.is_relationship_load
+        and not orm_execute_state.execution_options.get(INCLUDE_TRASHED, False)
+    ):
+        orm_execute_state.statement = orm_execute_state.statement.options(
+            _with_loader_criteria(FileRecord, lambda cls: cls.deleted_at.is_(None), include_aliases=True)
+        )

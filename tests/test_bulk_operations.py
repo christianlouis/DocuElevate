@@ -36,7 +36,7 @@ class TestSingleFileOperations:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "success"
-        assert f"File record {file_id} deleted successfully" in data["message"]
+        assert f"File record {file_id} moved to the trash" in data["message"]
 
         # Verify file is deleted
         file_record = db_session.query(FileRecord).filter(FileRecord.id == file_id).first()

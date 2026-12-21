@@ -995,6 +995,14 @@ class Settings(BaseSettings):
 
     # Feature flags
     allow_file_delete: bool = True  # Default to allowing file deletion from database
+    trash_retention_days: int = Field(
+        default=30,
+        ge=1,
+        description=(
+            "Days a deleted document stays in the trash and can be restored. After that the daily purge removes it "
+            "for good. Default: 30."
+        ),
+    )
 
     # System reset / factory reset settings
     factory_reset_on_startup: bool = Field(

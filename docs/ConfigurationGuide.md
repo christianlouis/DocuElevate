@@ -42,6 +42,7 @@ operations remain at-least-once: an ambiguous provider result is not an exactly-
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
 | `ALLOW_FILE_DELETE`    | Enable file deletion in the web interface (`true`/`false`). | `true`                      |
+| `TRASH_RETENTION_DAYS` | Days a deleted document stays in the trash and can be restored; then the daily purge removes it for good. | `30` |
 | `FACTORY_RESET_ON_STARTUP` | Wipe all user data on every startup (demo/testing). | `false` |
 | `ENABLE_FACTORY_RESET` | Show the System Reset page in the admin UI.         | `false` |
 

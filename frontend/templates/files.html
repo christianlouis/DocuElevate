@@ -478,7 +478,6 @@
 {%- endmacro %}
 
 <div class="container mx-auto px-4 py-6">
-  {% if open_split_proposals or open_merge_proposals %}
   {% call ui.page_header(_("files.heading")) %}
     {% if open_split_proposals %}
     <a href="/files/splits" class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-200">
@@ -492,10 +491,10 @@
       <span class="rounded-full bg-white/70 px-2 text-xs">{{ open_merge_proposals }}</span>
     </a>
     {% endif %}
+    <a href="/trash" class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+      <i class="fas fa-trash-restore" aria-hidden="true"></i>{{ _("trash.title") }}
+    </a>
   {% endcall %}
-  {% else %}
-  {{ ui.page_header(_("files.heading")) }}
-  {% endif %}
 
   <!-- Queue pending banner (populated via JS) -->
   <div id="queueBanner" class="hidden bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 mb-4 rounded-r-lg" role="status">
@@ -1188,7 +1187,8 @@
         return response.json();
       })
       .then(data => {
-        // Reload the page to show updated file list
+        // The file went to the trash (#1706): offer "Undo" after the reload
+        window.rememberTrashed(data.trashed_ids || [fileId]);
         window.location.reload();
       })
       .catch(error => {
@@ -1467,7 +1467,7 @@
         return response.json();
       })
       .then(data => {
-        alert(data.message);
+        window.rememberTrashed(data.trashed_ids || fileIds);
         window.location.reload();
       })
       .catch(error => {
@@ -1744,4 +1744,5 @@
   })();
   </script>
 </div>
+{% include "components/trash_undo.html" %}
 {% endblock %}

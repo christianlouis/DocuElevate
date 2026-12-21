@@ -2978,6 +2978,14 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "trash_retention_days": {
+        "category": "Feature Flags",
+        "description": "Days a deleted document stays in the trash and can be restored before it is removed for good",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "enable_search": {
         "category": "Feature Flags",
         "description": "Enable Meilisearch full-text search integration. Default: True.",

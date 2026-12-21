@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}{{ _("trash.title") }} - DocuElevate{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div id="trash-app" class="container mx-auto max-w-4xl px-4 py-8" x-data="trashApp()" x-init="load()">
+  {{ ui.page_header(_("trash.title"), subtitle=_("trash.intro").replace("{days}", retention_days|string), icon="fas fa-trash-restore") }}
+
+  <div aria-live="polite" class="mb-4">
+    <p x-show="message" x-text="message" class="rounded border-l-4 border-green-400 bg-green-50 p-3 text-sm text-green-800" x-cloak></p>
+    <p x-show="error" x-text="error" role="alert" class="rounded border-l-4 border-red-400 bg-red-50 p-3 text-sm text-red-800" x-cloak></p>
+  </div>
+
+  <template x-if="!loading && items.length === 0">
+    <div>{{ ui.empty_state(_("trash.empty_title"), _("trash.empty_hint"), icon="fas fa-trash-alt") }}</div>
+  </template>
+
+  <template x-if="items.length > 0">
+    {% call ui.card() %}
+      <ul class="divide-y divide-gray-100">
+        <template x-for="item in items" :key="item.id">
+          <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium text-gray-900" x-text="item.title || item.filename"></p>
+              <p class="text-xs text-gray-500">
+                <span x-text="labels.deleted.replace('{date}', formatDate(item.deleted_at))"></span>
+                · <span x-text="labels.purge.replace('{date}', formatDate(item.purge_after))"></span>
+              </p>
+            </div>
+            <div class="flex shrink-0 gap-2">
+              <button type="button" @click="restore([item.id])" :disabled="busy"
+                      class="inline-flex items-center rounded border border-blue-300 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+                      style="min-height:36px;">
+                <i class="fas fa-undo mr-1" aria-hidden="true"></i>{{ _("trash.restore") }}
+              </button>
+              <button type="button" @click="deleteNow([item.id])" :disabled="busy"
+                      class="inline-flex items-center rounded border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      style="min-height:36px;">
+                <i class="fas fa-times mr-1" aria-hidden="true"></i>{{ _("trash.delete_now") }}
+              </button>
+            </div>
+          </li>
+        </template>
+      </ul>
+    {% endcall %}
+  </template>
+</div>
+
+<script>
+function trashApp() {
+  const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+  return {
+    items: [],
+    loading: true,
+    busy: false,
+    message: '',
+    error: '',
+    labels: {
+      deleted: {{ _("trash.deleted_on")|tojson }},
+      purge: {{ _("trash.purge_on")|tojson }},
+      restored: {{ _("trash.restored")|tojson }},
+      deleted_now: {{ _("trash.deleted_now")|tojson }},
+      confirm_delete: {{ _("trash.confirm_delete")|tojson }},
+      failed: {{ _("trash.failed")|tojson }},
+    },
+    formatDate(iso) {
+      if (!iso) return '';
+      try { return new Date(iso).toLocaleDateString(); } catch (e) { return iso; }
+    },
+    async load() {
+      this.loading = true;
+      try {
+        const resp = await fetch('/api/trash');
+        const data = await resp.json();
+        this.items = resp.ok ? data.items : [];
+        if (!resp.ok) this.error = this.labels.failed;
+      } catch (e) {
+        this.error = this.labels.failed;
+      } finally {
+        this.loading = false;
+      }
+    },
+    async send(path, ids) {
+      this.busy = true;
+      this.message = '';
+      this.error = '';
+      try {
+        const resp = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: JSON.stringify({ file_ids: ids }),
+        });
+        if (!resp.ok) { this.error = this.labels.failed; return false; }
+        this.items = this.items.filter(item => !ids.includes(item.id));
+        return true;
+      } catch (e) {
+        this.error = this.labels.failed;
+        return false;
+      } finally {
+        this.busy = false;
+      }
+    },
+    async restore(ids) {
+      if (await this.send('/api/trash/restore', ids)) this.message = this.labels.restored;
+    },
+    async deleteNow(ids) {
+      if (!window.confirm(this.labels.confirm_delete)) return;
+      if (await this.send('/api/trash/delete', ids)) this.message = this.labels.deleted_now;
+    },
+  };
+}
+</script>
+{% endblock %}

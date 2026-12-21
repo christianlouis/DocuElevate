@@ -74,6 +74,7 @@ from app.tasks.subscription_tasks import apply_pending_subscription_changes_all 
 from app.tasks.summary_backfill import start_summary_backfill, summarize_document  # noqa: F401
 from app.tasks.tax_export import build_tax_export, delete_expired_tax_exports  # noqa: F401
 from app.tasks.translate_to_default_language import translate_to_default_language  # noqa: F401
+from app.tasks.trash_purge import purge_trash  # noqa: F401
 
 # Import new send tasks
 from app.tasks.upload_to_dropbox import upload_to_dropbox  # noqa: F401
@@ -186,6 +187,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.demo_cleanup.expire_demo_accounts",
         "schedule": crontab(minute="*/5"),
         "options": {"expires": 240},
+    },
+    # Trash (#1706): remove documents whose TRASH_RETENTION_DAYS are over
+    "purge-trash-daily": {
+        "task": "app.tasks.trash_purge.purge_trash",
+        "schedule": crontab(hour="2", minute="50"),
+        "options": {"expires": 3000},
     },
     "wipe-demo-nightly": {
         "task": "app.tasks.demo_cleanup.wipe_demo",

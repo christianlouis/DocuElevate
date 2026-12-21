@@ -155,6 +155,9 @@ def test_delete_removes_password_events_instead_of_detaching_them(
     else:
         response = client.delete(f"/api/files/{document.id}")
     assert response.status_code == 200
+    # Password events stay while the document can be restored and go with the final delete (#1706)
+    response = client.post("/api/trash/delete", json={"file_ids": [document.id]})
+    assert response.status_code == 200
     assert set(db_session.query(ProcessingLog.file_id, ProcessingLog.message)) == {
         (None, "Ordinary processing"),
         (other_file_id, "Peer"),

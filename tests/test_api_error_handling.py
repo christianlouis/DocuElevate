@@ -83,8 +83,8 @@ class TestAPIErrorHandling:
         db_session.commit()
         file_id = file_record.id
 
-        # Mock db.delete to raise an exception
-        with patch.object(db_session, "delete", side_effect=Exception("Database error")):
+        # Deleting moves the file to the trash (#1706); a failing commit must still give a JSON 500
+        with patch.object(db_session, "commit", side_effect=Exception("Database error")):
             response = client.delete(f"/api/files/{file_id}")
 
         # Should return 500
