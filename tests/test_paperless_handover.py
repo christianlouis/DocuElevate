@@ -44,6 +44,8 @@ class FakePaperless:
             return _response(DOCUMENT_TYPES)
         if "/api/tags/" in url:
             return _response(TAGS)
+        if url.endswith("/api/documents/"):
+            return _response({"count": 0, "results": []})  # the file is not in Paperless yet
         if "/api/tasks/" in url:
             return _response(TASK_DONE["results"])
         if "/api/custom_fields/" in url:
