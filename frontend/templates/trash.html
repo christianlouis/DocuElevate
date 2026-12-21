@@ -11,7 +11,7 @@
   </div>
 
   <template x-if="!loading && items.length === 0">
-    <div>{{ ui.empty_state(_("trash.empty_title"), _("trash.empty_hint"), icon="fas fa-trash-alt") }}</div>
+    <div>{{ ui.empty_state(_("trash.empty_title"), _("trash.empty_hint"), icon="fas fa-trash-alt", image="empty") }}</div>
   </template>
 
   <template x-if="items.length > 0">

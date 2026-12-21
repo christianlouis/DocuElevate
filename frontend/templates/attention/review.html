@@ -147,7 +147,7 @@
   </nav>
   {% endif %}
   {% else %}
-    {{ ui.empty_state(_("review.empty_group") if counts.all else _("review.empty"), icon="fas fa-check") }}
+    {{ ui.empty_state(_("review.empty_group") if counts.all else _("review.empty"), icon="fas fa-check", image="done") }}
   {% endif %}
 </div>
 {% endblock %}

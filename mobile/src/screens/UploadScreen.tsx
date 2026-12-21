@@ -414,10 +414,9 @@ export default function UploadScreen() {
         </Pressable>
       </View>
 
-      <FolderSourceCard />
-
-      {/* Upload list */}
+      {/* Phone folders and upload list */}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+        <FolderSourceCard />
         {uploads.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="cloud-upload-outline" size={48} color="#9ca3af" style={{ marginBottom: 12 }} />

@@ -145,7 +145,10 @@
           <p class="mt-1 text-xs text-gray-600">Die Queue speichert nur Metadaten. Nach einem Neuladen müssen nicht übertragene Originaldateien erneut ausgewählt werden.</p><dl id="globalUploadQueueDiagnostics" class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 break-words text-xs text-gray-700"></dl></section></div>
     </div>
     <button id="globalUploadQueueReopen" type="button" class="hidden fixed bottom-4 right-4 z-[1099] rounded-full bg-blue-600 px-4 py-3 font-semibold text-white shadow-lg hover:bg-blue-700">Upload-Queue öffnen</button>
+    {# Off by default; each user turns it on under Account > Profile > Preferences. #}
+    {% if show_upload_diagnostics %}
     <button id="globalUploadQueueDiagnosticsButton" type="button" class="fixed bottom-4 left-4 z-[1099] rounded bg-white px-3 py-2 text-sm font-medium text-blue-700 shadow hover:bg-blue-50" aria-controls="globalUploadQueueDiagnosticsPanel" aria-expanded="false">Upload-Diagnose</button>
+    {% endif %}
     {% endif %}
 
     <!-- Global Nav -->

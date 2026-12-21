@@ -102,6 +102,7 @@ without login.
 | 14 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
 | 15 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
 | 16 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
+| 17 | #1735 Prefer existing correspondents, document types and tags in AI extraction | Ready now; keeps one spelling per sender and type instead of near-duplicates |
 
 ### Next
 
@@ -118,7 +119,8 @@ without login.
 | #1559 E-invoices: plain XML and mail with PDF plus XML | Part 1 is merged |
 | #1557 Own mail address through inbound webhooks | Postmark first, because the scanner already uses it |
 | #1594, #1595, #1597, #1598 Invitation page, mail, welcome, "where are my documents" | After #1592 and #1593 |
-| #1541 Local AI tested, #1540 Paperless companion checked against a real instance | After #1539 |
+| #1541 Local AI tested (now including local OCR engines), #1540 Paperless companion guide followed word for word | Delivery to Paperless-ngx 3.6.2 is checked (#1734) |
+| #1736 Rescan becomes a new version in Paperless-ngx 3 | Ready; builds on #1399 and #1734 |
 | #1560 MCP server | After #1580 and #1577 |
 | #1586 Answer links, #1588 The app as a chat (push with answer buttons), #1626 App for a member without a password, #1587 Daily mail | After #1585, in this order |
 | #1045 Watch-folder connection tests, #1498 App crash reporting | Small and independent |
@@ -146,6 +148,7 @@ is.
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
+| #1733 | Get the automatic translation of new texts running again | SaaS | medium |
 | #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | Kernjob | low |
 <!-- /generated:waiting -->
 
@@ -189,14 +192,15 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 2 in progress, 2 ready, 1 blocked, 2 needs decision.
+Open: 4 in progress, 1 ready, 1 blocked, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | in progress | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
-| #1703 | Files stored as PDF that are really XML, base64 text or ZIP | ready | medium |
-| #1709 | Use a user's own metadata corrections as examples for later documents from the same sender | ready | medium |
+| #1703 | Files stored as PDF that are really XML, base64 text or ZIP | in progress | medium |
+| #1709 | Use a user's own metadata corrections as examples for later documents from the same sender | in progress | medium |
+| #1735 | Prefer the user's existing correspondents, document types and tags in AI extraction | ready | high |
 | #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
 | #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
 | #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | needs decision | low |
@@ -213,14 +217,16 @@ Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1723 | Shorten the first-run wizard to four steps at home | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
-| #1711 | Compute document embeddings locally on the CPU (ONNX) as an option | ready | medium |
+| #1729 | Keep the Dropbox app secret on the server during sign-in | ready | medium |
+| #1736 | Deliver a complete rescan to Paperless-ngx 3 as a new version of the old document | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
 | #1615 | Run the lite image smoke test in CI | needs decision | medium |
 | #1663 | Verify a common recovery point for PostgreSQL and document storage | needs concept | high |
@@ -296,12 +302,13 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 2 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 3 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
+| #1722 | Fix the narrow documents table and the German-only upload queue | ready | medium |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
@@ -310,7 +317,7 @@ Epic: #1532. Open: 2 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 ### SaaS
 
-Epic: #1501. Open: 3 ready, 3 blocked, 1 needs decision, 3 needs concept.
+Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -321,15 +328,16 @@ Epic: #1501. Open: 3 ready, 3 blocked, 1 needs decision, 3 needs concept.
 | #1507 | Self-serve start: sign up, name your Tribe, trial runs, first document in ten minutes | blocked | medium |
 | #1508 | Stripe go-live: EUR prices with VAT, test-mode run, webhook checks | blocked | medium |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | needs decision | medium |
+| #1733 | Get the automatic translation of new texts running again | needs decision | medium |
 | #1146 | Tribe tenancy and delegated routing administration | needs concept | high |
 | #1431 | Tribe-level AI settings: opt-out default, source scope, Tribe source AI policy, Tribe keys | needs concept | high |
 | #1442 | White-label branding per instance and per Tribe (logo, name, colours, font) | needs concept | low |
 
 ### Später
 
-Epic: #866, #865, #864, #863. Open: 2 ready, 10 needs concept, 13 parked.
+Epic: #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 14 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737
 <!-- /generated:milestones -->
 
 ## Already done

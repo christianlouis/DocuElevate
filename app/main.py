@@ -24,6 +24,7 @@ from app.api.local_auth import router as local_auth_router
 from app.auth import router as auth_router
 from app.config import settings
 from app.database import init_db
+from app.mcp_remote import remote_mcp_routes
 from app.middleware.account_lifecycle import AccountLifecycleMiddleware
 from app.middleware.audit_log import AuditLogMiddleware
 from app.middleware.csrf import CSRFMiddleware
@@ -519,4 +520,5 @@ app.include_router(files_router)  # Explicitly include the files router
 app.include_router(auth_router)
 app.include_router(local_auth_router)
 app.include_router(api_router, prefix="/api")
+app.router.routes.extend(remote_mcp_routes())  # /mcp and its OAuth endpoints; 404 while switched off (#1560)
 app.include_router(graphql_router, prefix="/graphql", dependencies=[Depends(require_feature("graphql"))])

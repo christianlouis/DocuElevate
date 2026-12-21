@@ -13,7 +13,7 @@ Path-specific rules live in `.github/instructions/`:
 2. Make the smallest correct change, with tests.
 3. Run the quality gate before you push:
    ```bash
-   ./scripts/run-ruff-and-fix.sh   # ruff format + check --fix (see AGENT_RUN_RUFF.md)
+   ./scripts/run-ruff-and-fix.sh   # ruff format + check --fix
    mypy app/
    pytest tests/<files you touched> -q --no-cov
    ```

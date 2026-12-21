@@ -550,10 +550,12 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     from app.tasks.upload_to_paperless import (
         _is_duplicate_error,
-        file_md5,
+        file_checksums,
+        find_existing_document,
         normalize_metadata_value,
         paperless_poll_delays,
         paperless_upload_timeout,
+        read_task_outcome,
         wait_for_document_by_checksum,
     )
 
@@ -587,6 +589,10 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
             )
             metadata = {}
 
+    if find_existing_document(host, headers, file_path) is not None:
+        logger.info("[%s] Paperless already holds this file; upload skipped", task_id)
+        return {"status": "Skipped", "reason": "already_exists", "provider": "paperless"}
+
     try:
         file_size: int | None = os.path.getsize(file_path)
     except OSError:
@@ -614,7 +620,7 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
         logger.warning(
             "[%s] Paperless upload read timeout after %.0f s; checking whether it arrived", task_id, upload_timeout[1]
         )
-        doc_id = wait_for_document_by_checksum(host, headers, file_md5(file_path))
+        doc_id = wait_for_document_by_checksum(host, headers, file_checksums(file_path))
         if doc_id is None:
             raise
 
@@ -633,12 +639,11 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
                 tasks_data = tasks_data["results"]
             if tasks_data:
                 info = tasks_data[0]
-                status = info.get("status")
-                if status == "SUCCESS":
-                    doc_id = info.get("related_document")
+                state, document_id, result_message = read_task_outcome(info)
+                if state == "success":
+                    doc_id = document_id
                     break
-                elif status == "FAILURE":
-                    result_message = info.get("result")
+                if state == "failure":
                     if _is_duplicate_error(result_message):
                         # Paperless has already rejected/retained this document as
                         # a duplicate.  This is a terminal provider outcome: do

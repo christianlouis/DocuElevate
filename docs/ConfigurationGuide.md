@@ -1844,7 +1844,11 @@ resend. Apply database migrations before starting updated workers.
 
 ### MCP client access
 
-The [read-only MCP adapter](MCP.md) runs as a separate local process. Configure
+| **Variable**         | **Description** | **Default** |
+|----------------------|-----------------|-------------|
+| `MCP_REMOTE_ENABLED` | Lets users connect assistants such as Claude and ChatGPT over the [remote MCP server](MCP.md#remote-server-claude-chatgpt) at `/mcp`. Read-only; every user allows each assistant on a consent page. Needs `AUTH_ENABLED=true` and `PUBLIC_BASE_URL` with `https://`. | `false` |
+
+The [local read-only MCP adapter](MCP.md#local-adapter) runs as a separate local process. Configure
 `DOCUELEVATE_URL` and `DOCUELEVATE_API_TOKEN` in that process's environment.
 Use HTTPS outside localhost and a dedicated, expiring DocuElevate API token.
 No additional server-side database or storage credentials are required.
@@ -2128,7 +2132,7 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 | **Variable**               | **Description**                                                                                                                                  | **Default** |
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `UI_DEFAULT_COLOR_SCHEME`  | Default colour scheme for all users. Options: `system` (follow OS preference), `light`, `dark`. Users can always override with the navbar toggle. | `system`    |
-| `UI_THEME`                 | Default look for all users. Options: `docuelevate` (brand blue from the logo), `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `docuelevate`. | `docuelevate` |
+| `UI_THEME`                 | Default look for all users. Options: `docuelevate` (the look of docuelevate.org: brand blue, white paper cards on light blue, paper-cut pictures), `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `docuelevate`. | `docuelevate` |
 
 **How it works:**
 
@@ -2142,7 +2146,8 @@ dark variant, so it combines with `UI_DEFAULT_COLOR_SCHEME`. Signed-in users pic
 Account > Profile > Appearance; both are saved to their profile (`preferred_design`, `preferred_theme`) and win
 over the server defaults. Visitors and single-user setups without login keep their choice in `localStorage`. Fonts are served from `/static/fonts`, so no request goes to
 Google Fonts and the default Content-Security-Policy keeps working. To add a theme, see the comment at the top
-of `frontend/themes.css`.
+of `frontend/themes.css`. The pictures on the start page, the login page and empty pages belong to the `docuelevate`
+theme only; every other theme shows an icon or nothing instead.
 
 **WCAG AA compliance:** All dark-mode colour pairs have been chosen with a minimum 4.5:1 contrast ratio for normal text and 3:1 for large text.
 

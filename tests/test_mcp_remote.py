@@ -1,0 +1,593 @@
+"""Remote MCP server: OAuth flow, permissions and tools (#1560). All names and documents are invented."""
+
+import base64
+import hashlib
+import json
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, urlsplit
+
+import itsdangerous
+import pytest
+
+from app.config import settings
+from app.main import app
+from app.models import (
+    ApiToken,
+    DocumentFact,
+    FileRecord,
+    McpOAuthClient,
+    McpOAuthGrant,
+    TaxItem,
+    Tenant,
+    Tribe,
+    TribeMembership,
+    UserProfile,
+)
+from app.services import mcp_oauth, mcp_tools
+from app.utils.session_manager import create_session
+
+BASE = "http://localhost"
+CALLBACK = "https://claude.ai/api/mcp/auth_callback"
+VERIFIER = "v" * 64
+CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
+OWNER, MEMBER, STRANGER = "owner@example.com", "member@example.com", "stranger@example.com"
+
+
+@pytest.fixture(autouse=True)
+def enabled(monkeypatch):
+    """Switch the endpoint on for a multi-user installation at http://localhost."""
+    monkeypatch.setattr(settings, "mcp_remote_enabled", True)
+    monkeypatch.setattr(settings, "auth_enabled", True)
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr(settings, "public_base_url", BASE)
+    # The CSRF middleware reads AUTH_ENABLED when the stack is built: build one for these tests and drop it again.
+    monkeypatch.setattr(app, "middleware_stack", None)
+
+
+@pytest.fixture()
+def documents(db_session):
+    """Two Tribes: OWNER and MEMBER share one, STRANGER is in another."""
+    db_session.add(Tenant(id="t1", name="Tenant"))
+    db_session.flush()
+    for tribe, users in {"home": (OWNER, MEMBER), "away": (STRANGER,)}.items():
+        db_session.add(Tribe(id=tribe, tenant_id="t1", name=tribe))
+        db_session.flush()
+        for user in users:
+            db_session.add(TribeMembership(tenant_id="t1", tribe_id=tribe, user_id=user))
+
+    def add(file_id, owner, tribe, *, private=False, **meta):
+        fields = {"filename": "2026-02-01_Invoice", "absender": "Water Works", "document_type": "Invoice"} | meta
+        db_session.add(
+            FileRecord(
+                id=file_id,
+                owner_id=owner,
+                tenant_id="t1",
+                tribe_id=tribe,
+                is_private=private,
+                filehash=f"h{file_id}",
+                local_filename=f"/tmp/{file_id}.pdf",
+                original_filename=f"{file_id}.pdf",
+                document_title=f"Document {file_id}",
+                file_size=1,
+                ocr_text=f"SECRET-TEXT-{file_id} " + "x" * 50,
+                ai_metadata=json.dumps(fields | {"summary": f"SUMMARY-{file_id}", "tags": ["water", "house"]}),
+                created_at=datetime(2026, 3, 1, tzinfo=timezone.utc),
+            )
+        )
+
+    add(1, OWNER, "home", filename="2025-06-01_Invoice")
+    add(2, OWNER, "home", private=True, absender="City Treasury", document_type="Notice")
+    add(3, MEMBER, "home")
+    add(4, MEMBER, "home", private=True)
+    add(5, STRANGER, "away")
+    db_session.flush()
+    db_session.add(TaxItem(file_id=1, owner_id=OWNER, tax_year=2025, category="rental", amount_cents=12345))
+    db_session.commit()
+
+
+def sign_in(client, db, user):
+    """Put a real, tracked browser session on the client."""
+    token = create_session(db, user).session_token
+    data = {"user": {"id": user, "email": user, "preferred_username": user}, "_session_token": token}
+    data["csrf_token"] = "csrf"
+    value = itsdangerous.TimestampSigner(settings.session_secret).sign(base64.b64encode(json.dumps(data).encode()))
+    client.cookies.clear()
+    client.cookies.set("session", value.decode())
+
+
+def register(client, **extra):
+    body = {"redirect_uris": [CALLBACK], "client_name": "Test", "token_endpoint_auth_method": "none"} | extra
+    return client.post("/register", json=body)
+
+
+def start(client, client_id, **extra):
+    """Open /authorize and return the signed consent request."""
+    params = {
+        "client_id": client_id,
+        "redirect_uri": CALLBACK,
+        "response_type": "code",
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+        "state": "st&te",
+        "scope": "read read_fulltext tax:read offline_access",
+        "resource": f"{BASE}/mcp",
+    } | extra
+    response = client.get("/authorize", params=params, follow_redirects=False)
+    assert response.status_code == 302, response.text
+    return response.headers["location"]
+
+
+def consent_value(location):
+    assert location.startswith(f"{BASE}/oauth/consent?")
+    return parse_qs(urlsplit(location).query)["request"][0]
+
+
+def decide(client, value, **data):
+    form = {"request": value, "csrf_token": "csrf", "decision": "allow", "access": "full"} | data
+    return client.post("/oauth/consent", data=form, follow_redirects=False)
+
+
+def token_request(client, client_id, code, **extra):
+    data = {
+        "grant_type": "authorization_code",
+        "client_id": client_id,
+        "code": code,
+        "redirect_uri": CALLBACK,
+        "code_verifier": VERIFIER,
+        "resource": f"{BASE}/mcp",
+    } | extra
+    return client.post("/token", data=data)
+
+
+def connect(client, db, user=OWNER, access="full"):
+    """Run the whole flow and return ``(client_id, tokens, code)``."""
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db, user)
+    response = decide(client, consent_value(start(client, client_id)), access=access)
+    assert response.status_code == 303, response.text
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    assert query["state"] == ["st&te"]
+    client.cookies.clear()
+    tokens = token_request(client, client_id, query["code"][0])
+    assert tokens.status_code == 200, tokens.text
+    return client_id, tokens.json(), query["code"][0]
+
+
+def rpc(client, token, method, params=None):
+    return client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json, text/event-stream",
+            "MCP-Protocol-Version": "2025-06-18",
+        },
+    )
+
+
+def call(client, tokens, tool, **arguments):
+    response = rpc(client, tokens["access_token"], "tools/call", {"name": tool, "arguments": arguments})
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    text = result["content"][0]["text"]
+    return text if result.get("isError") else json.loads(text)
+
+
+def ids(result):
+    return {doc["document_id"] for doc in result["documents"]}
+
+
+def refresh(client, client_id, token):
+    return client.post("/token", data={"grant_type": "refresh_token", "client_id": client_id, "refresh_token": token})
+
+
+# -- switch and discovery -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("mcp_remote_enabled", False), ("auth_enabled", False), ("public_base_url", "http://docs.example.com")],
+)
+def test_everything_is_404_while_unavailable(client, monkeypatch, setting, value):
+    monkeypatch.setattr(settings, setting, value)
+    for path in (
+        "/authorize",
+        "/oauth/consent",
+        "/account/assistants",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-protected-resource/mcp",
+    ):
+        assert client.get(path, follow_redirects=False).status_code == 404, path
+    for path in ("/mcp", "/token", "/register", "/revoke"):
+        assert client.post(path, json={}).status_code == 404, path
+
+
+def test_discovery(client):
+    """An unauthenticated call points to the metadata, and the metadata fits the endpoint."""
+    response = client.post("/mcp", json={})
+    assert response.status_code == 401
+    pointer = f"{BASE}/.well-known/oauth-protected-resource/mcp"
+    assert f'resource_metadata="{pointer}"' in response.headers["www-authenticate"]
+    resource = client.get(pointer).json()
+    assert resource["resource"] == f"{BASE}/mcp"
+    server = client.get("/.well-known/oauth-authorization-server").json()
+    assert [url.rstrip("/") for url in resource["authorization_servers"]] == [server["issuer"].rstrip("/")]
+    assert server["code_challenge_methods_supported"] == ["S256"]
+    assert server["registration_endpoint"] == f"{BASE}/register"
+    assert server["scopes_supported"] == list(mcp_oauth.SUPPORTED_SCOPES)
+
+
+# -- registration and authorization -------------------------------------------
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(
+    "uri", ["http://evil.example/cb", "javascript:alert(1)", "myapp://cb", "https://a@evil.example/cb"]
+)
+def test_unsafe_redirect_addresses_are_refused(client, uri):
+    assert register(client, redirect_uris=[uri]).status_code == 400
+
+
+@pytest.mark.security
+def test_registration_is_rate_limited(client):
+    codes = [register(client).status_code for _ in range(11)]
+    assert codes[:10] == [201] * 10
+    assert codes[10] == 429
+
+
+@pytest.mark.security
+def test_unregistered_redirect_address_is_refused(client):
+    client_id = register(client).json()["client_id"]
+    response = client.get(
+        "/authorize",
+        params={
+            "client_id": client_id,
+            "redirect_uri": "https://evil.example/cb",
+            "response_type": "code",
+            "code_challenge": CHALLENGE,
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.security
+def test_token_for_another_resource_is_refused(client):
+    client_id = register(client).json()["client_id"]
+    location = start(client, client_id, resource="https://other.example/mcp")
+    assert location.startswith(CALLBACK)
+    assert "error=invalid_target" in location
+
+
+def test_loopback_port_may_change(client):
+    """Native apps such as Claude Code open a new local port every time."""
+    client_id = register(client, redirect_uris=["http://localhost:1111/callback"]).json()["client_id"]
+    assert consent_value(start(client, client_id, redirect_uri="http://localhost:2222/callback"))
+
+
+def test_unused_registrations_are_removed(client, db_session):
+    old = datetime.now(timezone.utc) - timedelta(days=31)
+    db_session.add(McpOAuthClient(client_id="old", metadata_json="{}", created_at=old))
+    db_session.commit()
+    register(client)
+    db_session.expire_all()
+    assert db_session.get(McpOAuthClient, "old") is None
+
+
+# -- consent page -------------------------------------------------------------
+
+
+def test_consent_asks_to_sign_in_first(client):
+    client_id = register(client).json()["client_id"]
+    location = start(client, client_id)
+    response = client.get(location, follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/login"
+
+
+def test_consent_page_shows_the_target_and_preselects_nothing(client, db_session):
+    client_id = register(client, client_name="<b>Fake</b>").json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    page = client.get(start(client, client_id))
+    assert page.status_code == 200
+    assert "Claude wants to read" in page.text
+    assert "claude.ai" in page.text
+    assert OWNER in page.text
+    assert " checked" not in page.text
+    assert page.headers["x-frame-options"] == "DENY"
+    assert page.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.security
+def test_unknown_app_gets_a_warning_and_is_escaped(client, db_session):
+    uri = "https://tool.example/cb"
+    client_id = register(client, client_name="<b>Claude</b>", redirect_uris=[uri]).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    page = client.get(start(client, client_id, redirect_uri=uri))
+    assert "does not know this app" in page.text
+    assert "tool.example" in page.text
+    assert "<b>Claude</b>" not in page.text
+
+
+@pytest.mark.security
+def test_forged_consent_request_is_refused(client, db_session):
+    sign_in(client, db_session, OWNER)
+    assert client.get("/oauth/consent", params={"request": "forged"}).status_code == 400
+    assert decide(client, "forged").status_code == 400
+
+
+@pytest.mark.security
+def test_consent_needs_the_csrf_token(client, db_session):
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    response = decide(client, consent_value(start(client, client_id)), csrf_token="wrong")
+    assert "code=" not in response.headers.get("location", "")
+    assert db_session.query(McpOAuthGrant).count() == 0
+
+
+@pytest.mark.security
+def test_consent_needs_a_browser_session(client, db_session):
+    client_id = register(client).json()["client_id"]
+    value = consent_value(start(client, client_id))
+    sign_in(client, db_session, OWNER)
+    response = client.post(
+        "/oauth/consent",
+        data={"request": value, "csrf_token": "csrf", "decision": "allow", "access": "full"},
+        headers={"Authorization": "Bearer de_something"},
+        follow_redirects=False,
+    )
+    assert response.status_code in (401, 302)
+    assert db_session.query(McpOAuthGrant).count() == 0
+
+
+def test_deny_and_missing_choice(client, db_session):
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    value = consent_value(start(client, client_id))
+    location = decide(client, value, decision="deny", access="").headers.get("location", "")
+    if not location:  # browsers leave an unchosen radio group out
+        form = {"request": value, "csrf_token": "csrf", "decision": "deny"}
+        location = client.post("/oauth/consent", data=form, follow_redirects=False).headers["location"]
+    assert location == f"{CALLBACK}?error=access_denied&state=st%26te"
+    response = client.post("/oauth/consent", data={"request": value, "csrf_token": "csrf", "decision": "allow"})
+    assert response.status_code == 400
+    assert "Please choose" in response.text
+    assert db_session.query(McpOAuthGrant).count() == 0
+
+
+# -- tokens -------------------------------------------------------------------
+
+
+@pytest.mark.security
+def test_code_needs_the_right_verifier_and_works_once(client, db_session, documents):
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    location = decide(client, consent_value(start(client, client_id))).headers["location"]
+    code = parse_qs(urlsplit(location).query)["code"][0]
+    wrong = token_request(client, client_id, code, code_verifier="w" * 64)
+    assert (wrong.status_code, wrong.json()["error"]) == (400, "invalid_grant")
+    tokens = token_request(client, client_id, code).json()
+    assert tokens["expires_in"] == 3600
+    again = token_request(client, client_id, code)
+    assert (again.status_code, again.json()["error"]) == (400, "invalid_grant")
+    assert rpc(client, tokens["access_token"], "tools/list").status_code == 401
+
+
+@pytest.mark.security
+def test_code_belongs_to_its_client(client, db_session):
+    first, other = (register(client).json()["client_id"] for _ in range(2))
+    sign_in(client, db_session, OWNER)
+    location = decide(client, consent_value(start(client, first))).headers["location"]
+    assert token_request(client, other, parse_qs(urlsplit(location).query)["code"][0]).status_code == 400
+
+
+@pytest.mark.security
+def test_refresh_rotates_and_reuse_ends_the_connection(client, db_session, documents):
+    client_id, tokens, _ = connect(client, db_session)
+    new = refresh(client, client_id, tokens["refresh_token"]).json()
+    assert rpc(client, tokens["access_token"], "tools/list").status_code == 401
+    assert rpc(client, new["access_token"], "tools/list").status_code == 200
+    # A lost answer may be asked for again for a moment ...
+    retry = refresh(client, client_id, tokens["refresh_token"])
+    assert retry.status_code == 200
+    # ... but not later.
+    db_session.query(McpOAuthGrant).update({"rotated_at": datetime.now(timezone.utc) - timedelta(minutes=5)})
+    db_session.commit()
+    reused = refresh(client, client_id, new["refresh_token"])
+    assert (reused.status_code, reused.json()["error"]) == (400, "invalid_grant")
+    assert rpc(client, retry.json()["access_token"], "tools/list").status_code == 401
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("column", ["access_expires_at", "expires_at"])
+def test_expired_tokens_are_refused(client, db_session, documents, column):
+    _, tokens, _ = connect(client, db_session)
+    db_session.query(McpOAuthGrant).update({column: datetime.now(timezone.utc) - timedelta(seconds=1)})
+    db_session.commit()
+    assert rpc(client, tokens["access_token"], "tools/list").status_code == 401
+
+
+@pytest.mark.security
+def test_tokens_are_separate_from_api_tokens(client, db_session, documents):
+    """A connector token opens nothing but /mcp, and an API token does not open /mcp."""
+    from app.api.api_tokens import hash_token
+
+    _, tokens, _ = connect(client, db_session)
+    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+    # require_login is a no-op in the test process, so look at the identity the API resolves.
+    assert client.get("/api/files", headers=headers).json().get("files", []) == []
+    db_session.add(ApiToken(owner_id=OWNER, name="t", token_hash=hash_token("de_x"), token_prefix="de_x"))
+    db_session.commit()
+    assert rpc(client, "de_x", "tools/list").status_code == 401
+
+
+@pytest.mark.security
+def test_no_token_is_stored_or_logged(client, db_session, documents, caplog):
+    caplog.set_level("INFO")
+    _, tokens, code = connect(client, db_session)
+    call(client, tokens, "find_documents")
+    grant = db_session.query(McpOAuthGrant).one()
+    stored = " ".join(str(value) for value in vars(grant).values()) + caplog.text
+    for secret in (tokens["access_token"], tokens["refresh_token"], code, "SECRET-TEXT"):
+        assert secret not in stored
+
+
+def test_user_disconnects(client, db_session, documents):
+    _, tokens, _ = connect(client, db_session)
+    grant_id = db_session.query(McpOAuthGrant.id).scalar()
+    sign_in(client, db_session, MEMBER)
+    assert "claude.ai</p>" not in client.get("/account/assistants").text
+    url = f"/account/assistants/{grant_id}/revoke"
+    assert client.post(url, data={"csrf_token": "csrf"}).status_code == 404
+    sign_in(client, db_session, OWNER)
+    page = client.get("/account/assistants").text
+    assert url in page
+    assert f"{BASE}/mcp" in page
+    assert client.post(url, data={"csrf_token": "csrf"}, follow_redirects=False).status_code == 303
+    client.cookies.clear()
+    assert rpc(client, tokens["access_token"], "tools/list").status_code == 401
+
+
+def test_client_revokes(client, db_session, documents):
+    client_id, tokens, _ = connect(client, db_session)
+    response = client.post(
+        "/revoke", data={"client_id": client_id, "client_secret": "", "token": tokens["refresh_token"]}
+    )
+    assert response.status_code == 200, response.text
+    assert rpc(client, tokens["access_token"], "tools/list").status_code == 401
+
+
+# -- tools --------------------------------------------------------------------
+
+
+def test_tools_are_marked_read_only(client, db_session, documents):
+    _, tokens, _ = connect(client, db_session)
+    tools = rpc(client, tokens["access_token"], "tools/list").json()["result"]["tools"]
+    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in mcp_tools.TOOLS}
+    assert all(tool["annotations"]["readOnlyHint"] and tool["description"] for tool in tools)
+
+
+@pytest.mark.security
+@pytest.mark.parametrize(("user", "visible"), [(OWNER, {1, 2, 3}), (MEMBER, {1, 3, 4}), (STRANGER, {5})])
+def test_each_user_sees_only_their_documents(client, db_session, documents, user, visible):
+    """Private documents of others and documents of another Tribe never appear."""
+    _, tokens, _ = connect(client, db_session, user)
+    assert ids(call(client, tokens, "find_documents")) == visible
+    for file_id in range(1, 6):
+        result = call(client, tokens, "get_document", document_id=file_id)
+        assert (result == "Error executing tool get_document: Document not found") == (file_id not in visible), result
+
+
+def test_filters_and_pages(client, db_session, documents):
+    _, tokens, _ = connect(client, db_session)
+    assert ids(call(client, tokens, "find_documents", date_to="2025-12-31")) == {1}
+    assert ids(call(client, tokens, "find_documents", date_from="2026-01-01", date_to="2026-12-31")) == {2, 3}
+    assert ids(call(client, tokens, "find_documents", sender="treasury")) == {2}
+    assert ids(call(client, tokens, "find_documents", document_type="invoice", tag="WATER")) == {1, 3}
+    first = call(client, tokens, "find_documents", limit=2)
+    assert (first["total"], first["next_offset"], len(first["documents"])) == (3, 2, 2)
+    second = call(client, tokens, "find_documents", limit=2, offset=2)
+    assert second["next_offset"] is None
+    assert ids(first) | ids(second) == {1, 2, 3}
+    values = call(client, tokens, "list_values", field="sender")["values"]
+    assert values == [{"value": "Water Works", "documents": 2}, {"value": "City Treasury", "documents": 1}]
+
+
+def test_word_search_tries_spellings_then_some_words(client, db_session, documents, monkeypatch):
+    calls = []
+
+    def search(query, file_ids, *, matching_strategy="all"):
+        calls.append((query, matching_strategy))
+        assert 4 not in file_ids and 5 not in file_ids
+        return [(2, 0.9, "SNIPPET-2")] if matching_strategy == "last" else []
+
+    monkeypatch.setattr(mcp_tools, "search_document_ids", search)
+    _, tokens, _ = connect(client, db_session)
+    result = call(client, tokens, "find_documents", query="Beispielstr. 5")
+    assert (result["match"], ids(result)) == ("some_words", {2})
+    assert result["documents"][0]["snippet"] == "SNIPPET-2"
+    assert {query for query, strategy in calls if strategy == "all"} == {
+        "Beispielstr 5",
+        "Beispielstraße 5",
+        "Beispiel str 5",
+        "Beispiel straße 5",
+    }
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda *a, **k: None)
+    assert "does not answer" in call(client, tokens, "find_documents", query="water")
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("water bill", ["water bill"]),
+        ("Straße", ["Straße"]),
+        ("Muster Str. 1a", ["Muster str 1a", "Muster straße 1a", "Musterstr 1a", "Musterstraße 1a"]),
+    ],
+)
+def test_query_variants(query, expected):
+    assert sorted(mcp_tools.query_variants(query)) == sorted(expected)
+
+
+@pytest.mark.security
+def test_overview_only_never_returns_contents(client, db_session, documents, monkeypatch):
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0, "SECRET-TEXT-1")])
+    _, tokens, _ = connect(client, db_session, access="overview")
+    assert tokens["scope"] == "read tax:read"
+    results = [
+        call(client, tokens, "find_documents", query="water"),
+        call(client, tokens, "get_document", document_id=1),
+        call(client, tokens, "search_passages", question="water"),
+    ]
+    assert results[0]["documents"][0]["title"] == "Document 1"
+    assert "text_withheld" in results[1]
+    assert "overview only" in results[2]
+    assert "SECRET-TEXT" not in str(results) and "SUMMARY" not in str(results)
+
+
+def test_text_comes_in_parts(client, db_session, documents):
+    db_session.add(
+        DocumentFact(file_id=1, kind="payment", label="Pay", due_date=datetime(2026, 5, 1).date(), status="open")
+    )
+    db_session.commit()
+    _, tokens, _ = connect(client, db_session)
+    first = call(client, tokens, "get_document", document_id=1, max_chars=10)
+    rest = call(client, tokens, "get_document", document_id=1, text_offset=first["next_text_offset"])
+    text = db_session.query(FileRecord.ocr_text).filter(FileRecord.id == 1).scalar()
+    assert first["document_text"] + rest["document_text"] == text
+    assert rest["next_text_offset"] is None
+    assert first["summary"] == "SUMMARY-1"
+    assert first["facts"][0]["due_date"] == "2026-05-01"
+    assert first["tax_items"][0]["amount_cents"] == 12345
+
+
+@pytest.mark.security
+def test_ai_objection_is_respected(client, db_session, documents):
+    """Own documents give the overview, documents of a person who objected disappear."""
+    for user in (OWNER, MEMBER):
+        db_session.add(UserProfile(user_id=user, ai_processing_enabled=False))
+    db_session.commit()
+    _, tokens, _ = connect(client, db_session)
+    result = call(client, tokens, "find_documents")
+    assert ids(result) == {1, 2}
+    document = call(client, tokens, "get_document", document_id=1)
+    assert "switched off" in document["text_withheld"]
+    assert "SUMMARY" not in str(result) + str(document) and "SECRET-TEXT" not in str(document)
+
+
+@pytest.mark.security
+def test_passages_are_filtered_again(client, db_session, documents, monkeypatch):
+    hits = [{"document_id": i, "text": f"PASSAGE-{i}"} for i in (1, 4, 5)]
+    monkeypatch.setattr("app.api.knowledge._search_knowledge", lambda *a: {"results": hits})
+    _, tokens, _ = connect(client, db_session)
+    result = call(client, tokens, "search_passages", question="water")
+    assert [passage["passage"] for passage in result["passages"]] == ["PASSAGE-1"]
+
+
+@pytest.mark.security
+def test_tax_items_belong_to_the_owner(client, db_session, documents):
+    _, tokens, _ = connect(client, db_session)
+    result = call(client, tokens, "list_tax_items", year=2025)
+    assert [(item["category"], item["document"]["document_id"]) for item in result["items"]] == [("rental", 1)]
+    _, tokens, _ = connect(client, db_session, MEMBER)
+    assert call(client, tokens, "list_tax_items")["items"] == []

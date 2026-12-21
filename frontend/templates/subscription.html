@@ -297,7 +297,7 @@ function showFlash(message, type) {
   container.innerHTML = `
     <div class="${bgClass} border ${borderClass} rounded-xl p-4 mb-6 flex items-start gap-3" role="alert">
       <i class="fas ${iconClass} text-xl flex-shrink-0 mt-0.5" aria-hidden="true"></i>
-      <p class="${textClass} text-sm">${message}</p>
+      <p class="${textClass} text-sm">${window.escapeHtml(message)}</p>
     </div>`;
   container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

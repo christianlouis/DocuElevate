@@ -1537,6 +1537,8 @@ class UserProfile(Base):
     preferred_theme = Column(String(10), nullable=True)
     # UI design (migration 085): "docuelevate" | "calm" | "paper" | "precision" | "classic" (NULL = instance default UI_THEME)
     preferred_design = Column(String(20), nullable=True)
+    # Show the "upload diagnostics" button on every page (migration 132). Off unless the user turns it on.
+    show_upload_diagnostics = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # Custom profile avatar stored as a base64 data-URL (e.g. "data:image/png;base64,...")
     # NULL means use the Gravatar fallback derived from the user's e-mail address.
@@ -2131,6 +2133,57 @@ class ApiToken(Base):
 
     # JSON list of scopes (#1580, app/utils/token_scopes.py). ["*"] = everything the owner may do (old tokens).
     scopes = Column(Text, nullable=False, default='["*"]', server_default='["*"]')
+
+
+class McpOAuthClient(Base):
+    """An assistant app that registered itself to connect over MCP (#1560, RFC 7591).
+
+    Anyone may register; a client can do nothing until a signed-in user allows it on the consent page.
+    ``metadata_json`` holds the registration without the secret, which is stored encrypted.
+    """
+
+    __tablename__ = "mcp_oauth_clients"
+
+    client_id = Column(String(64), primary_key=True)
+    client_name = Column(String(100), nullable=True)
+    metadata_json = Column(Text, nullable=False)
+    client_secret = Column(Text, nullable=True)  # encrypted (app.utils.encryption)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class McpOAuthGrant(Base):
+    """One user's permission for one assistant to read documents over MCP (#1560).
+
+    The row is created on the consent page together with a one-time code and later holds the hashes of the
+    current access and refresh token.  Setting ``revoked_at`` ends the connection at once.
+    """
+
+    __tablename__ = "mcp_oauth_grants"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    client_id = Column(String(64), nullable=False, index=True)
+    client_name = Column(String(100), nullable=True)
+    redirect_host = Column(String(255), nullable=False)
+    scopes = Column(Text, nullable=False)  # JSON list, app/services/mcp_oauth.py
+    resource = Column(String(500), nullable=False)
+
+    code_hash = Column(String(64), nullable=True, unique=True, index=True)
+    code_params = Column(Text, nullable=True)  # JSON: redirect_uri, explicit flag, PKCE challenge
+    code_expires_at = Column(DateTime(timezone=True), nullable=True)
+    code_used_at = Column(DateTime(timezone=True), nullable=True)
+
+    access_hash = Column(String(64), nullable=True, unique=True, index=True)
+    access_expires_at = Column(DateTime(timezone=True), nullable=True)
+    refresh_hash = Column(String(64), nullable=True, unique=True, index=True)
+    refresh_expires_at = Column(DateTime(timezone=True), nullable=True)
+    previous_refresh_hash = Column(String(64), nullable=True, index=True)
+    rotated_at = Column(DateTime(timezone=True), nullable=True)
+
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    last_used_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class SharedLink(Base):

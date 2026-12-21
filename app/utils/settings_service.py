@@ -2986,6 +2986,14 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "mcp_remote_enabled": {
+        "category": "Feature Flags",
+        "description": "Let users connect assistants (Claude, ChatGPT) to their documents: read-only MCP endpoint /mcp with OAuth",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "sftp_intake_enabled": {
         "category": "Feature Flags",
         "description": "Offer the built-in SFTP intake service (upload-only logins under /account/sftp)",

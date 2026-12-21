@@ -70,9 +70,11 @@ not an error. A destination's own checkboxes override the global settings.
 
 ## Versions covered
 
-The handover is tested against recorded answers in the shape Paperless-ngx 3.x returns (paginated lists for
-correspondents, document types and tags, a task id as the upload answer). It has not been run against a live
-Paperless-ngx yet; the first real run is tracked in issue #1540.
+Checked on 2026-12-21 against a live Paperless-ngx 3.6.2 and 2.20: a PDF is delivered with title, date and
+correspondent, DocuElevate reads the result, and delivering the same file again does not create a second copy.
+
+Paperless-ngx 3.x accepts a file it already has and stores it twice (2.x rejected it). DocuElevate therefore asks
+Paperless for the file's checksum before each upload and skips the delivery when the document is already there.
 
 ## The address check
 
