@@ -147,6 +147,9 @@ def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None
     ]
     for fact, record in rows:
         lines.extend(_event(fact, record, base_url, stamp))
+    from app.utils.receipt_session import calendar_lines
+
+    lines.extend(calendar_lines(db, owner_id, base_url, stamp, now.date()))  # monthly receipts session (#1620)
     lines.append("END:VCALENDAR")
     return "\r\n".join(fold_line(line) for line in lines) + "\r\n"
 

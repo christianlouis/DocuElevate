@@ -1,7 +1,7 @@
 """The tax folder per year and person, bulk confirm, and the export for the tax adviser (#1530)."""
 
 import datetime as dt
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
@@ -17,6 +17,8 @@ from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.tax_folder import (
     EXPORT_LIFETIME,
     create_export,
+    datev_receipts,
+    download_name,
     folder_for,
     hints_for,
     person_key,
@@ -47,6 +49,8 @@ class ExportBody(BaseModel):
     year: int = Field(ge=1990, le=2100)
     person: str = Field(max_length=255)
     include_unchecked: bool = False
+    format: Literal["folder", "datev"] = "folder"
+    month: int | None = Field(default=None, ge=1, le=12)
 
 
 class ShareBody(BaseModel):
@@ -72,6 +76,8 @@ def _export_state(export: TaxExport) -> dict[str, Any]:
         "id": export.id,
         "status": export.status,
         "item_count": export.item_count,
+        "format": export.export_format or "folder",
+        "month": export.month,
         "expires_at": export.expires_at.isoformat() if export.expires_at else None,
     }
 
@@ -133,9 +139,31 @@ def start_export(request: Request, body: ExportBody, db: DbSession) -> dict[str,
     rows = visible_rows(db, me, request, years=(body.year,))
     if body.person not in {person_key(i.person_owner_id) for i, _ in rows}:
         raise HTTPException(status_code=404, detail="No items for this person")
-    export = create_export(db, me, body.year, body.person, body.include_unchecked)
+    if body.format == "datev":
+        receipts = datev_receipts(db, me, body.year, body.person, body.month, request)
+        if not any(r.exportable for r in receipts):
+            raise HTTPException(status_code=409, detail="No confirmed business receipts to export")
+    export = create_export(
+        db, me, body.year, body.person, body.include_unchecked, export_format=body.format, month=body.month
+    )
     build_tax_export.delay(export.id)
     return _export_state(export)
+
+
+@router.get("/datev-preview")
+@require_login
+def datev_preview(
+    request: Request,
+    db: DbSession,
+    year: Annotated[int, Query(ge=1990, le=2100)],
+    person: Annotated[str, Query(max_length=255)],
+    month: Annotated[int | None, Query(ge=1, le=12)] = None,
+) -> dict[str, Any]:
+    """Dry run of the DATEV export (#1622): which business receipts would go in, and which are left out and why."""
+    from app.utils.datev_export import preview
+
+    receipts = datev_receipts(db, _me(request), year, person, month, request)
+    return {"year": year, "month": month, "person": person, **preview(receipts)}
 
 
 @router.get("/exports/{export_id}")
@@ -152,7 +180,7 @@ def export_download(request: Request, export_id: int, db: DbSession) -> FileResp
     export = _export(request, db, export_id)
     if export.status != "ready" or not export.file_path:
         raise HTTPException(status_code=409, detail="The export is not ready")
-    return FileResponse(export.file_path, media_type="application/zip", filename=f"Steuermappe-{export.tax_year}.zip")
+    return FileResponse(export.file_path, media_type="application/zip", filename=download_name(export))
 
 
 @router.post("/exports/{export_id}/share")

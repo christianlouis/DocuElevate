@@ -4,6 +4,7 @@ function taxFolder(initialYear, locale, labels) {
   return {
     year: initialYear, person: null, purpose: '', data: null, loading: true, error: false, busy: false,
     includeUnchecked: false, exportState: null, shareUrl: '', hours: 24, labels,
+    datevMonth: '', datevPreview: null,
 
     async init() { await this.load(); },
 
@@ -81,6 +82,26 @@ function taxFolder(initialYear, locale, labels) {
       const state = await this.post('/api/tax-folder/exports', {
         year: this.year, person: this.person, include_unchecked: this.includeUnchecked,
       });
+      if (!state) return;
+      this.exportState = state;
+      this.poll();
+    },
+
+    async loadDatevPreview() {
+      const query = new URLSearchParams({ year: this.year, person: this.person });
+      if (this.datevMonth) query.set('month', this.datevMonth);
+      try {
+        const response = await fetch('/api/tax-folder/datev-preview?' + query, { cache: 'no-store' });
+        if (!response.ok) throw new Error();
+        this.datevPreview = await response.json();
+      } catch { this.error = true; }
+    },
+
+    async startDatevExport() {
+      this.shareUrl = '';
+      const body = { year: this.year, person: this.person, format: 'datev' };
+      if (this.datevMonth) body.month = Number(this.datevMonth);
+      const state = await this.post('/api/tax-folder/exports', body);
       if (!state) return;
       this.exportState = state;
       this.poll();

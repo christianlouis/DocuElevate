@@ -18,7 +18,10 @@
   "purpose_private": _("tax.purpose.private"), "purpose_employee": _("tax.purpose.employee"),
   "purpose_business": _("tax.purpose.business"), "purpose_rental": _("tax.purpose.rental"),
   "travel_lodging": _("tax.travel_kind.lodging"), "travel_transport": _("tax.travel_kind.transport"),
-  "travel_meals_allowance": _("tax.travel_kind.meals_allowance"), "from_agent": _("tax.from_agent")
+  "travel_meals_allowance": _("tax.travel_kind.meals_allowance"), "from_agent": _("tax.from_agent"),
+  "datevCount": _("tax_folder.datev_count"),
+  "datevProblems": {"no_date": _("tax_folder.datev_no_date"), "no_amount": _("tax_folder.datev_no_amount"),
+                    "no_file": _("tax_folder.datev_no_file")}
 } %}
 <div class="mx-auto max-w-5xl px-4 py-6" x-data="taxFolder({{ year }}, {{ (current_locale | default('en')) | tojson }}, {{ labels | tojson }})">
   {{ ui.page_header(_("tax_folder.title"), subtitle=_("tax_folder.intro"), icon="fas fa-folder-open") }}
@@ -112,11 +115,45 @@
         <h2 class="text-lg font-semibold text-gray-900">{{ _("tax_folder.export") }}</h2>
         <p class="mt-1 text-sm text-gray-600">{{ _("tax_folder.export_hint") }}</p>
         <p class="mt-1 text-sm"><a class="text-blue-600 hover:underline" :href="'/binder?year=' + year">{{ _("binder.link_from_tax") }}</a></p>
+        <p class="mt-1 text-sm"><a class="text-blue-600 hover:underline" href="/receipts">{{ _("tax_folder.receipts_link") }}</a></p>
         <label class="mt-3 flex items-center gap-2 text-sm text-gray-800">
           <input type="checkbox" class="rounded border-gray-300" x-model="includeUnchecked"> {{ _("tax_folder.include_unchecked") }}
         </label>
         <div class="mt-3">
           {{ ui.button(_("tax_folder.make_zip"), icon="fas fa-file-zipper", attrs={"@click": "startExport()", ":disabled": "busy || (exportState && exportState.status === 'pending')"}) }}
+        </div>
+        <div class="mt-4 border-t border-gray-200 pt-3">
+          <h3 class="text-sm font-semibold text-gray-900">{{ _("tax_folder.datev_title") }}</h3>
+          <p class="mt-1 text-sm text-gray-600">{{ _("tax_folder.datev_hint") }}</p>
+          <div class="mt-2 flex flex-wrap items-end gap-3">
+            <label class="text-sm text-gray-700">{{ _("tax_folder.datev_period") }}
+              <select class="ml-2 rounded border border-gray-300 px-2 py-1" x-model="datevMonth" @change="datevPreview = null">
+                <option value="">{{ _("tax_folder.datev_whole_year") }}</option>
+                <template x-for="m in 12" :key="m">
+                  <option :value="m" x-text="String(m).padStart(2, '0') + '/' + year"></option>
+                </template>
+              </select>
+            </label>
+            {{ ui.button(_("tax_folder.datev_check"), variant="secondary", size="sm", icon="fas fa-list-check", attrs={"@click": "loadDatevPreview()", ":disabled": "busy"}) }}
+          </div>
+          <template x-if="datevPreview">
+            <div class="mt-2 text-sm">
+              <p x-text="labels.datevCount.replace('{count}', datevPreview.count).replace('{total}', money(datevPreview.total_cents))"></p>
+              <template x-if="datevPreview.left_out.length">
+                <div class="mt-1">
+                  <p class="text-amber-800">{{ _("tax_folder.datev_left_out") }}</p>
+                  <ul class="ml-4 list-disc text-gray-700">
+                    <template x-for="r in datevPreview.left_out" :key="r.file_id">
+                      <li><a class="text-blue-600 hover:underline" :href="'/files/' + r.file_id" x-text="(r.date || '') + ' ' + (r.supplier || r.title)"></a>: <span x-text="r.problems.map((p) => labels.datevProblems[p] || p).join(', ')"></span></li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+              <div class="mt-2" x-show="datevPreview.count > 0">
+                {{ ui.button(_("tax_folder.datev_make"), icon="fas fa-file-export", attrs={"@click": "startDatevExport()", ":disabled": "busy || (exportState && exportState.status === 'pending')"}) }}
+              </div>
+            </div>
+          </template>
         </div>
         <template x-if="exportState">
           <div class="mt-3 text-sm">

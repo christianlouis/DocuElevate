@@ -1973,9 +1973,19 @@ The tax folder (`/tax/{year}`) shows tax items per year and person: persons as t
 - `GET /api/tax-folder?year=&person=&purpose=` returns years, persons, the to-check list, categories with sums (amount × share) and hints; `purpose` keeps only items with that purpose.
 - `POST /api/tax-folder/bulk-confirm` confirms the suggested items of a year and person, optionally of one category.
 - `POST /api/tax-folder/exports` queues a ZIP (`{"year", "person", "include_unchecked"}`); `GET /api/tax-folder/exports/{id}` shows its status; `GET /api/tax-folder/exports/{id}/download` downloads it as its owner.
+- DATEV export (#1622, see [Receipts for DATEV](howto/DatevExport.md)): `GET /api/tax-folder/datev-preview?year=&person=&month=` is the dry run (`count`, `total_cents`, `receipts`, `left_out` with `problems`: `no_date`, `no_amount`, `no_file`). `POST /api/tax-folder/exports` with `{"format": "datev", "month": 1-12 (optional)}` builds the ZIP from confirmed entries with purpose `business` only (409 when there is none).
 - `POST /api/tax-folder/exports/{id}/share` creates a download link for the tax adviser (`{"hours": 1-24}`), shown once. `GET /tax-export/<secret>` needs no login and returns an empty 404 for anything wrong.
 
 The ZIP has one folder per category (German names), the files as they are filed, and `Uebersicht.pdf` and `Uebersicht.csv` (semicolon separated, UTF-8 with BOM; columns Kategorie, Datum, Absender, Titel, Betrag EUR, Datei, Zweck, Objekt, Anteil %, Anteilig EUR, Begründung). Only confirmed items are included unless `include_unchecked` is set. ZIP and link are deleted 24 hours after creation. No tax advice is given and nothing is calculated; the amounts are those read from the documents.
+
+### Monthly receipts session
+
+The monthly round through the documents of one intake month (#1620, see [Monthly Receipts Session](howto/ReceiptsSession.md)). `month` is `YYYY-MM`.
+
+- `GET /api/receipt-months/{month}` returns `state` (`open`, `closed`, `closed_gaps`), `statements` (one row per account with `present`), `tax` (groups by purpose with their documents and entries), `unclear`, `not_relevant` and a `summary`.
+- `POST /api/receipt-months/{month}/confirm` with `{"purpose": "business"}` confirms the suggested entries of that purpose in the month (only documents you may edit; 422 for an unknown purpose).
+- `POST /api/receipt-months/{month}/close` closes the month (`closed_gaps` when a statement is missing or something is unclear or unconfirmed); `POST /api/receipt-months/{month}/reopen` opens it again.
+- `GET /api/receipt-months/reminder` and `PUT /api/receipt-months/reminder` (`{"enabled", "weekday": 0-6, "week": 1-5}`, 5 = last) read and set the reminder; off by default.
 
 ## Year binder
 

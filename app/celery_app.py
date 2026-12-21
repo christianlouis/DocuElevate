@@ -101,6 +101,7 @@ celery.conf.task_routes = {
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
+    "app.tasks.receipt_reminders.send_receipt_reminders": {"queue": "upload_maintenance"},
     "app.tasks.attention_backfill.backfill_attention_items": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.build_tax_export": {"queue": "upload_maintenance"},
     "app.tasks.tax_export.delete_expired_tax_exports": {"queue": "upload_maintenance"},

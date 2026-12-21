@@ -238,9 +238,11 @@ def build_zip(db: Session, export: TaxExport) -> int:
     """Write the ZIP for ``export`` and return the number of items in it.
 
     Only confirmed items are included unless ``include_unchecked``.  Every name inside the ZIP is sanitised; files
-    outside the work directory are never read.
+    outside the work directory are never read.  A ``datev`` export holds the business receipts in the DATEV layout.
     """
     person = person_key(export.person_owner_id)
+    if export.export_format == "datev":
+        return _build_datev(db, export, person)
     rows = [
         (i, r)
         for i, r in visible_rows(db, export.owner_id, years=(export.tax_year,))
@@ -298,16 +300,50 @@ def build_zip(db: Session, export: TaxExport) -> int:
     return len(rows)
 
 
+def _source_of(record: FileRecord) -> Path | None:
+    return _inside_workdir(record.processed_file_path) or _inside_workdir(record.original_file_path)
+
+
+def datev_receipts(
+    db: Session, owner_id: str | None, year: int, person: str, month: int | None, request: Request | None = None
+) -> list[Any]:
+    """The business receipts of a person for the DATEV export (#1622), with what keeps one out."""
+    from app.utils.datev_export import receipts_for
+
+    rows = visible_rows(db, owner_id, request, years=(year,))
+    return receipts_for(rows, year, person, month, _source_of, lambda item: person_key(item.person_owner_id))
+
+
+def _build_datev(db: Session, export: TaxExport, person: str) -> int:
+    from app.utils.datev_export import write_zip
+
+    receipts = datev_receipts(db, export.owner_id, int(export.tax_year), person, export.month)
+    target_dir = Path(settings.workdir) / "tax_exports"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"datev-{export.id}-{secrets.token_hex(8)}.zip"
+    export.file_path = str(target)
+    return write_zip(receipts, target)
+
+
 def create_export(
-    db: Session, owner_id: str, year: int, person: str, include_unchecked: bool, now: dt.datetime | None = None
+    db: Session,
+    owner_id: str,
+    year: int,
+    person: str,
+    include_unchecked: bool,
+    now: dt.datetime | None = None,
+    export_format: str = "folder",
+    month: int | None = None,
 ) -> TaxExport:
-    """Register an export to be built by the worker."""
+    """Register an export to be built by the worker.  ``datev`` exports confirmed business receipts only."""
     now = now or dt.datetime.now(dt.timezone.utc)
     export = TaxExport(
         owner_id=owner_id,
         tax_year=year,
         person_owner_id=None if person == HOUSEHOLD else person,
-        include_unchecked=include_unchecked,
+        include_unchecked=include_unchecked and export_format == "folder",
+        export_format=export_format,
+        month=month if export_format == "datev" else None,
         status="pending",
         expires_at=now + EXPORT_LIFETIME,
     )
@@ -332,6 +368,14 @@ def run_export(db: Session, export_id: int) -> str:
         export.status = "failed"
     db.commit()
     return str(export.status)
+
+
+def download_name(export: TaxExport) -> str:
+    """File name of the downloaded ZIP."""
+    if export.export_format == "datev":
+        period = f"{export.tax_year}-{export.month:02d}" if export.month else str(export.tax_year)
+        return f"DATEV-Belege-{period}.zip"
+    return f"Steuermappe-{export.tax_year}.zip"
 
 
 def hash_token(token: str) -> str:

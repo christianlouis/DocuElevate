@@ -62,6 +62,7 @@ from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
 from app.tasks.process_with_ocr import process_with_ocr  # noqa: F401
+from app.tasks.receipt_reminders import send_receipt_reminders  # noqa: F401
 from app.tasks.reconcile_file_privacy import reconcile_file_privacy  # noqa: F401
 from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
 from app.tasks.repair_text import repair_backlog_document  # noqa: F401
@@ -160,6 +161,11 @@ celery.conf.beat_schedule = {
     "send-fact-reminders": {
         "task": "app.tasks.fact_reminders.send_fact_reminders",
         "schedule": crontab(minute="10"),
+        "options": {"expires": 3000},
+    },
+    "send-receipt-reminders": {
+        "task": "app.tasks.receipt_reminders.send_receipt_reminders",
+        "schedule": crontab(minute="20"),
         "options": {"expires": 3000},
     },
     # Tax folder ZIP files live for 24 hours (#1530)
