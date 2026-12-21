@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.15 (2026-12-21)
+
+### Bug Fixes
+
+- **mobile**: Show progress for the phone folder and upload in small chunks
+  ([#1715](https://github.com/christianlouis/DocuElevate/pull/1715),
+  [`da63f9c`](https://github.com/christianlouis/DocuElevate/commit/da63f9cb0302116639104118335b3d93f3fe6168))
+
+
 ## v0.274.14 (2026-12-21)
 
 ### Bug Fixes
