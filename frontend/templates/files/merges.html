@@ -37,7 +37,7 @@
   </template>
 
   <template x-if="!loading && !items.length && !error">
-    <div>{{ ui.empty_state(_("merges.empty_title"), description=_("merges.empty_body"), icon="fas fa-object-group") }}</div>
+    <div>{{ ui.empty_state(_("merges.empty_title"), description=_("merges.empty_body"), icon="fas fa-object-group", image="done") }}</div>
   </template>
 
   <ul class="space-y-6">

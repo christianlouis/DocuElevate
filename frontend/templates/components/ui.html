@@ -133,11 +133,14 @@
 {%- endmacro %}
 
 {# ── Empty state ──────────────────────────────────────────────────────────
-   empty_state(title, description=None, icon="fas fa-inbox")
+   empty_state(title, description=None, icon="fas fa-inbox", image=None)
+   image: "empty" (nothing there yet) or "done" (nothing left to do). The
+   DocuElevate theme shows the picture, every other theme shows the icon.
    Optional {% call %} body: the action (usually one button). #}
-{% macro empty_state(title, description=None, icon="fas fa-inbox") -%}
-<div class="rounded-lg border-2 border-dashed border-gray-300 px-6 py-10 text-center">
-  {% if icon %}<i class="{{ icon }} text-3xl text-gray-400" aria-hidden="true"></i>{% endif %}
+{% macro empty_state(title, description=None, icon="fas fa-inbox", image=None) -%}
+<div class="empty-state rounded-lg border-2 border-dashed border-gray-300 px-6 py-10 text-center">
+  {% if image in ("empty", "done") %}<img src="/static/images/art/{{ image }}.webp" alt="" width="640" height="380" loading="lazy" class="brand-art mx-auto h-auto w-full max-w-xs rounded-lg">{% endif %}
+  {% if icon %}<i class="{{ icon }}{% if image in ("empty", "done") %} brand-art-fallback{% endif %} text-3xl text-gray-400" aria-hidden="true"></i>{% endif %}
   <p class="mt-3 text-sm font-semibold text-gray-900">{{ title }}</p>
   {% if description %}<p class="mt-1 text-sm text-gray-500">{{ description }}</p>{% endif %}
   {% if caller %}<div class="mt-4 flex flex-wrap items-center justify-center gap-2">{{ caller() }}</div>{% endif %}

@@ -471,7 +471,7 @@
     {{ ui.button(_("files.filter_reset_all"), variant="secondary", href="/files") }}
   {% endcall %}
 {% else %}
-  {% call ui.empty_state(_("files.empty_title"), description=_("files.empty_hint"), icon="fas fa-folder-open") %}
+  {% call ui.empty_state(_("files.empty_title"), description=_("files.empty_hint"), icon="fas fa-folder-open", image="empty") %}
     {{ ui.button(_("files.empty_upload"), href="/upload", icon="fas fa-upload") }}
   {% endcall %}
 {% endif %}

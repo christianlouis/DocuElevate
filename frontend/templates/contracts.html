@@ -30,7 +30,7 @@
   <p class="mb-4 text-sm text-red-800" role="alert" x-show="error" x-cloak>{{ _("upcoming.error") }}</p>
 
   <div x-show="loaded && !contracts.length" x-cloak>
-    {{ ui.empty_state(_("contracts.empty_title"), _("contracts.empty_hint"), icon="fas fa-file-signature") }}
+    {{ ui.empty_state(_("contracts.empty_title"), _("contracts.empty_hint"), icon="fas fa-file-signature", image="empty") }}
   </div>
 
   <ul class="space-y-4">

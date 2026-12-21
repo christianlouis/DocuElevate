@@ -1,5 +1,6 @@
 """Tests for UI themes (UI_THEME setting, data-theme attribute, theme stylesheet)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -60,6 +61,30 @@ class TestThemeStylesheet:
         assert f"/^({pattern})$/" in (FRONTEND / "templates" / "base.html").read_text(encoding="utf-8")
         js = (FRONTEND / "static" / "js" / "common.js").read_text(encoding="utf-8")
         assert "var UI_THEMES = [" + ", ".join(f"'{t}'" for t in UI_THEMES) + "];" in js
+
+
+@pytest.mark.unit
+class TestBrandArt:
+    def test_every_used_picture_exists(self):
+        used: set[str] = set()
+        for template in (FRONTEND / "templates").rglob("*.html"):
+            html = template.read_text(encoding="utf-8")
+            used.update(re.findall(r"/static/images/art/([\w-]+)\.webp", html))
+            used.update(re.findall(r'empty_state\(.*image="([\w-]+)"', html))
+        assert {"hero", "404", "empty", "done"} <= used
+        for name in used:
+            assert (FRONTEND / "static" / "images" / "art" / f"{name}.webp").is_file(), name
+
+    def test_pictures_show_only_in_the_brand_theme(self):
+        css = (FRONTEND / "themes.css").read_text(encoding="utf-8")
+        assert ".brand-art {\n  display: none;" in css
+        assert 'html[data-theme="docuelevate"] .brand-art {\n  display: block;' in css
+
+    def test_sign_in_pages_load_no_stylesheet_from_a_cdn(self):
+        for name in ("login", "forgot_password", "forgot_username", "password_reset_form", "verify_email_sent"):
+            html = (FRONTEND / "templates" / f"{name}.html").read_text(encoding="utf-8")
+            assert "tailwindcss@" not in html, name
+            assert "/static/styles.css" in html, name
 
 
 @pytest.mark.integration

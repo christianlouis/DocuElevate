@@ -199,6 +199,16 @@ def test_empty_state_with_and_without_action():
 
 
 @pytest.mark.unit
+def test_empty_state_picture_keeps_icon_for_other_themes():
+    html = render('{{ ui.empty_state("Nothing here", image="done") }}')
+    assert 'src="/static/images/art/done.webp" alt=""' in html
+    assert "brand-art-fallback" in html
+
+    unknown = render("{{ ui.empty_state('Nothing here', image=x) }}", x="../secret")
+    assert "<img" not in unknown and "brand-art-fallback" not in unknown
+
+
+@pytest.mark.unit
 def test_empty_state_escapes_every_argument():
     html = render("{{ ui.empty_state(x, description=x, icon=x) }}", x=_XSS)
     assert "<script>" not in html

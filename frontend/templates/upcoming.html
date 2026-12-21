@@ -31,7 +31,7 @@
   <p class="mb-4 text-sm text-red-800" role="alert" x-show="error" style="display: none">{{ _("upcoming.error") }}</p>
 
   <div x-show="loaded && !loadFailed && !groups.length" style="display: none">
-    {{ ui.empty_state(_("upcoming.empty_title"), _("upcoming.empty_hint"), icon="fas fa-calendar-check") }}
+    {{ ui.empty_state(_("upcoming.empty_title"), _("upcoming.empty_hint"), icon="fas fa-calendar-check", image="done") }}
   </div>
 
   <template x-for="group in groups" :key="group.key">

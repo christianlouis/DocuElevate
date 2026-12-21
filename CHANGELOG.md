@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.22 (2026-12-21)
+
+### Bug Fixes
+
+- **security**: Escape error text, raise plist and clear out leftovers
+  ([#1730](https://github.com/christianlouis/DocuElevate/pull/1730),
+  [`a363689`](https://github.com/christianlouis/DocuElevate/commit/a3636897da2b84d78e1534d7764ae71f45f4cc98))
+
+### Features
+
+- **ui**: Make the upload diagnostics button a per-account switch, off by default
+  ([#1731](https://github.com/christianlouis/DocuElevate/pull/1731),
+  [`a2f8b8b`](https://github.com/christianlouis/DocuElevate/commit/a2f8b8b75cfdb8dc1e4ace4bb5024a5425d2cb10))
+
+- **ui**: Paper-cut look for the default theme
+  ([#1728](https://github.com/christianlouis/DocuElevate/pull/1728),
+  [`e070ad7`](https://github.com/christianlouis/DocuElevate/commit/e070ad75377b1b7dbe61fb177398a3e4d1ef74e3))
+
+
 ## v0.274.21 (2026-12-21)
 
 ### Bug Fixes
