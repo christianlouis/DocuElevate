@@ -22,11 +22,11 @@ PUBLIC = "https://calendar.example.com/private-token/basic.ics"
 
 @pytest.fixture(autouse=True)
 def _public_dns(monkeypatch):
-    """Treat example.com as public and everything else by the real rules, without DNS."""
+    """Treat calendar.example.com as public and everything else by the real rules, without DNS."""
     from app.utils import context_profile
 
     def fake(host: str) -> bool:
-        return not host.endswith("example.com")
+        return host != "calendar.example.com"
 
     monkeypatch.setattr(context_profile, "is_private_ip", fake)
 
