@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.272.17 (2026-12-21)
+
+### Features
+
+- **scanner-guide**: Recommend three scanners without affiliate links
+  ([#1677](https://github.com/christianlouis/DocuElevate/pull/1677),
+  [`5bd560e`](https://github.com/christianlouis/DocuElevate/commit/5bd560ef9bf468c948da5771756e9914210e38bd))
+
+
 ## v0.272.16 (2026-12-21)
 
 ### Features
