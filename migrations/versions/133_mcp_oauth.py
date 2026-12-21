@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "132_mcp_oauth"
-down_revision = "131_embedding_model"
+revision = "133_mcp_oauth"
+down_revision = "132_show_upload_diagnostics"
 branch_labels = None
 depends_on = None
 

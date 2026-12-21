@@ -132,6 +132,8 @@ def test_section_renders_inside_the_account_frame(client, path):
         patch.object(settings, "multi_user_enabled", True),
         patch.object(settings, "stripe_secret_key", "sk_test"),
         patch.object(settings, "sftp_intake_enabled", True),
+        patch("app.mcp_remote.remote_mcp_enabled", return_value=True),
+        patch("app.views.mcp_connect.remote_mcp_enabled", return_value=True),
     ):
         response = client.get(path, follow_redirects=False)
     assert response.status_code == 200
