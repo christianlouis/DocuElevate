@@ -18,7 +18,8 @@
     </h2>
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {% for item in group["items"] %}
-      <a href="{{ item.path }}"
+      {% set health = (setup_health or {}).get(item.key) %}
+      <a href="{{ health.href if health else item.path }}"
          class="flex items-start gap-3 rounded-lg bg-white p-4 shadow transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500">
         <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
           <i class="{{ item.icon }}" aria-hidden="true"></i>
@@ -26,6 +27,18 @@
         <span class="min-w-0">
           <span class="block text-sm font-semibold text-gray-900">{{ _("setup_hub.nav." ~ item.key) }}</span>
           <span class="block text-sm text-gray-500">{{ _("setup_hub.desc." ~ item.key) }}</span>
+          {% if health and health.count %}
+          <span class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">{{ _("setup_hub.health_count", count=health.count) }}</span>
+            {% if health.attention %}
+            <span class="rounded-full bg-red-100 px-2 py-0.5 font-medium text-red-800">
+              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+              {{ _("setup_hub.health_attention", count=health.attention) }}</span>
+            {% else %}
+            <span class="rounded-full bg-green-100 px-2 py-0.5 text-green-800">{{ _("setup_hub.health_ok") }}</span>
+            {% endif %}
+          </span>
+          {% endif %}
         </span>
       </a>
       {% endfor %}

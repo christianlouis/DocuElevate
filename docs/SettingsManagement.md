@@ -20,6 +20,26 @@ Each setting in the UI shows a badge indicating its current source:
 
 ## Features
 
+### Sections, common settings first
+
+The page has six tabs, each at its own address:
+
+| Tab | Address | Categories |
+|---|---|---|
+| Basics | `/admin/settings/basics` (also `/admin/settings`) | Core, UI, Email, Support |
+| Sign-in and accounts | `/admin/settings/accounts` | Authentication, Social Login, Security, Billing, Subscriptions |
+| AI and text recognition | `/admin/settings/ai` | AI Services, OCR Engines, Knowledge Bridge |
+| Processing | `/admin/settings/processing` | Processing, PDF/A Archival |
+| Features | `/admin/settings/features` | Feature Flags |
+| Intake, storage and operations | `/admin/settings/operations` | IMAP, Watch Folders, Storage Providers, Email Destination, Backup, Observability, Monitoring, Notifications |
+
+Each tab shows its common settings first (at most 15, defined in `app/utils/settings_sections.py`). Everything
+else is behind **Show advanced settings**. The search box always searches every setting in every tab, and
+`/admin/settings?q=<key>` opens the page with that search (the credentials page links to its settings this way).
+
+Each concern has one home: connection health is on **System status** (`/admin/status`), the list of stored
+secrets and whether they are set is on **Credentials** (`/admin/credentials`), and secrets are entered here.
+
 ### Settings Organization
 
 Settings are organized into logical categories for easy navigation:

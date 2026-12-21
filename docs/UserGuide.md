@@ -65,7 +65,9 @@ The main menu has three entries:
 - **Documents**: For viewing, searching and managing processed documents
 - **Sources and destinations**: Everything you set up once, grouped on one page (`/setup/overview`):
   sources and storage destinations (Integrations), email import and pipelines, plus shortcuts to the
-  account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan
+  account sections for mobile devices, API tokens, shared links, privacy rules, your Tribe and your plan.
+  The cards for sources, storage destinations and email import say how many you have set up and how many
+  need attention (switched on but failing or paused); the card leads straight to that list
 
 ### Start page
 
@@ -94,6 +96,24 @@ On the right of the header you find:
 - Icons for **Help**, **Notifications**, the **language** and **dark mode**
 - The **account menu** with **Account** (your personal settings, see [Your account](#your-account)) and **Sign Out**
 - **Admin** (administrators only): opens the admin area at `/admin`
+
+### One account at a glance
+
+As an administrator, open **Admin → Accounts → Users** (`/admin/users`) and click an account, or click a name
+under *Most active* on the admin overview. The account page (`/admin/users/<account id>`) shows:
+
+- profile and plan, whether the account is blocked, its Tribes and when it was created
+- the sign-in method (email and password, or single sign-on), the last sign-in and the last upload
+- the account's AI switch and whether it uses its own AI or OCR key
+- document counts: total, failed, not delivered, private and duplicates, storage used, and how many documents
+  arrived and were processed with AI in the last 30 days
+- its sources and destinations with their health (OK, error, paused, off)
+- active sessions and API tokens, each with a **Revoke** button
+- the latest audit entries for the account
+
+The page shows numbers only. It never shows document names, titles or contents, integration settings or
+credentials, so a private document stays private for administrators too. Revoking a session or token is written
+to the audit log.
 
 ### Document statistics
 

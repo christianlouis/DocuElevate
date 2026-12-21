@@ -265,7 +265,8 @@ def test_setup_hub_links_to_every_setup_page(client):
     response = client.get(SETUP_HOME_PATH)
     assert response.status_code == 200
     main = response.text.split('<main id="main-content"', 1)[1].split("</main>", 1)[0]
-    hrefs = _hrefs(main)
+    # Sources and destinations jump to their section of the integrations page (#1412).
+    hrefs = [href.split("#", 1)[0] for href in _hrefs(main)]
     for group in build_setup_nav():
         assert f'id="setup-group-{group["key"]}"' in main
         for item in group["items"]:

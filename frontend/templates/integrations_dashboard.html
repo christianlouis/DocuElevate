@@ -186,7 +186,7 @@
 
   <!-- ── Section: Sources ─────────────────────────────────────────────────── -->
   <template x-if="!loading && sources.length > 0">
-    <section class="mb-8">
+    <section id="sources" class="mb-8 scroll-mt-20">
       <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3 flex items-center gap-2">
         <i class="fas fa-inbox text-blue-500" aria-hidden="true"></i> {{ _("integrations.sources_section") }}
       </h2>
@@ -307,7 +307,7 @@
 
   <!-- ── Section: Destinations ────────────────────────────────────────────── -->
   <template x-if="!loading && destinations.length > 0">
-    <section class="mb-8">
+    <section id="destinations" class="mb-8 scroll-mt-20">
       <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3 flex items-center gap-2">
         <i class="fas fa-hdd text-green-500" aria-hidden="true"></i> {{ _("integrations.destinations_section") }}
       </h2>
@@ -1563,6 +1563,13 @@ function integrationsDashboard() {
         console.error('Failed to load integrations', err);
       } finally {
         this.loading = false;
+        // The setup overview links to #sources and #destinations (#1412); the sections exist only after loading.
+        if (window.location.hash === '#sources' || window.location.hash === '#destinations') {
+          this.$nextTick(() => {
+            const section = document.getElementById(window.location.hash.slice(1));
+            if (section) section.scrollIntoView();
+          });
+        }
         const onboardingDirection = new URLSearchParams(window.location.search).get('onboarding');
         if (onboardingDirection === 'source' || onboardingDirection === 'destination') {
           this.openCreateModal();

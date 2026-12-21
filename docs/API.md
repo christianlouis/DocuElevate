@@ -1371,6 +1371,20 @@ curl "http://<your-instance>/api/admin/users/" \
 
 ---
 
+**GET** `/api/admin/users/detail?user_id=<id>`
+
+Everything the admin account page shows for one account: plan, sign-in method and last sign-in, document counts
+by state, storage and AI usage for the last 30 days, sources and destinations with their health, active sessions,
+API tokens (prefix only) and the latest audit entries (without details). Never returns document names or contents,
+integration config or credentials. `404` when nothing is known about the account.
+
+**POST** `/api/admin/users/sessions/{session_id}/revoke` and **POST** `/api/admin/users/tokens/{token_id}/revoke`
+
+Revoke one session or one API token of any account. Both are written to the audit log
+(`admin.session_revoked`, `admin.api_token_revoked`). `404` when it is already revoked or does not exist.
+
+---
+
 **GET** `/api/admin/users/{user_id}`
 
 Return profile and document statistics for a specific user.

@@ -114,6 +114,30 @@
     </div>
   </div>
 
+  <!-- Sections (#1415): common settings first, the rest behind "Advanced"; search covers every section -->
+  <nav class="mb-4 flex flex-wrap items-center gap-2" aria-label="{{ _('settings.sections_aria') }}">
+    {% for section in settings_sections %}
+    <a href="/admin/settings/{{ section.key }}"
+       class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium {{ 'bg-blue-600 text-white' if section.key == active_section else 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50' }}"
+       {% if section.key == active_section %}aria-current="page"{% endif %}>
+      <i class="{{ section.icon }}" aria-hidden="true"></i>{{ _("settings.section." ~ section.key) }}</a>
+    {% endfor %}
+    <button type="button" @click="showAdvanced = !showAdvanced" x-show="!searchQuery"
+            class="ml-auto inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+            :aria-pressed="showAdvanced.toString()">
+      <i class="fas" :class="showAdvanced ? 'fa-eye-slash' : 'fa-eye'" aria-hidden="true"></i>
+      <span x-text="showAdvanced ? {{ _('settings.advanced_hide')|tojson|forceescape }} : {{ _('settings.advanced_show')|tojson|forceescape }}"></span>
+    </button>
+  </nav>
+  {% if active_section == "operations" %}
+  <p class="mb-4 rounded-md border border-blue-100 bg-blue-50 px-4 py-2 text-sm text-blue-800">
+    {{ _("settings.operations_hint") }}
+    <a href="/admin/status" class="font-medium underline">{{ _("settings.link_status") }}</a> ·
+    <a href="/admin/connections" class="font-medium underline">{{ _("settings.link_connections") }}</a> ·
+    <a href="/admin/credentials" class="font-medium underline">{{ _("settings.link_credentials") }}</a>
+  </p>
+  {% endif %}
+
   <!-- Alert Messages -->
   <div x-show="showAlert" x-transition class="mb-4">
     <div :class="alertType === 'success' ? 'bg-green-100 border-green-500 text-green-700' : 'bg-red-100 border-red-500 text-red-700'"
@@ -140,7 +164,7 @@
         >
           <i class="{{ category_icons.get(category, 'fas fa-cog') }} w-4 text-center text-xs" aria-hidden="true"></i>
           <span class="truncate flex-1">{{ category }}</span>
-          <span class="text-xs text-gray-400 tabular-nums" x-text="visibleCount['{{ category|e }}'] ?? {{ settings_list|length }}"></span>
+          <span class="text-xs text-gray-400 tabular-nums" x-text="shownCount('{{ category|e }}', {{ settings_list|length }})"></span>
         </button>
         {% endfor %}
       </nav>
@@ -191,7 +215,7 @@
               <i class="{{ category_icons.get(category, 'fas fa-cog') }} text-gray-500" aria-hidden="true"></i>
               <h2 class="text-lg font-semibold text-gray-800">{{ category }}</h2>
               <span class="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full tabular-nums"
-                    x-text="(visibleCount['{{ category|e }}'] ?? {{ settings_list|length }}) + ' settings'">
+                    x-text="shownCount('{{ category|e }}', {{ settings_list|length }}) + ' settings'">
                 {{ settings_list|length }} {{ _("settings.settings_count_suffix") }}
               </span>
             </div>
@@ -214,6 +238,7 @@
               <div
                 class="px-4 py-4 hover:bg-gray-50 transition-colors"
                 data-setting-key="{{ setting.key }}"
+                {% if setting.key not in common_keys %}data-advanced="true"{% endif %}
                 data-searchable="{{ setting.key }} {{ setting.key.replace('_', ' ') }} {{ setting.metadata.description|lower }}"
                 x-show="isSettingVisible('{{ setting.key }}')"
               >
@@ -606,6 +631,11 @@ function settingsApp() {
     alertMessage: '',
     searchQuery: '',
     matchCount: 0,
+    activeSection: {{ active_section|tojson }},
+    showAdvanced: false,
+    sectionOfCategory: {{ section_of_category|tojson }},
+    commonKeys: new Set({{ common_keys|tojson }}),
+    commonCount: {},
     activeCategory: '',
     openCategories: {},
     visibleSettings: {},
@@ -619,6 +649,7 @@ function settingsApp() {
         categories.push('{{ category|e }}');
         this.openCategories['{{ category|e }}'] = true;
         this.visibleCount['{{ category|e }}'] = {{ settings_list|length }};
+        this.commonCount['{{ category|e }}'] = {{ settings_list|selectattr("key", "in", common_keys)|list|length }};
         {% for setting in settings_list %}
           this.formData['{{ setting.key }}'] = {{ setting.display_value|tojson }};
           this.originalData['{{ setting.key }}'] = {{ setting.display_value|tojson }};
@@ -633,6 +664,12 @@ function settingsApp() {
       {% endfor %}
       this.allCategories = categories;
       if (categories.length > 0) this.activeCategory = categories[0];
+      // Links such as /admin/settings?q=openai_api_key (from the credentials page) open with a search.
+      const query = new URLSearchParams(window.location.search).get('q');
+      if (query) {
+        this.searchQuery = query;
+        this.filterSettings();
+      }
 
       // Set up intersection observer for active category tracking
       this.$nextTick(() => {
@@ -688,14 +725,21 @@ function settingsApp() {
 
     /** Check if a category has any visible settings. */
     isCategoryVisible(category) {
-      if (!this.searchQuery) return true;
-      return (this.visibleCount[category] || 0) > 0;
+      if (this.searchQuery) return (this.visibleCount[category] || 0) > 0;
+      if (this.sectionOfCategory[category] !== this.activeSection) return false;
+      return this.showAdvanced || (this.commonCount[category] || 0) > 0;
     },
 
-    /** Check if a single setting is visible (matches search). */
+    /** Number of settings a category shows right now (search matches, common only, or all). */
+    shownCount(category, total) {
+      if (this.searchQuery) return this.visibleCount[category] ?? total;
+      return this.showAdvanced ? total : (this.commonCount[category] || 0);
+    },
+
+    /** Check if a single setting is visible: a search match, or common, or "Advanced" is open. */
     isSettingVisible(key) {
-      if (!this.searchQuery) return true;
-      return this.visibleSettings[key] === true;
+      if (this.searchQuery) return this.visibleSettings[key] === true;
+      return this.showAdvanced || this.commonKeys.has(key);
     },
 
     /** Toggle a category open/closed. */
