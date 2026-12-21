@@ -11,6 +11,7 @@ import pytest
 
 from app.config import settings
 from app.main import app
+from app.mcp_remote import TOOLS
 from app.models import (
     ApiToken,
     DocumentFact,
@@ -23,7 +24,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
-from app.services import mcp_oauth, mcp_tools
+from app.services import mcp_oauth, mcp_property, mcp_tools
 from app.utils.session_manager import create_session
 
 BASE = "http://localhost"
@@ -464,7 +465,7 @@ def test_client_revokes(client, db_session, documents):
 def test_tools_are_marked_read_only(client, db_session, documents):
     _, tokens, _ = connect(client, db_session)
     tools = rpc(client, tokens["access_token"], "tools/list").json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in mcp_tools.TOOLS}
+    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in TOOLS}
     assert all(tool["annotations"]["readOnlyHint"] and tool["description"] for tool in tools)
 
 
@@ -591,3 +592,95 @@ def test_tax_items_belong_to_the_owner(client, db_session, documents):
     assert [(item["category"], item["document"]["document_id"]) for item in result["items"]] == [("rental", 1)]
     _, tokens, _ = connect(client, db_session, MEMBER)
     assert call(client, tokens, "list_tax_items")["items"] == []
+
+
+# -- documents of a property --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "numbers", "similar"),
+    [
+        ("Beispielstr. 12, 12345 Musterstadt", {"12"}, False),
+        ("Beispielstraße 12 a", {"12a"}, False),
+        ("BEISPIEL STRASSE Nr. 14", {"14"}, False),
+        ("Beispiel-Str. 12-16", {"12", "14", "16"}, False),
+        ("Beispielstr. 12 und 14", {"12", "14"}, False),
+        ("Objekt Beispielstraße, Musterstadt", set(), False),
+        ("Beispeilstr. 12", {"12"}, True),
+    ],
+)
+def test_address_in_text(text, numbers, similar):
+    address = mcp_property.Address.parse("Beispielstr. 12")
+    found = mcp_property.find_address(mcp_property._normal(text), address)
+    assert (found.street, found.numbers, found.similar) == (True, numbers, similar)
+
+
+@pytest.mark.parametrize(
+    "text", ["Beispielweg 12", "Neue Beispielallee 12", "Musterstr. 12", "Herr Beispiel, Hauptstr. 12"]
+)
+def test_other_streets_do_not_match(text):
+    address = mcp_property.Address.parse("Beispielstr. 12")
+    assert not mcp_property.find_address(mcp_property._normal(text), address).street
+
+
+def test_streets_with_several_words_and_umlauts():
+    address = mcp_property.Address.parse("Grünfelder Str. 7")
+    for text in ("Gruenfelder Straße 7", "Grünfelderstr. 7", "Grünfelder  Str.7"):
+        assert mcp_property.find_address(mcp_property._normal(text), address).numbers == {"7"}, text
+
+
+@pytest.mark.parametrize(
+    ("text", "dated", "expected"),
+    [
+        ("Zeitraum 01.01.2025 - 31.12.2025", "2026-02-01", ("billing_period", [])),
+        ("Verbrauch vom 1.7.24 bis 30.6.25", "2025-08-01", ("billing_period", [])),
+        ("Grundsteuer für das Jahr 2025", "2024-12-30", ("billing_period", [])),
+        ("Rechnung", "2025-05-01", ("document_date", [])),
+        ("Zeitraum 01.01.2024 - 31.12.2024", "2025-02-01", ("document_date", ["other_billing_period"])),
+        ("Leistung am 3.11.2025", "2026-01-10", ("mentioned", ["year_only_mentioned"])),
+        ("Rechnung 120256", "2026-01-10", (None, [])),
+    ],
+)
+def test_year_match(text, dated, expected):
+    day = datetime.fromisoformat(dated).date()
+    assert mcp_property.year_match(mcp_property._normal(text), day, 2025) == expected
+
+
+@pytest.mark.security
+def test_property_documents_are_separate_per_house_number(client, db_session, documents, monkeypatch):
+    """Two houses in one street stay apart, doubtful documents are marked, private ones of others stay hidden."""
+    texts = {
+        1: "Beispielstr. 12 Zeitraum 01.01.2025 - 31.12.2025",
+        2: "Beispielstr. 12 und 14 Zeitraum 01.01.2025 - 31.12.2025",
+        3: "Beispielstraße 14, Abrechnungsjahr 2025",
+        4: "Beispielstr. 12 Abrechnungsjahr 2025",
+        5: "Beispielstr. 12 Abrechnungsjahr 2025",
+    }
+    for file_id, text in texts.items():
+        db_session.query(FileRecord).filter(FileRecord.id == file_id).update({"ocr_text": text})
+    db_session.commit()
+    monkeypatch.setattr(mcp_property, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i])
+    _, tokens, _ = connect(client, db_session)
+
+    def collect(address, **extra):
+        result = call(client, tokens, "find_property_documents", address=address, year=2025, **extra)
+        return result, {doc["document_id"]: (doc["status"], doc["reasons"]) for doc in result["documents"]}
+
+    result, twelve = collect("Beispielstr. 12")
+    assert twelve == {1: ("assigned", []), 2: ("unclear", ["several_house_numbers"])}
+    assert (result["assigned"], result["unclear"]) == (1, 1)
+    assert result["left_out"] == {"other_house_number": 1, "other_year": 0}
+    assert result["documents"][0]["billing_periods"] == ["2025-01-01/2025-12-31"]
+    assert set(collect("Beispielstraße 14")[1]) == {2, 3}
+    assert "street and a house number" in call(
+        client, tokens, "find_property_documents", address="Beispielstr.", year=2025
+    )
+    db_session.query(FileRecord).filter(FileRecord.id == 1).update({"ocr_text": texts[1] + " Musterweg 3"})
+    db_session.commit()
+    assert collect("Beispielstr. 12", other_addresses=["Musterweg 3"])[1][1] == ("unclear", ["names_another_property"])
+
+
+def test_large_result_sets_are_complete(monkeypatch):
+    monkeypatch.setattr(mcp_property, "MAX_ID_HITS", 10)
+    monkeypatch.setattr(mcp_property, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i[:10]])
+    assert mcp_property._all_hits("x", list(range(95))) == set(range(95))
