@@ -151,6 +151,22 @@
     </form>
   </section>
 
+  {# ── Topic folders (#1609) ─────────────────────────────────────────── #}
+  <section id="topic-folders" aria-labelledby="topic-folders-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
+    <h2 id="topic-folders-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("topic_folders.tribe_title") }}</h2>
+    <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ _("topic_folders.tribe_intro") }}</p>
+    <form class="mt-4 space-y-3" @submit.prevent="saveTopics()">
+      <label for="tribe-topics" class="block text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("topic_folders.list_label") }}</label>
+      <textarea id="tribe-topics" x-model="topicsText" rows="6"
+                class="block w-full rounded-md border-gray-300 text-sm shadow-sm dark:bg-gray-700"></textarea>
+      <p class="text-xs text-gray-500">{{ _("topic_folders.list_help") }}</p>
+      <button type="submit" :disabled="busy"
+              class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        {{ _("tribe_manage.save") }}
+      </button>
+    </form>
+  </section>
+
   {# ── AI key ────────────────────────────────────────────────────────── #}
   <section id="ai-key" aria-labelledby="ai-key-heading" class="mb-6 rounded-lg bg-white p-5 shadow dark:bg-gray-800">
     <h2 id="ai-key-heading" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("tribe_manage.ai_key") }}</h2>
@@ -233,7 +249,7 @@ function tribeManage() {
   return {
     members: [], invitations: [], key: null, busy: false, notice: '', noticeError: false,
     draft: { invitee_id: '', role: 'member' }, inviteLink: '',
-    aiDefault: 'inherit', aiPolicy: 'default_on',
+    aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '',
     keyForm: { provider: '', model: '', api_key: '' },
 
     say(text, isError) { this.notice = text; this.noticeError = !!isError; },
@@ -255,12 +271,14 @@ function tribeManage() {
 
     async load() {
       try {
-        const [members, invitations, settings, key] = await Promise.all([
+        const [members, invitations, settings, key, topics] = await Promise.all([
           this.request(api + '/members'),
           this.request(api + '/invitations'),
           this.request(api + '/ai-settings'),
           this.request(api + '/ai-key'),
+          this.request(api + '/topic-folders'),
         ]);
+        this.topicsText = (topics.topics || []).join('\n');
         this.members = members;
         this.invitations = invitations;
         this.aiDefault = settings.ai_default_enabled === null ? 'inherit' : (settings.ai_default_enabled ? 'on' : 'off');
@@ -336,6 +354,11 @@ function tribeManage() {
         tribe_source_ai_policy: this.aiPolicy,
       };
       return this.run(() => this.request(api + '/ai-settings', { method: 'PUT', body }));
+    },
+
+    saveTopics() {
+      const topics = this.topicsText.split('\n').map(s => s.trim()).filter(Boolean);
+      return this.run(() => this.request(api + '/topic-folders', { method: 'PUT', body: { topics } }));
     },
 
     saveKey() {

@@ -1355,14 +1355,15 @@ function integrationsDashboard() {
   };
 
   return {
-    // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month}.
+    // Folder templates (#1599): {Eingangsjahr}/{intake_year}, {Dokumentjahr}/{document_year}, {Monat}/{month},
+    // {Bereich}/{area} (#1609; the preview shows the fallback topic).
     folderHasTemplate(value) {
       return /\{[^{}]*\}/.test(value || '');
     },
     folderTemplateFill(value, year, month) {
       const values = {
         Eingangsjahr: year, intake_year: year, Dokumentjahr: year, document_year: year,
-        Monat: month, month: month,
+        Monat: month, month: month, Bereich: 'Sonstiges', area: 'Sonstiges',
       };
       return String(value || '').replace(/\{([^{}]*)\}/g, (match, name) => (name in values ? values[name] : match));
     },

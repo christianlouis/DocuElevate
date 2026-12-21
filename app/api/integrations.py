@@ -366,7 +366,7 @@ def _validate_folder_template(
                 "integrations.folder_template_unknown",
                 locale,
                 names=", ".join(exc.unknown),
-                allowed="{Eingangsjahr}, {Dokumentjahr}, {Monat}",
+                allowed="{Eingangsjahr}, {Dokumentjahr}, {Monat}, {Bereich}",
             ),
         ) from exc
 
