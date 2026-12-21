@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.11 (2026-12-21)
+
+### Features
+
+- OCR-first variant for the metadata pilot
+  ([#1701](https://github.com/christianlouis/DocuElevate/pull/1701),
+  [`a01ec0a`](https://github.com/christianlouis/DocuElevate/commit/a01ec0a8546f7910f583ffc4ecb7c8539a0c9349))
+
+
 ## v0.274.10 (2026-12-21)
 
 ### Bug Fixes
