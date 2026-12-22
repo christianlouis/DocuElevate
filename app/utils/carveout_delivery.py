@@ -166,6 +166,8 @@ def _state(delivery: CarveoutDelivery, step: FileProcessingStep | None) -> tuple
         return "waiting", None
     if step.status == "success":
         return "delivered", None
+    if step.status == "skipped":
+        return "skipped", None  # the person's own rule keeps this kind of document out (#1605)
     if step.status == "failure":
         return "failed", (step.error_message or "")[:300] or None
     return "waiting", None

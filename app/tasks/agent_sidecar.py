@@ -33,6 +33,7 @@ from app.utils.agent_sidecar import (
     sidecar_name,
     withdrawn_sidecar,
 )
+from app.utils.destination_rules import blocking_rule
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
 from app.utils.logging import log_task_progress
@@ -157,12 +158,17 @@ def _index_config(itype: str, raw_cfg: dict[str, Any]) -> dict[str, Any] | None:
     return cfg
 
 
-def build_month_index(db: Session, integration_id: int, year: int, month: int) -> str:
-    """Return the month index text for one destination: every document it received that belongs to the month."""
+def build_month_index(
+    db: Session, integration_id: int, year: int, month: int, cfg: dict[str, Any] | None = None
+) -> str:
+    """Return the month index text for one destination: every document it received that belongs to the month.
+
+    Documents the destination's own rule in *cfg* keeps out (#1605) are left out, also when they arrived earlier.
+    """
     since = datetime(year, month, 1, tzinfo=timezone.utc) - timedelta(days=1)
     rows = []
     for record in _delivered_files(db, integration_id, since):
-        if index_month(record) == (year, month):
+        if index_month(record) == (year, month) and blocking_rule(cfg, record) is None:
             rows.append((record, delivered_name(record), _tax_summary(db, int(record.id))))
     text = render_month_index(year, month, rows[:MAX_INDEX_ROWS])
     if len(rows) > MAX_INDEX_ROWS:
@@ -192,6 +198,8 @@ def deliver_agent_sidecar(
 
             if not is_delivery_recipient(db, int(record.id), str(integration.owner_id)):
                 return {"status": "Skipped", "reason": "document does not belong to the destination owner"}
+        if not hidden and blocking_rule(raw_cfg, record) is not None:
+            return {"status": "Skipped", "reason": "rule"}
         itype = str(integration.integration_type)
         creds = _credentials(integration)
         cfg = resolve_destination_config(itype, raw_cfg, record)
@@ -201,7 +209,7 @@ def deliver_agent_sidecar(
             text = withdrawn_sidecar(record)  # level E (#1577): take back what an earlier delivery wrote
         file_name = sidecar_name(name or delivered_name(record))
         year, month = index_month(record)
-        index_text = build_month_index(db, integration_id, year, month) if index else None
+        index_text = build_month_index(db, integration_id, year, month, raw_cfg) if index else None
         if index:
             # The property year file (#1621) lists this document too.
             queue_property_index(str(integration.owner_id), property_memberships(db, file_id))
@@ -431,7 +439,8 @@ def write_property_index(self: Any, owner_id: str, name: str, year: int) -> dict
         if settings.multi_user_enabled:
             query = query.filter(FileRecord.owner_id == owner_id)
         report = build_report(db, query, owner_id, prop, int(year), locale)
-        ids = [e.file_id for entries in report.groups.values() for e in entries]
+        entries = [e for group in report.groups.values() for e in group]
+        ids = [e.file_id for e in entries]
         for integration_id, itype, raw_cfg, creds in targets:
             key = FOLDER_KEYS.get(itype)
             index_cfg = _index_config(itype, raw_cfg)
@@ -439,6 +448,13 @@ def write_property_index(self: Any, owner_id: str, name: str, year: int) -> dict
                 continue
             index_cfg[key] = f"{index_cfg[key]}/{folder_name(name, locale)}"
             received = _received(db, integration_id, ids)
+            # Documents this destination does not take (#1605) are not named there either.
+            kept_out = [e.file_id for e in entries if e.record is not None and blocking_rule(raw_cfg, e.record)]
+            own_report = (
+                build_report(db, query.filter(FileRecord.id.notin_(kept_out)), owner_id, prop, int(year), locale)
+                if kept_out
+                else report
+            )
 
             def path_of(
                 entry: Any, _itype: str = itype, _cfg: dict[str, Any] = raw_cfg, _got: set[int] = received
@@ -450,7 +466,7 @@ def write_property_index(self: Any, owner_id: str, name: str, year: int) -> dict
                     f"{folder.rstrip('/')}/{delivered_name(entry.record)}" if folder else delivered_name(entry.record)
                 )
 
-            jobs.append((itype, index_cfg, creds, render_index(report, locale, path_of)))
+            jobs.append((itype, index_cfg, creds, render_index(own_report, locale, path_of)))
     written = 0
     for itype, cfg, creds, text in jobs:
         if find_blocked_integration_host(itype, cfg):

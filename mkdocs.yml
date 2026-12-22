@@ -47,6 +47,7 @@ nav:
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Carve-out (copies per person): howto/CarveOut.md
+      - Choose What Goes to a Destination: howto/DestinationRules.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
       - Protection Levels: howto/ProtectionLevels.md
       - Receipts to Tax Software: howto/ReceiptInbox.md

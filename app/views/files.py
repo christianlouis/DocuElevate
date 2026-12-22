@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
+from app.utils.destination_rules import describe_skip
 from app.utils.features import feature_availability, require_feature
 from app.utils.file_labels import document_list_labels
 from app.utils.file_queries import apply_destination_filter, apply_search_filter, apply_status_filter, apply_tag_filter
@@ -1104,6 +1105,9 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
                 branch_status = latest_upload["status"]
                 if latest_upload["is_queue"] and branch_status in {"success", "pending"}:
                     branch_status = "queued"
+                branch_message = latest_upload["message"]
+                if branch_status == "skipped":
+                    branch_message = describe_skip(branch_message, locale) or branch_message
                 upload_name = (destination_labels or {}).get(
                     upload_key,
                     upload_tasks.get(upload_key, upload_key.removeprefix("upload_to_").replace("_", " ").title()),
@@ -1114,7 +1118,7 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
                         "key": upload_key,
                         "label": upload_name,
                         "status": branch_status,
-                        "message": latest_upload["message"],
+                        "message": branch_message,
                         "timestamp": latest_upload["timestamp"],
                         "task_id": latest_upload["task_id"],
                         "can_retry": branch_status == "failure",

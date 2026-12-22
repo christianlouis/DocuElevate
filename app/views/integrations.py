@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
@@ -106,6 +107,7 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
                 "tier_id": tier_id,
                 "tier_name": tier_name,
                 "default_storage_path": settings.default_storage_path,
+                "document_rule_groups": DOCUMENT_RULE_GROUPS,
                 "onboarding_mode": request.query_params.get("onboarding") in {"source", "destination"},
                 "onboarding_direction": request.query_params.get("onboarding", ""),
                 "default_backfill_token_budget": settings.corpus_backfill_daily_llm_token_budget,

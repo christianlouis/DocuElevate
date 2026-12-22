@@ -136,6 +136,7 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
+| #1791 | Privacy rules in plain language, judged by AI | Später | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -178,25 +179,22 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 3 in progress, 1 blocked, 1 needs decision.
+Open: 2 in progress, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #880 | Extraction evaluation harness (datasets + metrics + regressions) | in progress | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
 | #1780 | Relink old records whose original file is still on the volume | in progress | medium |
-| #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
 | #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
 
 ### Trennung
 
-Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
+Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1147 | Owner-controlled document privacy inside a strictly isolated Tribe | in progress | high |
+| #1555 | AI key per person: training opt-in only for the owner's own documents | blocked | medium |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | needs decision | high |
-| #1555 | AI key per person: training opt-in only for the owner's own documents | needs concept | medium |
 
 ### Selbstbetrieb
 
@@ -318,9 +316,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 26 parked.
+Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 1 needs decision, 11 needs concept, 27 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761, #1791
 <!-- /generated:milestones -->
 
 ## Already done

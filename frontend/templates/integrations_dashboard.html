@@ -213,6 +213,9 @@
                     <template x-if="intg.config && intg.config.ai_processing === false">
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ _("integrations.ai_off_badge") }}</span>
                     </template>
+                    <template x-if="intg.config && intg.config.document_rule">
+                      <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" x-text="intg.config.document_rule.mode === 'allow' ? integrationI18n.ruleAllow : integrationI18n.ruleBlock"></span>
+                    </template>
                   </p>
                   <template x-if="intg.paused_reason">
                     <p class="mt-1.5 text-xs text-amber-800 bg-amber-50 rounded px-2 py-1 break-words">
@@ -754,6 +757,37 @@
               </template>
             </div>
           </details>
+        </template>
+
+        <!-- Which kinds of documents this destination takes (#1605) -->
+        <template x-if="form.direction === 'DESTINATION' && form.integration_type">
+          <div class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <label for="document-rule-mode" class="block text-sm font-medium">{{ _("integrations.rule_title") }}</label>
+            <select id="document-rule-mode" :value="documentRule.mode" @change="documentRule.mode = $event.target.value" aria-describedby="document-rule-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+              <option value="">{{ _("integrations.rule_mode_all") }}</option>
+              <option value="block">{{ _("integrations.rule_mode_block") }}</option>
+              <option value="allow">{{ _("integrations.rule_mode_allow") }}</option>
+            </select>
+            <p id="document-rule-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.rule_hint") }}</p>
+            <div x-show="documentRule.mode" class="space-y-2">
+              <div class="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                {% for group in document_rule_groups %}
+                <label class="flex items-center gap-2 text-sm">
+                  <input type="checkbox" value="{{ group }}" x-model="documentRule.groups" /> {{ _("integrations." ~ "rule_group_" ~ group) }}
+                </label>
+                {% endfor %}
+              </div>
+              <label for="document-rule-types" class="block text-sm font-medium">{{ _("integrations.rule_types_label") }}</label>
+              <input id="document-rule-types" type="text" x-model="documentRule.types" aria-describedby="document-rule-types-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p id="document-rule-types-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.rule_types_hint") }}</p>
+              <div class="flex flex-wrap gap-1" x-show="documentTypes.length">
+                <template x-for="name in documentTypes.slice(0, 12)" :key="name">
+                  <button type="button" class="rounded border border-gray-300 px-2 py-0.5 text-xs dark:border-gray-600" @click="addRuleType(name)" x-text="'+ ' + name"></button>
+                </template>
+              </div>
+              <p class="text-xs text-amber-700" x-show="!documentRulePayload()">{{ _("integrations.rule_empty") }}</p>
+            </div>
+          </div>
         </template>
 
         <!-- Agent-readable companion files (#1578) -->
@@ -1334,6 +1368,8 @@ print(response.json())</code></pre>
 
 <script>
 const integrationI18n = {
+  ruleBlock: {{ _("integrations.rule_badge_block") | tojson }},
+  ruleAllow: {{ _("integrations.rule_badge_allow") | tojson }},
   borrowedNotice: {{ _("integrations.borrowed_notice") | tojson }},
   borrowedSomeone: {{ _("integrations.borrowed_someone") | tojson }},
   receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
@@ -1450,6 +1486,8 @@ function integrationsDashboard() {
     // Modal state
     modalOpen: false,
     editingIntegration: null,
+    documentRule: { mode: '', groups: [], types: '' },
+    documentTypes: [],
     form: {
       direction: '',
       integration_type: '',
@@ -1715,8 +1753,32 @@ function integrationsDashboard() {
       }
     },
 
+    // Rule for the kinds of documents a destination takes (#1605); types are edited as comma-separated text.
+    loadDocumentRule(config) {
+      const rule = config.document_rule || {};
+      this.documentRule = { mode: rule.mode || '', groups: [...(rule.groups || [])], types: (rule.types || []).join(', ') };
+      if (this.documentTypes.length) return;
+      fetch('/api/integrations/document-kinds', { headers: authHeaders(false) })
+        .then(resp => (resp.ok ? resp.json() : { types: [] }))
+        .then(data => { this.documentTypes = data.types || []; })
+        .catch(() => {});
+    },
+    ruleTypes() {
+      return this.documentRule.types.split(',').map(name => name.trim()).filter(Boolean);
+    },
+    addRuleType(name) {
+      const names = this.ruleTypes();
+      if (!names.includes(name)) this.documentRule.types = [...names, name].join(', ');
+    },
+    documentRulePayload() {
+      const { mode, groups } = this.documentRule;
+      const types = this.ruleTypes();
+      return mode && (groups.length || types.length) ? { mode, groups: [...groups], types } : null;
+    },
+
     openCreateModal() {
       this.editingIntegration = null;
+      this.loadDocumentRule({});
       this.form = {
         direction: '',
         integration_type: '',
@@ -1734,6 +1796,7 @@ function integrationsDashboard() {
     openEditModal(intg) {
       this.editingIntegration = intg;
       const config = intg.config ? JSON.parse(JSON.stringify(intg.config)) : {};
+      this.loadDocumentRule(config);
       if (intg.integration_type === 'WATCH_FOLDER' && config.preserve_source_files === undefined) {
         config.preserve_source_files = true;
       }
@@ -1811,7 +1874,10 @@ function integrationsDashboard() {
       // Include config if non-empty
       const cfg = {...this.form.config};
       if (cfg.max_message_size_bytes == null || cfg.max_message_size_bytes === '') delete cfg.max_message_size_bytes;
-      if (cfg && Object.keys(cfg).length > 0) {
+      delete cfg.document_rule;
+      const rule = this.form.direction === 'DESTINATION' ? this.documentRulePayload() : null;
+      if (rule) cfg.document_rule = rule;
+      if (this.editingIntegration || Object.keys(cfg).length > 0) {
         payload.config = cfg;
       }
       // Include credentials only if user entered values
