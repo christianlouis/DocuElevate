@@ -181,6 +181,20 @@ with op.batch_alter_table("users") as batch_op:
     batch_op.drop_column("fax")
 ```
 
+### Every migration must upgrade SQLite
+
+Home installations (the lite image) run on SQLite and apply new migrations when the container starts. A migration that fails there stops the update. `render_as_batch` in `migrations/env.py` only makes *autogenerate* write batch operations; it does not convert plain `op.alter_column` or `op.create_foreign_key` calls. Before you push, run:
+
+```bash
+pytest tests/test_sqlite_migrations.py -q --no-cov
+```
+
+It upgrades two databases to `head`, one from before the first revision and one from the first lite release, and compares the result with the models.
+
+### Compare a real database with the models
+
+`python scripts/check_live_schema.py` lists missing tables, columns, defaults and `NOT NULL` constraints. It only reads. Run it after you move a database with a tool other than `docuelevate db copy` or the **Migrate Data** page: generic tools can drop defaults without an error.
+
 ---
 
 ## Parallel Branch Development
