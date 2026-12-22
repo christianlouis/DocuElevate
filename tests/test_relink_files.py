@@ -3,6 +3,7 @@
 import hashlib
 import importlib
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -146,6 +147,11 @@ def test_dispatch_stops_every_delivery_of_a_relinked_record(db_session: Session,
     assert user.delay.called is not suppressed
     assert copies.called is not suppressed
     everyone.delay.assert_not_called()
+
+
+def test_the_flag_also_counts_in_the_trash(db_session: Session) -> None:
+    _record(db_session, 1, "a.pdf", b"a", delivery_suppressed=True, deleted_at=datetime.now(UTC))
+    assert send_to_all.delivery_suppressed(1) is True
 
 
 @pytest.mark.parametrize("suppressed", [True, False])

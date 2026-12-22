@@ -1026,6 +1026,7 @@ class TestUploadOneDrive:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("delivery_not_suppressed")
 class TestFinalizeDocumentStorageUncoveredBranches:
     """Cover branches in finalize_document_storage not exercised by the main test class."""
 

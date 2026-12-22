@@ -6,7 +6,7 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileRecord, IntegrationDirection, UserIntegration
+from app.models import INCLUDE_TRASHED, FileRecord, IntegrationDirection, UserIntegration
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.tasks.upload_to_dropbox import upload_to_dropbox
 from app.tasks.upload_to_email import upload_to_email
@@ -36,7 +36,9 @@ class UserDestinationRoutingError(RuntimeError):
 def delivery_suppressed(file_id: int) -> bool:
     """True for a relinked old record (#1780) that automatic processing must not deliver again."""
     with SessionLocal() as db:
-        return db.query(FileRecord.delivery_suppressed).filter(FileRecord.id == file_id).scalar() is True
+        # A document in the trash keeps its flag, too.
+        query = db.query(FileRecord.delivery_suppressed).execution_options(**{INCLUDE_TRASHED: True})
+        return query.filter(FileRecord.id == file_id).scalar() is True
 
 
 def dispatch_document_destinations(
