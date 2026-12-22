@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.54 (2026-12-22)
+
+### Features
+
+- **bank**: Fetch PDF statements, keep the PIN on request and read accounts through Enable Banking
+  ([`5f2b9a6`](https://github.com/christianlouis/DocuElevate/commit/5f2b9a6c8d4bf2c6eef8421ed075195b75d708ea))
+
+- **extension**: Fetch missing bank statements account by account
+  ([`a21d452`](https://github.com/christianlouis/DocuElevate/commit/a21d4529c6722bb77e363b5196392e474b9c9bd7))
+
+- **tax**: Match payments and receipts and build the package for the tax adviser
+  ([`fbfb038`](https://github.com/christianlouis/DocuElevate/commit/fbfb038425049bb75ac7866ebcb7871877216aed))
+
+
 ## v0.274.53 (2026-12-22)
 
 ### Features
