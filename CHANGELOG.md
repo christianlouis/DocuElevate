@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.3 (2026-12-22)
+
+### Features
+
+- **projects**: Give a project its own folder and suggest by similarity
+  ([#1814](https://github.com/christianlouis/DocuElevate/pull/1814),
+  [`7c63881`](https://github.com/christianlouis/DocuElevate/commit/7c6388164f994395467c197b4c8e947f1416db43))
+
+
 ## v0.275.2 (2026-12-22)
 
 ### Documentation
