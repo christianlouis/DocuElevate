@@ -21,6 +21,7 @@ DocuElevate is a self-hosted document pipeline: it runs OCR, extracts metadata w
 • Whole pages: send any web page as a searchable PDF, e.g. an online invoice or a booking confirmation.
 • Works behind logins: the PDF is downloaded with your own browser session, so statements from your bank, insurance or utility portal work too.
 • Automatic sending (off by default): send every PDF you open, only from the sites you list, or from all sites except those on your exclusion list. Optionally also PDFs you download.
+• Fetch statements: see which bank statements of the month are missing, open the bank's page, download the PDF yourself, and it is filed for the right account. The extension never signs in or clicks for you.
 • No duplicates: PDFs you already sent are skipped, and PDFs opened from DocuElevate itself are never sent back.
 • Private by design: the extension talks only to the DocuElevate server you enter. No analytics, no tracking, no third parties.
 
@@ -36,6 +37,7 @@ DocuElevate ist eine selbst gehostete Dokumenten-Pipeline: Texterkennung, KI-Met
 • Ganze Seiten: Jede Webseite als durchsuchbares PDF senden, z. B. eine Online-Rechnung oder Buchungsbestätigung.
 • Funktioniert hinter Logins: Das PDF wird mit deiner eigenen Browser-Anmeldung geladen, also klappt es auch mit Auszügen aus dem Bank-, Versicherungs- oder Stadtwerke-Portal.
 • Automatisch senden (standardmäßig aus): Jedes PDF, das du öffnest, wird gesendet, nur von Seiten auf deiner Liste oder von allen Seiten außer denen auf deiner Ausschlussliste. Auf Wunsch auch PDFs, die du herunterlädst.
+• Kontoauszüge holen: Sieh, welche Auszüge des Monats fehlen, öffne die Seite der Bank, lade das PDF selbst herunter, und es landet beim richtigen Konto. Die Erweiterung meldet sich nie für dich an und klickt nichts für dich.
 • Keine Duplikate: Schon gesendete PDFs werden übersprungen, und PDFs aus DocuElevate selbst werden nie zurückgeschickt.
 • Datensparsam: Die Erweiterung spricht nur mit dem DocuElevate-Server, den du einträgst. Keine Analyse, kein Tracking, keine Dritten.
 
@@ -59,12 +61,12 @@ Send PDF files from the browser to the user's own DocuElevate document-processin
 
 **Permission justifications:**
 - `activeTab`: When the user clicks the toolbar icon, presses the shortcut or uses the context menu, the extension reads the PDF in that tab, or captures that page when the user chooses "Send whole page as PDF", to upload it. No install-time host access is requested.
-- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) fingerprints of already sent PDFs to avoid duplicates, and a local history of the last 50 sends shown in the popup.
+- `storage`: Saves the user's DocuElevate address, API token (local only), automatic-sending settings (allowed and excluded sites) fingerprints of already sent PDFs to avoid duplicates, and a local history of the last 50 sends shown in the popup. For the browser session only, the month and account of the statement the user is fetching.
 - `scripting`: Used only together with activeTab, after the user clicks "Send whole page as PDF" or the matching right-click entry: runs a one-time script in that tab that copies the page as HTML (without scripts or password fields) so the user's own DocuElevate server can turn it into a PDF.
 - `contextMenus`: Adds the right-click entries "Send PDF to DocuElevate", "Send this page to DocuElevate (as PDF)" and "Send URL to DocuElevate".
 - `notifications`: Shows whether a PDF was sent, already existed, or failed.
-- Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there.
-- Optional `downloads`: requested only when the user turns on "Also send PDFs I download". Used to notice finished downloads, read their address, referrer, MIME type and file name, and decide whether it is a PDF from a site the user allowed. The file is then fetched again from its address and uploaded to the user's own server. Downloads are never changed, opened or deleted.
+- Optional host permissions (`https://*/*`, `http://*/*`): requested at runtime, never at install. (1) The user's own DocuElevate server, which is self-hosted on any domain, when they save the settings. (2) Only the domains the user lists for automatic sending, or all sites if they explicitly choose "From all sites". (3) A single site when they right-click a PDF link pointing there. (4) One bank at a time when they click "Open page" in the "Fetch statements" checklist, to fetch the statement they downloaded there again and upload it. No page content is read or changed, and no banking site is listed in the manifest.
+- Optional `downloads`: requested only when the user turns on "Also send PDFs I download" or clicks "Open page" for a missing statement. Used to notice finished downloads, read their address, referrer, start time, MIME type and file name, and decide whether it is a PDF from a site the user allowed, or the statement from the bank page the user just opened. The file is then fetched again from its address and uploaded to the user's own server. Downloads are never changed, opened or deleted.
 
 **Remote code:** No, I am not using remote code.
 

@@ -76,7 +76,7 @@ Run the tests for the area you changed, plus `ruff` and `mypy`. Run the full sui
 - **Naming:** the group of people who share documents is always called **Tribe** in everything users see (templates, translations, menus, page titles, mails, onboarding, docs, mobile app), in every language. Never call it Family, Team, Group, Household or (shared) space, and do not propose renaming it (Christian decided this). A concrete Tribe's own name, such as "Familie Krakau", is fine. `tests/test_tribe_wording.py` enforces this.
 - Every new setting needs a `config.py` field, metadata in `settings_service.py` (a test enforces this), and an entry in `docs/ConfigurationGuide.md`.
 - Mock external services (AI providers, storage APIs, SMTP, IMAP) in tests. New code needs tests.
-- Browser extension: when you change `browser-extension/manifest.json` (permissions, version), update `browser-extension/CHROMEWEBSTORE.md` (one justification per permission). Run `node --test browser-extension/tests/pdf-core.test.js`.
+- Browser extension: when you change `browser-extension/manifest.json` (permissions, version), update `browser-extension/CHROMEWEBSTORE.md` (one justification per permission). Run `node --test browser-extension/tests/*.test.js`.
 
 ### Do not edit by hand
 `VERSION`, `CHANGELOG.md`, `BUILD_DATE`, `GIT_SHA`, `RUNTIME_INFO` (all written by the release workflow), existing files in `migrations/versions/`, the `[tool.semantic_release]` section of `pyproject.toml`, and the docker-compose service names (`api`, `worker`, `beat`, `redis`, `gotenberg`, …).

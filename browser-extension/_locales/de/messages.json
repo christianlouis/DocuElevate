@@ -229,5 +229,91 @@
   },
   "errorPageNotSupported": {
     "message": "Diese Seite lässt sich nicht erfassen (nur normale Webseiten)."
+  },
+  "statementsTitle": {
+    "message": "Kontoauszüge holen"
+  },
+  "statementsIntro": {
+    "message": "Zeigt, welche Kontoauszüge in DocuElevate fehlen, und führt dich von Konto zu Konto. Anmelden und klicken tust du bei der Bank selbst."
+  },
+  "statementsMonth": {
+    "message": "Monat"
+  },
+  "statementsLoad": {
+    "message": "Anzeigen"
+  },
+  "statementsNone": {
+    "message": "Für diesen Monat fehlt kein Auszug."
+  },
+  "statementsNoAccounts": {
+    "message": "Für diesen Monat werden keine Auszüge erwartet. Bestätige zuerst deine Konten in DocuElevate unter Konto → Bankkonten."
+  },
+  "statementCount": {
+    "message": "Noch $A$ von $B$ offen",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementOpen": {
+    "message": "Seite öffnen"
+  },
+  "statementNoPage": {
+    "message": "Für dieses Konto ist keine Webadresse hinterlegt. Trage sie in DocuElevate ein oder wähle unten das PDF aus."
+  },
+  "statementWaiting": {
+    "message": "Warte auf deinen Download. Sobald du dort das PDF herunterlädst, geht es an DocuElevate."
+  },
+  "statementTab": {
+    "message": "Das PDF in diesem Tab ist der Auszug"
+  },
+  "statementFile": {
+    "message": "Oder das heruntergeladene PDF auswählen"
+  },
+  "statementSkip": {
+    "message": "Dieses Konto überspringen"
+  },
+  "statementSending": {
+    "message": "$A$: wird gesendet …",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "statementSent": {
+    "message": "$A$: gesendet ($B$)",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementFailed": {
+    "message": "$A$: $B$",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementAccessDenied": {
+    "message": "Ohne die Erlaubnis bemerkt die Erweiterung deinen Download nicht. Wähle das PDF nach dem Herunterladen hier aus."
+  },
+  "statementNoStep": {
+    "message": "Öffne zuerst die Seite eines Kontos."
+  },
+  "notifyStatementTitle": {
+    "message": "Auszug gesendet"
   }
 }

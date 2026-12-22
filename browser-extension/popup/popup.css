@@ -23,7 +23,7 @@ h2 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 
 .form-group { margin-bottom: 12px; }
 label { display: block; font-weight: 500; margin-bottom: 4px; }
-input[type="url"], input[type="password"], textarea {
+input[type="url"], input[type="password"], input[type="month"], textarea {
     width: 100%;
     padding: 8px 10px;
     border: 1px solid #d1d5db;
@@ -79,3 +79,10 @@ fieldset > * + * { margin-top: 8px; }
 .history-meta { color: #6b7280; }
 .history-item.error .history-meta, .history-error { color: #b91c1c; }
 .history-url { display: block; color: #2563eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#statement-step > * + * { margin-top: 8px; }
+.statement-name { font-weight: 600; }
+#statement-file { width: 100%; font-size: 12px; }
+#statement-last { padding: 8px 10px; border-radius: 6px; font-size: 13px; background: #dcfce7; color: #166534; }
+#statement-last.error { background: #fee2e2; color: #991b1b; }
+#statement-last.info { background: #dbeafe; color: #1e40af; }

@@ -229,5 +229,91 @@
   },
   "errorPageNotSupported": {
     "message": "This page cannot be captured (only normal web pages work)."
+  },
+  "statementsTitle": {
+    "message": "Fetch statements"
+  },
+  "statementsIntro": {
+    "message": "Shows which bank statements are missing in DocuElevate and leads you from account to account. You sign in and click at the bank yourself."
+  },
+  "statementsMonth": {
+    "message": "Month"
+  },
+  "statementsLoad": {
+    "message": "Show"
+  },
+  "statementsNone": {
+    "message": "No statement is missing for this month."
+  },
+  "statementsNoAccounts": {
+    "message": "No statements are expected for this month. Confirm your accounts in DocuElevate under Account → Bank accounts and cards first."
+  },
+  "statementCount": {
+    "message": "$A$ of $B$ still missing",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementOpen": {
+    "message": "Open page"
+  },
+  "statementNoPage": {
+    "message": "No web address is stored for this account. Enter one in DocuElevate, or choose the PDF below."
+  },
+  "statementWaiting": {
+    "message": "Waiting for your download. As soon as you download the PDF there, it is sent to DocuElevate."
+  },
+  "statementTab": {
+    "message": "The PDF in this tab is the statement"
+  },
+  "statementFile": {
+    "message": "Or choose the downloaded PDF"
+  },
+  "statementSkip": {
+    "message": "Skip this account"
+  },
+  "statementSending": {
+    "message": "$A$: sending …",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "statementSent": {
+    "message": "$A$: sent ($B$)",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementFailed": {
+    "message": "$A$: $B$",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      },
+      "b": {
+        "content": "$2"
+      }
+    }
+  },
+  "statementAccessDenied": {
+    "message": "Without the permission the extension cannot notice your download. Choose the PDF here after downloading it."
+  },
+  "statementNoStep": {
+    "message": "Open the page of an account first."
+  },
+  "notifyStatementTitle": {
+    "message": "Statement sent"
   }
 }

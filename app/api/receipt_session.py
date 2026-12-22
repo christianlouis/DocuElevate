@@ -16,6 +16,7 @@ from app.tasks.agent_sidecar import queue_sidecar_refresh
 from app.tasks.bank_statements import read_bank_statement
 from app.utils import receipt_session as rs
 from app.utils.financial_accounts import link_statement
+from app.utils.i18n import detect_language, translate
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import PURPOSES
@@ -79,6 +80,21 @@ def put_reminder(request: Request, body: ReminderBody, db: DbSession) -> dict[st
 def get_month(request: Request, month: Month, db: DbSession) -> dict[str, Any]:
     """Statements, the month's documents in groups with their suggestions, and the summary."""
     return rs.session(db, _own(request, db), _me(request), month)
+
+
+@router.get("/{month}/statements")
+@require_login
+def get_statements(request: Request, month: Month, db: DbSession) -> dict[str, Any]:
+    """Only the account checklist of the month, with the instruction as text (browser extension, #1631)."""
+    locale = detect_language(request)
+    rows = rs.statements(db, _me(request), month)
+    for row in rows:
+        source = row["source"]
+        text = source["hint"] or (
+            translate(f"statement_hint.{source['hint_key']}", locale) if source["hint_key"] else ""
+        )
+        row["source"] = {"url": source["url"], "hint": text}
+    return {"month": month, "statements": rows}
 
 
 @router.put("/{month}/accounts/{account_id}")

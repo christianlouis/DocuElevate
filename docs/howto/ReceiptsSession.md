@@ -14,6 +14,9 @@ The page is **Tax folder → Receipts of the month** (`/receipts`, it opens the 
    - **Upload statement** files the PDF for exactly this account and month, even if its number cannot be read.
    - **Not needed this month** takes the account off this month's list. You can undo it.
 
+   The [browser extension](../BrowserExtension.md#fetch-statements) can lead you through the missing ones and send each
+   PDF as you download it.
+
    A statement that arrives another way (mail, scanner, watch folder) is ticked by itself: DocuElevate recognises the
    account by its IBAN or card number and the month by the printed period. A statement dated on the first five days of a
    month counts for the month before.

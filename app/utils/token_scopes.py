@@ -69,11 +69,14 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         # profile
         ("GET", r"/api/account/context", "profile:read"),
         ("GET", r"/api/financial-accounts", "profile:read"),
+        # The month's account checklist, without documents or amounts (browser extension, #1631)
+        ("GET", r"/api/receipt-months/\d{4}-\d{2}/statements", "profile:read"),
         ("PUT", r"/api/account/context", "profile:write"),
         # questions to the user
         ("GET,POST", r"/api/agent-questions", "questions:write"),
         # upload
         ("POST", r"/api/ui-upload", "upload"),
+        ("PUT", r"/api/receipt-months/\d{4}-\d{2}/accounts/\d+", "upload"),
         ("POST", r"/api/uploads/(batches|files|preflight)", "upload"),
         ("GET", r"/api/uploads/(capacity|batches/[^/]+)", "upload"),
         ("POST", r"/api/automation/actions/upload", "upload"),

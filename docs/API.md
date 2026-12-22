@@ -2059,6 +2059,7 @@ The ZIP has one folder per category (German names), the files as they are filed,
 The monthly round through the documents of one intake month (#1620, see [Monthly Receipts Session](howto/ReceiptsSession.md)). `month` is `YYYY-MM`.
 
 - `GET /api/receipt-months/{month}` returns `state` (`open`, `closed`, `closed_gaps`), `statements` (one row per confirmed account that gets a statement, with `state` `filed`, `uploaded`, `not_needed` or `missing`, `file_id` and `source` with `url` and `hint`), `tax` (groups by purpose with their documents and entries), `unclear`, `not_relevant` and a `summary`.
+- `GET /api/receipt-months/{month}/statements` returns only `month` and `statements`, without documents or amounts, and with `source.hint` as text in the caller's language. The browser extension uses it.
 - `PUT /api/receipt-months/{month}/accounts/{account_id}` with `{"not_needed": true}` takes an account off this month's list; with `{"upload_hash": "<sha256>"}` it announces the statement file you upload through `/api/ui-upload`, so that the document counts for this account and month.
 - `POST /api/receipt-months/{month}/confirm` with `{"purpose": "business"}` confirms the suggested entries of that purpose in the month (only documents you may edit; 422 for an unknown purpose).
 - `POST /api/receipt-months/{month}/close` closes the month (`closed_gaps` when a statement is missing or something is unclear or unconfirmed); `POST /api/receipt-months/{month}/reopen` opens it again.
@@ -3221,11 +3222,11 @@ Session logins are not affected.
 | `read_sensitive` | opens no route of its own: releases text, files and descriptions of [protection level](howto/ProtectionLevels.md) D2 and of documents without a level. Without it these answer `403` or leave the contents out, and `/api/search`, `/api/knowledge/search` and similar documents skip them, because a match would already tell what the text says. Level E answers `404` to every limited token |
 | `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
 | `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
-| `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
+| `profile:read` | `GET /api/account/context`, `/api/financial-accounts`, `/api/receipt-months/{month}/statements` (account checklist, no documents) |
 | `profile:write` | `PUT /api/account/context` |
 | `questions:write` | `GET`, `POST /api/agent-questions` |
 | `profile:read_secrets` | reserved; opens no route yet |
-| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload` |
+| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload`, `PUT /api/receipt-months/{month}/accounts/{id}` (say which account an uploaded statement is for) |
 | `*` | everything |
 
 A token with limited scopes needs `expires_in_days` between 1 and 365. The

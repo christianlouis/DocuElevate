@@ -40,6 +40,30 @@
                 <small class="muted" data-i18n="shortcutHint"></small>
             </div>
 
+            <div class="card" id="statements-card">
+                <h2 data-i18n="statementsTitle"></h2>
+                <p class="muted" id="statements-intro" data-i18n="statementsIntro"></p>
+                <label for="statements-month" data-i18n="statementsMonth"></label>
+                <div class="row">
+                    <input type="month" id="statements-month">
+                    <button id="statements-load" class="btn btn-secondary" type="button" data-i18n="statementsLoad"></button>
+                </div>
+                <div id="statement-last" class="hidden" role="status"></div>
+                <div id="statement-step" class="hidden">
+                    <p class="muted" id="statement-count"></p>
+                    <p id="statement-name" class="statement-name"></p>
+                    <p id="statement-hint"></p>
+                    <button id="statement-open" class="btn btn-primary" type="button" data-i18n="statementOpen"></button>
+                    <p id="statement-no-page" class="muted hidden" data-i18n="statementNoPage"></p>
+                    <p id="statement-waiting" class="muted hidden" data-i18n="statementWaiting"></p>
+                    <p id="statement-unwatched" class="muted hidden" data-i18n="statementAccessDenied"></p>
+                    <button id="statement-tab" class="btn btn-secondary hidden" type="button" data-i18n="statementTab"></button>
+                    <label for="statement-file" class="sublabel" data-i18n="statementFile"></label>
+                    <input type="file" id="statement-file" accept="application/pdf,.pdf">
+                    <button id="statement-skip" class="link-btn" type="button" data-i18n="statementSkip"></button>
+                </div>
+            </div>
+
             <div class="card">
                 <h2 data-i18n="autoTitle"></h2>
                 <label class="check">
@@ -90,6 +114,8 @@
     </main>
 
     <script src="../scripts/pdf-core.js"></script>
+    <script src="../scripts/statement-core.js"></script>
     <script src="popup.js"></script>
+    <script src="statements.js"></script>
 </body>
 </html>
