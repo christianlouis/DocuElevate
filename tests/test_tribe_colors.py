@@ -7,12 +7,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pypdfium2
 import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi import HTTPException
-from pdf2image import convert_from_bytes
+from PIL import Image
 from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,15 @@ from app.utils.separator_codes import decode_separator_code, separator_sheets_pd
 from app.utils.tribe_colors import TRIBE_COLORS, pick_color
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _render(pdf: bytes, dpi: int) -> list[Image.Image]:
+    """Render every page; pdfium comes with ocrmypdf, so CI needs no poppler."""
+    document = pypdfium2.PdfDocument(pdf)
+    try:
+        return [page.render(scale=dpi / 72).to_pil().convert("RGB") for page in document]
+    finally:
+        document.close()
 
 
 def _member(tribe: str, user: str, role: str = "member") -> TribeMembership:
@@ -117,7 +127,7 @@ class TestSheets:
         ids = ["abcdefghijkl", "mnopqrstuvwx"]
         pdf = separator_sheets_pdf(2, footer="x", sheet_ids=ids, colors=["sky", "mint"])
         assert len(PdfReader(io.BytesIO(pdf)).pages) == 2
-        for page, sheet_id in zip(convert_from_bytes(pdf, dpi=100), ids, strict=True):
+        for page, sheet_id in zip(_render(pdf, 100), ids, strict=True):
             width, height = page.size
             for y in (0.055, 0.945):
                 for x, name in ((0.25, "sky"), (0.75, "mint")):
@@ -128,8 +138,8 @@ class TestSheets:
             assert decode_separator_code(page.convert("L").resize((413, 585))) == sheet_id
 
     def test_sheets_for_nobody_stay_plain(self):
-        page = convert_from_bytes(separator_sheets_pdf(1, footer="x"), dpi=50)[0].convert("RGB")
-        assert page.getpixel((page.width // 2, int(page.height * 0.055))) >= (250, 250, 250)
+        page = _render(separator_sheets_pdf(1, footer="x"), 50)[0]
+        assert min(page.getpixel((page.width // 2, int(page.height * 0.055)))) >= 250
 
 
 def _luminance(color: str) -> float:
