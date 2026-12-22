@@ -9,14 +9,21 @@ A lookup that fails never stops the upload; the document then arrives with the v
 
 from __future__ import annotations
 
+import json
 import logging
 import re
+import threading
+import time
+from collections.abc import Iterator
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 import requests
 
 from app.config import settings
+from app.utils import network
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +31,27 @@ _UNKNOWN = {"", "unknown", "none", "null", "n/a", "unbekannt", "nicht angegeben"
 _DATE_PREFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:_|$)")
 _ENDPOINTS = {"correspondent": "correspondents", "document_type": "document_types", "tag": "tags"}
 MAX_TAGS = 8
+
+# These limits apply only to the optional extraction hints, never to delivery.
+_LOOKUP_TIMEOUT = 3.0
+_LOOKUP_SLOTS = threading.BoundedSemaphore(4)
+_MAX_PAGES = 4
+_PAGE_SIZE = 500
+_MAX_PAGE_BYTES = 512 * 1024
+
+
+def _remaining(deadline: float) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError
+    return remaining
+
+
+def _reject_redirect(response: requests.Response, **kwargs: Any) -> None:
+    # Even with allow_redirects=False, requests reads the entire redirect body to prepare Response.next.
+    if response.is_redirect:
+        response.close()
+        raise requests.HTTPError
 
 
 def _clean(value: Any) -> str | None:
@@ -77,6 +105,128 @@ class PaperlessLookup:
         self.headers = headers
         self.timeout = timeout
         self._cache: dict[str, dict[str, int]] = {}
+
+    @classmethod
+    def original_names(
+        cls, host: str, token: str, *, trusted: bool = False, deadline: float | None = None
+    ) -> dict[str, list[str]]:
+        """Read the three lists for extraction, preserving spelling. Only the operator's host is trusted.
+
+        A missing key means that list failed. A complete list may be empty.
+        A socket timeout cannot bound DNS or a slow trickle of bytes. Share one monotonic deadline
+        across requests and keep a slot occupied until the daemon actually stops, even after a timeout.
+        """
+        stop = time.monotonic() + _LOOKUP_TIMEOUT
+        if deadline is not None:
+            stop = min(deadline, stop)
+            _remaining(stop)
+        lookup = cls(host, {"Authorization": f"Token {token}", "Accept-Encoding": "identity"})
+        done: Future[None] = Future()
+        completed: dict[str, list[str]] = {}
+        lock = threading.Lock()
+        slots = _LOOKUP_SLOTS
+
+        def run() -> None:
+            try:
+                for kind, names in lookup._read_names(trusted, stop):
+                    with lock:
+                        _remaining(stop)
+                        completed[kind] = names
+                done.set_result(None)
+            except Exception as exc:
+                done.set_exception(exc)
+            finally:
+                slots.release()
+
+        if not slots.acquire(blocking=False):
+            raise TimeoutError
+        try:
+            threading.Thread(target=run, daemon=True).start()
+        except Exception:
+            slots.release()
+            raise
+        try:
+            done.result(timeout=_remaining(stop))
+        except Exception as exc:
+            # The daemon may still be reading. Published lists are final, but the dictionary can grow.
+            with lock:
+                snapshot = completed.copy()
+            if not snapshot:
+                raise
+            logger.warning("Incomplete Paperless name lookup (%s)", type(exc).__name__)
+            return snapshot
+        return completed
+
+    def _read_name_page(self, url: str, deadline: float) -> Any:
+        with requests.get(
+            url,
+            headers=self.headers,
+            timeout=_remaining(deadline),
+            allow_redirects=False,
+            hooks={"response": _reject_redirect},
+            stream=True,
+        ) as response:
+            if response.status_code != 200:
+                raise requests.HTTPError
+            data = bytearray()
+            for chunk in response.iter_content(chunk_size=8192):
+                _remaining(deadline)
+                if len(data) + len(chunk) > _MAX_PAGE_BYTES:
+                    raise ValueError
+                data.extend(chunk)
+            return json.loads(data)
+
+    def _read_names(self, trusted: bool, deadline: float) -> Iterator[tuple[str, list[str]]]:
+        """Yield each list after its final page or the page limit; a list that fails part-way is left out."""
+        # Check the same ASCII hostname requests will send, including for internationalised domains.
+        host = (requests.Request("GET", self.host).prepare().url or "").rstrip("/")
+        origin = urlsplit(host)
+        if (
+            origin.scheme not in ("http", "https")
+            or not origin.hostname
+            or origin.username is not None
+            or "\\" in origin.netloc
+            or origin.query
+            or origin.fragment
+        ):
+            raise ValueError
+        for kind, endpoint in _ENDPOINTS.items():
+            values: list[str] = []
+            url = f"{host}/api/{endpoint}/?page_size={_PAGE_SIZE}"
+            for _ in range(_MAX_PAGES):
+                _remaining(deadline)
+                if not trusted and network.is_blocked_integration_host(origin.hostname):
+                    raise ValueError
+                try:
+                    body = self._read_name_page(url, deadline)
+                    items = body.get("results") if isinstance(body, dict) else body
+                    if not isinstance(items, list) or len(items) > _PAGE_SIZE:
+                        raise ValueError
+                    for item in items:
+                        if isinstance(item, dict) and isinstance(item.get("name"), str) and len(item["name"]) <= 100:
+                            values.append(item["name"])
+                    next_page = body.get("next") if isinstance(body, dict) else None
+                    if next_page in (None, ""):
+                        # Overlapping pages should not make one spelling appear more popular.
+                        yield "tags" if kind == "tag" else kind, list(dict.fromkeys(values))
+                        break
+                    if not isinstance(next_page, str):
+                        raise ValueError
+                    url = urljoin(url, next_page)
+                    page = urlsplit(url)
+                    if page.scheme != origin.scheme or page.netloc.lower() != origin.netloc.lower():
+                        raise ValueError
+                except (
+                    requests.HTTPError,
+                    requests.exceptions.ContentDecodingError,
+                    ValueError,
+                    RecursionError,
+                ) as exc:
+                    logger.warning("Could not read Paperless name list (%s)", type(exc).__name__)
+                    break
+            else:
+                # The page limit is our own cap, not a failure: a very large Paperless still offers its first names.
+                yield "tags" if kind == "tag" else kind, list(dict.fromkeys(values))
 
     def _load(self, kind: str) -> dict[str, int]:
         if kind in self._cache:

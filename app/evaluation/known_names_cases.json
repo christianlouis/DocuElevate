@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "description": "Invented documents and candidate names. On negative cases the known company is the recipient.",
+  "cases": [
+    {
+      "id": "de-power-bill",
+      "negative": false,
+      "text": "STADTWERKE FUNKELHÖHE\nJahresrechnung 2026 für Strom\nVerbrauch 850 kWh. Nachzahlung 27 Euro.",
+      "candidates": {
+        "correspondent": ["Stadtwerke Funkelhöhe", "Kornlicht Post"],
+        "document_type": ["Kontoauszug", "Rechnung", "Vertrag"],
+        "tags": ["Strom", "Trinkwasser", "Hausrat"]
+      },
+      "expected": {"correspondent": "Stadtwerke Funkelhöhe", "document_type": "Rechnung", "tags": ["Strom"]}
+    },
+    {
+      "id": "de-training-certificate",
+      "negative": false,
+      "text": "Kurswerk Bärenlot\nWir bescheinigen die Teilnahme am Erste-Hilfe-Kurs vom 12. März 2026.",
+      "candidates": {
+        "correspondent": ["Kurswerk Bärenlot"],
+        "document_type": ["Teilnahmebescheinigung", "Anmeldung"],
+        "tags": ["Brandschutz", "Erste Hilfe"]
+      },
+      "expected": {
+        "correspondent": "Kurswerk Bärenlot",
+        "document_type": "Teilnahmebescheinigung",
+        "tags": ["Erste Hilfe"]
+      }
+    },
+    {
+      "id": "de-water-test",
+      "negative": false,
+      "text": "WELLENFINK LABOR\nPrüfung der Trinkwasserprobe W-21. Alle Messwerte liegen im zulässigen Bereich.",
+      "candidates": {
+        "correspondent": ["Wellenfink Labor"],
+        "document_type": ["Rechnung", "Prüfbericht"],
+        "tags": ["Trinkwasser", "Luftqualität", "Lärm"]
+      },
+      "expected": {"correspondent": "Wellenfink Labor", "document_type": "Prüfbericht", "tags": ["Trinkwasser"]}
+    },
+    {
+      "id": "de-rental-agreement",
+      "negative": false,
+      "text": "Bühnenmond Verleih\nMietvertrag für einen Flügel. Beide Parteien vereinbaren eine Monatsmiete von 75 €.",
+      "candidates": {
+        "correspondent": ["BühnenMond Verleih", "Musikschule Erlenrain"],
+        "document_type": ["Mietvertrag", "Kaufvertrag"],
+        "tags": ["Gitarren", "Flügel", "Noten"]
+      },
+      "expected": {"correspondent": "BühnenMond Verleih", "document_type": "Mietvertrag", "tags": ["Flügel"]}
+    },
+    {
+      "id": "en-museum-receipt",
+      "negative": false,
+      "text": "LOOMFINCH MUSEUM\nReceipt R-32. Annual membership paid in full by card. Total £28.",
+      "candidates": {
+        "correspondent": ["Loomfinch Museum"],
+        "document_type": ["Receipt", "Invoice"],
+        "tags": ["Membership", "Donations", "Parking"]
+      },
+      "expected": {"correspondent": "Loomfinch Museum", "document_type": "Receipt", "tags": ["Membership"]}
+    },
+    {
+      "id": "en-rail-ticket",
+      "negative": false,
+      "text": "Glassgrove Rail\nSingle train ticket from Elmfern to Gulltop. Valid on 4 May 2026. Seat 12.",
+      "candidates": {
+        "correspondent": ["GlassGrove Rail"],
+        "document_type": ["Reservation", "Train Ticket"],
+        "tags": ["Air Travel", "Rail Travel"]
+      },
+      "expected": {"correspondent": "GlassGrove Rail", "document_type": "Train Ticket", "tags": ["Rail Travel"]}
+    },
+    {
+      "id": "en-credit",
+      "negative": false,
+      "text": "TIDEPEAR PRINT\nCredit note CN8. Refund of £19 for a returned box of envelopes.",
+      "candidates": {
+        "correspondent": ["Tidepear Print"],
+        "document_type": ["Credit Note", "Purchase Order"],
+        "tags": ["Refunds", "Subscriptions"]
+      },
+      "expected": {"correspondent": "Tidepear Print", "document_type": "Credit Note", "tags": ["Refunds"]}
+    },
+    {
+      "id": "en-service-quote",
+      "negative": false,
+      "text": "WINDMINT CYCLES\nQuote for bicycle repairs. Brake pads and labour £40. Valid for 14 days.",
+      "candidates": {
+        "correspondent": ["Windmint Cycles"],
+        "document_type": ["Quotation", "Invoice"],
+        "tags": ["Bicycles", "Cars", "Repairs"]
+      },
+      "expected": {"correspondent": "Windmint Cycles", "document_type": "Quotation", "tags": ["Bicycles", "Repairs"]}
+    },
+    {
+      "id": "de-invitation",
+      "negative": true,
+      "text": "Von Chor Silbermoor an Wellenfink Labor\nEinladung zum Konzert am 4. April in der Alten Mühle.",
+      "candidates": {
+        "correspondent": ["Wellenfink Labor"],
+        "document_type": ["Prüfbericht", "Rechnung"],
+        "tags": ["Trinkwasser", "Luftqualität"]
+      },
+      "expected": {"correspondent": "Chor Silbermoor", "document_type": "Einladung", "tags": ["Konzert"]}
+    },
+    {
+      "id": "de-delivery-note",
+      "negative": true,
+      "text": "Absender: Mühlenfeder Papier\nEmpfänger: Kurswerk Bärenlot\nLieferschein 19. 80 Rollen Papier.",
+      "candidates": {
+        "correspondent": ["Kurswerk Bärenlot"],
+        "document_type": ["Teilnahmebescheinigung", "Anmeldung"],
+        "tags": ["Brandschutz", "Erste Hilfe"]
+      },
+      "expected": {"correspondent": "Mühlenfeder Papier", "document_type": "Lieferschein", "tags": ["Papier"]}
+    },
+    {
+      "id": "en-lease",
+      "negative": true,
+      "text": "From Sprigmoon Estates to GlassGrove Rail\nLease agreement. Office lease for five years at £540/month.",
+      "candidates": {
+        "correspondent": ["GlassGrove Rail"],
+        "document_type": ["Train Ticket", "Reservation"],
+        "tags": ["Rail Travel", "Air Travel"]
+      },
+      "expected": {"correspondent": "Sprigmoon Estates", "document_type": "Lease Agreement", "tags": ["Lease"]}
+    },
+    {
+      "id": "en-insurance",
+      "negative": true,
+      "text": "Mothwillow Cover\nInsurance Policy P19 issued to Tidepear Print. Flood insurance starts on 1 July 2026.",
+      "candidates": {
+        "correspondent": ["Tidepear Print"],
+        "document_type": ["Credit Note", "Purchase Order"],
+        "tags": ["Refunds", "Subscriptions"]
+      },
+      "expected": {
+        "correspondent": "Mothwillow Cover",
+        "document_type": "Insurance Policy",
+        "tags": ["Flood Insurance"]
+      }
+    }
+  ]
+}

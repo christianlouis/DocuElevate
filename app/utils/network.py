@@ -27,11 +27,11 @@ def is_private_ip(hostname: str) -> bool:
                 if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
                     return True
             return False
-        except (socket.gaierror, socket.error):
+        except (socket.gaierror, socket.error) as exc:
             # Cannot resolve.
             # Fail securely: block unresolved domains to prevent DNS rebinding
             # and SSRF bypasses via unresolvable addresses.
-            logger.warning(f"Could not resolve hostname (blocking securely): {hostname}")
+            logger.warning("Could not resolve hostname, blocking connection (%s)", type(exc).__name__)
             return True
 
 
