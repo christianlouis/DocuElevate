@@ -1339,7 +1339,7 @@
           {% endif %}
           {% if stage.timestamp %}
           <div class="flow-timestamp">
-            {{ stage.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+            {{ local_time(stage.timestamp, seconds=true) }}
           </div>
           {% endif %}
         </div>
@@ -1373,7 +1373,7 @@
             {% endif %}
             {% if branch.timestamp %}
             <div style="color: #718096; font-size: 0.65rem; margin-top: 0.25rem;">
-              {{ branch.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}
+              {{ local_time(branch.timestamp, seconds=true) }}
             </div>
             {% endif %}
             <div id="subtask-status-{{ branch.key }}"></div>
@@ -1502,7 +1502,7 @@
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_created") }}</span>
-        <span class="detail-value">{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else 'N/A' }}</span>
+        <span class="detail-value">{{ local_time(file.created_at, seconds=true) or 'N/A' }}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">{{ _("file_processing.f_pipeline") }}</span>
@@ -1565,7 +1565,7 @@
             <div class="timeline-message">{{ log.message }}</div>
             {% endif %}
             <div class="timeline-meta">
-              <span>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else 'N/A' }}</span>
+              <span>{{ local_time(log.timestamp, seconds=true) or 'N/A' }}</span>
               {% if log.task_id %}
               <span class="timeline-task-id">Task: {{ log.task_id[:16] }}...</span>
               {% endif %}

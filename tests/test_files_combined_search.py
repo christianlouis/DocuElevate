@@ -79,6 +79,34 @@ class TestApplySearchFilter:
             assert _names(query) == {"invoice-march.pdf"}
         search.assert_not_called()
 
+    def test_database_searches_recognised_text_when_full_text_is_disabled(self, db_session):
+        """The one-container install has no index: every word must occur in name, title or text."""
+        scan = _file(db_session, "scan-0042.pdf")
+        scan.ocr_text = "Stadtwerke Hamburg\nIhre Stromlieferung, 100% Ökostrom"
+        scan.document_title = "Rechnung Dezember"
+        other = _file(db_session, "scan-0043.pdf")
+        other.ocr_text = "Stadtwerke Kiel, 1000 Liter"
+        db_session.commit()
+
+        def found(term: str) -> set[str]:
+            return _names(apply_search_filter(db_session.query(FileRecord), db_session, MagicMock(), term))
+
+        with patch("app.utils.file_queries.settings.enable_search", False):
+            assert found("stromlieferung") == {"scan-0042.pdf"}
+            assert found("rechnung stadtwerke") == {"scan-0042.pdf"}
+            assert found("ökostrom") == {"scan-0042.pdf"}
+            assert found("100%") == {"scan-0042.pdf"}
+            assert found("stadtwerke") == {"scan-0042.pdf", "scan-0043.pdf"}
+            assert found("stadtwerke gaslieferung") == set()
+
+    def test_database_search_keeps_the_scope_of_the_query(self, db_session):
+        for owner in ("alice", "bob"):
+            _file(db_session, f"{owner}.pdf", owner_id=owner).ocr_text = "Stromlieferung"
+        db_session.commit()
+        query = db_session.query(FileRecord).filter(FileRecord.owner_id == "alice")
+        with patch("app.utils.file_queries.settings.enable_search", False):
+            assert _names(apply_search_filter(query, db_session, MagicMock(), "stromlieferung")) == {"alice.pdf"}
+
     def test_name_only_when_full_text_fails(self, db_session):
         _file(db_session, "invoice-march.pdf")
         _file(db_session, "scan-0042.pdf")

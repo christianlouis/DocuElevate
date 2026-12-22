@@ -112,7 +112,6 @@
       opacity: 0.8;
     }
 
-    <style>
     .file-table {
       width: 100%;
       border-collapse: collapse;
@@ -561,7 +560,7 @@
         <label for="search" class="sr-only">{{ _("files.search_label") }}</label>
         <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
         <input type="search" id="search" name="search" value="{{ search }}" maxlength="512"
-               placeholder="{{ _('files.search_placeholder') if fulltext_enabled else _('files.search_placeholder_names') }}"
+               placeholder="{{ _('files.search_placeholder') }}"
                class="{{ field_class }} pl-9">
       </div>
       {{ ui.button(_("common.search"), type="submit", attrs={"id": "searchSubmit"}) }}
@@ -779,7 +778,7 @@
             {{ doc_labels(file) }}
           </td>
           <td>{{ status_cell(file, "t") }}</td>
-          <td>{{ file.created_at.strftime('%Y-%m-%d %H:%M:%S') if file.created_at else _('common.not_available') }}</td>
+          <td>{{ local_time(file.created_at) or _('common.not_available') }}</td>
           <td>
             <div style="display: flex; align-items: center;">
               <button type="button" onclick="openPreviewModal({{ file.id }}, '{{ file.mime_type or '' }}', '{{ file.original_filename | e }}', event)" class="action-btn" title="{{ _('files.action_preview') }}" aria-label="{{ _('files.action_preview') }} {{ file.original_filename }}" style="min-height:44px;min-width:44px;">
@@ -821,7 +820,7 @@
             {% if file.is_private %}<i class="fas fa-lock" aria-label="Privates Dokument" title="Nur für den Dateiinhaber sichtbar" style="color:#7c3aed;margin-left:0.25rem;"></i>{% endif %}
           </p>
           {{ doc_labels(file) }}
-          <p class="text-xs text-gray-400 mt-0.5">{{ file.created_at.strftime('%Y-%m-%d %H:%M') if file.created_at else _('common.not_available') }}</p>
+          <p class="text-xs text-gray-400 mt-0.5">{{ local_time(file.created_at) or _('common.not_available') }}</p>
         </div>
         <div class="flex flex-col items-end gap-2 flex-shrink-0">
           {{ status_cell(file, "m") }}

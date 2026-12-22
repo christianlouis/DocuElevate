@@ -363,7 +363,7 @@
           ("file_summary.filename", file.original_filename or _("file_summary.unknown")),
           ("file_summary.size", _("file_summary.size_kb", size=(file.file_size / 1024) | round(1))),
           ("file_summary.mime", file.mime_type or _("file_summary.unknown")),
-          ("file_summary.created", file.created_at.strftime("%Y-%m-%d %H:%M") if file.created_at else _("file_summary.unknown")),
+          ("file_summary.created", local_time(file.created_at) or _("file_summary.unknown")),
           ("file_summary.language", file.detected_language),
           ("file_summary.title", file.document_title),
           ("file.owner_label", (owner_display or _("file.owner_unowned")) if multi_user_enabled else none)

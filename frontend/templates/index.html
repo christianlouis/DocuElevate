@@ -197,7 +197,7 @@
         <h2 class="text-sm font-semibold text-gray-900">
           {# The link covers the whole card (after:inset-0), so the card is one click target. #}
           <a href="{{ task.path }}" class="after:absolute after:inset-0 after:content-[''] focus:outline-none"
-             {% if is_setup and next_step and next_step.key == "result" %}@click="resultOpened()"{% endif %}>
+             {% if is_setup and not setup_wizard_open and next_step and next_step.key == "result" %}@click="resultOpened()"{% endif %}>
             {%- if task.key == "tax" -%}
               {{ _("start.task.tax", year=task.year) }}
             {%- else -%}
@@ -208,6 +208,8 @@
         <p class="text-sm text-gray-500">
           {%- if task.name -%}
             {{ task.name }}
+          {%- elif is_setup and setup_wizard_open -%}
+            {{ _("start.task.setup_account") }}
           {%- elif is_setup and next_step -%}
             {{ _("start.task.setup_next", step=_("index.checklist_" ~ next_step.key)) }}
           {%- else -%}

@@ -4,11 +4,13 @@ Base setup for views, containing shared functionality and imports.
 
 import hashlib
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request  # noqa: F401
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from sqlalchemy.orm import Session  # noqa: F401
 
 from app.auth import require_login  # noqa: F401
@@ -46,12 +48,30 @@ def redirect_to_moved_page(request: Request, new_path: str) -> RedirectResponse:
 templates_dir = Path(__file__).parent.parent.parent / "frontend" / "templates"
 templates = Jinja2Templates(directory=str(templates_dir))
 
+
+def local_time(value: datetime | None, seconds: bool = False) -> Markup | str:
+    """Render a stored UTC time as ``<time>``; ``common.js`` shows it in the reader's time zone.
+
+    Without JavaScript the text says that it is UTC. Returns ``""`` for a missing value.
+    """
+    if value is None:
+        return ""
+    # SQLite returns naive values, PostgreSQL aware ones; both are stored in UTC.
+    utc = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return Markup('<time datetime="{}" data-local-time="{}">{} UTC</time>').format(
+        utc.isoformat(timespec="seconds"),
+        "seconds" if seconds else "minutes",
+        utc.strftime("%Y-%m-%d %H:%M:%S" if seconds else "%Y-%m-%d %H:%M"),
+    )
+
+
 # Add Python built-in functions to Jinja2 template globals
 _CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$"}
 templates.env.globals["currency_symbol"] = lambda code: _CURRENCY_SYMBOLS.get(
     (code or "EUR").upper(), (code or "EUR") + " "
 )
 templates.env.globals["demo_instance"] = lambda: bool(getattr(settings, "demo_mode", False))
+templates.env.globals["local_time"] = local_time
 templates.env.globals["min"] = min
 templates.env.globals["max"] = max
 

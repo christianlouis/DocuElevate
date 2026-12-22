@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models import BulkOperation, FileProcessingStep, FileRecord
+from app.models import BulkOperation, FileProcessingStep, FileRecord, ProcessingLog
 
 
 @pytest.mark.integration
@@ -78,6 +78,36 @@ class TestBulkOperations:
             response = client.get(f"/api/bulk-operations/{operation.id}")
 
         assert response.status_code == 404
+
+    def test_upload_operation_leads_to_a_converted_photo(self, client: TestClient, db_session):
+        """A photo is converted first: the operation knows only the id of the conversion task."""
+        from app.tasks.process_document import _link_conversion_log
+
+        record = FileRecord(filehash="h", original_filename="a.pdf", local_filename="/tmp/a.pdf", file_size=1)
+        operation = BulkOperation(
+            id="22222222-2222-2222-2222-222222222222",
+            action="upload",
+            state="completed",
+            total_items=1,
+            completed_items=0,
+            failed_items=0,
+            task_ids='["conversion-task"]',
+            result="{}",
+        )
+        logs = [
+            ProcessingLog(task_id=task, step_name="convert_to_pdf", status="success")
+            for task in ("conversion-task", "other-task")
+        ]
+        db_session.add_all([record, operation, *logs])
+        db_session.commit()
+        assert client.get(f"/api/bulk-operations/{operation.id}").json()["file_ids"] == []
+
+        _link_conversion_log(db_session, None, record.id)
+        _link_conversion_log(db_session, "conversion-task", record.id)
+
+        assert client.get(f"/api/bulk-operations/{operation.id}").json()["file_ids"] == [record.id]
+        db_session.refresh(logs[1])
+        assert logs[1].file_id is None
 
     def test_bulk_delete_success(self, client: TestClient, db_session):
         """Test bulk deletion of files."""

@@ -72,7 +72,7 @@ def test_first_document_upload_follows_the_created_record_instead_of_losing_cont
     assert "/process?onboarding=first-document" in template
     assert "window.onDocuElevateUploadQueued = followFirstDocument" in template
     assert 'id="firstDocumentDelayedLink"' in template
-    assert 'firstDocumentDelayedLink?.classList.remove("hidden")' in template
+    assert "showFirstDocumentLink(firstDocumentDelayedLink)" in template
     assert script.count("window.onDocuElevateUploadQueued({") == 2
     assert "duplicateFileId: result.duplicate_of.original_file_id" in script
     assert "operationId: result.operation_id" in script
@@ -124,3 +124,13 @@ def test_pdf_text_error_renders_untrusted_message_as_text():
     assert "errorMsg.textContent = error.message" in error_block
     assert "error.message" not in error_block.replace("errorMsg.textContent = error.message", "")
     assert "innerHTML" not in error_block
+
+
+@pytest.mark.unit
+def test_first_document_links_start_hidden():
+    """``inline-flex`` would override ``hidden`` and show both links before the first upload."""
+    template = Path("frontend/templates/upload.html").read_text(encoding="utf-8")
+
+    for link in ("firstDocumentDelayedLink", "firstDocumentRetryLink"):
+        classes = re.search(rf'<a id="{link}".*?class="([^"]*)"', template, re.DOTALL).group(1).split()
+        assert "hidden" in classes and "inline-flex" not in classes
