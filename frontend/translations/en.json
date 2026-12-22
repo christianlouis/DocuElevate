@@ -5087,5 +5087,20 @@
   "notes.documents": "Documents",
   "notes.still_open": "Still open",
   "notes.ai_heading": "Summary (written by AI)",
-  "notes.gone": "This note no longer applies."
+  "notes.gone": "This note no longer applies.",
+  "integrations.projects_label": "Only for certain projects",
+  "integrations.projects_hint": "For a folder that others may see too, such as co-owners. This destination then receives a copy of the documents that belong to the chosen projects, and nothing else. Your normal filing stays as it is. Private documents never go there.",
+  "integrations.projects_badge": "Only certain projects",
+  "integrations.projects_invalid": "Please choose projects of your own.",
+  "integrations.projects_no_notes": "A destination for certain projects cannot take notes, because these speak about other documents too.",
+  "integrations.rule_skipped_not_in_project": "Not sent: the document belongs to none of this destination's projects, or it is private.",
+  "projects.mark_similar": "Similar to",
+  "projects.mark_ai": "Suggested by AI",
+  "projects.copies_to": "Copies go to:",
+  "projects.deliver_count": "Check for documents not sent yet",
+  "projects.deliver_waiting": "{count} documents have not been sent there yet.",
+  "projects.deliver_none": "Everything has been sent there.",
+  "projects.deliver_start": "Send the newest {count}",
+  "projects.deliver_started": "{count} documents are being sent.",
+  "projects.setting_ai": "Let the AI suggest a project for new documents when similar documents give a hint but no clear answer. One small call per such document, and only a suggestion."
 }

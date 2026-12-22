@@ -24,6 +24,7 @@ from app.tasks.upload_to_sharepoint import upload_to_sharepoint
 from app.tasks.upload_to_webdav import upload_to_webdav
 from app.utils.config_validator import get_provider_status
 from app.utils.logging import log_task_progress
+from app.utils.project_delivery import everyday_destinations, queue_for_files
 from app.utils.s3_config import is_valid_s3_endpoint
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ def dispatch_document_destinations(
         if destination_count > 0:
             result = user_task.delay(file_path, owner_id, file_id)
             _dispatch_recipient_copies(file_path, file_id, user_task)
+            _dispatch_project_copies(owner_id, file_id)
             return result
         if settings.strict_user_destination_routing:
             raise UserDestinationRoutingError(f"No active personal destinations for owner {owner_id}")
@@ -85,7 +87,20 @@ def dispatch_document_destinations(
     global_kwargs = {"folder_overrides": folder_overrides} if folder_overrides else {}
     result = global_task.delay(file_path, use_validator, file_id, **global_kwargs)
     _dispatch_recipient_copies(file_path, file_id, user_task)
+    _dispatch_project_copies(owner_id, file_id)
     return result
+
+
+def _dispatch_project_copies(owner_id: str | None, file_id: int | None) -> int:
+    """Queue the extra copies for the projects *file_id* already belongs to (#1564); never raises."""
+    if not owner_id or not file_id:
+        return 0
+    try:
+        with SessionLocal() as db:
+            return queue_for_files(db, owner_id, [file_id])
+    except Exception as exc:  # noqa: BLE001 - extra copies never stop the owner's delivery
+        logger.warning("Could not queue project copies for file_id=%s: %s", file_id, type(exc).__name__)
+        return 0
 
 
 def _dispatch_recipient_copies(file_path: str, file_id: int | None, user_task) -> int:
@@ -506,6 +521,7 @@ def send_to_user_destinations(self, file_path: str, owner_id: str, file_id: int 
                 UserIntegration.owner_id == owner_id,
                 UserIntegration.direction == IntegrationDirection.DESTINATION,
                 UserIntegration.is_active.is_(True),
+                everyday_destinations(),
             )
             .all()
         )
@@ -571,6 +587,7 @@ def get_user_destination_count(owner_id: str) -> int:
                 UserIntegration.owner_id == owner_id,
                 UserIntegration.direction == IntegrationDirection.DESTINATION,
                 UserIntegration.is_active.is_(True),
+                everyday_destinations(),
             )
             .count()
         )

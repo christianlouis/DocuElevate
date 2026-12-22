@@ -18,6 +18,7 @@ from app.database import get_db
 from app.models import FileRecord, Project, ProjectDocument, ProjectIdentifier
 from app.tasks.agent_sidecar import queue_context_mirror, queue_sidecar_refresh
 from app.tasks.projects import queue_match, queue_suggestions
+from app.utils.project_delivery import PROJECTS_KEY, SLICE, earlier_documents, project_destinations, queue_for_files
 from app.utils.projects import (
     PROPERTY_KINDS,
     STATUSES,
@@ -119,7 +120,12 @@ def _counts(db: Session, request: Request, ids: list[int]) -> dict[tuple[int, st
     return {(int(pid), str(status)): int(count) for pid, status, count in rows}
 
 
-def _to_dict(project: Project, marks: list[ProjectIdentifier], counts: dict[tuple[int, str], int]) -> dict[str, Any]:
+def _to_dict(
+    project: Project,
+    marks: list[ProjectIdentifier],
+    counts: dict[tuple[int, str], int],
+    destinations: list[tuple[int, str, dict[str, Any]]],
+) -> dict[str, Any]:
     return {
         "id": project.id,
         "name": project.name,
@@ -133,12 +139,18 @@ def _to_dict(project: Project, marks: list[ProjectIdentifier], counts: dict[tupl
             {"id": m.id, "kind": m.kind, "value": m.value, "source": m.source, "automatic": is_trusted(m)}
             for m in marks
         ],
+        "destinations": [name for _id, name, cfg in destinations if project.id in (cfg.get(PROJECTS_KEY) or [])],
     }
 
 
 def _one(db: Session, request: Request, project: Project) -> dict[str, Any]:
     pid = int(project.id)
-    return _to_dict(project, marks_of(db, [pid])[pid], _counts(db, request, [pid]))
+    return _to_dict(
+        project,
+        marks_of(db, [pid])[pid],
+        _counts(db, request, [pid]),
+        project_destinations(db, str(project.owner_id)),
+    )
 
 
 def _refused(db: Session, exc: ProjectError) -> HTTPException:
@@ -156,7 +168,8 @@ def list_projects(request: Request, db: DbSession, status: str = "open") -> dict
     projects = projects_of(db, _owner(request), *wanted)
     ids = [int(p.id) for p in projects]
     marks, counts = marks_of(db, ids), _counts(db, request, ids)
-    return {"projects": [_to_dict(p, marks[int(p.id)], counts) for p in projects]}
+    destinations = project_destinations(db, _owner(request))
+    return {"projects": [_to_dict(p, marks[int(p.id)], counts, destinations) for p in projects]}
 
 
 @router.post("/projects", status_code=201)
@@ -321,7 +334,38 @@ def decide_documents(request: Request, project_id: int, body: DecisionBody, db: 
     db.commit()
     if project.status == "active":
         _refresh(db, changed)
+        if body.belongs:
+            queue_for_files(db, str(project.owner_id), changed)
     return _one(db, request, project) | {"changed": len(changed)}
+
+
+class DeliverBody(BaseModel):
+    """Send documents that were in the project before it had a destination."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    apply: bool = False
+
+
+@router.post("/projects/{project_id}/deliver")
+@require_login
+def deliver_documents(request: Request, project_id: int, body: DeliverBody, db: DbSession) -> dict[str, Any]:
+    """Count (dry run) or send the documents the project's own destinations have not received yet.
+
+    One call sends the newest ``slice`` documents; call again for the next ones.
+    """
+    project = _get(db, request, project_id)
+    if project.status != "active":
+        raise HTTPException(status_code=409, detail="The project is not active")
+    waiting = earlier_documents(db, project)
+    if body.apply:
+        queue_for_files(db, str(project.owner_id), waiting[:SLICE])
+    return {
+        "documents": len(waiting),
+        "queued": min(len(waiting), SLICE) if body.apply else 0,
+        "slice": SLICE,
+        "dry_run": not body.apply,
+    }
 
 
 @router.get("/files/{file_id}/projects")

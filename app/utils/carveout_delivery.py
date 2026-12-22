@@ -30,6 +30,7 @@ from app.models import (
     TribeMembership,
     UserIntegration,
 )
+from app.utils.project_delivery import everyday_destinations
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +81,7 @@ def _destinations(db: Session, user_id: str) -> list[int]:
             UserIntegration.owner_id == user_id,
             UserIntegration.direction == IntegrationDirection.DESTINATION,
             UserIntegration.is_active.is_(True),
+            everyday_destinations(),
         )
     ]
 

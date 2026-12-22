@@ -40,6 +40,29 @@ DocuElevate learns from your answers:
 - After three confirmed documents with the same address, name or number it assigns new ones by itself. One "Does not
   belong" stops that until more documents are confirmed.
 - A sender alone never assigns a document.
+- When a project has at least five documents, a new document without any of its marks can still be suggested because the
+  most similar documents are in that project ("Similar to ..."). This uses the comparison data DocuElevate has anyway.
+- If your administrator switched on `PROJECT_AI_ENABLED`, the AI is asked when similar documents give a hint but no
+  clear answer. It sees the project's name, address and description, short descriptions of up to three documents per
+  project, and that of the new document. Off by default, and only for new documents.
+
+Similarity and AI only ever suggest. Your answer decides.
+
+## Share a project through its own folder
+
+Co-owners do not need an account. Give the project a folder they can open:
+
+1. Create the folder in your cloud storage and share it there.
+2. Under **Sources and destinations** add a destination for it and tick the project under **Only for certain projects**.
+
+From then on every document that belongs to the project is copied there, also when a mark assigned it by itself. Your
+normal filing does not change. To send what was in the project before, open **Documents** on the project and choose
+**Check for documents not sent yet**: you see the number first, then send up to 100 at a time.
+
+- Private documents and level E never go there. A [protection level limit and rules for kinds of
+  documents](DestinationRules.md) work as for any destination.
+- The folder gets documents only: no companion files, overviews or notes, because these mention other documents too.
+- A copy stays when you take a document out of the project or archive the project. Delete it in the folder if needed.
 
 ## Good to know
 

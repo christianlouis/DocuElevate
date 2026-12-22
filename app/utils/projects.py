@@ -410,8 +410,11 @@ def _link(db: Session, project: Project, file_id: int, found: Match) -> ProjectD
     return row
 
 
-def match_project(db: Session, project: Project) -> dict[str, int]:
-    """Look through the person's documents for one project, newest first. The caller commits."""
+def match_project(db: Session, project: Project, confirmed: list[int] | None = None) -> dict[str, int]:
+    """Look through the person's documents for one project, newest first. The caller commits.
+
+    The ids of documents a trusted mark assigned are added to *confirmed*.
+    """
     marks = marks_of(db, [int(project.id)])[int(project.id)]
     known = {fid for (fid,) in db.query(ProjectDocument.file_id).filter(ProjectDocument.project_id == project.id)}
     counts = {"suggested": 0, "confirmed": 0}
@@ -428,6 +431,8 @@ def match_project(db: Session, project: Project) -> dict[str, int]:
                 break
     for file_id, found in links:
         counts[str(_link(db, project, file_id, found).status)] += 1
+        if found.automatic and confirmed is not None:
+            confirmed.append(file_id)
     return counts
 
 

@@ -113,6 +113,15 @@
 
           <template x-if="open === project.id">
             <div class="mt-4 border-t border-gray-200 pt-4">
+              <div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-200" x-show="project.destinations.length">
+                <span>{{ _("projects.copies_to") }} <span x-text="project.destinations.join(', ')"></span></span>
+                <template x-if="!delivery">
+                  {{ ui.button(_("projects.deliver_count"), variant="secondary", size="sm", attrs={"@click": "deliver(project, false)", ":disabled": "busy"}) }}
+                </template>
+                <span role="status" x-text="deliveryText()"></span>
+                <button type="button" class="font-semibold text-blue-600 hover:underline dark:text-blue-400" :disabled="busy"
+                        x-show="delivery && delivery.dry_run && delivery.documents" x-text="deliveryStart()" @click="deliver(project, true)"></button>
+              </div>
               <template x-for="list in ['suggested', 'confirmed']" :key="list">
                 <div class="mb-4" x-show="list === 'confirmed' || docs[list].total">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -173,15 +182,16 @@
 function projectsPage(locale) {
   const i18n = {{ {
     "kinds": {"rental": _("projects.kind_rental"), "own_use": _("projects.kind_own_use"), "other": _("projects.kind_other")},
-    "marks": {"address": _("projects.mark_address"), "name": _("projects.mark_name"), "person": _("projects.mark_person"), "sender": _("projects.mark_sender"), "number": _("projects.mark_number"), "filing": _("projects.mark_filing")},
+    "marks": {"address": _("projects.mark_address"), "name": _("projects.mark_name"), "person": _("projects.mark_person"), "sender": _("projects.mark_sender"), "number": _("projects.mark_number"), "filing": _("projects.mark_filing"), "similar": _("projects.mark_similar"), "ai": _("projects.mark_ai")},
     "lists": {"suggested": _("projects.to_check"), "confirmed": _("projects.belonging")},
     "confirmed": _("projects.count_confirmed"), "suggested": _("projects.count_suggested"),
-    "because": _("projects.because"), "remove": _("projects.mark_remove"), "error": _("projects.error"),
+    "because": _("projects.because"), "waiting": _("projects.deliver_waiting"), "allSent": _("projects.deliver_none"),
+    "startSending": _("projects.deliver_start"), "sending": _("projects.deliver_started"), "remove": _("projects.mark_remove"), "error": _("projects.error"),
   } | tojson }};
   const empty = () => ({ suggested: { total: 0, page: 1, items: [] }, confirmed: { total: 0, page: 1, items: [] } });
   return {
     locale, projects: [], loaded: false, error: '', busy: false, searching: false, archived: false,
-    editing: null, open: null, form: {}, mark: { kind: 'address', value: '' }, docs: empty(),
+    delivery: null, editing: null, open: null, form: {}, mark: { kind: 'address', value: '' }, docs: empty(),
     kinds: i18n.kinds, markKinds: i18n.marks, listTitles: i18n.lists, removeLabel: i18n.remove,
 
     group(status) { return this.projects.filter((p) => p.status === status); },
@@ -239,9 +249,21 @@ function projectsPage(locale) {
     async toggle(p) {
       if (this.open === p.id) { this.open = null; return; }
       this.docs = empty();
+      this.delivery = null;
       this.open = p.id;
       await this.refresh(p);
     },
+    async deliver(p, apply) {
+      const data = await this.request(this.url(p, '/deliver'), 'POST', { apply });
+      if (data) this.delivery = data;
+    },
+    deliveryText() {
+      const d = this.delivery;
+      if (!d) return '';
+      if (!d.dry_run) return this.countText('sending', d.queued);
+      return d.documents ? this.countText('waiting', d.documents) : i18n.allSent;
+    },
+    deliveryStart() { return this.delivery ? this.countText('startSending', Math.min(this.delivery.documents, this.delivery.slice)) : ''; },
     async refresh(p) { for (const list of ['suggested', 'confirmed']) await this.fetchPage(p, list, 1); },
     async more(p, list) { await this.fetchPage(p, list, this.docs[list].page + 1); },
     async fetchPage(p, list, page) {

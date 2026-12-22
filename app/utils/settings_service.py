@@ -3007,6 +3007,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "project_ai_enabled": {
+        "category": "Processing",
+        "description_key": "projects.setting_ai",
+        "description": "Let the AI suggest a project for new documents when similar documents give no clear answer",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "metadata_prefer_existing_names": {
         "category": "AI Services",
         "description_key": "known_names.setting_enabled",

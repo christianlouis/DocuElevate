@@ -75,6 +75,8 @@ from app.utils.folder_template import resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
 from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_delivery_copies, size_message
+from app.utils.project_delivery import NOT_IN_PROJECT
+from app.utils.project_delivery import blocked as project_blocked
 from app.utils.receipt_inbox import PATTERN_KEY, SKIPPED_REASON, attachment_name, confirmed_item, is_receipt_inbox
 
 logger = logging.getLogger(__name__)
@@ -1644,6 +1646,8 @@ def upload_to_user_integration(
         rule_hit = blocking_rule(cfg, file_record)
         if rule_hit is not None:
             skip_reason = skip_message(rule_hit)
+        elif project_blocked(db, cfg, file_record, owner_id):
+            skip_reason = skip_message(NOT_IN_PROJECT)
         if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
             from app.models import FileProcessingStep
 

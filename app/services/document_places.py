@@ -24,6 +24,7 @@ from app.utils.folder_template import (
     has_placeholders,
     resolve_folder_template,
 )
+from app.utils.project_delivery import everyday_destinations
 
 SEPARATOR = " › "
 
@@ -137,7 +138,10 @@ def describe_destination(
 
 
 def places_for(db: Session, owner_id: str | None) -> list[DocumentPlace]:
-    """Return where the documents of *owner_id* are delivered; destinations that are switched off are left out."""
+    """Return where the documents of *owner_id* are delivered; destinations that are switched off are left out.
+
+    A folder that only gets copies for certain projects is left out too: new documents are not filed there.
+    """
     if not owner_id:
         return []
     rows = (
@@ -147,6 +151,7 @@ def places_for(db: Session, owner_id: str | None) -> list[DocumentPlace]:
             UserIntegration.direction == IntegrationDirection.DESTINATION,
             UserIntegration.is_active.is_(True),
             UserIntegration.integration_type.in_(PROVIDER_NAMES),
+            everyday_destinations(),
         )
         .order_by(UserIntegration.id)
         .all()

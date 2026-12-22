@@ -36,6 +36,7 @@ from app.utils.agent_notes import (
 from app.utils.ai_consent import ai_enabled_for_file
 from app.utils.ai_quality import default_level
 from app.utils.network import find_blocked_integration_host
+from app.utils.project_delivery import is_project_destination
 from app.utils.summary_ai import ask_model
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,7 @@ def load_destination(db: Session, integration_id: int) -> tuple[UserIntegration,
         cfg = json.loads(integration.config) if integration.config else {}
     except (TypeError, ValueError):
         return None
-    notes = notes_config(cfg) if isinstance(cfg, dict) else None
+    notes = notes_config(cfg) if isinstance(cfg, dict) and not is_project_destination(cfg) else None
     return (integration, cfg, notes) if notes else None
 
 

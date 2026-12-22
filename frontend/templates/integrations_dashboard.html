@@ -213,6 +213,9 @@
                     <template x-if="intg.config && intg.config.ai_processing === false">
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ _("integrations.ai_off_badge") }}</span>
                     </template>
+                    <template x-if="intg.config && intg.config.project_ids">
+                      <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ _("integrations.projects_badge") }}</span>
+                    </template>
                     <template x-if="intg.config && intg.config.max_protection_level">
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" x-text="integrationI18n.ruleLevel.replace('__level__', intg.config.max_protection_level)"></span>
                     </template>
@@ -804,7 +807,7 @@
         </template>
 
         <!-- Agent-readable companion files (#1578) -->
-        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type)">
+        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type) && !projectIds.length">
           <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
             <label class="flex items-center gap-2 text-sm">
               <input type="checkbox" x-model="form.config.agent_sidecar" /> {{ _("integrations.sidecar_label") }}
@@ -813,8 +816,23 @@
           </div>
         </template>
 
+        <!-- Only for certain projects (#1564) -->
+        <template x-if="form.direction === 'DESTINATION' && projects.length">
+          <fieldset class="border-t border-gray-200 dark:border-gray-700 pt-3 text-sm" aria-describedby="projects-hint">
+            <legend class="font-medium">{{ _("integrations.projects_label") }}</legend>
+            <div class="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+              <template x-for="project in projects" :key="project.id">
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" :value="String(project.id)" x-model="projectIds" /> <span x-text="project.name"></span>
+                </label>
+              </template>
+            </div>
+            <p id="projects-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.projects_hint") }}</p>
+          </fieldset>
+        </template>
+
         <!-- Notes for a second brain (#1775) -->
-        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type)">
+        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type) && !projectIds.length">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
             <div>
               <label class="flex items-center gap-2">
@@ -1814,6 +1832,11 @@ function integrationsDashboard() {
       const rule = config.document_rule || {};
       this.notes = Object.assign({ actions: false, summaries: false, folder: '', ai_text: 'off' }, config.notes || {});
       this.notesPlan = null;
+      this.projectIds = (config.project_ids || []).map(String);
+      fetch('/api/projects?status=all', { headers: authHeaders(false) })
+        .then(resp => (resp.ok ? resp.json() : { projects: [] }))
+        .then(data => { this.projects = data.projects.filter(p => p.status !== 'suggested'); })
+        .catch(() => {});
       this.documentRule = { mode: rule.mode || '', groups: [...(rule.groups || [])], types: (rule.types || []).join(', '), level: config.max_protection_level || '' };
       if (this.documentTypes.length) return;
       fetch('/api/integrations/document-kinds', { headers: authHeaders(false) })
@@ -1935,8 +1958,10 @@ function integrationsDashboard() {
       delete cfg.document_rule;
       const rule = this.form.direction === 'DESTINATION' ? this.documentRulePayload() : null;
       if (rule) cfg.document_rule = rule;
+      delete cfg.project_ids;
+      if (this.form.direction === 'DESTINATION' && this.projectIds.length) cfg.project_ids = this.projectIds.map(Number);
       delete cfg.notes;
-      if (this.form.direction === 'DESTINATION' && this.isSidecarType(this.form.integration_type) && (this.notes.actions || this.notes.summaries)) cfg.notes = { ...this.notes };
+      if (!cfg.project_ids && this.form.direction === 'DESTINATION' && this.isSidecarType(this.form.integration_type) && (this.notes.actions || this.notes.summaries)) cfg.notes = { ...this.notes };
       delete cfg.max_protection_level;
       if (this.form.direction === 'DESTINATION' && this.documentRule.level) cfg.max_protection_level = this.documentRule.level;
       if (this.editingIntegration || Object.keys(cfg).length > 0) {
@@ -1956,7 +1981,7 @@ function integrationsDashboard() {
     },
 
     sidecarUndecided(intg) {
-      return intg.direction === 'DESTINATION' && intg.is_active && SIDECAR_TYPES.includes(intg.integration_type)
+      return !(intg.config && intg.config.project_ids) && intg.direction === 'DESTINATION' && intg.is_active && SIDECAR_TYPES.includes(intg.integration_type)
         && !(intg.config && typeof intg.config.agent_sidecar === 'boolean');
     },
 
@@ -1977,6 +2002,8 @@ function integrationsDashboard() {
     },
 
     notes: { actions: false, summaries: false, folder: '', ai_text: 'off' },
+    projects: [],
+    projectIds: [],
     notesDays: 90,
     notesPlan: null,
     notesBusy: false,

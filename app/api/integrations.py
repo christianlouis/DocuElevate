@@ -445,6 +445,32 @@ def _checked_notes(
     return result
 
 
+def _checked_projects(
+    db: Session, owner_id: str, direction: str, config: dict[str, Any] | None, locale: str | None
+) -> dict[str, Any] | None:
+    """Return *config* with checked projects (#1564); without any the destination takes part in the normal filing."""
+    from app.utils.agent_notes import NOTES_KEY
+    from app.utils.project_delivery import PROJECTS_KEY, ProjectDestinationError, clean_project_ids
+
+    if not config or PROJECTS_KEY not in config:
+        return config
+    result = dict(config)
+    try:
+        ids = clean_project_ids(db, owner_id, result.pop(PROJECTS_KEY))
+    except ProjectDestinationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.projects_invalid", locale)
+        ) from exc
+    if ids is None:
+        return result
+    if direction != IntegrationDirection.DESTINATION or NOTES_KEY in result:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.projects_no_notes", locale)
+        )
+    result[PROJECTS_KEY] = ids
+    return result
+
+
 def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
     """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
     from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
@@ -599,6 +625,7 @@ def create_integration(
 
     config = _checked_document_rule(body.direction, body.config, detect_language(request))
     config = _checked_notes(body.direction, body.integration_type, config, detect_language(request))
+    config = _checked_projects(db, owner_id, body.direction, config, detect_language(request))
     if body.direction == IntegrationDirection.DESTINATION and body.integration_type in SIDECAR_TYPES:
         # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
         config = dict(config or {})
@@ -714,11 +741,10 @@ def update_integration(
         )
         locale = detect_language(request)
         checked = _checked_document_rule(str(integration.direction), body.config, locale)
-        integration.config = json.dumps(
-            _checked_notes(
-                str(integration.direction), str(integration.integration_type), checked, locale, previous_config
-            )
+        checked = _checked_notes(
+            str(integration.direction), str(integration.integration_type), checked, locale, previous_config
         )
+        integration.config = json.dumps(_checked_projects(db, owner_id, str(integration.direction), checked, locale))
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
     if body.is_active is not None:
