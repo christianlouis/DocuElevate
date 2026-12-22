@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.38 (2026-12-22)
+
+### Features
+
+- **bank**: Read bank accounts over FinTS without storing the PIN
+  ([#1779](https://github.com/christianlouis/DocuElevate/pull/1779),
+  [`0f603a2`](https://github.com/christianlouis/DocuElevate/commit/0f603a28b6d1ea8991f39a3d3088e163dbf1fcd3))
+
+
 ## v0.274.37 (2026-12-22)
 
 ### Bug Fixes
