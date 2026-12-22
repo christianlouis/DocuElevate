@@ -33,6 +33,8 @@ export interface FolderView extends FolderRef {
   progress: SyncProgress | null;
   /** The folder is read and waits until another folder has finished uploading. */
   waiting: boolean;
+  /** While the folder is being read: files looked at and documents found so far. */
+  scanned: { visited: number; found: number } | null;
   /** Files found by the first scan, waiting for the user's confirmation. */
   pending: FolderEntry[] | null;
   lastResult: SyncResult | null;
@@ -60,7 +62,7 @@ const FolderSourceContext = createContext<FolderSourceState>({
 });
 
 function view(ref: FolderRef): FolderView {
-  return { ...ref, busy: false, progress: null, waiting: false, pending: null, lastResult: null, error: null };
+  return { ...ref, busy: false, progress: null, waiting: false, scanned: null, pending: null, lastResult: null, error: null };
 }
 
 function listKey(ownerId: string): string {
@@ -76,13 +78,18 @@ function bridgeKey(ownerId: string): string {
   return ownerId.replace(/[^A-Za-z0-9@._-]/g, "_");
 }
 
-function makeDeps(ownerId: string, folderId: string): FolderDeps | null {
+function makeDeps(
+  ownerId: string,
+  folderId: string,
+  otherIds: () => string[],
+  cancelled: () => boolean
+): FolderDeps | null {
   const bridge = folderBridge();
   if (!bridge) return null;
   const key = folderKey(bridgeKey(ownerId), folderId);
   const stateKey = folderKey(storageKey(ownerId), folderId);
   return {
-    scan: () => bridge.scanFolder(key),
+    scan: () => bridge.scanFolder(key, otherIds().map((id) => folderKey(bridgeKey(ownerId), id))),
     hash: (path) => bridge.hashFile(key, path),
     copy: (path) => bridge.copyFile(key, path),
     discard: (uri) => bridge.discardCopy(uri),
@@ -100,8 +107,12 @@ function makeDeps(ownerId: string, folderId: string): FolderDeps | null {
         return emptyState();
       }
     },
-    save: (state) => AsyncStorage.setItem(stateKey, JSON.stringify(state)),
+    save: async (state) => {
+      // A run that ends after its folder was removed must not bring the state back.
+      if (!cancelled()) await AsyncStorage.setItem(stateKey, JSON.stringify(state));
+    },
     now: () => Date.now(),
+    cancelled,
   };
 }
 
@@ -123,7 +134,12 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
   /** Run one job for a folder, unless it is already busy, and keep its card up to date. */
   const work = useCallback(
     async (owner: string, id: string, job: (deps: FolderDeps) => Promise<Partial<FolderView>>) => {
-      const deps = makeDeps(owner, id);
+      const deps = makeDeps(
+        owner,
+        id,
+        () => refs.current.filter((folder) => folder.id !== id).map((folder) => folder.id),
+        () => activeOwner.current === owner && !refs.current.some((folder) => folder.id === id)
+      );
       const key = folderKey(owner, id);
       if (!deps || running.current.has(key)) return;
       running.current.add(key);
@@ -135,7 +151,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
         outcome = { error: err instanceof Error ? err.message : String(err) };
       } finally {
         running.current.delete(key);
-        patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false });
+        patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false, scanned: null });
       }
     },
     [patch]
@@ -196,6 +212,15 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
     };
   }, [bridge, ownerId, scan]);
 
+  useEffect(() => {
+    if (!bridge || !ownerId) return;
+    const subscription = bridge.addListener("scanProgress", ({ key, visited, found }) => {
+      const folder = refs.current.find((ref) => folderKey(bridgeKey(ownerId), ref.id) === key);
+      if (folder) patch(ownerId, folder.id, { scanned: { visited, found } });
+    });
+    return () => subscription.remove();
+  }, [bridge, ownerId, patch]);
+
   const add = useCallback(async () => {
     if (!bridge || !ownerId) return;
     const id = Date.now().toString(36);
@@ -210,7 +235,8 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
 
   const remove = useCallback(
     async (id: string) => {
-      if (!bridge || !ownerId || running.current.has(folderKey(ownerId, id))) return;
+      if (!bridge || !ownerId) return;
+      // Also works while the folder is busy: the run notices that the folder is gone and stops.
       refs.current = refs.current.filter((folder) => folder.id !== id);
       setFolders((current) => current.filter((folder) => folder.id !== id));
       // The list first: it decides which folders are read.

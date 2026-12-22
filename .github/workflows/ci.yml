@@ -119,7 +119,9 @@ jobs:
           python-version: "3.11"
           cache: 'pip'
       - run: pip install pip-audit>=2.7.0
-      - run: pip-audit -r requirements.txt --desc on --ignore-vuln CVE-2026-4539
+      # CVE-2026-137940: Pillow ImageMath crash, no fixed release yet; DocuElevate does not use ImageMath.
+      # Remove the exception once Pillow 13.1.0 is out.
+      - run: pip-audit -r requirements.txt --desc on --ignore-vuln CVE-2026-4539 --ignore-vuln CVE-2026-137940
 
   mobile-checks:
     name: Mobile Lockfile & Static Checks
