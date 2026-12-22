@@ -1039,6 +1039,29 @@ class Settings(BaseSettings):
             "a bank code. Without it a short built-in list is used and other banks need their server address."
         ),
     )
+    bank_pin_storage_allowed: bool = Field(
+        default=True,
+        description=(
+            "Let users choose, per bank, that their online banking PIN is kept encrypted, so that they do not type it "
+            "for every FinTS fetch (#1633). Nobody's PIN is kept unless they ask for it. Off: nobody can choose it, "
+            "and PINs that were kept are no longer used and are deleted."
+        ),
+    )
+    enable_banking_enabled: bool = Field(
+        default=False,
+        description=(
+            "Let users read their bank accounts through the account data service Enable Banking (#1633), with their "
+            "own access or that of the operator. The transactions then pass through that company."
+        ),
+    )
+    enable_banking_application_id: str | None = Field(
+        default=None,
+        description="Application id of the operator's Enable Banking access. Empty: every user brings their own.",
+    )
+    enable_banking_private_key: str | None = Field(
+        default=None,
+        description="Private key (PEM) of the operator's Enable Banking access. Treat it as a secret.",
+    )
     sftp_intake_enabled: bool = Field(
         default=False,
         description=(

@@ -28,15 +28,20 @@ import requests
 from fints.client import FinTS3PinTanClient, NeedRetryResponse, NeedTANResponse
 from fints.connection import FinTSHTTPSConnection
 from fints.exceptions import FinTSConnectionError, FinTSUnsupportedOperation
+from fints.fields import DataElementField, DataElementGroupField
+from fints.formals import KTI1, ReportPeriod2, StatementFormat
 from fints.message import FinTSInstituteMessage, MessageDirection
 from fints.models import SEPAAccount
+from fints.segments.base import FinTS3Segment
+from fints.segments.statement import HKEKA3, HKEKA4, HKEKA5
 
 from app.utils.network import is_private_ip
 
 logger = logging.getLogger(__name__)
 
-#: Orders that only read: accounts, statement lines (two formats) and the list of TAN devices.
-READ_ORDERS = frozenset({"HKSPA", "HKKAZ", "HKCAZ", "HKTAB"})
+#: Orders that only read: accounts, statement lines (two formats), the list of TAN devices, and electronic statements
+#: (their list, and one statement in either of two orders, #1781). The order that confirms a statement is not here.
+READ_ORDERS = frozenset({"HKSPA", "HKKAZ", "HKCAZ", "HKTAB", "HKKAU", "HKEKA", "HKEKP"})
 #: Segments every dialog needs: envelope, signature, encryption, sign-in, synchronisation, TAN step, end.
 _DIALOG_SEGMENTS = frozenset(
     {"HNHBK", "HNHBS", "HNVSK", "HNVSD", "HNSHK", "HNSHA", "HKIDN", "HKVVB", "HKSYN", "HKTAN", "HKEND"}
@@ -172,6 +177,53 @@ def parse_mt940(data: str) -> Any:
     return mt940.models.Transactions(processors={"post_transaction_details": [_separate_parts]}).parse(data)
 
 
+# python-fints has no classes for the PDF statement order. It finds these by their names when it reads an answer.
+
+
+class HKEKP1(FinTS3Segment):
+    """Ask for a statement as PDF, version 1."""
+
+    account = DataElementGroupField(type=KTI1)
+    statement_number = DataElementField(type="num", max_length=5, required=False)
+    statement_year = DataElementField(type="num", length=4, required=False)
+    max_number_responses = DataElementField(type="num", max_length=4, required=False)
+    touchdown_point = DataElementField(type="an", max_length=35, required=False)
+
+
+class HKEKP2(HKEKP1):
+    """Ask for a statement as PDF, version 2."""
+
+
+class HIEKP1(FinTS3Segment):
+    """A statement as PDF, version 1."""
+
+    data = DataElementField(type="bin")
+    confirmation_code = DataElementField(type="bin", required=False)
+
+
+class HIEKP2(FinTS3Segment):
+    """A statement as PDF, version 2. What follows the number (names, IBAN) is not needed."""
+
+    data = DataElementField(type="bin")
+    statement_period = DataElementGroupField(type=ReportPeriod2, required=False)
+    date_created = DataElementField(type="dat", required=False)
+    statement_year = DataElementField(type="num", length=4, required=False)
+    statement_number = DataElementField(type="num", max_length=5, required=False)
+
+
+#: A statement request needs this much time before the step's deadline, or it waits for the next fetch.
+_STATEMENT_SECONDS = TIMEOUT[1] + 3
+
+
+@dataclass
+class StatementFile:
+    """One statement as the bank delivered it."""
+
+    data: bytes
+    number: str | None = None
+    month: str | None = None
+
+
 class ReadOnlyClient(FinTS3PinTanClient):
     """python-fints client that sends through :class:`ReadOnlyConnection` and remembers the bank's replies."""
 
@@ -231,6 +283,53 @@ class ReadOnlyClient(FinTS3PinTanClient):
             self.get_transactions(account, start, end)
         finally:
             self._prime_only = False
+
+    # --- electronic statements (#1781) ---
+
+    def statement_order(self) -> Any:
+        """Return the newest order both sides know for a statement as PDF, or None when the bank offers none."""
+        for prefix, versions in (("HIEKPS", {1: HKEKP1, 2: HKEKP2}), ("HIEKAS", {3: HKEKA3, 4: HKEKA4, 5: HKEKA5})):
+            offer = self.bpd.find_segment_highest_version(prefix, versions.keys())
+            if offer is None:
+                continue
+            if prefix == "HIEKAS" and not _offers_pdf(offer):
+                continue
+            return versions[offer.header.version]
+        return None
+
+    def lists_statements(self) -> bool:
+        """Return whether the bank offers a list of statements."""
+        return self.bpd.find_segment_first("HIKAUS") is not None
+
+    def prime_statement_list(self, account: SEPAAccount) -> None:
+        """Prepare a client that was rebuilt from storage to continue :meth:`get_statements` after a TAN."""
+        self._prime_only = True
+        try:
+            self.get_statements(account)
+        finally:
+            self._prime_only = False
+
+    def _statement_files(self, command: Any, response: Any) -> list[Any]:
+        """Called by the library with the answer, also after a TAN; it stores the name of this method."""
+        name = "HIEKP" if str(command.header.type) == "HKEKP" else "HIEKA"
+        return list(response.response_segments(command, name))
+
+    def statement_files(self, account: SEPAAccount, number: int | None = None, year: int | None = None) -> Any:
+        """Ask for one statement, or without a number for those the person has not collected yet."""
+        order = self.statement_order()
+        if order is None:
+            raise FinTSUnsupportedOperation("no PDF statements")
+        values = {"account": order._fields["account"].type.from_sepa_account(account)}
+        if number is not None:
+            values |= {"statement_number": number, "statement_year": year}
+        if order.TYPE == "HKEKA":
+            values["statement_format"] = StatementFormat.PDF
+        with self._get_dialog() as dialog:
+            return self._send_with_possible_retry(dialog, order(**values), self._statement_files)
+
+    def time_for_a_statement(self) -> bool:
+        """Return whether another statement fits into this step."""
+        return self.connection.deadline - time.monotonic() > _STATEMENT_SECONDS
 
     def in_later_part(self) -> bool:
         """Return whether a long answer was already partly received, so a new approval could not continue it."""
@@ -449,3 +548,54 @@ def read_lines(result: Any) -> Lines:
             )
         )
     return lines
+
+
+# --- Electronic statements ---------------------------------------------------------------------------------------
+
+
+def _offers_pdf(offer: Any) -> bool:
+    """Return whether HIEKAS names format 3 (PDF). An answer we cannot read counts as yes: the bank then says no."""
+    try:
+        parameters = offer._additional_data[3]
+        return "3" in [str(value) for value in parameters[3:]]
+    except (AttributeError, IndexError, TypeError):
+        return True
+
+
+def listed_statements(result: Any, since: date) -> list[tuple[int, int]]:
+    """Return (number, year) of the statements that can be fetched and are not older than *since*, newest first."""
+    found = set()
+    for row in result or []:
+        created = _as_date(row.date_created)
+        year = int(row.year) if row.year else created.year if created else None
+        if year is None or not row.statement_number or row.collection_possible is False:
+            continue
+        if (created or date(year, 12, 31)) >= since:
+            found.add((int(row.statement_number), year))
+    return sorted(found, key=lambda item: (item[1], item[0]), reverse=True)
+
+
+def read_statement_files(segments: Any) -> tuple[list[StatementFile], int]:
+    """Return the PDFs in the bank's answer and how many entries were something else."""
+    files, other = [], 0
+    for segment in segments or []:
+        data = bytes(segment.data or b"")
+        if not data.startswith(b"%PDF"):
+            try:  # some banks wrap the file once more
+                data = base64.b64decode(data, validate=False)
+            except ValueError:
+                data = b""
+        if not data.startswith(b"%PDF"):
+            other += 1
+            continue
+        period = getattr(segment, "statement_period", None)
+        last = _as_date(getattr(period, "end_date", None)) or _as_date(getattr(period, "start_date", None))
+        year, number = getattr(segment, "statement_year", None), getattr(segment, "statement_number", None)
+        files.append(
+            StatementFile(
+                data=data,
+                number=f"{int(year):04d}-{int(number):02d}" if year and number else None,
+                month=last.strftime("%Y-%m") if last else None,
+            )
+        )
+    return files, other

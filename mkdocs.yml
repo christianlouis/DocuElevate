@@ -54,6 +54,7 @@ nav:
       - Receipts to Tax Software: howto/ReceiptInbox.md
       - Accounts List: howto/AccountsList.md
       - Connect Your Bank (FinTS): howto/BankConnections.md
+      - Connect Your Bank (Enable Banking): howto/EnableBanking.md
       - Transactions of an Account: howto/BankLines.md
       - Payments and Receipts: howto/PaymentsAndReceipts.md
       - Print a Year as a Binder: howto/YearBinder.md

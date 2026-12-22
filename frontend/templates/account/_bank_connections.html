@@ -1,8 +1,15 @@
 {# Bank connections over FinTS (#1633). Needs the macro file "ui"; shown only while a product number is set. #}
 {% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+{% macro keep_pin() %}
+<p class="mt-1 text-xs text-gray-600" x-show="!keepPin">{{ _("bank.pin_note") }}</p>
+<div class="mt-2 text-sm text-gray-700" x-show="pinAllowed">
+  <label class="flex items-start gap-2"><input type="checkbox" x-model="keepPin" class="mt-1"> <span>{{ _("bank.pin_keep") }}</span></label>
+  <p class="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-gray-900" x-show="keepPin" x-cloak>{{ _("bank.pin_keep_warning") }}</p>
+</div>
+{% endmacro %}
 <div class="mb-6" x-data="bankConnections()" x-init="load()">
   {% call ui.card(_("bank.title")) %}
-    <p class="text-sm text-gray-600">{{ _("bank.intro") }} {{ _("bank.pin_note") }}</p>
+    <p class="text-sm text-gray-600">{{ _("bank.intro") }}</p>
     <p role="alert" x-show="error" x-cloak class="mt-3 break-words text-sm text-red-700" x-text="error"></p>
     <div x-show="replies.length" x-cloak class="mt-1 text-xs text-gray-600">
       <span>{{ _("bank.bank_says") }}</span>
@@ -31,11 +38,32 @@
           {{ ui.button(_("bank.remove_yes"), size="sm", attrs={"@click": "remove(conn)", ":disabled": "busy"}) }}
           {{ ui.button(_("bank.cancel"), size="sm", variant="secondary", attrs={"@click": "removing = null"}) }}
         </div>
+        <p class="mt-2 text-sm text-gray-600" x-show="conn.offers_statements === false">{{ _("bank.statements_none") }}</p>
+        <p class="mt-2 text-sm text-gray-700" x-show="conn.pin_kept">{{ _("bank.pin_kept") }}
+          <button type="button" class="text-blue-700 underline" :disabled="busy" @click="forgetPin(conn)">{{ _("bank.pin_forget") }}</button>
+        </p>
         <template x-for="acc in conn.accounts" :key="acc.id">
           <div class="mt-3 border-t border-gray-100 pt-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-sm text-gray-900" x-text="accountName(acc)"></p>
               <a class="text-sm text-blue-700 underline" :href="'/account/financial-accounts/' + acc.id">{{ _("bank.lines") }}</a>
+            </div>
+            <div class="mt-2 text-sm" x-show="conn.offers_statements !== false && !step">
+              <template x-if="!acc.fetch_statements">
+                <button type="button" class="text-blue-700 underline" :disabled="busy" @click="explaining = acc.id" x-show="explaining !== acc.id">{{ _("bank.statements_on") }}</button>
+              </template>
+              <template x-if="acc.fetch_statements">
+                <p class="text-gray-700">{{ _("bank.statements_active") }}
+                  <button type="button" class="text-blue-700 underline" :disabled="busy" @click="setStatements(conn, acc, false)">{{ _("bank.statements_off") }}</button>
+                </p>
+              </template>
+              <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-gray-900" x-show="explaining === acc.id" x-cloak>
+                <p>{{ _("bank.statements_warning") }}</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {{ ui.button(_("bank.statements_yes"), size="sm", attrs={"@click": "setStatements(conn, acc, true)", ":disabled": "busy"}) }}
+                  {{ ui.button(_("bank.cancel"), size="sm", variant="secondary", attrs={"@click": "explaining = null"}) }}
+                </div>
+              </div>
             </div>
           </div>
         </template>
@@ -72,7 +100,7 @@
         <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("bank.pin") }}
           <input type="password" x-model="pin" maxlength="64" autocomplete="off" class="{{ field }}">
         </label>
-        <p class="mt-1 text-xs text-gray-600">{{ _("bank.pin_note") }}</p>
+        {{ keep_pin() }}
         <div class="mt-3 flex flex-wrap gap-2">
           {{ ui.button(_("bank.start"), type="submit", attrs={":disabled": "busy || !pin || !form.login.trim()"}) }}
           {{ ui.button(_("bank.back"), variant="secondary", attrs={"@click": "step = 'bank'", ":disabled": "busy"}) }}
@@ -83,7 +111,7 @@
         <label class="block text-sm font-medium text-gray-700">{{ _("bank.pin") }}
           <input type="password" x-model="pin" maxlength="64" autocomplete="off" class="{{ field }}">
         </label>
-        <p class="mt-1 text-xs text-gray-600">{{ _("bank.pin_note") }}</p>
+        {{ keep_pin() }}
         <div class="mt-3 flex flex-wrap gap-2">
           {{ ui.button(_("bank.start"), type="submit", attrs={":disabled": "busy || !pin"}) }}
           {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "reset()", ":disabled": "busy"}) }}
@@ -130,11 +158,13 @@ function bankConnections() {
     "approve_app": _("bank.approve_app"), "approve_tan": _("bank.approve_tan"),
     "approve_done": _("bank.approve_done"), "approve_waiting": _("bank.approve_waiting"), "tan_send": _("bank.tan_send"),
     "done_new": _("bank.done_new"), "done_none": _("bank.done_none"), "done_failed": _("bank.done_failed"),
-    "done_unsupported": _("bank.done_unsupported"), "done_unreadable": _("bank.done_unreadable"),
-    "load_failed": _("bank.load_failed"),
+    "done_unsupported": _("bank.done_unsupported"), "done_statements": _("bank.done_statements"),
+    "done_statements_left": _("bank.done_statements_left"), "done_statements_failed": _("bank.done_statements_failed"),
+    "done_unreadable": _("bank.done_unreadable"),
+    "load_failed": _("bank.load_failed"), "statements_next": _("bank.statements_next"),
   } | tojson }};
   const errors = {{ {
-    "busy": _("bank.error.busy"), "code_invalid": _("bank.error.code_invalid"),
+    "busy": _("bank.error.busy"), "pin_needed": _("bank.error.pin_needed"), "code_invalid": _("bank.error.code_invalid"),
     "server_needed": _("bank.error.server_needed"), "server_invalid": _("bank.error.server_invalid"),
     "server_blocked": _("bank.error.server_blocked"), "encryption_missing": _("bank.error.encryption_missing"),
     "product_not_registered": _("bank.error.product_not_registered"), "pin_rejected": _("bank.error.pin_rejected"),
@@ -147,6 +177,7 @@ function bankConnections() {
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   return {
     labels, connections: [], step: '', busy: false, error: '', notes: [], replies: [], removing: null,
+    explaining: null, pinAllowed: false, keepPin: false,
     form: { code: '', server: '', login: '', customer: '' }, bank: { known: true, name: '' },
     pin: '', tan: '', current: null, options: [], challenge: {}, timer: null, waits: 0,
     text(code) { return errors[code] || errors.other; },
@@ -163,17 +194,37 @@ function bankConnections() {
       return data;
     },
     async load() {
-      try { this.connections = (await this.call('GET', '')).connections; } catch (e) { this.error = labels.load_failed; }
+      try {
+        const data = await this.call('GET', '');
+        this.connections = data.connections; this.pinAllowed = data.pin_storage_allowed;
+      } catch (e) { this.error = labels.load_failed; }
     },
     clear() { this.error = ''; this.notes = []; this.replies = []; },
     reset() {
       clearTimeout(this.timer);
-      this.step = ''; this.pin = ''; this.tan = ''; this.current = null; this.challenge = {}; this.options = [];
+      this.step = ''; this.pin = ''; this.keepPin = false; this.tan = ''; this.current = null; this.challenge = {}; this.options = [];
       this.form = { code: '', server: '', login: '', customer: '' };
     },
     show(step) { this.step = step; this.$nextTick(() => [...this.$refs.step.querySelectorAll('input')].find(input => input.offsetParent)?.focus()); },
     begin() { this.clear(); this.reset(); this.show('bank'); },
-    ask(conn) { this.clear(); this.reset(); this.current = conn.id; this.show('pin'); },
+    ask(conn) { this.clear(); this.reset(); this.current = conn.id;
+      if (conn.pin_kept) this.talk('/' + conn.id + '/fetch', {}); else this.show('pin');
+    },
+    async setStatements(conn, acc, on) {
+      this.clear(); this.busy = true;
+      try {
+        await this.call('PATCH', '/' + conn.id + '/accounts/' + acc.id, { fetch_statements: on });
+        this.explaining = null;
+        if (on) this.notes = [labels.statements_next];
+      } catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
+      await this.load();
+    },
+    async forgetPin(conn) {
+      this.clear(); this.busy = true;
+      try { await this.call('DELETE', '/' + conn.id + '/pin'); }
+      catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
+      await this.load();
+    },
     async findBank() {
       this.clear(); this.busy = true;
       // Addresses end up in access logs, so only the bank code of a typed IBAN is sent.
@@ -193,14 +244,15 @@ function bankConnections() {
       this.tan = '';
       return this.talk('/' + this.current + '/approve', body);
     },
-    // Every request to the bank carries the PIN from this page's memory. It is dropped as soon as the fetch ends.
+    // Every request to the bank carries the PIN from this page's memory, unless the server keeps it because the
+    // person asked for that. It is dropped here as soon as the fetch ends.
     async talk(path, body) {
       if (this.busy) return;
       clearTimeout(this.timer);
       const waited = this.step === 'approve';
       this.clear(); this.busy = true;
       let answer;
-      try { answer = await this.call('POST', path, Object.assign({ pin: this.pin }, body)); }
+      try { answer = await this.call('POST', path, Object.assign(this.pin ? { pin: this.pin, keep_pin: this.keepPin } : {}, body)); }
       catch (e) {
         this.error = this.text(e.message);
         if (waited) this.poll();
@@ -241,6 +293,9 @@ function bankConnections() {
       const notes = [step.new ? labels.done_new.replace('__N__', String(step.new)) : labels.done_none];
       if (!step.new && !step.fetched.length) notes.pop();
       if (step.unreadable) notes.push(labels.done_unreadable.replace('__N__', String(step.unreadable)));
+      if (step.statements) notes.push(labels.done_statements.replace('__N__', String(step.statements)));
+      if (step.statements_left) notes.push(labels.done_statements_left.replace('__N__', String(step.statements_left)));
+      if (step.statements_failed.length) notes.push(labels.done_statements_failed + ' ' + this.names(step.statements_failed));
       if (step.failed.length) notes.push(labels.done_failed + ' ' + this.names(step.failed));
       if (step.unsupported.length) notes.push(labels.done_unsupported + ' ' + this.names(step.unsupported));
       return notes;
