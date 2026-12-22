@@ -23,6 +23,7 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
 
+import mt940
 import requests
 from fints.client import FinTS3PinTanClient, NeedRetryResponse, NeedTANResponse
 from fints.connection import FinTSHTTPSConnection
@@ -142,6 +143,35 @@ class ReadOnlyConnection(FinTSHTTPSConnection):
         return FinTSInstituteMessage(segments=base64.b64decode(bytes(body)))
 
 
+#: Banks cut a long text after 27 characters, some after 35, also inside a word.
+_CUT_WIDTHS = (27, 35)
+_TEXT_PART = re.compile(r"(\?[236]\d)([^?]*)(?=\?([236])\d)")
+
+
+def _separate_parts(transactions: Any, tag: Any, tag_dict: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """Keep the words of neighbouring text parts apart, then let the MT940 parser do its work.
+
+    The parser joins the parts of a purpose without a space. That is right where the bank cut a full line and wrong
+    where a part ended early, because then the bank started a new line: ``WERTPAPIERE`` + ``FONDS WORLD``.
+    """
+    details = "".join(part.strip("\r\n") for part in tag_dict["transaction_details"].splitlines())
+
+    def end(part: re.Match[str]) -> str:
+        same_text = part[1][1] == part[3] and part[1] not in ("?30", "?31")
+        return part[0] + (" " if same_text and part[2] and len(part[2]) not in _CUT_WIDTHS else "")
+
+    spaced = {**tag_dict, "transaction_details": _TEXT_PART.sub(end, details)}
+    if not re.match(r"\d{3}\?\d{2}", details):
+        spaced = tag_dict
+    return mt940.processors.transaction_details_post_processor(transactions, tag, spaced, result)
+
+
+def parse_mt940(data: str) -> Any:
+    """Parse the bank's statement text; the first two steps are those of the FinTS library."""
+    data = data.replace("@@", "\r\n").replace("-0000", "+0000")
+    return mt940.models.Transactions(processors={"post_transaction_details": [_separate_parts]}).parse(data)
+
+
 class ReadOnlyClient(FinTS3PinTanClient):
     """python-fints client that sends through :class:`ReadOnlyConnection` and remembers the bank's replies."""
 
@@ -161,6 +191,24 @@ class ReadOnlyClient(FinTS3PinTanClient):
 
     def _log_response(self, segment: Any, response: Any) -> None:
         """Bank texts can name accounts and people, so they are not logged."""
+
+    def _get_transactions_mt940(
+        self, dialog: Any, hkkaz: Any, account: SEPAAccount, start: Any, end: Any, _pending: Any
+    ):
+        """Fetch booked lines like the library does, but parse them with :func:`parse_mt940`."""
+        return self._fetch_with_touchdowns(
+            dialog,
+            lambda touchdown: hkkaz(
+                account=hkkaz._fields["account"].type.from_sepa_account(account),
+                all_accounts=False,
+                date_start=start,
+                date_end=end,
+                touchdown_point=touchdown,
+            ),
+            # Banks split the text anywhere, so the segments are joined before parsing.
+            lambda segments: parse_mt940("".join(s.statement_booked.decode("iso-8859-1") for s in segments)),
+            "HIKAZ",
+        )
 
     def _fetch_with_touchdowns(self, dialog: Any, segment_factory: Any, response_processor: Any, *args, **kwargs):
         if not self._prime_only:
