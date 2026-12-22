@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.31 (2026-12-22)
+
+### Bug Fixes
+
+- **mobile**: Keep phone folders from blocking each other
+  ([#1769](https://github.com/christianlouis/DocuElevate/pull/1769),
+  [`c9d21f8`](https://github.com/christianlouis/DocuElevate/commit/c9d21f8e08cd102a8fbda78247ae1ff581125f7b))
+
+
 ## v0.274.30 (2026-12-22)
 
 ### Bug Fixes
