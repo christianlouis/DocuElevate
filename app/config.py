@@ -1583,6 +1583,16 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Second key for documents that must not be used for training (#1555)
+    openai_no_training_api_key: str | None = Field(
+        default=None,
+        description=(
+            "Second key for the endpoint that OPENAI_API_KEY belongs to, from a project without data sharing for "
+            "training. When set, every AI call and embedding uses it, except for documents that belong only to an "
+            "account that allowed training. Empty: OPENAI_API_KEY is used for everything."
+        ),
+    )
+
     # Per-account AI switch
     ai_processing_default_enabled: bool = Field(
         default=True,

@@ -312,7 +312,8 @@ def _validate_ai_processing_config(
 ) -> None:
     """Validate the per-source AI switch and the source scope.
 
-    ``"ai_processing": false`` = never send to AI. ``"scope": "tribe"`` with a
+    ``"ai_processing": false`` = never send to AI. ``"ai_training": false`` = several people use this
+    source, so its files use the AI key without training (#1555). ``"scope": "tribe"`` with a
     ``tribe_id`` makes the source a shared intake of that Tribe (#1431); only an
     administrator of that Tribe may bind a source to it, so no one can attach a
     source to a Tribe they do not run.
@@ -321,6 +322,8 @@ def _validate_ai_processing_config(
         return
     if "ai_processing" in config and not isinstance(config["ai_processing"], bool):
         raise HTTPException(status_code=400, detail="ai_processing must be boolean")
+    if "ai_training" in config and not isinstance(config["ai_training"], bool):
+        raise HTTPException(status_code=400, detail="ai_training must be boolean")
     scope = config.get("scope", "user")
     if scope not in {"user", "tribe"}:
         raise HTTPException(status_code=400, detail="scope must be user or tribe")

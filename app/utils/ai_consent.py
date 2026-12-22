@@ -42,6 +42,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from app.config import settings
+from app.utils.ai_training import _ai_file
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +376,7 @@ def bind_ai_owner_for_task(owner_id: str | None) -> None:
 
 _task_tokens: dict[str, contextvars.Token[bool]] = {}
 _owner_tokens: dict[str, contextvars.Token[str | None]] = {}
+_file_tokens: dict[str, contextvars.Token[int | None]] = {}
 
 
 def _task_argument(task: Any, args: tuple, kwargs: dict, name: str) -> Any:
@@ -447,6 +449,8 @@ def _on_task_prerun(
         _task_tokens[task_id] = _ai_blocked.set(True)
     # Always set (also to None), so a worker process never carries one task's account into the next.
     _owner_tokens[task_id] = _ai_owner.set(owner_id or None)
+    file_id = _task_argument(task, tuple(args or ()), dict(kwargs or {}), "file_id")
+    _file_tokens[task_id] = _ai_file.set(file_id if type(file_id) is int else None)
 
 
 def _on_task_postrun(task_id: str | None = None, **_: Any) -> None:
@@ -462,6 +466,12 @@ def _on_task_postrun(task_id: str | None = None, **_: Any) -> None:
             _ai_owner.reset(owner_token)
         except ValueError:
             _ai_owner.set(None)
+    file_token = _file_tokens.pop(task_id or "", None)
+    if file_token is not None:
+        try:
+            _ai_file.reset(file_token)
+        except ValueError:
+            _ai_file.set(None)
 
 
 def install_celery_guard() -> None:

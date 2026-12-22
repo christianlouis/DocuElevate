@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileRecord, RecipientClassification, RecipientProfile
-from app.utils.recipient_classifier import CLASSIFIER_VERSION, classify, profile_from_row
+from app.models import FileRecord, RecipientClassification, RecipientProfile, UserProfile
+from app.utils.recipient_classifier import CLASSIFIER_VERSION, Profile, classify, profile_from_row
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +41,28 @@ def _document_type(record: FileRecord) -> str | None:
     return str(value) if value else None
 
 
+def _with_owner(db: Session, profiles: list[Profile], run_by: str) -> list[Profile]:
+    """Add the documents' owner as a person when the Tribe has no profile for them.
+
+    Without it, a letter addressed to the owner *and* one member looks as if it
+    were only for the member and would be handed over without a review.
+    """
+    if any(profile.user_id == run_by for profile in profiles):
+        return profiles
+    name = db.query(UserProfile.display_name).filter(UserProfile.user_id == run_by).scalar()
+    # A single word ("admin", a first name) matches too much text to be a signal.
+    if not name or len(name.split()) < 2:
+        logger.warning("Carve-out dry run without a profile for the documents' owner: joint letters are not recognised")
+        return profiles
+    return [*profiles, Profile(label=name, user_id=run_by, names=[name])]
+
+
 def classify_batch(db: Session, tribe_id: str, run_by: str, after_id: int, batch_size: int) -> tuple[int, int]:
     """Classify the next documents of *run_by* after *after_id*; return ``(count, last_id)``."""
     profiles = [
         profile_from_row(row) for row in db.query(RecipientProfile).filter(RecipientProfile.tribe_id == tribe_id)
     ]
+    profiles = _with_owner(db, profiles, run_by)
     records = (
         db.query(FileRecord)
         .filter(

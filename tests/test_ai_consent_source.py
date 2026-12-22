@@ -185,3 +185,12 @@ class TestIntegrationApiValidation:
         _validate_ai_processing_config(None)
         with pytest.raises(HTTPException):
             _validate_ai_processing_config({"ai_processing": "no"})
+
+    def test_training_switch_must_be_boolean(self):
+        from fastapi import HTTPException
+
+        from app.api.integrations import _validate_ai_processing_config
+
+        _validate_ai_processing_config({"ai_training": False})
+        with pytest.raises(HTTPException, match="ai_training must be boolean"):
+            _validate_ai_processing_config({"ai_training": "no"})

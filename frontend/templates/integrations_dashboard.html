@@ -735,6 +735,11 @@
                 {{ _("integrations.ai_never_label") }}
               </label>
               <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.ai_never_hint") }}</p>
+              <label class="flex items-center gap-2 pt-2">
+                <input type="checkbox" :checked="form.config && form.config.ai_training === false" @change="form.config.ai_training = $event.target.checked ? false : undefined" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                {{ _("integrations.ai_no_training_label") }}
+              </label>
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.ai_no_training_hint") }}</p>
               <template x-if="adminTribes.length">
                 <div class="pt-2">
                   <label for="source-scope" class="block font-medium text-gray-700 dark:text-gray-200">{{ _("integrations.scope_label") }}</label>

@@ -25,6 +25,7 @@ from app.auth import get_gravatar_url, require_login
 from app.database import get_db
 from app.models import LocalUser, UserProfile
 from app.utils.ai_consent import default_ai_enabled
+from app.utils.ai_training import no_training_key
 from app.utils.i18n import SUPPORTED_LANGUAGE_CODES
 
 logger = logging.getLogger(__name__)
@@ -116,6 +117,10 @@ class ProfileResponse(BaseModel):
     """Effective AI switch for this account (own choice, or the instance default)."""
     ai_processing_choice: bool | None = None
     """The account's own choice; ``None`` means it follows the instance default."""
+    ai_training_choice_available: bool = False
+    """Whether the instance has a second AI key without training, so that the choice below has an effect."""
+    ai_training_allowed: bool = False
+    """The account allows the AI key with data sharing for training for documents that are only its own."""
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -144,6 +149,11 @@ class ProfileUpdateRequest(BaseModel):
     ai_processing_enabled: bool | None = Field(
         default=None,
         description="Turn AI processing for this account on or off. Omit to leave it unchanged.",
+    )
+    ai_training_allowed: bool | None = Field(
+        default=None,
+        description="Allow the AI key with data sharing for training for documents that are only your own. "
+        "Omit to leave it unchanged.",
     )
 
 
@@ -189,6 +199,8 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         is_local_user=is_local,
         ai_processing_enabled=_effective_ai(profile),
         ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
+        ai_training_choice_available=no_training_key() is not None,
+        ai_training_allowed=bool(profile.ai_training_allowed),
     )
 
 
@@ -274,6 +286,10 @@ async def update_profile(
         profile.ai_processing_enabled = body.ai_processing_enabled  # type: ignore[assignment]
         logger.info("Account changed its AI processing switch to %s", body.ai_processing_enabled)
 
+    if body.ai_training_allowed is not None and body.ai_training_allowed != profile.ai_training_allowed:
+        profile.ai_training_allowed = body.ai_training_allowed  # type: ignore[assignment]
+        logger.info("Account changed its AI training choice to %s", body.ai_training_allowed)
+
     if body.display_name is not None:
         profile.display_name = body.display_name.strip() or None  # type: ignore[assignment]
 
@@ -305,6 +321,8 @@ async def update_profile(
         is_local_user=is_local,
         ai_processing_enabled=_effective_ai(profile),
         ai_processing_choice=profile.ai_processing_enabled,  # type: ignore[arg-type]
+        ai_training_choice_available=no_training_key() is not None,
+        ai_training_allowed=bool(profile.ai_training_allowed),
     )
 
 

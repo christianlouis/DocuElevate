@@ -401,6 +401,10 @@ Runs on push to `main` branch.
    ruff format --check app/ tests/
    mypy app/
    pytest tests/ -v --cov=app -m "not e2e"
+
+   # Private documents against real Meilisearch, Qdrant and a browser (needs Docker; for the browser
+   # part also `pip install playwright && playwright install chromium`)
+   pytest tests/test_privacy_live_e2e.py --no-cov
    ```
 
 3. **Use Ruff auto-fix** to resolve most issues automatically:

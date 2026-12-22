@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.utils.ai_training import ai_file_scope
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,8 @@ def _get_embedding_client() -> Any:
     except ImportError as exc:
         raise RuntimeError("The 'openai' package is required for embedding generation") from exc
 
+    from app.utils.ai_training import required_no_training_key
+
     base_url = str(settings.openai_base_url or "").rstrip("/")
     uses_keyless_compatible_endpoint = bool(base_url and base_url != "https://api.openai.com/v1")
 
@@ -47,7 +50,9 @@ def _get_embedding_client() -> Any:
         # endpoint does not authenticate requests.  Never invent a credential
         # for the public OpenAI endpoint; the readiness probe must fail closed
         # there when no real key is configured.
-        api_key=settings.openai_api_key or ("not-required" if uses_keyless_compatible_endpoint else None),
+        api_key=required_no_training_key()
+        or settings.openai_api_key
+        or ("not-required" if uses_keyless_compatible_endpoint else None),
         base_url=settings.openai_base_url,
     )
 
@@ -321,7 +326,8 @@ def compute_and_store_embedding(db: Session, file_record: Any) -> list[float] | 
 
     try:
         logger.info("Computing embedding for file %s (%d chars of OCR text)", file_record.id, len(file_record.ocr_text))
-        embedding = generate_embedding(file_record.ocr_text)
+        with ai_file_scope(file_record.id):
+            embedding = generate_embedding(file_record.ocr_text)
         # Persist in the database
         file_record.embedding = json.dumps(embedding)
         file_record.embedding_model = embedding_signature()

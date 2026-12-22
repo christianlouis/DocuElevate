@@ -177,7 +177,8 @@ def test_privacy_page_carries_the_ai_card_and_privacy_rules(client):
 @pytest.mark.unit
 def test_ai_switch_saves_only_its_own_field(client):
     html = client.get("/account/privacy").text
-    assert "JSON.stringify({ ai_processing_enabled: wanted })" in html
+    assert "JSON.stringify({ [field]: wanted })" in html
+    assert "save('ai_training_allowed')" in html
 
 
 @pytest.mark.unit

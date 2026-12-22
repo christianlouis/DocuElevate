@@ -569,7 +569,8 @@ def test_knowledge_status_hides_global_point_count_from_every_tenant_caller(db_s
     assert result["documents_accessible"] == 1
 
 
-def test_keyword_research_scopes_meilisearch_before_ranking(db_session):
+@pytest.mark.parametrize("is_admin", [False, True])
+def test_keyword_research_scopes_meilisearch_before_ranking(db_session, is_admin):
     own = FileRecord(
         id=101,
         owner_id="alice@example.com",
@@ -595,7 +596,7 @@ def test_keyword_research_scopes_meilisearch_before_ranking(db_session):
     db_session.add_all([own, other])
     db_session.commit()
     request = Request({"type": "http", "headers": []})
-    request.scope["session"] = {"user": {"email": "alice@example.com"}}
+    request.scope["session"] = {"user": {"email": "alice@example.com", "is_admin": is_admin}}
 
     keyword_page = {
         "results": [{"file_id": 101, "ranking_score": 0.9}],

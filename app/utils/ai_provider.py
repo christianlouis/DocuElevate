@@ -574,17 +574,19 @@ def instance_provider(api_key: str | None = None) -> AIProvider:
         api_key: Replaces the instance's API key for the provider, e.g. a separate
             LiteLLM key for one Tribe. ``None`` keeps the configured key.
     """
+    from app.utils.ai_training import required_no_training_key
+
     provider = settings.ai_provider.lower()
     logger.debug(f"Creating AI provider: {provider}")
 
     if provider == "openai":
         return OpenAIProvider(
-            api_key=api_key or settings.openai_api_key,
+            api_key=api_key or required_no_training_key() or settings.openai_api_key,
             base_url=settings.openai_base_url,
         )
     elif provider == "azure":
         return AzureOpenAIProvider(
-            api_key=api_key or settings.openai_api_key,
+            api_key=api_key or required_no_training_key() or settings.openai_api_key,
             azure_endpoint=settings.openai_base_url,
             api_version=settings.azure_openai_api_version,
         )
@@ -616,7 +618,7 @@ def instance_provider(api_key: str | None = None) -> AIProvider:
         )
     elif provider == "litellm":
         return LiteLLMProvider(
-            api_key=api_key or settings.openai_api_key or None,
+            api_key=api_key or required_no_training_key() or settings.openai_api_key or None,
             api_base=settings.openai_base_url if settings.openai_base_url != "https://api.openai.com/v1" else None,
         )
     else:

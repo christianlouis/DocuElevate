@@ -3393,6 +3393,8 @@
   "integrations.advanced_options": "Erweiterte Optionen",
   "integrations.ai_never_label": "Dokumente aus dieser Quelle nie an eine KI senden",
   "integrations.ai_never_hint": "Dokumente aus dieser Quelle werden nur lokal per OCR gelesen: keine KI-Metadaten, keine Übersetzung, keine semantische Suche, keine KI-Trennung von Stapel-Scans und kein Cloud-OCR, egal was im Konto eingestellt ist.",
+  "integrations.ai_no_training_label": "Mehrere Personen nutzen diese Quelle",
+  "integrations.ai_no_training_hint": "Dokumente aus dieser Quelle gehen nie an einen KI-Zugang, der Daten zum Training verwendet, egal was im Konto eingestellt ist.",
   "integrations.ai_off_badge": "Ohne KI",
   "integrations.scope_label": "Für wen ist diese Quelle?",
   "integrations.scope_user": "Nur für mich",
