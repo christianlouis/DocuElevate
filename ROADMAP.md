@@ -136,7 +136,6 @@ is.
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
-| #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | Kernjob | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -179,18 +178,15 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 4 in progress, 1 ready, 1 blocked, 2 needs decision.
+Open: 3 in progress, 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #880 | Extraction evaluation harness (datasets + metrics + regressions) | in progress | high |
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
-| #1703 | Files stored as PDF that are really XML, base64 text or ZIP | in progress | medium |
-| #1709 | Use a user's own metadata corrections as examples for later documents from the same sender | in progress | medium |
-| #1735 | Prefer the user's existing correspondents, document types and tags in AI extraction | ready | high |
+| #1780 | Relink old records whose original file is still on the volume | in progress | medium |
 | #1647 | Remove comments, annotations and saved searches after three months switched off | blocked | low |
 | #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
-| #1686 | Uptime Kuma rejects every production ping (404): fix the push monitor URL | needs decision | low |
 
 ### Trennung
 
@@ -204,17 +200,17 @@ Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 1 in progress, 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 7 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1723 | Shorten the first-run wizard to four steps at home | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
 | #1747 | Restore missing creation times in the audit log and 27 other tables | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
 | #1729 | Keep the Dropbox app secret on the server during sign-in | ready | medium |
 | #1736 | Deliver a complete rescan to Paperless-ngx 3 as a new version of the old document | ready | medium |
+| #1777 | Home install: plain words after the first upload, real folder check, no Gravatar | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
 | #1615 | Run the lite image smoke test in CI | needs decision | medium |
 | #1663 | Verify a common recovery point for PostgreSQL and document storage | needs concept | high |
@@ -223,29 +219,28 @@ Epic: #1538. Open: 1 in progress, 6 ready, 1 blocked, 1 needs decision, 3 needs 
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 2 ready, 4 blocked, 1 needs concept.
+Epic: #1583. Open: 1 in progress, 1 ready, 1 blocked, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | ready | high |
+| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | in progress | high |
 | #1605 | Destinations per document type: keep a class of documents out of a destination | ready | high |
-| #1578 | Agent-readable companion file: Markdown with YAML header next to every PDF, plus a monthly index | blocked | high |
-| #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
-| #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
 | #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | needs concept | medium |
+| #1775 | Second Brain: action notes and one condensed note per contract and project | needs concept | low |
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 2 ready, 3 blocked, 2 needs concept.
+Epic: #1624. Open: 4 ready, 2 blocked, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1630 | Monthly fetch checklist: per account, where to go and what to download | ready | high |
 | #1632 | Read bank lines from statement PDFs and CSV exports | ready | medium |
+| #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | ready | medium |
+| #1781 | Fetch PDF statements from the bank over FinTS | ready | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
 | #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | blocked | medium |
-| #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | blocked | medium |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
