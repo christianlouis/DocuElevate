@@ -6,6 +6,7 @@
 
 {% block content %}
 <div class="container mx-auto max-w-2xl px-4 py-8" x-data="memberWelcome()">
+  <img src="/static/images/art/welcome.webp" alt="" width="1080" height="720" class="brand-art mb-6 h-auto w-full rounded-lg shadow-lg">
   <header class="mb-6">
     <h1 class="text-2xl font-bold text-gray-900">{% if greeting_name %}{{ _("welcome.title", name=greeting_name) }}{% else %}{{ _("welcome.title_anonymous") }}{% endif %}</h1>
     <p class="mt-1 text-gray-600">{{ _("welcome.intro", tribe=tribe_name) }}</p>
