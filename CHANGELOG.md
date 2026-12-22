@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.5 (2026-12-22)
+
+### Features
+
+- **tribes**: Bring members into the app, suggest folder templates, greet with a picture
+  ([#1802](https://github.com/christianlouis/DocuElevate/pull/1802),
+  [`187e08e`](https://github.com/christianlouis/DocuElevate/commit/187e08efb90e0c441fd573ac2bb7ef485a8122e1))
+
+
 ## v0.275.4 (2026-12-22)
 
 ### Bug Fixes
