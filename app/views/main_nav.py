@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from jinja2 import Environment
 
+from app.config import settings
 from app.utils.features import feature_availability, feature_enabled, feature_switch, home_mode, legal_pages_enabled
 from app.views.account_nav import ACCOUNT_HOME_PATH, billing_configured
 
@@ -81,6 +82,8 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
     SetupGroup(
         "sources",
         (
+            # The answers belong to an account, so there is none without authentication (#1607).
+            NavItem("guided", "/setup/guided", "fas fa-route", enabled=lambda: settings.auth_enabled),
             NavItem("sources", "/integrations", "fas fa-plug"),
             NavItem("imap", "/imap-accounts", "fas fa-envelope-open-text"),
             NavItem("scanner", "/setup/scanner", "fas fa-print"),

@@ -37,6 +37,7 @@ nav:
       - Browser Extension: BrowserExtension.md
   - How-To Guides:
       - Overview: HowToGuides.md
+      - Guided Setup: howto/GuidedSetup.md
       - Which Scanner?: howto/ScannerRecommendations.md
       - HP Enterprise Printer: howto/HPPrinterSetup.md
       - Scan over SFTP: howto/SftpScannerIntake.md

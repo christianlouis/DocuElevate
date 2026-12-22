@@ -194,7 +194,7 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 3 in progress, 1 ready, 1 blocked, 1 needs concept.
+Epic: #1538. Open: 3 in progress, 2 ready, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -202,18 +202,16 @@ Epic: #1538. Open: 3 in progress, 1 ready, 1 blocked, 1 needs concept.
 | #1747 | Restore missing creation times in the audit log and 27 other tables | in progress | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | in progress | medium |
 | #1800 | Read phone photos at home: RapidOCR as a local OCR engine | ready | medium |
-| #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
+| #1812 | feat(destinations): test SFTP and FTP destinations and confirm the server's fingerprint in the app | ready | medium |
 | #1664 | Define a volume-only restore into an isolated test namespace | needs concept | high |
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 3 in progress, 1 blocked.
+Epic: #1583. Open: 1 in progress, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | in progress | high |
-| #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | in progress | medium |
-| #1775 | Second Brain: action notes and one condensed note per contract and project | in progress | low |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
 
 ### Belege und Steuer
@@ -225,15 +223,13 @@ Epic: #1624. Open: .
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 4 in progress, 2 needs concept.
+Epic: #1603. Open: 3 in progress, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1593 | Give a login to a Tribe member who exists only as a profile | in progress | high |
 | #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | in progress | medium |
-| #1600 | Check the folder structure when a destination is created and suggest a template | in progress | medium |
-| #1601 | Warn in December when a destination still writes into a fixed year folder | in progress | low |
-| #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
+| #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | in progress | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login

@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
 from app.database import get_db
 from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegration, UserProfile
+from app.services.setup_interview import GUIDED_SETUP_PATH
 from app.services.tribe_invitations import tribe_joined_as_guest
-from app.utils.features import legal_pages_enabled
+from app.utils.features import home_mode, legal_pages_enabled
 from app.utils.i18n import detect_language
 from app.utils.subscription import TIERS
 from app.utils.tribe_scope import (
@@ -476,10 +477,9 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
 
     The redirect URL is read from ``request.session["post_onboarding_redirect"]`` (stored by
     ``oauth_callback`` when it reroutes a first-time user to the wizard) and defaults to
-    ``/upload?onboarding=first-document`` when the session key is absent. A
-    plain ``/upload`` saved by the authentication flow is normalized to the
-    same first-document destination, while explicit custom redirects are
-    preserved. Someone who was invited into a Tribe goes to their documents
+    the guided setup (#1607) when the session key is absent; at home, where the wizard was
+    about the same things, to ``/upload?onboarding=first-document``. A plain ``/upload`` saved
+    by the authentication flow counts as absent, while explicit custom redirects are preserved. Someone who was invited into a Tribe goes to their documents
     instead of the upload page (#1597).
     """
     user_id = _get_current_user_id(request)
@@ -514,6 +514,11 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
 
     redirect_url = request.session.pop("post_onboarding_redirect", "/upload?onboarding=first-document")
     if redirect_url in ("/upload", "/upload?onboarding=first-document"):
-        redirect_url = "/files" if invited else "/upload?onboarding=first-document"
+        if invited:
+            redirect_url = "/files"
+        elif home_mode():  # the wizard at home asked about the scanner already
+            redirect_url = "/upload?onboarding=first-document"
+        else:
+            redirect_url = GUIDED_SETUP_PATH
     logger.info("Onboarding: completed for user %s, redirecting to %s", user_id, redirect_url)
     return {"success": True, "redirect_url": redirect_url}

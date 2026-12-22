@@ -1739,8 +1739,14 @@ function integrationsDashboard() {
             this.form.integration_type = 'WATCH_FOLDER';
             this.$nextTick(() => {
               this.onTypeChange();
-              // The mount point the instructions for the one-container install use.
-              this.form.config.folder_path = '/scans';
+              if (new URLSearchParams(window.location.search).get('storage') === 'cloud') {
+                // The guided setup: old files in a cloud folder (#1607).
+                this.form.config.source_type = 'dropbox';
+                this.onWatchFolderSourceTypeChange();
+              } else {
+                // The mount point the instructions for the one-container install use.
+                this.form.config.folder_path = '/scans';
+              }
             });
           }
         }

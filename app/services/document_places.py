@@ -47,7 +47,7 @@ PROVIDER_NAMES: dict[str, str] = {
 }
 
 #: The folder the upload uses when the config names none (``_upload_dropbox``).
-_DEFAULT_FOLDERS = {IntegrationType.DROPBOX: "/DocuElevate"}
+DEFAULT_FOLDERS = {IntegrationType.DROPBOX: "/DocuElevate"}
 
 _PLACEHOLDER_NAME = re.compile(r"\{([^{}]*)\}")
 
@@ -112,7 +112,7 @@ def describe_destination(
     """
     cfg = config or {}
     itype = str(integration_type).upper()
-    folder = str(cfg.get(FOLDER_KEYS.get(itype, "")) or _DEFAULT_FOLDERS.get(itype, ""))
+    folder = str(cfg.get(FOLDER_KEYS.get(itype, "")) or DEFAULT_FOLDERS.get(itype, ""))
     segments = _fixed_segments(folder, now)
     url: str | None = None
 

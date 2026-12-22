@@ -3239,8 +3239,8 @@ Session logins are not affected.
 | `read_sensitive` | opens no route of its own: releases text, files and descriptions of [protection level](howto/ProtectionLevels.md) D2 and of documents without a level. Without it these answer `403` or leave the contents out, and `/api/search`, `/api/knowledge/search` and similar documents skip them, because a match would already tell what the text says. Level E answers `404` to every limited token |
 | `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
 | `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
-| `profile:read` | `GET /api/account/context`, `/api/financial-accounts`, `/api/receipt-months/{month}/statements` (account checklist, no documents) |
-| `profile:write` | `PUT /api/account/context` |
+| `profile:read` | `GET /api/account/context`, `/api/onboarding/interview`, `/api/financial-accounts`, `/api/receipt-months/{month}/statements` (account checklist, no documents) |
+| `profile:write` | `PUT /api/account/context`, `PUT /api/onboarding/interview` |
 | `questions:write` | `GET`, `POST /api/agent-questions` |
 | `profile:read_secrets` | reserved; opens no route yet |
 | `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload`, `PUT /api/receipt-months/{month}/accounts/{id}` (say which account an uploaded statement is for) |

@@ -166,7 +166,7 @@
 <script>
 function scannerGuide(pollSeconds, timeoutSeconds) {
   return {
-    way: 'email',
+    way: {{ (request.query_params.get('way') if request.query_params.get('way') in ways else 'email') | tojson }},
     state: 'idle',
     items: [],
     since: null,
