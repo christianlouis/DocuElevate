@@ -1217,7 +1217,10 @@
                 for (const id of ["processing-summary", "processing-steps", "processing-history"]) {
                   const next = page.getElementById(id);
                   const current = document.getElementById(id);
-                  if (next && current) current.replaceWith(next);
+                  if (next && current) {
+                    current.replaceWith(next);
+                    window.showLocalTimes?.(next);
+                  }
                 }
                 if (nextStatus.dataset.onboardingState !== "processing") {
                   window.sessionStorage.removeItem(storageKey);
