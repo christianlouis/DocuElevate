@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.42 (2026-12-22)
+
+### Bug Fixes
+
+- **bank**: Name the bank's reason when it ends the connection
+  ([#1786](https://github.com/christianlouis/DocuElevate/pull/1786),
+  [`53f3de6`](https://github.com/christianlouis/DocuElevate/commit/53f3de69c5e2ea07a80de322fb55f52704e9ce55))
+
+
 ## v0.274.41 (2026-12-22)
 
 ### Bug Fixes
