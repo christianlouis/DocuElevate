@@ -38,6 +38,7 @@ from app.tasks.document_split import (
     source_pdf_path,
     store_proposal,
 )
+from app.utils.agent_access import require_content
 from app.utils.document_boundaries import DETECTOR_VERSION
 from app.utils.split_edit import (
     DECIDED_BY_PERSON,
@@ -163,6 +164,7 @@ def get_split_proposal(request: Request, file_id: int, db: DbSession):
     record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    require_content(request, record)
     row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No split proposal yet")
@@ -610,6 +612,7 @@ async def page_thumbnail(
     record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    require_content(request, record)
     if page < 1:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Page not found")
     path = source_pdf_path(record)

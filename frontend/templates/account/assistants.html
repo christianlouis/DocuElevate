@@ -30,7 +30,7 @@
           <div class="min-w-0">
             <p class="break-words font-medium text-gray-900">{{ grant.name }}</p>
             <p class="break-words text-sm text-gray-600">
-              {{ grant.host }} · {{ _("assistants.full") if grant.full_text else _("assistants.overview") }}
+              {{ grant.host }} · {{ _("assistants.sensitive") if grant.sensitive else _("assistants.full") if grant.full_text else _("assistants.overview") }}
             </p>
             <p class="text-sm text-gray-600">
               {{ _("assistants.since", date=format_date_l10n(grant.created_at)) }}{% if grant.last_used_at %} ·

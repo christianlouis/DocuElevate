@@ -44,6 +44,8 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.protection import METADATA_KEY as PROTECTION_KEY
+from app.utils.protection import apply_automatic_level
 from app.utils.provider_limits import ProviderQuotaError
 from app.utils.summary_ai import LANGUAGE_NAMES
 from app.utils.tax_items import parse_tax, replace_ai_items
@@ -199,6 +201,19 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
                 replace_ai_items(db, record, suggestion, metadata)
     except Exception as exc:  # noqa: BLE001 - tax items are optional
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
+
+
+def _store_protection_level(file_id: int | None, metadata: dict, raw_level: object) -> None:
+    """Classify the document (#1577). On failure it stays unclassified, which agents treat as D2."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id, with_for_update=True)
+            if record is not None and apply_automatic_level(record, metadata, raw_level):
+                db.commit()
+    except Exception as exc:  # noqa: BLE001 - the document itself must go on
+        logger.warning("Could not store the protection level of file %s (%s)", file_id, type(exc).__name__)
 
 
 def _describe_pictures(
@@ -447,6 +462,7 @@ def extract_metadata_with_gpt(
         # Facts (#1523) are kept in their own table, not in the stored metadata JSON.
         raw_facts = metadata.pop("facts", None)
         raw_tax = metadata.pop("tax", None)  # kept in its own table too (#1529)
+        raw_level = metadata.pop(PROTECTION_KEY, None)  # kept in its own column (#1577)
         raw_facts = _apply_einvoice(file_id, filename, metadata, raw_facts)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
@@ -483,6 +499,7 @@ def extract_metadata_with_gpt(
             return {"skipped": True}
         _store_facts(file_id, metadata, raw_facts)
         _store_tax(file_id, metadata, raw_tax)
+        _store_protection_level(file_id, metadata, raw_level)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

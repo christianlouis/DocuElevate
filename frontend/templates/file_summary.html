@@ -8,6 +8,7 @@
   <script src="/static/js/file-summary.js"></script>
   <script src="/static/js/facts.js"></script>
   <script src="/static/js/tax-items.js"></script>
+  <script src="/static/js/protection-level.js"></script>
   {% if can_edit %}
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
@@ -217,6 +218,11 @@
         {% endcall %}
       </template>
     {% endif %}
+
+    <section class="mb-6 text-sm text-gray-800" aria-labelledby="protection-title">
+      <h2 id="protection-title" class="mr-1 inline font-semibold">{{ _("protection.label") }}:</h2>
+      {% include "components/protection_level.html" %}
+    </section>
 
     <nav class="mb-6 grid gap-4 md:grid-cols-3" aria-label="{{ _('file_summary.sections') }}">
       {{ ui.link_card("/files/" ~ file.id ~ "/detail", _("file_summary.detail"), icon="fas fa-file-alt") }}

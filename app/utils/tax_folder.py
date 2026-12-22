@@ -21,12 +21,14 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord, FileShare, TaxExport, TaxItem
 from app.utils.filename_utils import sanitize_filename
 from app.utils.paperless_fields import document_date
+from app.utils.protection import LEVEL_E
 from app.utils.start_page import own_files
 from app.utils.tax_categories import FOLDER_NAMES_DE, PURPOSE_NAMES_DE, categories, share_of
 from app.utils.upcoming import _correspondent
@@ -52,7 +54,7 @@ def person_key(person_owner_id: str | None) -> str:
 def visible_rows(
     db: Session, owner_id: str | None, request: Request | None = None, years: tuple[int, ...] | None = None
 ) -> list[tuple[TaxItem, FileRecord]]:
-    """Items on documents the user owns or that are shared with them, newest year first."""
+    """Items on documents the user owns or that are shared with them and not private, newest year first."""
     base = db.query(TaxItem, FileRecord).join(FileRecord, TaxItem.file_id == FileRecord.id)
     if years:
         base = base.filter(TaxItem.tax_year.in_(years))
@@ -63,7 +65,10 @@ def visible_rows(
     rows = {item.id: (item, rec) for item, rec in own.limit(MAX_ROWS).all()}
     if owner_id:
         shared = base.join(FileShare, FileShare.file_id == FileRecord.id).filter(
-            FileShare.shared_with_user_id == owner_id
+            FileShare.shared_with_user_id == owner_id,
+            # The owner's privacy wins over an older share, as everywhere else. Level E is always private.
+            FileRecord.is_private.is_(False),
+            func.coalesce(FileRecord.protection_level, "") != LEVEL_E,
         )
         rows.update({item.id: (item, rec) for item, rec in shared.limit(MAX_ROWS).all()})
     return sorted(rows.values(), key=lambda r: (-r[0].tax_year, r[0].category, r[0].id))

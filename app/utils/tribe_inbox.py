@@ -170,7 +170,7 @@ def assign(
     """
     tribe_members = members(db, record.tribe_id)
     if audience == AUDIENCE_TRIBE:
-        record.is_private = False
+        record.is_private = record.protection_level == "E"  # never shared (#1577)
         record.privacy_manual_override = None
         targets = tribe_members
     else:
@@ -180,6 +180,9 @@ def assign(
         record.owner_id = targets[0]
         record.is_private = True
     record.assignment_pending = False
+    if record.protection_level == "E":
+        # Never shared (#1577): only the owner gets it, whoever else was picked.
+        return [str(record.owner_id)] if record.owner_id else []
     for person in targets:
         if person != record.owner_id:
             add_recipient(db, record.id, person, record.tribe_id, reason, sheet_id)

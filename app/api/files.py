@@ -55,6 +55,7 @@ from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils import text_repair, trash
+from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
@@ -87,6 +88,7 @@ from app.utils.pdf_unlock import (
 from app.utils.preview_media import safe_preview_media_type
 from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_file
 from app.utils.processing_logs import delete_password_logs, visible_processing_logs
+from app.utils.protection import LEVEL_E, LevelNotAllowed, set_manual_level
 from app.utils.start_page import invalidate_attention_counts, own_files
 from app.utils.upload_priority import bulk_reprocess, redelivery_owner
 from app.utils.user_scope import (
@@ -539,6 +541,7 @@ def list_files_api(
                 "legal_hold": f.legal_hold,
                 "is_private": f.is_private,
                 "privacy_manual_override": f.privacy_manual_override,
+                "protection_level": f.protection_level,
                 "page_completeness": f.page_completeness,
                 "superseded_by_id": f.superseded_by_id,
                 "created_at": f.created_at.isoformat() if f.created_at else None,
@@ -667,6 +670,8 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
             "legal_hold": file_record.legal_hold,
             "is_private": file_record.is_private,
             "privacy_manual_override": file_record.privacy_manual_override,
+            "protection_level": file_record.protection_level,
+            "protection_level_source": file_record.protection_level_source,
             "created_at": (file_record.created_at.isoformat() if file_record.created_at else None),
         },
         "processing_status": processing_status,
@@ -676,7 +681,11 @@ def get_file_details(request: Request, file_id: int, db: DbSession):
         "quality_level": quality["quality_level"],
         "next_quality_level": quality["next_quality_level"],
         "destinations": destinations,
-        **build_text_excerpt(file_record),
+        **(
+            {"text_excerpt": None, "text_length": 0}
+            if token_withholds_content(request, file_record)
+            else build_text_excerpt(file_record)
+        ),
     }
 
 
@@ -699,6 +708,9 @@ def set_file_privacy(request: Request, file_id: int, body: FilePrivacyRequest, d
             detail="Assign an owner before marking this document private",
         )
 
+    if file_record.protection_level == LEVEL_E and not body.is_private:
+        raise HTTPException(status_code=409, detail=translate("protection.locked", _metadata_locale(request)))
+
     revoked_links = apply_privacy_decision(
         db,
         file_record,
@@ -717,6 +729,51 @@ def set_file_privacy(request: Request, file_id: int, body: FilePrivacyRequest, d
         revoked_links,
     )
     return {"file_id": file_record.id, "is_private": file_record.is_private}
+
+
+class ProtectionLevelRequest(BaseModel):
+    """The protection level a person chose for a document."""
+
+    level: Literal["A", "B", "C", "D1", "D2", "E"]
+
+
+@router.put("/files/{file_id}/protection-level")
+@require_login
+def set_protection_level(request: Request, file_id: int, body: ProtectionLevelRequest, db: DbSession) -> dict[str, Any]:
+    """Set the protection level (#1577). Anyone who sees the document may raise it, only its owner lowers it."""
+    file_record = (
+        apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).with_for_update().first()
+    )
+    if file_record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    actor = get_current_owner_id(request)
+    is_owner = get_file_role(file_record, actor, db) == "owner"
+    before = file_record.protection_level
+    if body.level == LEVEL_E and file_record.owner_id is None and settings.multi_user_enabled:
+        # Private without an owner would mean that nobody can open it any more.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=translate("protection.needs_owner", _metadata_locale(request)),
+        )
+    try:
+        set_manual_level(db, file_record, body.level, is_owner=is_owner, actor=actor)
+    except LevelNotAllowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=translate("protection.only_owner_lowers", _metadata_locale(request)),
+        ) from None
+    db.commit()
+    if body.level == LEVEL_E:
+        queue_privacy_reconciliation([file_id])
+    queue_sidecar_refresh(file_id, db)
+    logger.info("Protection level changed: file_id=%s from=%s to=%s", file_id, before, body.level)
+    return {
+        "file_id": file_id,
+        "protection_level": body.level,
+        "protection_level_source": "manual",
+        # Someone else who sets E no longer sees the document afterwards.
+        "still_visible": is_owner or body.level != LEVEL_E,
+    }
 
 
 class TrashSelection(BaseModel):
@@ -2658,6 +2715,7 @@ def get_file_preview(
 
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
+        require_content(request, file_record)
 
         if version == "original":
             # Use the stored original_file_path first (persisted copy), then fall back to local_filename (tmp)
@@ -2757,6 +2815,7 @@ def download_file(
             archive = archive_download_path(file_record, requester)
             if not archive:
                 raise unavailable
+            require_content(request, file_record)
             return FileResponse(
                 path=archive,
                 media_type="application/pdf",
@@ -2766,6 +2825,7 @@ def download_file(
 
         if not file_record:
             raise HTTPException(status_code=404, detail=f"File with ID {file_id} not found")
+        require_content(request, file_record)
 
         if version == "original":
             # Use the stored original_file_path first (persisted copy), then fall back to local_filename (tmp)

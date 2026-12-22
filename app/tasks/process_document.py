@@ -823,6 +823,7 @@ def process_document(
             # Not a duplicate (or deduplication disabled) -> insert a new record
             logger.info(f"[{task_id}] Creating new file record in database")
             log_task_progress(task_id, "create_file_record", "in_progress", "Creating file record")
+            from app.services.document_merge import protect_new_file
             from app.utils.tribe_inbox import document_scope
 
             scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
@@ -838,6 +839,7 @@ def process_document(
                 split_parent_id=split_parent_id,
                 **scope,
             )
+            protect_new_file(db, new_record)
             db.add(new_record)
             db.commit()
             db.refresh(new_record)

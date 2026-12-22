@@ -1,9 +1,10 @@
 """Read-only tools of the remote MCP server (#1560).
 
 Every tool runs as the user who allowed the connection and sees what that user sees in the app
-(``apply_owner_filter``).  Protection levels (#1577) are not built yet; until then every document counts as D2 for
-assistants: without the ``read_fulltext`` permission given on the consent page they get header data only, no
-summary, no snippet and no text.  Documents whose owner objected to AI never leave as text either, and such
+(``apply_owner_filter``).  What they may know about a document comes from ``agent_view`` (#1577): without the
+``read_fulltext`` permission given on the consent page they get header data only, with it also summary, snippet and
+text up to level D1.  Level D2 and documents not classified yet need ``read_sensitive`` as well (connections from
+before protection levels keep reading the unclassified ones), and level E never appears.  Documents whose owner objected to AI never leave as text either, and such
 documents of other people are left out completely.
 """
 
@@ -27,19 +28,26 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
-from sqlalchemy import null
+from sqlalchemy import func, null
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app import database
 from app.config import settings
 from app.models import DocumentFact, FileRecord, TaxItem
-from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_TAX
-from app.utils.agent_sidecar import document_date
+from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_SENSITIVE, SCOPE_TAX, SCOPE_UNCLASSIFIED
 from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.cache import cache_get, cache_set
 from app.utils.document_facts import fact_to_dict
 from app.utils.meilisearch_client import MAX_ID_HITS, search_document_ids, search_snippets
+from app.utils.protection import (
+    CONTENT_LIMIT,
+    LEVEL_E,
+    SENSITIVE_LIMIT,
+    agent_view,
+    content_allowed,
+    document_date,
+)
 from app.utils.start_page import own_files
 from app.utils.tax_items import item_to_dict
 from app.utils.user_scope import apply_owner_filter
@@ -68,6 +76,7 @@ _COLUMNS = (
     FileRecord.original_filename,
     FileRecord.created_at,
     FileRecord.is_private,
+    FileRecord.protection_level,
 )
 
 
@@ -84,6 +93,19 @@ class Caller:
     @property
     def full_text(self) -> bool:
         return SCOPE_FULLTEXT in self.scopes
+
+    @property
+    def level_limit(self) -> str | None:
+        """Highest protection level whose contents this assistant may read; None without that permission."""
+        if not self.full_text:
+            return None
+        return SENSITIVE_LIMIT if SCOPE_SENSITIVE in self.scopes else CONTENT_LIMIT
+
+    def limit_for(self, row: Any) -> str | None:
+        """The limit for one document: connections from before #1577 still read documents without a level."""
+        if self.full_text and row.protection_level is None and SCOPE_UNCLASSIFIED in self.scopes:
+            return SENSITIVE_LIMIT
+        return self.level_limit
 
 
 @contextmanager
@@ -153,9 +175,10 @@ def _strings(value: Any) -> list[str]:
 class Document:
     """Header data of one document row."""
 
-    def __init__(self, row: Any, ai_allowed: bool) -> None:
+    def __init__(self, row: Any, ai_allowed: bool, level_limit: str | None = None) -> None:
         self.row = row
         self.ai_allowed = ai_allowed
+        self.level_limit = level_limit
         try:
             data = json.loads(row.ai_metadata or "{}")
         except ValueError:
@@ -173,24 +196,40 @@ class Document:
         self.received: date | None = row.created_at.date() if row.created_at else None
         self.day: date | None = self.dated or self.received
 
+    @property
+    def content_allowed(self) -> bool:
+        """Whether summary, passages and text may be returned: consent, protection level and AI switch agree."""
+        return self.level_limit is not None and self.ai_allowed and content_allowed(self.row, self.level_limit)
+
+    def withheld_reason(self) -> str | None:
+        """Why the text is missing, in words the assistant can pass on; None when it may be read."""
+        if self.level_limit is None:
+            return "The user allowed the overview only. They can connect DocuElevate again and allow reading contents."
+        if not self.ai_allowed:
+            return "AI processing is switched off for this document"
+        if self.content_allowed:
+            return None
+        if self.row.protection_level is None:
+            return "This document has no protection level yet. The user can set one on the document's page."
+        return (
+            "This document is especially sensitive (level D2). The user can connect DocuElevate again and allow "
+            "especially sensitive documents."
+        )
+
     def header(self, *, details: bool) -> dict[str, Any]:
-        """Return the fields for an answer; *details* adds the summary (needs the full-text permission)."""
+        """Return the fields for an answer; *details* adds the summary where the contents may be read."""
+        view = agent_view(self.row, self.level_limit or CONTENT_LIMIT)
         result = {
             "document_id": self.row.id,
-            "title": _clean(self.row.document_title) or _clean(self.meta.get("title")) or self.row.original_filename,
-            "date": self.dated.isoformat() if self.dated else None,
-            "received": self.received.isoformat() if self.received else None,
-            "sender": self.senders[0] if self.senders else None,
-            "recipient": self.recipient,
-            "type": self.types[0] if self.types else None,
-            "amounts": _strings(self.meta.get("monetary_amounts"))[:10],
-            "reference": _clean(self.meta.get("reference_number")),
-            "tags": self.tags[:10],
+            "title": view["title"] or self.row.original_filename,
+            **{key: view[key] for key in ("date", "received", "sender", "recipient", "type", "amounts", "reference")},
+            "tags": view["tags"],
             "private": bool(self.row.is_private),
+            "protection_level": view["protection_level"],
             "link": _link(self.row.id),
         }
-        if details and self.ai_allowed:
-            result["summary"] = _clean(self.meta.get("summary"))
+        if details and self.content_allowed:
+            result["summary"] = view.get("summary")
         return result
 
 
@@ -209,7 +248,10 @@ def _visible(caller: Caller, ids: list[int] | None = None, *, metadata: bool = T
     """
     columns = [c if metadata or c is not FileRecord.ai_metadata else null().label("ai_metadata") for c in _COLUMNS]
     query = caller.db.query(*columns).filter(
-        FileRecord.is_duplicate.is_(False), FileRecord.superseded_at.is_(None), FileRecord.deleted_at.is_(None)
+        FileRecord.is_duplicate.is_(False),
+        FileRecord.superseded_at.is_(None),
+        FileRecord.deleted_at.is_(None),
+        func.coalesce(FileRecord.protection_level, "") != LEVEL_E,
     )
     allowed = caller.db.query(FileRecord.id).filter(ai_enabled_file_condition(caller.db))
     if ids is not None:
@@ -219,7 +261,7 @@ def _visible(caller: Caller, ids: list[int] | None = None, *, metadata: bool = T
     for row in apply_owner_filter(query, caller.request).yield_per(_ROWS_AT_ONCE):
         own = not settings.multi_user_enabled or row.owner_id == caller.owner_id
         if own or row.id in ai_ids:
-            yield Document(row, row.id in ai_ids)
+            yield Document(row, row.id in ai_ids, caller.limit_for(row))
 
 
 def _documents(caller: Caller, ids: list[int]) -> dict[int, Document]:
@@ -309,8 +351,14 @@ def find_documents(
             not queries or sort != "relevance" or any((date_from, date_to, sender, recipient, document_type, tag))
         )
         with _scan_slot():
-            days = {doc.row.id: doc.day or date.min for doc in _visible(caller, metadata=metadata) if wanted(doc)}
-            hits, extra = _text_hits(caller, queries, list(days), match) if queries else ({}, {})
+            days: dict[int, date] = {}
+            withheld: set[int] = set()
+            for doc in _visible(caller, metadata=metadata):
+                if wanted(doc):
+                    days[doc.row.id] = doc.day or date.min
+                    if not doc.content_allowed:
+                        withheld.add(doc.row.id)
+            hits, extra = _text_hits(caller, queries, list(days), match, withheld) if queries else ({}, {})
         found = list(hits) if queries else list(days)
         if not queries or sort != "relevance":
             found.sort(key=lambda i: (days[i], i), reverse=sort != "oldest")
@@ -321,7 +369,7 @@ def find_documents(
         result = _kept_result(caller, [queries, *filters], search, first_page=offset == 0)
         ids = result.ids[offset : offset + limit]
         documents = _documents(caller, ids)
-        readable = [i for i in ids if i in documents and documents[i].ai_allowed] if caller.full_text else []
+        readable = [i for i in ids if i in documents and documents[i].content_allowed]
         snippets = _snippets(caller, result.hits, readable)
         page = []
         for file_id in ids:
@@ -403,9 +451,11 @@ def _snippets(caller: Caller, hits: dict[int, Hit], ids: list[int]) -> dict[int,
     return result
 
 
-def _search(query: str, ids: list[int], strategy: str) -> tuple[list[tuple[int, float]], bool]:
+def _search(
+    query: str, ids: list[int], strategy: str, header_only: bool = False
+) -> tuple[list[tuple[int, float]], bool]:
     """Search *ids* and say whether matches are missing. Too many exact matches are fetched in smaller parts."""
-    found = search_document_ids(query, ids, matching_strategy=strategy)
+    found = search_document_ids(query, ids, matching_strategy=strategy, header_only=header_only)
     if found is None:
         raise ToolError("The search service does not answer at the moment; try again later")
     if len(found) < MAX_ID_HITS or len(ids) <= MAX_ID_HITS:
@@ -413,12 +463,21 @@ def _search(query: str, ids: list[int], strategy: str) -> tuple[list[tuple[int, 
     if strategy != "all":
         return found, True
     middle = len(ids) // 2
-    first, second = _search(query, ids[:middle], strategy), _search(query, ids[middle:], strategy)
+    first = _search(query, ids[:middle], strategy, header_only)
+    second = _search(query, ids[middle:], strategy, header_only)
     return first[0] + second[0], False
 
 
-def _text_hits(caller: Caller, queries: list[str], ids: list[int], match: str) -> tuple[dict[int, Hit], dict[str, Any]]:
-    """Search *ids* for every query in every spelling; the best match comes first."""
+def _text_hits(
+    caller: Caller, queries: list[str], ids: list[int], match: str, withheld: set[int]
+) -> tuple[dict[int, Hit], dict[str, Any]]:
+    """Search *ids* for every query in every spelling; the best match comes first.
+
+    Of the *withheld* documents only title, sender, tags and the like are searched: that a word occurs in their text
+    would already tell what they are about.
+    """
+    readable = [file_id for file_id in ids if file_id not in withheld]
+    header_only = [file_id for file_id in ids if file_id in withheld]
     if not settings.enable_search:
         raise ToolError("Full-text search is switched off on this installation; use the filters without a query")
     caller.db.rollback()  # gives the connection back while the search service works
@@ -430,8 +489,10 @@ def _text_hits(caller: Caller, queries: list[str], ids: list[int], match: str) -
         label, found_ids = "none", set()
         for strategy in strategies:
             for variant in query_variants(query):
-                found, missing = _search(variant, ids, strategy)
-                incomplete = incomplete or missing
+                found, missing = _search(variant, readable, strategy)
+                more, more_missing = _search(variant, header_only, strategy, True) if header_only else ([], False)
+                found = found + more
+                incomplete = incomplete or missing or more_missing
                 for file_id, score in found:
                     found_ids.add(file_id)
                     hit = hits.setdefault(file_id, Hit(score, variant, strategy, []))
@@ -497,7 +558,7 @@ def find_in_documents(
             raise ToolError("The user allowed the overview only, not reading contents")
         patterns = {term: term_pattern(term) for term in dict.fromkeys(terms)}
         wanted = list(dict.fromkeys(document_ids))
-        documents = {key: doc for key, doc in _documents(caller, wanted).items() if doc.ai_allowed}
+        documents = {key: doc for key, doc in _documents(caller, wanted).items() if doc.content_allowed}
         found: dict[int, dict[str, Any]] = {}
         rows = caller.db.query(FileRecord.id, FileRecord.ocr_text).filter(FileRecord.id.in_(documents))
         for file_id, raw in rows.yield_per(10):
@@ -538,14 +599,10 @@ def get_document(
         result = document.header(details=caller.full_text)
         if SCOPE_TAX in caller.scopes:
             items = caller.db.query(TaxItem).filter(TaxItem.file_id == document_id, TaxItem.status != "rejected")
-            result["tax_items"] = [_tax_entry(item) for item in items.order_by(TaxItem.id)]
-        if not caller.full_text:
-            result["text_withheld"] = (
-                "The user allowed the overview only. They can connect DocuElevate again and allow reading contents."
-            )
-            return result
-        if not document.ai_allowed:
-            result["text_withheld"] = "AI processing is switched off for this document"
+            result["tax_items"] = [_tax_entry(item, document.content_allowed) for item in items.order_by(TaxItem.id)]
+        withheld = document.withheld_reason()
+        if withheld:
+            result["text_withheld"] = withheld
             return result
         facts = (
             caller.db.query(DocumentFact)
@@ -590,7 +647,7 @@ def search_passages(
                 "passage": hit["text"],
             }
             for hit in found["results"]
-            if hit["document_id"] in documents and documents[hit["document_id"]].ai_allowed
+            if hit["document_id"] in documents and documents[hit["document_id"]].content_allowed
         ]
         return {"text_notice": _TEXT_NOTICE, "passages": passages}
 
@@ -613,8 +670,11 @@ def list_values(
     with _caller("list_values") as caller:
         with _scan_slot():
             values: dict[int, set[str]] = {}
+            withheld: set[int] = set()
             for doc in _visible(caller):
                 if _in_period(doc.day, date_from, date_to):
+                    if not doc.content_allowed:
+                        withheld.add(doc.row.id)
                     listed = {
                         "sender": doc.senders,
                         "recipient": [doc.recipient] if doc.recipient else [],
@@ -624,7 +684,7 @@ def list_values(
                     values[doc.row.id] = {sys.intern(value) for value in listed if _contains(contains, [value])}
             chosen: Iterable[int] = values
             if query and query.strip():
-                chosen, _extra = _text_hits(caller, [query.strip()], list(values), "all")
+                chosen, _extra = _text_hits(caller, [query.strip()], list(values), "all", withheld)
         counts = Counter(value for file_id in chosen for value in values[file_id])
         return {
             "total": len(counts),
@@ -632,8 +692,11 @@ def list_values(
         }
 
 
-def _tax_entry(item: TaxItem) -> dict[str, Any]:
+def _tax_entry(item: TaxItem, content_allowed: bool) -> dict[str, Any]:
+    """The entry; its note can repeat the document's text and is left out when that is withheld (#1577)."""
     data = item_to_dict(item)
+    if not content_allowed:
+        data["note"] = None
     keep = ("tax_year", "category", "amount_cents", "status", "purpose", "project_label", "share_percent", "note")
     return {key: data[key] for key in keep}
 
@@ -669,7 +732,10 @@ def list_tax_items(
         items = query.order_by(TaxItem.tax_year.desc(), TaxItem.id).offset(offset).limit(limit).all()
         documents = _documents(caller, [item.file_id for item in items])
         entries = [
-            {**_tax_entry(item), "document": documents[item.file_id].header(details=False)}
+            {
+                **_tax_entry(item, documents[item.file_id].content_allowed),
+                "document": documents[item.file_id].header(details=False),
+            }
             for item in items
             if item.file_id in documents
         ]

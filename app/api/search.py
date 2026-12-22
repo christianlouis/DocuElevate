@@ -18,8 +18,10 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.agent_access import token_withholds_content
 from app.utils.hybrid_search import hybrid_rank, semantic_candidates
 from app.utils.meilisearch_client import search_documents
+from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import apply_owner_filter
 
 logger = logging.getLogger(__name__)
@@ -113,9 +115,15 @@ def search_api(
     # Keeping this as an ID allowlist also includes explicitly shared files and
     # follows the same unowned-document policy as the rest of the application.
     accessible_file_ids: list[int] | None = None
-    if settings.multi_user_enabled:
+    if settings.multi_user_enabled or is_limited_token(request):
+        # A match in the text already tells something about it, so a limited token searches only the documents whose
+        # contents it may read (#1577). It finds the others by name through GET /api/files.
         accessible_file_ids = [
-            row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()
+            row.id
+            for row in apply_owner_filter(db.query(FileRecord.id, FileRecord.protection_level), request)
+            .order_by(FileRecord.id.asc())
+            .all()
+            if not token_withholds_content(request, row)
         ]
 
     result = search_documents(
@@ -139,6 +147,9 @@ def search_api(
         return result
 
     semantic = semantic_candidates(db, request, q, mime_type=mime_type)
+    if accessible_file_ids is not None:
+        allowed = set(accessible_file_ids)
+        semantic = [item for item in semantic if item["file_id"] in allowed]
     ranked = semantic if mode == "semantic" else hybrid_rank(result["results"], semantic)
     start = (page - 1) * per_page
     page_results = ranked[start : start + per_page]

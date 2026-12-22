@@ -271,6 +271,18 @@ def delete_document(file_id: int) -> bool:
 MAX_ID_HITS = 1000
 
 
+#: Everything that can be searched except the text itself.
+_HEADER_ATTRIBUTES = [
+    "document_title",
+    "original_filename",
+    "tags",
+    "sender",
+    "recipient",
+    "document_type",
+    "correspondent",
+]
+
+
 def _id_search(query: str, file_ids: list[int], **options: Any) -> list[dict[str, Any]] | None:
     """Search within *file_ids* and return the hits, or ``None`` when the search service does not answer."""
     client = get_meilisearch_client(timeout=20)
@@ -292,17 +304,21 @@ def _id_search(query: str, file_ids: list[int], **options: Any) -> list[dict[str
 
 
 def search_document_ids(
-    query: str, file_ids: list[int], *, matching_strategy: str = "all"
+    query: str, file_ids: list[int], *, matching_strategy: str = "all", header_only: bool = False
 ) -> list[tuple[int, float]] | None:
     """Return ``(file_id, score)`` for every match within *file_ids*, best first.
 
     Unlike :func:`search_documents` this returns up to :data:`MAX_ID_HITS` matches at once without any text, and
     ``None`` instead of an empty result when the search service does not answer. Snippets for so many documents
     would make the search many times slower; get them with :func:`search_snippets` for the few that are shown.
+    With *header_only* the text of the documents is not searched (#1577).
     """
     if not file_ids:
         return []
-    hits = _id_search(query, file_ids, limit=MAX_ID_HITS, matchingStrategy=matching_strategy, showRankingScore=True)
+    options: dict[str, Any] = {"attributesToSearchOn": _HEADER_ATTRIBUTES} if header_only else {}
+    hits = _id_search(
+        query, file_ids, limit=MAX_ID_HITS, matchingStrategy=matching_strategy, showRankingScore=True, **options
+    )
     if hits is None:
         return None
     return [(int(hit["file_id"]), float(hit.get("_rankingScore") or 0.0)) for hit in hits]

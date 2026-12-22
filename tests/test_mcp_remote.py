@@ -57,7 +57,7 @@ def documents(db_session):
         for user in users:
             db_session.add(TribeMembership(tenant_id="t1", tribe_id=tribe, user_id=user))
 
-    def add(file_id, owner, tribe, *, private=False, **meta):
+    def add(file_id, owner, tribe, *, private=False, level="C", **meta):
         fields = {"filename": "2026-02-01_Invoice", "absender": "Water Works", "document_type": "Invoice"} | meta
         db_session.add(
             FileRecord(
@@ -66,6 +66,7 @@ def documents(db_session):
                 tenant_id="t1",
                 tribe_id=tribe,
                 is_private=private,
+                protection_level=level,
                 filehash=f"h{file_id}",
                 local_filename=f"/tmp/{file_id}.pdf",
                 original_filename=f"{file_id}.pdf",
@@ -111,7 +112,7 @@ def start(client, client_id, **extra):
         "code_challenge": CHALLENGE,
         "code_challenge_method": "S256",
         "state": "st&te",
-        "scope": "read read_fulltext tax:read offline_access",
+        "scope": "read read_fulltext read_sensitive tax:read offline_access",
         "resource": f"{BASE}/mcp",
     } | extra
     response = client.get("/authorize", params=params, follow_redirects=False)
@@ -499,7 +500,7 @@ def test_filters_and_pages(client, db_session, documents):
 def test_word_search_tries_spellings_then_some_words(client, db_session, documents, monkeypatch):
     calls = []
 
-    def search(query, file_ids, *, matching_strategy="all"):
+    def search(query, file_ids, *, matching_strategy="all", header_only=False):
         calls.append((query, matching_strategy))
         assert 4 not in file_ids and 5 not in file_ids
         return [(2, 0.9)] if matching_strategy == "last" else []
@@ -599,13 +600,79 @@ def test_tax_items_belong_to_the_owner(client, db_session, documents):
     assert call(client, tokens, "list_tax_items")["items"] == []
 
 
+# -- protection levels (#1577) ------------------------------------------------
+
+
+def set_level(db, file_id, level):
+    db.get(FileRecord, file_id).protection_level = level
+    db.commit()
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("level", ["D2", None])
+def test_sensitive_contents_need_their_own_release(client, db_session, documents, monkeypatch, level):
+    """Level D2 and documents without a level: header data only, unless the user released these too."""
+    set_level(db_session, 1, level)
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0)])
+    monkeypatch.setattr(mcp_tools, "search_snippets", lambda q, ids, **k: {1: "SECRET-TEXT-1"})
+    hits = {"results": [{"document_id": 1, "text": "SECRET-TEXT-1"}]}
+    monkeypatch.setattr("app.api.knowledge._search_knowledge", lambda *a: hits)
+    _, tokens, _ = connect(client, db_session, access="full")
+    results = [
+        call(client, tokens, "find_documents", query="water"),
+        call(client, tokens, "get_document", document_id=1),
+        call(client, tokens, "search_passages", question="water"),
+    ]
+    assert results[0]["documents"][0]["title"] == "Document 1"
+    assert results[1]["protection_level"] == level
+    assert "text_withheld" in results[1]
+    assert "SECRET-TEXT" not in str(results) and "SUMMARY" not in str(results)
+
+    _, tokens, _ = connect(client, db_session, access="sensitive")
+    assert "read_sensitive" in tokens["scope"].split()
+    assert "SECRET-TEXT-1" in call(client, tokens, "get_document", document_id=1)["document_text"]
+
+
+@pytest.mark.security
+def test_level_e_does_not_exist_for_assistants(client, db_session, documents):
+    set_level(db_session, 1, "E")
+    _, tokens, _ = connect(client, db_session, access="sensitive")
+    assert ids(call(client, tokens, "find_documents")) == {2, 3}
+    assert isinstance(call(client, tokens, "get_document", document_id=1), str)
+    assert call(client, tokens, "list_tax_items")["items"] == []
+
+
+@pytest.mark.security
+def test_connections_from_before_levels_read_unclassified_documents_only(client, db_session, documents):
+    """They keep documents without a level, also after a refresh, but get no document classified as D2."""
+    set_level(db_session, 1, None)
+    set_level(db_session, 2, "D2")
+    client_id, tokens, _ = connect(client, db_session)
+    db_session.query(McpOAuthGrant).update({McpOAuthGrant.reads_unclassified: True})
+    db_session.commit()
+    tokens = refresh(client, client_id, tokens["refresh_token"]).json()
+    assert "internal" not in tokens["scope"]
+    assert "document_text" in call(client, tokens, "get_document", document_id=1)
+    assert "text_withheld" in call(client, tokens, "get_document", document_id=2)
+
+
+@pytest.mark.security
+def test_internal_permission_cannot_be_requested(client, db_session, documents):
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    response = decide(client, consent_value(start(client, client_id, scope="read internal:read_unclassified")))
+    code = parse_qs(urlsplit(response.headers["location"]).query)["code"][0]
+    client.cookies.clear()
+    assert token_request(client, client_id, code).json()["scope"] == "read"
+
+
 # -- control over the search ---------------------------------------------------
 
 
 def test_several_queries_and_match_modes(client, db_session, documents, monkeypatch):
     found = {("water", "all"): [1, 2], ("4711", "all"): [2], ("loose words", "last"): [3]}
 
-    def search(query, file_ids, *, matching_strategy="all"):
+    def search(query, file_ids, *, matching_strategy="all", header_only=False):
         return [(i, 0.5) for i in found.get((query, matching_strategy), []) if i in file_ids]
 
     monkeypatch.setattr(mcp_tools, "search_document_ids", search)
@@ -631,9 +698,9 @@ def test_large_result_sets_are_complete(monkeypatch, db_session):
     caller = mcp_tools.Caller(OWNER, [], None, None, db_session)
     monkeypatch.setattr(mcp_tools, "MAX_ID_HITS", 10)
     monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(n, 1.0) for n in i[:10]])
-    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "all")
+    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "all", set())
     assert set(hits) == set(range(95)) and "incomplete" not in extra
-    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "some")
+    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "some", set())
     assert len(hits) == 10 and "incomplete" in extra
 
 
@@ -680,6 +747,31 @@ def test_find_in_documents_shows_context_and_respects_access(client, db_session,
     assert document["counts"] == {"Beispielstraße 12": 1, "Zeitraum": 1, "Beispielstr. 14": 0}
     assert "01.01.2025 - 31.12.2025" in document["passages"][1]["text"]
     assert "yyy" not in document["passages"][0]["text"]
+
+
+@pytest.mark.parametrize("level", ["D2", None])
+def test_withheld_text_cannot_be_probed(client, db_session, documents, monkeypatch, level):
+    """Neither a search hit nor find_in_documents tells whether a word occurs in a text the assistant may not read."""
+    db_session.query(FileRecord).update({"protection_level": "B", "ocr_text": "diagnosis"})
+    db_session.query(FileRecord).filter(FileRecord.id == 2).update({"protection_level": level})
+    db_session.commit()
+    searched = []
+
+    def search(query, file_ids, *, matching_strategy="all", header_only=False):
+        searched.append((header_only, tuple(file_ids)))
+        return [] if header_only else [(file_id, 1.0) for file_id in file_ids]
+
+    monkeypatch.setattr(mcp_tools, "search_document_ids", search)
+    _, tokens, _ = connect(client, db_session)
+    assert ids(call(client, tokens, "find_documents", query="diagnosis")) == {1, 3}
+    assert {file_ids for header_only, file_ids in searched if header_only} == {(2,)}
+    assert all(2 not in file_ids for header_only, file_ids in searched if not header_only)
+    searched.clear()
+    senders = call(client, tokens, "list_values", field="tag", query="diagnosis")["values"]
+    assert {value["documents"] for value in senders} == {2}
+    assert all(2 not in file_ids for header_only, file_ids in searched if not header_only)
+    result = call(client, tokens, "find_in_documents", document_ids=[1, 2], terms=["diagnosis", "absent"])
+    assert ids(result) == {1} and result["not_readable"] == [2]
 
 
 @pytest.fixture()
@@ -752,6 +844,9 @@ def test_id_search_asks_for_snippets_only_for_the_page(monkeypatch):
     assert meilisearch_client.search_snippets("x", [7]) == {7: "a b"}
     assert "attributesToCrop" not in asked[0]
     assert asked[1]["limit"] == 1
+    meilisearch_client.search_document_ids("x", [7], header_only=True)
+    assert "attributesToSearchOn" not in asked[0]
+    assert "ocr_text" not in asked[2]["attributesToSearchOn"]
 
 
 # -- a real client -------------------------------------------------------------

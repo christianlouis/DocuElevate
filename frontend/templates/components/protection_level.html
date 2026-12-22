@@ -1,0 +1,30 @@
+{# Protection level of the document (#1577): badge for everyone, control to change it.
+   Needs file, current_user_role and /static/js/protection-level.js. #}
+{% set levels = ["A", "B", "C", "D1", "D2", "E"] %}
+{% set level = file.protection_level if file.protection_level in levels else none %}
+{% set may_lower = current_user_role == "owner" %}
+{% set tone = {"C": "bg-amber-100 text-amber-900", "D1": "bg-amber-100 text-amber-900",
+               "D2": "bg-red-100 text-red-900", "E": "bg-red-100 text-red-900"}.get(level, "bg-gray-100 text-gray-800") %}
+<span id="protection-badge" class="inline-block rounded-full px-2 py-0.5 text-sm font-medium {{ tone }}">{{ _("protection." ~ (level | lower)) if level else _("protection.none") }}</span>
+{% if file.protection_level_source == "manual" %}<small class="text-gray-600">({{ _("protection.manual") }})</small>{% endif %}
+{% if may_lower or level != "E" %}
+<details class="mt-1">
+  <summary class="cursor-pointer text-sm">{{ _("protection.change") }}</summary>
+  <div id="protection-form" class="mt-2 text-sm" data-file-id="{{ file.id }}"
+       data-confirm="{{ "" if may_lower else _("protection.confirm_e") }}" data-failed="{{ _("protection.failed") }}">
+    <select id="protection-level" aria-label="{{ _("protection.label") }}" aria-describedby="protection-hint"
+            class="max-w-full rounded border border-gray-300 bg-white px-2 py-1 text-gray-900">
+      {% for item in levels %}
+      {% if may_lower or loop.index0 >= levels.index(level or "D2") %}
+      <option value="{{ item }}" {% if item == (level or "D2") %}selected{% endif %}>{{ _("protection." ~ (item | lower)) }}</option>
+      {% endif %}
+      {% endfor %}
+    </select>
+    <button type="button" id="protection-save" class="rounded border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-900">{{ _("protection.save") }}</button>
+    <p id="protection-hint" class="mt-2 text-gray-600">
+      {{ _("protection.hint") }} {{ _("protection.hint_e") }}{% if not may_lower %} {{ _("protection.hint_raise") }}{% endif %}
+    </p>
+    <p id="protection-error" role="alert" class="mt-1 text-red-800" hidden></p>
+  </div>
+</details>
+{% endif %}

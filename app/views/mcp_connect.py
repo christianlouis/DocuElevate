@@ -12,6 +12,7 @@ from app.mcp_remote import connector_url, remote_mcp_enabled
 from app.services.mcp_oauth import (
     CONSENT_PATH,
     SCOPE_FULLTEXT,
+    SCOPE_SENSITIVE,
     SCOPE_TAX,
     active_grants,
     create_grant,
@@ -87,6 +88,7 @@ def _consent_form(request: Request, consent: dict, value: str, *, missing_choice
         local_app=is_loopback(uri),
         account=user.get("email") or user.get("preferred_username") or user.get("name"),
         offers_full_text=not requested or SCOPE_FULLTEXT in requested,
+        offers_sensitive=not requested or {SCOPE_FULLTEXT, SCOPE_SENSITIVE} <= set(requested),
         offers_tax=not requested or SCOPE_TAX in requested,
         missing_choice=missing_choice,
     )
@@ -97,7 +99,7 @@ def consent_decision(
     request: Request,
     value: Annotated[str, Form(alias="request", max_length=8000)],
     decision: Annotated[Literal["allow", "deny"], Form()],
-    access: Annotated[Literal["overview", "full"] | None, Form()] = None,
+    access: Annotated[Literal["overview", "full", "sensitive"] | None, Form()] = None,
     db: Session = Depends(get_db),
 ) -> Response:
     """Store the decision and send the browser back to the assistant."""
@@ -112,7 +114,7 @@ def consent_decision(
     elif access is None:
         return _consent_form(request, consent, value, missing_choice=True)
     else:
-        target = create_grant(db, owner_id, consent, full_text=access == "full")
+        target = create_grant(db, owner_id, consent, full_text=access != "overview", sensitive=access == "sensitive")
     return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
 
 

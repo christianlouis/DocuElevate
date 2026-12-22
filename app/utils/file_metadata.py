@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.config import settings
 from app.models import FileRecord
 from app.utils.filename_utils import sanitize_filename
+from app.utils.protection import raise_from_metadata
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300, pattern=r"^[^\x00]*$")]
 Tag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60, pattern=r"^[^\x00]*$")]
@@ -99,6 +100,7 @@ def apply_metadata_patch(file: FileRecord, patch: MetadataPatch, now: datetime |
     metadata["edited_at"] = (now or datetime.now(timezone.utc)).isoformat()
     file.ai_metadata = json.dumps(metadata, ensure_ascii=False)
     file.document_title = document_title(metadata, file.original_filename)
+    raise_from_metadata(file, metadata)
 
     if file.processed_file_path:
         pdf = Path(file.processed_file_path)

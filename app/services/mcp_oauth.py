@@ -43,9 +43,13 @@ logger = logging.getLogger(__name__)
 
 SCOPE_READ = "read"
 SCOPE_FULLTEXT = "read_fulltext"
+#: Contents of especially sensitive documents (level D2) and of documents not classified yet (#1577).
+SCOPE_SENSITIVE = "read_sensitive"
 SCOPE_TAX = "tax:read"
+#: Internal, never granted or advertised: see ``McpOAuthGrant.reads_unclassified``.
+SCOPE_UNCLASSIFIED = "internal:read_unclassified"
 #: Everything an assistant can ask for. There is no scope that changes anything.
-SUPPORTED_SCOPES = (SCOPE_READ, SCOPE_FULLTEXT, SCOPE_TAX)
+SUPPORTED_SCOPES = (SCOPE_READ, SCOPE_FULLTEXT, SCOPE_SENSITIVE, SCOPE_TAX)
 
 CONSENT_PATH = "/oauth/consent"
 #: How long the consent page may stay open (includes signing in).
@@ -147,13 +151,19 @@ def redirect_with(uri: str, **params: str | None) -> str:
     return f"{uri}{'&' if urlsplit(uri).query else '?'}{query}"
 
 
-def create_grant(db: Session, owner_id: str, consent: dict[str, Any], *, full_text: bool) -> str:
-    """Store the user's permission and return the address that hands the one-time code to the assistant."""
+def create_grant(
+    db: Session, owner_id: str, consent: dict[str, Any], *, full_text: bool, sensitive: bool = False
+) -> str:
+    """Store the user's permission and return the address that hands the one-time code to the assistant.
+
+    *sensitive* also releases the contents of level D2 and of documents without a level; it needs *full_text*.
+    """
+    withheld = (
+        set() if full_text and sensitive else {SCOPE_SENSITIVE} if full_text else {SCOPE_FULLTEXT, SCOPE_SENSITIVE}
+    )
     requested = set(consent.get("scopes") or SUPPORTED_SCOPES)
     scopes = [
-        scope
-        for scope in SUPPORTED_SCOPES
-        if scope == SCOPE_READ or (scope in requested and (scope != SCOPE_FULLTEXT or full_text))
+        scope for scope in SUPPORTED_SCOPES if scope == SCOPE_READ or (scope in requested and scope not in withheld)
     ]
     code = secrets.token_urlsafe(32)
     now = _now()
@@ -195,6 +205,7 @@ def active_grants(db: Session, owner_id: str) -> list[dict[str, Any]]:
             "name": row.client_name or row.redirect_host,
             "host": row.redirect_host,
             "full_text": SCOPE_FULLTEXT in json.loads(row.scopes),
+            "sensitive": SCOPE_SENSITIVE in json.loads(row.scopes),
             "created_at": row.created_at,
             "last_used_at": row.last_used_at,
         }
@@ -440,10 +451,13 @@ class McpOAuthProvider:
                 return None
             if _aware(row.access_expires_at) < now or deletion_blocked(db, row.owner_id):
                 return None
+            scopes = json.loads(row.scopes)
+            if row.reads_unclassified and SCOPE_FULLTEXT in scopes:
+                scopes.append(SCOPE_UNCLASSIFIED)
             found = AccessToken(
                 token=token,
                 client_id=row.client_id,
-                scopes=json.loads(row.scopes),
+                scopes=scopes,
                 expires_at=_timestamp(row.access_expires_at),
                 resource=row.resource,
                 subject=row.owner_id,

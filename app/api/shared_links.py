@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import FileRecord, SharedLink
+from app.utils.i18n import translate
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
 
 logger = logging.getLogger(__name__)
@@ -272,6 +273,9 @@ async def create_shared_link(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     if get_file_role(file_record, owner_id, db) != "owner":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+
+    if file_record.protection_level == "E":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=translate("protection.locked", None))
 
     token = _generate_token()
     expires_at = None

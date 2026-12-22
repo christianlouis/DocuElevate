@@ -1,3 +1,8 @@
+## 2026-12-22 - Tax folder ignored the private flag for older shares
+**Vulnerability:** A document shared with somebody and made private later kept showing its title, sender, date and tax entries in that person's tax folder and export. Merged files were public until their proposal was opened, and parts cut out of a private stack started without the private flag.
+**Learning:** A query that joins `FileShare` itself does not get the checks of `apply_owner_filter`, and a document made from others starts with the defaults.
+**Prevention:** Add `is_private` to every query on `FileShare`. Create files made from other files through `protect_new_file`, before the first commit.
+
 ## 2026-12-21 - Keep the parts of a private scan private
 **Vulnerability:** Splitting a stack scan placed each part in the owner's Tribe with the default visibility. Parts of a scan marked private became readable for the whole Tribe, and the AI lock of a deleted source was lost.
 **Learning:** A document made from another document is a copy of its content and needs the same protection, even though it is a new row.
@@ -371,6 +376,11 @@ rights: it could delete documents, confirm tax items, change settings or mint fu
 request against `app/utils/token_scopes.py` (`ROUTE_SCOPES`); routes not listed are denied for limited tokens
 (default deny), unreadable stored scopes fail closed. Limited tokens need an expiry of at most 365 days,
 cannot use the token API and only propose tax items. Tests in `test_token_scopes.py`.
+
+## 2026-12-21 - Agents got the same contents for every kind of document (#1577)
+**Vulnerability:** A limited API token, an MCP connection or a companion file treated a therapy bill like an electricity bill. Whoever allowed "contents" released every document.
+**Learning:** A scope says what an agent may do, not which documents are too sensitive for it. Each way out (REST, MCP, files in the cloud) had its own idea of what is harmless.
+**Prevention:** `files.protection_level` with one view for agents, `app.utils.protection.agent_view`. D2 and unclassified documents give header data only unless `read_sensitive` was granted, level E gives nothing. REST routes that return contents call `require_content`; `apply_owner_filter` hides level E from limited tokens. AI and rules only raise a level, only the owner lowers it. Tests in `test_protection.py`.
 
 ## 2026-12-22 - Embedded PDF mistaken for the uploaded document (#1703)
 **Vulnerability:** PDF recovery tools could pick a PDF embedded in a mislabelled ZIP archive or XML file

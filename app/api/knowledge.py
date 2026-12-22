@@ -19,9 +19,11 @@ from app.auth import get_current_user, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
+from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
 from app.utils.features import require_feature
 from app.utils.similarity import embedding_signature
+from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.utils.vector_index import collection_name
 
@@ -554,7 +556,16 @@ def _search_knowledge(request: Request, body: KnowledgeSearchRequest, db: Sessio
 def search_knowledge(request: Request, body: KnowledgeSearchRequest, db: DbSession) -> dict[str, Any]:
     """Return source-backed document passages visible to the caller."""
     require_ai_for_request(request, db)
-    return _search_knowledge(request, body, db)
+    found = _search_knowledge(request, body, db)
+    if is_limited_token(request):
+        records = _accessible_records(db, request, [int(hit["document_id"]) for hit in found["results"]])
+        # A passage or its score tells about the text, so documents the token may not read are left out (#1577).
+        found["results"] = [
+            hit
+            for hit in found["results"]
+            if hit["document_id"] in records and not token_withholds_content(request, records[hit["document_id"]])
+        ]
+    return found
 
 
 def _rag_retrieval_query(body: KnowledgeChatRequest) -> str:
@@ -896,6 +907,7 @@ def get_knowledge_document(request: Request, file_id: int, db: DbSession) -> dic
     record = apply_owner_filter(query, request).first()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+    require_content(request, record)
     return {
         "document_id": record.id,
         "title": record.document_title,
