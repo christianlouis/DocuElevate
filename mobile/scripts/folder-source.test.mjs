@@ -176,3 +176,30 @@ test("a folder without new files does not wait for the others", async () => {
   const out = await folder.syncFolder(fake.deps, undefined, () => assert.fail("must not queue"));
   assert.equal(out.result.uploaded, 0);
 });
+
+test("a file that never finishes reading counts as failed and the rest goes up", async () => {
+  const fake = fakeDeps({
+    entries: [entry("stuck.eml"), entry("nocopy.pdf"), entry("ok.pdf")],
+    state: { confirmed: true, seen: {} },
+  });
+  const { hash, copy } = fake.deps;
+  fake.deps.fileTimeoutMs = 20;
+  fake.deps.hash = (path) => (path === "stuck.eml" ? new Promise(() => {}) : hash(path));
+  fake.deps.copy = (path) => (path === "nocopy.pdf" ? new Promise(() => {}) : copy(path));
+  const out = await folder.syncFolder(fake.deps);
+  assert.deepEqual(out.result, { uploaded: 1, duplicates: 0, failed: 2, skipped: 0 });
+  assert.deepEqual(Object.keys(fake.state.seen), ["ok.pdf"]);
+});
+
+test("removing the folder stops the run after the current file", async () => {
+  const fake = fakeDeps({ entries: [entry("a.pdf"), entry("b.pdf")], state: { confirmed: true, seen: {} } });
+  fake.deps.cancelled = () => fake.calls.uploads.length > 0;
+  const out = await folder.syncFolder(fake.deps);
+  assert.equal(out.result.uploaded, 1);
+  assert.equal(fake.calls.uploads.length, 1);
+});
+
+test("the iCloud Drive root gets a readable name", () => {
+  assert.equal(folder.displayName("com~apple~CloudDocs"), "iCloud Drive");
+  assert.equal(folder.displayName("Downloads"), "Downloads");
+});
