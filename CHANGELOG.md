@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.40 (2026-12-22)
+
+### Bug Fixes
+
+- **cli**: Leave empty files out of relink-files
+  ([#1784](https://github.com/christianlouis/DocuElevate/pull/1784),
+  [`49fe6bd`](https://github.com/christianlouis/DocuElevate/commit/49fe6bd9327557affac83f7e49475ec3b3da599e))
+
+
 ## v0.274.39 (2026-12-22)
 
 ### Documentation
