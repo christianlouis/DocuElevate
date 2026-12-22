@@ -2567,7 +2567,7 @@
   "setup.ai_api_key_label": "API-Schlüssel (OpenAI / Azure / LiteLLM)",
   "setup.ai_model_description": "Modell, das verwendet wird, wenn AI_MODEL nicht gesetzt ist, zum Beispiel gpt-4o-mini",
   "setup.ai_model_label": "Standardmodell",
-  "setup.ai_optional_hint": "Optional: Fahre ohne Schlüssel fort und richte KI später ein. Bis dahin arbeitet die Dokumentenverarbeitung mit eingeschränkten KI-Funktionen.",
+  "setup.ai_optional_hint": "Optional: Fahre ohne Schlüssel fort und richte KI später ein. Bis dahin arbeitet die Dokumentenverarbeitung mit eingeschränkten KI-Funktionen. Die Adresse eines Ollama-Servers und die Schlüssel anderer Anbieter trägst du nach der Anmeldung unter Administration → Einstellungen ein.",
   "setup.ai_provider_description": "KI-Anbieter für Metadatenextraktion und OCR-Nachbearbeitung",
   "setup.ai_provider_label": "KI-Anbieter",
   "setup.auto_generate": "Automatisch erzeugen (empfohlen)",

@@ -2611,7 +2611,7 @@
   "setup.ai_api_key_label": "API key (OpenAI / Azure / LiteLLM)",
   "setup.ai_model_description": "Model used when AI_MODEL is not set, for example gpt-4o-mini",
   "setup.ai_model_label": "Default model",
-  "setup.ai_optional_hint": "Optional: continue without a key and configure AI later. Document processing will use reduced AI capabilities until then.",
+  "setup.ai_optional_hint": "Optional: continue without a key and configure AI later. Document processing will use reduced AI capabilities until then. The address of an Ollama server and the keys of other providers are set after sign-in, under Admin → Settings.",
   "setup.ai_provider_description": "AI provider for metadata extraction and OCR refinement",
   "setup.ai_provider_label": "AI provider",
   "setup.auto_generate": "Generated automatically (recommended)",
