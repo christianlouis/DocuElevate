@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.51 (2026-12-22)
+
+### Features
+
+- **projects**: Collect the documents of a house or another matter
+  ([#1798](https://github.com/christianlouis/DocuElevate/pull/1798),
+  [`5c18349`](https://github.com/christianlouis/DocuElevate/commit/5c183496bfed78dbdf211db000eb569aced9e29e))
+
+
 ## v0.274.50 (2026-12-22)
 
 ### Bug Fixes
