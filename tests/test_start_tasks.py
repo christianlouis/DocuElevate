@@ -24,13 +24,25 @@ def _card(ctx: StartContext, key: str) -> dict:
 @pytest.mark.unit
 def test_registry_order_and_unique_keys() -> None:
     keys = [task.key for task in START_TASKS]
-    assert keys == ["scan", "review", "questions", "upload", "find", "tribe", "tax", "deadlines", "setup", "admin"]
+    assert keys == [
+        "scan",
+        "review",
+        "questions",
+        "upload",
+        "find",
+        "places",
+        "tribe",
+        "tax",
+        "deadlines",
+        "setup",
+        "admin",
+    ]
     assert len(set(keys)) == len(keys)
 
 
 @pytest.mark.unit
 def test_minimal_user_sees_scan_upload_and_find() -> None:
-    assert _keys(StartContext()) == ["scan", "upload", "find"]
+    assert _keys(StartContext()) == ["scan", "upload", "find", "places"]
 
 
 @pytest.mark.unit

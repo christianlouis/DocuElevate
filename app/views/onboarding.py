@@ -7,10 +7,13 @@ from typing import Any
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
 from app.config import Settings
 from app.config import settings as _settings
-from app.models import UserIntegration, UserProfile
+from app.models import IntegrationType, Tribe, UserImapAccount, UserIntegration, UserProfile
 from app.services.bootstrap_admin import needs_own_admin_account
+from app.services.document_places import places_for
+from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.ai_provider import is_ai_provider_configured
 from app.utils.config_validator.providers import get_provider_status
 from app.utils.features import feature_availability, home_mode
@@ -125,6 +128,42 @@ def _home_context(request: Request, user: dict, profile: UserProfile | None, nee
     }
 
 
+def _own_mail_addresses(db: Session, owner_id: str) -> list[str]:
+    """Return the mailboxes DocuElevate reads for this person (only names that are mail addresses)."""
+    names = [
+        row[0]
+        for row in db.query(UserImapAccount.username)
+        .filter(UserImapAccount.owner_id == owner_id, UserImapAccount.is_active.is_(True))
+        .all()
+    ]
+    for (config,) in db.query(UserIntegration.config).filter(
+        UserIntegration.owner_id == owner_id,
+        UserIntegration.integration_type == IntegrationType.IMAP,
+        UserIntegration.is_active.is_(True),
+    ):
+        try:
+            parsed = json.loads(str(config or "{}"))
+        except ValueError:
+            continue
+        if isinstance(parsed, dict):
+            names.append(parsed.get("username"))
+    return sorted({str(name) for name in names if name and "@" in str(name)})
+
+
+def _member_context(request: Request, db: Session, owner_id: str, profile: UserProfile | None, tribe: Tribe) -> dict:
+    """Build the welcome page of someone who was invited into *tribe* (#1597)."""
+    name = str(profile.display_name or "") if profile else ""
+    return {
+        "request": request,
+        "greeting_name": "" if "@" in name else name,
+        "tribe_name": tribe.name,
+        "mail_addresses": _own_mail_addresses(db, owner_id),
+        "places": places_for(db, owner_id),
+        "terms_version": CURRENT_TERMS_VERSION,
+        "privacy_version": CURRENT_PRIVACY_VERSION,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Route
 # ---------------------------------------------------------------------------
@@ -133,7 +172,7 @@ def _home_context(request: Request, user: dict, profile: UserProfile | None, nee
 @router.get("/onboarding", include_in_schema=False)
 @require_login
 async def onboarding_page(request: Request, db: Session = Depends(get_db)):
-    """Render the multi-step onboarding wizard.
+    """Render the multi-step onboarding wizard, or a short welcome for someone who was invited into a Tribe.
 
     Redirects to ``/upload`` when the user has already completed onboarding.
     """
@@ -148,6 +187,12 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
             from starlette.responses import RedirectResponse
 
             return RedirectResponse(url="/upload", status_code=302)
+
+    invited_to = tribe_joined_as_guest(db, user_id) if not needs_account else None
+    if invited_to is not None:
+        return templates.TemplateResponse(
+            "onboarding_member.html", _member_context(request, db, user_id, profile, invited_to)
+        )
 
     if home_mode():
         return templates.TemplateResponse("onboarding_home.html", _home_context(request, user, profile, needs_account))

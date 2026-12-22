@@ -235,6 +235,30 @@ def finish_pending_invitation(request: Request, db: Session) -> None:
     request.session["redirect_after_login"] = INVITE_PATH
 
 
+def tribe_joined_as_guest(db: Session, user_id: str | None) -> Tribe | None:
+    """Return the shared Tribe that *user_id* was brought into by someone else, or ``None``.
+
+    That is a Tribe whose invitation the person accepted, or one where an admin added them as a member. Whoever
+    created a Tribe is its admin without an invitation and set it up themselves. The newest Tribe wins.
+    """
+    if not user_id:
+        return None
+    rows = (
+        db.query(TribeMembership, Tribe)
+        .join(Tribe, Tribe.id == TribeMembership.tribe_id)
+        .filter(TribeMembership.user_id == user_id)
+        .order_by(TribeMembership.id.desc())
+        .all()
+    )
+    shared = [(member, tribe) for member, tribe in rows if tribe.id != personal_tribe_id(user_id, tribe.tenant_id)]
+    if not shared:
+        return None
+    accepted = {
+        row[0] for row in db.query(TribeInvitation.tribe_id).filter(TribeInvitation.accepted_by == user_id).all()
+    }
+    return next((tribe for member, tribe in shared if member.role != "admin" or tribe.id in accepted), None)
+
+
 def tribe_name(db: Session, tribe_id: str) -> str:
     """Return the name of a Tribe for display."""
     return db.query(Tribe.name).filter(Tribe.id == tribe_id).scalar() or ""

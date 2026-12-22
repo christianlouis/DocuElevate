@@ -81,6 +81,7 @@ when it has something for you:
 | **Check documents** | when documents failed, wait for review or were not filed everywhere, or a destination is paused | the work list with the most documents (`/attention/review`, `/attention/failed` or `/attention/delivery`) |
 | **Upload** | always | the upload page |
 | **Find a document** | when full text search is set up | a search field that opens the search page |
+| **Where are my documents?** | always | the list of folders your documents are filed in (`/account/places`) |
 | **Manage Tribe** | when you are an admin of a Tribe | your Tribe's inbox when documents wait for an assignment, else its management page; with several Tribes the list of them |
 | **Prepare taxes** | January to July, when tax and deadlines are switched on | last year's tax folder |
 | **Deadlines** | when dates or payments are overdue or due within 14 days | the deadlines list |
@@ -225,6 +226,7 @@ button above the page) leads to its sections:
 | **Profile** | `/account/profile` | Picture, name, contact email, language, theme, password, signed-in sessions |
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
 | **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
+| **Where your documents are** | `/account/places` | The folders your documents are filed in, with a link where the service has one. It says so when a folder is in someone else's account and has to be shared with you |
 | **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
 | **API tokens** | `/account/api-tokens` | Tokens for scripts and other tools |
 | **Shared links** | `/account/shared-links` | Links you created to share single documents |
@@ -621,6 +623,10 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 **Don't split** keeps the scan in one piece, **Later** puts it aside. Pages marked "Left out" are separator sheets or blank pages; open one and click **Keep this page** if it belongs to a document. Split scans and their documents are listed under **Split**.
 
 **Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.
+
+**First visit after an invitation.** Invited people do not see the setup wizard. One page tells them how their mail gets here, where their documents are and that they have nothing to set up. The button leads to their documents. People who create their own account still get the full wizard.
+
+![Welcome page for an invited member, in German](images/welcome-member.png)
 
 **Members without a sign-in.** Someone can be a member with documents and destinations before they ever sign in. The member list then says "no sign-in yet". **Give access** sends that person an invitation mail. They open the link and continue with Google or Apple; from then on that sign-in opens the existing profile. Their Google or Apple address may differ from the invited address. Only the link in the mail can do this, not the link a Tribe admin copies, so nobody else can take over the profile. It needs Google or Apple sign-in on this instance ([setup](SocialLoginSetup.md)) and working mail.
 
