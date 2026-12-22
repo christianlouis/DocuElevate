@@ -6,48 +6,6 @@ import pytest
 
 
 @pytest.mark.unit
-class TestExchangeDropboxToken:
-    """Tests for POST /dropbox/exchange-token endpoint."""
-
-    @patch("app.api.dropbox.exchange_oauth_token")
-    def test_exchange_token_success(self, mock_exchange):
-        """Test successful token exchange."""
-        mock_exchange.return_value = {
-            "refresh_token": "refresh_token_value",
-            "access_token": "access_token_value",
-            "expires_in": 14400,
-        }
-
-        # Response should include refresh_token, access_token, expires_in
-        pass
-
-    @patch("app.api.dropbox.exchange_oauth_token")
-    def test_exchange_token_without_expires_in(self, mock_exchange):
-        """Test token exchange without expires_in field."""
-        mock_exchange.return_value = {
-            "refresh_token": "refresh_token_value",
-            "access_token": "access_token_value",
-        }
-
-        # Should use default expires_in of 14400
-        pass
-
-    @patch("app.api.dropbox.exchange_oauth_token")
-    def test_exchange_token_calls_oauth_helper(self, mock_exchange):
-        """Test that exchange_oauth_token is called correctly."""
-        mock_exchange.return_value = {
-            "refresh_token": "token",
-            "access_token": "access",
-            "expires_in": 3600,
-        }
-
-        # Should call with provider_name="Dropbox"
-        # Should call with correct token_url
-        # Should pass payload with all form data
-        pass
-
-
-@pytest.mark.unit
 class TestUpdateDropboxSettings:
     """Tests for POST /dropbox/update-settings endpoint."""
 

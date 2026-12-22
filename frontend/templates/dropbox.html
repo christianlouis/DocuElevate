@@ -151,7 +151,7 @@
 
       <div>
         <label for="app-secret" class="block text-sm font-medium text-gray-700">App Secret <span class="text-red-500" aria-hidden="true">*</span></label>
-        <input type="password" id="app-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Enter your Dropbox app secret" value="{{ app_secret_value }}">
+        <input type="password" id="app-secret" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="{{ 'Already saved. Leave empty to keep it.' if app_secret_set else 'Enter your Dropbox app secret' }}" autocomplete="off">
       </div>
 
       {% if not user_mode %}
@@ -213,28 +213,9 @@
           </button>
         </div>
 
-        <!-- Configuration for Worker Nodes section (admin only) -->
-        <div class="mt-6 p-4 bg-gray-100 rounded-md">
-          <h3 class="font-medium text-lg mb-2">Configuration for Worker Nodes</h3>
-          <p class="text-sm text-gray-600 mb-3">
-            Copy these environment variables to configure all worker nodes:
-          </p>
-
-          <div class="relative">
-            <pre id="env-vars" class="bg-gray-800 text-green-400 text-sm p-3 rounded overflow-x-auto"><code>DROPBOX_APP_KEY={{ app_key_value }}
-DROPBOX_APP_SECRET={{ app_secret_value|default('YOUR_APP_SECRET', true) }}
-DROPBOX_REFRESH_TOKEN={{ refresh_token_value|default('YOUR_REFRESH_TOKEN', true) }}
-DROPBOX_FOLDER={{ folder_path|default('/Documents/Uploads', true) }}</code></pre>
-
-            <button type="button" id="copy-env-vars" class="absolute top-2 right-2 bg-gray-700 hover:bg-gray-600 text-white text-xs py-1 px-2 rounded">
-              Copy
-            </button>
-          </div>
-
-          <p class="text-xs text-gray-500 mt-2">
-            Add these variables to your .env file or environment configuration.
-          </p>
-        </div>
+        <p class="mt-4 text-sm text-gray-600">
+          The app secret and the refresh token are stored encrypted in the settings and are not shown here. All workers read them from there.
+        </p>
       </div>
       {% endif %}
     </div>
@@ -296,16 +277,18 @@ DROPBOX_FOLDER={{ folder_path|default('/Documents/Uploads', true) }}</code></pre
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  const userMode = {{ 'true' if user_mode else 'false' }};
-  const globalCredsAvailable = {{ 'true' if global_creds_available else 'false' }};
-  // Redirect URI for OAuth: prefer server-provided value (respects PUBLIC_BASE_URL),
-  // fall back to window.location.origin for resilience.
-  const dropboxCallbackUrl = {{ callback_url | tojson }} || (window.location.origin + "/dropbox-callback");
+  const integrationId = {{ integration_id | tojson if user_mode else 'null' }};
+  const appSecretSaved = {{ 'true' if app_secret_set else 'false' }};
 
-  // Store integration_id if provided (for per-user OAuth flow)
-  const integrationId = "{{ integration_id or '' }}";
-  if (integrationId) {
-    sessionStorage.setItem('oauth_integration_id', integrationId);
+  // The server keeps the app secret until Dropbox redirects back; the browser only gets the address.
+  async function startSignIn(fields) {
+    const formData = new FormData();
+    if (integrationId !== null) formData.append('integration_id', integrationId);
+    Object.entries(fields).forEach(([key, value]) => { if (value) formData.append(key, value); });
+    const response = await fetch('/api/dropbox/auth-start', { method: 'POST', body: formData });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || 'Could not start the Dropbox sign-in.');
+    window.location.href = data.authorize_url;
   }
 
   // Elements
@@ -368,20 +351,9 @@ document.addEventListener('DOMContentLoaded', function() {
       startAuthFlowGlobalBtn.disabled = true;
       startAuthFlowGlobalBtn.innerHTML = '<span class="animate-spin inline-block mr-2">⟳</span> Redirecting…';
       try {
-        const resp = await fetch('/api/dropbox/global-authorize-url');
-        if (!resp.ok) {
-          const err = await resp.json().catch(() => ({}));
-          showModal('error', 'Error', err.detail || 'Could not retrieve authorization URL.');
-          startAuthFlowGlobalBtn.disabled = false;
-          startAuthFlowGlobalBtn.innerHTML = '<i class="fab fa-dropbox mr-2" aria-hidden="true"></i>Authorize with Dropbox';
-          return;
-        }
-        const data = await resp.json();
-        // Signal to the callback that global credentials should be used for the exchange
-        sessionStorage.setItem('dropbox_use_global_creds', 'true');
-        window.location.href = data.authorize_url;
+        await startSignIn({});
       } catch (err) {
-        showModal('error', 'Network Error', err.message || 'Unknown error');
+        showModal('error', 'Error', err.message || 'Unknown error');
         startAuthFlowGlobalBtn.disabled = false;
         startAuthFlowGlobalBtn.innerHTML = '<i class="fab fa-dropbox mr-2" aria-hidden="true"></i>Authorize with Dropbox';
       }
@@ -390,38 +362,32 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Start Authentication Flow button click
   if (startAuthFlowBtn) {
-    startAuthFlowBtn.addEventListener('click', function() {
+    startAuthFlowBtn.addEventListener('click', async function() {
     const appKey = document.getElementById('app-key').value.trim();
     const appSecret = appSecretInput.value.trim();
-    const redirectUri = dropboxCallbackUrl;
 
     if (!appKey) {
       showModal('error', 'Validation Error', 'Please enter your App Key');
       return;
     }
 
-    if (!appSecret) {
+    if (!appSecret && !appSecretSaved) {
       showModal('error', 'Validation Error', 'Please enter your App Secret');
       return;
     }
 
-    // Save app key and app secret to session storage temporarily
-    sessionStorage.setItem('dropbox_app_key', appKey);
-    sessionStorage.setItem('dropbox_app_secret', appSecret);
-
-    // In admin mode also store folder path; in user mode the config is already set
-    if (!userMode) {
-      const folderPathEl = document.getElementById('folder-path');
-      if (folderPathEl && folderPathEl.value.trim()) {
-        sessionStorage.setItem('dropbox_folder_path', folderPathEl.value.trim());
-      }
+    const folderPathEl = document.getElementById('folder-path');
+    startAuthFlowBtn.disabled = true;
+    try {
+      await startSignIn({
+        app_key: appKey,
+        app_secret: appSecret,
+        folder_path: folderPathEl ? folderPathEl.value.trim() : '',
+      });
+    } catch (err) {
+      showModal('error', 'Error', err.message || 'Unknown error');
+      startAuthFlowBtn.disabled = false;
     }
-
-    // Generate the authorization URL
-    const authUrl = `https://www.dropbox.com/oauth2/authorize?client_id=${encodeURIComponent(appKey)}&response_type=code&token_access_type=offline&redirect_uri=${encodeURIComponent(redirectUri)}`;
-
-    // Redirect the user to the Dropbox login page
-    window.location.href = authUrl;
   });
   } // end if (startAuthFlowBtn)
 
@@ -491,35 +457,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
       modalClose.addEventListener('click', removeConfirmBtn, { once: true });
     });
-  }
-
-  // Copy Environment Variables Button (admin mode only)
-  const copyEnvVarsBtn = document.getElementById('copy-env-vars');
-  if (copyEnvVarsBtn) {
-    copyEnvVarsBtn.addEventListener('click', function() {
-      const envVarsText = document.getElementById('env-vars').textContent;
-      navigator.clipboard.writeText(envVarsText)
-        .then(() => {
-          const originalText = copyEnvVarsBtn.textContent;
-          copyEnvVarsBtn.textContent = 'Copied!';
-          copyEnvVarsBtn.classList.add('bg-green-700');
-          setTimeout(() => {
-            copyEnvVarsBtn.textContent = originalText;
-            copyEnvVarsBtn.classList.remove('bg-green-700');
-          }, 2000);
-        })
-        .catch(err => {
-          console.error('Failed to copy: ', err);
-          showModal('error', 'Copy Failed', 'Failed to copy text to clipboard');
-        });
-    });
-  }
-
-  // Try to retrieve app secret from session storage (if coming back from auth)
-  if (appSecretInput && !appSecretInput.value && sessionStorage.getItem('dropbox_app_secret')) {
-    appSecretInput.value = sessionStorage.getItem('dropbox_app_secret');
-    // Clear it after use
-    sessionStorage.removeItem('dropbox_app_secret');
   }
 
   // If token is not configured but we have an app key, show the token status section (admin mode)
