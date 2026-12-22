@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Receipts and tax is built, update the tables
+  ([#1811](https://github.com/christianlouis/DocuElevate/pull/1811),
+  [`c3cc93b`](https://github.com/christianlouis/DocuElevate/commit/c3cc93b57701862b0ff2c15ae7777a8bbea95bcc))
+
+
 ## v0.275.1 (2026-12-22)
 
 ### Bug Fixes
