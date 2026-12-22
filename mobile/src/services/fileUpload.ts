@@ -49,13 +49,15 @@ export async function uploadMultipart<T>(options: {
   headers?: Record<string, string>;
   /** Extra multipart form fields sent next to the file. */
   parameters?: Record<string, string>;
+  /** Called while the file is sent, with the share that is out (0 to 1). */
+  onSent?: (share: number) => void;
 }): Promise<T> {
   const folder = `${FileSystem.cacheDirectory}upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}/`;
   const staged = `${folder}${encodeURIComponent(uploadFilename(options.filename))}`;
   await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
   try {
     await FileSystem.copyAsync({ from: options.fileUri, to: staged });
-    const result = await FileSystem.uploadAsync(options.url, staged, {
+    const uploadOptions: FileSystem.FileSystemUploadOptions = {
       httpMethod: "POST",
       uploadType: FileSystem.FileSystemUploadType.MULTIPART,
       sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
@@ -63,7 +65,14 @@ export async function uploadMultipart<T>(options: {
       mimeType: options.mimeType || "application/octet-stream",
       headers: options.headers ?? {},
       ...(options.parameters ? { parameters: options.parameters } : {}),
-    });
+    };
+    const { onSent } = options;
+    const result = onSent
+      ? await FileSystem.createUploadTask(options.url, staged, uploadOptions, (sent) => {
+          if (sent.totalBytesExpectedToSend > 0) onSent(sent.totalBytesSent / sent.totalBytesExpectedToSend);
+        }).uploadAsync()
+      : await FileSystem.uploadAsync(options.url, staged, uploadOptions);
+    if (!result) throw new Error("Upload was cancelled");
     if (result.status < 200 || result.status >= 300) {
       throw new ApiError(errorDetailFromBody(result.status, result.body), result.status);
     }

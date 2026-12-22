@@ -271,8 +271,8 @@
     "nothing_found": "No new documents in this folder.",
     "found": "Found {count} documents ({size} MB). Untick what should stay on the phone only.",
     "confirm": "Upload {count} documents",
-    "automatic": "New documents in these folders are uploaded automatically whenever you open the app.",
-    "result": "Last run: {uploaded} uploaded, {duplicates} already in DocuElevate, {failed} failed (tried again next time).",
+    "automatic": "New documents in these folders are uploaded automatically whenever you open the app. While it is closed, your iPhone checks now and then by itself, mostly at night or while charging.",
+    "result": "Last run: {uploaded} uploaded, {duplicates} already in DocuElevate, {failed} failed.",
     "reading": "Reading the folder …",
     "reading_count": "Reading the folder … looked at {visited} files, found {found} documents",
     "show_more": "Show more ({count} left)",
@@ -283,13 +283,20 @@
     "checking": "Checking: {name}",
     "checking_cloud": "Loading from iCloud: {name}",
     "uploading": "Uploading: {name}",
-    "keep_open": "Keep the app open. If you close it, it continues here the next time you open it.",
+    "keep_open": "You can leave the app; the upload goes on as long as your iPhone allows it. Just don't close it in the app switcher. The rest follows the next time you open it.",
     "scan_now": "Check now",
     "add": "Add another folder",
     "forget": "Stop using folder",
     "forget_title": "Stop using this folder?",
     "forget_msg": "Nothing is deleted. The app stops looking into the folder.",
     "error_title": "Folder",
-    "error": "The folder could not be read: {detail}"
+    "error": "The folder could not be read: {detail}",
+    "progress_detail": "{uploaded} newly uploaded, {duplicates} already in DocuElevate",
+    "background_title": "Uploading documents",
+    "rejected": "DocuElevate does not accept {count} files. They are only tried again when they change or you tap \"Check now\".",
+    "rejected_type": "file type is not supported",
+    "rejected_content": "content is damaged or does not match the file type",
+    "rejected_too_large": "file is too large",
+    "rejected_more": "and {count} more"
   }
 }

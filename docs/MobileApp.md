@@ -99,7 +99,7 @@ The extension shows the DocuElevate mark, the signed-in server and a list of the
 
 The same upload screen is also available as an action (`org.docuelevate.mobile.action`): in the share sheet's list of actions, below the app row, choose **In DocuElevate hochladen** / **Upload to DocuElevate** (shown with the DocuElevate folder glyph). It accepts files and attachments only (up to 10). If it is missing, scroll to **Edit Actions…** at the bottom of the share sheet and enable it there.
 
-The app synchronizes the active server URL, API token, and owner ID into a shared iOS Keychain access group while retaining its default Keychain group for Expo SecureStore. The extension has no access to app storage, browser cookies, UserDefaults, or files for credentials. Sign-out, failed session restoration, and changing server clear the shared record. Retrying failed items rereads the shared credential and stops if the server or account has changed. Cancelling removes staged multipart and temporary files. Expo Go and Android continue to use the existing app-only authentication flow; a development build is required to test the iOS share target.
+The app synchronizes the active server URL, API token, and owner ID into a shared iOS Keychain access group while retaining its default Keychain group for Expo SecureStore. The extension has no access to app storage, browser cookies, UserDefaults, or files for credentials. Sign-out, a session the server refuses at start, and changing server clear the shared record. Without a connection at start the session is kept for the next start. Retrying failed items rereads the shared credential and stops if the server or account has changed. Cancelling removes staged multipart and temporary files. Expo Go and Android continue to use the existing app-only authentication flow; a development build is required to test the iOS share target.
 
 1. `Linking.createURL('callback')` returns an `exp://` URI pointing at the local dev server (e.g. `exp://192.168.1.5:8081/--/callback`).
 2. This URI is sent to the server as `redirect_uri`; the server accepts it alongside the production `docuelevate://` scheme.
@@ -266,26 +266,42 @@ On the Upload tab, **Phone folder → Choose folder** lets you pick a folder on 
 Downloads or a folder in Files. **Add another folder** adds as many more as you need. Each folder has its own first
 scan, progress and result; folders upload one after another.
 
-1. **First scan:** the app lists the documents it found (PDF, images, Office files, text and mail files; the
+1. **First scan:** the app lists the documents it found (PDF, images, Office and text files; the
    rest is ignored) with count and size. Untick what should stay on the phone only, then tap **Upload**.
    Unticked files are remembered and never uploaded automatically.
 2. **Afterwards:** every time you open the app, new or changed documents in the folder are uploaded without
-   asking. **Check now** runs the same scan by hand.
+   asking. **Check now** runs the same scan by hand. See *In the background* below for what happens while the app is
+   not open.
 3. Files are uploaded through the bulk upload API (`/api/uploads/batches`, `/preflight`, `/files`). The app asks
    the server by SHA-256 checksum first, so a document already in DocuElevate is not uploaded again.
    Sorting and routing then work as for any other upload.
 4. **While it runs**, the card shows how many documents are done, a progress bar and the current file. Files are
    checked and uploaded in groups of ten, so the first documents arrive after a few seconds even for a large folder.
    While a folder is being read, the card counts the files looked at. A file that cannot be read within two minutes
-   counts as failed and is tried again on the next scan. A folder can be removed at any time, also while it is busy.
+   counts as failed and is tried again on the next scan. The card also says how many documents were new and how many were
+   already in DocuElevate. Files the server does not accept (type, damaged content, size) are listed with the reason and
+   left alone until they change or you tap **Check now**. A folder can be removed at any time, also while it is busy.
 5. **Folders inside folders:** if you add both iCloud Drive and a folder inside it, the inner folder is left out of the
    iCloud Drive scan. One scan returns at most 5,000 documents, so prefer specific folders over all of iCloud Drive.
 
 Files on the phone are only read: never moved, changed or deleted. Progress is saved after every file, so a
 large first scan continues where it stopped when the app was closed; a failed upload is tried again on the next
 scan. Files stored only in iCloud come last, because iOS has to download each one before it can be read. **Stop using folder** forgets that
-folder and deletes nothing. iOS does not let apps watch a folder in the background, so scans run when the app
-opens. Native code: `mobile/modules/docuelevate-folder` (one security-scoped bookmark per folder).
+folder and deletes nothing.
+
+**In the background:** iOS decides how long an app may run while it is not on screen, so there are two ways:
+
+- **Uploads that are running when you leave the app** go on. From iOS 26, five or more documents appear as a system
+  activity with progress, which you can stop there; iOS may still end it, for example when it needs the resources. Older iOS versions,
+  and small uploads, get about half a minute.
+- **While the app is closed**, iOS wakes it now and then (at most hourly, usually at night or while charging) to look
+  for new documents. This needs *Background App Refresh* to be on for DocuElevate.
+
+Closing the app in the app switcher stops both until you open it again. Whatever is left goes up the next time the app
+runs. So that this works on a locked phone, the sign-in token is kept in the keychain as readable after the first unlock
+since the phone was started.
+
+Native code: `mobile/modules/docuelevate-folder` (one security-scoped bookmark per folder).
 
 ## Document Search
 

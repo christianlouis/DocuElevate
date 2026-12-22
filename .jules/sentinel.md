@@ -378,3 +378,10 @@ and process that document on its own.
 **Learning:** A PDF header near the start of an upload can belong to a nested file.
 **Prevention:** Identify the outer format before page counting, repair, fallback extraction and forced OCR.
 Reject archives without unpacking them. Test with an uncompressed PDF inside a ZIP and XML containing a PDF header.
+
+## 2026-12-22 - Kept mobile session must stay with its server
+**Vulnerability:** The app no longer deletes its token when the server is unreachable at start. Without a further check,
+choosing another server afterwards and leaving the sign-in would have sent the old token to the new server.
+**Learning:** A token that outlives a failed start needs the same server binding as an active session. Uploads on a
+locked phone also need the token, so it is now readable after the first unlock instead of only while unlocked.
+**Prevention:** `forgetOtherServer` in `AuthContext.tsx` deletes token and owner before the server address changes.

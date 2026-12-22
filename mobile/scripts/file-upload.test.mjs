@@ -38,6 +38,13 @@ function fakeFileSystem(response) {
       if (response instanceof Error) throw response;
       return response;
     },
+    createUploadTask: (url, uri, options, onProgress) => ({
+      uploadAsync: async () => {
+        calls.push(["upload", url, uri, options]);
+        onProgress({ totalBytesSent: 5, totalBytesExpectedToSend: 10 });
+        return response;
+      },
+    }),
     deleteAsync: async (uri) => void calls.push(["delete", uri]),
   };
 }
@@ -102,4 +109,15 @@ test("filenames are made safe for the path and the multipart header", () => {
   assert.equal(api.uploadFilename("Übersicht März.pdf"), "Übersicht März.pdf");
   assert.equal(api.uploadFilename("..hidden"), "hidden");
   assert.equal(api.uploadFilename("   "), "upload");
+});
+
+test("reports how much of the file is sent, and treats a cancelled upload as an error", async () => {
+  const options = { url: "https://example.test/x", fileUri: "file:///a.pdf", filename: "a.pdf", mimeType: "application/pdf" };
+  const shares = [];
+  const { api } = load({ status: 200, body: "{}" });
+  await api.uploadMultipart({ ...options, onSent: (share) => shares.push(share) });
+  assert.deepEqual(shares, [0.5]);
+  const cancelled = load(null);
+  await assert.rejects(cancelled.api.uploadMultipart({ ...options, onSent: () => {} }));
+  assert.equal(cancelled.fs.calls.at(-1)[0], "delete");
 });

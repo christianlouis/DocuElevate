@@ -268,8 +268,8 @@
     "nothing_found": "Keine neuen Dokumente in diesem Ordner.",
     "found": "{count} Dokumente gefunden ({size} MB). Nimm den Haken bei allem weg, was nur auf dem Handy bleiben soll.",
     "confirm": "{count} Dokumente hochladen",
-    "automatic": "Neue Dokumente in diesen Ordnern werden automatisch hochgeladen, wenn du die App öffnest.",
-    "result": "Letzter Lauf: {uploaded} hochgeladen, {duplicates} schon in DocuElevate, {failed} fehlgeschlagen (nächstes Mal neu versucht).",
+    "automatic": "Neue Dokumente in diesen Ordnern werden automatisch hochgeladen, wenn du die App öffnest. Ist sie zu, schaut dein iPhone ab und zu selbst nach, meist nachts oder beim Laden.",
+    "result": "Letzter Lauf: {uploaded} hochgeladen, {duplicates} schon in DocuElevate, {failed} fehlgeschlagen.",
     "reading": "Ordner wird gelesen …",
     "reading_count": "Ordner wird gelesen … {visited} Dateien angesehen, {found} Dokumente gefunden",
     "show_more": "Weitere anzeigen (noch {count})",
@@ -280,13 +280,20 @@
     "checking": "Wird geprüft: {name}",
     "checking_cloud": "Wird aus iCloud geladen: {name}",
     "uploading": "Wird hochgeladen: {name}",
-    "keep_open": "Lass die App dabei offen. Wenn du sie schließt, geht es beim nächsten Öffnen hier weiter.",
+    "keep_open": "Du kannst die App verlassen, das Hochladen läuft dann weiter, solange dein iPhone es erlaubt. Beende sie nur nicht im App-Umschalter. Der Rest folgt beim nächsten Öffnen.",
     "scan_now": "Jetzt prüfen",
     "add": "Weiteren Ordner hinzufügen",
     "forget": "Ordner nicht mehr nutzen",
     "forget_title": "Diesen Ordner nicht mehr nutzen?",
     "forget_msg": "Es wird nichts gelöscht. Die App schaut nur nicht mehr in den Ordner.",
     "error_title": "Ordner",
-    "error": "Der Ordner konnte nicht gelesen werden: {detail}"
+    "error": "Der Ordner konnte nicht gelesen werden: {detail}",
+    "progress_detail": "{uploaded} neu hochgeladen, {duplicates} schon in DocuElevate",
+    "background_title": "Dokumente werden hochgeladen",
+    "rejected": "DocuElevate nimmt {count} Dateien nicht an. Sie werden erst wieder versucht, wenn sie sich ändern oder du auf „Jetzt prüfen“ tippst.",
+    "rejected_type": "Dateityp wird nicht unterstützt",
+    "rejected_content": "Inhalt ist beschädigt oder passt nicht zum Dateityp",
+    "rejected_too_large": "Datei ist zu groß",
+    "rejected_more": "und {count} weitere"
   }
 }

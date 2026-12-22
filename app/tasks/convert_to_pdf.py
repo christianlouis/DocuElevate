@@ -19,7 +19,7 @@ from pypdf import PdfReader, PdfWriter
 from app.config import settings
 from app.tasks.process_document import process_document
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
-from app.utils import log_task_progress
+from app.utils import hash_file, log_task_progress
 from app.utils.ai_quality import quality_kwargs
 from app.utils.allowed_types import LOCAL_IMAGE_EXTENSIONS, LOCAL_IMAGE_FORMATS, LOCAL_IMAGE_MIME_TYPES
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml, render_invoice_pdf
@@ -320,6 +320,9 @@ def convert_to_pdf(
             kwargs["source_integration_id"] = source_integration_id
         if force_cloud_ocr:
             kwargs["force_cloud_ocr"] = True
+        if file_id is None:
+            # The converter writes a different PDF each time, so only the original can be recognised again.
+            kwargs["source_filehash"] = hash_file(file_path)
         process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
         return path
 

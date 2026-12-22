@@ -10,7 +10,7 @@
 import * as Linking from "expo-linking";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import React, {
   createContext,
   useCallback,
@@ -21,10 +21,12 @@ import React, {
 import {
   SECURE_STORE_API_TOKEN_KEY,
   SECURE_STORE_BASE_URL_KEY,
+  SECURE_STORE_OPTIONS,
   SECURE_STORE_OWNER_ID_KEY,
   api,
   type WhoAmIResponse,
 } from "../services/api";
+import { ApiError } from "../services/apiError";
 import { AuthCancelledError, callbackToken } from "../services/mobileAuth";
 import { clearShareCredentials, syncShareCredentials } from "@docuelevate/auth-bridge";
 
@@ -74,6 +76,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
+        // iOS can start the app in the background while the phone is locked. The session
+        // may be unreadable then, so wait until someone opens the app.
+        await appOpened();
         const storedUrl = await SecureStore.getItemAsync(SECURE_STORE_BASE_URL_KEY);
         const storedToken = await SecureStore.getItemAsync(SECURE_STORE_API_TOKEN_KEY);
 
@@ -82,6 +87,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setBaseUrl(storedUrl);
           // Verify token is still valid
           const profile = await api.whoAmI();
+          // Sessions from older versions could only be read while the phone was unlocked.
+          await SecureStore.setItemAsync(SECURE_STORE_API_TOKEN_KEY, storedToken, SECURE_STORE_OPTIONS);
+          await SecureStore.setItemAsync(SECURE_STORE_OWNER_ID_KEY, profile.owner_id, SECURE_STORE_OPTIONS);
           await syncShareCredentials(storedUrl, storedToken, profile.owner_id);
           setUser(profile);
           setIsAuthenticated(true);
@@ -90,8 +98,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // usable after the app has no valid session to restore.
           await clearShareCredentials();
         }
-      } catch {
-        // Token expired or server unavailable – clear stored credentials
+      } catch (err) {
+        // Only a refused token ends the session. Without a connection it stays for the next start.
+        if (!(err instanceof ApiError && (err.status === 401 || err.status === 403))) return;
         await SecureStore.deleteItemAsync(SECURE_STORE_API_TOKEN_KEY);
         await SecureStore.deleteItemAsync(SECURE_STORE_OWNER_ID_KEY);
         await clearShareCredentials();
@@ -102,10 +111,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setToken = useCallback(async (token: string) => {
-    await SecureStore.setItemAsync(SECURE_STORE_API_TOKEN_KEY, token);
+    await SecureStore.setItemAsync(SECURE_STORE_API_TOKEN_KEY, token, SECURE_STORE_OPTIONS);
     const profile = await api.whoAmI();
     setUser(profile);
-    await SecureStore.setItemAsync(SECURE_STORE_OWNER_ID_KEY, profile.owner_id);
+    await SecureStore.setItemAsync(SECURE_STORE_OWNER_ID_KEY, profile.owner_id, SECURE_STORE_OPTIONS);
     await syncShareCredentials(api.getBaseUrl(), token, profile.owner_id);
     setIsAuthenticated(true);
   }, []);
@@ -123,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await api.checkMobileSupport(cleanUrl);
       // Never leave a token for a previous server available to the extension
       // while the user is signing in to a different server.
+      await forgetOtherServer(cleanUrl);
       await api.init(cleanUrl);
       setBaseUrl(cleanUrl);
 
@@ -162,6 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const cleanUrl = serverUrl.replace(/\/$/, "");
       // QR claims can switch owners and servers just like browser login.
       await clearShareCredentials();
+      await forgetOtherServer(cleanUrl);
       await api.init(cleanUrl);
       setBaseUrl(cleanUrl);
 
@@ -214,6 +225,25 @@ export function useAuth(): AuthState {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** Resolves once the app is on screen; right away unless iOS started it in the background. */
+function appOpened(): Promise<void> {
+  if (AppState.currentState !== "background") return Promise.resolve();
+  return new Promise((resolve) => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      subscription.remove();
+      resolve();
+    });
+  });
+}
+
+/** A session kept after a start without connection must never be sent to a different server. */
+async function forgetOtherServer(url: string): Promise<void> {
+  if ((await SecureStore.getItemAsync(SECURE_STORE_BASE_URL_KEY)) === url) return;
+  await SecureStore.deleteItemAsync(SECURE_STORE_API_TOKEN_KEY);
+  await SecureStore.deleteItemAsync(SECURE_STORE_OWNER_ID_KEY);
+}
 
 async function _getDeviceName(): Promise<string> {
   try {

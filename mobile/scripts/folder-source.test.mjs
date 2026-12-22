@@ -179,12 +179,12 @@ test("a folder without new files does not wait for the others", async () => {
 
 test("a file that never finishes reading counts as failed and the rest goes up", async () => {
   const fake = fakeDeps({
-    entries: [entry("stuck.eml"), entry("nocopy.pdf"), entry("ok.pdf")],
+    entries: [entry("stuck.pdf"), entry("nocopy.pdf"), entry("ok.pdf")],
     state: { confirmed: true, seen: {} },
   });
   const { hash, copy } = fake.deps;
   fake.deps.fileTimeoutMs = 20;
-  fake.deps.hash = (path) => (path === "stuck.eml" ? new Promise(() => {}) : hash(path));
+  fake.deps.hash = (path) => (path === "stuck.pdf" ? new Promise(() => {}) : hash(path));
   fake.deps.copy = (path) => (path === "nocopy.pdf" ? new Promise(() => {}) : copy(path));
   const out = await folder.syncFolder(fake.deps);
   assert.deepEqual(out.result, { uploaded: 1, duplicates: 0, failed: 2, skipped: 0 });
@@ -202,4 +202,145 @@ test("removing the folder stops the run after the current file", async () => {
 test("the iCloud Drive root gets a readable name", () => {
   assert.equal(folder.displayName("com~apple~CloudDocs"), "iCloud Drive");
   assert.equal(folder.displayName("Downloads"), "Downloads");
+});
+
+test("a file the server refuses is remembered with its reason and only retried on request", async () => {
+  const fake = fakeDeps({ entries: [entry("odd.pdf"), entry("ok.pdf")], state: { confirmed: true, seen: {} } });
+  const upload = fake.deps.upload;
+  let tries = 0;
+  fake.deps.upload = async (batch, item, sha) => {
+    if (item.path !== "odd.pdf") return upload(batch, item, sha);
+    tries += 1;
+    throw Object.assign(new Error("invalid"), { status: 422 });
+  };
+  assert.deepEqual((await folder.syncFolder(fake.deps)).result, { uploaded: 1, duplicates: 0, failed: 1, skipped: 0 });
+  assert.deepEqual(folder.rejectedFiles(fake.state), [{ path: "odd.pdf", reason: "content" }]);
+  await folder.syncFolder(fake.deps);
+  assert.equal(tries, 1);
+  await folder.retryRejected(fake.deps);
+  await folder.syncFolder(fake.deps);
+  assert.equal(tries, 2);
+  assert.equal(folder.rejectReason({ status: 503 }), undefined);
+});
+
+test("progress counts new and known files, and moves while one file is sent", async () => {
+  const fake = fakeDeps({ entries: [], known: new Set(["sha-known.pdf"]) });
+  fake.deps.upload = async (_batch, _item, _sha, _uri, onSent) => void [0.5, 1].forEach(onSent);
+  const steps = [];
+  await folder.uploadEntries(fake.deps, [entry("known.pdf"), entry("new.pdf")], (p) => steps.push(p));
+  const work = steps.map((p) => p.work);
+  assert.deepEqual(work, [...work].sort((a, b) => a - b));
+  assert.ok(new Set(work).size > 3);
+  const last = steps.at(-1);
+  assert.deepEqual([last.uploaded, last.duplicates, last.work], [0, 1, 2]);
+});
+
+test("the run total never jumps back when a folder is finished", () => {
+  const run = folder.createRunProgress();
+  run.update("a", { work: 1.5, done: 1, total: 3 });
+  run.update("b", { work: 0, done: 0, total: 5 });
+  assert.deepEqual(run.sum(), { work: 1.5, done: 1, total: 8 });
+  run.finish("a");
+  run.update("a", { work: 0, done: 0, total: 2 });
+  assert.deepEqual(run.sum(), { work: 3, done: 3, total: 10 });
+});
+
+const runtimeJs = ts.transpileModule(
+  await readFile(new URL("../src/services/folderRuntime.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }
+).outputText;
+
+/** folderRuntime with a fake phone: `files` per folder id, `confirmed` folder ids. */
+function fakePhone({ appState, files, confirmed, onUpload = () => {} }) {
+  const calls = { uploads: [], runs: [] };
+  const storage = new Map([["folderSources:me", JSON.stringify(Object.keys(files).map((id) => ({ id, name: id })))]]);
+  for (const id of confirmed) {
+    storage.set(folder.folderKey("folderSource:me", id), JSON.stringify({ confirmed: true, seen: {} }));
+  }
+  const app = { currentState: appState };
+  const paths = Object.fromEntries(Object.entries(files).map(([id, list]) => [folder.folderKey("me", id), list]));
+  const modules = {
+    "@react-native-async-storage/async-storage": {
+      getItem: async (key) => storage.get(key) ?? null,
+      setItem: async (key, value) => void storage.set(key, value),
+    },
+    "@docuelevate/folder-source": {
+      folderBridge: () => ({
+        getFolder: async () => null,
+        scanFolder: async (key) => paths[key].map((path) => entry(path)),
+        hashFile: async (_key, path) => `sha-${path}`,
+        copyFile: async (_key, path) => path,
+        discardCopy: async () => {},
+        beginBackgroundRun: async (_title, _subtitle, visible) => void calls.runs.push(["begin", visible]),
+        updateBackgroundRun: async (work, total) => void calls.runs.push(["update", work, total]),
+        endBackgroundRun: async () => void calls.runs.push(["end"]),
+      }),
+    },
+    "expo-secure-store": { getItemAsync: async (key) => (key === "owner" ? "me" : "token") },
+    "react-native": { AppState: app },
+    "../i18n": { t: (key) => key },
+    "../utils/mimeTypes": { mimeTypeFromFilename: () => "application/pdf" },
+    "./api": {
+      __esModule: true,
+      SECURE_STORE_API_TOKEN_KEY: "token",
+      SECURE_STORE_OWNER_ID_KEY: "owner",
+      default: {
+        loadFromStorage: async () => true,
+        createUploadBatch: async () => "batch",
+        preflightUploads: async (_batch, list) => list.map((f) => ({ client_id: f.client_id, state: "new" })),
+        uploadToBatch: async (_batch, _id, _sha, uri) => {
+          calls.uploads.push(uri);
+          onUpload(uri);
+        },
+      },
+    },
+    "./folderSource": folder,
+  };
+  const runtime = {};
+  new Function("exports", "require", runtimeJs)(runtime, (name) => modules[name]);
+  return { runtime, calls, app };
+}
+
+test("a background run uploads confirmed folders only", async () => {
+  const { runtime, calls } = fakePhone({
+    appState: "background",
+    files: { one: ["a.pdf"], two: ["private.pdf"], three: ["b.pdf"] },
+    confirmed: ["one", "three"],
+  });
+  await runtime.runBackgroundSync();
+  assert.deepEqual(calls.uploads, ["a.pdf", "b.pdf"]);
+});
+
+test("a background run stops after the current file when the app is opened", async () => {
+  let opened;
+  const phone = fakePhone({
+    appState: "background",
+    files: { one: ["a.pdf", "b.pdf"], two: ["c.pdf"] },
+    confirmed: ["one", "two"],
+    onUpload: () => (opened ??= phone.runtime.stopBackgroundSync()),
+  });
+  await phone.runtime.runBackgroundSync();
+  await opened;
+  assert.deepEqual(phone.calls.uploads, ["a.pdf"]);
+});
+
+test("the open app does its own work, a background run does not interfere", async () => {
+  const { runtime, calls } = fakePhone({ appState: "active", files: { one: ["a.pdf"] }, confirmed: ["one"] });
+  await runtime.runBackgroundSync();
+  assert.deepEqual(calls.uploads, []);
+});
+
+test("uploads of all folders share one system activity that ends with the last folder", async () => {
+  const { runtime, calls } = fakePhone({ appState: "active", files: {}, confirmed: [] });
+  const progress = (work, total) => ({ work, done: Math.floor(work), total });
+  await Promise.all([
+    runtime.runJob("a", async () => runtime.trackUpload("a", progress(1, 6))),
+    runtime.runJob("b", async () => {
+      runtime.trackUpload("b", progress(0, 4));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      runtime.trackUpload("b", progress(3, 4));
+    }),
+  ]);
+  assert.deepEqual(calls.runs.filter(([kind]) => kind !== "update"), [["begin", true], ["end"]]);
+  assert.deepEqual(calls.runs.at(-2), ["update", 9, 10]);
 });
