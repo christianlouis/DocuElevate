@@ -16,3 +16,10 @@ def financial_accounts_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         "account/financial_accounts.html", {"request": request, "bank_enabled": bank_enabled()}
     )
+
+
+@router.get("/account/financial-accounts/{account_id}", include_in_schema=False)
+@require_login
+def financial_account_page(request: Request, account_id: int) -> HTMLResponse:
+    """Render one account with its lines; the data and the access check come from the API."""
+    return templates.TemplateResponse("account/financial_account.html", {"request": request, "account_id": account_id})

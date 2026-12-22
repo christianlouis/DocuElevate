@@ -305,7 +305,8 @@ def build_zip(db: Session, export: TaxExport) -> int:
     return len(rows)
 
 
-def _source_of(record: FileRecord) -> Path | None:
+def source_of(record: FileRecord) -> Path | None:
+    """Return the document's file inside the work directory: the processed copy, else the original."""
     return _inside_workdir(record.processed_file_path) or _inside_workdir(record.original_file_path)
 
 
@@ -316,7 +317,7 @@ def datev_receipts(
     from app.utils.datev_export import receipts_for
 
     rows = visible_rows(db, owner_id, request, years=(year,))
-    return receipts_for(rows, year, person, month, _source_of, lambda item: person_key(item.person_owner_id))
+    return receipts_for(rows, year, person, month, source_of, lambda item: person_key(item.person_owner_id))
 
 
 def _build_datev(db: Session, export: TaxExport, person: str) -> int:

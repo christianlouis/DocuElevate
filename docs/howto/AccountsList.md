@@ -28,6 +28,13 @@ You can set the type (current account, savings, credit card, depot, loan, paymen
 rhythm (monthly, quarterly, yearly, none) and the purpose (private, business, rental). For rental you can name the
 property.
 
+You can also set the page where you download the statements and a note what to click there. The
+[monthly session](ReceiptsSession.md) shows both when a statement is missing.
+
+## Transactions
+
+**Transactions** opens the page of the account: see [Transactions of an account](BankLines.md).
+
 ## Add an account by hand
 
 Accounts that have no statements in DocuElevate yet can be added with institution, type and IBAN or number. Added

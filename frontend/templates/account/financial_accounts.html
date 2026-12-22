@@ -39,7 +39,8 @@
           <p class="font-semibold text-gray-900" x-text="(acc.label || acc.institution || '?') + (acc.number_masked ? ' · ' + acc.number_masked : '')"></p>
           <p class="text-xs text-gray-600" x-text="labels.status[acc.status] + ' · ' + labels.kind[acc.kind] + ' · ' + acc.documents.length + ' ' + labels.documents"></p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <a class="rounded border border-gray-300 px-3 py-1 text-sm text-gray-900" x-show="acc.status === 'confirmed'" :href="'/account/financial-accounts/' + acc.id">{{ _("financial_accounts.open") }}</a>
           <button type="button" class="rounded bg-blue-600 px-3 py-1 text-sm text-white" x-show="acc.status !== 'confirmed'" @click="save(acc, {status: 'confirmed'})">{{ _("financial_accounts.confirm") }}</button>
           <button type="button" class="rounded border border-gray-300 px-3 py-1 text-sm" x-show="acc.status !== 'ignored'" @click="save(acc, {status: 'ignored'})">{{ _("financial_accounts.ignore") }}</button>
           <button type="button" class="rounded border border-gray-300 px-3 py-1 text-sm" @click="acc._edit = !acc._edit">{{ _("financial_accounts.edit") }}</button>
@@ -60,6 +61,8 @@
           <template x-for="p in purposes" :key="p"><option :value="p" x-text="labels.purpose[p]"></option></template>
         </select>
         <input type="text" maxlength="120" x-show="acc.purpose === 'rental'" x-model="acc.property_name" :aria-label="labels.property" :placeholder="labels.property" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+        <input type="url" maxlength="500" x-model="acc.statement_url" :aria-label="labels.statement_url" :placeholder="labels.statement_url" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+        <input type="text" maxlength="500" x-model="acc.statement_hint" :aria-label="labels.statement_hint" :placeholder="labels.statement_hint" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
         <div class="sm:col-span-2">{{ ui.button(_("financial_accounts.save"), icon="fas fa-save", type="submit") }}</div>
       </form>
     </div>
@@ -88,6 +91,8 @@ function financialAccounts() {
     "institution": _("financial_accounts.institution"),
     "label": _("financial_accounts.label"),
     "number": _("financial_accounts.number"),
+    "statement_url": _("financial_accounts.statement_url"),
+    "statement_hint": _("financial_accounts.statement_hint"),
     "property": _("financial_accounts.property"),
     "kind_label": _("financial_accounts.kind"),
     "rhythm_label": _("financial_accounts.rhythm"),
@@ -141,6 +146,7 @@ function financialAccounts() {
     },
     editBody(acc) {
       return { institution: acc.institution || null, label: acc.label || null, kind: acc.kind, rhythm: acc.rhythm,
+               statement_url: acc.statement_url || null, statement_hint: acc.statement_hint || null,
                purpose: acc.purpose, property_name: acc.purpose === 'rental' ? (acc.property_name || null) : null };
     },
     async save(acc, body) {

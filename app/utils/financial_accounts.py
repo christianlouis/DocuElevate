@@ -13,7 +13,10 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
@@ -40,6 +43,15 @@ _STATEMENT_TYPES = (
     "rechnungsabschluss",
 )
 _IBAN = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?)\b")
+#: "vom 01.11.2026 bis 30.11.2026" in the header says which month the statement is about.
+_PERIOD = re.compile(
+    r"(?:vom|von|from)?\s*\d{1,2}\.\d{1,2}\.\d{2,4}\s*(?:bis|-|–|to)\s*(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b",
+    re.IGNORECASE,
+)
+#: A statement dated on the first days of a month is about the month before.
+EARLY_DAYS = 5
+SOURCES_FILE = Path(__file__).resolve().parent.parent / "data" / "statement_sources.json"
+_AMEX = re.compile(r"\b[X*•\d]{4}-[X*•\d]{6}-[X*•\d]?(\d{4})\b")
 _CARD = re.compile(r"(?<![A-Z0-9*•])(?:\d{4}|[X*•]{4})[ -]?(?:[X*•\d]{4}[ -]?){2}(\d{4})\b")
 _KIND_WORDS = (
     ("credit_card", ("kreditkarte", "credit card", "visa", "mastercard", "american express", "amex")),
@@ -121,7 +133,8 @@ def own_iban(text: str) -> str | None:
 
 def card_last4(text: str) -> str | None:
     """Return the last four digits of a masked card number in the header, or None."""
-    match = _CARD.search(text[:HEAD_CHARS].upper())
+    head = text[:HEAD_CHARS].upper()
+    match = _CARD.search(head) or _AMEX.search(head)
     return match.group(1) if match else None
 
 
@@ -136,11 +149,23 @@ def guess_kind(text: str, metadata: dict[str, Any]) -> str:
     return "current"
 
 
+def _month_of(year: int, month: int, day: int) -> str:
+    """Return ``YYYY-MM``; the first days of a month count for the month before."""
+    if day <= EARLY_DAYS:
+        year, month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return f"{year:04d}-{month:02d}"
+
+
 def statement_month(record: Any, metadata: dict[str, Any]) -> str | None:
-    """Return ``YYYY-MM`` of the statement: the document date, else the intake date."""
+    """Return ``YYYY-MM`` the statement is about: the end of its printed period, the document date, or the intake."""
+    match = _PERIOD.search(str(getattr(record, "ocr_text", None) or "")[:HEAD_CHARS])
+    if match:
+        day, month, year = int(match[1]), int(match[2]), int(match[3]) + (2000 if len(match[3]) == 2 else 0)
+        if 1 <= month <= 12 and 1990 <= year <= 2100:
+            return _month_of(year, month, day)
     found = filename_date(str(metadata.get("filename") or ""))
     if found:
-        return found[:7]
+        return _month_of(int(found[:4]), int(found[5:7]), int(found[8:10]))
     created = getattr(record, "created_at", None)
     return created.strftime("%Y-%m") if isinstance(created, datetime) else None
 
@@ -230,6 +255,8 @@ def apply_proposals(db: Session, owner_id: str, proposals: list[Proposal]) -> di
             created += 1
         for file_id, month in proposal.files:
             exists = db.query(FinancialAccountDocument).filter(FinancialAccountDocument.file_id == file_id).first()
+            if exists is not None and exists.account_id == account.id and month and not exists.month_by_user:
+                exists.statement_month = month
             if exists is None:
                 db.add(
                     FinancialAccountDocument(
@@ -239,6 +266,99 @@ def apply_proposals(db: Session, owner_id: str, proposals: list[Proposal]) -> di
                 linked += 1
     db.commit()
     return {"accounts_created": created, "documents_linked": linked}
+
+
+def _known_account(db: Session, owner_id: str, proposal: Proposal) -> Any:
+    """Return the owner's account a statement belongs to, or None. A card is also found by its last four digits."""
+    from app.models import FinancialAccount
+
+    own = db.query(FinancialAccount).filter(FinancialAccount.owner_id == owner_id, FinancialAccount.status != "ignored")
+    account = own.filter(FinancialAccount.number_hash == proposal.key).first()
+    if account is None and proposal.number is None and proposal.last4:
+        # The issuer is written differently from letter to letter ("DKB", "Deutsche Kreditbank").
+        cards = own.filter(
+            FinancialAccount.kind == "credit_card", FinancialAccount.number_last4 == proposal.last4
+        ).all()
+        account = cards[0] if len(cards) == 1 else None
+    return account
+
+
+def link_statement(db: Session, record: Any) -> Any:
+    """Link a processed document to the account and month it is the statement of; the caller commits.
+
+    A file the person chose in the monthly checklist goes to the account and month they chose it for.  Otherwise the
+    document has to be a statement whose number belongs to an account that is already known: this never adds one.
+
+    Returns:
+        The ``FinancialAccountDocument``, or None when the document is no statement of a known account.
+    """
+    from app.models import FinancialAccount, FinancialAccountDocument, FinancialAccountMonth
+
+    if not record.owner_id:
+        return None
+    link = db.query(FinancialAccountDocument).filter(FinancialAccountDocument.file_id == record.id).first()
+    chosen = (
+        db.query(FinancialAccountMonth)
+        .join(FinancialAccount, FinancialAccount.id == FinancialAccountMonth.account_id)
+        .filter(
+            FinancialAccountMonth.owner_id == record.owner_id,
+            FinancialAccount.owner_id == record.owner_id,
+            FinancialAccountMonth.upload_hash == record.filehash,
+        )
+        .first()
+    )
+    if chosen is not None:
+        account_id, month = chosen.account_id, chosen.month
+        chosen.upload_hash = None
+    elif link is not None:
+        return link
+    else:
+        found = detect([record])
+        account = _known_account(db, record.owner_id, found[0]) if found else None
+        if account is None:
+            return None
+        account_id, month = account.id, found[0].files[0][1]
+    if link is None:
+        link = FinancialAccountDocument(file_id=record.id, owner_id=record.owner_id)
+        db.add(link)
+    link.account_id, link.statement_month, link.month_by_user = account_id, month, chosen is not None
+    db.flush()
+    return link
+
+
+@lru_cache(maxsize=1)
+def _sources() -> tuple[dict[str, Any], ...]:
+    return tuple(json.loads(SOURCES_FILE.read_text(encoding="utf-8"))["sources"])
+
+
+def statement_source(account: Any) -> dict[str, Any]:
+    """Return where the person gets the statement: their own link and note, else the built-in ones.
+
+    ``hint_key`` names a built-in text (``statement_hint.<key>``); it is None when the person wrote their own note.
+    """
+    name = " ".join(str(account.institution or "").lower().split())
+    known = next((s for s in _sources() if name in s.get("names", ()) or any(word in name for word in s["match"])), {})
+    return {
+        "url": account.statement_url or known.get("url"),
+        "hint": account.statement_hint,
+        "hint_key": None if account.statement_hint else known.get("hint"),
+        "checked": None if account.statement_url else known.get("checked"),
+    }
+
+
+def web_address(value: str | None) -> str | None:
+    """Return a cleaned web address for a link.
+
+    Raises:
+        ValueError: When it is not a plain ``https://`` address.
+    """
+    text = (value or "").strip()
+    if not text:
+        return None
+    parts = urlsplit(text)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or re.search(r"\s", text):
+        raise ValueError("The address must start with https://")
+    return text
 
 
 def number_key(number: str) -> tuple[str, str, str]:

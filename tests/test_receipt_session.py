@@ -74,7 +74,7 @@ def month(db_session: Session) -> Session:
     _item(db, _doc(db, "FREMD", owner="bob"), "business")
     giro = FinancialAccount(owner_id="alice", institution="Sparkasse", kind="current", rhythm="monthly",
                             status="confirmed", number_last4="1234", created_at=KNOWN)  # fmt: skip
-    card = FinancialAccount(owner_id="alice", institution="Amex", kind="card", rhythm="monthly", status="confirmed",
+    card = FinancialAccount(owner_id="alice", institution="Amex", kind="credit_card", rhythm="monthly", status="confirmed",
                             created_at=KNOWN)  # fmt: skip
     db.add_all([giro, card])
     db.commit()

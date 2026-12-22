@@ -1,0 +1,25 @@
+{
+  "comment": "Where common German institutions offer their statements (#1630). Only the public start or sign-in page of the institution; 'checked' is the day the address was last opened. 'hint' is a text key in frontend/translations/en.json below 'statement_hint.'. The first entry whose 'match' occurs in the institution's name wins.",
+  "sources": [
+    {"match": ["comdirect"], "url": "https://www.comdirect.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["dkb", "deutsche kreditbank"], "url": "https://www.dkb.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["barclay", "easybank"], "url": "https://www.easybank.de/easybank-de/", "hint": "card", "checked": "2026-12-22"},
+    {"match": ["american express", "amex"], "url": "https://www.americanexpress.com/de-de/account/login", "hint": "card", "checked": "2026-12-22"},
+    {"match": ["paypal"], "url": "https://www.paypal.com/reports/statements", "hint": "paypal", "checked": "2026-12-22"},
+    {"match": ["ing-diba", "ing diba", "ing bank"], "names": ["ing"], "url": "https://banking.ing.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["commerzbank"], "url": "https://www.commerzbank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["norisbank"], "url": "https://meine.norisbank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["postbank"], "url": "https://meine.postbank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["deutsche bank"], "url": "https://meine.deutsche-bank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["n26"], "url": "https://app.n26.com/", "hint": "account", "checked": "2026-12-22"},
+    {"match": ["consorsbank"], "url": "https://www.consorsbank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["targobank"], "url": "https://www.targobank.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["hanseatic"], "url": "https://meine.hanseaticbank.de/", "hint": "card", "checked": "2026-12-22"},
+    {"match": ["klarna"], "url": "https://app.klarna.com/", "hint": "account", "checked": "2026-12-22"},
+    {"match": ["1822direkt"], "url": "https://www.1822direkt.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["advanzia"], "url": "https://mein.advanzia.com/", "hint": "card", "checked": "2026-12-22"},
+    {"match": ["trade republic"], "url": "https://app.traderepublic.com/", "hint": "account", "checked": "2026-12-22"},
+    {"match": ["sparkasse leverkusen"], "url": "https://www.sparkasse-lev.de/", "hint": "postbox", "checked": "2026-12-22"},
+    {"match": ["sparkasse"], "url": "https://www.sparkasse.de/", "hint": "postbox", "checked": "2026-12-22"}
+  ]
+}

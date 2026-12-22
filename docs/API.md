@@ -2038,7 +2038,8 @@ The ZIP has one folder per category (German names), the files as they are filed,
 
 The monthly round through the documents of one intake month (#1620, see [Monthly Receipts Session](howto/ReceiptsSession.md)). `month` is `YYYY-MM`.
 
-- `GET /api/receipt-months/{month}` returns `state` (`open`, `closed`, `closed_gaps`), `statements` (one row per account with `present`), `tax` (groups by purpose with their documents and entries), `unclear`, `not_relevant` and a `summary`.
+- `GET /api/receipt-months/{month}` returns `state` (`open`, `closed`, `closed_gaps`), `statements` (one row per confirmed account that gets a statement, with `state` `filed`, `uploaded`, `not_needed` or `missing`, `file_id` and `source` with `url` and `hint`), `tax` (groups by purpose with their documents and entries), `unclear`, `not_relevant` and a `summary`.
+- `PUT /api/receipt-months/{month}/accounts/{account_id}` with `{"not_needed": true}` takes an account off this month's list; with `{"upload_hash": "<sha256>"}` it announces the statement file you upload through `/api/ui-upload`, so that the document counts for this account and month.
 - `POST /api/receipt-months/{month}/confirm` with `{"purpose": "business"}` confirms the suggested entries of that purpose in the month (only documents you may edit; 422 for an unknown purpose).
 - `POST /api/receipt-months/{month}/close` closes the month (`closed_gaps` when a statement is missing or something is unclear or unconfirmed); `POST /api/receipt-months/{month}/reopen` opens it again.
 - `GET /api/receipt-months/reminder` and `PUT /api/receipt-months/reminder` (`{"enabled", "weekday": 0-6, "week": 1-5}`, 5 = last) read and set the reminder; off by default.
@@ -4292,10 +4293,26 @@ connection or account. The PIN is part of each request that talks to the bank an
 - `POST /api/bank-connections/{id}/fetch` with `pin` and optional `method` or `medium` fetches new transactions.
 - `POST /api/bank-connections/{id}/approve` with `pin` and optional `tan` continues after an approval.
 - `DELETE /api/bank-connections/{id}` deletes the sign-in; fetched transactions stay.
-- `GET /api/bank-connections/accounts/{account_id}/lines?month=YYYY-MM` returns `months`, `month` and `lines`.
 
 The three `POST` routes return `connection` and `step`. `step.status` is `choose_method` or `choose_medium` (with
 `options`; answer with `fetch`), `approve` (`text`, `image`, `decoupled`, `waiting`, `wait_first`, `wait_next`,
 `auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `replies`) or
 `error` (`code`, `replies`). `409` (`busy`) means that another request is talking to this bank.
 See [howto/BankConnections.md](howto/BankConnections.md).
+
+### Transactions of an account (#1632)
+
+Only the account's owner; everybody else gets `404`.
+
+- `GET /api/financial-accounts/{id}/lines?month=YYYY-MM` returns `account`, `months`, `month` and `lines` (with
+  `source`: `fints`, `csv`, `camt`, `mt940`, `pdf`, and `file_id` of the statement document).
+- `POST /api/financial-accounts/{id}/import` (multipart: `file` up to 5 MB, `apply`, optional `mapping` as JSON) reads
+  a CSV, CAMT.053 or MT940 export. Without `apply=true` it only answers `preview` with `lines`, `new`, `pending`,
+  `unreadable`, `first`, `last` and a `sample`. An unknown CSV answers `needs_mapping` with `columns`; send it again
+  with `mapping` (`date`, `amount` or `debit`/`credit`, optional `value_date`, `counterparty`, `reference`,
+  `currency`, `invert`). `422` names the problem in `detail`.
+- `DELETE /api/financial-accounts/{id}/csv-mapping` forgets the remembered columns.
+- `POST /api/financial-accounts/{id}/read-statements` queues the filed statement PDFs that were not read yet (`202`,
+  `queued`).
+
+See [howto/BankLines.md](howto/BankLines.md).

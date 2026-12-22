@@ -2795,6 +2795,11 @@ class FinancialAccount(Base):
         index=True,
     )
     lines_fetched_until = Column(Date, nullable=True)
+    #: Where the person downloads the statement and what to click there (#1630); empty = the built-in default.
+    statement_url = Column(String(500), nullable=True)
+    statement_hint = Column(String(500), nullable=True)
+    #: JSON: which column of this account's CSV export means what, set once by the person (#1632).
+    csv_mapping = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -2847,7 +2852,9 @@ class BankLine(Base):
     currency = Column(String(3), nullable=False, default="EUR", server_default="EUR")
     counterparty = Column(String(300), nullable=True)
     reference = Column(Text, nullable=True)
-    #: fints; later csv, camt or pdf (#1632), then with the document the line was read from.
+    #: Keyed hash of the other side's IBAN, to find the document that names the same IBAN. Never shown.
+    counterparty_key = Column(String(64), nullable=True)
+    #: fints, csv, camt, mt940 or pdf (#1632); ``file_id`` is the statement document the line was read from.
     source = Column(String(10), nullable=False, default="fints", server_default="fints")
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     line_hash = Column(String(64), nullable=False)
@@ -2864,7 +2871,28 @@ class FinancialAccountDocument(Base):
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, unique=True)
     owner_id = Column(String, nullable=False, index=True)
     statement_month = Column(String(7), nullable=True)
+    #: The person chose the month themselves (#1630); a later detection keeps it.
+    month_by_user = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FinancialAccountMonth(Base):
+    """What a person said about one month of an account (#1630): no statement needed, or a file they just uploaded.
+
+    ``upload_hash`` is the SHA-256 of the file chosen in the checklist; the document with this hash is linked to the
+    account and month as soon as it is processed, also when its account number cannot be read.
+    """
+
+    __tablename__ = "financial_account_months"
+    __table_args__ = (UniqueConstraint("account_id", "month", name="uq_financial_account_month"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=False)
+    owner_id = Column(String, nullable=False, index=True)
+    month = Column(String(7), nullable=False)
+    not_needed = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    upload_hash = Column(String(64), nullable=True, index=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class ReceiptMonth(Base):
