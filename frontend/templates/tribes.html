@@ -82,7 +82,7 @@
               <div class="divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
                 <template x-for="member in tribe.members" :key="member.membership_id">
                   <div class="flex flex-col justify-between gap-3 p-3 sm:flex-row sm:items-center">
-                    <span class="min-w-0 truncate text-sm font-medium text-gray-800 dark:text-gray-100" x-text="member.user_id"></span>
+                    <span class="person-chip min-w-0 self-start" :data-person-color="member.color"><span class="truncate" x-text="member.user_id"></span></span>
                     <div class="flex items-center gap-2">
                       <select x-model="member.role" @change="changeRole(tribe, member)" :disabled="tribe.role !== 'admin' || busy"
                               class="min-h-10 rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-white">

@@ -329,3 +329,40 @@ html.dark .doc-toggle input[type="checkbox"]:checked + .doc-toggle-track::after 
 html.dark .doc-toggle input[type="checkbox"]:focus-visible + .doc-toggle-track {
   box-shadow: 0 0 0 2px var(--dk-bg, #111827), 0 0 0 4px var(--color-indigo-500); /* dark background offset */
 }
+
+/* ── People in a Tribe ───────────────────────────────────────────────────────
+   One colour per person, stored on the membership. Same names and values as
+   TRIBE_COLORS in app/utils/tribe_colors.py. The name always stands on it. */
+.person-chip {
+  --person-paper: #ffffff;
+  --person-ink: #1f2937;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  background-color: var(--person-paper);
+  color: var(--person-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.person-chip-pick {
+  min-height: 2.75rem;
+  border: 1px solid var(--person-ink);
+  cursor: pointer;
+}
+
+.person-chip-pick:has(input:checked) {
+  box-shadow: 0 0 0 2px var(--person-ink);
+}
+
+.person-chip[data-person-color="peach"] { --person-paper: #ffc0a3; --person-ink: #7a2c0f; }
+.person-chip[data-person-color="sky"] { --person-paper: #addbff; --person-ink: #113e83; }
+.person-chip[data-person-color="sun"] { --person-paper: #ffe27e; --person-ink: #694300; }
+.person-chip[data-person-color="mint"] { --person-paper: #9ee8d7; --person-ink: #084e4d; }
+.person-chip[data-person-color="lavender"] { --person-paper: #d9ccff; --person-ink: #43308a; }
+.person-chip[data-person-color="rose"] { --person-paper: #ffc4dc; --person-ink: #7d1b49; }
+.person-chip[data-person-color="leaf"] { --person-paper: #cbe58f; --person-ink: #37500b; }
+.person-chip[data-person-color="stone"] { --person-paper: #d3dae3; --person-ink: #334155; }

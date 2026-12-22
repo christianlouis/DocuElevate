@@ -51,8 +51,15 @@
     <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
       <template x-for="member in members" :key="member.membership_id">
         <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <span class="text-sm text-gray-900 dark:text-white" x-text="member.user_id"></span>
-          <div class="flex items-center gap-2">
+          <span class="person-chip min-w-0 self-start" :data-person-color="member.color"><span class="truncate" x-text="member.user_id"></span></span>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="sr-only" :for="'color-' + member.membership_id">{{ _("tribe_manage.color") }}</label>
+            <select :id="'color-' + member.membership_id" :value="member.color" @change="changeColor(member, $event.target.value)" :disabled="busy"
+                    class="rounded-md border-gray-300 text-sm shadow-sm">
+              {% for color in tribe_colors %}
+              <option value="{{ color }}" :selected="member.color === '{{ color }}'" :disabled="colorTaken(member, '{{ color }}')">{{ _("tribe_colors." ~ color) }}</option>
+              {% endfor %}
+            </select>
             <label class="sr-only" :for="'role-' + member.membership_id">{{ _("tribe_manage.role") }}</label>
             <select :id="'role-' + member.membership_id" x-model="member.role" @change="changeRole(member)" :disabled="busy"
                     class="rounded-md border-gray-300 text-sm shadow-sm">
@@ -322,6 +329,15 @@ function tribeManage() {
     changeRole(member) {
       if (!window.confirm(i18n.confirmRole)) { this.load(); return; }
       return this.run(() => this.request(api + '/members/' + member.membership_id, { method: 'PATCH', body: { role: member.role } }));
+    },
+
+    colorTaken(member, color) {
+      const others = new Set(this.members.filter(m => m !== member).map(m => m.color));
+      return others.has(color) && others.size < {{ tribe_colors | length }};
+    },
+
+    changeColor(member, color) {
+      return this.run(() => this.request(api + '/members/' + member.membership_id + '/color', { method: 'PUT', body: { color } }));
     },
 
     removeMember(member) {
