@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.52 (2026-12-22)
+
+### Bug Fixes
+
+- **carveout**: Do not take call lists and chance numbers for recipients
+  ([#1803](https://github.com/christianlouis/DocuElevate/pull/1803),
+  [`57c4d7f`](https://github.com/christianlouis/DocuElevate/commit/57c4d7f549eb6b965b58487b269a064fe4af1b28))
+
+### Features
+
+- **home**: Finish home installations, Paperless rescans and local AI
+  ([#1807](https://github.com/christianlouis/DocuElevate/pull/1807),
+  [`dae6969`](https://github.com/christianlouis/DocuElevate/commit/dae6969819a64d9fa3df6762dad77b10a142c027))
+
+
 ## v0.274.51 (2026-12-22)
 
 ### Features
