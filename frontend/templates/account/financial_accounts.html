@@ -3,10 +3,12 @@
 
 {% block account_content %}
 {% import "components/ui.html" as ui %}
-<div class="max-w-4xl" x-data="financialAccounts()" x-init="load()">
+<div class="max-w-4xl" x-data="financialAccounts()" x-init="load()" @bank-accounts-changed="load()">
   {{ ui.page_header(_("account.nav.financial_accounts"), subtitle=_("financial_accounts.intro"), icon="fas fa-building-columns") }}
   <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700"></p>
   <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700"></p>
+
+  {% if bank_enabled %}{% include "account/_bank_connections.html" %}{% endif %}
 
   {% call ui.card(_("financial_accounts.detect_title")) %}
     <p class="mb-3 text-sm text-gray-600">{{ _("financial_accounts.detect_help") }}</p>

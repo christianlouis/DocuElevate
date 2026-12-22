@@ -4279,3 +4279,23 @@ another owner's account, `409` when the number is already on another of your acc
 `POST /api/financial-accounts/detect` with `{"days": 90, "apply": false}` lists the accounts found in your own
 statements of that period without saving anything; `"apply": true` stores them as suggestions and links the
 statements. No AI call is made. See [howto/AccountsList.md](howto/AccountsList.md).
+
+### Bank connections over FinTS (#1633)
+
+Read-only. All routes answer `404` (`not_enabled`) while `FINTS_PRODUCT_ID` is empty, and `404` for another owner's
+connection or account. The PIN is part of each request that talks to the bank and is not stored.
+
+- `GET /api/bank-connections` lists the caller's connections with their accounts (masked numbers).
+- `GET /api/bank-connections/bank?code=` returns `bank_code`, `name` and `known` for a bank code or German IBAN.
+- `POST /api/bank-connections` with `bank_code`, `login`, `pin` and optional `customer_id` and `server_url` (only for
+  unknown banks; https, public host) signs in and fetches the last 90 days.
+- `POST /api/bank-connections/{id}/fetch` with `pin` and optional `method` or `medium` fetches new transactions.
+- `POST /api/bank-connections/{id}/approve` with `pin` and optional `tan` continues after an approval.
+- `DELETE /api/bank-connections/{id}` deletes the sign-in; fetched transactions stay.
+- `GET /api/bank-connections/accounts/{account_id}/lines?month=YYYY-MM` returns `months`, `month` and `lines`.
+
+The three `POST` routes return `connection` and `step`. `step.status` is `choose_method` or `choose_medium` (with
+`options`; answer with `fetch`), `approve` (`text`, `image`, `decoupled`, `waiting`, `wait_first`, `wait_next`,
+`auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `replies`) or
+`error` (`code`, `replies`). `409` (`busy`) means that another request is talking to this bank.
+See [howto/BankConnections.md](howto/BankConnections.md).

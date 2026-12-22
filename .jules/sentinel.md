@@ -406,3 +406,10 @@ choosing another server afterwards and leaving the sign-in would have sent the o
 **Learning:** A token that outlives a failed start needs the same server binding as an active session. Uploads on a
 locked phone also need the token, so it is now readable after the first unlock instead of only while unlocked.
 **Prevention:** `forgetOtherServer` in `AuthContext.tsx` deletes token and owner before the server address changes.
+
+## 2026-12-22 - Rejected request bodies echo secrets (#1633)
+**Vulnerability:** FastAPI's 422 answer repeats the rejected input. For the new bank routes that could be the whole body
+with the banking PIN. Found by a test before release.
+**Learning:** `SecretStr` protects a value only after validation succeeded.
+**Prevention:** Routes that take a secret use a route class that drops `input` from validation errors
+(`_NoEchoRoute` in `app/api/bank_connections.py`).

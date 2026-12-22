@@ -104,6 +104,11 @@ Paramiko (LGPL-2.1 License)
 Copyright (c) 2003-2009 Robey Pointer
 https://github.com/paramiko/paramiko
 
+python-fints (LGPL-3.0 License)
+Copyright (c) Raphael Michel and contributors
+https://github.com/raphaelm/python-fints
+Used unmodified. License text: https://www.gnu.org/licenses/lgpl-3.0.html
+
 Apprise (MIT License)
 Copyright (C) 2019-2024 Chris Caron
 https://github.com/caronc/apprise

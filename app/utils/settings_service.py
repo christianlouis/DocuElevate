@@ -3003,6 +3003,27 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "fints_product_id": {
+        "category": "Feature Flags",
+        "description": (
+            "FinTS product registration number (Deutsche Kreditwirtschaft). Switches on reading bank accounts; "
+            "empty means off. Never publish it."
+        ),
+        "description_key": "bank.setting_product_id",
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
+    "fints_bank_list_path": {
+        "category": "Feature Flags",
+        "description": "Path to the FinTS bank list (CSV) that registered manufacturers get by mail",
+        "description_key": "bank.setting_bank_list",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "sftp_intake_enabled": {
         "category": "Feature Flags",
         "description": "Offer the built-in SFTP intake service (upload-only logins under /account/sftp)",

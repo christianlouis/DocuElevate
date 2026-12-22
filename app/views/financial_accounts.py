@@ -3,6 +3,7 @@
 from fastapi import Request
 from fastapi.responses import HTMLResponse
 
+from app.services.bank_connections import enabled as bank_enabled
 from app.views.base import APIRouter, require_login, templates
 
 router = APIRouter()
@@ -12,4 +13,6 @@ router = APIRouter()
 @require_login
 def financial_accounts_page(request: Request) -> HTMLResponse:
     """Render the accounts list."""
-    return templates.TemplateResponse("account/financial_accounts.html", {"request": request})
+    return templates.TemplateResponse(
+        "account/financial_accounts.html", {"request": request, "bank_enabled": bank_enabled()}
+    )

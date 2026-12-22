@@ -473,6 +473,15 @@ under `/account/sftp`; every finished upload becomes that user's document. How-t
 | `SFTP_INTAKE_HOST_KEY_PATH` | Private host key; created (RSA 3072) on first start. Keep it. | `WORKDIR/sftp-intake-host-key` |
 | `SFTP_INTAKE_MAX_FILE_MB` | Largest single upload in MB; bigger uploads are cut off and discarded. | `500` |
 
+### Bank accounts over FinTS
+
+Users connect their own bank and fetch transactions, read-only. How-to: [Connect your bank](howto/BankConnections.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `FINTS_PRODUCT_ID` | Product registration number of the Deutsche Kreditwirtschaft. Empty: the feature is off and hidden. Treat it as a secret and never publish it. | *(empty)* |
+| `FINTS_BANK_LIST_PATH` | Path to the FinTS bank list (CSV) that registered manufacturers get by mail. Without it a short built-in list is used and other banks need their server address. | *(empty)* |
+
 ### IMAP Email Ingestion
 
 DocuElevate can automatically pull document attachments from IMAP mailboxes — no need to forward emails manually. Configure one or two system-wide mailboxes using environment variables, and/or let each user configure their own IMAP sources via the **Integrations** dashboard.
