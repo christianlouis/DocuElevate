@@ -72,7 +72,7 @@ def test_first_document_upload_follows_the_created_record_instead_of_losing_cont
     assert "/process?onboarding=first-document" in template
     assert "window.onDocuElevateUploadQueued = followFirstDocument" in template
     assert 'id="firstDocumentDelayedLink"' in template
-    assert 'showFirstDocumentLink(firstDocumentDelayedLink)' in template
+    assert "showFirstDocumentLink(firstDocumentDelayedLink)" in template
     assert script.count("window.onDocuElevateUploadQueued({") == 2
     assert "duplicateFileId: result.duplicate_of.original_file_id" in script
     assert "operationId: result.operation_id" in script
