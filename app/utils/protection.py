@@ -146,7 +146,9 @@ def agent_view(record: Any, level_limit: str = CONTENT_LIMIT) -> dict[str, Any]:
 
 # Only sender, type, title, tags and summary are read, never the full text: a bank statement that mentions a word
 # in its small print would otherwise be raised by accident.
-_D2_RE = re.compile(
+#: Health documents of the stigmatising subclasses (part of D2) and usual ones (part of D1). The delivery rules
+#: (:mod:`app.utils.destination_rules`) use the same words.
+HEALTH_D2_PATTERN = (
     r"psychother|psychiatr|psychosomat|psycholog(?:isch|ical|e |in )|mental health|nervenheil"
     r"|suchtberat|suchtbehand|suchtklinik|suchthilfe|suchttherap|drogenberat|entzugsklinik|entzugsbehand|entgiftung"
     r"|methadon|substitutionsbehand|addiction|substance abuse"
@@ -154,18 +156,22 @@ _D2_RE = re.compile(
     r"|humangenet|genetisch|gentest|genetic|dna[- ]test"
     r"|schwangerschaftsabbr|schwangerschaftskonflikt|abortion|kinderwunsch|fertility"
     r"|rehabilitation|reha-?(?:klinik|bericht|entlass|zentrum)"
-    r"|insolven|bankruptcy|schuldnerberat|schuldenberat|schuldenbereinig|inkasso|debt collect"
+)
+_D2_RE = re.compile(
+    HEALTH_D2_PATTERN + r"|insolven|bankruptcy|schuldnerberat|schuldenberat|schuldenbereinig|inkasso|debt collect"
     r"|pfändung|pfaendung|garnishment|zwangsvollstr|gerichtsvollz|mahnbescheid|vollstreckungsbesch|vollstreckungsank"
     r"|\bcvv\b|\bcvc\b|kartenprüfnummer|\bpin-?(?:brief|mitteilung)",
     re.IGNORECASE,
 )
-_D1_RE = re.compile(
+HEALTH_D1_PATTERN = (
     r"arzt|ärzt|aerzt|\bpraxis\b|klinik|klinikum|krankenhaus|hospital|\bclinic|medizin|medical|\bpatient"
     r"|laborbefund|laborbericht|laborwert|laborrechnung|lab report|befund|diagnos|\brezept\b|prescription"
     r"|\bimpf|schutzimpf|vaccin|\battest\b|krankschreib|krankmeldung|arbeitsunfähigkeit|sick note"
     r"|physiotherap|ergotherap|logopäd|dentist|apotheke|pharmacy|röntgen|radiolog|\bmrt\b|therapie"
     r"|pflegegrad|pflegekasse|pflegebescheid|schwerbehind|disability"
-    r"|kontoauszug|kontoauszüge|(?:bank|account) statement|kreditkartenabr|credit card statement"
+)
+_D1_RE = re.compile(
+    HEALTH_D1_PATTERN + r"|kontoauszug|kontoauszüge|(?:bank|account) statement|kreditkartenabr|credit card statement"
     r"|depotausz|depotabr|wertpapierabr|securities|vermögens(?:übersicht|aufstellung|auszug)"
     r"|kreditvertrag|darlehen|hypothek|grundschuld|mortgage|\bloan\b|schufa|bonität|credit report|kreditablehn"
     r"|jobcenter|bürgergeld|sozialhilfe|sozialamt|gewerkschaft|trade union"
