@@ -36,6 +36,11 @@ share the document again. A document without an owner has to be assigned to some
 A merged document gets the strictest level of its pages. A part of a stack takes over a level that a person set on the
 stack.
 
+## Keep strict levels out of a destination
+
+The level does not change where your own documents are delivered. To keep them out of a destination, for example of a
+folder an assistant reads, set a limit there: [Choose what goes to a destination](DestinationRules.md).
+
 ## Release D2 to an assistant
 
 - **Connector (Claude, ChatGPT):** choose "Everything, including especially sensitive documents" when you connect.

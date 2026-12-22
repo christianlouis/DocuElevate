@@ -12,6 +12,7 @@ from app.utils.delivery_status import summarize_steps
 from app.utils.destination_rules import (
     GROUPS,
     INVALID,
+    LEVEL_KEY,
     MAX_TYPES,
     NOT_LISTED,
     RULE_KEY,
@@ -142,6 +143,32 @@ def test_clean_rule_normalises_and_limits() -> None:
             clean_rule(bad)
 
 
+@pytest.mark.parametrize(
+    ("level", "limit", "reason"),
+    [
+        ("C", "C", None),
+        ("B", "D1", None),
+        ("D1", "C", "level D1"),
+        ("E", "D2", "level E"),
+        (None, "D2", None),
+        (None, "D1", "level none"),
+        ("B", "E", INVALID),
+        ("B", "high", INVALID),
+    ],
+)
+def test_level_limit(level: str | None, limit: str, reason: str | None) -> None:
+    record = _record(document_type="Ticket")
+    record.protection_level = level
+    assert blocking_rule({LEVEL_KEY: limit}, record) == reason
+
+
+def test_level_and_kind_both_apply() -> None:
+    config = {LEVEL_KEY: "C", RULE_KEY: {"mode": "block", "groups": ["travel"], "types": []}}
+    ticket, letter, salary = (_record(document_type=t) for t in ("Ticket", "Letter", "Letter"))
+    ticket.protection_level, letter.protection_level, salary.protection_level = "B", "B", "D1"
+    assert [blocking_rule(config, r) for r in (ticket, letter, salary)] == ["travel", None, "level D1"]
+
+
 # --- worker -----------------------------------------------------------------------------------------------
 
 
@@ -180,6 +207,17 @@ def test_blocked_type_reaches_only_the_other_destination(db_session: Session, tm
     sent, sidecar, _progress = deliver(record, _destination(db_session, agent_sidecar=True))
     assert sent["status"] == "Completed"
     sidecar.assert_called_once()
+
+
+def test_worker_checks_the_level(db_session: Session, tmp_path, deliver) -> None:
+    record = _file(db_session, tmp_path, document_type="Letter")
+    destination = _destination(db_session, **{LEVEL_KEY: "C"})
+    result, _sidecar, progress = deliver(record, destination)
+    assert result["status"] == "Skipped"
+    assert progress.call_args.args[3] == "Skipped by rule: level none"
+    record.protection_level = "C"
+    db_session.commit()
+    assert deliver(record, destination)[0]["status"] == "Completed"
 
 
 def test_redelivery_and_paused_destination_do_not_bypass_the_rule(db_session: Session, tmp_path, deliver) -> None:
@@ -282,6 +320,14 @@ def test_api_stores_a_clean_rule_and_drops_an_empty_one(owner_client, db_session
     assert owner_client("bob").put(url, json={"config": {RULE_KEY: BLOCK_HEALTH}}).status_code == 404
 
 
+def test_api_checks_the_level_limit(owner_client, db_session: Session) -> None:
+    client = owner_client("alice")
+    url = f"/api/integrations/{_destination(db_session).id}"
+    assert client.put(url, json={"config": {LEVEL_KEY: "C"}}).json()["config"] == {LEVEL_KEY: "C"}
+    assert client.put(url, json={"config": {"folder": "/A", LEVEL_KEY: ""}}).json()["config"] == {"folder": "/A"}
+    assert client.put(url, json={"config": {LEVEL_KEY: "E"}}).status_code == 400
+
+
 def test_api_refuses_a_rule_on_a_source(owner_client) -> None:
     body = {"direction": "SOURCE", "integration_type": "WEBHOOK", "name": "Hook", "config": {RULE_KEY: BLOCK_HEALTH}}
     with patch("app.api.integrations._check_quota"):
@@ -300,7 +346,7 @@ def test_suggested_types_are_only_the_callers_own(owner_client, db_session: Sess
 def test_skip_is_described_in_words() -> None:
     assert "Health" in (describe_skip(skip_message("health"), "en") or "")
     assert "Menu" in (describe_skip(skip_message("type Menu"), "en") or "")
-    for reason in (*GROUPS, INVALID, NOT_LISTED):
+    for reason in (*GROUPS, INVALID, NOT_LISTED, "level D1", "level none"):
         text = describe_skip(skip_message(reason), "en") or ""
         assert text.startswith("Skipped") and "integrations." not in text
     assert describe_skip("Skipped by rule: only confirmed tax receipts go to this receipt inbox", "en") is None

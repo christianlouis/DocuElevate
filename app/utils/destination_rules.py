@@ -8,7 +8,13 @@ The rule is part of the destination's config, under :data:`RULE_KEY`::
 ``groups`` are fixed families of documents. The document type itself is free text from the AI ("Laborbefund",
 "Lab report"), so a single name would miss most spellings. ``types`` are exact names a person adds.
 
-The worker checks the rule right before the upload. A stored rule it cannot read stops the delivery instead of
+A second, independent limit is the strictest protection level a destination takes (#1605, phase 2)::
+
+    "max_protection_level": "C"
+
+A document that was not classified yet counts as D2, as it does for agents.
+
+The worker checks both right before the upload. A stored rule it cannot read stops the delivery instead of
 letting everything through.
 """
 
@@ -23,9 +29,22 @@ from sqlalchemy.orm import Session
 
 from app.models import FileRecord
 from app.utils.i18n import translate
-from app.utils.protection import HEALTH_D1_PATTERN, HEALTH_D2_PATTERN, clean_value, metadata_of, value_list
+from app.utils.protection import (
+    AUTOMATIC_LEVELS,
+    HEALTH_D1_PATTERN,
+    HEALTH_D2_PATTERN,
+    LEVELS,
+    clean_value,
+    effective_level,
+    metadata_of,
+    rank,
+    value_list,
+)
 
 RULE_KEY = "document_rule"
+LEVEL_KEY = "max_protection_level"
+#: Limits a destination can have. A limit of E would be no limit.
+LEVEL_LIMITS = AUTOMATIC_LEVELS
 MODES = ("block", "allow")
 MAX_TYPES = 30
 MAX_TYPE_LENGTH = 60
@@ -34,6 +53,9 @@ INVALID = "invalid"
 NOT_LISTED = "not_listed"
 _SKIP_PREFIX = "Skipped by rule: "
 _TYPE_PREFIX = "type "
+_LEVEL_PREFIX = "level "
+#: Reported instead of the level when the document was not classified yet.
+UNCLASSIFIED = "none"
 _SUGGESTED_FROM = 2000
 _SUGGESTED = 40
 
@@ -122,9 +144,26 @@ def _match(rule: dict[str, Any], record: Any) -> str | None:
     return next((_TYPE_PREFIX + name for name in rule["types"] if _normal(name) in own), None)
 
 
+def _blocking_level(limit: Any, record: Any) -> str | None:
+    """Return why the level limit keeps *record* out, or None."""
+    if limit is None:
+        return None
+    if limit not in LEVEL_LIMITS:
+        return INVALID
+    if rank(effective_level(record)) <= rank(limit):
+        return None
+    stored = getattr(record, "protection_level", None)
+    return _LEVEL_PREFIX + (stored if stored in LEVELS else UNCLASSIFIED)
+
+
 def blocking_rule(config: Any, record: Any) -> str | None:
     """Return why this destination does not take *record*, or None when it does."""
-    raw = config.get(RULE_KEY) if isinstance(config, dict) else None
+    if not isinstance(config, dict):
+        return None
+    level = _blocking_level(config.get(LEVEL_KEY), record)
+    if level is not None:
+        return level
+    raw = config.get(RULE_KEY)
     if raw is None:
         return None
     try:
@@ -155,6 +194,10 @@ def describe_skip(message: str | None, locale: str | None) -> str | None:
         return translate(
             "integrations.rule_skipped", locale, kind=translate(f"integrations.rule_group_{reason}", locale)
         )
+    if reason == _LEVEL_PREFIX + UNCLASSIFIED:
+        return translate("integrations.rule_skipped_unclassified", locale)
+    if reason.startswith(_LEVEL_PREFIX):
+        return translate("integrations.rule_skipped_level", locale, level=reason.removeprefix(_LEVEL_PREFIX))
     if reason.startswith(_TYPE_PREFIX):
         return translate("integrations.rule_skipped", locale, kind=reason.removeprefix(_TYPE_PREFIX))
     return None
