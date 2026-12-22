@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
 from app.database import get_db
 from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegration, UserProfile
+from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.features import legal_pages_enabled
 from app.utils.subscription import TIERS
 from app.utils.tribe_scope import (
@@ -149,6 +150,23 @@ def _journey_state(profile: UserProfile) -> dict[str, Any]:
     return journey
 
 
+def _update_start_checklist(profile: UserProfile, key: Literal["dismissed", "result_viewed"]) -> dict[str, bool]:
+    """Set one flag of the start page checklist on *profile* and return the new state. The caller commits."""
+    from app.utils.start_page import CHECKLIST_STATE_KEY, load_checklist_state
+
+    try:
+        journey = json.loads(profile.onboarding_journey_state or "{}")
+    except (TypeError, json.JSONDecodeError):
+        journey = {}
+    if not isinstance(journey, dict):
+        journey = {}
+    state = load_checklist_state(profile)
+    state[key] = True
+    journey[CHECKLIST_STATE_KEY] = state
+    profile.onboarding_journey_state = json.dumps(journey, separators=(",", ":"))
+    return state
+
+
 def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
     """Return the UserProfile for *user_id*, creating one if it does not exist."""
     profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
@@ -212,6 +230,7 @@ def get_onboarding_status(request: Request, db: DbSession) -> dict[str, Any]:
 
     # A paused integration is deliberately unavailable and must not make the
     # review screen claim that automated intake or delivery is ready.
+    invited_to = tribe_joined_as_guest(db, user_id)
     integrations = (
         db.query(UserIntegration.direction)
         .filter(
@@ -226,6 +245,8 @@ def get_onboarding_status(request: Request, db: DbSession) -> dict[str, Any]:
         "step": step,
         "profile": _profile_to_dict(profile),
         "spaces": spaces,
+        # The app then asks for the consent only; everything else is set up already (#1597, #1626).
+        "invited_to": invited_to.name if invited_to else None,
         "integrations": {
             "sources": sum(1 for (direction,) in integrations if direction == "SOURCE"),
             "destinations": sum(1 for (direction,) in integrations if direction == "DESTINATION"),
@@ -280,20 +301,9 @@ def save_start_checklist(request: Request, body: StartChecklistBody, db: DbSessi
     The state lives next to the onboarding progress in the user's own profile,
     so it follows the account to every browser.
     """
-    from app.utils.start_page import CHECKLIST_STATE_KEY, load_checklist_state
-
     user_id = _get_current_user_id(request)
     profile = _get_or_create_profile(db, user_id)
-    try:
-        journey = json.loads(profile.onboarding_journey_state or "{}")
-    except (TypeError, json.JSONDecodeError):
-        journey = {}
-    if not isinstance(journey, dict):
-        journey = {}
-    state = load_checklist_state(profile)
-    state["dismissed" if body.action == "dismiss" else "result_viewed"] = True
-    journey[CHECKLIST_STATE_KEY] = state
-    profile.onboarding_journey_state = json.dumps(journey, separators=(",", ":"))
+    state = _update_start_checklist(profile, "dismissed" if body.action == "dismiss" else "result_viewed")
     try:
         db.commit()
     except Exception:
@@ -467,7 +477,8 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     ``/upload?onboarding=first-document`` when the session key is absent. A
     plain ``/upload`` saved by the authentication flow is normalized to the
     same first-document destination, while explicit custom redirects are
-    preserved.
+    preserved. Someone who was invited into a Tribe goes to their documents
+    instead of the upload page (#1597).
     """
     user_id = _get_current_user_id(request)
     # At home there are no terms of a service provider, so nothing is asked or recorded.
@@ -488,6 +499,10 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     profile.onboarding_completed_at = now
     profile.onboarding_current_step = 8
     ensure_personal_scope(db, user_id)
+    invited = tribe_joined_as_guest(db, user_id) is not None
+    if invited:
+        # The welcome says there is nothing to set up, so the start page must not ask for it either.
+        _update_start_checklist(profile, "dismissed")
 
     try:
         db.commit()
@@ -496,7 +511,7 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
         raise
 
     redirect_url = request.session.pop("post_onboarding_redirect", "/upload?onboarding=first-document")
-    if redirect_url == "/upload":
-        redirect_url = "/upload?onboarding=first-document"
+    if redirect_url in ("/upload", "/upload?onboarding=first-document"):
+        redirect_url = "/files" if invited else "/upload?onboarding=first-document"
     logger.info("Onboarding: completed for user %s, redirecting to %s", user_id, redirect_url)
     return {"success": True, "redirect_url": redirect_url}

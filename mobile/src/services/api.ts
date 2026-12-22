@@ -64,7 +64,7 @@ export interface LegalConsent {
   privacy_version: string;
 }
 export interface SignupResponse { email_verification_required: boolean; message: string }
-export interface OnboardingStatus { completed: boolean; step: number; profile?: { display_name?: string | null; contact_email?: string | null; subscription_tier?: string | null; preferred_destination?: string | null } | null }
+export interface OnboardingStatus { completed: boolean; step: number; invited_to?: string | null; profile?: { display_name?: string | null; contact_email?: string | null; subscription_tier?: string | null; preferred_destination?: string | null } | null }
 
 export interface GenerateTokenResponse {
   token: string;

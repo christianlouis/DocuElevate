@@ -23,6 +23,7 @@ from typing import Any
 from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
 
 SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
+PLACES_PATH = "/account/places"
 SCANNER_GUIDE_PATH = "/setup/scanner"
 SEARCH_PATH = "/search"
 ONBOARDING_PATH = "/onboarding"
@@ -153,6 +154,7 @@ START_TASKS: tuple[StartTask, ...] = (
     ),
     StartTask("upload", "fas fa-upload", _always, lambda _ctx: UPLOAD_PATH),
     StartTask("find", "fas fa-magnifying-glass", _always, lambda _ctx: SEARCH_PATH, search=True),
+    StartTask("places", "fas fa-location-dot", _always, lambda _ctx: PLACES_PATH),
     StartTask("tribe", "fas fa-people-roof", lambda ctx: bool(ctx.tribes), _tribe_path, count=_tribe_inbox),
     StartTask(
         "tax",

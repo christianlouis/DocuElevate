@@ -168,27 +168,14 @@ def _delete_external_indexes(owner_id: str, file_ids: list[int]) -> None:
 
 
 def _revoke_apple_grants(db: Session, owner_id: str) -> None:
-    import time
-
     import requests
-    from authlib.jose import jwt
 
+    from app.utils.apple_signin import apple_client_secret
     from app.utils.encryption import decrypt_value
 
     grants = db.query(ProviderGrant).filter_by(owner_id=owner_id, provider="apple").all()
     for grant in grants:
-        now = int(time.time())
-        secret = jwt.encode(
-            {"alg": "ES256", "kid": settings.social_auth_apple_key_id},
-            {
-                "iss": settings.social_auth_apple_team_id,
-                "iat": now,
-                "exp": now + 300,
-                "aud": "https://appleid.apple.com",
-                "sub": settings.social_auth_apple_client_id,
-            },
-            settings.social_auth_apple_private_key,
-        ).decode()
+        secret = apple_client_secret()
         token = decrypt_value(grant.encrypted_token)
         if not token or token.startswith("enc:"):
             raise RuntimeError("Apple grant decryption unavailable")

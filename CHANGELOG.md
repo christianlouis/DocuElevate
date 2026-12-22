@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.49 (2026-12-22)
+
+### Features
+
+- **tribes**: Invitation page, first login, welcome and app access for members
+  ([#1795](https://github.com/christianlouis/DocuElevate/pull/1795),
+  [`8741ae4`](https://github.com/christianlouis/DocuElevate/commit/8741ae448d0baef4232fcff93b95a14ddc11fdf8))
+
+
 ## v0.274.48 (2026-12-22)
 
 ### Bug Fixes
