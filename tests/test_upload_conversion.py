@@ -1,5 +1,6 @@
 """Upload service switches on lite and fully configured instances."""
 
+import hashlib
 import json
 import re
 from io import BytesIO
@@ -98,6 +99,8 @@ def test_image_upload_without_gotenberg(client: TestClient, tmp_path: Path, file
         original_filename=Path(filename).stem + ".pdf",
         file_id=None,
         owner_id=queued.call_args.kwargs["owner_id"],
+        # The uploaded image, not the generated PDF, identifies the document for the duplicate check.
+        source_filehash=hashlib.sha256(data.getvalue()).hexdigest(),
     )
 
 
