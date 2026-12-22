@@ -18,6 +18,7 @@ from app.database import get_db
 from app.models import BankLine, FinancialAccountDocument
 from app.services import bank_lines
 from app.tasks.bank_statements import read_bank_statement
+from app.tasks.payment_matching import match_payments
 from app.utils import bank_import
 from app.utils.financial_accounts import number_key
 
@@ -95,6 +96,8 @@ def _import(db: Session, account: Any, content: bytes, typed: str | None, apply:
     if new_mapping:
         account.csv_mapping = json.dumps(mapping, ensure_ascii=False)
     db.commit()
+    if result["new"]:
+        match_payments.delay(str(account.owner_id))
     result["status"] = "imported"
     return result
 

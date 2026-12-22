@@ -14,6 +14,9 @@ The page is **Tax folder → Receipts of the month** (`/receipts`, it opens the 
    - **Upload statement** files the PDF for exactly this account and month, even if its number cannot be read.
    - **Not needed this month** takes the account off this month's list. You can undo it.
 
+   The [browser extension](../BrowserExtension.md#fetch-statements) can lead you through the missing ones and send each
+   PDF as you download it.
+
    A statement that arrives another way (mail, scanner, watch folder) is ticked by itself: DocuElevate recognises the
    account by its IBAN or card number and the month by the printed period. A statement dated on the first five days of a
    month counts for the month before.
@@ -24,7 +27,8 @@ The page is **Tax folder → Receipts of the month** (`/receipts`, it opens the 
      confirm or reject each entry.
    - **Unclear**: a suggestion without a purpose, or a document that was not processed yet.
    - **Not relevant**: everything else.
-3. **Close the month.** If a statement is missing or something is unclear or unconfirmed, the month is closed
+3. **Close the month.** If you have transactions, a line shows how many payments have no receipt yet and how many
+   [matches](PaymentsAndReceipts.md) wait for your yes. If a statement is missing or something is unclear or unconfirmed, the month is closed
    "with gaps" and stays visible as such. You can reopen it at any time.
 
 Your own decisions are kept: when a document is processed again, a confirmed or rejected entry is not replaced.

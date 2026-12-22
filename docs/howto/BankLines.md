@@ -11,7 +11,7 @@ opens that document.
 
 | Way | Good for |
 |---|---|
-| **From your bank** ([Connect your bank](BankConnections.md)) | current accounts, if the operator switched it on |
+| **From your bank** ([FinTS](BankConnections.md) or [Enable Banking](EnableBanking.md)) | current accounts, with Enable Banking also some cards, if the operator switched it on |
 | **From filed statement PDFs** | every bank, also for old months |
 | **From an export file** (CSV, CAMT.053, MT940) | every bank, cards and payment services |
 

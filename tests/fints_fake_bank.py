@@ -52,6 +52,13 @@ class FakeBank:
         self.refuse_lines = False
         self.list_accounts = True
         self.accounts = [(GIRO, "0532013000", "Girokonto", 1)]
+        self.pdf_order: str | None = None  # HKEKP, HKEKA or None: which order for PDF statements the bank offers
+        self.pdf_format = "3"  # what HIEKAS names as format
+        self.pdf_list = True  # the bank also has a list of statements (HKKAU)
+        self.pdf_wrapped = False  # like some banks: the file is Base64 inside the binary field
+        self.pdf_refused: set[int] = set()
+        self.pdfs: dict[str, list[tuple[int, int, date, bytes]]] = {}  # IBAN: (number, year, created, file)
+        self.asked_pdfs: list[tuple[str, int | None]] = []
         self.lines: dict[str, list[tuple[date, str, str, str]]] = {}
         self.orders: list[str] = []
         self.raw: list[bytes] = []
@@ -139,14 +146,21 @@ class FakeBank:
             f"HIUPD:{40 + i}:6:4+{number}::280:37040044+{iban}+KUNDE+{kind}+EUR+Test Person++{name}++HKSPA:1+HKKAZ:1'"
             for i, (iban, number, name, kind) in enumerate(self.accounts)
         ]
+        extra = ""
+        if self.pdf_order == "HKEKP":
+            extra = "HIEKPS:20:2:4+1+1+1+J:N:J:N'"
+        elif self.pdf_order == "HKEKA":
+            extra = f"HIEKAS:20:5:4+1+1+1+J:N:J:1:{self.pdf_format}'"
+        if self.pdf_order and self.pdf_list:
+            extra += "HIKAUS:21:2:4+1+1+1'"
         text = (
             f"HIRMS:4:2:{ref}+3920::Zugelassene Verfahren:{':'.join(self.methods)}+0020::Dialog begonnen.'"
             "HIBPA:5:3:4+7+280:37040044+Testbank+1+1+300'"
             "HIKAZS:6:7:4+1+1+1+90:N:N'"
             "HISPAS:7:1:4+1+1+1+J:N:N:sepade.pain.001.001.03.xsd'"
             f"HITANS:8:7:4+1+1+1+N:N:0:{two_step}'"
-            "HIPINS:9:1:4+1+1+1+4:20:6:::HKSPA:J:HKKAZ:J:HKTAN:N'"
-            "HIUPA:10:4:4+KUNDE+1+0'"
+            "HIPINS:9:1:4+1+1+1+4:20:6:::HKSPA:J:HKKAZ:J:HKTAN:N:HKKAU:J:HKEKA:J:HKEKP:J'"
+            f"HIUPA:10:4:4+KUNDE+1+0'{extra}"
         )
         return [text.encode(), *[h.encode() for h in holders]]
 
@@ -194,4 +208,34 @@ class FakeBank:
                 return [f"HIRMS:93:2:{ref}+3010::Keine Umsaetze vorhanden.'".encode()]
             data = mt940(entries)
             return [f"HIKAZ:93:7:{ref}+@{len(data)}@".encode() + data + b"'"]
+        if "HKKAU" in by_type:
+            ref = tan_ref or by_type["HKKAU"].header.number
+            return [
+                f"HIKAU:93:2:{ref}+{number}+1+J+{year}+{created:%Y%m%d}'".encode()
+                for number, year, created, _ in self.pdfs.get(str(by_type["HKKAU"].account.iban), [])
+            ]
+        for order in ("HKEKP", "HKEKA"):
+            if order in by_type:
+                return self._statement(by_type[order], order, tan_ref or by_type[order].header.number)
         return []
+
+    def _statement(self, order: Any, name: str, ref: int) -> list[bytes]:
+        if hasattr(order, "account"):
+            iban, wanted = str(order.account.iban), order.statement_number and int(order.statement_number)
+        else:  # the library cannot read its own HKEKA back when the number is left out
+            iban, wanted = str(order._additional_data[0][0]), None
+        self.asked_pdfs.append((iban, wanted))
+        if wanted in self.pdf_refused:
+            return [f"HIRMS:93:2:{ref}+9210::Auszug nicht vorhanden.'".encode()]
+        out = []
+        for number, year, created, file in self.pdfs.get(iban, []):
+            if wanted not in (None, number):
+                continue
+            data = base64.b64encode(file) if self.pdf_wrapped else file
+            period = f"{created:%Y}0101:{created:%Y%m%d}"
+            if name == "HKEKP":
+                head, tail = f"HIEKP:93:2:{ref}+", f"+{period}+{created:%Y%m%d}+{year}+{number}+{iban}'"
+            else:
+                head, tail = f"HIEKA:93:5:{ref}+3+{period}+{created:%Y%m%d}+{year}+{number}+", "'"
+            out.append(f"{head}@{len(data)}@".encode() + data + tail.encode())
+        return out or [f"HIRMS:93:2:{ref}+3010::Kein Auszug vorhanden.'".encode()]

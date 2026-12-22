@@ -168,13 +168,13 @@ def hints_for(rows: list[tuple[TaxItem, FileRecord]], year: int, person: str) ->
 # --- export --------------------------------------------------------------------------------------------------
 
 
-def _cell(value: Any) -> str:
+def csv_cell(value: Any) -> str:
     """Guard a CSV cell against spreadsheet formulas."""
     text = "" if value is None else str(value)
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
-def _money(cents: int | None) -> str:
+def money_text(cents: int | None) -> str:
     return "" if cents is None else f"{cents / 100:.2f}".replace(".", ",")
 
 
@@ -228,7 +228,7 @@ def _inside_workdir(path: str | None) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
-def _unique(used: set[str], folder: str, name: str) -> str:
+def unique_name(used: set[str], folder: str, name: str) -> str:
     stem, dot, ext = name.rpartition(".")
     stem, ext = (stem, dot + ext) if dot else (name, "")
     candidate, n = f"{folder}/{name}", 1
@@ -243,11 +243,16 @@ def build_zip(db: Session, export: TaxExport) -> int:
     """Write the ZIP for ``export`` and return the number of items in it.
 
     Only confirmed items are included unless ``include_unchecked``.  Every name inside the ZIP is sanitised; files
-    outside the work directory are never read.  A ``datev`` export holds the business receipts in the DATEV layout.
+    outside the work directory are never read.  A ``datev`` export holds the business receipts in the DATEV layout,
+    a ``package`` the business payments with their receipts (#1618).
     """
     person = person_key(export.person_owner_id)
     if export.export_format == "datev":
         return _build_datev(db, export, person)
+    if export.export_format == "package":
+        from app.services.adviser_package import build
+
+        return build(db, export)
     rows = [
         (i, r)
         for i, r in visible_rows(db, export.owner_id, years=(export.tax_year,))
@@ -266,14 +271,14 @@ def build_zip(db: Session, export: TaxExport) -> int:
             source = _inside_workdir(record.processed_file_path) or _inside_workdir(record.original_file_path)
             arcname = ""
             if source is not None:
-                arcname = _unique(used, folder, sanitize_filename(source.name))
+                arcname = unique_name(used, folder, sanitize_filename(source.name))
                 archive.write(source, arcname)
             data = item_row(item, record)
             totals[item.category] = totals.get(item.category, 0) + (data["counted_cents"] or 0)
             table.append(
                 [str(item.category), data["date"] or "", data["correspondent"] or "", data["title"],
-                 _money(item.amount_cents), arcname, PURPOSE_NAMES_DE.get(item.purpose or "", ""),
-                 data["project_label"] or "", str(data["share_percent"]), _money(data["counted_cents"]),
+                 money_text(item.amount_cents), arcname, PURPOSE_NAMES_DE.get(item.purpose or "", ""),
+                 data["project_label"] or "", str(data["share_percent"]), money_text(data["counted_cents"]),
                  data["reason"] or ""]
             )  # fmt: skip
         out = io.StringIO()
@@ -283,7 +288,7 @@ def build_zip(db: Session, export: TaxExport) -> int:
              "Anteilig EUR", "Begründung"]
         )  # fmt: skip
         for row in table:
-            writer.writerow([_cell(FOLDER_NAMES_DE.get(row[0], row[0]))] + [_cell(c) for c in row[1:]])
+            writer.writerow([csv_cell(FOLDER_NAMES_DE.get(row[0], row[0]))] + [csv_cell(c) for c in row[1:]])
         archive.writestr(OVERVIEW_CSV, "\ufeff" + out.getvalue())
         lines = [f"Steuermappe {export.tax_year}", f"Erstellt am {dt.date.today():%d.%m.%Y}", ""]
         for category in categories():
@@ -291,7 +296,7 @@ def build_zip(db: Session, export: TaxExport) -> int:
             if not part:
                 continue
             lines.append(
-                f"{FOLDER_NAMES_DE.get(category, category)}: {len(part)} Belege, Summe {_money(totals[category])} EUR"
+                f"{FOLDER_NAMES_DE.get(category, category)}: {len(part)} Belege, Summe {money_text(totals[category])} EUR"
             )
             lines += [
                 f"   {r[1]}  {r[2]}  {r[3]}  {r[4]}{f' ({r[8]} % = {r[9]})' if r[8] != '100' else ''}".rstrip()
@@ -378,6 +383,8 @@ def run_export(db: Session, export_id: int) -> str:
 
 def download_name(export: TaxExport) -> str:
     """File name of the downloaded ZIP."""
+    if export.export_format == "package":
+        return f"Belege-und-Zahlungen-{export.tax_year}.zip"
     if export.export_format == "datev":
         period = f"{export.tax_year}-{export.month:02d}" if export.month else str(export.tax_year)
         return f"DATEV-Belege-{period}.zip"

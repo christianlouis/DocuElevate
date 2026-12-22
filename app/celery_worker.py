@@ -22,6 +22,7 @@ from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
+from app.tasks.bank_consents import fetch_all_bank_consents, fetch_bank_consent  # noqa: F401
 from app.tasks.bank_statements import read_bank_statement  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401
     backfill_missing_metadata,
@@ -64,6 +65,7 @@ from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
 from app.tasks.paperless_import import run_paperless_import  # noqa: F401
+from app.tasks.payment_matching import match_payments  # noqa: F401
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
@@ -139,6 +141,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.dispatch_uploads.reconcile_upload_states",
         "schedule": 5.0,
         "options": {"expires": 60},
+    },
+    # New lines of accounts read through Enable Banking (#1633); does nothing while that is switched off.
+    "fetch-bank-consents": {
+        "task": "app.tasks.bank_consents.fetch_all_bank_consents",
+        "schedule": crontab(hour=5, minute=40),
+        "options": {"expires": 3600},
     },
     # IMAP polling — always enabled because per-user IMAP integrations may
     # exist in the database even when no system-level IMAP hosts are configured.

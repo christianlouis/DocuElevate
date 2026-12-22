@@ -481,6 +481,10 @@ Users connect their own bank and fetch transactions, read-only. How-to: [Connect
 |----------|-------------|---------|
 | `FINTS_PRODUCT_ID` | Product registration number of the Deutsche Kreditwirtschaft. Empty: the feature is off and hidden. Treat it as a secret and never publish it. | *(empty)* |
 | `FINTS_BANK_LIST_PATH` | Path to the FinTS bank list (CSV) that registered manufacturers get by mail. Without it a short built-in list is used and other banks need their server address. | *(empty)* |
+| `BANK_PIN_STORAGE_ALLOWED` | Let users choose, per bank, that their PIN is kept encrypted. Nobody's PIN is kept unless they ask for it. `false`: nobody can choose it; PINs that were kept are no longer used and are deleted at the next visit of the page or fetch. | `true` |
+| `ENABLE_BANKING_ENABLED` | Let users read bank accounts through the account data service Enable Banking. Transactions then pass through that company, which appears on the data processors page. Needs `PUBLIC_BASE_URL`. How-to: [Enable Banking](howto/EnableBanking.md). | `false` |
+| `ENABLE_BANKING_APPLICATION_ID` | Application id of the operator's own access. Empty: every user brings their own. | *(empty)* |
+| `ENABLE_BANKING_PRIVATE_KEY` | Private key (PEM) of the operator's own access. Treat it as a secret. | *(empty)* |
 
 ### IMAP Email Ingestion
 

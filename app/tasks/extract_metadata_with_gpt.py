@@ -7,9 +7,10 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
+from app.models import FILE_SHARE_ROLE_EDITOR, BankLine, FileRecord, UserProfile
 from app.tasks.bank_statements import read_bank_statement
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
+from app.tasks.payment_matching import match_payments
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import known_names, log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
@@ -224,7 +225,10 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
 
 
 def _link_statement(file_id: int | None) -> None:
-    """Tick the statement in the monthly checklist (#1630) and read its lines (#1632). Never stops the pipeline."""
+    """Tick a statement (#1630) and read its lines (#1632), or find the payment of a receipt (#1606).
+
+    Never stops the pipeline.
+    """
     if file_id is None:
         return
     try:
@@ -232,8 +236,17 @@ def _link_statement(file_id: int | None) -> None:
             record = db.get(FileRecord, file_id)
             link = link_statement(db, record) if record is not None else None
             db.commit()
+            has_lines = (
+                link is None
+                and record is not None
+                and record.owner_id is not None
+                and db.query(BankLine.id).filter(BankLine.owner_id == record.owner_id).first() is not None
+            )
+            owner = str(record.owner_id) if has_lines and record is not None else None
         if link is not None:
             read_bank_statement.delay(file_id)
+        elif owner is not None:
+            match_payments.delay(owner, file_id)
     except Exception as exc:  # noqa: BLE001 - the document itself must go on
         logger.warning("Could not link file %s to an account (%s)", file_id, type(exc).__name__)
 

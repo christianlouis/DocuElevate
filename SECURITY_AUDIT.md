@@ -883,8 +883,24 @@ IMAP account passwords in the `user_imap_accounts` table are stored in plain tex
 ## Bank Accounts over FinTS (Added 2026-12-22, #1633)
 
 - **Read-only:** every outgoing message is checked against an allow-list of orders (`app/services/fints_client.py`, `assert_read_only`). A transfer raises an error before anything is sent.
-- **PIN and TAN are never stored:** they arrive with each API request and are used in memory. The bank step is not a Celery task, because task arguments would be written to Redis. python-fints' own way to pause a dialog is not used, because its stored form contains the PIN.
+- **PIN and TAN are not stored by default:** they arrive with each API request and are used in memory (see below for the PIN a user chooses to keep). The bank step is not a Celery task, because task arguments would be written to Redis. python-fints' own way to pause a dialog is not used, because its stored form contains the PIN.
 - **At rest:** sign-in name and dialog state are encrypted; without a working encryption key nothing is saved.
 - **Logs:** the `fints` and `mt940` loggers are silenced; DocuElevate logs reply codes only.
 - **Outbound requests:** https on port 443 to public hosts, checked before saving and before each message, no redirects, limits for time and size. As elsewhere, the DNS answer could change between the check and the connection; TLS certificate checks limit what an attacker gains from that.
 - **Remaining risk:** a user can type the server address of an unknown bank and could be tricked into a wrong one. The page warns about it. The browser holds the PIN in memory until the fetch ends.
+
+### PDF statements and a PIN the user keeps (Added 2026-12-22, #1781, #1633)
+
+- **Allow-list:** three reading orders were added (HKKAU, HKEKA, HKEKP). The order that confirms a statement to the bank (HKQTG) is not on it.
+- **Statements** are accepted only as PDF by their first bytes, within the size limit of an answer, and go through the normal intake under the account owner's id.
+- **Keeping the PIN** is off for everybody until they tick it per bank next to a warning. It is stored encrypted, only after the bank accepted it, never returned and never logged. A refused PIN is deleted at once, so that it is not sent again until the bank locks the access. `BANK_PIN_STORAGE_ALLOWED=false` forbids it for the instance; kept PINs are then ignored and deleted.
+- **Remaining risk:** whoever holds the database and the encryption key can read a kept PIN. A transfer still needs the second factor at the bank.
+
+## Bank Accounts through Enable Banking (Added 2026-12-22, #1633)
+
+- **Off by default** (`ENABLE_BANKING_ENABLED`) and listed on the data processors page when on.
+- **Read-only:** `Client.request` in `app/services/enable_banking.py` sends only requests on a fixed list; payment requests raise an error.
+- **Keys** of users and the consent's session are encrypted; without a working encryption key nothing is saved. Keys are never returned. Requests carry a token signed for ten minutes.
+- **Consent:** the return address carries a random state that is stored encrypted, belongs to the signed-in person, works once and expires after an hour, so nobody can attach their bank to another account. The code leaves the address bar at once.
+- **Outbound requests** go to one fixed host over https, checked with `is_private_ip` before each request, without redirects, with limits for time and size. The return address comes from the configuration, not from the request.
+- **Logs** contain the status and the service's error code only. Task arguments contain the connection id only.

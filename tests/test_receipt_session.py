@@ -191,6 +191,30 @@ def test_api_flow(client: TestClient, month: Session, monkeypatch: pytest.Monkey
     assert client.get("/receipts", follow_redirects=False).status_code == 302
 
 
+def test_statement_checklist_for_the_browser_extension(client: TestClient, month: Session, monkeypatch) -> None:
+    """#1631: only the accounts, the instruction as text; another person's checklist stays empty."""
+    account = FinancialAccount(
+        owner_id="alice", institution="DKB", label="Giro", number_last4="1234", kind="giro", status="confirmed",
+        rhythm="monthly", created_at=KNOWN,
+    )  # fmt: skip
+    month.add(account)
+    month.commit()
+    account_id = account.id
+    _as(monkeypatch, "alice")
+    data = client.get(f"/api/receipt-months/{MONTH}/statements", headers={"Accept-Language": "en"}).json()
+    assert set(data) == {"month", "statements"}
+    row = next(r for r in data["statements"] if r["account_id"] == account_id)
+    assert row["state"] == "missing"
+    assert row["source"]["url"].startswith("https://") and "download" in row["source"]["hint"]
+    assert client.get("/api/receipt-months/2026-13/statements").status_code == 422
+    for other in ("carol", "bob"):
+        _as(monkeypatch, other)
+        rows = client.get(f"/api/receipt-months/{MONTH}/statements").json()["statements"]
+        assert account_id not in [r["account_id"] for r in rows]
+        saved = client.put(f"/api/receipt-months/{MONTH}/accounts/{account_id}", json={"upload_hash": "a" * 64})
+        assert saved.status_code == 404
+
+
 def test_second_user_and_second_tribe_see_nothing(client: TestClient, month: Session, monkeypatch) -> None:
     _as(monkeypatch, "carol")  # own account and Tribe
     ensure_document_scope(month, "carol")

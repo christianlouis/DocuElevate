@@ -103,6 +103,8 @@ celery.conf.task_routes = {
     "app.tasks.agent_sidecar.deliver_context_file": {"queue": settings.celery_upload_queue},
     "app.tasks.agent_sidecar.write_property_index": {"queue": settings.celery_upload_queue},
     "app.tasks.bank_statements.read_bank_statement": {"queue": "document_processor"},
+    "app.tasks.payment_matching.match_payments": {"queue": "document_processor"},
+    "app.tasks.bank_consents.*": {"queue": "default"},
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
     "app.tasks.fact_reminders.send_fact_reminders": {"queue": "upload_maintenance"},
