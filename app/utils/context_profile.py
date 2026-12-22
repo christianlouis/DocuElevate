@@ -108,8 +108,15 @@ def get_profile(db: Session, owner_id: str) -> Any | None:
     return db.query(UserContextProfile).filter(UserContextProfile.owner_id == owner_id).first()
 
 
+def context_view(db: Session, owner_id: str) -> dict[str, Any]:
+    """Return the owner's profile with their properties, which are projects (#1564)."""
+    from app.utils.projects import property_objects
+
+    return public_view(get_profile(db, owner_id)) | {"objects": property_objects(db, owner_id)}
+
+
 def public_view(profile: Any | None) -> dict[str, Any]:
-    """Return the profile as the API shows it: the calendar only as configured yes/no."""
+    """Return the profile without properties (see :func:`context_view`): the calendar only as configured yes/no."""
     if profile is None:
         return {
             "calendar_configured": False,
@@ -126,7 +133,7 @@ def public_view(profile: Any | None) -> dict[str, Any]:
         "employer_reimburses": _list(profile.employer_reimburses),
         "has_business": bool(profile.has_business),
         "business_profit_method": profile.business_profit_method,
-        "objects": _list(profile.objects),
+        "objects": [],
         "notes_for_agents": profile.notes_for_agents,
     }
 
@@ -134,6 +141,7 @@ def public_view(profile: Any | None) -> dict[str, Any]:
 def apply_update(profile: Any, data: dict[str, Any]) -> None:
     """Apply the fields present in *data* to *profile*; raise :class:`ContextProfileError` on a bad value.
 
+    Properties (``objects``) are projects and stored by :func:`app.utils.projects.replace_property_objects`.
     ``calendar_ics_url``: a non-empty string replaces the address, an empty string removes it, absent keeps it.
     """
     if "calendar_ics_url" in data:
@@ -151,7 +159,7 @@ def apply_update(profile: Any, data: dict[str, Any]) -> None:
             raise ContextProfileError("Unknown profit method")
         profile.business_profit_method = method
     if "objects" in data:
-        profile.objects = json.dumps(clean_objects(data["objects"]), ensure_ascii=False)
+        clean_objects(data["objects"])
     if "notes_for_agents" in data:
         profile.notes_for_agents = clean_notes(data["notes_for_agents"])
 
@@ -170,9 +178,8 @@ def _md(value: Any) -> str:
     return " ".join(str(value).split()).replace("|", "/")
 
 
-def render_context_markdown(profile: Any | None) -> str:
-    """Return ``Kontext.md`` for the companion folder: everything but the calendar address."""
-    view = public_view(profile)
+def render_context_markdown(view: dict[str, Any]) -> str:
+    """Return ``Kontext.md`` for the companion folder from :func:`context_view`: all but the calendar address."""
     lines = ["# Kontext", "", "Angaben für KI-Assistenten, gepflegt in DocuElevate unter /account/context.", ""]
     lines.append(f"- Kalender hinterlegt: {'ja' if view['calendar_configured'] else 'nein'}")
     lines.append(f"- Arbeitgeber: {_md(view['employer']) if view['employer'] else 'keiner angegeben'}")

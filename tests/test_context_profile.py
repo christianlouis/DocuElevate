@@ -13,6 +13,7 @@ from app.utils.context_profile import (
     ContextProfileError,
     apply_update,
     checked_ics_url,
+    public_view,
     render_context_markdown,
     stored_ics_url,
 )
@@ -75,11 +76,11 @@ def test_markdown_mirror_has_no_calendar_address():
             "employer_reimburses": ["meals", "travel"],
             "has_business": True,
             "business_profit_method": "euer",
-            "objects": [{"name": "Wohnung | Süd", "address": "Hauptstr. 1", "kind": "rental"}],
             "notes_for_agents": "Fotos sind Betriebsausgaben.",
         },
     )
-    text = render_context_markdown(profile)
+    objects = [{"name": "Wohnung | Süd", "address": "Hauptstr. 1", "kind": "rental"}]
+    text = render_context_markdown(public_view(profile) | {"objects": objects})
     assert "private-token" not in text and "calendar.example.com" not in text
     assert "Kalender hinterlegt: ja" in text
     assert "Fahrtkosten, Verpflegung" in text and "EÜR" in text

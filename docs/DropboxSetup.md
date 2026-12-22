@@ -19,7 +19,7 @@ For a complete list of configuration options, see the [Configuration Guide](Conf
 DocuElevate supports two distinct Dropbox OAuth flows:
 
 1. **Per-User Integration Wizard (Recommended for end users)**: Triggered from the Integrations dashboard (`/integrations`) by clicking **Authorize** on a Dropbox destination or Dropbox-backed Watch Folder. Credentials are saved securely to your personal integration record — global settings are never exposed.
-2. **System-Level Setup Wizard**: Available at `/dropbox-setup` for administrators configuring the global system-wide Dropbox connection. Generates environment variables for all worker nodes.
+2. **System-Level Setup Wizard**: Available at `/dropbox-setup` for administrators configuring the global system-wide Dropbox connection. The result is saved encrypted in the settings, and all workers read it from there.
 3. **Manual Setup**: Following the step-by-step instructions in this document.
 
 ## Per-User OAuth Flow (Integrations Dashboard)
@@ -54,10 +54,9 @@ The easiest way to configure the global Dropbox integration is to use the built-
 4. Optionally specify a custom folder path for uploads.
 5. Click **Start Authentication Flow** to begin the authorization process.
 6. Complete the Dropbox authentication process.
-7. The system will automatically exchange the authorization code for a refresh token.
-8. Copy the generated environment variables for your worker nodes.
+7. DocuElevate exchanges the authorization code on the server and saves the credentials encrypted in the settings. Workers pick them up without a restart.
 
-The wizard handles all the token exchange steps and provides you with the exact configuration needed for your environment.
+The app secret and the refresh token are never shown again. To sign in again with the same app, leave **App Secret** empty. The sign-in has to be finished within ten minutes, in the browser that started it.
 
 ## Step-by-Step Manual Setup Instructions
 

@@ -36,7 +36,7 @@ class TestDropboxViews:
         assert "Select Folder" in body
         assert "New folder here" in body
         assert "/api/dropbox/create-folder" in body
-        assert "initFolderBrowser(data.access_token, integrationId)" in body
+        assert "initFolderBrowser(data.access_token, data.integration_id)" in body
 
     def test_dropbox_watch_folder_path_is_optional_before_oauth(self, client):
         response = client.get("/integrations")
@@ -50,23 +50,17 @@ class TestDropboxViews:
         assert "Normal uploads and later watch updates are unaffected" in response.text
         assert "DEFAULT_BACKFILL_TOKEN_BUDGET" in response.text
 
-    def test_dropbox_setup_page_with_integration_id(self, client):
-        """Test the Dropbox setup page accepts integration_id query param."""
+    def test_dropbox_setup_page_with_unknown_integration_id(self, client):
+        """An id that is not the caller's never reaches the script; the page then sets up the global connection."""
         response = client.get("/dropbox-setup?integration_id=42")
         assert response.status_code == 200
-        # The template should store the integration_id for per-user OAuth flow
-        assert b"oauth_integration_id" in response.content
-        assert b"42" in response.content
+        assert "const integrationId = null;" in response.text
 
     def test_dropbox_setup_page_without_integration_id(self, client):
-        """Test the Dropbox setup page works without integration_id (global flow)."""
+        """Without integration_id the page sets up the global connection."""
         response = client.get("/dropbox-setup")
         assert response.status_code == 200
-        # The template should not set integration_id when not provided
-        body = response.text
-        assert "oauth_integration_id" in body  # The JS code is always present
-        # But integration_id template var should be empty
-        assert 'const integrationId = ""' in body
+        assert "const integrationId = null;" in response.text
 
     def test_dropbox_setup_user_mode_invalid_json_config(self, client, db_session):
         """Test user-mode renders correctly when integration.config is invalid JSON."""
@@ -172,15 +166,7 @@ class TestDropboxCallbackUrl:
         """Setup page should include the callback_url variable in its response."""
         response = client.get("/dropbox-setup")
         assert response.status_code == 200
-        # callback_url is embedded in the JS as the dropboxCallbackUrl constant
-        assert b"dropboxCallbackUrl" in response.content
-
-    def test_callback_page_includes_callback_url(self, client):
-        """Callback page should embed the server-side callback URL."""
-        response = client.get("/dropbox-callback?code=testcode")
-        assert response.status_code == 200
-        # callback_url is used as the redirectUri
-        assert b"redirectUri" in response.content
+        assert b"/dropbox-callback" in response.content
 
     def test_setup_page_uses_public_base_url_when_set(self, client):
         """When PUBLIC_BASE_URL is configured, it should appear in the redirect URI hint."""

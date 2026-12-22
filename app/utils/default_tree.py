@@ -113,9 +113,9 @@ def config_for_file(db: Session, record: Any) -> FilingConfig:
     structure = user_structure(db, owner) or tribe_structure(db, getattr(record, "tribe_id", None)) or SIMPLE
     if structure != RECOMMENDED:
         return FilingConfig()
-    from app.utils.context_profile import get_profile, public_view
+    from app.utils.context_profile import context_view
 
-    view = public_view(get_profile(db, owner))
+    view = context_view(db, owner)
     objects = [item for item in view.get("objects") or [] if isinstance(item, dict)]
     return FilingConfig(enabled=True, has_business=bool(view.get("has_business")), properties=objects)
 

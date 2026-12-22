@@ -6,6 +6,7 @@
   <script src="/static/js/common.js"></script>
   <script src="/static/js/metadata-form.js"></script>
   <script src="/static/js/protection-level.js"></script>
+  <script src="/static/js/file-projects.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
@@ -306,6 +307,14 @@
             {% include "components/protection_level.html" %}
           </span>
         </div>
+        {% if current_user_role == "owner" and file.owner_id %}
+        <div class="info-row">
+          <span class="info-key">{{ _("projects.title") }}</span>
+          <span class="info-val" style="font-family:inherit;word-break:normal;">
+            {% include "components/file_projects.html" %}
+          </span>
+        </div>
+        {% endif %}
       </div>
 
       <!-- Actions -->

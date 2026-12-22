@@ -19,6 +19,7 @@ ADMIN_ROUTES = [
     ("GET", "/api/google-drive/test-token"),
     ("GET", "/api/google-drive/get-token-info"),
     ("GET", "/api/dropbox/test-token"),
+    ("POST", "/api/dropbox/auth-start"),
     ("GET", "/api/onedrive/test-token"),
     ("POST", "/api/diagnostic/test-notification"),
     ("GET", "/api/diagnostic/test-uptime-kuma"),

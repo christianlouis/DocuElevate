@@ -1982,6 +1982,26 @@ Operators can run the same with `docuelevate facts backfill --owner <id> [--sinc
 (the API token must belong to that account).
 
 
+## Projects
+
+A project collects the documents about a house, a renovation or another matter of one person. See
+[Projects](howto/Projects.md) for how documents are recognised. Kinds are `rental`, `own_use` (both are the
+properties of the context profile) and `other`; marks are `address`, `name`, `person`, `sender` and `number`.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/projects?status=open` | The caller's projects (`open` = suggested and active, or `suggested`, `active`, `archived`, `dismissed`, `all`) with marks and document counts |
+| `POST /api/projects` | Body `{"name", "kind", "address", "description", "marks": [{"kind", "value"}]}`: create a project and look for its documents |
+| `POST /api/projects/search` | Look through the caller's documents for new projects to suggest |
+| `PATCH /api/projects/{id}` | Confirm a suggestion (`status: active`), refuse it (`dismissed`), archive (`archived`) or edit |
+| `POST /api/projects/{id}/marks`, `DELETE /api/projects/{id}/marks/{mark_id}` | Add or remove a mark |
+| `GET /api/projects/{id}/documents?status=confirmed` | Documents that belong (`confirmed`), wait for a decision (`suggested`) or were refused (`rejected`), with the marks that matched |
+| `POST /api/projects/{id}/documents` | Body `{"file_ids": [1, 2], "belongs": true}` or `{"all_suggested": true}`: say that documents belong or do not |
+| `GET /api/files/{id}/projects` | Projects of one own document and the ones it could be added to |
+
+Only the caller's own projects and documents are reachable; another user's get `404`. A token with the scope `read`
+may read projects but not change them, and never sees documents of level E.
+
 ## Contracts
 
 A contract groups the documents of one provider with one contract or customer number. When a contract, a policy

@@ -299,11 +299,11 @@ def suggest_tax_entry(
 
 def get_context_profile() -> dict[str, Any]:
     """Read what the user noted for assistants: employer and what it pays back, business, properties, notes."""
-    from app.utils.context_profile import get_profile, public_view
+    from app.utils.context_profile import context_view
 
     with open_caller("get_context_profile") as caller:
         _require(caller, SCOPE_PROFILE_READ, "reading the context profile")
-        return public_view(get_profile(caller.db, caller.owner_id))
+        return context_view(caller.db, caller.owner_id)
 
 
 def update_context_profile(
