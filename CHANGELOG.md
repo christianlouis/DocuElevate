@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.47 (2026-12-22)
+
+### Features
+
+- **integrations**: Limit a destination by protection level
+  ([#1797](https://github.com/christianlouis/DocuElevate/pull/1797),
+  [`7082025`](https://github.com/christianlouis/DocuElevate/commit/7082025cb2b6c0ec734207b92762507d85ee38dc))
+
+
 ## v0.274.46 (2026-12-22)
 
 ### Documentation
