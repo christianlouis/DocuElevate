@@ -7,7 +7,15 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord, RecipientClassification, RecipientProfile, Tenant, Tribe, TribeMembership
+from app.models import (
+    FileRecord,
+    RecipientClassification,
+    RecipientProfile,
+    Tenant,
+    Tribe,
+    TribeMembership,
+    UserProfile,
+)
 from app.tasks.carveout import classify_batch, report
 from app.utils.recipient_classifier import Profile, category_of, classify
 
@@ -120,6 +128,29 @@ class TestDryRun:
         # Idempotent: a second run overwrites instead of adding rows.
         classify_batch(tribe, TRIBE, "christian", 0, 50)
         assert tribe.query(RecipientClassification).count() == 2
+
+    @pytest.mark.parametrize(
+        ("display_name", "decision"),
+        [("Christian Krakau", "review"), ("Christian", "auto"), (None, "auto")],
+    )
+    def test_owner_without_profile_counts_as_addressee(self, tribe, display_name, decision):
+        """A health letter to the owner and a member must not be handed over unseen."""
+        tribe.add(RecipientProfile(tribe_id=TRIBE, label="Julia", user_id="julia", names='["Julia Krakau"]'))
+        tribe.add(UserProfile(user_id="christian", display_name=display_name))
+        tribe.commit()
+        _doc(tribe, "christian", _letter("Herrn Christian Krakau\nFrau Julia Krakau", "Ihr Befund\n" + BODY))
+        classify_batch(tribe, TRIBE, "christian", 0, 50)
+        assert tribe.query(RecipientClassification.decision).scalar() == decision
+
+    def test_own_profile_wins_over_the_display_name(self, tribe):
+        tribe.add(
+            RecipientProfile(tribe_id=TRIBE, label="Christian", user_id="christian", names='["Christian Muster"]')
+        )
+        tribe.add(UserProfile(user_id="christian", display_name="Christian Krakau"))
+        tribe.commit()
+        _doc(tribe, "christian", _letter("Herrn Christian Krakau"))
+        classify_batch(tribe, TRIBE, "christian", 0, 50)
+        assert tribe.query(RecipientClassification.decision).scalar() == "unmatched"
 
     def test_split_stack_is_represented_by_its_parts(self, tribe):
         parent = _doc(tribe, "christian", _letter("Frau Julia Krakau") + " stack")

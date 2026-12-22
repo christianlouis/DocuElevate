@@ -1,3 +1,8 @@
+## 2026-12-22 - Carve-out handed over letters that were also addressed to the owner (#1142)
+**Vulnerability:** The recipient check only knows the people who have a profile. When the owner of the documents had none, a health or bank letter to the owner and one member counted as clearly the member's and was released for delivery without a review.
+**Learning:** "Exactly one person found" is only as good as the list of people searched for. A missing profile must not raise the certainty.
+**Prevention:** The dry run adds the owner by their account name (`_with_owner` in `app/tasks/carveout.py`). Tests in `tests/test_carveout.py`.
+
 ## 2026-12-22 - Tax folder ignored the private flag for older shares
 **Vulnerability:** A document shared with somebody and made private later kept showing its title, sender, date and tax entries in that person's tax folder and export. Merged files were public until their proposal was opened, and parts cut out of a private stack started without the private flag.
 **Learning:** A query that joins `FileShare` itself does not get the checks of `apply_owner_filter`, and a document made from others starts with the defaults.
