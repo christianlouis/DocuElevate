@@ -188,7 +188,7 @@ def describe_skip(message: str | None, locale: str | None) -> str | None:
     if not message or not message.startswith(_SKIP_PREFIX):
         return None
     reason = message.removeprefix(_SKIP_PREFIX)
-    if reason in (INVALID, NOT_LISTED):
+    if reason in (INVALID, NOT_LISTED, "not_in_project"):
         return translate(f"integrations.rule_skipped_{reason}", locale)
     if reason in GROUPS:
         return translate(

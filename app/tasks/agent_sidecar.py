@@ -38,6 +38,7 @@ from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
+from app.utils.project_delivery import is_project_destination
 from app.utils.projects import names_for_file
 from app.utils.protection import LEVEL_E
 
@@ -96,7 +97,7 @@ def _load_destination(db: Session, integration_id: int) -> tuple[UserIntegration
         cfg = json.loads(integration.config) if integration.config else {}
     except (TypeError, ValueError):
         return None
-    if not isinstance(cfg, dict) or not sidecar_enabled(cfg):
+    if not isinstance(cfg, dict) or not sidecar_enabled(cfg) or is_project_destination(cfg):
         return None
     return integration, cfg
 

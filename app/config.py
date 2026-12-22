@@ -1017,6 +1017,13 @@ class Settings(BaseSettings):
             "No AI is used, and a project only exists after the person confirms it."
         ),
     )
+    project_ai_enabled: bool = Field(
+        default=False,
+        description=(
+            "Ask the AI which project a new document belongs to when similar documents give a hint but no clear "
+            "answer (#1564). One small call per such document; the answer is only a suggestion."
+        ),
+    )
     mcp_remote_enabled: bool = Field(
         default=False,
         description=(

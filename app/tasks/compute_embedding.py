@@ -156,6 +156,9 @@ def compute_document_embedding(self, file_id: int) -> dict:
                 )
                 update_step_status(db, file_id, "compute_embedding", "success", completed_at=completed)
                 _queue_vector_index(file_id)
+                from app.tasks.projects import queue_similar
+
+                queue_similar(db, file_record)
                 return {
                     "status": "success",
                     "detail": f"Embedding computed ({len(embedding)} dimensions)",

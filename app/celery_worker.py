@@ -74,6 +74,7 @@ from app.tasks.projects import (  # noqa: F401
     match_project_documents,
     suggest_projects_for_all,
     suggest_projects_for_owner,
+    suggest_similar_project,
 )
 from app.tasks.protection_backfill import run_protection_backfill  # noqa: F401
 from app.tasks.receipt_reminders import send_receipt_reminders  # noqa: F401

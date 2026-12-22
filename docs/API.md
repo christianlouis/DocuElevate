@@ -1997,6 +1997,7 @@ properties of the context profile) and `other`; marks are `address`, `name`, `pe
 | `POST /api/projects/{id}/marks`, `DELETE /api/projects/{id}/marks/{mark_id}` | Add or remove a mark |
 | `GET /api/projects/{id}/documents?status=confirmed` | Documents that belong (`confirmed`), wait for a decision (`suggested`) or were refused (`rejected`), with the marks that matched |
 | `POST /api/projects/{id}/documents` | Body `{"file_ids": [1, 2], "belongs": true}` or `{"all_suggested": true}`: say that documents belong or do not |
+| `POST /api/projects/{id}/deliver` | Body `{"apply": false}` counts the documents the project's own destinations have not received yet; `true` sends the newest 100 |
 | `GET /api/files/{id}/projects` | Projects of one own document and the ones it could be added to |
 
 Only the caller's own projects and documents are reachable; another user's get `404`. A token with the scope `read`
@@ -2142,6 +2143,12 @@ Folder destinations (Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive
 destination received in the last `days` days. With `"apply": true` it queues companion files for at most 500 of
 them, newest first. Returns `documents`, `queued`, `slice`, `days` and `dry_run`. 409 when the switch is off,
 404 for another user's destination.
+
+### Destinations for certain projects
+
+`config.project_ids` (list of the caller's own project ids) turns a destination into an extra copy for these projects.
+It then takes no part in the normal filing and gets no companion files. It cannot be combined with `config.notes`. See
+[Projects](howto/Projects.md#share-a-project-through-its-own-folder).
 
 ### Notes for a second brain
 
