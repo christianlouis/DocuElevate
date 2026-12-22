@@ -62,6 +62,9 @@ def record_event(
     details_json = json.dumps(details, default=str) if details else None
 
     entry = AuditLog(
+        # Set here as well as in the schema: an entry without a time is worthless,
+        # and a database that was moved by hand can lack the column default.
+        timestamp=datetime.now(timezone.utc),
         user=user,
         action=action,
         resource_type=resource_type,
