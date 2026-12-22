@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.53 (2026-12-22)
+
+### Features
+
+- **bank**: Read bank lines from files and list missing statements
+  ([#1796](https://github.com/christianlouis/DocuElevate/pull/1796),
+  [`5afad45`](https://github.com/christianlouis/DocuElevate/commit/5afad451656ae2e686014b8983b23eb3df84ff20))
+
+
 ## v0.274.52 (2026-12-22)
 
 ### Bug Fixes
