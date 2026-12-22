@@ -222,8 +222,8 @@ async def exchange_dropbox_token(
             if pending.get("use_operator_app")
             else {"refresh_token": refresh_token, "app_key": app_key, "app_secret": app_secret}
         )
-        update_integration(integration_id, request, IntegrationUpdate(credentials=credentials), db, owner_id)
-        return {"status": "success", "integration_id": integration_id, "access_token": token_data["access_token"]}
+        update_integration(integration.id, request, IntegrationUpdate(credentials=credentials), db, owner_id)
+        return {"status": "success", "integration_id": integration.id, "access_token": token_data["access_token"]}
 
     values = {
         "dropbox_refresh_token": refresh_token,
