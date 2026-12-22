@@ -102,9 +102,12 @@ from app.tasks.watch_folder_tasks import scan_all_watch_folders  # noqa: F401
 from app.tasks.webhook_tasks import deliver_webhook_task  # noqa: F401
 
 # Register the settings reload signal handler so workers pick up config changes
-from app.utils.settings_sync import register_settings_reload_signal
+from app.utils.settings_sync import load_startup_settings, register_settings_reload_signal
 
 logger = logging.getLogger(__name__)
+
+# Settings saved in the admin area win over the environment, also for the beat schedule built below.
+load_startup_settings()
 
 register_settings_reload_signal()
 

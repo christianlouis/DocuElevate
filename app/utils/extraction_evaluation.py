@@ -28,7 +28,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
 
+from app.models import MetadataCorrection
+from app.utils import metadata_learning
 from app.utils.document_facts import facts_allowed, parse_facts
+from app.utils.i18n import translate
 from app.utils.metadata_prompt import (
     AI_JSON_MAX_ATTEMPTS,
     AI_JSON_REPAIR_PROMPT,
@@ -44,6 +47,7 @@ from app.utils.tax_items import parse_tax
 logger = logging.getLogger(__name__)
 
 DEFAULT_DATASET = Path(__file__).resolve().parent.parent / "evaluation" / "extraction_cases.json"
+LEARNING_DATASET = DEFAULT_DATASET.with_name("learning_cases.json")
 
 # Values a model writes when it found nothing; they count as "empty" when the gold value is null.
 _EMPTY_VALUES = {"", "unknown", "none", "null", "n/a", "na", "-", "unbekannt", "nicht angegeben"}
@@ -390,7 +394,7 @@ def _add_usage(usage: dict[str, Any], reply: ChatReply) -> None:
 
 
 def extract_for_case(
-    chat: ChatFn, model: str, text: str, usage: dict[str, Any] | None = None
+    chat: ChatFn, model: str, text: str, usage: dict[str, Any] | None = None, corrections: str = ""
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Ask one model for metadata with the production prompt.
 
@@ -398,7 +402,7 @@ def extract_for_case(
     model wrote it, before placeholder dates were removed. When ``usage`` is given, the token counts and cost
     of every request (including a re-ask) are added to it.
     """
-    messages = build_metadata_messages(text)
+    messages = build_metadata_messages(text, corrections=corrections)
     metadata: dict[str, Any] | None = None
     for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
         answer = chat(messages, model)
@@ -421,15 +425,15 @@ def extract_for_case(
     return normalize_metadata(metadata, text), raw_filename
 
 
-def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Run every case through one model and return the cases with ``actual``, ``raw_filename`` and latency."""
+def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]], corrections: str = "") -> list[dict[str, Any]]:
+    """Run cases with the same optional correction text and return the answers, raw filenames and latency."""
     results: list[dict[str, Any]] = []
     for case in cases:
         started = time.perf_counter()
         error: str | None = None
         usage: dict[str, Any] = {}
         try:
-            actual, raw_filename = extract_for_case(chat, model, case["text"], usage)
+            actual, raw_filename = extract_for_case(chat, model, case["text"], usage, corrections=corrections)
         except Exception as exc:  # noqa: BLE001 - one failing case must not stop the run
             logger.warning("Case %s failed for model %s: %s", case.get("id"), model, type(exc).__name__)
             actual, raw_filename, error = None, None, f"{type(exc).__name__}: {exc}"
@@ -446,6 +450,30 @@ def run_model(chat: ChatFn, model: str, cases: Iterable[dict[str, Any]]) -> list
             result["error"] = error
         results.append(result)
     return results
+
+
+def _evaluate_learning(chat: ChatFn, model: str, cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compare the same gold fields with and without each sender's synthetic history."""
+    baseline = evaluate_examples(run_model(chat, model, cases))
+    corrected = []
+    for case in cases:
+        # Transient instances give the production formatter its usual input without a session or feature flag.
+        examples = [MetadataCorrection(**item) for item in case["corrections"]]
+        section = metadata_learning.prompt_section(examples)
+        corrected.extend(run_model(chat, model, [case], corrections=section))
+    learned = evaluate_examples(corrected)
+
+    def compare(before: float, after: float) -> dict[str, float]:
+        return {"without": before, "with": after, "difference": after - before}
+
+    return {
+        "examples": len(cases),
+        "field_exact_match": compare(baseline["field_exact_match"], learned["field_exact_match"]),
+        "field_accuracy": {
+            field: compare(accuracy, learned["field_accuracy"][field])
+            for field, accuracy in baseline["field_accuracy"].items()
+        },
+    }
 
 
 def default_chat() -> ChatFn:
@@ -526,7 +554,9 @@ def gateway_chat(base_url: str, api_key: str, timeout: float = 180.0) -> ChatFn:
     return chat
 
 
-def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
+def render_markdown(
+    reports: dict[str, dict[str, Any]], dataset: str, learning: dict[str, dict[str, Any]] | None = None
+) -> str:
     """Return a Markdown comparison table of one report per model."""
     models = list(reports)
     fields = sorted({field for report in reports.values() for field in report.get("field_accuracy", {})})
@@ -620,6 +650,22 @@ def render_markdown(reports: dict[str, dict[str, Any]], dataset: str) -> str:
             ]
             lines.append(f"- **{row['id']}**: " + "; ".join(parts))
         lines.append("")
+    if learning:
+        lines += [
+            f"## {translate('extraction_eval.learning')}",
+            "",
+            translate("extraction_eval.learning_header"),
+            "|---|---|---:|---:|---:|",
+        ]
+        for model, comparison in learning.items():
+            rows = {translate("extraction_eval.all_fields"): comparison["field_exact_match"]}
+            rows.update({f"`{field}`": scores for field, scores in comparison["field_accuracy"].items()})
+            for field, scores in rows.items():
+                lines.append(
+                    f"| {model} | {field} | {scores['without']:.1%} | {scores['with']:.1%} | "
+                    f"{scores['difference'] * 100:+.1f} |"
+                )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -662,6 +708,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="Run the production prompt against this model (repeatable). Extra request parameters can follow "
         "a '?', e.g. 'openai/gpt-6-luna?reasoning_effort=low'. Without it, score stored 'actual' values.",
     )
+    parser.add_argument("--no-learning", action="store_true", help=translate("extraction_eval.no_learning"))
     parser.add_argument("--output", type=Path, help="Write the JSON report here")
     parser.add_argument("--markdown", type=Path, help="Write a Markdown comparison table here")
     parser.add_argument("--save-results", type=Path, help="Write the model answers here (re-score later offline)")
@@ -682,6 +729,7 @@ def main(argv: list[str] | None = None, chat: ChatFn | None = None) -> int:
     args.dataset = args.cases or args.dataset or DEFAULT_DATASET
     cases = load_dataset(args.dataset)
     reports: dict[str, dict[str, Any]] = {}
+    learning: dict[str, dict[str, Any]] = {}
     saved: dict[str, list[dict[str, Any]]] = {}
     if args.model:
         if chat is not None:
@@ -701,6 +749,12 @@ def main(argv: list[str] | None = None, chat: ChatFn | None = None) -> int:
                 results = run_model(chat_fn, model, cases)
                 saved[label] = results
                 reports[label] = evaluate_examples(results)
+        if not args.no_learning and args.cases is None and args.dataset.resolve() == DEFAULT_DATASET:
+            learning_cases = load_dataset(LEARNING_DATASET)
+            # Keep the extra cost fixed per model specification even when --runs repeats the main benchmark.
+            for model in dict.fromkeys(args.model):
+                print(translate("extraction_eval.running", count=len(learning_cases), model=model), file=sys.stderr)
+                learning[model] = _evaluate_learning(chat_fn, model, learning_cases)
     else:
         reports["stored"] = evaluate_examples(cases)
 
@@ -708,11 +762,13 @@ def main(argv: list[str] | None = None, chat: ChatFn | None = None) -> int:
         args.save_results.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     payload: dict[str, Any] = reports["stored"] if not args.model else {"dataset": str(args.dataset), "models": reports}
+    if learning:
+        payload["learning"] = learning
     rendered = json.dumps(payload, indent=2, ensure_ascii=False)
     if args.output:
         args.output.write_text(rendered + "\n", encoding="utf-8")
     if args.markdown:
-        args.markdown.write_text(render_markdown(reports, args.dataset.name) + "\n", encoding="utf-8")
+        args.markdown.write_text(render_markdown(reports, args.dataset.name, learning) + "\n", encoding="utf-8")
     if not args.output and not args.markdown:
         print(rendered)
 

@@ -1,11 +1,15 @@
 """Tests for the extraction evaluation harness and the shared metadata prompt helpers."""
 
 import json
+from pathlib import Path
 
 import pytest
 
+from app.models import MetadataCorrection
+from app.utils import extraction_evaluation, metadata_learning
 from app.utils.extraction_evaluation import (
     DEFAULT_DATASET,
+    LEARNING_DATASET,
     ChatReply,
     evaluate_examples,
     extract_for_case,
@@ -18,6 +22,7 @@ from app.utils.extraction_evaluation import (
     title_matches,
 )
 from app.utils.metadata_prompt import (
+    build_metadata_messages,
     build_metadata_prompt,
     filename_date,
     has_placeholder_date,
@@ -205,6 +210,124 @@ def test_bundled_dataset_is_valid():
     assert sum(1 for case in cases if case["expected"].get("date", "") is None) >= 3
 
 
+def test_learning_dataset_has_realistic_sender_histories() -> None:
+    """Every correction could be selected by production and has a corresponding gold field."""
+    cases = load_dataset(LEARNING_DATASET)
+    assert len(cases) == len({case["id"] for case in cases}) == 12
+    assert sum(case["negative"] for case in cases) >= 2
+    senders = set()
+    for case in cases:
+        corrections = case["corrections"]
+        assert 0 < len(corrections) <= metadata_learning.MAX_EXAMPLES
+        keys = {metadata_learning.normalise(item["correspondent"]) for item in corrections}
+        assert len(keys) == 1
+        sender = keys.pop()
+        assert len(sender) >= 3 and sender in metadata_learning.normalise(case["text"])
+        senders.add(sender)
+        expected = case["expected"]
+        if case["negative"]:
+            assert "document_type" in expected
+        assert set(expected) == {
+            "title_keywords" if item["field"] == "title" else item["field"] for item in corrections
+        }
+        for item in corrections:
+            assert item["field"] in metadata_learning.LEARNED_FIELDS
+            assert item["ai_value"] != item["user_value"]
+            if item["field"] == "document_type":
+                copied = field_matches("document_type", expected["document_type"], item["user_value"])
+                assert copied is not case["negative"]
+            if item["field"] == "title":
+                assert expected["title_keywords"]
+                assert not title_matches(expected["title_keywords"], item["user_value"])
+    assert len(senders) == 4
+
+
+def test_cli_learning_uses_production_prompts_once_per_model_spec(tmp_path: Path) -> None:
+    """Both passes use the same text and model settings, with only the production section added."""
+    chat = _fake_chat("{}")
+    models = ["m?max_tokens=300", "m?max_tokens=600"]
+    output = tmp_path / "report.json"
+    args = ["--model", models[0], "--model", models[1], "--runs", "2", "--output", str(output)]
+    assert main(args, chat=chat) == 0
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert list(payload["models"]) == models + [f"{model} #2" for model in models]
+    assert list(payload["learning"]) == models
+    cases = load_dataset(LEARNING_DATASET)
+    for model in models:
+        calls = [messages for name, messages in chat.calls if name == model]
+        assert len(calls) == 2 * len(load_dataset(DEFAULT_DATASET)) + 24
+        without, corrected = calls[-24:-12], calls[-12:]
+        for case, before, after in zip(cases, without, corrected, strict=True):
+            section = metadata_learning.prompt_section([MetadataCorrection(**item) for item in case["corrections"]])
+            assert section and section not in before[1]["content"]
+            assert before == build_metadata_messages(case["text"])
+            assert after == build_metadata_messages(case["text"], corrections=section)
+            assert after[1]["content"].count(section) == 1
+
+
+@pytest.mark.parametrize(("language", "exit_code"), [("en", 0), ("de", 1)])
+def test_cli_learning_scores_are_separate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, language: str, exit_code: int
+) -> None:
+    """Copying earlier values helps some types but misses the new title details and the different kinds."""
+    dataset = tmp_path / "main.json"
+    dataset.write_text(json.dumps([{"id": "main", "text": "Test", "expected": {"language": "en"}}]), encoding="utf-8")
+    monkeypatch.setattr(extraction_evaluation, "DEFAULT_DATASET", dataset)
+    cases = load_dataset(LEARNING_DATASET)
+    titles = [json.dumps({"title": " ".join(case["expected"].get("title_keywords", []))}) for case in cases]
+    copied = [json.dumps({item["field"]: item["user_value"] for item in case["corrections"]}) for case in cases]
+    chat = _fake_chat([json.dumps({"language": language}), *titles, *copied])
+    output, markdown, saved = tmp_path / "report.json", tmp_path / "report.md", tmp_path / "saved.json"
+    args = [
+        "--model",
+        "m",
+        "--output",
+        str(output),
+        "--markdown",
+        str(markdown),
+        "--save-results",
+        str(saved),
+        "--fail-under",
+        "1",
+    ]
+    assert main(args, chat=chat) == exit_code
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    answers = json.loads(saved.read_text(encoding="utf-8"))
+    assert list(answers) == ["m"]
+    assert [row["id"] for row in answers["m"]] == ["main"]
+    assert payload["dataset"] == str(dataset)
+    assert payload["models"] == {"m": evaluate_examples(answers["m"])}
+    comparison = payload["learning"]["m"]
+    assert comparison["examples"] == 12
+    # Ten types (four different kinds) and eight titles. Missing gold fields never enter the denominator.
+    assert comparison["field_accuracy"] == {
+        "document_type": {"without": 0.0, "with": 0.6, "difference": 0.6},
+        "title_keywords": {"without": 1.0, "with": 0.0, "difference": -1.0},
+    }
+    assert comparison["field_exact_match"] == pytest.approx({"without": 8 / 18, "with": 6 / 18, "difference": -2 / 18})
+    text = markdown.read_text(encoding="utf-8")
+    assert "## Learning from corrections" in text
+    assert "| m | All fields | 44.4% | 33.3% | -11.1 |" in text
+    assert "| m | `document_type` | 0.0% | 60.0% | +60.0 |" in text
+    assert "| m | `title_keywords` | 100.0% | 0.0% | -100.0 |" in text
+
+
+@pytest.mark.parametrize("mode", ["--cases", "positional", "--no-learning"])
+def test_cli_skips_learning(mode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Skipped comparisons neither read the extra dataset nor change either report."""
+    monkeypatch.setattr(extraction_evaluation, "LEARNING_DATASET", tmp_path / "missing.json")
+    dataset = tmp_path / "custom.json"
+    dataset.write_text('[{"id": "a", "text": "Test", "expected": {"language": "en"}}]', encoding="utf-8")
+    options = {"--cases": ["--cases", str(DEFAULT_DATASET)], "positional": [str(dataset)], "--no-learning": [mode]}
+    output, markdown = tmp_path / "report.json", tmp_path / "report.md"
+    chat = _fake_chat("{}")
+    args = [*options[mode], "--model", "m", "--output", str(output), "--markdown", str(markdown)]
+    assert main(args, chat=chat) == 0
+    assert len(chat.calls) == (1 if mode == "positional" else len(load_dataset(DEFAULT_DATASET)))
+    assert set(json.loads(output.read_text(encoding="utf-8"))) == {"dataset", "models"}
+    assert "Learning from corrections" not in markdown.read_text(encoding="utf-8")
+
+
 def test_load_dataset_supports_jsonl(tmp_path):
     path = tmp_path / "cases.jsonl"
     path.write_text('{"id": "a", "expected": {}}\n\n{"id": "b", "expected": {}}\n', encoding="utf-8")
@@ -222,7 +345,9 @@ def test_cli_scores_stored_results(tmp_path, capsys):
     dataset = tmp_path / "d.json"
     dataset.write_text(json.dumps([{"id": "a", "expected": {"x": "1"}, "actual": {"x": "1"}}]), encoding="utf-8")
     assert main([str(dataset)]) == 0
-    assert json.loads(capsys.readouterr().out)["field_exact_match"] == 1.0
+    report = json.loads(capsys.readouterr().out)
+    assert report["field_exact_match"] == 1.0
+    assert "learning" not in report and "models" not in report
 
 
 def test_cli_runs_models_and_writes_reports(tmp_path):
@@ -398,8 +523,6 @@ def test_cli_base_url_needs_key(tmp_path, monkeypatch, capsys):
 def test_gateway_chat_reads_usage_and_cost(monkeypatch):
     import httpx
     import openai
-
-    from app.utils import extraction_evaluation
 
     calls = []
 

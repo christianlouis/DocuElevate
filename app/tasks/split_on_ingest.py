@@ -37,6 +37,7 @@ from app.tasks.document_split import STATUS_NEEDS_REVIEW, STATUS_PROPOSED, analy
 from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
+from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
 
 logger = logging.getLogger(__name__)
@@ -217,6 +218,7 @@ def split_incoming_document(
             logger.warning("Split on ingest: file_id=%s has no original to split", file_id)
             return {"status": "missing", "file_id": file_id}
         path = record.original_file_path
+        working_path = record.local_filename
         name = record.original_filename
         row, data = _load_outbox(db, file_id)
         if row is not None and row.status == STATUS_APPLIED:
@@ -244,6 +246,12 @@ def split_incoming_document(
     try:
         if resume:
             return _hand_on_parts(task_id, file_id)
+        # The immutable original of a base64 upload is still text. Split the
+        # decoded PDF that process_document counted, including on a resumed check.
+        if working_path and working_path != path and os.path.isfile(working_path):
+            with open(path, "rb") as source:
+                if classify_pdf_input(source) == "base64_encoded_pdf":
+                    path = working_path
         return _check_and_hand_on(task_id, file_id, path, name, owner_id, source_integration_id)
     except SoftTimeLimitExceeded:
         raise

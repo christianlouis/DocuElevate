@@ -99,6 +99,34 @@ def notify_settings_updated() -> None:
         logger.warning(f"Could not schedule OCR language check: {exc}")
 
 
+def load_startup_settings() -> bool:
+    """
+    Load the saved settings from the database when a worker or beat process starts.
+
+    The API does this in its start-up code. Without it, a worker kept its environment values until the first
+    settings change it noticed, and beat built its schedule from the environment only. The Redis version is
+    read before the database, so a save in between leads to one more reload and is never missed.
+
+    Returns:
+        True if the settings were loaded, False when the database was not reachable (environment values stay).
+    """
+    global _last_seen_version
+    from app.config import settings
+    from app.utils.config_loader import reload_settings_from_db
+
+    try:
+        r = redis.from_url(settings.redis_url, socket_connect_timeout=2)
+        version = (r.get(SETTINGS_VERSION_KEY) or b"").decode()
+    except Exception as exc:
+        logger.warning("Could not read the settings version at start-up: %s", type(exc).__name__)
+        version = ""
+    if not reload_settings_from_db(settings):
+        return False
+    if version:
+        _last_seen_version = version
+    return True
+
+
 def register_settings_reload_signal() -> None:
     """
     Install a Celery ``task_prerun`` signal handler for worker processes.

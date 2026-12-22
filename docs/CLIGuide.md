@@ -25,7 +25,7 @@ docuelevate --help
 
 ## Authentication
 
-All commands require an API token.  Create one at `/account/api-tokens` in the web UI,
+Commands that use the API require a token. Create one at `/account/api-tokens` in the web UI,
 or with the `docuelevate token create` command itself.
 
 Provide the token in either of two ways:
@@ -262,6 +262,39 @@ docuelevate --token de_… rescan-report --owner alice --limit 2000
 The token must belong to the account given with `--owner`. The output is JSON
 with `counts`, `incomplete` and `superseded_pairs`.
 
+### `mislabelled-files` — Find files stored as PDFs
+
+Run this operator command on the application host. It reads the database and stored files directly without an API token.
+The default dry run shows counts and file IDs across accounts, including unclaimed files and records whose
+owner role cannot be verified. Use `--owner` to check a single account. The report makes no database changes,
+edits no files and queues no work.
+
+```bash
+docuelevate mislabelled-files
+docuelevate mislabelled-files --owner alice --json-output
+docuelevate mislabelled-files --owner alice --apply --limit 5
+```
+
+The scan checks non-duplicate records marked as PDF by MIME type or filename, in ascending ID order.
+It prefers the original and falls back to the local copy if the original is missing. It reads the first
+8 KiB and only reads further to confirm an XML e-invoice (up to 5 MiB plus one byte to detect oversize files).
+
+| Report key | What to do |
+|---|---|
+| `base64_pdf` | Reprocess to decode the working copy. The worker validates the entire encoding. |
+| `einvoice_xml` | Reprocess to render the invoice as a PDF with the XML attached. |
+| `other_xml` | Supply a supported XML e-invoice or a PDF. |
+| `html`, `mime_wrapped` | Obtain the actual PDF from the sender or extract it from the message. |
+| `zip` | Unpack the archive yourself and upload the individual documents. |
+| `missing_file` | Check storage paths and read permissions. |
+
+**Reprocessing uses AI and may incur costs.** Only `--apply` queues work. It requires `--owner` and queues
+only that account's idle `base64_pdf` and `einvoice_xml` records after verifying ownership and the owner role.
+The limit (default 50) caps queued tasks, while the report still covers the full scan.
+Start with a small limit and review the results.
+Originals stay unchanged, so a later scan can report the same IDs and another apply can queue them again.
+Use `--json-output` or the global `--format json` for `counts`, `file_ids`, `queued`, `dry_run` and `warning`.
+
 ### `metadata-pilot` — Capped pilot for documents without metadata
 
 Operator command (#1604), run on the server (for example in the worker container), because it reads the database
@@ -284,7 +317,9 @@ summary prints the documents done, failures, the reserved amount and per field h
 **OCR first.** Documents that never got text cannot take part in the plain pilot. With `--ocr-first` the pilot
 instead takes the newest PDFs that have neither text nor metadata, runs Azure Document Intelligence on a temporary
 copy (the stored file is not touched) and asks the AI with that fresh text. The OCR text is used only in memory; it
-is not saved and not written to the output file.
+is not saved and not written to the output file. The pilot checks the original first, then the local copy.
+It accepts a PDF header within the first 1,024 bytes unless the parser identifies a wrapper or another format.
+If neither copy qualifies, the document is skipped before the pilot limit is applied.
 
 ```bash
 docuelevate metadata-pilot --ocr-first --ocr-price-per-1k-pages 1.5 --ocr-max-pages 20 \

@@ -32,12 +32,7 @@ from app.services.account_deletion import assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
-from app.utils.pdf_security import (
-    INVALID_PDF_ERROR_CODE,
-    INVALID_PDF_MESSAGE,
-    PDF_PARSER_LIMIT_ERROR_CODE,
-    PDF_PARSER_LIMIT_MESSAGE,
-)
+from app.utils.pdf_security import PERMANENT_PDF_ERRORS
 from app.utils.tribe_inbox import inbox_fields, tribe_of_source
 from app.utils.tribe_scope import ensure_document_scope
 
@@ -495,10 +490,9 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
             kwargs["raise_on_error"] = True
         result = task.apply(args=[path], kwargs=kwargs, throw=True, **delivery_options).result
         if isinstance(result, dict):
-            if result.get("error_code") == INVALID_PDF_ERROR_CODE:
-                raise _PermanentPdfInputError(INVALID_PDF_MESSAGE)
-            if result.get("error_code") == PDF_PARSER_LIMIT_ERROR_CODE:
-                raise _PermanentPdfInputError(PDF_PARSER_LIMIT_MESSAGE)
+            error_code = result.get("error_code")
+            if isinstance(error_code, str) and error_code in PERMANENT_PDF_ERRORS:
+                raise _PermanentPdfInputError(PERMANENT_PDF_ERRORS[error_code])
         if result is None or (isinstance(result, dict) and (result.get("error") or result.get("status") == "skipped")):
             raise RuntimeError(f"First ingestion stage failed: {result}")
     except (PermanentConversionError, _PermanentPdfInputError) as exc:

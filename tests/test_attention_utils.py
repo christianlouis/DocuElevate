@@ -16,6 +16,7 @@ from app.utils.attention import (
     CAUSE_OTHER,
     CAUSE_PASSWORD,
     CAUSE_TOO_COMPLEX,
+    CAUSE_WRONG_TYPE,
     DELIVERY_CAUSES,
     FAILURE_CAUSES,
     classify_delivery_failure,
@@ -23,13 +24,28 @@ from app.utils.attention import (
     failure_details,
     failure_for_file,
 )
-from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, INVALID_PDF_MESSAGE, PDF_PARSER_LIMIT_MESSAGE
+from app.utils.pdf_security import (
+    ENCRYPTED_PDF_MESSAGE,
+    INVALID_PDF_MESSAGE,
+    PDF_PARSER_LIMIT_MESSAGE,
+    XML_PDF_ERROR_CODE,
+    XML_PDF_MESSAGE,
+    ZIP_PDF_ERROR_CODE,
+    ZIP_PDF_MESSAGE,
+)
 
 
 def test_cause_keys() -> None:
     """Keep the keys and their display order stable across consumers."""
-    assert FAILURE_CAUSES == (CAUSE_PASSWORD, CAUSE_DAMAGED, CAUSE_TOO_COMPLEX, CAUSE_MISSING_FILE, CAUSE_OTHER)
-    assert FAILURE_CAUSES == ("password", "damaged", "too_complex", "missing_file", "other")
+    assert FAILURE_CAUSES == (
+        CAUSE_PASSWORD,
+        CAUSE_DAMAGED,
+        CAUSE_WRONG_TYPE,
+        CAUSE_TOO_COMPLEX,
+        CAUSE_MISSING_FILE,
+        CAUSE_OTHER,
+    )
+    assert FAILURE_CAUSES == ("password", "damaged", "wrong_type", "too_complex", "missing_file", "other")
     assert DELIVERY_CAUSES == ("too_large", "sign_in", "unreachable", "other")
 
 
@@ -38,6 +54,11 @@ def test_cause_keys() -> None:
     [
         (ENCRYPTED_PDF_MESSAGE, "password"),
         (INVALID_PDF_MESSAGE, "damaged"),
+        (ZIP_PDF_MESSAGE, "wrong_type"),
+        (XML_PDF_MESSAGE, "wrong_type"),
+        (ZIP_PDF_ERROR_CODE, "wrong_type"),
+        (XML_PDF_ERROR_CODE, "wrong_type"),
+        ("zip_payload", "wrong_type"),
         (PDF_PARSER_LIMIT_MESSAGE, "too_complex"),
         ("Input is PASSWORD-PROTECTED.", "password"),
         ("This PDF requires a password.", "password"),
