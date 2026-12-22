@@ -35,35 +35,7 @@
           <div class="mt-3 border-t border-gray-100 pt-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-sm text-gray-900" x-text="accountName(acc)"></p>
-              <button type="button" class="text-sm text-blue-700 underline" :aria-expanded="String(open === acc.id)" @click="toggle(acc)"
-                      x-text="open === acc.id ? labels.lines_hide : labels.lines"></button>
-            </div>
-            <div x-show="open === acc.id" x-cloak class="mt-2">
-              <label class="text-sm text-gray-700" x-show="book.months.length">{{ _("bank.month") }}
-                <select x-model="book.month" @change="showLines(acc.id, book.month)" class="ml-1 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900">
-                  <template x-for="m in book.months" :key="m"><option :value="m" x-text="m" :selected="m === book.month"></option></template>
-                </select>
-              </label>
-              <p class="mt-2 text-sm text-gray-600" x-show="!book.lines.length">{{ _("bank.lines_none") }}</p>
-              <div class="mt-2 overflow-x-auto" x-show="book.lines.length">
-                <table class="w-full text-left text-sm">
-                  <thead><tr class="border-b border-gray-200 text-xs text-gray-600">
-                    <th scope="col" class="py-1 pr-3">{{ _("bank.col_date") }}</th>
-                    <th scope="col" class="py-1 pr-3">{{ _("bank.col_who") }}</th>
-                    <th scope="col" class="py-1 text-right">{{ _("bank.col_amount") }}</th>
-                  </tr></thead>
-                  <tbody>
-                    <template x-for="line in book.lines" :key="line.id">
-                      <tr class="border-b border-gray-100 align-top">
-                        <td class="whitespace-nowrap py-2 pr-3" x-text="day(line.booking_date)"></td>
-                        <td class="py-2 pr-3"><span class="block break-words font-medium" x-text="line.counterparty || ''"></span>
-                          <span class="block break-words text-xs text-gray-600" x-text="line.reference || ''"></span></td>
-                        <td class="whitespace-nowrap py-2 text-right font-medium" x-text="money(line)"></td>
-                      </tr>
-                    </template>
-                  </tbody>
-                </table>
-              </div>
+              <a class="text-sm text-blue-700 underline" :href="'/account/financial-accounts/' + acc.id">{{ _("bank.lines") }}</a>
             </div>
           </div>
         </template>
@@ -154,7 +126,6 @@
 function bankConnections() {
   const labels = {{ {
     "last_fetch": _("bank.last_fetch"), "never": _("bank.never"), "found": _("bank.found"),
-    "lines": _("bank.lines"), "lines_hide": _("bank.lines_hide"),
     "choose_method": _("bank.choose_method"), "choose_medium": _("bank.choose_medium"),
     "approve_app": _("bank.approve_app"), "approve_tan": _("bank.approve_tan"),
     "approve_done": _("bank.approve_done"), "approve_waiting": _("bank.approve_waiting"), "tan_send": _("bank.tan_send"),
@@ -178,7 +149,6 @@ function bankConnections() {
     labels, connections: [], step: '', busy: false, error: '', notes: [], replies: [], removing: null,
     form: { code: '', server: '', login: '', customer: '' }, bank: { known: true, name: '' },
     pin: '', tan: '', current: null, options: [], challenge: {}, timer: null, waits: 0,
-    open: null, book: { months: [], month: '', lines: [] },
     text(code) { return errors[code] || errors.other; },
     async call(method, path, body) {
       const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
@@ -253,7 +223,6 @@ function bankConnections() {
         this.reset();
         this.notes = this.summary(step);
         this.replies = step.replies;
-        this.open = null;
         this.$dispatch('bank-accounts-changed');
       } else {
         this.error = this.text(step.code); this.replies = step.replies || [];
@@ -287,19 +256,7 @@ function bankConnections() {
       catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
       await this.load();
     },
-    async toggle(acc) {
-      if (this.open === acc.id) { this.open = null; return; }
-      this.book = { months: [], month: '', lines: [] };
-      await this.showLines(acc.id, '');
-      this.open = acc.id;
-    },
-    async showLines(id, month) {
-      try { this.book = await this.call('GET', '/accounts/' + id + '/lines' + (month ? '?month=' + month : '')); }
-      catch (e) { this.error = this.text(e.message); }
-    },
-    day(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(locale); },
     dateTime(iso) { return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }); },
-    money(line) { return new Intl.NumberFormat(locale, { style: 'currency', currency: line.currency }).format(line.amount_cents / 100); },
   };
 }
 </script>

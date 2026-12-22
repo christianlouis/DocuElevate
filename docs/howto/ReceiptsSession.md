@@ -5,9 +5,18 @@ The page is **Tax folder → Receipts of the month** (`/receipts`, it opens the 
 
 ## The three steps
 
-1. **Statements.** One line per account from your [accounts list](AccountsList.md): is the statement of this month
-   there? An account counts from the month it was added or its first statement was filed. Quarterly accounts are
-   asked for every third month.
+1. **Statements.** One line per confirmed account from your [accounts list](AccountsList.md): is the statement of this
+   month there? An account counts from the month it was added or its first statement was filed. Quarterly accounts are
+   asked for every third month. For a missing one you see where to get it:
+   - **Open the bank's page** opens the page of the institution in a new tab, with a short note what to look for.
+     DocuElevate only opens the page and never asks for your sign-in here. For common German institutions the link is
+     built in; you can set your own link and note for each account in the accounts list.
+   - **Upload statement** files the PDF for exactly this account and month, even if its number cannot be read.
+   - **Not needed this month** takes the account off this month's list. You can undo it.
+
+   A statement that arrives another way (mail, scanner, watch folder) is ticked by itself: DocuElevate recognises the
+   account by its IBAN or card number and the month by the printed period. A statement dated on the first five days of a
+   month counts for the month before.
 2. **Documents.** Everything that came in during the month (by intake date, not by document date), without duplicates
    and replaced scans, in three groups:
    - **For tax**: documents with a tax entry, grouped by purpose (private, employee, business, rental). Each shows
@@ -24,8 +33,8 @@ Your own decisions are kept: when a document is processed again, a confirmed or 
 
 The reminder is **off** by default. Switch it on at the bottom of the page and choose the day, for example the first
 Saturday or the last Sunday of the month. On that day, after 7:00, you get a notice and an email to your active mail
-targets (unless you switched off "Monthly Receipts Session" in your notification settings), with the accounts whose
-statement is missing and the link. Each month is reminded once. The date also appears in your calendar feed.
+targets (unless you switched off "Monthly Receipts Session" in your notification settings), with the names of the
+accounts whose statement is missing and the link. Account numbers, also shortened ones, never appear in it. Each month is reminded once. The date also appears in your calendar feed.
 
 ## API
 

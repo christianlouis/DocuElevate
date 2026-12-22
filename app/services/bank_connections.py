@@ -12,11 +12,9 @@ from __future__ import annotations
 
 import base64
 import csv
-import hashlib
 import json
 import logging
 import re
-from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -30,8 +28,9 @@ from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import BankConnection, BankLine, FinancialAccount
+from app.models import BankConnection, FinancialAccount
 from app.services import fints_client as bank
+from app.services.bank_lines import store_lines
 from app.services.fints_client import BankError
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.financial_accounts import mask, number_key
@@ -112,59 +111,6 @@ def _unseal(value: str | None) -> dict[str, Any]:
     except ValueError:
         raise BankError("encryption_missing") from None
     return data if isinstance(data, dict) else {}
-
-
-# --- Lines -----------------------------------------------------------------------------------------------------
-
-
-def _identity(line: bank.Line | BankLine) -> str:
-    """What makes a line the same line. Spaces do not count: how a bank's text is joined may improve over time."""
-    texts = ["".join((text or "").split()) for text in (line.counterparty, line.reference)]
-    return json.dumps([line.booking_date.isoformat(), line.amount_cents, line.currency, *texts])
-
-
-def store_lines(db: Session, account: FinancialAccount, lines: list[bank.Line], source: str = "fints") -> int:
-    """Add the lines that are not there yet and return how many were new.
-
-    Two identical payments on one day are two lines, so equal lines are counted and the hash contains their number.
-    A line that is already there takes over the newly read texts if only their spaces differ.
-    """
-    if not lines:
-        return 0
-    first = min(line.booking_date for line in lines)
-    known: dict[str, list[BankLine]] = {}
-    for row in (
-        db.query(BankLine)
-        .filter(BankLine.account_id == account.id, BankLine.booking_date >= first)
-        .order_by(BankLine.id)
-    ):
-        known.setdefault(_identity(row), []).append(row)
-    seen: Counter[str] = Counter()
-    new = 0
-    for line in lines:
-        key = _identity(line)
-        number = seen[key]
-        seen[key] += 1
-        if number < len(known.get(key, [])):
-            row = known[key][number]
-            row.counterparty, row.reference = line.counterparty, line.reference
-            continue
-        new += 1
-        db.add(
-            BankLine(
-                account_id=account.id,
-                owner_id=account.owner_id,
-                booking_date=line.booking_date,
-                value_date=line.value_date,
-                amount_cents=line.amount_cents,
-                currency=line.currency,
-                counterparty=line.counterparty,
-                reference=line.reference,
-                source=source,
-                line_hash=hashlib.sha256(f"{key}#{number}".encode()).hexdigest(),
-            )
-        )
-    return new
 
 
 # --- Accounts --------------------------------------------------------------------------------------------------
@@ -624,33 +570,3 @@ def view(db: Session, conn: BankConnection) -> dict[str, Any]:
             for account in accounts
         ],
     }
-
-
-def months_with_lines(db: Session, account: FinancialAccount) -> list[str]:
-    """Return the months (``YYYY-MM``) that have lines, newest first."""
-    rows = db.query(BankLine.booking_date).filter(BankLine.account_id == account.id).distinct()
-    return sorted({row[0].strftime("%Y-%m") for row in rows}, reverse=True)
-
-
-def lines_of_month(db: Session, account: FinancialAccount, month: str) -> list[dict[str, Any]]:
-    """Return the lines of one month, newest first."""
-    first = date(int(month[:4]), int(month[5:7]), 1)
-    end = date(first.year + first.month // 12, first.month % 12 + 1, 1)
-    rows = (
-        db.query(BankLine)
-        .filter(BankLine.account_id == account.id, BankLine.booking_date >= first, BankLine.booking_date < end)
-        .order_by(BankLine.booking_date.desc(), BankLine.id.desc())
-        .all()
-    )
-    return [
-        {
-            "id": row.id,
-            "booking_date": row.booking_date.isoformat(),
-            "value_date": row.value_date.isoformat() if row.value_date else None,
-            "amount_cents": row.amount_cents,
-            "currency": row.currency,
-            "counterparty": row.counterparty,
-            "reference": row.reference,
-        }
-        for row in rows
-    ]

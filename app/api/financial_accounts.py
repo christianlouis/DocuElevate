@@ -21,6 +21,7 @@ from app.utils.financial_accounts import (
     mask,
     missing_months,
     number_key,
+    web_address,
 )
 from app.utils.user_scope import get_current_owner_id
 
@@ -43,6 +44,8 @@ class AccountBody(BaseModel):
     rhythm: Rhythm | None = None
     purpose: Purpose | None = None
     property_name: str | None = Field(default=None, max_length=120)
+    statement_url: str | None = Field(default=None, max_length=500, description="Page to download statements (https)")
+    statement_hint: str | None = Field(default=None, max_length=500, description="What to click there")
     status: Literal["suggested", "confirmed", "ignored"] | None = None
 
 
@@ -53,14 +56,16 @@ class DetectBody(BaseModel):
     apply: bool = Field(default=False, description="False only lists the proposals; True stores them as suggested")
 
 
-def _owner(request: Request) -> str:
+def signed_in_owner(request: Request) -> str:
+    """Return the caller's owner id or refuse with 401."""
     owner = get_current_owner_id(request)
     if not owner:
         raise HTTPException(status_code=401, detail="Not signed in")
     return owner
 
 
-def _account(db: Session, owner: str, account_id: int) -> FinancialAccount:
+def owned_account(db: Session, owner: str, account_id: int) -> FinancialAccount:
+    """Return the caller's own account or refuse with 404."""
     account = (
         db.query(FinancialAccount).filter(FinancialAccount.id == account_id, FinancialAccount.owner_id == owner).first()
     )
@@ -69,7 +74,8 @@ def _account(db: Session, owner: str, account_id: int) -> FinancialAccount:
     return account
 
 
-def _view(db: Session, account: FinancialAccount) -> dict[str, Any]:
+def account_view(db: Session, account: FinancialAccount) -> dict[str, Any]:
+    """Return an account as the API shows it, with a masked number."""
     links = (
         db.query(FinancialAccountDocument)
         .filter(FinancialAccountDocument.account_id == account.id)
@@ -87,6 +93,9 @@ def _view(db: Session, account: FinancialAccount) -> dict[str, Any]:
         "purpose": account.purpose,
         "property_name": account.property_name,
         "status": account.status,
+        "statement_url": account.statement_url,
+        "statement_hint": account.statement_hint,
+        "csv_mapping": bool(account.csv_mapping),
         "documents": [{"file_id": link.file_id, "month": link.statement_month} for link in links],
         "months": months,
         "missing_months": missing_months(months, account.rhythm),
@@ -115,6 +124,13 @@ def _apply(db: Session, owner: str, account: FinancialAccount, data: dict[str, A
             account.number_hash, account.number_last4, account.number_encrypted = key, last4, encrypt_value(value)
         else:
             account.number_hash = account.number_last4 = account.number_encrypted = None
+    if "statement_url" in data:
+        try:
+            data["statement_url"] = web_address(data["statement_url"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+    if "statement_hint" in data:
+        data["statement_hint"] = (data["statement_hint"] or "").strip() or None
     for key, value in data.items():
         if key in ("kind", "rhythm", "purpose", "status") and value is None:
             continue
@@ -127,43 +143,43 @@ def _apply(db: Session, owner: str, account: FinancialAccount, data: dict[str, A
 @require_login
 def list_accounts(request: Request, db: DbSession) -> dict[str, Any]:
     """Return the caller's accounts: suggested first, then confirmed, then ignored."""
-    owner = _owner(request)
+    owner = signed_in_owner(request)
     order = {"suggested": 0, "confirmed": 1, "ignored": 2}
     rows = db.query(FinancialAccount).filter(FinancialAccount.owner_id == owner).all()
     rows.sort(key=lambda a: (order.get(a.status, 3), (a.institution or "").lower(), a.id))
-    return {"accounts": [_view(db, a) for a in rows]}
+    return {"accounts": [account_view(db, a) for a in rows]}
 
 
 @router.post("", status_code=201)
 @require_login
 def add_account(request: Request, body: AccountBody, db: DbSession) -> dict[str, Any]:
     """Add an account by hand; it is confirmed at once."""
-    owner = _owner(request)
+    owner = signed_in_owner(request)
     account = FinancialAccount(owner_id=owner, status="confirmed")
     data = body.model_dump(exclude_unset=True)
     data.setdefault("status", "confirmed")
     _apply(db, owner, account, data)
     db.add(account)
     db.commit()
-    return _view(db, account)
+    return account_view(db, account)
 
 
 @router.patch("/{account_id}")
 @require_login
 def update_account(request: Request, account_id: int, body: AccountBody, db: DbSession) -> dict[str, Any]:
     """Confirm, ignore or correct an account."""
-    owner = _owner(request)
-    account = _account(db, owner, account_id)
+    owner = signed_in_owner(request)
+    account = owned_account(db, owner, account_id)
     _apply(db, owner, account, body.model_dump(exclude_unset=True))
     db.commit()
-    return _view(db, account)
+    return account_view(db, account)
 
 
 @router.post("/detect")
 @require_login
 def detect_accounts(request: Request, body: DetectBody, db: DbSession) -> dict[str, Any]:
     """Dry run (default) or store the accounts found in the caller's own statements of the last *days* days."""
-    owner = _owner(request)
+    owner = signed_in_owner(request)
     proposals = detect(candidate_files(db, owner, body.days))
     result: dict[str, Any] = {"dry_run": not body.apply, "proposals": [p.as_dict() for p in proposals]}
     if body.apply:
