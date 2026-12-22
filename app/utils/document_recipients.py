@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, SeparatorSheet, Tribe, TribeMembership
+from app.utils.protection import LEVEL_E
 from app.utils.user_scope import has_file_role
 
 logger = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def delivery_recipients(db: Session, file_id: int | None) -> list[str]:
     if not file_id:
         return []
     record = db.get(FileRecord, file_id)
-    if record is None:
+    if record is None or record.protection_level == LEVEL_E:  # goes to nobody but the owner (#1577)
         return []
     rows = db.query(DocumentRecipient).filter(DocumentRecipient.file_id == file_id).all()
     recipients: list[str] = []

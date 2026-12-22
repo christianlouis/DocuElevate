@@ -47,6 +47,10 @@ MAX_INDEX_ROWS = 2000
 REFRESH_DELAY_SECONDS = 60
 
 
+#: Status of the companion file step once the file was replaced by an empty note (level E, #1577).
+WITHDRAWN = "skipped"
+
+
 def _step(integration_id: int) -> str:
     return f"agent_sidecar_{integration_id}"
 
@@ -66,10 +70,14 @@ def _tax_summary(db: Session, file_id: int) -> TaxSummary | None:
 
 
 def _was_written(db: Session, file_id: int, step: str) -> bool:
-    """Return whether a companion file of this document already went to the destination."""
+    """Return whether a companion file of this document may still be at the destination."""
     return (
         db.query(FileProcessingStep.id)
-        .filter(FileProcessingStep.file_id == file_id, FileProcessingStep.step_name == step)
+        .filter(
+            FileProcessingStep.file_id == file_id,
+            FileProcessingStep.step_name == step,
+            FileProcessingStep.status != WITHDRAWN,
+        )
         .first()
         is not None
     )
@@ -178,7 +186,8 @@ def deliver_agent_sidecar(
         if loaded is None or record is None:
             return {"status": "Skipped", "reason": "destination off or document gone"}
         integration, raw_cfg = loaded
-        if record.owner_id != integration.owner_id:
+        hidden = record.protection_level == LEVEL_E
+        if record.owner_id != integration.owner_id and not hidden:  # E has no recipients left, but is taken back
             from app.utils.document_recipients import is_delivery_recipient
 
             if not is_delivery_recipient(db, int(record.id), str(integration.owner_id)):
@@ -187,7 +196,8 @@ def deliver_agent_sidecar(
         creds = _credentials(integration)
         cfg = resolve_destination_config(itype, raw_cfg, record)
         text = render_sidecar(record, base_url=_base_url(), tax=_tax_summary(db, file_id))
-        if text is None and _was_written(db, file_id, step):
+        withdraw = text is None and _was_written(db, file_id, step)
+        if withdraw:
             text = withdrawn_sidecar(record)  # level E (#1577): take back what an earlier delivery wrote
         file_name = sidecar_name(name or delivered_name(record))
         year, month = index_month(record)
@@ -215,27 +225,60 @@ def deliver_agent_sidecar(
         )
         log_task_progress(task_id, step, "failure", f"Companion file failed: {str(exc)[:300]}", file_id=file_id)
         return {"status": "Failed"}
+    if text is None:
+        return {"status": "Skipped", "reason": "protection level E"}
+    if withdraw:
+        log_task_progress(task_id, step, WITHDRAWN, f"Companion file emptied: {file_name}", file_id=file_id)
+        return {"status": "Withdrawn", "file": file_name}
     log_task_progress(task_id, step, "success", f"Companion file written: {file_name}", file_id=file_id)
     return {"status": "Completed", "file": file_name}
 
 
-def queue_sidecar_refresh(file_id: int, db: Session | None = None) -> int:
+@celery.task(soft_time_limit=120, time_limit=150)
+def withdraw_agent_sidecars() -> dict[str, int]:
+    """Try again to empty companion files of level E documents that are still at a destination (#1577).
+
+    Normally the change of the level does that at once. This catches a queue or a destination that was down then.
+    """
+    prefix = "agent_sidecar_"
+    with SessionLocal() as db:
+        rows = (
+            db.query(FileProcessingStep.file_id, FileProcessingStep.step_name)
+            .join(FileRecord, FileRecord.id == FileProcessingStep.file_id)
+            .filter(
+                FileRecord.protection_level == LEVEL_E,
+                FileProcessingStep.step_name.startswith(prefix, autoescape=True),
+                FileProcessingStep.status != WITHDRAWN,
+            )
+            .order_by(FileProcessingStep.id)
+            .limit(200)
+            .all()
+        )
+        jobs = [(int(file_id), name.removeprefix(prefix)) for file_id, name in rows]
+        jobs = [(f, int(i)) for f, i in jobs if i.isdigit() and _load_destination(db, int(i)) is not None]
+    for file_id, integration_id in jobs:
+        deliver_agent_sidecar.delay(file_id, integration_id)
+    return {"queued": len(jobs)}
+
+
+def queue_sidecar_refresh(file_id: int, db: Session | None = None, *, index: bool = True) -> int:
     """Queue a rewrite of the companion files of *file_id* after a correction; return how many were queued.
 
     Only destinations that already received the document and have the switch on are refreshed. Never raises:
-    a correction is saved even when the queue is unreachable.
+    a correction is saved even when the queue is unreachable. A bulk run passes ``index=False`` for all but one
+    document per month, so that the month index is not written again for each of them.
     """
     try:
         if db is not None:
-            return _queue_refresh(db, file_id)
+            return _queue_refresh(db, file_id, index)
         with SessionLocal() as own:
-            return _queue_refresh(own, file_id)
+            return _queue_refresh(own, file_id, index)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Could not queue companion file refresh for file %s: %s", file_id, exc)
         return 0
 
 
-def _queue_refresh(db: Session, file_id: int) -> int:
+def _queue_refresh(db: Session, file_id: int, index: bool) -> int:
     steps = (
         db.query(FileProcessingStep.step_name)
         .filter(
@@ -249,7 +292,8 @@ def _queue_refresh(db: Session, file_id: int) -> int:
     queued = 0
     for integration_id in sorted(ids):
         if _load_destination(db, integration_id) is not None:
-            deliver_agent_sidecar.apply_async((file_id, integration_id), countdown=REFRESH_DELAY_SECONDS)
+            extra: dict[str, Any] = {} if index else {"kwargs": {"index": False}}
+            deliver_agent_sidecar.apply_async((file_id, integration_id), countdown=REFRESH_DELAY_SECONDS, **extra)
             queued += 1
     return queued
 

@@ -510,7 +510,7 @@ def get_document(
         result = document.header(details=caller.full_text)
         if SCOPE_TAX in caller.scopes:
             items = caller.db.query(TaxItem).filter(TaxItem.file_id == document_id, TaxItem.status != "rejected")
-            result["tax_items"] = [_tax_entry(item) for item in items.order_by(TaxItem.id)]
+            result["tax_items"] = [_tax_entry(item, document.content_allowed) for item in items.order_by(TaxItem.id)]
         withheld = document.withheld_reason()
         if withheld:
             result["text_withheld"] = withheld
@@ -599,8 +599,11 @@ def list_values(
         }
 
 
-def _tax_entry(item: TaxItem) -> dict[str, Any]:
+def _tax_entry(item: TaxItem, content_allowed: bool) -> dict[str, Any]:
+    """The entry; its note can repeat the document's text and is left out when that is withheld (#1577)."""
     data = item_to_dict(item)
+    if not content_allowed:
+        data["note"] = None
     keep = ("tax_year", "category", "amount_cents", "status", "purpose", "project_label", "share_percent", "note")
     return {key: data[key] for key in keep}
 
@@ -636,7 +639,10 @@ def list_tax_items(
         items = query.order_by(TaxItem.tax_year.desc(), TaxItem.id).offset(offset).limit(limit).all()
         documents = _documents(caller, [item.file_id for item in items])
         entries = [
-            {**_tax_entry(item), "document": documents[item.file_id].header(details=False)}
+            {
+                **_tax_entry(item, documents[item.file_id].content_allowed),
+                "document": documents[item.file_id].header(details=False),
+            }
             for item in items
             if item.file_id in documents
         ]

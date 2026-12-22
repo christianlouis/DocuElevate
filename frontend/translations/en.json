@@ -4531,5 +4531,6 @@
   "protection.confirm_e": "With level E you no longer see this document yourself, because it becomes private to its owner. Continue?",
   "protection.failed": "The protection level could not be saved.",
   "protection.only_owner_lowers": "Only the owner of the document can lower its protection level.",
+  "protection.needs_owner": "This document has no owner yet. Assign it to somebody before you choose level E.",
   "protection.locked": "This document has protection level E and cannot be shared. Lower the level first."
 }

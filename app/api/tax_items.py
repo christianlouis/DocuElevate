@@ -11,6 +11,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, TaxItem
 from app.tasks.agent_sidecar import property_memberships, queue_property_index, queue_sidecar_refresh
+from app.utils.agent_access import tax_item_for_token
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, PURPOSES, TRAVEL_KINDS, categories, normalize_category
@@ -106,9 +107,12 @@ def _apply(item: TaxItem, body: TaxItemBody) -> None:
 @require_login
 def list_items(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
     """List the tax items of one document the caller may see."""
-    _file(request, db, file_id, FILE_SHARE_ROLE_VIEWER)
+    record = _file(request, db, file_id, FILE_SHARE_ROLE_VIEWER)
     items = db.query(TaxItem).filter(TaxItem.file_id == file_id).order_by(TaxItem.tax_year.desc(), TaxItem.id).all()
-    return {"items": [item_to_dict(i) for i in items], "categories": list(categories())}
+    return {
+        "items": [tax_item_for_token(request, record, item_to_dict(i)) for i in items],
+        "categories": list(categories()),
+    }
 
 
 @router.post("/files/{file_id}/tax-items", status_code=201)
@@ -221,7 +225,10 @@ def list_own_items(
     total = query.count()
     rows = query.order_by(TaxItem.tax_year.desc(), TaxItem.category, TaxItem.id).limit(limit).offset(offset).all()
     items = [
-        {**item_to_dict(item), "document": {"id": rec.id, "title": rec.document_title or rec.original_filename}}
+        {
+            **tax_item_for_token(request, rec, item_to_dict(item)),
+            "document": {"id": rec.id, "title": rec.document_title or rec.original_filename},
+        }
         for item, rec in rows
     ]
     return {"total": total, "items": items}

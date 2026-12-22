@@ -25,13 +25,14 @@ def upgrade() -> None:
             "mcp_oauth_grants",
             sa.Column("reads_unclassified", sa.Boolean(), nullable=False, server_default=sa.false()),
         )
-        # These connections were allowed to read every document's contents. They keep that for documents without
-        # a level, so that nothing breaks while the existing documents are being classified.
-        op.execute(
-            sa.text("UPDATE mcp_oauth_grants SET reads_unclassified = :yes WHERE scopes LIKE :scope").bindparams(
-                sa.bindparam("yes", True, sa.Boolean()), sa.bindparam("scope", '%"read_fulltext"%')
-            )
+    # These connections were allowed to read every document's contents. They keep that for documents without
+    # a level, so that nothing breaks while the existing documents are being classified.
+    # Outside the check above, so that an interrupted run is finished by the next one.
+    op.execute(
+        sa.text("UPDATE mcp_oauth_grants SET reads_unclassified = :yes WHERE scopes LIKE :scope").bindparams(
+            sa.bindparam("yes", True, sa.Boolean()), sa.bindparam("scope", '%"read_fulltext"%')
         )
+    )
 
 
 def downgrade() -> None:

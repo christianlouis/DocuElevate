@@ -749,6 +749,12 @@ def set_protection_level(request: Request, file_id: int, body: ProtectionLevelRe
     actor = get_current_owner_id(request)
     is_owner = get_file_role(file_record, actor, db) == "owner"
     before = file_record.protection_level
+    if body.level == LEVEL_E and file_record.owner_id is None and settings.multi_user_enabled:
+        # Private without an owner would mean that nobody can open it any more.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=translate("protection.needs_owner", _metadata_locale(request)),
+        )
     try:
         set_manual_level(db, file_record, body.level, is_owner=is_owner, actor=actor)
     except LevelNotAllowed:
@@ -766,7 +772,7 @@ def set_protection_level(request: Request, file_id: int, body: ProtectionLevelRe
         "protection_level": body.level,
         "protection_level_source": "manual",
         # Someone else who sets E no longer sees the document afterwards.
-        "still_visible": is_owner or body.level != LEVEL_E or file_record.owner_id is None,
+        "still_visible": is_owner or body.level != LEVEL_E,
     }
 
 

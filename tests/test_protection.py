@@ -10,7 +10,19 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.api_tokens import generate_api_token, hash_token
 from app.config import settings
-from app.models import ApiToken, Contract, ContractDocument, DocumentFact, FileProcessingStep, FileRecord, SharedLink
+from app.models import (
+    ApiToken,
+    Contract,
+    ContractDocument,
+    DocumentFact,
+    DocumentMergeProposal,
+    DocumentRecipient,
+    FileProcessingStep,
+    FileRecord,
+    FileShare,
+    SharedLink,
+    TaxItem,
+)
 from app.tasks import extract_metadata_with_gpt as extract
 from app.tasks import protection_backfill as backfill
 from app.utils import protection_ai
@@ -343,7 +355,9 @@ def test_contract_with_a_level_e_document_is_hidden_from_limited_tokens(client, 
 
 
 @pytest.mark.parametrize(
-    ("answer", "level"), [("D1", "D1"), ("**c**.", "C"), ("Level: D2", "D2"), ("B or C", None), ("E", None), ("", None)]
+    ("answer", "level"),
+    [("D1", "D1"), ("**c**.", "C"), ("Level: D2", "D2"), ("B or C", None), ("E", None), ("", None), (None, None)]
+    + [("A classification cannot be determined.", None), ("D1 or d2", None), ("Not sure, maybe B", None)],
 )
 def test_parse_answer(answer, level):
     assert protection_ai.parse_answer(answer) == level
@@ -368,6 +382,7 @@ def run(db_session, monkeypatch):
     monkeypatch.setattr(backfill, "SessionLocal", sessionmaker(bind=db_session.get_bind()))
     monkeypatch.setattr(backfill, "queue_sidecar_refresh", MagicMock())
     monkeypatch.setattr(backfill, "BATCH_SIZE", 2)
+    monkeypatch.setattr(backfill, "_redis", MagicMock())
 
     def start(suggest, **kwargs):
         with (
@@ -386,7 +401,7 @@ def test_backfill_goes_in_batches_and_keeps_classified_documents(db_session, run
     result, delay = run(lambda *a: ("D1", "m"), days=90, limit=3)
     assert result["stored"] == 2
     assert [doc.protection_level for doc in docs] == [None, "D1", "D1", "A"]
-    delay.assert_called_once_with(days=90, limit=1, level="standard", before_id=docs[1].id)
+    delay.assert_called_once_with(days=90, limit=1, level="standard", before_id=docs[1].id, failures=0)
     result, delay = run(lambda *a: ("D1", "m"), days=90, limit=1, before_id=docs[1].id)
     assert result["stored"] == 1
     delay.assert_not_called()
@@ -395,17 +410,49 @@ def test_backfill_goes_in_batches_and_keeps_classified_documents(db_session, run
 def test_backfill_leaves_unusable_answers_unclassified_and_uses_rules_without_ai(db_session, run):
     unclear, rules = add_file(db_session, level=None), add_file(db_session, level=None)
     result, _ = run(lambda doc, level: (None, "m") if doc.id == unclear.id else None)
-    assert (result["unclear"], result["stored"]) == (1, 1)
+    assert (result["unclear"], result["rules"]) == (1, 1)
     assert unclear.protection_level is None
     assert (rules.protection_level, rules.protection_level_source) == ("C", "derived")
 
 
-def test_backfill_stops_when_the_provider_is_down(db_session, run):
-    for _ in range(3):
-        add_file(db_session, level=None)
-    result, delay = run(RuntimeError("down"))
-    assert result["stopped"] is True and result["failed"] == 2
+def test_backfill_stops_after_failures_in_a_row_even_with_documents_the_rules_decide(db_session, run, monkeypatch):
+    monkeypatch.setattr(backfill, "MAX_FAILURES", 3)
+    docs = [add_file(db_session, level=None) for _ in range(6)]
+    without_ai = docs[4].id
+
+    def down(doc, level):
+        if doc.id == without_ai:
+            return None
+        raise RuntimeError("down")
+
+    result, delay = run(down)
+    assert result["stopped"] is False and (result["failed"], result["rules"]) == (1, 1)
+    again = delay.call_args.kwargs
+    assert again["failures"] == 1
+    result, delay = run(down, **again)
+    assert result["stopped"] is True and result["last_id"] == docs[2].id
     delay.assert_not_called()
+
+
+def test_backfill_writes_each_month_index_once(db_session, run):
+    docs = [add_file(db_session, level=None) for _ in range(2)]
+    run(lambda *a: ("C", "m"))
+    calls = backfill.queue_sidecar_refresh.call_args_list
+    assert [call.args[0] for call in calls] == [doc.id for doc in docs]
+    assert [call.kwargs["index"] for call in calls] == [True, False]
+
+
+def test_only_one_backfill_at_a_time(client, db_session, monkeypatch):
+    monkeypatch.setattr("app.auth.require_admin", lambda request: {"is_admin": True})
+    doc = add_file(db_session, level=None)
+    url = "/api/admin/protection-backfill"
+    assert client.post(url, json={"before_id": doc.id}).json()["documents"] == 0
+    with (
+        patch("app.api.protection_backfill.claim_run", return_value=False),
+        patch("app.api.protection_backfill.run_protection_backfill.delay") as delay,
+    ):
+        assert client.post(url, json={"apply": True}).status_code == 409
+        delay.assert_not_called()
 
 
 def test_admin_api_counts_first_and_compares_without_storing(client, db_session, monkeypatch):
@@ -413,12 +460,15 @@ def test_admin_api_counts_first_and_compares_without_storing(client, db_session,
     todo, done = add_file(db_session, level=None), add_file(db_session, level="B")
     add_file(db_session, level="E")
     url = "/api/admin/protection-backfill"
-    with patch("app.api.protection_backfill.run_protection_backfill.delay") as delay:
+    with (
+        patch("app.api.protection_backfill.claim_run", return_value=True),
+        patch("app.api.protection_backfill.run_protection_backfill.delay") as delay,
+    ):
         delay.return_value.id = "t"
         assert client.post(url, json={}).json()["documents"] == 1
         delay.assert_not_called()
         assert client.post(url, json={"apply": True}).json()["started"] is True
-        delay.assert_called_once_with(days=90, limit=500, level="standard")
+        delay.assert_called_once_with(days=90, limit=500, level="standard", before_id=None)
     assert client.get(f"{url}/progress").json()["all"] == {"none": 1, "B": 1, "E": 1}
     with patch("app.api.protection_backfill.suggest_level", return_value=("D1", "big")):
         items = client.post(f"{url}/compare", json={"model": "big"}).json()["items"]
@@ -447,3 +497,114 @@ def test_only_delivered_companion_files_are_taken_back(db_session):
     db_session.add(FileProcessingStep(file_id=doc.id, step_name="agent_sidecar_1", status="success"))
     db_session.commit()
     assert _was_written(db_session, doc.id, "agent_sidecar_1")
+
+
+def test_withdrawal_is_tried_again_until_it_worked(db_session, monkeypatch):
+    from app.tasks import agent_sidecar
+
+    monkeypatch.setattr(agent_sidecar, "SessionLocal", sessionmaker(bind=db_session.get_bind()))
+    monkeypatch.setattr(agent_sidecar, "_load_destination", lambda db, integration_id: (object(), {}))
+    waiting, done, other = (add_file(db_session, level=level) for level in ("E", "E", "C"))
+    for doc, status in ((waiting, "failure"), (done, agent_sidecar.WITHDRAWN), (other, "success")):
+        db_session.add(FileProcessingStep(file_id=doc.id, step_name="agent_sidecar_4", status=status))
+    db_session.commit()
+    with patch.object(agent_sidecar.deliver_agent_sidecar, "delay") as delay:
+        assert agent_sidecar.withdraw_agent_sidecars.run() == {"queued": 1}
+    delay.assert_called_once_with(waiting.id, 4)
+
+
+# -- level E does not leak through copies, old shares and recipients ------------------
+
+
+def share(db, doc, user):
+    db.add(FileShare(file_id=doc.id, owner_id=doc.owner_id, shared_with_user_id=user, role="viewer"))
+    db.commit()
+
+
+@pytest.mark.security
+def test_old_share_does_not_show_tax_entries_of_private_documents(client, db_session, tribes):
+    from app.utils.tax_folder import visible_rows
+
+    open_doc, private, locked = (
+        add_file(db_session, level="C"),
+        add_file(db_session, level="C", is_private=True),
+        add_file(db_session, level="E", is_private=True),
+    )
+    for doc in (open_doc, private, locked):
+        share(db_session, doc, "bob")
+        db_session.add(TaxItem(file_id=doc.id, owner_id="alice", tax_year=2026, category="other", status="confirmed"))
+    db_session.commit()
+    assert [rec.id for _, rec in visible_rows(db_session, "bob")] == [open_doc.id]
+    assert len(visible_rows(db_session, "alice")) == 3
+
+
+@pytest.mark.security
+def test_level_e_goes_to_nobody_else(db_session, tribes):
+    from app.utils.document_recipients import delivery_recipients
+    from app.utils.tribe_inbox import assign
+
+    doc = add_file(db_session, level="C")
+    db_session.add(DocumentRecipient(file_id=doc.id, user_id="bob", tribe_id=doc.tribe_id, reason="carveout"))
+    db_session.commit()
+    assert delivery_recipients(db_session, doc.id) == ["bob"]
+    doc.protection_level = "E"
+    db_session.commit()
+    assert delivery_recipients(db_session, doc.id) == []
+    inbox = add_file(db_session, level="E", is_private=True, tribe_intake=True, assignment_pending=True)
+    assert assign(db_session, inbox, audience="person", people=["alice", "bob"], reason="inbox") == ["alice"]
+    db_session.commit()
+    assert db_session.query(DocumentRecipient).filter_by(file_id=inbox.id).count() == 0
+
+
+@pytest.mark.security
+def test_copies_keep_level_and_privacy(db_session, tribes):
+    from app.services.document_merge import protect_new_file
+
+    page, locked = add_file(db_session, level="B"), add_file(db_session, level="E", is_private=True)
+    locked.protection_level_source = "manual"
+    db_session.add(
+        DocumentMergeProposal(
+            owner_id="alice",
+            first_file_id=page.id,
+            merge_key="k",
+            file_ids=json.dumps([page.id, locked.id]),
+            status="applied",
+            merger_version=1,
+            merged_filehash="merged",
+        )
+    )
+    db_session.commit()
+
+    def new(**extra):
+        doc = FileRecord(filehash="x", owner_id="alice", is_private=False, local_filename="", file_size=1)
+        for key, value in extra.items():
+            setattr(doc, key, value)
+        protect_new_file(db_session, doc)
+        return doc.protection_level, doc.protection_level_source, doc.is_private
+
+    assert new(filehash="merged") == ("E", "manual", True)
+    assert new(filehash="merged", owner_id="bob") == (None, None, False)
+    assert new(split_parent_id=locked.id) == ("E", "manual", True)
+    # The automatic level of a stack says nothing about one part of it.
+    assert new(split_parent_id=page.id) == (None, None, False)
+
+
+@pytest.mark.security
+def test_level_e_needs_an_owner(client, db_session, tribes, monkeypatch):
+    doc = add_file(db_session, owner=None)
+    monkeypatch.setattr(settings, "unowned_docs_visible_to_all", True)
+    tribes("bob")
+    assert put_level(client, doc, "D2").status_code == 200
+    assert put_level(client, doc, "E").status_code == 409
+
+
+@pytest.mark.security
+def test_tax_note_is_withheld_from_limited_tokens(client, db_session, token):
+    doc = add_file(db_session, level="D2")
+    db_session.add(TaxItem(file_id=doc.id, owner_id="alice", tax_year=2026, category="health", note=TEXT, reason=TEXT))
+    db_session.commit()
+    for path in (f"/api/files/{doc.id}/tax-items", "/api/tax-items"):
+        answer = client.get(path, headers=token("read", "tax:read"))
+        assert answer.json()["items"][0]["category"] == "health"
+        assert TEXT not in answer.text
+        assert TEXT in client.get(path, headers=token("read", "tax:read", "read_sensitive")).text

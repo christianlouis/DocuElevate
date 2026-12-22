@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import FileRecord
-from app.tasks.protection_backfill import candidate_query, run_protection_backfill
+from app.tasks.protection_backfill import candidate_query, claim_run, release_run, run_protection_backfill
 from app.utils.ai_quality import levels
 from app.utils.protection import LEVEL_E, SOURCE_MANUAL, derive_level, metadata_of
 from app.utils.protection_ai import suggest_level
@@ -39,7 +39,8 @@ class StartRequest(BaseModel):
 
     days: int | None = Field(90, ge=1, le=36500, description="Only documents of the last N days; null = all")
     limit: int = Field(500, ge=1, le=50000)
-    level: str = "standard"
+    level: str | None = Field(None, description="AI quality level; null = standard, or the lowest one without it")
+    before_id: int | None = Field(None, ge=1, description="Only documents below this id, to get past unclear ones")
     apply: bool = Field(False, description="false only counts, true starts the run")
 
 
@@ -48,23 +49,38 @@ class CompareRequest(BaseModel):
 
     days: int | None = Field(90, ge=1, le=36500)
     sample: int = Field(10, ge=1, le=20)
-    level: str = "standard"
+    level: str | None = None
     model: str | None = Field(None, max_length=100, description="Instance gateway model to compare with")
 
 
-def _check_level(level: str) -> None:
-    if level not in levels():
-        raise HTTPException(status_code=422, detail=f"Unknown quality level. Available: {', '.join(levels())}")
+def _quality_level(level: str | None) -> str:
+    available = list(levels())
+    if level is None:
+        return "standard" if "standard" in available else available[0]
+    if level not in available:
+        raise HTTPException(status_code=422, detail=f"Unknown quality level. Available: {', '.join(available)}")
+    return level
 
 
 @router.post("")
 def start(body: StartRequest, _admin: AdminUser, db: DbSession) -> dict:
     """Count, or start the run. The quality level is chosen here and never raised automatically."""
-    _check_level(body.level)
-    found = min(candidate_query(db, body.days).count(), body.limit)
-    answer = {"documents": found, "days": body.days, "level": body.level, "started": False}
+    level = _quality_level(body.level)
+    query = candidate_query(db, body.days)
+    if body.before_id is not None:
+        query = query.filter(FileRecord.id < body.before_id)
+    found = min(query.count(), body.limit)
+    answer = {"documents": found, "days": body.days, "level": level, "started": False}
     if body.apply and found:
-        task = run_protection_backfill.delay(days=body.days, limit=body.limit, level=body.level)
+        if not claim_run():
+            raise HTTPException(status_code=409, detail="A run is already active")
+        try:
+            task = run_protection_backfill.delay(
+                days=body.days, limit=body.limit, level=level, before_id=body.before_id
+            )
+        except Exception:
+            release_run()
+            raise
         answer |= {"started": True, "task_id": task.id}
     return answer
 
@@ -88,13 +104,13 @@ def progress(_admin: AdminUser, db: DbSession, days: int | None = Query(90, ge=1
 @router.post("/compare")
 def compare(body: CompareRequest, _admin: AdminUser, db: DbSession) -> dict:
     """Return stored and freshly suggested levels side by side, without titles or contents."""
-    _check_level(body.level)
+    level = _quality_level(body.level)
     query = candidate_query(db, body.days, classified=True).filter(
         FileRecord.protection_level != LEVEL_E, FileRecord.protection_level_source != SOURCE_MANUAL
     )
     items = []
     for record in query.order_by(func.random()).limit(body.sample).all():
-        fresh = suggest_level(record, body.level, body.model)
+        fresh = suggest_level(record, level, body.model)
         items.append(
             {
                 "id": record.id,
@@ -104,4 +120,4 @@ def compare(body: CompareRequest, _admin: AdminUser, db: DbSession) -> dict:
                 "model": fresh[1] if fresh else None,
             }
         )
-    return {"level": body.level, "items": items}
+    return {"level": level, "items": items}

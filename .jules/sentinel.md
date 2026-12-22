@@ -1,3 +1,8 @@
+## 2026-12-22 - Tax folder ignored the private flag for older shares
+**Vulnerability:** A document shared with somebody and made private later kept showing its title, sender, date and tax entries in that person's tax folder and export. Merged files were public until their proposal was opened, and parts cut out of a private stack started without the private flag.
+**Learning:** A query that joins `FileShare` itself does not get the checks of `apply_owner_filter`, and a document made from others starts with the defaults.
+**Prevention:** Add `is_private` to every query on `FileShare`. Create files made from other files through `protect_new_file`, before the first commit.
+
 ## 2026-12-21 - Reset link could run a script (password_reset_form.html)
 **Vulnerability:** The reset page put the `token` query parameter into an Alpine `x-data` attribute as `'{{ token }}'`. HTML escaping turns `'` into `&#39;`, the browser turns it back before Alpine evaluates the attribute, so a prepared link could run a script on the page (reflected XSS).
 **Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.

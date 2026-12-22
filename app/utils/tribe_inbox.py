@@ -180,6 +180,9 @@ def assign(
         record.owner_id = targets[0]
         record.is_private = True
     record.assignment_pending = False
+    if record.protection_level == "E":
+        # Never shared (#1577): only the owner gets it, whoever else was picked.
+        return [str(record.owner_id)] if record.owner_id else []
     for person in targets:
         if person != record.owner_id:
             add_recipient(db, record.id, person, record.tribe_id, reason, sheet_id)

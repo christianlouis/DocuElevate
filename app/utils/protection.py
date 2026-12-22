@@ -241,6 +241,26 @@ def raise_from_metadata(record: Any, metadata: dict[str, Any]) -> bool:
     return apply_automatic_level(record, metadata)
 
 
+def inherit_protection(record: Any, sources: Iterable[Any], *, manual_only: bool = False) -> bool:
+    """Give a new document made from *sources* their level and privacy; return whether something changed.
+
+    Used for merged files and for the parts of a stack.  With *manual_only* only a level set by a person counts: the
+    automatic level of a whole stack says little about one part, which is classified on its own later.  Nothing is
+    ever lowered or made public.  The caller commits.
+    """
+    sources = list(sources)
+    before = (record.protection_level, record.is_private)
+    manual = [s for s in sources if s.protection_level_source == SOURCE_MANUAL]
+    level = highest(s.protection_level for s in (manual if manual_only else sources))
+    if level is not None and (record.protection_level not in LEVELS or rank(level) > rank(record.protection_level)):
+        record.protection_level = level
+        by_hand = any(s.protection_level == level for s in manual)
+        record.protection_level_source = SOURCE_MANUAL if by_hand else SOURCE_DERIVED
+    if level == LEVEL_E or any(s.is_private for s in sources):
+        record.is_private = True
+    return before != (record.protection_level, record.is_private)
+
+
 # ---------------------------------------------------------------------------
 # Changes by a person
 # ---------------------------------------------------------------------------

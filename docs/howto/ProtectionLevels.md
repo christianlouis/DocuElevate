@@ -29,9 +29,12 @@ Rules and AI can be wrong. Check the level of documents that matter to you.
 Open the document and choose **Change protection level**. Everyone who can open a document may raise its level.
 Only its owner may lower it.
 
-**Level E** also makes the document private, ends its public links and blocks new ones. A companion file that was
+**Level E** also makes the document private, ends its public links, blocks new ones and stops deliveries to other people. A companion file that was
 already delivered is replaced by an empty note; the PDF in your storage stays. Lowering the level later does not
-share the document again.
+share the document again. A document without an owner has to be assigned to somebody first.
+
+A merged document gets the strictest level of its pages. A part of a stack takes over a level that a person set on the
+stack.
 
 ## Release D2 to an assistant
 
@@ -60,5 +63,7 @@ curl -X POST https://docs.example.com/api/admin/protection-backfill/compare -H "
 ```
 
 Send `"days": null` for all documents and raise `limit` (default 500) once the sample is good. The run can be
-started again at any time; it skips documents that have a level. It stops when the AI provider fails for a whole
-batch.
+started again at any time; it skips documents that have a level. It stops after ten failed AI
+calls in a row, and only one run is active at a time (`409` otherwise). Documents the AI gave no clear answer for stay
+unclassified and come first again in the next run; `"before_id"` with the last id from the worker log skips them.
+The comparison shows the model that answered: accounts with their own AI key keep using it.

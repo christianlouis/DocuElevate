@@ -37,6 +37,13 @@ def require_content(request: Request, record: Any) -> None:
         )
 
 
+def tax_item_for_token(request: Request, record: Any, item: dict[str, Any]) -> dict[str, Any]:
+    """Return a tax entry without its free text, which can repeat the document, when the token may not see that."""
+    if not token_withholds_content(request, record):
+        return item
+    return {key: None if key in ("note", "reason") else value for key, value in item.items()}
+
+
 def fact_for_token(request: Request, record: Any, fact: dict[str, Any]) -> dict[str, Any]:
     """Return *fact* without the values that repeat the document's contents when the token may not see them."""
     if not token_withholds_content(request, record):
