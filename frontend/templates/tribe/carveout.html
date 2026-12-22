@@ -144,12 +144,14 @@
             <th scope="col" class="py-1">{{ _("carveout.person") }}</th>
             <th scope="col">{{ _("carveout.state_delivered") }}</th><th scope="col">{{ _("carveout.state_waiting") }}</th>
             <th scope="col">{{ _("carveout.state_failed") }}</th><th scope="col">{{ _("carveout.state_withdrawn") }}</th>
+            <th scope="col">{{ _("carveout.state_skipped") }}</th>
           </tr></thead>
           <tbody>
             <template x-for="(counts, person) in deliveries.per_person" :key="person">
               <tr class="border-t border-gray-100"><td class="py-1" x-text="person"></td>
                 <td x-text="counts.delivered || 0"></td><td x-text="counts.waiting || 0"></td>
-                <td x-text="counts.failed || 0"></td><td x-text="counts.withdrawn || 0"></td></tr>
+                <td x-text="counts.failed || 0"></td><td x-text="counts.withdrawn || 0"></td>
+                <td x-text="counts.skipped || 0"></td></tr>
             </template>
           </tbody>
         </table>
@@ -179,7 +181,8 @@ function carveout() {
                     "nobody": _("carveout.nobody"), "deliverQueued": _("carveout.deliver_queued"),
                     "confirmWithdraw": _("carveout.withdraw_confirm"), "still_at": _("carveout.still_at"),
                     "state_delivered": _("carveout.state_delivered"), "state_waiting": _("carveout.state_waiting"),
-                    "state_failed": _("carveout.state_failed"), "state_withdrawn": _("carveout.state_withdrawn")} | tojson }};
+                    "state_failed": _("carveout.state_failed"), "state_withdrawn": _("carveout.state_withdrawn"),
+                    "state_skipped": _("carveout.state_skipped")} | tojson }};
   const lists = ['names', 'aliases', 'emails', 'identifiers', 'addresses'];
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   const empty = () => ({ id: null, kind: 'person', label: '', user_id: '', member_ids: [] });
