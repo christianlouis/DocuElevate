@@ -41,6 +41,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     await updateAccessHint();
     await renderHistory();
+    document.dispatchEvent(new Event('popup-ready'));
 });
 
 function show(view) {

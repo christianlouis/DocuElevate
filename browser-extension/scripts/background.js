@@ -3,11 +3,13 @@
 // Features:
 // - Send the PDF in the current tab (popup button, keyboard shortcut, context menu)
 // - Optionally send every PDF you open automatically (opt-in, domain filter, duplicate guard)
+// - "Fetch statements": send the PDF downloaded from the bank page that is open for one account
 // - Send a link or page URL so the DocuElevate server downloads it
 
-importScripts('pdf-core.js', 'page-snapshot.js');
+importScripts('pdf-core.js', 'statement-core.js', 'page-snapshot.js');
 
 const Pdf = self.DocuElevatePdf;
+const Statements = self.DocuElevateStatements;
 const CONFIG_KEYS = ['serverUrl', 'apiToken', 'autoSend', 'autoAllDomains', 'autoDomains', 'autoExcludedDomains', 'autoDownloads'];
 const inFlight = new Set();
 
@@ -84,6 +86,33 @@ function notify(titleKey, message) {
 // Sending PDFs
 // ---------------------------------------------------------------------------
 
+/** Download a PDF with the browser's own cookies; returns { buffer, filename }. */
+async function fetchPdf(url, options = {}) {
+    let download;
+    try {
+        download = await fetch(url, { credentials: 'include' });
+    } catch (e) {
+        // No host access: the tab was not activated by a click/shortcut and the site was never allowed.
+        if (options.download) {
+            let host = url;
+            try { host = new URL(url).hostname; } catch (err) { /* keep url */ }
+            throw new Error(chrome.i18n.getMessage('errorDownloadNoAccess', [host]));
+        }
+        throw new Error(chrome.i18n.getMessage('errorNoAccess'));
+    }
+    if (!download.ok) {
+        throw new Error(chrome.i18n.getMessage('errorDownload', [String(download.status)]));
+    }
+    const buffer = await download.arrayBuffer();
+    if (!Pdf.hasPdfMagic(new Uint8Array(buffer))) {
+        throw new Error(chrome.i18n.getMessage('errorNotPdf'));
+    }
+    // For downloads, the server's name wins; the local name (maybe "x (1).pdf") is the fallback.
+    const disposition = download.headers.get('content-disposition')
+        || (options.filename ? `attachment; filename="${options.filename.replace(/"/g, '')}"` : null);
+    return { buffer, filename: Pdf.pdfFilename(download.url || url, disposition, options.title) };
+}
+
 /**
  * Download a PDF with the browser's own cookies (so PDFs behind a login work)
  * and upload the bytes to DocuElevate.
@@ -102,33 +131,8 @@ async function sendPdf(url, options = {}) {
     inFlight.add(url);
     try {
         const { sent = [] } = await chrome.storage.local.get('sent');
-
-        let download;
-        try {
-            download = await fetch(url, { credentials: 'include' });
-        } catch (e) {
-            // No host access: the tab was not activated by a click/shortcut and the site was never allowed.
-            if (options.download) {
-                let host = url;
-                try { host = new URL(url).hostname; } catch (err) { /* keep url */ }
-                throw new Error(chrome.i18n.getMessage('errorDownloadNoAccess', [host]));
-            }
-            throw new Error(chrome.i18n.getMessage('errorNoAccess'));
-        }
-        if (!download.ok) {
-            throw new Error(chrome.i18n.getMessage('errorDownload', [String(download.status)]));
-        }
-        const buffer = await download.arrayBuffer();
-        const bytes = new Uint8Array(buffer);
-        if (!Pdf.hasPdfMagic(bytes)) {
-            throw new Error(chrome.i18n.getMessage('errorNotPdf'));
-        }
-
+        const { buffer, filename } = await fetchPdf(url, options);
         const hash = await Pdf.sha256Hex(buffer);
-        // For downloads, the server's name wins; the local name (maybe "x (1).pdf") is the fallback.
-        const disposition = download.headers.get('content-disposition')
-            || (options.filename ? `attachment; filename="${options.filename.replace(/"/g, '')}"` : null);
-        const filename = Pdf.pdfFilename(download.url || url, disposition, options.title);
         if (options.auto && Pdf.findSent(sent, { hash })) {
             await remember({ url, hash, filename });
             return { status: 'skipped', filename };
@@ -281,6 +285,56 @@ async function sendUrl(url, filename) {
 }
 
 // ---------------------------------------------------------------------------
+// "Fetch statements": one account at a time (#1631)
+// ---------------------------------------------------------------------------
+
+// Set before the first await, so two downloads that finish together cannot both be taken.
+let stepBusy = false;
+
+async function openStep() {
+    const { statementStep } = await chrome.storage.session.get('statementStep');
+    return statementStep || null;
+}
+
+/** The server as statement-core.js needs it. */
+async function statementServer() {
+    const config = await loadConfig();
+    if (!config.serverUrl || !config.apiToken) throw new Error(chrome.i18n.getMessage('errorNotConfigured'));
+    return {
+        url: config.serverUrl,
+        token: config.apiToken,
+        fetch: serverFetch,
+        error: async (response) => (response
+            ? errorFromResponse(response) : new Error(chrome.i18n.getMessage('errorNotPdf'))),
+    };
+}
+
+/** Send the PDF at *url* as the statement of the open step. The step keeps the outcome for the popup. */
+async function sendStepPdf(step, url, options) {
+    if (stepBusy) return null;
+    stepBusy = true;
+    const save = (values) => chrome.storage.session.set({ statementStep: { ...step, error: '', ...values } });
+    try {
+        await save({ state: 'sending' });
+        if (!/^https?:/i.test(url)) throw new Error(chrome.i18n.getMessage('errorDownloadNotRefetchable'));
+        const server = await statementServer();
+        const { buffer, filename } = await fetchPdf(url, options);
+        const { hash, status } = await Statements.sendStatement(server, step, buffer, filename);
+        await remember({ url, hash, filename });
+        await logHistory({ url, filename, status, auto: false });
+        await save({ state: 'sent', filename });
+        notify('notifyStatementTitle', chrome.i18n.getMessage('statementSent', [step.name, filename]));
+        return { status, filename };
+    } catch (error) {
+        await save({ state: 'error', error: error.message });
+        notify('notifyErrorTitle', chrome.i18n.getMessage('statementFailed', [step.name, error.message]));
+        throw error;
+    } finally {
+        stepBusy = false;
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Automatic mode: watch for PDFs opened in a tab
 // ---------------------------------------------------------------------------
 
@@ -359,9 +413,14 @@ function watchDownloads() {
         if (!delta.state || delta.state.current !== 'complete') return;
         chrome.downloads.search({ id: delta.id }).then(async ([item]) => {
             if (!item) return;
+            const name = Pdf.baseName(item.filename);
+            const step = await openStep();
+            if (!stepBusy && Statements.downloadFitsStep(item, step, Date.now())) {
+                await sendStepPdf(step, item.finalUrl || item.url, { download: true, filename: name });
+                return;
+            }
             const config = await loadConfig();
             const decision = Pdf.shouldAutoSendDownload(item, config);
-            const name = Pdf.baseName(item.filename);
             if (decision.reason === 'not-refetchable') {
                 await logHistory({
                     url: item.referrer || '', filename: name, status: 'error', auto: true,
@@ -457,6 +516,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 return sendPdfAndNotify(message.url, { title: message.title });
             case 'SEND_PAGE':
                 return sendPageAndNotify(message.tab);
+            case 'LIST_STATEMENTS':
+                return Statements.loadStatements(await statementServer(), message.month);
+            case 'SEND_STATEMENT': {
+                const step = await openStep();
+                if (!step) throw new Error(chrome.i18n.getMessage('statementNoStep'));
+                return sendStepPdf(step, message.url, { title: message.title });
+            }
             case 'SEND_URL':
                 return sendUrlAndLog(message.url, message.filename);
             case 'TEST_CONNECTION': {

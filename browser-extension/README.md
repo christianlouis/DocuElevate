@@ -20,6 +20,9 @@ or let the extension send PDFs automatically for the sites you choose.
     builds itself (blob:/data:) cannot be fetched and show up as failed in the history.
   - The extension remembers the SHA-256 of the last 500 PDFs it sent and skips repeats.
     The server's own duplicate check catches anything else.
+- **Fetch statements**: the popup shows which bank statements of a month are missing in DocuElevate, one account at a
+  time, opens the bank's page and sends the PDF you download there, linked to that account. It never reads, fills in or
+  clicks anything on the bank's page.
 - **History**: the popup lists the last 50 sends with file name, web address, time and result.
 - **Send the whole page as PDF**: popup button (on pages that are not a PDF) or right-click →
   *Send this page to DocuElevate (as PDF)*. The page is captured as you see it (also behind a login)
@@ -48,12 +51,12 @@ The token is kept in `chrome.storage.local` on this computer and is never synced
 ## Development
 
 ```bash
-node --test browser-extension/tests/pdf-core.test.js   # unit tests for the pure helpers
+node --test browser-extension/tests/*.test.js          # helpers, and the service worker with a mocked browser and API
 ./browser-extension/build.sh                           # store zip in browser-extension/dist/
 ```
 
 `scripts/pdf-core.js` holds the logic that can be tested without a browser (PDF detection,
-domain filter, duplicate memory, filenames). `scripts/background.js` is the service worker,
+domain filter, duplicate memory, filenames). `scripts/statement-core.js` does the same for "Fetch statements". `scripts/background.js` is the service worker,
 `popup/` is the toolbar popup. Never put untrusted text into `innerHTML`.
 
 Store texts, permission justifications and privacy answers are in [`CHROMEWEBSTORE.md`](CHROMEWEBSTORE.md); screenshots and the privacy policy are in [`store/`](store/). Keep `CHROMEWEBSTORE.md` in sync when you change `manifest.json`.
