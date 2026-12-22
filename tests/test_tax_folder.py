@@ -167,7 +167,7 @@ def test_zip_names_are_sanitised_and_outside_files_are_never_read(db_session: Se
 
 
 def test_csv_cells_cannot_start_a_formula() -> None:
-    assert tf._cell("=1+1") == "'=1+1" and tf._cell("Normal") == "Normal" and tf._cell(None) == ""
+    assert tf.csv_cell("=1+1") == "'=1+1" and tf.csv_cell("Normal") == "Normal" and tf.csv_cell(None) == ""
 
 
 def test_pdf_writer_handles_umlauts_brackets_and_many_pages() -> None:

@@ -270,6 +270,14 @@ def _account(db: Session, owner: str = "alice", iban: str = GIRO, **more) -> Fin
 
 
 @pytest.fixture(autouse=True)
+def _matching(monkeypatch) -> list:
+    """New lines start the matching with receipts (#1606); there is no broker in a test."""
+    queued: list = []
+    monkeypatch.setattr("app.tasks.payment_matching.match_payments.delay", lambda *args: queued.append(args))
+    return queued
+
+
+@pytest.fixture(autouse=True)
 def _poppler(monkeypatch) -> None:
     """Use the text next to the PDF where pdftotext is not installed (CI); the rules themselves run everywhere."""
     if shutil.which("pdftotext") is None:
@@ -379,7 +387,9 @@ def _send(client: TestClient, account: int, content: str, apply: bool = False, m
 @pytest.mark.unit
 class TestApi:
     @pytest.mark.parametrize(("content", "count"), [(DKB, 2), (SPARKASSE, 3), (PAYPAL, 2), (CAMT, 2), (MT940, 1)])
-    def test_import_twice_adds_nothing(self, client: TestClient, db_session: Session, monkeypatch, content, count):
+    def test_import_twice_adds_nothing(
+        self, client: TestClient, db_session: Session, monkeypatch, content, count, _matching
+    ):
         _login(monkeypatch, "alice")
         account = _account(db_session).id
         preview = _send(client, account, content).json()
@@ -388,6 +398,7 @@ class TestApi:
         assert _send(client, account, content, apply=True).json()["new"] == count
         assert _send(client, account, content, apply=True).json()["new"] == 0
         assert db_session.query(BankLine).count() == count
+        assert _matching == [("alice",)]  # once, for the new lines
 
     def test_mapping_is_remembered_and_can_be_forgotten(self, client, db_session: Session, monkeypatch):
         _login(monkeypatch, "alice")
