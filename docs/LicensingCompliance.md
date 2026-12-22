@@ -30,7 +30,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-The full license text is in [`LICENSE`](../LICENSE) at the root of the repository.
+The full license text is in [`LICENSE`](https://github.com/christianlouis/DocuElevate/blob/main/LICENSE) at the root of the repository.
 
 ---
 

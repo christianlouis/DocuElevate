@@ -3660,7 +3660,7 @@ Automation hook deliveries follow the same retry policy as regular webhooks: up 
 
 ## Further Assistance
 
-For additional help with the API, please contact our support team or refer to the [Development Guide](../CONTRIBUTING.md).
+For additional help with the API, please contact our support team or refer to the [Development Guide](https://github.com/christianlouis/DocuElevate/blob/main/CONTRIBUTING.md).
 
 ## Mobile App API
 

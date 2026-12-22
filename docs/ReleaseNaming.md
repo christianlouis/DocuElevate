@@ -36,7 +36,7 @@ Version numbers never gate a rollout. CI builds an image for every merge to `mai
 
 Each major release carries a **codename**, added to `release_names.json` in the PR before the major is cut:
 
-- Codenames are defined in [`release_names.json`](../release_names.json) at the project root
+- Codenames are defined in [`release_names.json`](https://github.com/christianlouis/DocuElevate/blob/main/release_names.json) at the project root
 - A key can be an exact version (`0.5.0`), a minor prefix (`0.5`) or a major prefix (`1`); a major prefix names every release of that major line
 - Codenames appear in the status dashboard, build metadata, and footer
 - They do **not** change version numbering

@@ -801,10 +801,10 @@ def _test_s3_connection(config: dict[str, Any] | None, credentials: dict[str, An
     if endpoint_url:
         from urllib.parse import urlparse
 
-        from app.utils.network import is_private_ip
+        from app.utils.network import is_blocked_integration_host
 
         parsed_url = urlparse(endpoint_url)
-        if parsed_url.hostname and is_private_ip(parsed_url.hostname):
+        if parsed_url.hostname and is_blocked_integration_host(parsed_url.hostname):
             logger.warning("SSRF blocked: Attempt to connect to private IP via S3 endpoint %s", endpoint_url)
             return {"success": False, "message": "Connection error: Invalid endpoint URL or private IP"}
 

@@ -301,12 +301,12 @@ httpx>=0.26.0
 
 ## 🔗 Document Links
 
-- [ROADMAP.md](ROADMAP.md) - Long-term vision and features
-- [MILESTONES.md](MILESTONES.md) - Release planning
-- [TODO.md](TODO.md) - Current tasks and priorities
-- [AGENTIC_CODING.md](AGENTIC_CODING.md) - Comprehensive coding guide
-- [SECURITY_AUDIT.md](SECURITY_AUDIT.md) - Security findings
-- [CONTRIBUTING.md](CONTRIBUTING.md) - Contribution guidelines
+- [ROADMAP.md](https://github.com/christianlouis/DocuElevate/blob/main/ROADMAP.md) - Long-term vision and features
+- [MILESTONES.md](https://github.com/christianlouis/DocuElevate/blob/main/MILESTONES.md) - Release planning
+- TODO.md - Current tasks and priorities
+- [AGENTIC_CODING.md](https://github.com/christianlouis/DocuElevate/blob/main/AGENTIC_CODING.md) - Comprehensive coding guide
+- [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md) - Security findings
+- [CONTRIBUTING.md](https://github.com/christianlouis/DocuElevate/blob/main/CONTRIBUTING.md) - Contribution guidelines
 
 ---
 

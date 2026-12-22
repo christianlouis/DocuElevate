@@ -106,7 +106,7 @@ If the configuration file has syntax errors:
 
 - [GitHub Copilot Documentation](https://docs.github.com/en/copilot)
 - [YAML Specification](https://yaml.org/spec/)
-- [DocuElevate Testing Guide](../tests/README_INTEGRATION_TESTS.md)
+- [DocuElevate Testing Guide](https://github.com/christianlouis/DocuElevate/blob/main/tests/README_INTEGRATION_TESTS.md)
 
 ## Related Files
 

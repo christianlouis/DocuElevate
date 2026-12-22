@@ -30,6 +30,7 @@ theme:
         name: Switch to light mode
 nav:
   - Getting Started:
+      - Run It Yourself: SelfHosting.md
       - Setup Wizard: SetupWizard.md
       - Agentic Setup: AgenticSetup.md
       - User Guide: UserGuide.md

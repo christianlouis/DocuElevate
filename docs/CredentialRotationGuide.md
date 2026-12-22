@@ -285,7 +285,7 @@ If a credential is believed to be compromised:
 1. **Revoke immediately** in the external service (do not wait to have a replacement ready).
 2. **Review audit logs** for unauthorized usage.
 3. **Generate and deploy a replacement** credential as soon as possible.
-4. **Notify stakeholders** per your incident response plan (see [SECURITY.md](../SECURITY.md)).
+4. **Notify stakeholders** per your incident response plan (see [SECURITY.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY.md)).
 
 ---
 
@@ -293,5 +293,5 @@ If a credential is believed to be compromised:
 
 - [Configuration Guide](ConfigurationGuide.md) — Full list of environment variables
 - [Deployment Guide](DeploymentGuide.md) — Deployment and restart procedures
-- [SECURITY_AUDIT.md](../SECURITY_AUDIT.md) — Security audit findings and status
-- [SECURITY.md](../SECURITY.md) — Security contact and disclosure policy
+- [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md) — Security audit findings and status
+- [SECURITY.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY.md) — Security contact and disclosure policy

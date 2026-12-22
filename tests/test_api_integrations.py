@@ -1569,6 +1569,21 @@ class TestConnectionTestEndpoint:
         assert data["success"] is False
         assert "Invalid endpoint URL or private IP" in data["message"]
 
+    def test_test_s3_reaches_a_private_endpoint_the_operator_allowed(self, int_client, monkeypatch):
+        """INTEGRATION_ALLOWED_PRIVATE_HOSTS counts for the test as it does for the delivery."""
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "integration_allowed_private_hosts", "127.0.0.1")
+        payload = {
+            "integration_type": "S3",
+            "config": {"bucket": "my-bucket", "endpoint_url": "http://127.0.0.1:9000"},
+            "credentials": {"access_key_id": "AKIA", "secret_access_key": "secret"},
+        }
+        with unittest.mock.patch("boto3.client") as client:
+            resp = int_client.post("/api/integrations/test", json=payload)
+        assert resp.json()["success"] is True
+        client.return_value.head_bucket.assert_called_once_with(Bucket="my-bucket")
+
     def test_test_webdav_missing_url(self, int_client):
         """WebDAV test with missing URL returns failure."""
         payload = {

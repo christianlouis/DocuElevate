@@ -284,7 +284,7 @@ All issue requirements have been met, and the CI pipeline is now streamlined, do
 ---
 
 **Related Documentation:**
-- [CI/CD Tools Guide](docs/CIToolsGuide.md) - Comprehensive tool documentation
-- [CI Workflow Guide](docs/CIWorkflow.md) - Workflow details
-- [Contributing Guide](CONTRIBUTING.md) - Development guidelines
-- [AGENTIC_CODING.md](AGENTIC_CODING.md) - AI agent development guide
+- [CI/CD Tools Guide](../CIToolsGuide.md) - Comprehensive tool documentation
+- [CI Workflow Guide](../CIWorkflow.md) - Workflow details
+- [Contributing Guide](https://github.com/christianlouis/DocuElevate/blob/main/CONTRIBUTING.md) - Development guidelines
+- [AGENTIC_CODING.md](https://github.com/christianlouis/DocuElevate/blob/main/AGENTIC_CODING.md) - AI agent development guide

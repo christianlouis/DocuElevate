@@ -194,10 +194,10 @@ All rights requests must be submitted to **docuelevate@christian-louis.de**.
 
 ## Related Documents
 
-- [`frontend/templates/privacy.html`](../frontend/templates/privacy.html) — User-facing Privacy Notice
-- [`frontend/templates/cookies.html`](../frontend/templates/cookies.html) — User-facing Cookie Policy
-- [`frontend/templates/terms.html`](../frontend/templates/terms.html) — Terms of Service
-- [`frontend/templates/imprint.html`](../frontend/templates/imprint.html) — Impressum / Legal Notice
-- [`frontend/templates/base.html`](../frontend/templates/base.html) — Cookie notice banner implementation
-- [`SECURITY_AUDIT.md`](../SECURITY_AUDIT.md) — Security audit findings and mitigations
+- [`frontend/templates/privacy.html`](https://github.com/christianlouis/DocuElevate/blob/main/frontend/templates/privacy.html) — User-facing Privacy Notice
+- [`frontend/templates/cookies.html`](https://github.com/christianlouis/DocuElevate/blob/main/frontend/templates/cookies.html) — User-facing Cookie Policy
+- [`frontend/templates/terms.html`](https://github.com/christianlouis/DocuElevate/blob/main/frontend/templates/terms.html) — Terms of Service
+- [`frontend/templates/imprint.html`](https://github.com/christianlouis/DocuElevate/blob/main/frontend/templates/imprint.html) — Impressum / Legal Notice
+- [`frontend/templates/base.html`](https://github.com/christianlouis/DocuElevate/blob/main/frontend/templates/base.html) — Cookie notice banner implementation
+- [`SECURITY_AUDIT.md`](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md) — Security audit findings and mitigations
 - [`docs/AuthenticationSetup.md`](AuthenticationSetup.md) — OAuth and authentication configuration
