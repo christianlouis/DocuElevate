@@ -8,12 +8,14 @@ from datetime import datetime as _dt
 from datetime import timezone as _tz
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.exception_handlers import http_exception_handler as _default_http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from slowapi.errors import RateLimitExceeded
 from starlette.config import Config
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
@@ -433,8 +435,9 @@ else:
 _error_templates_dir = pathlib.Path(__file__).parents[1] / "frontend" / "templates"
 _error_templates = Jinja2Templates(directory=str(_error_templates_dir))
 # Register the i18n translate helper as a global so error templates can use {{ _("key") }}.
-# Error pages use the default language (English); request-specific locale is not needed here.
+# English is the fallback; _error_page_context() replaces it with the language of the request.
 from app.utils.i18n import SUPPORTED_LANGUAGES as _SUPPORTED_LANGUAGES  # noqa: E402
+from app.utils.i18n import detect_language as _detect_language  # noqa: E402
 from app.utils.i18n import get_suggested_languages as _get_suggested_languages  # noqa: E402
 from app.utils.i18n import translate as _translate_fn  # noqa: E402
 
@@ -444,6 +447,7 @@ _error_templates.env.globals["max"] = max
 _error_templates.env.globals["supported_languages"] = _SUPPORTED_LANGUAGES
 _error_templates.env.globals["suggested_languages"] = _get_suggested_languages("en", "")
 # The header of base.html renders its menus from app/views/main_nav.py.
+from app.views.base import resolve_ui_theme as _resolve_ui_theme  # noqa: E402
 from app.views.main_nav import build_nav_user as _build_nav_user  # noqa: E402
 from app.views.main_nav import register_nav_globals as _register_nav_globals  # noqa: E402
 
@@ -451,12 +455,24 @@ _register_nav_globals(_error_templates.env)
 
 
 def _error_page_context(request: Request) -> dict:
-    """Return what the header of an error page needs to show the account menu or the sign-in link."""
+    """Return what an error page needs: language, design and the account menu or sign-in link of its header."""
     # The handler for status 500 can run outside the session middleware, so the session may be missing.
     scope = getattr(request, "scope", None)
     session = scope.get("session") if isinstance(scope, dict) else None
-    session_user = session.get("user") if isinstance(session, dict) else None
-    return {"nav_user": _build_nav_user(session_user), "auth_enabled": settings.auth_enabled}
+    session = session if isinstance(session, dict) else {}
+    try:
+        locale = _detect_language(request)
+    except Exception:  # noqa: BLE001 - the error page must render whatever is wrong with the request
+        locale = "en"
+    return {
+        "_": lambda key, **kwargs: _translate_fn(key, locale, **kwargs),
+        "current_locale": locale,
+        "nav_user": _build_nav_user(session.get("user")),
+        "auth_enabled": settings.auth_enabled,
+        "is_logged_in": not settings.auth_enabled or bool(session.get("user")),
+        "ui_theme": _resolve_ui_theme(session.get("ui_design") or settings.ui_theme),
+        "ui_default_color_scheme": session.get("ui_color_scheme") or settings.ui_default_color_scheme,
+    }
 
 
 @app.exception_handler(HTTPException)
@@ -487,6 +503,21 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     )
 
 
+@app.exception_handler(StarletteHTTPException)
+async def unknown_route_handler(request: Request, exc: StarletteHTTPException) -> Response:
+    """Show the 404 page when a browser opens an address that does not exist.
+
+    The router raises Starlette's exception for unknown paths, which the handler above does not see.
+    API paths and clients that do not ask for HTML keep the plain JSON answer.
+    """
+    wants_html = "text/html" in request.headers.get("accept", "")
+    if exc.status_code == 404 and wants_html and not request.url.path.startswith(("/api/", "/static/")):
+        return _error_templates.TemplateResponse(
+            request, "404.html", context=_error_page_context(request), status_code=status.HTTP_404_NOT_FOUND
+        )
+    return await _default_http_exception_handler(request, exc)
+
+
 @app.exception_handler(500)
 async def custom_500_handler(request: Request, exc: Exception):
     """
@@ -504,7 +535,8 @@ async def custom_500_handler(request: Request, exc: Exception):
     return _error_templates.TemplateResponse(
         request,
         "500.html",
-        context={"exc": exc, **_error_page_context(request)},
+        # The exception text can hold paths, addresses or SQL, so only a debug installation shows it.
+        context={"exc": exc if settings.debug else None, **_error_page_context(request)},
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
     )
 

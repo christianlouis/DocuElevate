@@ -2,21 +2,14 @@
 {% block title %}{{ _("error.500_title") }}{% endblock %}
 
 {% block content %}
-<div class="relative isolate px-6 pt-14 lg:px-8">
-  <!-- Hero Image -->
-  <div class="mx-auto max-w-3xl py-12">
-    <img
-      src="/static/explosion.jpg"
-      alt="{{ _('error.500_img_alt') }}"
-      class="mx-auto rounded-xl shadow-xl h-[300px] w-full object-cover"
-    />
-  </div>
+<div class="px-6 py-12 lg:px-8">
+  <img src="/static/images/art/error.webp" alt="" width="960" height="640" class="brand-art mx-auto mb-8 h-auto w-full max-w-md rounded-lg shadow-lg">
 
   <div class="mx-auto max-w-3xl text-center">
-    <h1 class="text-7xl font-bold text-red-500">{{ _("error.500_code") }}</h1>
-    <p class="mt-4 text-4xl font-semibold tracking-tight text-gray-900">
+    <h1 class="text-5xl font-extrabold text-blue-600">{{ _("error.500_code") }}</h1>
+    <h2 class="mt-4 text-3xl font-bold text-gray-800">
       {{ _("error.500_heading") }}
-    </p>
+    </h2>
     <p class="mt-4 text-lg leading-8 text-gray-600">
       {{ _("error.500_message1") }}
     </p>

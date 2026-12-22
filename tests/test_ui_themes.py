@@ -71,7 +71,7 @@ class TestBrandArt:
             html = template.read_text(encoding="utf-8")
             used.update(re.findall(r"/static/images/art/([\w-]+)\.webp", html))
             used.update(re.findall(r'empty_state\(.*image="([\w-]+)"', html))
-        assert {"hero", "404", "empty", "done"} <= used
+        assert {"hero", "404", "empty", "done", "error"} <= used
         for name in used:
             assert (FRONTEND / "static" / "images" / "art" / f"{name}.webp").is_file(), name
 
