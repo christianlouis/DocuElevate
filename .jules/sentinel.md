@@ -426,3 +426,13 @@ filtered afterwards, but the reported number of matches also counted private doc
 `apply_owner_filter`.
 **Prevention:** Pass the accessible ids to the search service for every account in multi-user mode.
 `tests/test_privacy_live_e2e.py` checks the search surfaces with real Meilisearch and Qdrant and an admin as the other person.
+
+## 2026-12-22 - First login for a profile that already holds documents (#1593, #1594)
+**Vulnerability:** An invitation link is shown to the Tribe admin as well as mailed. If any holder of the link could
+connect a login to an existing profile, a Tribe admin could open the documents of that profile. Accepting only a
+matching address does not help either: some providers let people set an unverified address.
+**Learning:** Two people know the same link, but only one of them reads the mailbox.
+**Prevention:** The mailed link carries an extra HMAC (`mail_proof`) that the API never returns. Only with it a sign-in
+is connected (`connect_login`), only after the person chose the provider on the invitation page, only for a profile that
+never had a login, and only for a provider account without own data. The token moves from the address into the session
+and is masked in access logs. Tests in `test_tribe_invite_page.py`.

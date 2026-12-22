@@ -620,6 +620,10 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 
 **Don't split** keeps the scan in one piece, **Later** puts it aside. Pages marked "Left out" are separator sheets or blank pages; open one and click **Keep this page** if it belongs to a document. Split scans and their documents are listed under **Split**.
 
+**Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.
+
+**Members without a sign-in.** Someone can be a member with documents and destinations before they ever sign in. The member list then says "no sign-in yet". **Give access** sends that person an invitation mail. They open the link and continue with Google or Apple; from then on that sign-in opens the existing profile. Their Google or Apple address may differ from the invited address. Only the link in the mail can do this, not the link a Tribe admin copies, so nobody else can take over the profile. It needs Google or Apple sign-in on this instance ([setup](SocialLoginSetup.md)) and working mail.
+
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.

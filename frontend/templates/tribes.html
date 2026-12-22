@@ -235,7 +235,7 @@ function tribeJourney() {
       this.busy = true; this.error = ''; tribe.inviteLink = '';
       try {
         const invitation = await this.request(`/api/tribes/${encodeURIComponent(tribe.tribe_id)}/invitations`, {method: 'POST', body: JSON.stringify(tribe.draft)});
-        tribe.inviteLink = `${window.location.origin}/account/tribes#invite=${encodeURIComponent(invitation.token)}`;
+        tribe.inviteLink = `${window.location.origin}/invite/${encodeURIComponent(invitation.token)}`;
         tribe.draft = {invitee_id: '', role: 'member'};
         this.notice = this.i18n.inviteSuccess;
         tribe.invitations = await this.request(`/api/tribes/${encodeURIComponent(tribe.tribe_id)}/invitations`);

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -13,7 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings
+from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
+from app.services import tribe_invitations
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
@@ -77,11 +77,7 @@ def _identity_values(request: Request) -> set[str]:
     user = request.session.get("user")
     if not isinstance(user, dict):
         user = getattr(request.state, "api_token_user", None)
-    values = {
-        str(value).strip().casefold()
-        for key in ("sub", "preferred_username", "email", "id")
-        if isinstance(user, dict) and (value := user.get(key)) is not None and str(value).strip()
-    }
+    values = tribe_invitations.identity_values(user)
     if owner_id := get_current_owner_id(request):
         values.add(owner_id.strip().casefold())
     return values
@@ -114,10 +110,6 @@ def _require_admin(db: Session, tribe_id: str, user_id: str) -> TribeMembership:
     if membership.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tribe administrator access is required")
     return membership
-
-
-def _hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def _as_utc(value: datetime) -> datetime:
@@ -180,16 +172,25 @@ def list_tribes(request: Request, db: DbSession) -> list[dict[str, Any]]:
 @router.get("/{tribe_id}/members")
 def list_members(request: Request, tribe_id: str, db: DbSession) -> list[dict[str, Any]]:
     user_id = _current_user_id(request)
-    _require_membership(db, tribe_id, user_id)
+    is_admin = _require_membership(db, tribe_id, user_id).role == "admin"
     rows = (
         db.query(TribeMembership)
         .filter(TribeMembership.tribe_id == tribe_id)
         .order_by(TribeMembership.created_at.asc(), TribeMembership.user_id.asc())
         .all()
     )
+    ids = [str(row.user_id) for row in rows]
+    names = {
+        uid: name
+        for uid, name in db.query(UserProfile.user_id, UserProfile.display_name).filter(UserProfile.user_id.in_(ids))
+    }
+    without_login = tribe_invitations.profiles_without_login(db, ids) if is_admin else set()
     return [
         {
             "membership_id": row.id,
+            "display_name": names.get(row.user_id) or None,
+            # Only admins learn it, because only they can invite such a member.
+            **({"without_login": row.user_id in without_login} if is_admin else {}),
             "user_id": row.user_id,
             "role": row.role,
             "color": row.color,
@@ -209,7 +210,8 @@ def create_invitation(
     actor_id = _current_user_id(request)
     actor = _require_admin(db, tribe_id, actor_id)
     invitee_id = body.invitee_id.strip()
-    if _membership(db, tribe_id, invitee_id) is not None:
+    # A member who exists only as a profile can be invited: the invitation gives them their first login (#1593).
+    if _membership(db, tribe_id, invitee_id) is not None and not tribe_invitations.has_no_login(db, invitee_id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This user is already a Tribe member")
 
     now = datetime.now(timezone.utc)
@@ -233,7 +235,7 @@ def create_invitation(
         tribe_id=actor.tribe_id,
         invitee_id=invitee_id,
         role=body.role,
-        token_hash=_hash_token(token),
+        token_hash=tribe_invitations.hash_token(token),
         invited_by=actor_id,
         expires_at=now + timedelta(hours=body.expires_hours),
     )
@@ -253,13 +255,13 @@ def _looks_like_email(value: str) -> bool:
 
 
 def invitation_url(request: Request, token: str) -> str:
-    """Return the absolute one-time link that opens the invitation in the account area."""
+    """Return the absolute one-time link to the invitation page (without the proof only the mail carries)."""
     from urllib.parse import quote
 
     from app.config import settings
 
     base = (settings.public_base_url or str(request.base_url)).rstrip("/")
-    return f"{base}/account/tribes#invite={quote(token, safe='')}"
+    return f"{base}{tribe_invitations.INVITE_PATH}/{quote(token, safe='')}"
 
 
 def _display_name(request: Request, fallback: str) -> str:
@@ -284,12 +286,12 @@ def _send_invitation_mail(
         from app.utils.i18n import detect_language
         from app.utils.local_auth import send_tribe_invitation_email
 
-        tribe_name = db.query(Tribe.name).filter(Tribe.id == invitation.tribe_id).scalar() or ""
+        tribe_name = tribe_invitations.tribe_name(db, invitation.tribe_id)
         send_tribe_invitation_email(
             invitation.invitee_id,
             tribe_name,
             _display_name(request, actor_id),
-            invitation_url(request, token),
+            f"{invitation_url(request, token)}?m={tribe_invitations.mail_proof(token) or ''}",
             detect_language(request),
         )
         return True
@@ -339,35 +341,17 @@ def pending_invitations(request: Request, db: DbSession) -> list[dict[str, Any]]
 def accept_invitation(request: Request, body: InvitationAccept, db: DbSession) -> dict[str, Any]:
     user_id = _current_user_id(request)
     identities = _identity_values(request)
-    invitation = db.query(TribeInvitation).filter(TribeInvitation.token_hash == _hash_token(body.token)).first()
-    now = datetime.now(timezone.utc)
-    if (
-        invitation is None
-        or invitation.accepted_at is not None
-        or invitation.revoked_at is not None
-        or _as_utc(invitation.expires_at) <= now
-        or invitation.invitee_id.strip().casefold() not in identities
-    ):
+    invitation = tribe_invitations.find_open_invitation(db, body.token)
+    if invitation is None or not tribe_invitations.is_addressed_to(invitation, identities):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invitation not found or no longer valid")
 
-    membership = _membership(db, invitation.tribe_id, user_id)
-    if membership is None:
-        membership = TribeMembership(
-            tenant_id=invitation.tenant_id,
-            tribe_id=invitation.tribe_id,
-            user_id=user_id,
-            role=invitation.role,
-        )
-        db.add(membership)
-    invitation.accepted_by = user_id
-    invitation.accepted_at = now
-    db.commit()
+    membership = tribe_invitations.accept(db, invitation, user_id)
     return {
         "accepted": True,
         "tenant_id": invitation.tenant_id,
         "tribe_id": invitation.tribe_id,
         "role": membership.role,
-        "tribe_name": db.query(Tribe.name).filter(Tribe.id == invitation.tribe_id).scalar(),
+        "tribe_name": tribe_invitations.tribe_name(db, invitation.tribe_id),
     }
 
 

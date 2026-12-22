@@ -1617,6 +1617,23 @@ class ProviderGrant(Base):
     encrypted_token = Column(Text, nullable=False)
 
 
+class LoginIdentity(Base):
+    """A provider sign-in that opens an existing profile (#1593).
+
+    Normally the provider's ``sub`` is the owner ID. A member who first existed only as a profile keeps the profile's
+    ID, with its documents and destinations, and this row maps the sign-in to it.
+    """
+
+    __tablename__ = "login_identities"
+    __table_args__ = (UniqueConstraint("provider", "subject", name="uq_login_identity_provider_subject"),)
+
+    id = Column(Integer, primary_key=True)
+    provider = Column(String(40), nullable=False)
+    subject = Column(String(255), nullable=False)
+    owner_id = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class SubscriptionPlan(Base):
     """Dynamically configurable subscription plan stored in the database.
 

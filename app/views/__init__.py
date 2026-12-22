@@ -27,6 +27,7 @@ from app.views.google_drive import router as google_drive_router
 from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
+from app.views.invite import router as invite_router  # Tribe invitation page (#1594)
 from app.views.license_routes import router as license_router  # Add the license router
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
@@ -95,6 +96,7 @@ router.include_router(privacy_rules_router)  # Owner-controlled document privacy
 router.include_router(tribes_router)  # Tenant-safe family/team spaces
 router.include_router(qr_login_router)  # QR code mobile login page
 router.include_router(imap_accounts_router)  # Per-user IMAP ingestion accounts
+router.include_router(invite_router)  # Tribe invitation page (#1594)
 router.include_router(trash_router)  # Trash for deleted documents (#1706)
 router.include_router(paperless_import_router)  # Paperless-ngx archive import (#1708)
 router.include_router(integrations_router)  # Unified integrations dashboard

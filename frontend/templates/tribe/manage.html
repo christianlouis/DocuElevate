@@ -51,7 +51,8 @@
     <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
       <template x-for="member in members" :key="member.membership_id">
         <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <span class="person-chip min-w-0 self-start" :data-person-color="member.color"><span class="truncate" x-text="member.user_id"></span></span>
+          <span class="person-chip min-w-0 self-start" :data-person-color="member.color"><span class="truncate" x-text="member.display_name || member.user_id" :title="member.user_id"></span></span>
+          <span x-show="member.without_login" class="text-xs text-gray-500">{{ _("tribe_manage.no_login") }}</span>
           <div class="flex flex-wrap items-center gap-2">
             <label class="sr-only" :for="'color-' + member.membership_id">{{ _("tribe_manage.color") }}</label>
             <select :id="'color-' + member.membership_id" :value="member.color" @change="changeColor(member, $event.target.value)" :disabled="busy"
@@ -67,6 +68,8 @@
               <option value="routing_manager">{{ _("tribe_manage.role_routing_manager") }}</option>
               <option value="admin">{{ _("tribe_manage.role_admin") }}</option>
             </select>
+            <button type="button" x-show="member.without_login" @click="giveAccess(member)" :disabled="busy"
+                    class="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">{{ _("tribe_manage.give_access") }}</button>
             <button type="button" @click="removeMember(member)" :disabled="busy"
                     class="text-sm text-red-600 hover:text-red-800 disabled:opacity-50">{{ _("tribe_manage.remove") }}</button>
           </div>
@@ -249,6 +252,8 @@ function tribeManage() {
     "copied": _("tribe_manage.copied"),
     "mailSent": _("tribe_manage.mail_sent"),
     "mailNotSent": _("tribe_manage.mail_not_sent"),
+    "giveAccessConfirm": _("tribe_manage.give_access_confirm", person="{person}"),
+    "accessMailNotSent": _("tribe_manage.access_mail_not_sent"),
     "confirmRemove": _("tribe_manage.confirm_remove"),
     "confirmRole": _("tribe_manage.confirm_role"),
     "confirmRevoke": _("tribe_manage.confirm_revoke"),
@@ -345,11 +350,20 @@ function tribeManage() {
       return this.run(() => this.request(api + '/members/' + member.membership_id, { method: 'DELETE' }));
     },
 
+    giveAccess(member) {
+      if (!window.confirm(i18n.giveAccessConfirm.replace('{person}', () => member.user_id))) return;
+      let mailed = false;
+      return this.run(async () => {
+        const body = { invitee_id: member.user_id, role: member.role };
+        mailed = !!(await this.request(api + '/invitations', { method: 'POST', body })).email_sent;
+      }, () => (mailed ? i18n.mailSent : i18n.accessMailNotSent));
+    },
+
     invite() {
       let mailed = false;
       return this.run(async () => {
         const invitation = await this.request(api + '/invitations', { method: 'POST', body: this.draft });
-        this.inviteLink = window.location.origin + '/account/tribes#invite=' + encodeURIComponent(invitation.token);
+        this.inviteLink = window.location.origin + '/invite/' + encodeURIComponent(invitation.token);
         this.draft = { invitee_id: '', role: 'member' };
         mailed = !!invitation.email_sent;
       }, () => (mailed ? i18n.mailSent : i18n.mailNotSent));

@@ -185,8 +185,9 @@ class TestInvitationMail:
         subject, html_body, plain_body, recipient = smtp.call_args.args
         assert recipient == "julia@example.com"
         assert "Customer" in subject and "Kunde K" in subject
-        assert f"https://docs.example.com/account/tribes#invite={result['token']}" in plain_body
-        assert "invite=" in html_body
+        link = f"https://docs.example.com/invite/{result['token']}"
+        assert f"{link}?m=" in plain_body
+        assert link in html_body
 
     def test_names_are_escaped_in_html(self, db_session, accounts):
         tribe = db_session.get(Tribe, "cust")
