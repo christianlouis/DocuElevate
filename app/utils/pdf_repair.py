@@ -20,6 +20,7 @@ import base64
 import binascii
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -49,8 +50,16 @@ _IMAGES_TO_PDF_SCRIPT = (
 )
 
 
+# First character that ends the payload, and the only endings that are accepted: padding (also too much of it),
+# then at most the closing MIME boundary of the message part. A second payload never matches.
+_BASE64_END = re.compile(rb"[=-]")
+_BASE64_ENDING = re.compile(rb"=*(?:--[A-Za-z0-9'()+_,./:?=-]{1,78}--)?")
+_MAX_BASE64_ENDING = 128
+_PDF_END_WINDOW = 2048
+
+
 def decode_base64_pdf(path: str) -> bool:
-    """Atomically replace a base64 working copy only after strict decoding and a PDF header check."""
+    """Atomically replace a base64 working copy after decoding it and checking the PDF header."""
     candidate: str | None = None
     try:
         with (
@@ -59,18 +68,30 @@ def decode_base64_pdf(path: str) -> bool:
         ):
             candidate = decoded.name
             tail = b""
+            ending = b""
             while chunk := source.read(_BASE64_CHUNK_SIZE):
-                tail += chunk.translate(None, b" \t\r\n\v\f")
-                if len(tail) <= 4:
-                    continue
-                # Keep the last (possibly partial) quartet until we know it is final.
-                # Otherwise padding at a chunk boundary could hide a second payload.
-                split = (len(tail) - 1) // 4 * 4
-                block, tail = tail[:split], tail[split:]
-                if b"=" in block:
+                chunk = chunk.translate(None, b" \t\r\n\v\f")
+                if not ending and (end := _BASE64_END.search(chunk)):
+                    # Everything from the first padding or dash on must be a harmless ending.
+                    chunk, ending = chunk[: end.start()], chunk[end.start() :]
+                elif ending:
+                    chunk, ending = b"", ending + chunk
+                if len(ending) > _MAX_BASE64_ENDING:
                     return False
-                decoded.write(base64.b64decode(block, validate=True))
-            decoded.write(base64.b64decode(tail, validate=True))
+                tail += chunk
+                split = len(tail) // 4 * 4
+                decoded.write(base64.b64decode(tail[:split], validate=True))
+                tail = tail[split:]
+            padding = b"=" * (-len(tail) % 4)
+            if not _BASE64_ENDING.fullmatch(ending):
+                return False
+            decoded.write(base64.b64decode(tail + padding, validate=True))
+            if ending != padding:
+                # Some mail programs add padding or leave the closing MIME boundary behind. Without exact
+                # padding, only the end marker of the PDF shows that nothing was cut off.
+                decoded.seek(max(decoded.tell() - _PDF_END_WINDOW, 0))
+                if b"%%EOF" not in decoded.read():
+                    return False
             decoded.seek(0)
             if decoded.read(5) != b"%PDF-":
                 return False
