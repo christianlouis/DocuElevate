@@ -119,6 +119,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             undelivered=attention["delivery_incomplete"],
             review=attention["review_count"],
             paused=attention["paused_count"],
+            questions=start_page.get("questions", 0),
             upcoming=start_page.get("upcoming", 0),
             # Tax season (#1530): January to July, last year's folder.  No query, just the date.
             tax_year=today.year - 1 if today.month <= 7 else None,

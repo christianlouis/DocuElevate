@@ -15,6 +15,7 @@ import json
 import logging
 import secrets
 import time
+from collections.abc import Collection
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlencode, urlsplit
@@ -46,10 +47,29 @@ SCOPE_FULLTEXT = "read_fulltext"
 #: Contents of especially sensitive documents (level D2) and of documents not classified yet (#1577).
 SCOPE_SENSITIVE = "read_sensitive"
 SCOPE_TAX = "tax:read"
+SCOPE_TAX_WRITE = "tax:write"
+SCOPE_QUESTIONS = "questions:write"
+SCOPE_TASKS = "tasks:write"
+SCOPE_PROFILE_READ = "profile:read"
+SCOPE_PROFILE_WRITE = "profile:write"
 #: Internal, never granted or advertised: see ``McpOAuthGrant.reads_unclassified``.
 SCOPE_UNCLASSIFIED = "internal:read_unclassified"
 #: Everything an assistant can ask for. There is no scope that changes anything.
-SUPPORTED_SCOPES = (SCOPE_READ, SCOPE_FULLTEXT, SCOPE_SENSITIVE, SCOPE_TAX)
+#: What the consent page offers besides reading, one check box each (#1563). None of it is on by itself.
+EXTRAS = {
+    "ask": (SCOPE_QUESTIONS, SCOPE_TAX_WRITE),
+    "tasks": (SCOPE_TASKS,),
+    "profile": (SCOPE_PROFILE_READ, SCOPE_PROFILE_WRITE),
+}
+SUPPORTED_SCOPES = (
+    SCOPE_READ,
+    SCOPE_FULLTEXT,
+    SCOPE_SENSITIVE,
+    SCOPE_TAX,
+    *(scope for scopes in EXTRAS.values() for scope in scopes),
+)
+#: Hosts whose names people know. Every other host gets a warning on the consent page.
+KNOWN_HOSTS = {"claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT"}
 
 CONSENT_PATH = "/oauth/consent"
 #: How long the consent page may stay open (includes signing in).
@@ -152,15 +172,23 @@ def redirect_with(uri: str, **params: str | None) -> str:
 
 
 def create_grant(
-    db: Session, owner_id: str, consent: dict[str, Any], *, full_text: bool, sensitive: bool = False
+    db: Session,
+    owner_id: str,
+    consent: dict[str, Any],
+    *,
+    full_text: bool,
+    sensitive: bool = False,
+    extras: Collection[str] = (),
 ) -> str:
     """Store the user's permission and return the address that hands the one-time code to the assistant.
 
     *sensitive* also releases the contents of level D2 and of documents without a level; it needs *full_text*.
+    *extras* are the keys of :data:`EXTRAS` the user ticked.
     """
     withheld = (
         set() if full_text and sensitive else {SCOPE_SENSITIVE} if full_text else {SCOPE_FULLTEXT, SCOPE_SENSITIVE}
     )
+    withheld |= {scope for key, scopes in EXTRAS.items() if key not in extras for scope in scopes}
     requested = set(consent.get("scopes") or SUPPORTED_SCOPES)
     scopes = [
         scope for scope in SUPPORTED_SCOPES if scope == SCOPE_READ or (scope in requested and scope not in withheld)
@@ -186,6 +214,16 @@ def create_grant(
     return redirect_with(consent["redirect_uri"], code=code, state=consent.get("state"))
 
 
+def assistant_name(grant: McpOAuthGrant) -> str:
+    """The name to show for a connection. A known host decides it; what an app calls itself proves nothing."""
+    return KNOWN_HOSTS.get(str(grant.redirect_host)) or str(grant.client_name or grant.redirect_host)
+
+
+def extras_of(scopes: Collection[str]) -> list[str]:
+    """Return the keys of :data:`EXTRAS` that *scopes* contain."""
+    return [key for key, wanted in EXTRAS.items() if set(wanted) & set(scopes)]
+
+
 def active_grants(db: Session, owner_id: str) -> list[dict[str, Any]]:
     """Return the user's connected assistants, newest first."""
     rows = (
@@ -206,6 +244,7 @@ def active_grants(db: Session, owner_id: str) -> list[dict[str, Any]]:
             "host": row.redirect_host,
             "full_text": SCOPE_FULLTEXT in json.loads(row.scopes),
             "sensitive": SCOPE_SENSITIVE in json.loads(row.scopes),
+            "extras": extras_of(json.loads(row.scopes)),
             "created_at": row.created_at,
             "last_used_at": row.last_used_at,
         }

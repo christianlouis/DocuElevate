@@ -229,6 +229,7 @@
     "failed": "Failed",
     "delivery": "Not filed everywhere",
     "review": "To review",
+    "questions": "Questions from your assistant",
     "nothing_title": "Nothing to do",
     "nothing_hint": "All your documents are in order.",
     "load_failed": "The list could not be loaded.",

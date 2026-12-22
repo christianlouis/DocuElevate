@@ -812,7 +812,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4}`, the same numbers as the start page "Check documents" card.
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`.
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
@@ -851,8 +851,35 @@ person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`,
 
 **POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
 `result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
-answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes
-yet; the MCP channel comes with its own issue.
+answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes.
+Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
+options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
+
+### Questions from assistants
+
+**POST** `/api/agent-questions` (scope `questions:write`) asks the user a question:
+
+```json
+{
+  "key": "gap-2026-11-12",
+  "question": "Is there a receipt for this purchase?",
+  "options": [{"label": "I will upload it"}, {"label": "There is none"}],
+  "document_ids": [],
+  "amount_cents": 4700,
+  "currency": "EUR",
+  "date": "2026-11-12",
+  "person": "Alex"
+}
+```
+
+Only `key`, `question` and two to four `options` are required. The answer is `201` for a new question and `200` with
+the existing one, including its answer, when the key was used before. With `tax_item_id` an option may carry a
+decision for that tax entry: `{"label": "Yes, for work", "tax": {"purpose": "business", "share_percent": 50}}` or
+`{"label": "No", "tax": {"counts": false}}`. It is stored when the user picks the option on the web page; no API
+token can do that. `422` for a document or tax entry the caller cannot see, or while 50 questions are waiting.
+
+**GET** `/api/agent-questions?state=answered&key=…&limit=50&offset=0` lists the questions with `state` (`open`,
+`answered`, `dismissed`), `answer`, `answer_text` and `answered_at`, newest first. `key` can be repeated.
 
 ### Saved PDF passwords
 
@@ -3164,14 +3191,16 @@ Session logins are not affected.
 | `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
 | `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
 | `profile:write` | `PUT /api/account/context` |
-| `profile:read_secrets`, `questions:write` | reserved for the agent profile and questions work; open no route yet |
+| `questions:write` | `GET`, `POST /api/agent-questions` |
+| `profile:read_secrets` | reserved; opens no route yet |
 | `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload` |
 | `*` | everything |
 
 A token with limited scopes needs `expires_in_days` between 1 and 365. The
 preset **Agent (read only)** on the API Tokens page is
-`read, tax:read, profile:read, questions:write`. `read` is not yet narrowed by
-the agent view of #1577.
+`read, tax:read, profile:read, questions:write`. Contents of level D2
+and of documents without a level also need `read_sensitive`, see
+[protection levels](howto/ProtectionLevels.md).
 
 ### GET /api/api-tokens/current
 

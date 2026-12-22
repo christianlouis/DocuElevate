@@ -105,4 +105,9 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
     assert "foreign.pdf" not in str(data)
     counts = attention_counts(db_session, Request({"type": "http"}), "alice")
     summary = client.get("/api/attention/summary").json()
-    assert summary == {"failed": counts["failed"], "delivery": counts["delivery_incomplete"], "review": 1}
+    assert summary == {
+        "failed": counts["failed"],
+        "delivery": counts["delivery_incomplete"],
+        "review": 1,
+        "questions": 0,
+    }

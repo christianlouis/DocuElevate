@@ -24,7 +24,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
-from app.services import mcp_oauth, mcp_tools
+from app.services import mcp_actions, mcp_oauth, mcp_tools
 from app.utils import meilisearch_client
 from app.utils.session_manager import create_session
 
@@ -464,11 +464,14 @@ def test_client_revokes(client, db_session, documents):
 # -- tools --------------------------------------------------------------------
 
 
-def test_tools_are_marked_read_only(client, db_session, documents):
+def test_tools_say_whether_they_only_read(client, db_session, documents):
     _, tokens, _ = connect(client, db_session)
     tools = rpc(client, tokens["access_token"], "tools/list").json()["result"]["tools"]
-    assert {tool["name"] for tool in tools} == {tool.__name__ for tool in mcp_tools.TOOLS}
-    assert all(tool["annotations"]["readOnlyHint"] and tool["description"] for tool in tools)
+    reading = {tool.__name__ for tool in (*mcp_tools.TOOLS, *mcp_actions.READ_TOOLS)}
+    acting = {tool.__name__ for tool in mcp_actions.WRITE_TOOLS}
+    assert {tool["name"] for tool in tools if tool["annotations"]["readOnlyHint"]} == reading
+    assert {tool["name"] for tool in tools if not tool["annotations"]["readOnlyHint"]} == acting
+    assert all(tool["description"] and not tool["annotations"]["destructiveHint"] for tool in tools)
 
 
 @pytest.mark.security
@@ -898,5 +901,5 @@ def test_real_mcp_client_signs_in_and_works(client, db_session, documents):
         return tools, result
 
     tools, result = asyncio.run(run())
-    assert tools == {tool.__name__ for tool in mcp_tools.TOOLS}
+    assert tools >= {tool.__name__ for tool in mcp_tools.TOOLS}
     assert ids(result.structured_content) == {2}

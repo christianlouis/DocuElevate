@@ -4520,5 +4520,7 @@
   "assistants.signed_in_as": "Angemeldet als {account}",
   "assistants.expired_title": "Dieser Link gilt nicht mehr",
   "assistants.expired_text": "Geh zurück zu deinem Assistenten und starte die Verbindung neu.",
-  "assistants.expired_link": "Zu DocuElevate"
+  "assistants.expired_link": "Zu DocuElevate",
+  "start.task.questions": "Fragen beantworten",
+  "start.task.questions_desc": "Dein KI-Assistent möchte etwas von dir wissen."
 }

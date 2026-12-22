@@ -26,7 +26,7 @@ import {
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
-import { listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
+import { badgeTotal, listFromNotificationData, removeFile, type AttentionAction, type AttentionFile, type AttentionGroup, type AttentionKind } from "../utils/attention";
 import { userMessage } from "../utils/errors";
 
 const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: string }[] = [
@@ -302,7 +302,7 @@ export default function AttentionScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={refreshControl}>
-      {summary && summary.failed + summary.delivery + summary.review === 0 ? <CalmEmpty /> : null}
+      {summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
       {ROWS.map(({ kind: rowKind, icon, color }) => {
         const count = summary?.[rowKind] ?? 0;
         return (
@@ -320,6 +320,19 @@ export default function AttentionScreen() {
           </Pressable>
         );
       })}
+      {summary?.questions ? (
+        // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
+        <Pressable
+          style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
+          onPress={() => void Linking.openURL(`${api.getBaseUrl()}/attention/questions`)}
+          accessibilityRole="link"
+          accessibilityLabel={`${t("attention.questions")}: ${summary.questions}`}
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={24} color="#1e40af" style={styles.rowIcon} />
+          <Text style={styles.rowLabel}>{t("attention.questions")}</Text>
+          <Text style={styles.count}>{summary.questions}</Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
