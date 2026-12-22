@@ -15,6 +15,7 @@ import csv
 import hashlib
 import json
 import logging
+import re
 from collections import Counter
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
@@ -116,30 +117,39 @@ def _unseal(value: str | None) -> dict[str, Any]:
 # --- Lines -----------------------------------------------------------------------------------------------------
 
 
+def _identity(line: bank.Line | BankLine) -> str:
+    """What makes a line the same line. Spaces do not count: how a bank's text is joined may improve over time."""
+    texts = ["".join((text or "").split()) for text in (line.counterparty, line.reference)]
+    return json.dumps([line.booking_date.isoformat(), line.amount_cents, line.currency, *texts])
+
+
 def store_lines(db: Session, account: FinancialAccount, lines: list[bank.Line], source: str = "fints") -> int:
     """Add the lines that are not there yet and return how many were new.
 
-    Two identical payments on one day are two lines, so the hash contains a running number among equal lines.
+    Two identical payments on one day are two lines, so equal lines are counted and the hash contains their number.
+    A line that is already there takes over the newly read texts if only their spaces differ.
     """
-    seen: Counter[str] = Counter()
-    hashed: dict[str, bank.Line] = {}
-    for line in lines:
-        key = json.dumps(
-            [line.booking_date.isoformat(), line.amount_cents, line.currency, line.counterparty, line.reference]
-        )
-        hashed[hashlib.sha256(f"{key}#{seen[key]}".encode()).hexdigest()] = line
-        seen[key] += 1
-    if not hashed:
+    if not lines:
         return 0
     first = min(line.booking_date for line in lines)
-    known = {
-        row[0]
-        for row in db.query(BankLine.line_hash).filter(
-            BankLine.account_id == account.id, BankLine.booking_date >= first
-        )
-    }
-    fresh = {key: line for key, line in hashed.items() if key not in known}
-    for key, line in fresh.items():
+    known: dict[str, list[BankLine]] = {}
+    for row in (
+        db.query(BankLine)
+        .filter(BankLine.account_id == account.id, BankLine.booking_date >= first)
+        .order_by(BankLine.id)
+    ):
+        known.setdefault(_identity(row), []).append(row)
+    seen: Counter[str] = Counter()
+    new = 0
+    for line in lines:
+        key = _identity(line)
+        number = seen[key]
+        seen[key] += 1
+        if number < len(known.get(key, [])):
+            row = known[key][number]
+            row.counterparty, row.reference = line.counterparty, line.reference
+            continue
+        new += 1
         db.add(
             BankLine(
                 account_id=account.id,
@@ -151,24 +161,28 @@ def store_lines(db: Session, account: FinancialAccount, lines: list[bank.Line], 
                 counterparty=line.counterparty,
                 reference=line.reference,
                 source=source,
-                line_hash=key,
+                line_hash=hashlib.sha256(f"{key}#{number}".encode()).hexdigest(),
             )
         )
-    return len(fresh)
+    return new
 
 
 # --- Accounts --------------------------------------------------------------------------------------------------
 
 
-def _kind(fints_type: Any) -> str:
+_SAVINGS_NAME = re.compile(r"tagesgeld|festgeld|spar(?!kasse)", re.IGNORECASE)
+
+
+def _kind(fints_type: Any, name: str = "") -> str:
+    """Return our kind of account. Some banks report savings as a current account, then the name decides."""
     try:
         number = int(fints_type)
     except (TypeError, ValueError):
-        return "current"
+        number = 0
     for low, high, kind in ((10, 19, "savings"), (30, 39, "depot"), (40, 49, "loan"), (50, 59, "credit_card")):
         if low <= number <= high:
             return kind
-    return "current"
+    return "savings" if _SAVINGS_NAME.search(name) else "current"
 
 
 def _sepa_accounts(client: bank.ReadOnlyClient) -> Any:
@@ -225,11 +239,12 @@ def _plan(
         )
         if account is None:
             info = details.get(sepa.iban, {})
+            name = str(info.get("product_name") or "")[:200]
             account = FinancialAccount(
                 owner_id=conn.owner_id,
                 institution=conn.bank_name,
-                label=str(info.get("product_name") or "")[:200] or None,
-                kind=_kind(info.get("type")),
+                label=name or None,
+                kind=_kind(info.get("type"), name),
                 number_encrypted=encrypt_value(value),
                 number_hash=key,
                 number_last4=last4,

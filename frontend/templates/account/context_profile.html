@@ -83,7 +83,7 @@
                 class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"></textarea>
       <p class="mt-2 text-sm text-gray-600">{{ _("context_profile.mirror_help") }}</p>
     {% endcall %}
-    {{ ui.button(_("context_profile.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+    {{ ui.button(_("context_profile.save"), icon="fas fa-save", type="submit", attrs={":disabled": "busy"}) }}
   </form>
 </div>
 <script>
