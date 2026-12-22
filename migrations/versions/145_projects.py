@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "145_projects"
-down_revision = "140_ai_training_allowed"
+down_revision = "143_restore_time_defaults"
 branch_labels = None
 depends_on = None
 
