@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlsplit
 
@@ -24,6 +25,7 @@ from app.models import (
     UserProfile,
 )
 from app.services import mcp_oauth, mcp_tools
+from app.utils import meilisearch_client
 from app.utils.session_manager import create_session
 
 BASE = "http://localhost"
@@ -501,9 +503,10 @@ def test_word_search_tries_spellings_then_some_words(client, db_session, documen
     def search(query, file_ids, *, matching_strategy="all", header_only=False):
         calls.append((query, matching_strategy))
         assert 4 not in file_ids and 5 not in file_ids
-        return [(2, 0.9, "SNIPPET-2")] if matching_strategy == "last" else []
+        return [(2, 0.9)] if matching_strategy == "last" else []
 
     monkeypatch.setattr(mcp_tools, "search_document_ids", search)
+    monkeypatch.setattr(mcp_tools, "search_snippets", lambda q, ids, **k: {i: f"SNIPPET-{i}" for i in ids})
     _, tokens, _ = connect(client, db_session)
     result = call(client, tokens, "find_documents", query="Beispielstr. 5")
     assert result["queries"] == [{"query": "Beispielstr. 5", "match": "some_words", "documents": 1}]
@@ -533,7 +536,8 @@ def test_query_variants(query, expected):
 
 @pytest.mark.security
 def test_overview_only_never_returns_contents(client, db_session, documents, monkeypatch):
-    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0, "SECRET-TEXT-1")])
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0)])
+    monkeypatch.setattr(mcp_tools, "search_snippets", lambda q, ids, **k: {1: "SECRET-TEXT-1"})
     _, tokens, _ = connect(client, db_session, access="overview")
     assert tokens["scope"] == "read tax:read"
     results = [
@@ -609,7 +613,8 @@ def set_level(db, file_id, level):
 def test_sensitive_contents_need_their_own_release(client, db_session, documents, monkeypatch, level):
     """Level D2 and documents without a level: header data only, unless the user released these too."""
     set_level(db_session, 1, level)
-    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0, "SECRET-TEXT-1")])
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0)])
+    monkeypatch.setattr(mcp_tools, "search_snippets", lambda q, ids, **k: {1: "SECRET-TEXT-1"})
     hits = {"results": [{"document_id": 1, "text": "SECRET-TEXT-1"}]}
     monkeypatch.setattr("app.api.knowledge._search_knowledge", lambda *a: hits)
     _, tokens, _ = connect(client, db_session, access="full")
@@ -668,7 +673,7 @@ def test_several_queries_and_match_modes(client, db_session, documents, monkeypa
     found = {("water", "all"): [1, 2], ("4711", "all"): [2], ("loose words", "last"): [3]}
 
     def search(query, file_ids, *, matching_strategy="all", header_only=False):
-        return [(i, 0.5, "") for i in found.get((query, matching_strategy), []) if i in file_ids]
+        return [(i, 0.5) for i in found.get((query, matching_strategy), []) if i in file_ids]
 
     monkeypatch.setattr(mcp_tools, "search_document_ids", search)
     _, tokens, _ = connect(client, db_session)
@@ -689,12 +694,13 @@ def test_period_by_document_date_or_arrival(client, db_session, documents):
     assert ids(call(client, tokens, "find_documents", date_basis="received", **period)) == {1, 2, 3}
 
 
-def test_large_result_sets_are_complete(monkeypatch):
+def test_large_result_sets_are_complete(monkeypatch, db_session):
+    caller = mcp_tools.Caller(OWNER, [], None, None, db_session)
     monkeypatch.setattr(mcp_tools, "MAX_ID_HITS", 10)
-    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(n, 1.0, "") for n in i[:10]])
-    hits, extra = mcp_tools._text_hits(["x"], list(range(95)), "all", set())
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(n, 1.0) for n in i[:10]])
+    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "all", set())
     assert set(hits) == set(range(95)) and "incomplete" not in extra
-    hits, extra = mcp_tools._text_hits(["x"], list(range(95)), "some", set())
+    hits, extra = mcp_tools._text_hits(caller, ["x"], list(range(95)), "some", set())
     assert len(hits) == 10 and "incomplete" in extra
 
 
@@ -753,15 +759,94 @@ def test_withheld_text_cannot_be_probed(client, db_session, documents, monkeypat
 
     def search(query, file_ids, *, matching_strategy="all", header_only=False):
         searched.append((header_only, tuple(file_ids)))
-        return [] if header_only else [(file_id, 1.0, "") for file_id in file_ids]
+        return [] if header_only else [(file_id, 1.0) for file_id in file_ids]
 
     monkeypatch.setattr(mcp_tools, "search_document_ids", search)
     _, tokens, _ = connect(client, db_session)
     assert ids(call(client, tokens, "find_documents", query="diagnosis")) == {1, 3}
     assert {file_ids for header_only, file_ids in searched if header_only} == {(2,)}
     assert all(2 not in file_ids for header_only, file_ids in searched if not header_only)
+    searched.clear()
+    senders = call(client, tokens, "list_values", field="tag", query="diagnosis")["values"]
+    assert {value["documents"] for value in senders} == {2}
+    assert all(2 not in file_ids for header_only, file_ids in searched if not header_only)
     result = call(client, tokens, "find_in_documents", document_ids=[1, 2], terms=["diagnosis", "absent"])
     assert ids(result) == {1} and result["not_readable"] == [2]
+
+
+@pytest.fixture()
+def kept(monkeypatch):
+    """Keep search results in memory instead of Redis."""
+    store = {}
+    monkeypatch.setattr(mcp_tools, "cache_get", lambda key: json.loads(store[key]) if key in store else None)
+    monkeypatch.setattr(mcp_tools, "cache_set", lambda key, value, ttl: store.update({key: json.dumps(value)}))
+    return store
+
+
+@pytest.mark.parametrize("filters", [{"query": "water"}, {}])
+def test_pages_do_not_overlap_when_the_order_changes(client, db_session, documents, monkeypatch, kept, filters):
+    """The search service may rank differently a second later, and documents arrive or disappear in between."""
+    answers = [[1, 2, 3], [3, 1, 2], [2, 3, 1]]
+    monkeypatch.setattr(mcp_tools, "query_variants", lambda query: [query])
+    monkeypatch.setattr(
+        mcp_tools, "search_document_ids", lambda q, i, **k: [(n, 1 - p / 10) for p, n in enumerate(answers.pop(0))]
+    )
+    monkeypatch.setattr(mcp_tools, "search_snippets", lambda q, ids, **k: {})
+    _, tokens, _ = connect(client, db_session)
+    seen, offset = [], 0
+    while offset is not None:
+        page = call(client, tokens, "find_documents", limit=1, offset=offset, **filters)
+        assert page["total"] == 3
+        seen += [doc["document_id"] for doc in page["documents"]]
+        offset = page["next_offset"]
+        db_session.query(FileRecord).filter(FileRecord.id == 3).update({"created_at": datetime(2030, 1, 1)})
+        db_session.commit()
+    assert len(seen) == 3 and set(seen) == {1, 2, 3}
+
+
+@pytest.mark.security
+def test_kept_results_check_access_again(client, db_session, documents, kept):
+    _, tokens, _ = connect(client, db_session)
+    first = call(client, tokens, "find_documents", limit=1, sort="oldest")
+    assert first["total"] == 3
+    db_session.query(FileRecord).filter(FileRecord.id == 3).update({"is_private": True})
+    db_session.commit()
+    rest = call(client, tokens, "find_documents", limit=5, sort="oldest", offset=1)
+    assert 3 not in ids(rest) and rest["next_offset"] is None
+    assert not any("SECRET" in value or "SUMMARY" in value for value in kept.values())
+    _, other, _ = connect(client, db_session, STRANGER)
+    assert ids(call(client, other, "find_documents", limit=5, sort="oldest", offset=0)) == {5}
+
+
+def test_too_many_searches_at_once_are_refused(client, db_session, documents, monkeypatch):
+    monkeypatch.setattr(mcp_tools, "SCAN_WAIT_SECONDS", 0.01)
+    monkeypatch.setattr(mcp_tools, "_SCAN_SLOTS", threading.BoundedSemaphore(1))
+    _, tokens, _ = connect(client, db_session)
+    with mcp_tools._scan_slot():
+        assert "Too many searches" in call(client, tokens, "find_documents")
+        assert "Too many searches" in call(client, tokens, "list_values", field="sender")
+        assert call(client, tokens, "get_document", document_id=1)["document_id"] == 1
+    assert call(client, tokens, "find_documents")["total"] == 3
+
+
+def test_id_search_asks_for_snippets_only_for_the_page(monkeypatch):
+    """Cutting snippets for every match overloaded the search service."""
+    asked = []
+
+    class Index:
+        def search(self, query, options):
+            asked.append(options)
+            return {"hits": [{"file_id": 7, "_rankingScore": 0.5, "_formatted": {"ocr_text": "a\n b"}}]}
+
+    monkeypatch.setattr(meilisearch_client, "get_meilisearch_client", lambda **k: object())
+    monkeypatch.setattr(meilisearch_client, "_get_or_create_index", lambda c: Index())
+    assert meilisearch_client.search_document_ids("x", [7, 8]) == [(7, 0.5)]
+    assert meilisearch_client.search_snippets("x", [7]) == {7: "a b"}
+    assert "attributesToCrop" not in asked[0]
+    assert asked[1]["limit"] == 1
+    meilisearch_client.search_document_ids("x", [7], header_only=True)
+    assert "attributesToSearchOn" not in asked[0]
+    assert "ocr_text" not in asked[2]["attributesToSearchOn"]
 
 
 # -- a real client -------------------------------------------------------------

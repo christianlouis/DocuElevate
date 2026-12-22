@@ -35,7 +35,7 @@ after 90 days without use and after one year at the latest.
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 21 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read` |
+| `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 10 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read` |
 | `find_in_documents` | Looks for exact words in up to 100 documents and shows the text around them | `read_fulltext` |
 | `get_document` | Header data, deadlines and payments, tax entries and the text of one document | `read`; text needs `read_fulltext` (level D2 and unclassified: also `read_sensitive`), tax entries need `tax:read` |
 | `search_passages` | Finds text passages by meaning with their similarity; the least similarity can be set (needs the knowledge index) | `read_fulltext` |
@@ -61,6 +61,10 @@ supplier, period and amount, and tell me what is missing or unclear."
   completely.
 - The tokens work at `/mcp` only, not for the REST API. They are stored as hashes. The access token lasts one
   hour; a refresh token works once, and using an old one ends the connection.
+- The pages of one search continue the same result list for 15 minutes (kept in Redis, ids and scores only). Access
+  is checked again for every page.
+- Two searches run at a time per API process. More wait their turn; after 25 seconds the assistant is asked to try
+  again. This keeps the app responsive while an assistant works.
 - What an assistant reads goes to its provider. The text of documents is marked as untrusted content.
 
 ### Switch it on (operators)
