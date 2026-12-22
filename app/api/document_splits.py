@@ -1,8 +1,9 @@
 """Split proposals for multi-letter scans (#1355).
 
-These endpoints only *propose* splits. Nothing here changes a file, a share or
-a destination: the dry run and the per-file check write to
-``document_split_proposals`` and nowhere else.
+The dry run, the per-file check, a verdict, a changed division and a
+recalculation write to ``document_split_proposals`` and nowhere else. Only
+``POST /document-splits/{file_id}/apply`` creates documents: a person asks for
+it, one scan at a time, and the scan itself stays as it is.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import os
 import subprocess  # noqa: S404 - fixed argument list, no shell
 import tempfile
 import threading
+import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Literal, cast
 
@@ -32,11 +34,23 @@ from app.tasks.document_split import (
     MAX_BATCH_SIZE,
     analyse_file,
     queue_split_batch,
+    recalculate_split_proposal,
     source_pdf_path,
     store_proposal,
 )
 from app.utils.agent_access import require_content
 from app.utils.document_boundaries import DETECTOR_VERSION
+from app.utils.split_edit import (
+    DECIDED_BY_PERSON,
+    LOCKED_STATUSES,
+    InvalidParts,
+    droppable_pages,
+    is_protected,
+    load_data,
+    ranges_of,
+    recalc_pending,
+    set_person_parts,
+)
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 logger = logging.getLogger(__name__)
@@ -64,6 +78,7 @@ def _serialise(row: DocumentSplitProposal, record: FileRecord | None = None) -> 
                 # The worker outbox contains internal paths and recipient sheet IDs.
                 proposal.pop("ingest", None)
                 proposal.pop("separator_codes", None)
+                proposal.pop("recalc", None)
         except (TypeError, ValueError):
             proposal = None
     data = {
@@ -163,6 +178,11 @@ async def analyse_split_proposal(request: Request, file_id: int, db: DbSession):
     record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
     if record is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+    if row is not None and is_protected(row):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="This proposal was already decided or changed by a person"
+        )
     values = await run_in_threadpool(analyse_file, record)
     row = store_proposal(db, record.id, values)
     db.commit()
@@ -175,6 +195,8 @@ async def analyse_split_proposal(request: Request, file_id: int, db: DbSession):
 # ---------------------------------------------------------------------------
 
 OPEN_STATUSES = ("proposed", "needs_review")
+#: States shown under "Split": the parts are being written, or are documents of their own.
+SPLIT_STATUSES = ("applying", "applied")
 REVIEW_CHOICES = ("correct", "wrong", "later")
 THUMBNAIL_TIMEOUT_SECONDS = 20
 
@@ -183,6 +205,29 @@ class SplitReviewRequest(BaseModel):
     """A person's verdict on one split proposal; ``None`` clears it."""
 
     review: Literal["correct", "wrong", "later"] | None = None
+
+
+class SplitPart(BaseModel):
+    """One document inside a scan: first and last page, counted from 1."""
+
+    start: int = Field(ge=1)
+    end: int = Field(ge=1)
+
+
+class SplitPartsRequest(BaseModel):
+    """The division a person chose, in page order."""
+
+    parts: list[SplitPart] = Field(min_length=1, max_length=2000)
+
+    def ranges(self) -> list[tuple[int, int]]:
+        """Return the parts as 0-based inclusive page ranges."""
+        return [(part.start - 1, part.end - 1) for part in self.parts]
+
+
+class SplitRecalculateRequest(BaseModel):
+    """What was wrong with the division on record; ``None`` just asks again."""
+
+    hint: Literal["fewer", "more"] | None = None
 
 
 def _admin_tribes(db: Session, user_id: str | None) -> set[tuple[str, str]]:
@@ -208,22 +253,28 @@ def _can_review(db: Session, record: FileRecord, user_id: str | None, admin_trib
     return not record.is_private and key in admin_tribes
 
 
-def _parts(row: DocumentSplitProposal) -> list[dict]:
-    """Return the proposed parts as 1-based page ranges."""
-    try:
-        proposal = json.loads(row.parts) if row.parts else {}
-    except (TypeError, ValueError):
-        return []
-    parts = []
-    for part in proposal.get("parts") or []:
-        try:
-            parts.append({"start": int(part["start_page"]) + 1, "end": int(part["end_page"]) + 1})
-        except (KeyError, TypeError, ValueError):
-            continue
-    return parts
+def _children(db: Session, request: Request, file_ids: list[int]) -> dict[int, list[dict]]:
+    """Return the documents made from each scan in *file_ids*, as far as the user may see them."""
+    if not file_ids:
+        return {}
+    query = db.query(FileRecord).filter(FileRecord.split_parent_id.in_(file_ids))
+    children: dict[int, list[dict]] = {}
+    for child in apply_owner_filter(query, request).order_by(FileRecord.id).all():
+        entry = {"id": child.id, "filename": child.original_filename}
+        children.setdefault(cast(int, child.split_parent_id), []).append(entry)
+    return children
 
 
-def _review_item(row: DocumentSplitProposal, record: FileRecord, can_review: bool) -> dict:
+def _review_item(
+    row: DocumentSplitProposal,
+    record: FileRecord,
+    can_review: bool,
+    can_apply: bool,
+    children: list[dict] | None = None,
+) -> dict:
+    data = load_data(row)
+    page_count = int(row.page_count or 0)
+    recalc = data.get("recalc") or {}
     return {
         "file_id": row.file_id,
         "filename": record.original_filename,
@@ -232,11 +283,59 @@ def _review_item(row: DocumentSplitProposal, record: FileRecord, can_review: boo
         "page_count": row.page_count,
         "part_count": row.part_count,
         "confidence": row.confidence,
-        "parts": _parts(row),
+        "parts": [{"start": first + 1, "end": last + 1} for first, last in ranges_of(data)],
+        "droppable": [page + 1 for page in sorted(droppable_pages(data, page_count))],
+        "edited": data.get("decided_by") == DECIDED_BY_PERSON,
+        "recalculating": recalc_pending(data),
+        "recalc_outcome": recalc.get("outcome"),
+        "apply_failed": bool(data.get("apply_failed")),
         "review": row.review,
         "reviewed_at": row.reviewed_at.isoformat() if row.reviewed_at else None,
         "can_review": can_review,
+        "can_apply": can_apply,
+        "children": children or [],
     }
+
+
+def _can_apply(db: Session, record: FileRecord, user_id: str | None) -> bool:
+    """Splitting creates documents in the owner's account, so only owners and editors may do it.
+
+    A Tribe admin may correct a proposal, but not file documents for another member.
+    """
+    return has_file_role(record, user_id, db, FILE_SHARE_ROLE_EDITOR)
+
+
+def _reviewable(
+    db: Session, request: Request, file_id: int, *, lock: bool = False
+) -> tuple[DocumentSplitProposal, FileRecord, str | None]:
+    """Return proposal, file and user id, or raise 404/403 when the user may not work on the proposal."""
+    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+    query = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id)
+    row = (query.with_for_update() if lock else query).first() if record is not None else None
+    if record is None or row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No split proposal for this file")
+    user_id = get_current_owner_id(request)
+    if not _can_review(db, record, user_id, _admin_tribes(db, user_id)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to review this proposal")
+    return row, record, user_id
+
+
+def _require_editable(row: DocumentSplitProposal) -> None:
+    if row.status in LOCKED_STATUSES:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already being split")
+    if recalc_pending(load_data(row)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This proposal is being recalculated")
+    if row.status not in (*OPEN_STATUSES, "single"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan has no pages to divide")
+
+
+def _set_parts(row: DocumentSplitProposal, body: SplitPartsRequest) -> None:
+    try:
+        set_person_parts(row, body.ranges())
+    except InvalidParts as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f"The parts do not fit the scan: {exc}"
+        ) from exc
 
 
 @router.get("/document-splits")
@@ -244,7 +343,7 @@ def _review_item(row: DocumentSplitProposal, record: FileRecord, can_review: boo
 def list_split_proposals(
     request: Request,
     db: DbSession,
-    review: Annotated[Literal["open", "correct", "wrong", "later", "all"], Query()] = "open",
+    review: Annotated[Literal["open", "correct", "wrong", "later", "split", "all"], Query()] = "open",
     status_filter: Annotated[Literal["proposed", "needs_review", "all"], Query(alias="status")] = "all",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -255,14 +354,14 @@ def list_split_proposals(
     the shared (not private) documents of their Tribes. ``can_review`` says whether the
     user may judge a proposal: owners, editors and Tribe admins may.
     """
-    base = (
-        db.query(DocumentSplitProposal, FileRecord)
-        .join(FileRecord, FileRecord.id == DocumentSplitProposal.file_id)
-        .filter(DocumentSplitProposal.status.in_(OPEN_STATUSES))
+    visible = apply_owner_filter(
+        db.query(DocumentSplitProposal, FileRecord).join(FileRecord, FileRecord.id == DocumentSplitProposal.file_id),
+        request,
     )
-    base = apply_owner_filter(base, request)
+    base = visible.filter(DocumentSplitProposal.status.in_(OPEN_STATUSES))
+    split = visible.filter(DocumentSplitProposal.status.in_(SPLIT_STATUSES))
 
-    counts: dict[str, int] = {"open": 0, "correct": 0, "wrong": 0, "later": 0}
+    counts: dict[str, int] = {"open": 0, "correct": 0, "wrong": 0, "later": 0, "split": split.count()}
     for verdict, n in (
         base.with_entities(DocumentSplitProposal.review, func.count(DocumentSplitProposal.id))
         .group_by(DocumentSplitProposal.review)
@@ -270,21 +369,31 @@ def list_split_proposals(
     ):
         counts["open" if verdict is None else verdict] = counts.get(verdict or "open", 0) + n
 
-    query = base
-    if status_filter != "all":
+    query = split if review == "split" else base
+    if status_filter != "all" and review != "split":
         query = query.filter(DocumentSplitProposal.status == status_filter)
     if review == "open":
         query = query.filter(DocumentSplitProposal.review.is_(None))
-    elif review != "all":
+    elif review not in ("all", "split"):
         query = query.filter(DocumentSplitProposal.review == review)
     total = query.count()
     rows = query.order_by(DocumentSplitProposal.file_id.desc()).offset(offset).limit(limit).all()
     user_id = get_current_owner_id(request)
     admin_tribes = _admin_tribes(db, user_id)
+    children = _children(db, request, [row.file_id for row, _ in rows if row.status in SPLIT_STATUSES])
     return {
         "counts": counts,
         "total": total,
-        "items": [_review_item(row, record, _can_review(db, record, user_id, admin_tribes)) for row, record in rows],
+        "items": [
+            _review_item(
+                row,
+                record,
+                _can_review(db, record, user_id, admin_tribes),
+                _can_apply(db, record, user_id),
+                children.get(row.file_id),
+            )
+            for row, record in rows
+        ],
     }
 
 
@@ -292,13 +401,9 @@ def list_split_proposals(
 @require_login
 def review_split_proposal(request: Request, file_id: int, body: SplitReviewRequest, db: DbSession) -> dict:
     """Store a verdict on one proposal. It changes neither the file nor the proposal itself."""
-    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
-    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
-    if record is None or row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No split proposal for this file")
-    user_id = get_current_owner_id(request)
-    if not _can_review(db, record, user_id, _admin_tribes(db, user_id)):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed to review this proposal")
+    row, record, user_id = _reviewable(db, request, file_id)
+    if row.status in SPLIT_STATUSES:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already split")
     row.review = body.review
     row.reviewed_by = user_id if body.review else None
     row.reviewed_at = datetime.now(timezone.utc) if body.review else None
@@ -308,7 +413,117 @@ def review_split_proposal(request: Request, file_id: int, body: SplitReviewReque
         close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
     db.commit()
     logger.info("Split proposal reviewed: file_id=%s review=%s", file_id, body.review)
-    return _review_item(row, record, True)
+    return _review_item(row, record, True, _can_apply(db, record, user_id))
+
+
+@router.get("/document-splits/{file_id}")
+@require_login
+def get_review_item(request: Request, file_id: int, db: DbSession) -> dict:
+    """Return one proposal as the review page shows it, for example while it is being recalculated."""
+    row, record, user_id = _reviewable(db, request, file_id)
+    children = _children(db, request, [file_id]) if row.status in SPLIT_STATUSES else {}
+    return _review_item(row, record, True, _can_apply(db, record, user_id), children.get(file_id))
+
+
+@router.put("/document-splits/{file_id}/parts")
+@require_login
+def set_split_parts(request: Request, file_id: int, body: SplitPartsRequest, db: DbSession) -> dict:
+    """Store the division a person chose by cutting and joining. The scan is not split yet.
+
+    Every page must be in a part, except pages the check itself left out (blank pages, separator sheets).
+    """
+    row, record, user_id = _reviewable(db, request, file_id, lock=True)
+    _require_editable(row)
+    _set_parts(row, body)
+    db.commit()
+    return _review_item(row, record, True, _can_apply(db, record, user_id))
+
+
+@router.post("/document-splits/{file_id}/recalculate", status_code=status.HTTP_202_ACCEPTED)
+@require_login
+def recalculate_split(request: Request, file_id: int, body: SplitRecalculateRequest, db: DbSession) -> dict:
+    """Ask for a new division of one scan. The answer replaces the proposal; the file is not changed.
+
+    Runs in a worker. Poll ``GET /document-splits/{file_id}`` until ``recalculating`` is false.
+    """
+    row, record, user_id = _reviewable(db, request, file_id, lock=True)
+    _require_editable(row)
+    data = load_data(row)
+    token = uuid.uuid4().hex
+    before = row.parts
+    data["recalc"] = {"token": token, "hint": body.hint, "requested_at": datetime.now(timezone.utc).isoformat()}
+    row.parts = json.dumps(data)
+    db.commit()
+    try:
+        recalculate_split_proposal.delay(file_id, token)
+    except Exception as exc:
+        logger.warning("Could not queue split recalculation for file_id=%s: %s", file_id, type(exc).__name__)
+        row.parts = before
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Could not start the recalculation"
+        ) from exc
+    logger.info("Split recalculation queued: file_id=%s hint=%s", file_id, body.hint)
+    return _review_item(row, record, True, _can_apply(db, record, user_id))
+
+
+@router.post("/document-splits/{file_id}/apply", status_code=status.HTTP_202_ACCEPTED)
+@require_login
+def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbSession) -> dict:
+    """Split one scan into the given parts now.
+
+    Each part becomes a new document of the scan's owner and goes through the normal processing and
+    delivery. The scan stays as it is. A second call for the same scan is refused.
+    """
+    from app.tasks.split_on_ingest import split_incoming_document
+    from app.utils.attention_items import KIND_SPLIT, close_for_file
+
+    row, record, user_id = _reviewable(db, request, file_id, lock=True)
+    if not _can_apply(db, record, user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner or an editor can split this scan"
+        )
+    _require_editable(row)
+    if len(body.parts) < 2:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A split needs two or more parts")
+    _set_parts(row, body)
+    db.flush()  # before the UPDATE below, or the commit would write the old status over it
+    data = load_data(row)
+    data.pop("apply_failed", None)
+    data.pop("recalc", None)
+    data["ingest"] = {
+        "manual": True,
+        "owner_id": record.owner_id,
+        "source_integration_id": record.source_integration_id,
+        "parts": [],
+    }
+    # Only one request may move the proposal on, so the scan is split once.
+    changed = (
+        db.query(DocumentSplitProposal)
+        .filter(DocumentSplitProposal.id == row.id, DocumentSplitProposal.status.notin_(LOCKED_STATUSES))
+        .update(
+            {
+                DocumentSplitProposal.status: "applying",
+                DocumentSplitProposal.parts: json.dumps(data),
+                DocumentSplitProposal.review: "correct",
+                DocumentSplitProposal.reviewed_by: user_id,
+                DocumentSplitProposal.reviewed_at: datetime.now(timezone.utc),
+            },
+            synchronize_session=False,
+        )
+    )
+    if not changed:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already being split")
+    close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
+    db.commit()
+    db.refresh(row)
+    try:
+        split_incoming_document.delay(file_id)
+    except Exception as exc:  # noqa: BLE001 - the request is stored; resume_stalled_splits picks it up
+        logger.warning("Could not queue the split of file_id=%s yet: %s", file_id, type(exc).__name__)
+    logger.info("Split by hand queued: file_id=%s parts=%s", file_id, len(body.parts))
+    return _review_item(row, record, True, True)
 
 
 # Page thumbnails: at most this many pdftoppm runs per process at once. Every authenticated
