@@ -1375,6 +1375,58 @@ class TestConnectionTestEndpoint:
         assert data["success"] is False
         assert "not yet supported" in data["message"]
 
+    @pytest.mark.parametrize(
+        ("status", "headers", "success", "text"),
+        [
+            (200, {"x-version": "3.6.3"}, True, "Paperless-ngx 3.6.3"),
+            (401, {}, False, "refused the token"),
+            (301, {"location": "https://paperless.example.com/"}, False, "another address"),
+            (200, {}, False, "no Paperless-ngx"),
+        ],
+    )
+    def test_test_paperless(self, int_client, status, headers, success, text):
+        """The test reads one document, never writes, and names what is wrong."""
+        import httpx
+
+        payload = {
+            "integration_type": "PAPERLESS",
+            "config": {"url": "https://paperless.example.com/"},
+            "credentials": {"api_token": "secret-token"},
+        }
+        with (
+            unittest.mock.patch("app.utils.network.is_private_ip", return_value=False),
+            unittest.mock.patch("httpx.get", return_value=httpx.Response(status, headers=headers)) as get,
+        ):
+            data = int_client.post("/api/integrations/test", json=payload).json()
+        assert data["success"] is success
+        assert text in data["message"]
+        assert get.call_args.args == ("https://paperless.example.com/api/documents/",)
+        assert get.call_args.kwargs["headers"] == {"Authorization": "Token secret-token"}
+        assert get.call_args.kwargs["follow_redirects"] is False
+
+    @pytest.mark.parametrize("integration_type", ["PAPERLESS", "WEBDAV"])
+    def test_test_private_host_needs_the_operators_permission(self, int_client, monkeypatch, integration_type):
+        """A private address is contacted only when the operator listed it, as when saving."""
+        import httpx
+
+        from app.config import settings
+
+        payload = {
+            "integration_type": integration_type,
+            "config": {"url": "http://192.168.1.10:8000"},
+            "credentials": {"api_token": "t", "username": "u", "password": "p"},
+        }
+        answer = httpx.Response(200, headers={"x-version": "3.6.3"})
+        with (
+            unittest.mock.patch("httpx.get", return_value=answer) as get,
+            unittest.mock.patch("httpx.request", return_value=answer) as request,
+        ):
+            monkeypatch.setattr(settings, "integration_allowed_private_hosts", "")
+            assert int_client.post("/api/integrations/test", json=payload).json()["success"] is False
+            assert not get.called and not request.called
+            monkeypatch.setattr(settings, "integration_allowed_private_hosts", "192.168.1.10")
+            assert int_client.post("/api/integrations/test", json=payload).json()["success"] is True
+
     def test_test_dropbox_missing_refresh_token(self, int_client):
         """Dropbox test with missing refresh_token returns failure."""
         payload = {

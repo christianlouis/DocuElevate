@@ -24,10 +24,33 @@ Scanner / mail / phone ──► DocuElevate ──► Paperless-ngx
    that may add documents and create correspondents (and, if you switch it on below, document types and tags).
    Paperless's API page does not state a minimum permission list for the upload, so start with a user that can
    add documents and widen only if the delivery step reports a permission error.
-2. **Add DocuElevate next to Paperless.** Add the DocuElevate services (see `docker-compose.yaml`; a lite image
-   is planned in issue #1539) to the same compose project or network. Paperless needs no change.
-3. **Add the destination.** In DocuElevate open *Setup, Destinations*, add *Paperless-ngx* and press
-   **Paperless-ngx (recommended settings)**. Enter the Paperless address and the token.
+2. **Add DocuElevate next to Paperless.** Add the [one-container image](../SingleContainer.md) to the
+   `docker-compose.yml` of your Paperless and run `docker compose up -d`. Paperless itself needs no change:
+
+   ```yaml
+   services:
+     docuelevate:
+       image: ghcr.io/christianlouis/docuelevate:lite
+       restart: unless-stopped
+       ports:
+         - "8001:8000"   # Paperless usually has 8000 already
+       environment:
+         EXTERNAL_HOSTNAME: "192.168.1.10:8001"          # the address you type into the browser
+         INTEGRATION_ALLOWED_PRIVATE_HOSTS: "webserver"  # the name of the Paperless service
+       volumes:
+         - docuelevate:/data
+
+   volumes:
+     docuelevate:
+   ```
+
+   `webserver` is the service name in Paperless's own Compose files. Without `INTEGRATION_ALLOWED_PRIVATE_HOSTS`
+   DocuElevate refuses the address, because it lies in a private network (see [The address
+   check](#the-address-check)). If Paperless runs on another machine, enter that machine's address instead.
+   Then open DocuElevate in the browser and follow the first-run setup.
+3. **Add the destination.** In DocuElevate open *Sources and destinations*, press *Add Integration*, choose
+   *Destination* and *Paperless NGX*, and press **Paperless-ngx (recommended settings)**. Enter the Paperless
+   address (here `http://webserver:8000`) and the token, press *Test Connection* and then *Save*.
 4. **Point your scanner at DocuElevate.** Follow the guide at `/setup/scanner` in the app. Use separator sheets
    (`/account/separator-sheets`) when you scan stacks.
 5. **Send a test scan** and open the document in Paperless. Title, date, correspondent, document type and tags
@@ -76,8 +99,15 @@ correspondent, DocuElevate reads the result, and delivering the same file again 
 Paperless-ngx 3.x accepts a file it already has and stores it twice (2.x rejected it). DocuElevate therefore asks
 Paperless for the file's checksum before each upload and skips the delivery when the document is already there.
 
+A complete rescan of a letter with missing pages is added to the existing document as a new version (Paperless-ngx
+3.x, checked on 2026-12-22 against 3.6.3). See [Missing pages and rescans](MissingPagesAndRescans.md).
+
+On 2026-12-22 this guide was followed step by step with the one-container image and Paperless-ngx 3.6.3.
+
 ## The address check
 
 The Paperless address is checked with the same rule as every self-hosted destination when you save it and
-again before each upload. An address inside your own network is allowed only where that setting already allows
-it; this guide does not change the rule.
+again before each upload. An address inside your own network is refused until you list it in
+`INTEGRATION_ALLOWED_PRIVATE_HOSTS`: host names, IP addresses or ranges, separated by commas. List only what you
+need, because every person with an account can then add destinations at these addresses. Restart DocuElevate after a
+change.

@@ -543,8 +543,19 @@ def _upload_sftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], tas
     return {"status": "Completed", "sftp_host": host, "sftp_path": remote_path}
 
 
-def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
-    """Upload *file_path* to a Paperless-ngx instance using per-user API token."""
+def _upload_paperless(
+    file_path: str,
+    cfg: dict[str, Any],
+    creds: dict[str, Any],
+    task_id: str,
+    *,
+    file_id: int | None = None,
+    integration_id: int | None = None,
+) -> dict[str, Any]:
+    """Upload *file_path* to a Paperless-ngx instance using per-user API token.
+
+    A complete rescan goes to the document of the scan it replaces, as a new version, when Paperless can do that.
+    """
     import time
 
     import requests as _requests
@@ -559,6 +570,7 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
         read_task_outcome,
         wait_for_document_by_checksum,
     )
+    from app.utils.paperless_versions import rescan_target, send_version, update_fields
 
     # The destination form stores the address as "url"; older configs use "host".
     host = (cfg.get("host") or cfg.get("url") or "").rstrip("/")
@@ -604,17 +616,38 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
     from app.tasks.upload_to_paperless import _handover
 
     handover = _handover(metadata, filename, task_id, cfg=cfg, host=host, headers=headers)
-    try:
+    notes = [handover.note] if handover.note else []
+    replaced = rescan_target(file_id, integration_id, host)
+    version_of: int | None = None
+    if replaced is not None:
         with open(file_path, "rb") as fh:
-            resp = _requests.post(
-                post_url,
-                headers=headers,
-                files={"document": (filename, fh, "application/pdf")},
-                data=handover.data,
-                timeout=upload_timeout,
+            version_task = send_version(
+                host,
+                headers,
+                replaced[0],
+                replaced[1],
+                (filename, fh, "application/pdf"),
+                file_checksums(file_path),
+                upload_timeout,
+                paperless_poll_delays(),
             )
-        resp.raise_for_status()
-        raw_task_id = resp.text.strip().strip('"').strip("'")
+        if version_task is None:
+            notes.append("Paperless could not add a version to the replaced scan, so this is a new document")
+        else:
+            version_of, raw_task_id = replaced[0], version_task
+            doc_id = None if version_task else version_of
+    try:
+        if version_of is None:
+            with open(file_path, "rb") as fh:
+                resp = _requests.post(
+                    post_url,
+                    headers=headers,
+                    files={"document": (filename, fh, "application/pdf")},
+                    data=handover.data,
+                    timeout=upload_timeout,
+                )
+            resp.raise_for_status()
+            raw_task_id = resp.text.strip().strip('"').strip("'")
     except _requests.exceptions.ReadTimeout:
         # Paperless may still have accepted the file. Only let the task retry
         # when the document does not show up, so a retry cannot duplicate it.
@@ -659,6 +692,11 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     if doc_id is None:
         raise TimeoutError(f"Paperless task {raw_task_id} did not complete within {sum(poll_delays):.0f} seconds")
+    if version_of is not None:
+        # The task names the version. Links, title and custom fields belong to the document that holds it.
+        doc_id = version_of
+        update_fields(host, headers, doc_id, handover.data)
+        notes.append("added as a new version of the replaced scan")
 
     custom_fields = {}
     mapping = cfg.get("custom_fields_mapping")
@@ -695,8 +733,8 @@ def _upload_paperless(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
     logger.info("[%s] Paperless upload complete: doc_id=%s", task_id, doc_id)
     result = {"status": "Completed", "paperless_host": host, "paperless_document_id": doc_id}
-    if handover.note:
-        result["note"] = handover.note
+    if notes:
+        result["note"] = "; ".join(notes)
     return result
 
 
@@ -1673,7 +1711,7 @@ def upload_to_user_integration(
         elif itype == IntegrationType.NOTION:
             result = handler(file_path, cfg, creds, task_id, file_id=file_id)
             notion_page_created = True
-        elif itype == IntegrationType.EMAIL:
+        elif itype in (IntegrationType.EMAIL, IntegrationType.PAPERLESS):
             result = handler(file_path, cfg, creds, task_id, file_id=file_id, integration_id=integration_id)
         else:
             result = handler(file_path, cfg, creds, task_id)
@@ -1699,6 +1737,8 @@ def upload_to_user_integration(
                 and isinstance(result.get("message_size_bytes"), int)
             ):
                 progress_message += f" ({result['delivery_mode']}, {result['message_size_bytes']} bytes)"
+            if isinstance(result, dict) and result.get("note"):
+                progress_message += f" ({result['note']})"
         if progress_status == "success":
             record_destination_link(
                 file_id, f"user_integration_{integration_id}", build_destination_link(itype, cfg, result)

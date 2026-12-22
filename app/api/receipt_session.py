@@ -8,11 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.api.financial_accounts import owned_account
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord
 from app.tasks.agent_sidecar import queue_sidecar_refresh
+from app.tasks.bank_statements import read_bank_statement
 from app.utils import receipt_session as rs
+from app.utils.financial_accounts import link_statement
 from app.utils.receipt_inbox import queue_after_confirm
 from app.utils.start_page import own_files
 from app.utils.tax_categories import PURPOSES
@@ -37,6 +40,16 @@ class ReminderBody(BaseModel):
     enabled: bool
     weekday: int = Field(default=rs.DEFAULT_WEEKDAY, ge=0, le=6)
     week: int = Field(default=rs.DEFAULT_WEEK, ge=1, le=5)
+
+
+class AccountMonthBody(BaseModel):
+    """What the person says about one account in this month; a field left out keeps its value."""
+
+    model_config = ConfigDict(extra="forbid")
+    not_needed: bool | None = None
+    upload_hash: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", description="SHA-256 of the statement that is uploaded next"
+    )
 
 
 def _me(request: Request) -> str:
@@ -66,6 +79,37 @@ def put_reminder(request: Request, body: ReminderBody, db: DbSession) -> dict[st
 def get_month(request: Request, month: Month, db: DbSession) -> dict[str, Any]:
     """Statements, the month's documents in groups with their suggestions, and the summary."""
     return rs.session(db, _own(request, db), _me(request), month)
+
+
+@router.put("/{month}/accounts/{account_id}")
+@require_login
+def set_account_month(
+    request: Request, month: Month, account_id: int, body: AccountMonthBody, db: DbSession
+) -> dict[str, Any]:
+    """Say that no statement is needed, or announce the file that is uploaded for this account and month.
+
+    The announced document is linked as soon as it is processed; if it is there already, at once.
+    """
+    me = _me(request)
+    note = rs.month_note(db, owned_account(db, me, account_id), month)
+    if body.not_needed is not None:
+        note.not_needed = body.not_needed
+    if body.upload_hash:
+        note.upload_hash, note.not_needed = body.upload_hash, False
+        db.flush()
+        record = (
+            db.query(FileRecord)
+            .filter(
+                FileRecord.owner_id == me, FileRecord.filehash == body.upload_hash, FileRecord.is_duplicate.is_(False)
+            )
+            .first()
+        )
+        if record is not None and link_statement(db, record) is not None:
+            db.commit()
+            read_bank_statement.delay(record.id)
+    db.commit()
+    row = next((r for r in rs.statements(db, me, month) if r["account_id"] == account_id), None)
+    return {"state": row["state"] if row else None}
 
 
 @router.post("/{month}/confirm")

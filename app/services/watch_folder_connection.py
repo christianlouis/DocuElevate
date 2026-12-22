@@ -4,6 +4,7 @@ import ftplib
 import io
 import ipaddress
 import json
+import os
 import re
 import ssl
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from app.utils.i18n import translate
 from app.utils.network import find_blocked_integration_host
 
 _TIMEOUT = 10
+_CHECK_LOCAL = "_check_local"
 _GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
 _Config = dict[str, Any]
 
@@ -41,8 +43,13 @@ def _http_failure(status: int) -> str:
     return "unreachable"
 
 
+def _one_container() -> bool:
+    """Return whether web app and worker run in the same container (set by docker/lite/entrypoint.sh)."""
+    return os.environ.get("DOCUELEVATE_EDITION") == "lite"
+
+
 def _local(cfg: _Config, creds: _Config) -> str:
-    # The worker may have different mounts. Never stat or enumerate an API-host path.
+    # The worker may have different mounts, so the API only looks at the folder when both share one container.
     path = _text(cfg, "folder_path")
     if not path:
         return "local_missing"
@@ -53,7 +60,12 @@ def _local(cfg: _Config, creds: _Config) -> str:
         or any(not part or sanitize_filename(part) != part for part in parts[1:])
     ):
         return "local_invalid"
-    return "local_valid"
+    if not cfg.get(_CHECK_LOCAL):
+        return "local_valid"
+    # The worker lists the folder and opens its files, so it needs both permissions.
+    if not os.path.isdir(path):
+        return "local_not_found"
+    return "local_ok" if os.access(path, os.R_OK | os.X_OK) else "local_unreadable"
 
 
 def _dropbox(cfg: _Config, creds: _Config) -> str:
@@ -366,8 +378,14 @@ _CHECKS: dict[str, Callable[[_Config, _Config], str]] = {
 }
 
 
-def check_watch_folder(config: _Config | None, credentials: _Config | None, locale: str) -> dict[str, Any]:
-    """Return a localized, secret-free result for a saved or proposed Watch Folder."""
+def check_watch_folder(
+    config: _Config | None, credentials: _Config | None, locale: str, *, is_admin: bool = False
+) -> dict[str, Any]:
+    """Return a localized, secret-free result for a saved or proposed Watch Folder.
+
+    Whether a local folder exists is only told to administrators, and only in the one-container image, where web app
+    and worker see the same files. Everyone else gets a check of the path format.
+    """
     cfg = config if isinstance(config, dict) else {}
     source = str(cfg.get("source_type", "local")).lower()
     provider, code = "", "unknown_source"
@@ -375,7 +393,10 @@ def check_watch_folder(config: _Config | None, credentials: _Config | None, loca
     if check:
         provider = translate(f"integrations.source_{source}", locale)
         try:
-            code = check({**cfg, "source_type": source}, credentials if isinstance(credentials, dict) else {})
+            code = check(
+                {**cfg, "source_type": source, _CHECK_LOCAL: is_admin and _one_container()},
+                credentials if isinstance(credentials, dict) else {},
+            )
         except (ValueError, TypeError):
             code = "incomplete"
         except ImportError:
@@ -384,7 +405,7 @@ def check_watch_folder(config: _Config | None, credentials: _Config | None, loca
             # SDK errors can include credentials, raw URLs, paths and response bodies.
             code = "unreachable"
     return {
-        "success": code in {"folder_ok", "account_ok", "bucket_ok", "local_valid"},
+        "success": code in {"folder_ok", "account_ok", "bucket_ok", "local_valid", "local_ok"},
         "code": code,
         "message": translate(f"integrations.watch_test_{code}", locale, provider=provider),
     }

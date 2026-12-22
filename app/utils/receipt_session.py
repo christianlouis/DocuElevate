@@ -21,13 +21,16 @@ from typing import Any
 from sqlalchemy.orm import Query, Session
 
 from app.models import (
+    BankLine,
     FileRecord,
     FinancialAccount,
     FinancialAccountDocument,
+    FinancialAccountMonth,
     ReceiptMonth,
     ReceiptReminder,
     TaxItem,
 )
+from app.utils.financial_accounts import statement_source
 from app.utils.paperless_fields import document_date
 from app.utils.upcoming import _correspondent
 
@@ -88,25 +91,51 @@ def _expected(account: FinancialAccount, filed: list[str], month: str) -> bool:
     return False
 
 
+def _filed_months(db: Session, account: FinancialAccount) -> dict[str, int]:
+    """Month → document of the statements filed for *account*.
+
+    One PDF can report on several accounts but is linked to one; for the others its lines show that it is there.
+    """
+    links = db.query(FinancialAccountDocument.statement_month, FinancialAccountDocument.file_id).filter(
+        FinancialAccountDocument.owner_id == account.owner_id, FinancialAccountDocument.statement_month.isnot(None)
+    )
+    own = links.filter(FinancialAccountDocument.account_id == account.id)
+    files = db.query(BankLine.file_id).filter(BankLine.account_id == account.id, BankLine.file_id.isnot(None))
+    shared = links.filter(FinancialAccountDocument.file_id.in_(files.distinct()))
+    return {str(month): int(file_id) for month, file_id in [*shared.all(), *own.all()]}
+
+
 def statements(db: Session, owner_id: str, month: str) -> list[dict[str, Any]]:
-    """One row per account of the person (not rejected): is the statement of *month* there?"""
+    """One row per confirmed account of the person that gets a statement for *month*.
+
+    ``state`` is ``filed``, ``uploaded`` (chosen in the checklist, still being processed), ``not_needed`` or
+    ``missing``.
+    """
     rows = []
     accounts = (
         db.query(FinancialAccount)
-        .filter(FinancialAccount.owner_id == owner_id, FinancialAccount.status != "rejected")
+        .filter(FinancialAccount.owner_id == owner_id, FinancialAccount.status == "confirmed")
         .order_by(FinancialAccount.institution, FinancialAccount.id)
         .all()
     )
+    notes = {
+        int(note.account_id): note
+        for note in db.query(FinancialAccountMonth)
+        .filter(FinancialAccountMonth.owner_id == owner_id, FinancialAccountMonth.month == month)
+        .all()
+    }
     for account in accounts:
-        filed = [
-            m
-            for (m,) in db.query(FinancialAccountDocument.statement_month)
-            .filter(FinancialAccountDocument.account_id == account.id, FinancialAccountDocument.owner_id == owner_id)
-            .all()
-            if m
-        ]
-        if not _expected(account, filed, month):
+        filed = _filed_months(db, account)
+        if not _expected(account, list(filed), month):
             continue
+        note = notes.get(int(account.id))
+        state = "missing"
+        if month in filed:
+            state = "filed"
+        elif note is not None and note.not_needed:
+            state = "not_needed"
+        elif note is not None and note.upload_hash:
+            state = "uploaded"
         rows.append(
             {
                 "account_id": account.id,
@@ -114,10 +143,26 @@ def statements(db: Session, owner_id: str, month: str) -> list[dict[str, Any]]:
                 "label": account.label or "",
                 "last4": account.number_last4 or "",
                 "kind": account.kind,
-                "present": month in filed,
+                "state": state,
+                "present": state == "filed",
+                "file_id": filed.get(month),
+                "source": statement_source(account),
             }
         )
     return rows
+
+
+def month_note(db: Session, account: FinancialAccount, month: str) -> FinancialAccountMonth:
+    """The stored note about one month of an account; a new one is added to the session."""
+    note = (
+        db.query(FinancialAccountMonth)
+        .filter(FinancialAccountMonth.account_id == account.id, FinancialAccountMonth.month == month)
+        .first()
+    )
+    if note is None:
+        note = FinancialAccountMonth(account_id=account.id, owner_id=account.owner_id, month=month, not_needed=False)
+        db.add(note)
+    return note
 
 
 # --------------------------------------------------------------------------- step 2: the month's documents
@@ -205,7 +250,7 @@ def session(db: Session, owner_query: Query, owner_id: str, month: str) -> dict[
             "tax": len(groups["tax"]),
             "to_confirm": open_items,
             "unclear": len(groups["unclear"]),
-            "missing_statements": [a for a in accounts if not a["present"]],
+            "missing_statements": [a for a in accounts if a["state"] in ("missing", "uploaded")],
         },
     }
 
@@ -359,14 +404,16 @@ def reminder_text(db: Session, owner_id: str, month: str, locale: str | None, ba
     """Subject and body of the reminder: the accounts whose statement is still missing, and the link."""
     from app.utils.i18n import translate
 
-    missing = [a for a in statements(db, owner_id, month) if not a["present"]]
+    # Names only: account numbers, also shortened ones, never go into a mail or a notification.
+    names = [
+        a["label"] or " ".join([a["institution"], translate(f"financial_accounts.kind_{a['kind']}", locale)]).strip()
+        for a in statements(db, owner_id, month)
+        if a["state"] in ("missing", "uploaded")
+    ]
     title = translate("receipts.reminder_title", locale, month=month)
     lines = [translate("receipts.reminder_intro", locale, month=month)]
-    if missing:
-        lines.append(translate("receipts.reminder_missing", locale))
-        for account in missing:
-            name = " ".join(p for p in (account["institution"], account["label"]) if p) or account["kind"]
-            lines.append(f"- {name}" + (f" (…{account['last4']})" if account["last4"] else ""))
+    if names:
+        lines.append(translate("receipts.reminder_missing", locale, month=month) + " " + ", ".join(names))
     lines.append(f"{base_url.rstrip('/')}/receipts/{month}")
     return title, "\n".join(lines)
 

@@ -67,6 +67,40 @@ function receiptsMonth(month, locale, labels) {
       }
     },
 
+    accountName(a) {
+      return [a.institution, a.label].filter(Boolean).join(' ') + (a.last4 ? ' …' + a.last4 : '');
+    },
+
+    async accountMonth(a, body) {
+      const saved = await this.send('/api/receipt-months/' + this.month + '/accounts/' + a.account_id, 'PUT', body);
+      if (saved) await this.load();
+      return saved;
+    },
+
+    // The hash makes the file count for this account and month even if its number cannot be read.
+    async uploadStatement(a, input) {
+      const file = input.files[0];
+      if (!file) return;
+      this.error = false;
+      this.busy = true;
+      try {
+        const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+        const form = new FormData();
+        form.append('file', file);
+        const response = await fetch('/api/ui-upload', {
+          method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() }, body: form,
+        });
+        if (!response.ok) throw new Error();
+        await this.accountMonth(a, { upload_hash: hash });
+      } catch {
+        this.error = true;
+      } finally {
+        this.busy = false;
+        input.value = '';
+      }
+    },
+
     async confirmGroup(purpose) {
       if (await this.send('/api/receipt-months/' + this.month + '/confirm', 'POST', { purpose })) await this.load();
     },

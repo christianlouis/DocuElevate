@@ -8,11 +8,12 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
+from app.tasks.bank_statements import read_bank_statement
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import known_names, log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
-from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
+from app.utils.ai_provider import OllamaProvider, get_ai_provider, is_ai_provider_configured
 from app.utils.ai_quality import (
     allow_unbound_document,
     default_level,
@@ -28,6 +29,7 @@ from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_fact
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
+from app.utils.financial_accounts import link_statement
 from app.utils.i18n import translate
 from app.utils.image_description import (
     ImageDescription,
@@ -58,11 +60,38 @@ from app.utils.user_scope import has_file_role
 logger = logging.getLogger(__name__)
 
 
+def _sample_by_characters(text: str, max_tokens: int) -> tuple[str, int, int]:
+    """Keep the start and the end of a long document, cut at line ends, without a tokenizer.
+
+    Three characters per token is a careful estimate, so the request stays bounded.
+    """
+    char_limit = max_tokens * 3
+    if len(text) <= char_limit:
+        estimated = (len(text) + 2) // 3
+        return text, estimated, estimated
+    tail_size = char_limit // 8
+    marker = "\n\n[Document ending]\n"
+    head = text[: char_limit - tail_size - len(marker)]
+    tail = text[-tail_size:]
+    # Do not stop in the middle of a sentence, unless the document has no usable line breaks.
+    line_end = head.rfind("\n")
+    if line_end > len(head) // 2:
+        head = head[:line_end]
+    line_start = tail.find("\n")
+    if 0 <= line_start < len(tail) // 2:
+        tail = tail[line_start + 1 :]
+    sampled = head + marker + tail
+    return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
+
+
 def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[str, int, int]:
     """Fit long documents into the metadata prompt while retaining coverage."""
     if not text:
         return text, 0, 0
     max_tokens = max(1000, int(max_tokens))
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return _sample_by_characters(text, max_tokens)
     try:
         import tiktoken
 
@@ -84,17 +113,7 @@ def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[s
         sampled_tokens = encoding.encode("".join(parts))[:max_tokens]
         return encoding.decode(sampled_tokens), original_count, len(sampled_tokens)
     except Exception:  # noqa: BLE001
-        # A conservative character fallback keeps the LLM request bounded even
-        # when the optional tokenizer is unavailable.
-        char_limit = max_tokens * 3
-        if len(text) <= char_limit:
-            estimated = (len(text) + 2) // 3
-            return text, estimated, estimated
-        tail_size = char_limit // 8
-        marker = "\n\n[Document ending]\n"
-        head_size = char_limit - tail_size - len(marker)
-        sampled = text[:head_size] + marker + text[-tail_size:]
-        return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
+        return _sample_by_characters(text, max_tokens)
 
 
 def _task_choice(file_id: int | None, requested: str | None) -> tuple[str, dict[str, str] | None, str | None] | None:
@@ -204,6 +223,21 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
 
 
+def _link_statement(file_id: int | None) -> None:
+    """Tick the statement in the monthly checklist (#1630) and read its lines (#1632). Never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            link = link_statement(db, record) if record is not None else None
+            db.commit()
+        if link is not None:
+            read_bank_statement.delay(file_id)
+    except Exception as exc:  # noqa: BLE001 - the document itself must go on
+        logger.warning("Could not link file %s to an account (%s)", file_id, type(exc).__name__)
+
+
 def _store_protection_level(file_id: int | None, metadata: dict, raw_level: object) -> None:
     """Classify the document (#1577). On failure it stays unclassified, which agents treat as D2."""
     if file_id is None:
@@ -256,10 +290,20 @@ def _describe_pictures(
     code = (language or "en").strip().lower()[:2]
     try:
         provider = build_user_provider(own) if own else get_ai_provider()
+        vision_model = settings.image_description_model or model
+        if isinstance(provider, OllamaProvider) and not provider.sees_images(vision_model):
+            log_task_progress(
+                task_id,
+                "describe_images",
+                "skipped",
+                translate("image_description.no_vision", model=vision_model),
+                file_id=file_id,
+            )
+            return None, original_name
         description = describe_document(
             path,
             provider,
-            settings.image_description_model or model,
+            vision_model,
             original_name=original_name,
             language=LANGUAGE_NAMES.get(code, code),
         )
@@ -524,6 +568,7 @@ def extract_metadata_with_gpt(
         _store_facts(file_id, metadata, raw_facts)
         _store_tax(file_id, metadata, raw_tax)
         _store_protection_level(file_id, metadata, raw_level)
+        _link_statement(file_id)
         _assign_projects(file_id, metadata, cleaned_text)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(

@@ -8,7 +8,7 @@ Starts nothing by itself: run the container first, for example
 
 The script waits for readiness, signs in as the bootstrap admin, uploads a
 one-page PDF and waits until processing is completed and the text was extracted.
-It needs only ``requests`` and ``reportlab`` (both in requirements.txt).
+It needs only ``requests`` and ``reportlab`` (``pip install requests reportlab``).
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import io
 import re
 import sys
 import time
+from typing import Any
 
 import requests
 from reportlab.pdfgen import canvas
@@ -37,14 +38,20 @@ def _csrf(html: str) -> str:
     raise RuntimeError("no CSRF token found in page")
 
 
-def _sample_pdf() -> bytes:
-    """Build a small text PDF so the test needs no fixture file."""
+def _sample_pdf(number: str) -> bytes:
+    """Build a small text PDF with a number of its own, so a second run is not taken for a duplicate."""
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer)
-    pdf.drawString(72, 750, "Stadtwerke Musterstadt - Rechnung Nr. 4711 vom 20.12.2026")
+    pdf.drawString(72, 750, f"Stadtwerke Musterstadt - Rechnung Nr. {number} vom 20.12.2026")
     pdf.drawString(72, 730, "Betrag: 42,00 EUR")
     pdf.save()
     return buffer.getvalue()
+
+
+def _files(session: requests.Session, base: str) -> list[dict[str, Any]]:
+    """Return the newest files of the signed-in user."""
+    listing = session.get(f"{base}/api/files", params={"per_page": 10}, timeout=10).json()
+    return listing.get("files") or listing.get("items") or []
 
 
 def main() -> int:
@@ -54,6 +61,9 @@ def main() -> int:
     parser.add_argument("--username", default="admin")
     parser.add_argument("--password", required=True)
     parser.add_argument("--timeout", type=int, default=300, help="seconds to wait in total")
+    parser.add_argument(
+        "--expect-files", type=int, default=0, help="files that must already be there, to check that data survived"
+    )
     args = parser.parse_args()
     base = args.base_url.rstrip("/")
     deadline = time.monotonic() + args.timeout
@@ -84,10 +94,17 @@ def main() -> int:
         return 1
     print("ok: signed in")
 
+    known = {item["id"] for item in _files(session, base)}
+    if len(known) < args.expect_files:
+        print(f"FAIL: expected at least {args.expect_files} files from an earlier run, found {len(known)}")
+        return 1
+    print(f"ok: {len(known)} files from earlier runs")
+
+    number = str(time.time_ns())
     token = _csrf(session.get(f"{base}/upload", timeout=10).text)
     response = session.post(
         f"{base}/api/ui-upload",
-        files={"file": ("smoke-test.pdf", _sample_pdf(), "application/pdf")},
+        files={"file": ("smoke-test.pdf", _sample_pdf(number), "application/pdf")},
         headers={"X-CSRF-Token": token},
         timeout=60,
     )
@@ -97,16 +114,16 @@ def main() -> int:
     print(f"ok: uploaded ({response.status_code})")
 
     while time.monotonic() < deadline:
-        listing = session.get(f"{base}/api/files", params={"per_page": 5}, timeout=10).json()
-        items = listing.get("files") or listing.get("items") or []
-        if items:
-            detail = session.get(f"{base}/api/files/{items[0]['id']}", timeout=10).json()
+        for item in _files(session, base):
+            if item["id"] in known:
+                continue
+            detail = session.get(f"{base}/api/files/{item['id']}", timeout=10).json()
             status = detail.get("processing_status") or {}
             if status.get("has_errors"):
                 print(f"FAIL: processing reported errors: {status}")
                 return 1
-            if status.get("status") == "completed" and "4711" in (detail.get("text_excerpt") or ""):
-                print(f"ok: file {items[0]['id']} processed, text extracted")
+            if status.get("status") == "completed" and number in (detail.get("text_excerpt") or ""):
+                print(f"ok: file {item['id']} processed, text extracted")
                 return 0
         time.sleep(5)
     print("FAIL: document was not processed in time")

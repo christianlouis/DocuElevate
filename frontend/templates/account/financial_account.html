@@ -1,0 +1,121 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("bank_lines.title") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+{% set labels = {
+  "not_found": _("bank_lines.not_found"), "document": _("bank_lines.document"),
+  "read_queued": _("bank_lines.read_queued"), "read_nothing": _("bank_lines.read_nothing"),
+  "preview": _("bank_lines.preview"), "preview_pending": _("bank_lines.preview_pending"),
+  "preview_unreadable": _("bank_lines.preview_unreadable"), "imported": _("bank_lines.imported"),
+  "sources": {"fints": _("bank_lines.source.fints"), "csv": _("bank_lines.source.csv"), "camt": _("bank_lines.source.camt"),
+              "mt940": _("bank_lines.source.mt940"), "pdf": _("bank_lines.source.pdf")},
+  "errors": {"empty": _("bank_lines.error.empty"), "too_large": _("bank_lines.error.too_large"),
+             "not_an_export": _("bank_lines.error.not_an_export"), "unknown_format": _("bank_lines.error.unknown_format"),
+             "no_lines": _("bank_lines.error.no_lines"), "mapping_incomplete": _("bank_lines.error.mapping_incomplete"),
+             "other_account": _("bank_lines.error.other_account"), "other": _("bank_lines.error.other")}
+} %}
+<script src="/static/js/financial-account.js"></script>
+<div class="max-w-4xl" x-data="financialAccount({{ account_id }}, {{ labels | tojson | forceescape }})">
+  <p class="mb-2 text-sm"><a class="text-blue-600 hover:underline" href="/account/financial-accounts">← {{ _("bank_lines.back") }}</a></p>
+  {{ ui.page_header(_("bank_lines.title"), subtitle=_("bank_lines.intro"), icon="fas fa-building-columns") }}
+  <p class="mb-4 text-lg font-semibold text-gray-900" x-show="account" x-text="name()"></p>
+  <p role="alert" class="mb-4 text-sm text-red-700" x-show="error && !account" x-text="error"></p>
+
+  <div x-show="account" x-cloak>
+    <p class="text-sm text-gray-600" x-show="!book.months.length">{{ _("bank_lines.none") }}</p>
+    <div x-show="book.months.length">
+      <div class="flex flex-wrap items-center gap-4 text-sm text-gray-700">
+        <label>{{ _("bank.month") }}
+          <select x-model="book.month" @change="load(book.month)" class="ml-1 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900">
+            <template x-for="m in book.months" :key="m"><option :value="m" x-text="m" :selected="m === book.month"></option></template>
+          </select>
+        </label>
+        <span>{{ _("bank_lines.sum_in") }} <span x-text="sum(1)"></span></span>
+        <span>{{ _("bank_lines.sum_out") }} <span x-text="sum(-1)"></span></span>
+      </div>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead><tr class="border-b border-gray-200 text-xs text-gray-600">
+            <th scope="col" class="py-1 pr-3">{{ _("bank.col_date") }}</th>
+            <th scope="col" class="py-1 pr-3">{{ _("bank.col_who") }}</th>
+            <th scope="col" class="py-1 pr-3">{{ _("bank_lines.col_source") }}</th>
+            <th scope="col" class="py-1 text-right">{{ _("bank.col_amount") }}</th>
+          </tr></thead>
+          <tbody>
+            <template x-for="line in book.lines" :key="line.id">
+              <tr class="border-b border-gray-100 align-top">
+                <td class="whitespace-nowrap py-2 pr-3" x-text="day(line.booking_date)"></td>
+                <td class="py-2 pr-3"><span class="block break-words font-medium" x-text="line.counterparty || ''"></span>
+                  <span class="block break-words text-xs text-gray-600" x-text="line.reference || ''"></span></td>
+                <td class="whitespace-nowrap py-2 pr-3 text-xs">
+                  <a class="text-blue-600 hover:underline" x-show="line.file_id" :href="'/files/' + line.file_id" x-text="labels.document"></a>
+                  <span class="text-gray-600" x-show="!line.file_id" x-text="labels.sources[line.source] || ''"></span></td>
+                <td class="whitespace-nowrap py-2 text-right font-medium" x-text="money(line.amount_cents, line.currency)"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mt-4 space-y-4">
+    <div>
+      <p role="alert" class="break-words text-sm text-red-700" x-show="error" x-text="error"></p>
+      <div role="status" class="text-sm font-medium text-gray-900"><template x-for="(note, i) in notes" :key="i"><p x-text="note"></p></template></div>
+    </div>
+    {% call ui.card(_("bank_lines.read_title")) %}
+      <p class="mb-3 text-sm text-gray-600">{{ _("bank_lines.read_help") }}</p>
+      {{ ui.button(_("bank_lines.read_button"), variant="secondary", attrs={"@click": "readStatements()", ":disabled": "busy"}) }}
+    {% endcall %}
+
+    {% call ui.card(_("bank_lines.import_title")) %}
+      <p class="mb-3 text-sm text-gray-600">{{ _("bank_lines.import_help") }}</p>
+      <form @submit.prevent="send(false)">
+        <label class="block text-sm font-medium text-gray-700">{{ _("bank_lines.choose_file") }}
+          <input type="file" x-ref="file" accept=".csv,.txt,.xml,.sta,.mta,.940,text/csv,application/xml" class="{{ field }}" @change="reset()">
+        </label>
+        <div class="mt-3" x-show="columns.length" x-cloak>
+          <p class="text-sm text-gray-700">{{ _("bank_lines.mapping_help") }}</p>
+          <div class="mt-2 overflow-x-auto"><table class="text-left text-xs text-gray-700">
+            <thead><tr><template x-for="(c, i) in columns" :key="i"><th scope="col" class="border border-gray-200 px-2 py-1" x-text="c"></th></template></tr></thead>
+            <tbody><template x-for="(row, r) in sample" :key="r"><tr><template x-for="(cell, i) in row" :key="i"><td class="border border-gray-200 px-2 py-1" x-text="cell"></td></template></tr></template></tbody>
+          </table></div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            {% for name in ("date", "amount", "debit", "credit", "value_date", "counterparty", "reference", "currency") %}
+            <label class="block text-sm font-medium text-gray-700">{{ _("bank_lines.map." ~ name) }}
+              <select x-model="mapping.{{ name }}" class="{{ field }}">
+                <option value="">{{ _("bank_lines.map.nothing") }}</option>
+                <template x-for="(c, i) in columns" :key="i"><option :value="c" x-text="c"></option></template>
+              </select>
+            </label>
+            {% endfor %}
+          </div>
+          <label class="mt-3 flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" class="h-4 w-4" x-model="mapping.invert"> {{ _("bank_lines.map.invert") }}</label>
+        </div>
+        <template x-if="preview">
+          <div class="mt-3 text-sm text-gray-700">
+            <ul class="divide-y divide-gray-100 rounded border border-gray-200">
+              <template x-for="(line, i) in preview.sample" :key="i">
+                <li class="flex flex-wrap gap-x-3 px-3 py-2">
+                  <span class="w-24" x-text="day(line.booking_date)"></span>
+                  <span class="min-w-0 flex-1 break-words" x-text="line.counterparty || line.reference || ''"></span>
+                  <span x-text="money(line.amount_cents, line.currency)"></span>
+                </li>
+              </template>
+            </ul>
+            <p class="mt-1 text-xs text-gray-600">{{ _("bank_lines.check_signs") }}</p>
+          </div>
+        </template>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+          {{ ui.button(_("bank_lines.check"), type="submit", variant="secondary", attrs={":disabled": "busy"}) }}
+          <button type="button" class="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50" x-show="preview && preview.new" :disabled="busy" @click="send(true)">{{ _("bank_lines.apply") }}</button>
+          <button type="button" class="text-sm text-gray-600 hover:underline" x-show="account && account.csv_mapping" :disabled="busy" @click="forgetMapping()">{{ _("bank_lines.forget_mapping") }}</button>
+        </div>
+      </form>
+    {% endcall %}
+    </div>
+  </div>
+</div>
+{% endblock %}

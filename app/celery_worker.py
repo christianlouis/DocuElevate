@@ -22,6 +22,7 @@ from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
+from app.tasks.bank_statements import read_bank_statement  # noqa: F401
 from app.tasks.batch_tasks import (  # noqa: F401
     backfill_missing_metadata,
     cleanup_temp_files,
@@ -67,7 +68,11 @@ from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
 from app.tasks.process_with_ocr import process_with_ocr  # noqa: F401
-from app.tasks.projects import match_project_documents, suggest_projects_for_all, suggest_projects_for_owner  # noqa: F401
+from app.tasks.projects import (  # noqa: F401
+    match_project_documents,
+    suggest_projects_for_all,
+    suggest_projects_for_owner,
+)
 from app.tasks.protection_backfill import run_protection_backfill  # noqa: F401
 from app.tasks.receipt_reminders import send_receipt_reminders  # noqa: F401
 from app.tasks.reconcile_file_privacy import reconcile_file_privacy  # noqa: F401

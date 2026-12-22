@@ -1,0 +1,92 @@
+{
+  "comment": "CSV exports of common institutions (#1632). 'match' are the column names that identify a format, compared without case, spaces and punctuation. 'only' keeps rows whose column has one of these values, 'skip' drops rows with one of these values. 'invert' is for exports that show charges as positive amounts.",
+  "formats": [
+    {
+      "id": "dkb",
+      "name": "DKB",
+      "match": ["Buchungsdatum", "Wertstellung", "Status", "Zahlungspflichtige*r", "Zahlungsempfänger*in", "Betrag (€)"],
+      "date": "Buchungsdatum", "value_date": "Wertstellung", "amount": "Betrag (€)",
+      "payer": "Zahlungspflichtige*r", "payee": "Zahlungsempfänger*in", "iban": "IBAN",
+      "reference": ["Verwendungszweck"], "only": {"Status": ["gebucht"]}
+    },
+    {
+      "id": "dkb_card",
+      "name": "DKB Kreditkarte",
+      "match": ["Belegdatum", "Wertstellung", "Status", "Beschreibung", "Betrag (€)"],
+      "date": "Belegdatum", "value_date": "Wertstellung", "amount": "Betrag (€)",
+      "counterparty": ["Beschreibung"], "reference": ["Umsatztyp"], "only": {"Status": ["gebucht"]}
+    },
+    {
+      "id": "dkb_old",
+      "name": "DKB (bis 2023)",
+      "match": ["Buchungstag", "Wertstellung", "Auftraggeber / Begünstigter", "Verwendungszweck", "Betrag (EUR)"],
+      "date": "Buchungstag", "value_date": "Wertstellung", "amount": "Betrag (EUR)", "iban": "Kontonummer",
+      "counterparty": ["Auftraggeber / Begünstigter"], "reference": ["Verwendungszweck", "Buchungstext"]
+    },
+    {
+      "id": "sparkasse",
+      "name": "Sparkasse (CSV-CAMT, CSV-MT940)",
+      "match": ["Auftragskonto", "Buchungstag", "Valutadatum", "Verwendungszweck", "Beguenstigter/Zahlungspflichtiger", "Betrag", "Waehrung"],
+      "date": "Buchungstag", "value_date": "Valutadatum", "amount": "Betrag", "currency": "Waehrung",
+      "counterparty": ["Beguenstigter/Zahlungspflichtiger"], "iban": "Kontonummer/IBAN", "own_iban": "Auftragskonto",
+      "reference": ["Verwendungszweck", "Buchungstext"], "skip": {"Info": ["umsatz vorgemerkt"]}
+    },
+    {
+      "id": "comdirect",
+      "name": "comdirect",
+      "match": ["Buchungstag", "Wertstellung (Valuta)", "Vorgang", "Buchungstext", "Umsatz in EUR"],
+      "date": "Buchungstag", "value_date": "Wertstellung (Valuta)", "amount": "Umsatz in EUR",
+      "reference": ["Buchungstext", "Vorgang"], "skip": {"Buchungstag": ["offen"]}
+    },
+    {
+      "id": "comdirect_card",
+      "name": "comdirect Visa",
+      "match": ["Buchungstag", "Umsatztag", "Vorgang", "Referenz", "Buchungstext", "Umsatz in EUR"],
+      "date": "Buchungstag", "value_date": "Umsatztag", "amount": "Umsatz in EUR",
+      "reference": ["Buchungstext", "Vorgang"], "skip": {"Buchungstag": ["offen"]}
+    },
+    {
+      "id": "ing",
+      "name": "ING",
+      "match": ["Buchung", "Auftraggeber/Empfänger", "Buchungstext", "Verwendungszweck", "Betrag"],
+      "date": "Buchung", "value_date": ["Wertstellungsdatum", "Valuta"], "amount": "Betrag", "currency": "Währung",
+      "counterparty": ["Auftraggeber/Empfänger"], "reference": ["Verwendungszweck", "Buchungstext"]
+    },
+    {
+      "id": "commerzbank",
+      "name": "Commerzbank",
+      "match": ["Buchungstag", "Wertstellung", "Umsatzart", "Buchungstext", "Betrag", "Währung"],
+      "date": "Buchungstag", "value_date": "Wertstellung", "amount": "Betrag", "currency": "Währung",
+      "reference": ["Buchungstext", "Umsatzart"]
+    },
+    {
+      "id": "n26",
+      "name": "N26",
+      "match": ["Booking Date", "Value Date", "Partner Name", "Payment Reference", "Amount (EUR)"],
+      "date": "Booking Date", "value_date": "Value Date", "amount": "Amount (EUR)",
+      "counterparty": ["Partner Name"], "iban": "Partner Iban", "reference": ["Payment Reference", "Type"]
+    },
+    {
+      "id": "paypal_de",
+      "name": "PayPal",
+      "match": ["Datum", "Uhrzeit", "Zeitzone", "Name", "Typ", "Status", "Währung", "Netto"],
+      "date": "Datum", "amount": "Netto", "currency": "Währung",
+      "counterparty": ["Name"], "reference": ["Rechnungsnummer", "Artikelbezeichnung", "Typ"],
+      "only": {"Status": ["abgeschlossen"]}
+    },
+    {
+      "id": "paypal_en",
+      "name": "PayPal",
+      "match": ["Date", "Time", "TimeZone", "Name", "Type", "Status", "Currency", "Net"],
+      "date": "Date", "amount": "Net", "currency": "Currency",
+      "counterparty": ["Name"], "reference": ["Invoice Number", "Item Title", "Type"],
+      "only": {"Status": ["completed"]}
+    },
+    {
+      "id": "amex",
+      "name": "American Express",
+      "match": ["Datum", "Beschreibung", "Betrag", "Erweiterte Details"],
+      "date": "Datum", "amount": "Betrag", "counterparty": ["Beschreibung"], "reference": ["Beschreibung"], "invert": true
+    }
+  ]
+}

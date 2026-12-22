@@ -33,7 +33,8 @@ def _get_embedding_client() -> Any:
         An ``openai.OpenAI`` client instance configured from application settings.
 
     Raises:
-        RuntimeError: If the ``openai`` package is not installed.
+        RuntimeError: If the ``openai`` package is not installed, or a local AI is configured and
+            the text would go to OpenAI.
     """
     try:
         import openai
@@ -43,6 +44,12 @@ def _get_embedding_client() -> Any:
     from app.utils.ai_training import required_no_training_key
 
     base_url = str(settings.openai_base_url or "").rstrip("/")
+    if settings.ai_provider == "ollama" and base_url in ("", "https://api.openai.com/v1"):
+        # The operator chose a local AI. A left-over OpenAI key must not send document text out.
+        raise RuntimeError(
+            "AI_PROVIDER=ollama keeps documents on this network, so embeddings are not sent to OpenAI. "
+            "Set EMBEDDING_PROVIDER=local, or OPENAI_BASE_URL to a server of your own."
+        )
     uses_keyless_compatible_endpoint = bool(base_url and base_url != "https://api.openai.com/v1")
 
     return openai.OpenAI(
@@ -80,6 +87,9 @@ def _truncate_utf8_bytes(text: str, max_bytes: int) -> str:
 def _truncate_text_for_embedding(text: str, model: str, configured_limit: int) -> str:
     """Truncate embedding input by tokens, with a safe fallback when unavailable."""
     token_limit = _effective_embedding_token_limit(model, configured_limit)
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return _truncate_utf8_bytes(text, token_limit)
 
     try:
         import tiktoken
@@ -204,8 +214,8 @@ def generate_embedding(text: str, model: str | None = None, purpose: str = "docu
         return embed_texts([text], "query" if purpose == "query" else "document")[0]
 
     model = model or settings.embedding_model
-    truncated = _truncate_text_for_embedding(text, model, settings.embedding_max_tokens)
     client = _get_embedding_client()
+    truncated = _truncate_text_for_embedding(text, model, settings.embedding_max_tokens)
     logger.debug("Generating embedding for %d chars using model=%s", len(truncated), model)
     response = client.embeddings.create(input=truncated, model=model)
     return response.data[0].embedding
@@ -228,8 +238,8 @@ def generate_embeddings(texts: list[str], model: str | None = None, purpose: str
 
     ensure_ai_allowed("Embedding")
     model = model or settings.embedding_model
-    truncated = [_truncate_text_for_embedding(text, model, settings.embedding_max_tokens) for text in texts]
     client = _get_embedding_client()
+    truncated = [_truncate_text_for_embedding(text, model, settings.embedding_max_tokens) for text in texts]
     logger.debug("Generating %d embeddings using model=%s", len(truncated), model)
     response = client.embeddings.create(input=truncated, model=model)
     rows = list(response.data)

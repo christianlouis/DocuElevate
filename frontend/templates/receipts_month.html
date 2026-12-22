@@ -10,7 +10,11 @@
   "purpose_private": _("tax.purpose.private"), "purpose_employee": _("tax.purpose.employee"),
   "purpose_business": _("tax.purpose.business"), "purpose_rental": _("tax.purpose.rental"),
   "state_open": _("receipts.state_open"), "state_closed": _("receipts.state_closed"),
-  "state_closed_gaps": _("receipts.state_closed_gaps")
+  "state_closed_gaps": _("receipts.state_closed_gaps"),
+  "statement_missing": _("receipts.missing"), "statement_not_needed": _("receipts.not_needed"),
+  "statement_uploaded": _("receipts.uploaded"), "open_page": _("receipts.open_page"),
+  "hint_postbox": _("statement_hint.postbox"), "hint_card": _("statement_hint.card"),
+  "hint_account": _("statement_hint.account"), "hint_paypal": _("statement_hint.paypal")
 } %}
 <div class="mx-auto max-w-4xl px-4 py-6" x-data="receiptsMonth({{ month | tojson | forceescape }}, {{ (current_locale | default('en')) | tojson | forceescape }}, {{ labels | tojson | forceescape }})">
   {{ ui.page_header(_("receipts.page_title"), subtitle=_("receipts.intro"), icon="fas fa-receipt") }}
@@ -30,12 +34,29 @@
       <section class="rounded border border-gray-200 p-4">
         <h2 class="text-lg font-semibold text-gray-900">1. {{ _("receipts.step_statements") }}</h2>
         <p class="mt-1 text-sm text-gray-600" x-show="!data.statements.length">{{ _("receipts.no_accounts") }} <a class="text-blue-600 hover:underline" href="/account/financial-accounts">{{ _("receipts.accounts_link") }}</a></p>
-        <ul class="mt-2 space-y-1 text-sm">
+        <p class="mt-1 text-sm text-gray-600" x-show="data.statements.length">{{ _("receipts.statements_help") }}</p>
+        <ul class="mt-2 text-sm">
           <template x-for="a in data.statements" :key="a.account_id">
-            <li class="flex items-center gap-2">
-              <span class="w-5" aria-hidden="true" x-text="a.present ? '✓' : '✗'"></span>
-              <span class="flex-1" x-text="[a.institution, a.label].filter(Boolean).join(' ') + (a.last4 ? ' …' + a.last4 : '')"></span>
-              <span :class="a.present ? 'text-green-700' : 'text-amber-700'" x-text="a.present ? '{{ _('receipts.present') }}' : '{{ _('receipts.missing') }}'"></span>
+            <li class="border-b border-gray-100 py-2 last:border-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w-5" aria-hidden="true" x-text="{ filed: '✓', not_needed: '–', uploaded: '…', missing: '✗' }[a.state]"></span>
+                <a class="min-w-0 flex-1 text-gray-900 hover:underline" :href="'/account/financial-accounts/' + a.account_id" x-text="accountName(a)"></a>
+                <a class="text-green-700 hover:underline" x-show="a.state === 'filed'" :href="'/files/' + a.file_id">{{ _("receipts.present") }}</a>
+                <span :class="a.state === 'missing' ? 'text-amber-700' : 'text-gray-600'" x-show="a.state !== 'filed'" x-text="labels['statement_' + a.state]"></span>
+              </div>
+              <div class="mt-1 pl-7 text-gray-700" x-show="a.state === 'missing' || a.state === 'uploaded'">
+                <p class="text-sm" x-show="a.source.hint || a.source.hint_key" x-text="a.source.hint || labels['hint_' + a.source.hint_key]"></p>
+                <div class="mt-1 flex flex-wrap items-center gap-3">
+                  <a class="text-blue-600 hover:underline" x-show="a.source.url" :href="a.source.url" target="_blank" rel="noopener noreferrer" x-text="labels.open_page"></a>
+                  <label class="cursor-pointer text-blue-600 hover:underline">{{ _("receipts.upload_statement") }}
+                    <input type="file" class="sr-only" accept="application/pdf,.pdf" :disabled="busy" @change="uploadStatement(a, $event.target)">
+                  </label>
+                  <button type="button" class="text-gray-600 hover:underline" :disabled="busy" @click="accountMonth(a, { not_needed: true })">{{ _("receipts.not_needed_button") }}</button>
+                </div>
+              </div>
+              <div class="mt-1 pl-7" x-show="a.state === 'not_needed'">
+                <button type="button" class="text-gray-600 hover:underline" :disabled="busy" @click="accountMonth(a, { not_needed: false })">{{ _("receipts.needed_button") }}</button>
+              </div>
             </li>
           </template>
         </ul>
