@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.1 (2026-12-22)
+
+### Bug Fixes
+
+- **ui**: Serve scripts, icons and flags from the installation instead of CDNs
+  ([#1810](https://github.com/christianlouis/DocuElevate/pull/1810),
+  [`79f6738`](https://github.com/christianlouis/DocuElevate/commit/79f673825cdb16deec2d1b645947bb3e4e00a314))
+
+
 ## v0.275.0 (2026-12-22)
 
 
