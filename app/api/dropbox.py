@@ -176,9 +176,12 @@ async def exchange_dropbox_token(
     The answer never contains the refresh token or the app secret. For a personal
     integration it holds the short-lived access token the folder browser needs.
     """
+    started = request.session.get("dropbox_oauth") or {}
     pending = _consume_dropbox_oauth(request, state)
-    integration_id = pending.get("integration_id")
-    owner_id = pending["owner_id"]
+    # Checked against the pending sign-in above. Taken from the session, because the pending data also
+    # holds the app secret and these two values are logged.
+    integration_id = started.get("integration_id")
+    owner_id = get_current_owner_id(request) or _LOCAL_OWNER
     app_key, app_secret = pending.get("app_key"), pending.get("app_secret")
     if integration_id is not None:
         integration = _owned_integration(db, integration_id, owner_id)
@@ -228,7 +231,8 @@ async def exchange_dropbox_token(
         "dropbox_app_secret": app_secret,
         "dropbox_folder": pending.get("folder_path") or settings.dropbox_folder,
     }
-    for key, value in values.items():
+    for key in ("dropbox_refresh_token", "dropbox_app_key", "dropbox_app_secret", "dropbox_folder"):
+        value = values[key]
         if not value:
             continue
         if not save_setting_to_db(db, key, value, changed_by=owner_id):
