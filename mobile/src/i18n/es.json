@@ -195,7 +195,8 @@
     "current_destination": "Destino externo actual: {destination}.",
     "local_only": "Usar solo almacenamiento local",
     "configure_cloud": "Configurar integraciones en el navegador",
-    "status_failed": "No se pudo comprobar la configuración de la cuenta."
+    "status_failed": "No se pudo comprobar la configuración de la cuenta.",
+    "invited_intro": "Formas parte del Tribe «{tribe}». Ya está todo preparado para ti."
   },
   "attention": {
     "failed": "Failed",

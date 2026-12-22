@@ -1100,6 +1100,7 @@ class TestSocialCallback:
             patch("app.auth.SOCIAL_PROVIDERS", fake_providers),
             patch("app.auth.oauth", mock_oauth),
             patch("app.auth._ensure_user_profile"),
+            patch("app.auth.signed_in_as_profile", side_effect=lambda _db, user, _provider: user),
             patch("app.auth._create_mobile_redirect", return_value=None),
             patch("app.utils.session_manager.create_session"),
         ):

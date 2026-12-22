@@ -22,10 +22,10 @@ def test_tribes_page_renders_as_self_service_journey(client):
 
 
 @pytest.mark.unit
-def test_invitation_secret_uses_fragment_and_is_never_put_in_query_string():
+def test_new_links_open_the_invitation_page_and_old_fragment_links_still_work():
     template = _TEMPLATE.read_text(encoding="utf-8")
 
-    assert "/account/tribes#invite=" in template
+    assert "/invite/${encodeURIComponent(invitation.token)}" in template
     assert "/teams?invite=" not in template
     assert "/tribes?invite=" not in template
     assert "window.location.hash.match" in template

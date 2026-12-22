@@ -27,7 +27,7 @@ from typing import Annotated, Any
 from urllib.parse import urlparse
 
 import segno
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,7 @@ from app.config import settings
 from app.database import get_db
 from app.middleware.audit_log import get_client_ip
 from app.middleware.rate_limit import require_auth_rate_limit
+from app.models import QRLoginChallenge
 from app.utils.session_manager import (
     claim_qr_challenge,
     create_qr_challenge,
@@ -136,39 +137,24 @@ def _generate_qr_svg(payload: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(svg_bytes).decode("ascii")
 
 
-# ---------------------------------------------------------------------------
-# Endpoints
-# ---------------------------------------------------------------------------
-
-
-@router.post("/challenge", status_code=status.HTTP_201_CREATED, response_model=CreateChallengeResponse)
-@require_login
-async def create_challenge(
-    request: Request,
-    owner_id: CurrentOwner,
-    db: DbSession,
-) -> dict[str, Any]:
-    """Create a new QR login challenge.
-
-    The returned ``qr_payload`` should be encoded into a QR code and
-    displayed to the user.  The mobile app scans this QR code and
-    calls the ``/claim`` endpoint.
-    """
+def https_base_url(request: Request) -> str:
+    """Return the server address for the QR code, or raise 503 when QR login is off or the address is not HTTPS."""
     if not settings.qr_login_enabled:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="QR login feature is currently disabled. Please contact your administrator to enable it.",
         )
-    # The QR payload is a JSON-like string with enough info for the mobile
-    # app to know the server URL and challenge token.
     base_url = str(request.base_url).rstrip("/")
     if urlparse(base_url).scheme != "https":
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="QR login requires an HTTPS server origin",
         )
-    ip = get_client_ip(request)
-    challenge = create_qr_challenge(db, owner_id, ip_address=ip)
+    return base_url
+
+
+def challenge_payload(base_url: str, challenge: QRLoginChallenge) -> dict[str, Any]:
+    """Return what the web page needs to show *challenge* (see :class:`CreateChallengeResponse`)."""
     # Use an HTTPS payload so the bearer challenge is not routed through a
     # hijackable custom URL scheme. The mobile scanner requires explicit user
     # confirmation before submitting this one-time value.
@@ -187,6 +173,29 @@ async def create_challenge(
         "qr_payload": qr_payload,
         "qr_code_svg": _generate_qr_svg(qr_payload),
     }
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@router.post("/challenge", status_code=status.HTTP_201_CREATED, response_model=CreateChallengeResponse)
+@require_login
+async def create_challenge(
+    request: Request,
+    owner_id: CurrentOwner,
+    db: DbSession,
+) -> dict[str, Any]:
+    """Create a new QR login challenge.
+
+    The returned ``qr_payload`` should be encoded into a QR code and
+    displayed to the user.  The mobile app scans this QR code and
+    calls the ``/claim`` endpoint.
+    """
+    base_url = https_base_url(request)
+    challenge = create_qr_challenge(db, owner_id, ip_address=get_client_ip(request))
+    return challenge_payload(base_url, challenge)
 
 
 @router.get("/challenge/{challenge_id}/status", response_model=ChallengeStatusResponse)
@@ -218,6 +227,7 @@ async def claim_challenge(
     request: Request,
     body: ClaimChallengeRequest,
     db: DbSession,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     """Claim a QR login challenge and receive an API token.
 
@@ -240,6 +250,15 @@ async def claim_challenge(
             detail="Invalid, expired, or already claimed challenge.",
         )
 
+    admin_id, tribe_id = result.pop("connected_by", None), result.pop("tribe_id", None)
+    if admin_id:
+        from app.services.member_app_login import notify_member
+        from app.utils.i18n import detect_language
+
+        background.add_task(
+            notify_member, result["owner_id"], admin_id, tribe_id, body.device_name, detect_language(request)
+        )
+
     try:
         from app.utils.audit_service import record_event
 
@@ -249,8 +268,12 @@ async def claim_challenge(
             user=result["owner_id"],
             resource_type="session",
             ip_address=ip,
-            details={"device_name": body.device_name, "token_id": result["token_id"]},
-            severity="info",
+            details={
+                "device_name": body.device_name,
+                "token_id": result["token_id"],
+                **({"connected_by": admin_id, "tribe_id": tribe_id} if admin_id else {}),
+            },
+            severity="warning" if admin_id else "info",
         )
     except Exception:
         logger.debug("Failed to write QR login audit event", exc_info=True)

@@ -20,6 +20,7 @@ How it works:
 
 Exempt paths (CSRF is not checked even for state-changing methods):
 - ``/oauth-callback`` – OAuth 2.0 callback; protected by the ``state`` parameter.
+- ``/social-callback/apple`` – Apple's cross-site answer; only redirects to the callback, which checks ``state``.
 - ``/api/qr-auth/claim`` – Called by the unauthenticated mobile app; the
   cryptographically-random, single-use challenge token provides equivalent
   protection.
@@ -54,6 +55,9 @@ CSRF_EXEMPT_PATHS = {
     "/register",
     "/revoke",
 }
+
+
+APPLE_CALLBACK_PATH = "/social-callback/apple"
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
@@ -110,6 +114,11 @@ class CSRFMiddleware(BaseHTTPMiddleware):
             HTTP response, or an error response when CSRF validation fails.
         """
         if not self.enabled:
+            return await call_next(request)
+
+        # Apple's answer is a cross-site POST without our cookie. Writing a token here would replace the visitor's
+        # session, so this path stays session-free; the callback it redirects to checks the OAuth state.
+        if request.method == "POST" and request.url.path == APPLE_CALLBACK_PATH:
             return await call_next(request)
 
         # Generate or retrieve the per-session CSRF token.

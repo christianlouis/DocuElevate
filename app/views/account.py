@@ -70,6 +70,25 @@ async def separator_sheets_page(request: Request) -> HTMLResponse:
     )
 
 
+@router.get("/account/places", include_in_schema=False)
+@require_login
+async def places_page(request: Request) -> HTMLResponse:
+    """Render "Where your documents are": the person's own destinations in plain words (#1598)."""
+    from starlette.concurrency import run_in_threadpool
+
+    from app.database import SessionLocal
+    from app.services.document_places import DocumentPlace, places_for
+    from app.utils.user_scope import get_current_owner_id
+
+    def _places() -> list[DocumentPlace]:
+        with SessionLocal() as db:
+            return places_for(db, get_current_owner_id(request))
+
+    return templates.TemplateResponse(
+        "account/places.html", {"request": request, "places": await run_in_threadpool(_places)}
+    )
+
+
 def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:
     """Return a route handler that redirects permanently to *new_path*."""
 

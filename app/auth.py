@@ -8,7 +8,7 @@ from functools import wraps
 from urllib.parse import urlencode, urlparse
 
 from authlib.integrations.starlette_client import OAuth
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
@@ -26,6 +26,8 @@ from app.middleware.rate_limit import check_auth_rate_limit
 # Guards at call-sites ensure they are never *called* in single-user mode.
 from app.models import LocalUser as _LocalUser
 from app.models import UserProfile as _UserProfile
+from app.services.tribe_invitations import connect_login, finish_pending_invitation, signed_in_as_profile
+from app.utils.apple_signin import apple_client_secret, apple_sign_in_configured
 from app.utils.features import home_mode, legal_pages_enabled
 from app.utils.i18n import detect_language
 from app.utils.i18n import translate as _translate
@@ -181,20 +183,21 @@ def _setup_social_providers() -> None:
 
     # Apple
     if settings.social_auth_apple_enabled:
-        if settings.social_auth_apple_client_id and settings.social_auth_apple_team_id:
+        if apple_sign_in_configured():
             _register_oauth_client(
                 "apple",
                 client_id=settings.social_auth_apple_client_id,
                 server_metadata_url="https://appleid.apple.com/.well-known/openid-configuration",
-                client_kwargs={
-                    "scope": "openid name email",
-                    "response_mode": "form_post",
-                },
+                # Apple answers with a POST when name or email are requested (apple_callback_post).
+                authorize_params={"response_mode": "form_post"},
+                client_kwargs={"scope": "openid name email", "token_endpoint_auth_method": "client_secret_post"},
             )
             SOCIAL_PROVIDERS["apple"] = {"name": "Apple", "icon": "fab fa-apple", "color": "gray"}
             logger.info("Social login provider registered: Apple")
         else:
-            logger.warning("SOCIAL_AUTH_APPLE_ENABLED=true but client ID/team ID not configured")
+            logger.warning(
+                "SOCIAL_AUTH_APPLE_ENABLED=true but client ID, team ID, key ID or private key not configured"
+            )
 
     # Dropbox
     if settings.social_auth_dropbox_enabled:
@@ -799,6 +802,17 @@ def _normalize_social_userinfo(provider: str, token: dict, raw_userinfo: dict | 
     }
 
 
+async def apple_callback_post(code: str = Form(""), state: str = Form(""), error: str = Form("")) -> RedirectResponse:
+    """Take Apple's answer, which arrives as a cross-site POST, and continue with the normal callback.
+
+    Browsers do not send our session cookie with that POST, so the state could not be checked here. The redirect is a
+    normal navigation that carries the cookie. This handler never touches the session.
+    """
+    values = {"code": code, "state": state, "error": error}
+    query = urlencode({key: value for key, value in values.items() if value})
+    return RedirectResponse(url=f"/social-callback/apple?{query}", status_code=status.HTTP_303_SEE_OTHER)
+
+
 async def social_callback(request: Request, provider: str, db: Session = Depends(get_db)):
     """Handle the OAuth callback from a social login provider.
 
@@ -825,6 +839,9 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
 
     try:
         logger.debug("[AUTH] social_callback: exchanging auth code for provider=%s", provider)
+        if provider == "apple":
+            # Apple has no fixed client secret; it is signed anew for every sign-in.
+            oauth_client.client_secret = apple_client_secret()
         token = await oauth_client.authorize_access_token(request)
 
         # Try standard OIDC userinfo first, fall back to token-embedded userinfo
@@ -855,6 +872,10 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
 
         from app.services.account_lifecycle_lock import async_account_lifecycle_lock
         from app.utils.user_scope import _owner_id_from_user
+
+        # A sign-in connected to a profile opens that profile from here on (#1593).
+        connected = signed_in_as_profile(db, user_data, provider)
+        user_data = connected if connected is not user_data else connect_login(request, db, user_data, provider)
 
         async with async_account_lifecycle_lock(db, _owner_id_from_user(user_data)):
             # A new OAuth callback must not recreate a profile or provider grant
@@ -939,6 +960,7 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
                 "[MOBILE] social_callback: checking for mobile redirect (session has mobile_redirect_uri=%s)",
                 "mobile_redirect_uri" in request.session,
             )
+            finish_pending_invitation(request, db)
             mobile_resp = _create_mobile_redirect(request, db)
             if mobile_resp:
                 logger.info("[MOBILE] social_callback: returning mobile redirect response for provider=%s", provider)
@@ -1162,6 +1184,7 @@ async def oauth_callback(request: Request, db: Session = Depends(get_db)):
                 "[MOBILE] oauth_callback: checking for mobile redirect (session has mobile_redirect_uri=%s)",
                 "mobile_redirect_uri" in request.session,
             )
+            finish_pending_invitation(request, db)
             mobile_resp = _create_mobile_redirect(request, db)
             if mobile_resp:
                 logger.info("[MOBILE] oauth_callback: returning mobile redirect response")
@@ -1416,6 +1439,7 @@ async def auth(request: Request, db: Session = Depends(get_db)):
                     "[MOBILE] local auth: checking for mobile redirect (session has mobile_redirect_uri=%s)",
                     "mobile_redirect_uri" in request.session,
                 )
+                finish_pending_invitation(request, db)
                 mobile_resp = _create_mobile_redirect(request, db)
                 if mobile_resp:
                     logger.info("[MOBILE] local auth: returning mobile redirect response")
@@ -1504,6 +1528,7 @@ async def auth(request: Request, db: Session = Depends(get_db)):
                 "[MOBILE] admin auth: checking for mobile redirect (session has mobile_redirect_uri=%s)",
                 "mobile_redirect_uri" in request.session,
             )
+            finish_pending_invitation(request, db)
             mobile_resp = _create_mobile_redirect(request, db)
             if mobile_resp:
                 logger.info("[MOBILE] admin auth: returning mobile redirect response")
@@ -1577,6 +1602,7 @@ if AUTH_ENABLED:
     router.add_api_route("/oauth-callback", oauth_callback, methods=["GET"])
     router.add_api_route("/social-login/{provider}", social_login, methods=["GET"])
     router.add_api_route("/social-callback/{provider}", social_callback, methods=["GET"])
+    router.add_api_route("/social-callback/apple", apple_callback_post, methods=["POST"], include_in_schema=False)
     router.add_api_route("/auth", auth, methods=["POST"])
     router.add_api_route("/logout", logout, methods=["GET"])
 

@@ -1,0 +1,24 @@
+{# Lines of "Where your documents are" (#1598). places: list of DocumentPlace (app/services/document_places.py). #}
+{% macro place_list(places) -%}
+<ul class="space-y-3">
+  {% for place in places %}
+  <li class="break-words text-sm text-gray-800">
+    {% if place.url %}
+    <a href="{{ place.url }}" target="_blank" rel="noopener" class="font-medium text-blue-600 hover:underline dark:text-blue-400">{{ place.label }}<span class="sr-only"> {{ _("places.new_tab") }}</span></a>
+    {% else %}
+    <span class="font-medium">{{ place.label }}</span>
+    {% endif %}
+    {% if place.paused %}<p class="text-gray-600">{{ _("places.paused") }}</p>{% endif %}
+    {% if place.borrowed %}
+    <p class="text-gray-600">
+      {% if place.lender %}{{ _("places.borrowed", name=place.lender, provider=place.provider) }}{% else %}{{ _("places.borrowed_unknown", provider=place.provider) }}{% endif %}
+      <a href="/integrations" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("places.connect_own") }}</a>
+    </p>
+    {% endif %}
+  </li>
+  {% endfor %}
+  <li class="text-sm text-gray-800">
+    <a href="/files" class="font-medium text-blue-600 hover:underline dark:text-blue-400">{{ _("places.in_app") }}</a>
+  </li>
+</ul>
+{%- endmacro %}

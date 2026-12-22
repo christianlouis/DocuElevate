@@ -1,0 +1,80 @@
+{# First visit of someone who was invited into a Tribe (#1597): three cards, one button, nothing to set up. #}
+{% extends "base.html" %}
+{% import "components/ui.html" as ui %}
+{% from "components/document_places.html" import place_list with context %}
+{% block title %}{{ _("welcome.page_title") }}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto max-w-2xl px-4 py-8" x-data="memberWelcome()">
+  <header class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900">{% if greeting_name %}{{ _("welcome.title", name=greeting_name) }}{% else %}{{ _("welcome.title_anonymous") }}{% endif %}</h1>
+    <p class="mt-1 text-gray-600">{{ _("welcome.intro", tribe=tribe_name) }}</p>
+  </header>
+
+  <div class="space-y-4">
+    {% call ui.card(_("welcome.mail_title")) %}
+    <p class="text-sm text-gray-800">{{ _("welcome.mail_text", tribe=tribe_name) }}</p>
+    {% for address in mail_addresses %}
+    <p class="mt-2 break-words text-sm text-gray-800">{{ _("welcome.mail_address", address=address) }}</p>
+    {% endfor %}
+    {% endcall %}
+
+    {% call ui.card(_("welcome.places_title")) %}
+    {{ place_list(places) }}
+    {% endcall %}
+
+    {% call ui.card(_("welcome.todo_title")) %}
+    <p class="text-sm text-gray-800">{{ _("welcome.todo_text") }}</p>
+    {% endcall %}
+  </div>
+
+  <form class="mt-6" @submit.prevent="finish()">
+    {% if legal_pages_enabled() %}
+    <label class="mb-4 flex items-start gap-3 text-sm text-gray-800">
+      <input type="checkbox" x-model="accepted" required class="mt-1">
+      <span>{{ _("onboarding.legal_accept") }} <a href="/terms" target="_blank" rel="noopener" class="text-blue-600 underline">{{ _("onboarding.legal_terms") }}</a> &amp; <a href="/privacy" target="_blank" rel="noopener" class="text-blue-600 underline">{{ _("onboarding.legal_privacy") }}</a>.</span>
+    </label>
+    {% endif %}
+    <p x-show="error" x-cloak x-text="error" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"></p>
+    {{ ui.button(_("welcome.open_documents"), type="submit", icon="fas fa-folder-open", attrs={":disabled": "busy || !accepted"}) }}
+  </form>
+
+  <p class="mt-6 text-sm text-gray-600">{{ _("welcome.later") }}
+    <a href="/account/privacy" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("welcome.later_ai") }}</a> ·
+    <a href="/account/devices" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("welcome.later_app") }}</a>
+  </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function memberWelcome() {
+  return {
+    accepted: {{ (not legal_pages_enabled()) | tojson }},
+    busy: false,
+    error: '',
+    async finish() {
+      this.busy = true;
+      this.error = '';
+      try {
+        const response = await fetch('/api/onboarding/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accept_terms: this.accepted,
+            accept_privacy: this.accepted,
+            terms_version: {{ terms_version | tojson }},
+            privacy_version: {{ privacy_version | tojson }}
+          })
+        });
+        if (!response.ok) throw new Error('refused');
+        window.location.href = (await response.json()).redirect_url || '/files';
+      } catch (_) {
+        this.error = {{ _("welcome.failed") | tojson }};
+        this.busy = false;
+      }
+    }
+  };
+}
+</script>
+{% endblock %}
