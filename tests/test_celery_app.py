@@ -116,6 +116,39 @@ class TestCeleryAppConfig:
 
         mock_dispose.assert_called_once_with(close=False)
 
+    def test_worker_process_returns_idle_connections_after_each_task(self, tmp_path):
+        """A waiting worker process must not keep connections open (#1787)."""
+        from celery.signals import task_postrun
+        from sqlalchemy import create_engine
+        from sqlalchemy.pool import QueuePool
+
+        from app import celery_app, database
+
+        engine = create_engine(f"sqlite:///{tmp_path / 'pool.db'}", poolclass=QueuePool, pool_size=2)
+        with patch.object(database, "engine", engine):
+            celery_app.reset_database_pool_after_fork()
+            try:
+                engine.connect().close()
+                busy = engine.connect()
+                engine.connect().close()
+                assert engine.pool.checkedin() == 1
+                task_postrun.send(sender=None, task_id="x")
+                assert engine.pool.checkedin() == 0
+                assert busy.exec_driver_sql("SELECT 1").scalar() == 1
+                busy.close()
+            finally:
+                task_postrun.disconnect(dispatch_uid="docuelevate_release_connections")
+        engine.dispose()
+
+    def test_api_process_keeps_its_pool_when_a_task_runs_eagerly(self):
+        from celery.signals import task_postrun
+
+        from app import database
+
+        with patch.object(database, "release_idle_connections") as release:
+            task_postrun.send(sender=None, task_id="x")
+        release.assert_not_called()
+
 
 @pytest.mark.unit
 class TestTaskFailureHandler:

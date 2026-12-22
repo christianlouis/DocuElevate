@@ -79,6 +79,16 @@ if _parsed_url.get_backend_name() == "sqlite":
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+def release_idle_connections() -> None:
+    """Close the pooled connections nobody uses, so this process stops occupying the server.
+
+    A Celery worker process runs one task at a time and can wait hours for the
+    next one. Connections in use are not touched; the pool opens new ones on demand.
+    """
+    if isinstance(engine.pool, QueuePool):
+        engine.dispose()
+
+
 def init_db() -> None:
     """
     Ensures the SQLite database file and its parent directory exist (if using sqlite).

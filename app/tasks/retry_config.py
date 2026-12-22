@@ -179,12 +179,16 @@ def _file_id_from_task_call(task: Task, args: tuple[Any, ...], kwargs: dict[str,
 #: Default per-retry countdowns in seconds (1 min, 5 min, 15 min).
 DEFAULT_RETRY_DELAYS: list[int] = [60, 300, 900]
 
-# Backlog redeliveries may wait for 120 admission intervals of at least 30 s.
+# Backlog redeliveries may wait for 120 admission intervals (see _UPLOAD_WAIT_DELAYS).
 _MAX_REDELIVERY_WAITS = 120
 
 #: Waits between two attempts to get a work-list slot (seconds). The last value repeats
 #: for as long as the backlog lasts, so a large batch does not flood the broker.
 _WORK_LIST_WAIT_DELAYS = (30, 60, 120, 240, 300)
+
+#: Waits between two attempts to get an upload slot at a busy destination (seconds). Each
+#: attempt costs a task start and a database lookup, so a long line must not ask every 30 s.
+_UPLOAD_WAIT_DELAYS = (30, 60, 120, 240, 300)
 
 
 def _parse_delay_string(value: str) -> list[int]:
@@ -758,9 +762,9 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
         except UploadDestinationCapacityError as exc:
             if owner_lease:
                 release(owner_lease)
+            next_headers = dict(headers or {})
             if owner:
                 # Keep the finite admission budget independent of provider errors.
-                next_headers = dict(headers or {})
                 waits = next_headers.get("redelivery_capacity_waits", 0)
                 if not isinstance(waits, int) or not 0 <= waits < _MAX_REDELIVERY_WAITS:
                     try:
@@ -771,11 +775,17 @@ class UploadTaskWithRetry(BaseTaskWithRetry):
                         raise
                     raise
                 next_headers["redelivery_capacity_waits"] = waits + 1
-                raise self.retry(args=args, kwargs=kwargs, exc=exc, headers=next_headers)
+            else:
+                waits = next_headers.get("upload_capacity_waits", 0)
+                if not isinstance(waits, int) or waits < 0:
+                    waits = 0
+                next_headers["upload_capacity_waits"] = waits + 1
+            delay = _UPLOAD_WAIT_DELAYS[min(waits, len(_UPLOAD_WAIT_DELAYS) - 1)]
+            exc.retry_after = compute_countdown(0, [delay])
             # __call__ runs outside Celery's autoretry wrapper. Route capacity
             # waits through the same request so they are delayed and do not
             # consume provider-failure retries.
-            raise self.retry(args=args, kwargs=kwargs, exc=exc)
+            raise self.retry(args=args, kwargs=kwargs, exc=exc, headers=next_headers)
         try:
             return super().__call__(*args, **kwargs)
         finally:

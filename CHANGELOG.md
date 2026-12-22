@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.44 (2026-12-22)
+
+### Bug Fixes
+
+- **db**: Keep idle workers and request bursts from using up all connections
+  ([#1789](https://github.com/christianlouis/DocuElevate/pull/1789),
+  [`25191a4`](https://github.com/christianlouis/DocuElevate/commit/25191a4f063eac6dcf5c291c953683b95c5437fb))
+
+
 ## v0.274.43 (2026-12-22)
 
 ### Bug Fixes
