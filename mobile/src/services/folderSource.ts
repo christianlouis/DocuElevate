@@ -42,6 +42,10 @@ export type FolderDeps = {
   load(): Promise<FolderState>;
   save(state: FolderState): Promise<void>;
   now(): number;
+  /** True once the user removed the folder: stop after the current file. */
+  cancelled?(): boolean;
+  /** Longest wait for reading one file; the default is FILE_TIMEOUT_MS. */
+  fileTimeoutMs?: number;
 };
 
 export type PreflightResult = { client_id: string; state: string };
@@ -100,6 +104,18 @@ export async function confirmFirstScan(deps: FolderDeps, deselected: FolderEntry
   return state;
 }
 
+/** Reading one file may take this long; then it counts as failed and the next file is tried. */
+export const FILE_TIMEOUT_MS = 120_000;
+
+/** Reject when `work` takes longer than `ms`, so one unreadable file cannot stop the whole folder. */
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
 /** Files on the phone first; files iOS still has to fetch from iCloud last, so they never hold up the rest. */
 export function localFirst(entries: FolderEntry[]): FolderEntry[] {
   return [...entries.filter((entry) => !entry.cloud), ...entries.filter((entry) => entry.cloud)];
@@ -128,14 +144,17 @@ export async function uploadEntries(
       name: entry.name,
       cloud: Boolean(entry.cloud),
     });
+  const cancelled = () => deps.cancelled?.() ?? false;
+  const timeoutMs = deps.fileTimeoutMs ?? FILE_TIMEOUT_MS;
   let batchId: string | null = null;
 
   for (let start = 0; start < ordered.length; start += UPLOAD_CHUNK) {
     const chunk: { entry: FolderEntry; sha256: string }[] = [];
     for (const entry of ordered.slice(start, start + UPLOAD_CHUNK)) {
+      if (cancelled()) return result;
       report("checking", entry);
       try {
-        chunk.push({ entry, sha256: (await deps.hash(entry.path)).toLowerCase() });
+        chunk.push({ entry, sha256: (await withTimeout(deps.hash(entry.path), timeoutMs)).toLowerCase() });
       } catch {
         result.failed += 1;
       }
@@ -149,6 +168,7 @@ export async function uploadEntries(
     );
     const known = new Set(answers.filter((a) => a.state === "duplicate").map((a) => a.client_id));
     for (let index = 0; index < chunk.length; index += 1) {
+      if (cancelled()) return result;
       const { entry, sha256 } = chunk[index];
       const mark = (seenState: SeenState) => {
         state.seen[entry.path] = { size: entry.size, modified: entry.modified, sha256, state: seenState };
@@ -162,7 +182,12 @@ export async function uploadEntries(
       report("uploading", entry);
       let uri: string | null = null;
       try {
-        uri = await deps.copy(entry.path);
+        const copy = deps.copy(entry.path);
+        uri = await withTimeout(copy, timeoutMs).catch((err) => {
+          // A copy that still finishes later is not needed any more.
+          copy.then((late) => deps.discard(late)).catch(() => undefined);
+          throw err;
+        });
         await deps.upload(batchId, entry, sha256, uri);
         mark("uploaded");
         result.uploaded += 1;
@@ -245,4 +270,9 @@ export async function loadFolders(
   }
   const name = await legacyName();
   return name ? [{ id: LEGACY_FOLDER_ID, name }] : [];
+}
+
+/** Folder name for display: iOS reports the iCloud Drive root under its internal name. */
+export function displayName(name: string): string {
+  return name === "com~apple~CloudDocs" ? "iCloud Drive" : name;
 }

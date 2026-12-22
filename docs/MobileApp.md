@@ -276,6 +276,10 @@ scan, progress and result; folders upload one after another.
    Sorting and routing then work as for any other upload.
 4. **While it runs**, the card shows how many documents are done, a progress bar and the current file. Files are
    checked and uploaded in groups of ten, so the first documents arrive after a few seconds even for a large folder.
+   While a folder is being read, the card counts the files looked at. A file that cannot be read within two minutes
+   counts as failed and is tried again on the next scan. A folder can be removed at any time, also while it is busy.
+5. **Folders inside folders:** if you add both iCloud Drive and a folder inside it, the inner folder is left out of the
+   iCloud Drive scan. One scan returns at most 5,000 documents, so prefer specific folders over all of iCloud Drive.
 
 Files on the phone are only read: never moved, changed or deleted. Progress is saved after every file, so a
 large first scan continues where it stopped when the app was closed; a failed upload is tried again on the next
