@@ -11,6 +11,8 @@ from app.auth import get_current_user
 from app.mcp_remote import connector_url, remote_mcp_enabled
 from app.services.mcp_oauth import (
     CONSENT_PATH,
+    EXTRAS,
+    KNOWN_HOSTS,
     SCOPE_FULLTEXT,
     SCOPE_SENSITIVE,
     SCOPE_TAX,
@@ -28,8 +30,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(include_in_schema=False)
 
 ASSISTANTS_PATH = "/account/assistants"
-#: Hosts whose names people know. Every other host gets a warning on the consent page.
-KNOWN_HOSTS = {"claude.ai": "Claude", "claude.com": "Claude", "chatgpt.com": "ChatGPT"}
 _NO_STORE = {
     "Cache-Control": "no-store",
     # Nobody may show this page inside their own and collect the click.
@@ -90,6 +90,7 @@ def _consent_form(request: Request, consent: dict, value: str, *, missing_choice
         offers_full_text=not requested or SCOPE_FULLTEXT in requested,
         offers_sensitive=not requested or {SCOPE_FULLTEXT, SCOPE_SENSITIVE} <= set(requested),
         offers_tax=not requested or SCOPE_TAX in requested,
+        offered_extras=[key for key, scopes in EXTRAS.items() if not requested or set(scopes) & set(requested)],
         missing_choice=missing_choice,
     )
 
@@ -100,6 +101,7 @@ def consent_decision(
     value: Annotated[str, Form(alias="request", max_length=8000)],
     decision: Annotated[Literal["allow", "deny"], Form()],
     access: Annotated[Literal["overview", "full", "sensitive"] | None, Form()] = None,
+    extra: Annotated[list[Literal["ask", "tasks", "profile"]] | None, Form()] = None,
     db: Session = Depends(get_db),
 ) -> Response:
     """Store the decision and send the browser back to the assistant."""
@@ -114,7 +116,9 @@ def consent_decision(
     elif access is None:
         return _consent_form(request, consent, value, missing_choice=True)
     else:
-        target = create_grant(db, owner_id, consent, full_text=access != "overview", sensitive=access == "sensitive")
+        target = create_grant(
+            db, owner_id, consent, full_text=access != "overview", sensitive=access == "sensitive", extras=extra or ()
+        )
     return RedirectResponse(target, status_code=303, headers={"Cache-Control": "no-store"})
 
 

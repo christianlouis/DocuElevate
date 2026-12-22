@@ -60,7 +60,11 @@ def get_context(request: Request, db: DbSession) -> dict[str, Any]:
 @require_login
 def put_context(request: Request, body: ContextProfileBody, db: DbSession) -> dict[str, Any]:
     """Change the caller's context profile and refresh ``Kontext.md`` in destinations with companion files."""
-    owner = _owner(request)
+    return save_context(db, _owner(request), body)
+
+
+def save_context(db: Session, owner: str, body: ContextProfileBody) -> dict[str, Any]:
+    """Store the fields set in *body* and return the profile. Also used by the MCP server."""
     data = body.model_dump(exclude_unset=True)
     if "objects" in data and data["objects"] is not None:
         data["objects"] = [dict(o) for o in data["objects"]]

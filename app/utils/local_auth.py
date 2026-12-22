@@ -6,13 +6,16 @@ reset flows.  No external dependencies beyond bcrypt (already in
 requirements.txt) and Python stdlib.
 """
 
+import html
 import logging
 import secrets
 import smtplib
 import socket
 from datetime import datetime, timedelta, timezone
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from pathlib import Path
 
 import bcrypt
 
@@ -53,7 +56,64 @@ def is_token_expired(sent_at: datetime | None) -> bool:
     return datetime.now(tz=timezone.utc) > sent_at.astimezone(timezone.utc) + timedelta(hours=TOKEN_EXPIRY_HOURS)
 
 
-def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str) -> None:
+_MAIL_ART_DIR = Path(__file__).resolve().parents[2] / "frontend" / "static" / "images" / "art"
+
+
+def _mail_html(*, heading: str, content: str, art: str, footer: str = "DocuElevate", lang: str = "en") -> str:
+    """Return the HTML of an account mail: header picture, heading, content and footer.
+
+    All arguments go into the page as they are, so the caller escapes user-supplied text.
+
+    Args:
+        heading: Headline (HTML).
+        content: Everything below the headline (HTML).
+        art: Name of the header picture, see :func:`_attach_art`.
+        footer: Small line at the end (HTML).
+        lang: Language of the text.
+    """
+    picture = ""
+    if (_MAIL_ART_DIR / f"mail-{art}.jpg").is_file():
+        picture = (
+            '<img src="cid:art" alt="" width="520" '
+            'style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:6px 6px 0 0;">'
+        )
+    return f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="font-family:'Source Sans 3',Arial,sans-serif;font-size:16px;line-height:1.5;background:#d8ecfe;margin:0;padding:32px 12px;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:6px;box-shadow:0 3px 8px rgba(16,33,63,.18);">
+    {picture}
+    <div style="padding:28px 32px 32px;">
+      <h1 style="color:#10213f;font-size:26px;line-height:1.2;margin:0 0 12px;">{heading}</h1>
+      {content}
+      <p style="color:#46566f;font-size:13px;margin:28px 0 0;">{footer}</p>
+    </div>
+  </div>
+</body>
+</html>"""
+
+
+def _mail_button(url: str, label: str) -> str:
+    """Return the main button of a mail. *url* and *label* are HTML-escaped by the caller."""
+    return (
+        '<p style="margin:28px 0;">'
+        f'<a href="{url}" style="display:inline-block;background:#1e40af;color:#ffffff;text-decoration:none;'
+        f'padding:14px 28px;border-radius:5px;font-weight:600;font-size:16px;">{label}</a></p>'
+    )
+
+
+def _attach_art(related: MIMEMultipart, art: str) -> None:
+    """Embed the header picture *art* as ``cid:art``, so it shows without loading anything from the web."""
+    path = _MAIL_ART_DIR / f"mail-{art}.jpg"
+    if not path.is_file():
+        return
+    image = MIMEImage(path.read_bytes(), "jpeg")
+    image.add_header("Content-ID", "<art>")
+    image.add_header("Content-Disposition", "inline", filename=path.name)
+    related.attach(image)
+
+
+def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str, art: str | None = None) -> None:
     """Send an HTML email via the configured SMTP server.
 
     Args:
@@ -61,6 +121,7 @@ def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str) ->
         html_body: HTML version of the email body.
         plain_body: Plain-text version of the email body.
         recipient: Recipient email address.
+        art: Name of the header picture that *html_body* shows as ``cid:art``.
 
     Raises:
         RuntimeError: When SMTP is not configured or sending fails.
@@ -75,7 +136,13 @@ def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str) ->
     msg["From"] = sender
     msg["To"] = recipient
     msg.attach(MIMEText(plain_body, "plain", "utf-8"))
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
+    if art:
+        related = MIMEMultipart("related")
+        related.attach(MIMEText(html_body, "html", "utf-8"))
+        _attach_art(related, art)
+        msg.attach(related)
+    else:
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
     try:
         socket.gethostbyname(settings.email_host)
@@ -103,31 +170,23 @@ def send_verification_email(email: str, username: str, token: str, base_url: str
     """
     verify_url = f"{base_url}/verify-email?token={token}"
     subject = "Verify your DocuElevate account"
-    html_body = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"></head>
-<body style="font-family:Arial,sans-serif;background:#f4f4f5;margin:0;padding:32px;">
-  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.08);">
-    <h1 style="color:#4f46e5;font-size:24px;margin-bottom:8px;">Welcome to DocuElevate, {username}!</h1>
-    <p style="color:#374151;">Thanks for signing up. Please confirm your email address to activate your account.</p>
-    <div style="text-align:center;margin:32px 0;">
-      <a href="{verify_url}"
-         style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;font-size:16px;">
-        Confirm my email address
-      </a>
-    </div>
-    <p style="color:#6b7280;font-size:13px;">This link expires in 24 hours. If you did not create an account, you can safely ignore this email.</p>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-    <p style="color:#9ca3af;font-size:12px;text-align:center;">DocuElevate &middot; Intelligent Document Processing</p>
-  </div>
-</body>
-</html>"""
+    html_body = _mail_html(
+        art="arrive",
+        heading=f"Welcome to DocuElevate, {html.escape(username)}!",
+        content=(
+            '<p style="color:#33425c;margin:0 0 12px;">'
+            "Thanks for signing up. Please confirm your email address to activate your account.</p>"
+            + _mail_button(html.escape(verify_url, quote=True), "Confirm my email address")
+            + '<p style="color:#46566f;font-size:14px;margin:0;">'
+            "This link expires in 24 hours. If you did not create an account, you can safely ignore this email.</p>"
+        ),
+    )
     plain_body = (
         f"Welcome to DocuElevate, {username}!\n\n"
         f"Please verify your email address by visiting:\n{verify_url}\n\n"
         "This link expires in 24 hours."
     )
-    _smtp_send(subject, html_body, plain_body, email)
+    _smtp_send(subject, html_body, plain_body, email, art="arrive")
 
 
 def send_password_reset_email(email: str, username: str, token: str, base_url: str) -> None:
@@ -141,31 +200,24 @@ def send_password_reset_email(email: str, username: str, token: str, base_url: s
     """
     reset_url = f"{base_url}/reset-password?token={token}"
     subject = "Reset your DocuElevate password"
-    html_body = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"></head>
-<body style="font-family:Arial,sans-serif;background:#f4f4f5;margin:0;padding:32px;">
-  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.08);">
-    <h1 style="color:#4f46e5;font-size:24px;margin-bottom:8px;">Password Reset</h1>
-    <p style="color:#374151;">Hi {username}, you requested a password reset for your DocuElevate account.</p>
-    <div style="text-align:center;margin:32px 0;">
-      <a href="{reset_url}"
-         style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;font-size:16px;">
-        Reset my password
-      </a>
-    </div>
-    <p style="color:#6b7280;font-size:13px;">This link expires in 24 hours. If you did not request a password reset, you can safely ignore this email.</p>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-    <p style="color:#9ca3af;font-size:12px;text-align:center;">DocuElevate &middot; Intelligent Document Processing</p>
-  </div>
-</body>
-</html>"""
+    html_body = _mail_html(
+        art="space",
+        heading="Password reset",
+        content=(
+            f'<p style="color:#33425c;margin:0 0 12px;">Hi {html.escape(username)}, '
+            "you requested a password reset for your DocuElevate account.</p>"
+            + _mail_button(html.escape(reset_url, quote=True), "Reset my password")
+            + '<p style="color:#46566f;font-size:14px;margin:0;">'
+            "This link expires in 24 hours. If you did not request a password reset, "
+            "you can safely ignore this email.</p>"
+        ),
+    )
     plain_body = (
         f"Hi {username},\n\n"
         f"You requested a password reset. Visit the link below:\n{reset_url}\n\n"
         "This link expires in 24 hours. If you did not request this, ignore this email."
     )
-    _smtp_send(subject, html_body, plain_body, email)
+    _smtp_send(subject, html_body, plain_body, email, art="space")
 
 
 def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invite_url: str, locale: str) -> None:
@@ -178,8 +230,6 @@ def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invit
         invite_url: The one-time invitation link.
         locale: Language of the mail.
     """
-    import html as _html
-
     from app.utils.i18n import translate
 
     def t(key: str) -> str:
@@ -187,32 +237,22 @@ def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invit
 
     def h(key: str) -> str:
         return translate(
-            f"tribe_invite_mail.{key}", locale, tribe=_html.escape(tribe_name), inviter=_html.escape(inviter)
+            f"tribe_invite_mail.{key}", locale, tribe=html.escape(tribe_name), inviter=html.escape(inviter)
         )
 
-    safe_url = _html.escape(invite_url, quote=True)
-    html_body = f"""<!DOCTYPE html>
-<html>
-<head><meta charset="UTF-8"></head>
-<body style="font-family:Arial,sans-serif;background:#f4f4f5;margin:0;padding:32px;">
-  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.08);">
-    <h1 style="color:#4f46e5;font-size:24px;margin-bottom:8px;">{h("heading")}</h1>
-    <p style="color:#374151;">{h("body")}</p>
-    <p style="color:#374151;">{h("what")}</p>
-    <div style="text-align:center;margin:32px 0;">
-      <a href="{safe_url}"
-         style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;font-size:16px;">
-        {h("button")}
-      </a>
-    </div>
-    <p style="color:#6b7280;font-size:13px;">{h("footer")}</p>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-    <p style="color:#9ca3af;font-size:12px;text-align:center;">DocuElevate</p>
-  </div>
-</body>
-</html>"""
+    html_body = _mail_html(
+        art="invite",
+        lang=locale,
+        heading=h("heading"),
+        content=(
+            f'<p style="color:#33425c;margin:0 0 12px;">{h("body")}</p>'
+            f'<p style="color:#33425c;margin:0 0 12px;">{h("what")}</p>'
+            + _mail_button(html.escape(invite_url, quote=True), h("button"))
+            + f'<p style="color:#46566f;font-size:14px;margin:0;">{h("footer")}</p>'
+        ),
+    )
     plain_body = f"{t('body')}\n\n{t('what')}\n\n{invite_url}\n\n{t('footer')}"
-    _smtp_send(t("subject"), html_body, plain_body, email)
+    _smtp_send(t("subject"), html_body, plain_body, email, art="invite")
 
 
 def send_forgot_username_email(email: str, username: str) -> None:
@@ -223,31 +263,26 @@ def send_forgot_username_email(email: str, username: str) -> None:
         username: The user's username to include in the message.
     """
     subject = "Your DocuElevate username"
-    html_body = f"""<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="UTF-8"></head>
-<body style="font-family:Arial,sans-serif;background:#f4f4f5;margin:0;padding:32px;">
-  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;box-shadow:0 2px 8px rgba(0,0,0,.08);">
-    <h1 style="color:#4f46e5;font-size:24px;margin-bottom:8px;">Your Username</h1>
-    <p style="color:#374151;">You requested a reminder of your DocuElevate username.</p>
-    <div style="text-align:center;margin:32px 0;background:#f3f4f6;border-radius:8px;padding:20px;">
-      <p style="color:#6b7280;font-size:13px;margin-bottom:4px;">Your username is:</p>
-      <p style="color:#111827;font-size:22px;font-weight:700;font-family:monospace;">{username}</p>
-    </div>
-    <p style="color:#374151;font-size:14px;">You can sign in using your username <strong>or</strong> your email address.</p>
-    <p style="color:#6b7280;font-size:13px;margin-top:16px;">If you did not request this reminder, you can safely ignore this email.</p>
-    <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
-    <p style="color:#9ca3af;font-size:12px;text-align:center;">DocuElevate &middot; Intelligent Document Processing</p>
-  </div>
-</body>
-</html>"""
+    html_body = _mail_html(
+        art="space",
+        heading="Your username",
+        content=(
+            '<p style="color:#33425c;margin:0 0 12px;">You requested a reminder of your DocuElevate username.</p>'
+            '<p style="color:#46566f;font-size:14px;margin:24px 0 4px;">Your username is:</p>'
+            f'<p style="color:#10213f;font-size:22px;font-weight:700;font-family:monospace;margin:0 0 24px;">'
+            f"{html.escape(username)}</p>"
+            '<p style="color:#33425c;margin:0 0 12px;">You can sign in using your username <strong>or</strong> your email address.</p>'
+            '<p style="color:#46566f;font-size:14px;margin:0;">'
+            "If you did not request this reminder, you can safely ignore this email.</p>"
+        ),
+    )
     plain_body = (
         f"You requested a reminder of your DocuElevate username.\n\n"
         f"Your username is: {username}\n\n"
         "You can sign in using your username or your email address.\n\n"
         "If you did not request this, please ignore this email."
     )
-    _smtp_send(subject, html_body, plain_body, email)
+    _smtp_send(subject, html_body, plain_body, email, art="space")
 
 
 def build_session_user(user: object) -> dict:

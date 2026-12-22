@@ -64,6 +64,8 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("GET", r"/api/account/context", "profile:read"),
         ("GET", r"/api/financial-accounts", "profile:read"),
         ("PUT", r"/api/account/context", "profile:write"),
+        # questions to the user
+        ("GET,POST", r"/api/agent-questions", "questions:write"),
         # upload
         ("POST", r"/api/ui-upload", "upload"),
         ("POST", r"/api/uploads/(batches|files|preflight)", "upload"),

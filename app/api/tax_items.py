@@ -123,6 +123,11 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
     With an API token (an agent) the item is only ``suggested`` and keeps ``source=agent`` until the user
     confirms it in the browser (#1581).
     """
+    return add_item(request, file_id, body, db)
+
+
+def add_item(request: Request, file_id: int, body: TaxItemBody, db: Session) -> dict[str, Any]:
+    """Store a new tax item; see :func:`create_item`. Also used by the MCP server."""
     record = _file(request, db, file_id, FILE_SHARE_ROLE_EDITOR)
     category = normalize_category(body.category)
     if category is None:
@@ -161,6 +166,11 @@ def create_item(request: Request, file_id: int, body: TaxItemBody, db: DbSession
 @require_login
 def update_item(request: Request, item_id: int, body: TaxItemBody, db: DbSession) -> dict[str, Any]:
     """Confirm, reject or change an item.  A changed item belongs to the user and is not replaced by the AI."""
+    return change_item(request, item_id, body, db)
+
+
+def change_item(request: Request, item_id: int, body: TaxItemBody, db: Session) -> dict[str, Any]:
+    """Change a tax item; see :func:`update_item`. Also used by the MCP server."""
     item = _item(request, db, item_id)
     was_confirmed = item.status == "confirmed"
     if _by_token(request):

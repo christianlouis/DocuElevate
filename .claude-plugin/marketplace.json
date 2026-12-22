@@ -1,0 +1,12 @@
+{
+  "name": "docuelevate",
+  "description": "Plugins for working with your DocuElevate documents",
+  "owner": { "name": "DocuElevate" },
+  "plugins": [
+    {
+      "name": "docuelevate",
+      "source": "./integrations/agent-plugin",
+      "description": "Fill in the DocuElevate context profile and sort the documents of a month for the tax return"
+    }
+  ]
+}

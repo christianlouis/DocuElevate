@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.34 (2026-12-22)
+
+### Features
+
+- **agents**: Assistants can ask questions, do tasks and come with ready-made skills
+  ([#1774](https://github.com/christianlouis/DocuElevate/pull/1774),
+  [`f2d13a8`](https://github.com/christianlouis/DocuElevate/commit/f2d13a8657a8a4fbb88fa920c1aaa9cdd85ee905))
+
+- **ui**: Paper-cut pictures on error pages and account mails
+  ([#1746](https://github.com/christianlouis/DocuElevate/pull/1746),
+  [`ebeaf2e`](https://github.com/christianlouis/DocuElevate/commit/ebeaf2e8bf8a6f9bb194c7915bfd1c05046758ef))
+
+
 ## v0.274.33 (2026-12-22)
 
 ### Features

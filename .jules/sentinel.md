@@ -13,6 +13,11 @@
 **Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.
 **Prevention:** Write values into `x-data`, `x-init` and `@click` with `| tojson | forceescape`, or read them from a `data-` attribute.
 
+## 2026-12-21 - Hide exception text on the error page and escape names in account mails
+**Vulnerability:** The 500 page showed the exception text to every visitor, which can hold paths, hosts or SQL. The sign-up, password and username mails put the user name into HTML without escaping.
+**Learning:** Error pages and mails are templates too, but they are written once and skipped when pages get reviewed.
+**Prevention:** Show exception text only when `DEBUG` is on. Build account mails with `_mail_html()` in `app/utils/local_auth.py` and escape every user-supplied value.
+
 ## 2026-12-21 - Escape error text on the document page
 **Vulnerability:** `file_detail.html` put `data.detail` and `error.message` into `innerHTML` when a reprocess or retry failed.
 **Learning:** Older template literals survive every XSS sweep that looks at one page at a time.

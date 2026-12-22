@@ -125,15 +125,37 @@ class TestAPIErrorHandling:
         # We've already tested 500 errors on API routes in other tests
         pass  # Skip this test as test-500 is not under /api/
 
-    def test_frontend_404_returns_html(self, client: TestClient):
-        """Test that 404 on non-API routes returns HTML (not JSON)."""
-        response = client.get("/nonexistent-page")
-
-        # Should return 404
+    def test_unknown_page_shows_the_404_page_in_a_browser(self, client: TestClient):
+        """A browser that opens an unknown address gets the page in its own language, not JSON."""
+        response = client.get("/nonexistent-page", headers={"accept": "text/html", "accept-language": "de"})
         assert response.status_code == 404
+        assert response.headers["content-type"].startswith("text/html")
+        assert "/static/images/art/404.webp" in response.text
+        assert '<html lang="de"' in response.text
 
-        # Note: FastAPI's HTTPException handler now returns JSON for all routes
-        # because HTTPException is a general exception, not a 404-specific one
-        # Our handler checks if it's an API route, but for non-existent routes,
-        # it still returns JSON. This is acceptable as the frontend can handle it.
-        # The important part is that API routes ALWAYS return JSON.
+    def test_unknown_address_stays_json_for_api_and_other_clients(self, client: TestClient):
+        """API paths and clients that do not ask for HTML keep the JSON answer."""
+        for path, accept in (("/nonexistent-page", "*/*"), ("/api/nonexistent", "text/html")):
+            response = client.get(path, headers={"accept": accept})
+            assert response.status_code == 404
+            assert response.json() == {"detail": "Not Found"}
+
+    def test_wrong_method_keeps_its_answer(self, client: TestClient):
+        """Only 404 gets the page: other router errors keep status, body and headers."""
+        response = client.put("/about", headers={"accept": "text/html"})
+        assert response.status_code == 405
+        assert "allow" in response.headers
+
+    def test_error_page_hides_the_exception_unless_debug_is_on(self, monkeypatch):
+        """The text of an exception can hold internals, so visitors do not see it."""
+        from app.config import settings
+        from app.main import app
+
+        browser = TestClient(app, raise_server_exceptions=False, base_url="http://localhost")
+        monkeypatch.setattr(settings, "debug", False)
+        response = browser.get("/test-500")
+        assert response.status_code == 500
+        assert "/static/images/art/error.webp" in response.text
+        assert "Testing forced 500 error" not in response.text
+        monkeypatch.setattr(settings, "debug", True)
+        assert "Testing forced 500 error" in browser.get("/test-500").text

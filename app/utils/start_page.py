@@ -20,6 +20,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import (
+    AttentionItem,
     DocumentReviewItem,
     FileProcessingStep,
     FileRecord,
@@ -168,9 +169,15 @@ def pending_review_count(db: Session, request: Request, owner_id: str | None) ->
 
 
 def _attention(db: Session, request: Request, owner_id: str | None, integrations: list[Any]) -> dict[str, Any]:
-    """Count what waits for the user: failures, reviews and paused destinations."""
+    """Count what waits for the user: failures, reviews, paused destinations and questions of assistants."""
+    from app.utils.agent_questions import open_questions_query
+
     counts = attention_counts(db, request, owner_id)
-    review_count = pending_review_count(db, request, owner_id)
+    # Both numbers in one statement: the start page has a budget of SQL statements.
+    review_count, questions = db.query(
+        _pending_review_query(db, request, owner_id).with_entities(func.count(DocumentReviewItem.id)).scalar_subquery(),
+        open_questions_query(db, owner_id).with_entities(func.count(AttentionItem.id)).scalar_subquery(),
+    ).one()
     paused = sum(
         1 for row in integrations if row.direction == IntegrationDirection.DESTINATION and row.paused_at is not None
     )
@@ -178,6 +185,7 @@ def _attention(db: Session, request: Request, owner_id: str | None, integrations
         **counts,
         "review_count": review_count,
         "paused_count": paused,
+        "questions": questions,
         "total": sum(counts.values()) + review_count + paused,
     }
 
@@ -252,6 +260,7 @@ def empty_start_page() -> dict[str, Any]:
     return {
         "attention": {"failed": 0, "delivery_incomplete": 0, "review_count": 0, "paused_count": 0, "total": 0},
         "upcoming": 0,
+        "questions": 0,
         "checklist": {"steps": [], "done_count": 0, "total": 0, "show": False, "server_state": False},
     }
 
@@ -276,15 +285,17 @@ def build_start_page(
         system_destinations: Number of destinations configured for the whole instance.
 
     Returns:
-        ``{"attention", "upcoming", "checklist"}``.
+        ``{"attention", "upcoming", "questions", "checklist"}``.
     """
     integrations = _own_integrations(db, owner_id)
     state = load_checklist_state(profile)
     # The newest document is only needed while the checklist can still be shown.
     newest = _newest_document_id(db, request, owner_id) if document_count and not state["dismissed"] else None
+    attention = _attention(db, request, owner_id, integrations)
     return {
-        "attention": _attention(db, request, owner_id, integrations),
+        "attention": attention,
         "upcoming": _upcoming(db, request, owner_id),
+        "questions": attention.pop("questions"),
         "checklist": _checklist(
             db,
             owner_id,

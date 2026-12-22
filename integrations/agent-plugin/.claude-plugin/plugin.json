@@ -1,0 +1,19 @@
+{
+  "name": "docuelevate",
+  "displayName": "DocuElevate",
+  "version": "0.1.0",
+  "description": "Fill in the DocuElevate context profile and sort the documents of a month for the tax return",
+  "author": { "name": "DocuElevate", "url": "https://docuelevate.org" },
+  "homepage": "https://github.com/christianlouis/DocuElevate/tree/main/integrations/agent-plugin",
+  "repository": "https://github.com/christianlouis/DocuElevate",
+  "license": "Apache-2.0",
+  "keywords": ["documents", "tax", "receipts", "mcp"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "DocuElevate connector address",
+      "description": "Copy it from Account → Claude and ChatGPT in DocuElevate. It ends in /mcp",
+      "required": true
+    }
+  }
+}

@@ -1419,3 +1419,70 @@ def test_signup_cannot_recreate_deleted_account(la_client, la_session):
     assert la_session.query(LocalUser).filter_by(email="a@example.com").first() is None
     assert la_session.query(UserProfile).filter_by(user_id="a@example.com").first() is None
     send.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Unit tests: look of the account mails
+# ---------------------------------------------------------------------------
+
+
+def _sent_message(send, *args):
+    """Run *send* against a mocked SMTP server and return the message it sent."""
+    server = MagicMock()
+    smtp = MagicMock()
+    smtp.return_value.__enter__ = MagicMock(return_value=server)
+    smtp.return_value.__exit__ = MagicMock(return_value=False)
+    with (
+        patch("app.utils.local_auth.settings") as mock_settings,
+        patch("app.utils.local_auth.socket.gethostbyname", return_value="127.0.0.1"),
+        patch("app.utils.local_auth.smtplib.SMTP", smtp),
+    ):
+        mock_settings.email_host = "smtp.example.com"
+        mock_settings.email_port = 25
+        mock_settings.email_sender = "noreply@example.com"
+        mock_settings.email_username = None
+        mock_settings.email_password = None
+        mock_settings.email_use_tls = False
+        send(*args)
+    return server.send_message.call_args[0][0]
+
+
+@pytest.mark.unit
+def test_account_mails_embed_their_header_picture():
+    """Every account mail carries its picture itself and keeps a plain-text version."""
+    from app.utils import local_auth
+
+    mails = (
+        (local_auth.send_verification_email, "a@example.com", "anna", "tok", "https://app.example.com"),
+        (local_auth.send_password_reset_email, "a@example.com", "anna", "tok", "https://app.example.com"),
+        (local_auth.send_forgot_username_email, "a@example.com", "anna"),
+        (local_auth.send_tribe_invitation_email, "a@example.com", "Beispiel", "ben", "https://app.example.com/i", "de"),
+    )
+    for send, *args in mails:
+        parts = list(_sent_message(send, *args).walk())
+        assert [p.get_content_type() for p in parts if not p.is_multipart()] == [
+            "text/plain",
+            "text/html",
+            "image/jpeg",
+        ]
+        html_body = next(p for p in parts if p.get_content_type() == "text/html").get_payload(decode=True).decode()
+        assert 'src="cid:art"' in html_body
+        assert "http" not in html_body.replace("https://app.example.com", "")
+        assert next(p for p in parts if p.get_content_type() == "image/jpeg")["Content-ID"] == "<art>"
+
+
+@pytest.mark.unit
+def test_account_mails_escape_the_user_name():
+    """A user name with markup must not become part of the mail."""
+    from app.utils import local_auth
+
+    name = '<a href="https://evil.example">x</a>'
+    for send, args in (
+        (local_auth.send_verification_email, ("a@example.com", name, "tok", "https://app.example.com")),
+        (local_auth.send_password_reset_email, ("a@example.com", name, "tok", "https://app.example.com")),
+        (local_auth.send_forgot_username_email, ("a@example.com", name)),
+    ):
+        with patch("app.utils.local_auth._smtp_send") as smtp_send:
+            send(*args)
+        assert name not in smtp_send.call_args[0][1]
+        assert "&lt;a href=" in smtp_send.call_args[0][1]
