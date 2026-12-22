@@ -51,16 +51,13 @@ DEFAULT_EXPECTED: list[dict[str, Any]] = [
 
 
 def properties_of(db: Session, owner_id: str) -> list[dict[str, str]]:
-    """The owner's properties from the context profile (#1579): name, code and kind."""
-    from app.utils.context_profile import get_profile, public_view
+    """The owner's properties, which are projects (#1564): name, code and kind."""
+    from app.utils.projects import property_objects
 
     result = []
-    for item in public_view(get_profile(db, owner_id)).get("objects") or []:
-        if not isinstance(item, dict):
-            continue
-        name = " ".join(str(item.get("name") or "").split())
-        if name:
-            result.append({"name": name, "code": property_code(name), "kind": str(item.get("kind") or "")})
+    for item in property_objects(db, owner_id):
+        name = " ".join(item["name"].split())
+        result.append({"name": name, "code": property_code(name), "kind": item["kind"]})
     return result
 
 

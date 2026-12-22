@@ -1010,6 +1010,13 @@ class Settings(BaseSettings):
             "spellings, including names from the document's Paperless destination (#1735)."
         ),
     )
+    project_suggestions_enabled: bool = Field(
+        default=True,
+        description=(
+            "Look for addresses in each person's documents once a week and suggest them as projects (#1564). "
+            "No AI is used, and a project only exists after the person confirms it."
+        ),
+    )
     mcp_remote_enabled: bool = Field(
         default=False,
         description=(

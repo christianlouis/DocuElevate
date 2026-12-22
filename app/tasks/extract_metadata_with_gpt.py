@@ -44,6 +44,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
 from app.utils.protection import apply_automatic_level
 from app.utils.provider_limits import ProviderQuotaError
@@ -214,6 +215,19 @@ def _store_protection_level(file_id: int | None, metadata: dict, raw_level: obje
                 db.commit()
     except Exception as exc:  # noqa: BLE001 - the document itself must go on
         logger.warning("Could not store the protection level of file %s (%s)", file_id, type(exc).__name__)
+
+
+def _assign_projects(file_id: int | None, metadata: dict, text: str) -> None:
+    """Suggest or assign the owner's projects (#1564). A failure here never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None and assign_document(db, record, metadata, text):
+                db.commit()
+    except Exception as exc:  # noqa: BLE001 - projects are optional
+        logger.warning("Could not assign file %s to projects (%s)", file_id, type(exc).__name__)
 
 
 def _describe_pictures(
@@ -510,6 +524,7 @@ def extract_metadata_with_gpt(
         _store_facts(file_id, metadata, raw_facts)
         _store_tax(file_id, metadata, raw_tax)
         _store_protection_level(file_id, metadata, raw_level)
+        _assign_projects(file_id, metadata, cleaned_text)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

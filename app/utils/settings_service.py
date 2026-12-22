@@ -2998,6 +2998,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "project_suggestions_enabled": {
+        "category": "Processing",
+        "description_key": "projects.setting_suggestions",
+        "description": "Suggest projects from addresses in each person's documents once a week",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "metadata_prefer_existing_names": {
         "category": "AI Services",
         "description_key": "known_names.setting_enabled",

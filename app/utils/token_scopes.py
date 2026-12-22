@@ -52,6 +52,9 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("GET", r"/api/facts", "read"),
         ("GET", r"/api/facts/\d+/payment", "read"),
         ("GET", r"/api/contracts", "read"),
+        ("GET", r"/api/projects", "read"),
+        ("GET", r"/api/projects/\d+/documents", "read"),
+        ("GET", _FILE + r"/projects", "read"),
         # read_fulltext: the OCR text of a document
         ("GET", r"/api/knowledge/documents/\d+", "read_fulltext"),
         # tax

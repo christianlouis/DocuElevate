@@ -4563,5 +4563,7 @@
   "assistants.expired_text": "Geh zurück zu deinem Assistenten und starte die Verbindung neu.",
   "assistants.expired_link": "Zu DocuElevate",
   "start.task.questions": "Fragen beantworten",
-  "start.task.questions_desc": "Dein KI-Assistent möchte etwas von dir wissen."
+  "start.task.questions_desc": "Dein KI-Assistent möchte etwas von dir wissen.",
+  "setup_hub.nav.projects": "Projekte",
+  "setup_hub.desc.projects": "Sammle die Dokumente zu einem Haus, einer Renovierung oder einem anderen Vorhaben."
 }
