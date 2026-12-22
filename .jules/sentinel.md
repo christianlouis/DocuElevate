@@ -1,3 +1,8 @@
+## 2026-12-21 - Keep the parts of a private scan private
+**Vulnerability:** Splitting a stack scan placed each part in the owner's Tribe with the default visibility. Parts of a scan marked private became readable for the whole Tribe, and the AI lock of a deleted source was lost.
+**Learning:** A document made from another document is a copy of its content and needs the same protection, even though it is a new row.
+**Prevention:** `_with_parent_privacy` in `process_document` passes `is_private` and `ai_source_locked` on to parts. New code that derives documents must do the same. Test in `test_split_edit.py`.
+
 ## 2026-12-21 - Reset link could run a script (password_reset_form.html)
 **Vulnerability:** The reset page put the `token` query parameter into an Alpine `x-data` attribute as `'{{ token }}'`. HTML escaping turns `'` into `&#39;`, the browser turns it back before Alpine evaluates the attribute, so a prepared link could run a script on the page (reflected XSS).
 **Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.

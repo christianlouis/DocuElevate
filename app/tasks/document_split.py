@@ -16,6 +16,7 @@ from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
 from celery.result import AsyncResult
+from sqlalchemy import or_
 
 from app.celery_app import celery
 from app.config import settings
@@ -30,7 +31,14 @@ from app.utils.document_boundaries import (
     propose_split,
 )
 from app.utils.separator_codes import find_separator_codes
-from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, ocr_page_texts
+from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, feedback_text, ocr_page_texts
+from app.utils.split_edit import (
+    LOCKED_STATUSES,
+    droppable_pages,
+    load_data,
+    protected_filter,
+    ranges_of,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +77,13 @@ def _starts_like_pdf(path: str) -> bool:
         return False
 
 
-def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows_ai: bool | None = None) -> dict:
+def analyse_file(
+    record: FileRecord,
+    *,
+    use_ai: bool | None = None,
+    owner_allows_ai: bool | None = None,
+    feedback: str | None = None,
+) -> dict:
     """Propose a split for one file and return the row values to store.
 
     Does not touch the database; the caller stores the result. The AI step only
@@ -85,7 +99,7 @@ def analyse_file(record: FileRecord, *, use_ai: bool | None = None, owner_allows
         owner_allows_ai = ai_allowed_for(
             record.owner_id, getattr(record, "source_integration_id", None), getattr(record, "tribe_id", None)
         )
-    return analyse_pdf(path, use_ai=use_ai, file_id=record.id, owner_allows_ai=owner_allows_ai)
+    return analyse_pdf(path, use_ai=use_ai, file_id=record.id, owner_allows_ai=owner_allows_ai, feedback=feedback)
 
 
 def analyse_pdf(
@@ -95,6 +109,7 @@ def analyse_pdf(
     file_id: int | None = None,
     owner_allows_ai: bool | None = None,
     ai_votes: int = 1,
+    feedback: str | None = None,
 ) -> dict:
     """Propose a split for the PDF at *path* and return the row values to store.
 
@@ -104,6 +119,8 @@ def analyse_pdf(
     are unsure about a page, the AI model decides the boundaries (when
     ``SPLIT_AI_REVIEW_ENABLED`` or *use_ai*). With *ai_votes* > 1 the model is
     asked that many times; when the answers disagree, the file goes to review.
+    *feedback* is what a person said about an earlier division; with it the AI
+    model is asked even when the rules see a single document.
     """
     try:
         texts = extract_page_texts(path)
@@ -147,15 +164,16 @@ def analyse_pdf(
         values["detail"] = "page_ocr"
 
     ai_wanted = getattr(settings, "split_ai_review_enabled", False) if use_ai is None else use_ai
-    if ai_wanted and (proposal.is_split or proposal.needs_review):
+    if ai_wanted and (proposal.is_split or proposal.needs_review or feedback):
         if owner_allows_ai is None:
             owner_allows_ai = ai_enabled_for_file(file_id)
         if not owner_allows_ai:
             values["detail"] = "ai_disabled_for_account"
             return values
         rule_parts = [(p.start_page, p.end_page) for p in proposal.parts]
+        extra = {"feedback": feedback} if feedback else {}
         try:
-            result = ai_split(texts, rule_parts)
+            result = ai_split(texts, rule_parts, **extra)
         except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
             logger.warning("AI split review failed for file_id=%s: %s", file_id, type(exc).__name__)
             values["status"] = STATUS_NEEDS_REVIEW
@@ -165,7 +183,7 @@ def analyse_pdf(
         votes = [result.parts]
         for _ in range(max(ai_votes, 1) - 1):
             try:
-                again = ai_split(texts, rule_parts)
+                again = ai_split(texts, rule_parts, **extra)
             except Exception as exc:  # noqa: BLE001 - an unusable second answer counts as disagreement
                 logger.warning("AI split vote failed for file_id=%s: %s", file_id, type(exc).__name__)
                 agree = False
@@ -272,7 +290,8 @@ def scan_split_candidates(
         after_id: Only files with a larger id are analysed (resume point).
         batch_size: Files per batch (capped at ``MAX_BATCH_SIZE``).
         owner_id: Limit the run to one owner's files.
-        force: Recompute proposals that are already stored for this detector version.
+        force: Recompute proposals that are already stored for this detector version. Proposals a person
+            judged or changed, and scans that are split already, are always kept.
         chain: Queue the next batch when this one is full.
         skip_ids: Files that ran past the time limit and still need their ``skipped`` row.
     """
@@ -292,12 +311,15 @@ def scan_split_candidates(
             query = query.filter(FileRecord.owner_id == owner_id)
         records = query.order_by(FileRecord.id).limit(batch_size).all()
         done: set[int] = set()
-        if not force and records:
+        if records:
+            # Never replace what a person judged or changed, or a scan that is being split.
+            keep = protected_filter()
+            if not force:
+                keep = or_(keep, DocumentSplitProposal.detector_version == DETECTOR_VERSION)
             done = {
                 fid
                 for (fid,) in db.query(DocumentSplitProposal.file_id).filter(
-                    DocumentSplitProposal.file_id.in_([r.id for r in records]),
-                    DocumentSplitProposal.detector_version == DETECTOR_VERSION,
+                    DocumentSplitProposal.file_id.in_([r.id for r in records]), keep
                 )
             }
         # Detach the loaded rows and end the read transaction: analysing a large scan can take minutes,
@@ -353,3 +375,68 @@ def scan_split_candidates(
         )
     logger.info("Split dry run batch done: after_id=%s last_id=%s counts=%s more=%s", after_id, last_id, counts, more)
     return {"after_id": after_id, "last_id": last_id, "counts": counts, "more": more}
+
+
+def _recalc_outcome(values: dict, old_ranges: list[tuple[int, int]]) -> str:
+    """Say in one word what a recalculation brought: ``failed``, ``same``, ``no_ai`` or ``changed``."""
+    detail = str(values.get("detail") or "")
+    data = json.loads(values.get("parts") or "{}")
+    if values["status"] in (STATUS_SKIPPED, STATUS_ERROR) or detail.startswith("ai_failed") or not ranges_of(data):
+        return "failed"
+    if ranges_of(data) == old_ranges:
+        return "same"
+    if data.get("decided_by") != "ai" and not detail.startswith("separator_"):
+        return "no_ai"
+    return "changed"
+
+
+@celery.task(name="recalculate_split_proposal", soft_time_limit=540, time_limit=600)
+def recalculate_split_proposal(file_id: int, token: str) -> dict:
+    """Propose a new division for one scan because a person asked for it. No file changes.
+
+    *token* names the request stored in the proposal; an answer to an outdated request is dropped. When the
+    check fails, the division on record stays.
+    """
+    with SessionLocal() as db:
+        record = db.get(FileRecord, file_id)
+        row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).first()
+        if record is None or row is None:
+            return {"status": "missing", "file_id": file_id}
+        data = load_data(row)
+        if (data.get("recalc") or {}).get("token") != token:
+            return {"status": "outdated", "file_id": file_id}
+        old_ranges = ranges_of(data)
+        hint = data["recalc"].get("hint")
+        # Detach and end the transaction: reading a large scan can take minutes.
+        db.expunge_all()
+        db.commit()
+
+    try:
+        values = analyse_file(record, feedback=feedback_text(old_ranges, hint))
+    except SoftTimeLimitExceeded:
+        values = {"status": STATUS_ERROR, "detail": "time_limit"}
+    except Exception as exc:  # noqa: BLE001 - the person must get an answer, the old division stays
+        logger.warning("Split recalculation failed for file_id=%s: %s", file_id, type(exc).__name__)
+        values = {"status": STATUS_ERROR, "detail": type(exc).__name__}
+
+    outcome = _recalc_outcome(values, old_ranges)
+    with SessionLocal() as db:
+        row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == file_id).with_for_update().first()
+        data = load_data(row) if row is not None else {}
+        if row is None or row.status in LOCKED_STATUSES or (data.get("recalc") or {}).get("token") != token:
+            return {"status": "outdated", "file_id": file_id}
+        answer = {"hint": hint, "outcome": outcome}
+        if outcome in ("failed", "same"):
+            data["recalc"] = answer
+            row.parts = json.dumps(data)
+        else:
+            new = json.loads(values["parts"])
+            page_count = int(values.get("page_count") or 0)
+            # Keep every page left out before or now droppable, so the change can be undone.
+            new["droppable"] = sorted(droppable_pages(data, page_count) | droppable_pages(new, page_count))
+            new["recalc"] = answer
+            row.review = row.reviewed_by = row.reviewed_at = None
+            store_proposal(db, file_id, {**values, "parts": json.dumps(new)})
+        db.commit()
+    logger.info("Split recalculated: file_id=%s hint=%s outcome=%s", file_id, hint, outcome)
+    return {"status": outcome, "file_id": file_id}

@@ -33,12 +33,19 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileProcessingStep, FileRecord
-from app.tasks.document_split import STATUS_NEEDS_REVIEW, STATUS_PROPOSED, analyse_pdf, store_proposal
+from app.tasks.document_split import (
+    STATUS_NEEDS_REVIEW,
+    STATUS_PROPOSED,
+    analyse_pdf,
+    source_pdf_path,
+    store_proposal,
+)
 from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
+from app.utils.split_edit import ranges_of
 
 logger = logging.getLogger(__name__)
 
@@ -148,9 +155,71 @@ def _child_exists(db, file_id: int, name: str) -> bool:
     )
 
 
+def _manual_source(record: FileRecord, page_count: int | None) -> str | None:
+    """Return the PDF to cut for a split a person asked for.
+
+    The immutable original is best, but only when it has the pages the person saw; otherwise the PDF the
+    page images came from is used.
+    """
+    from app.utils.pdf_security import open_pdf_reader
+
+    for path in (record.original_file_path, source_pdf_path(record)):
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            with open(path, "rb") as fh:
+                if len(open_pdf_reader(fh).pages) == page_count:
+                    return path
+        except Exception as exc:  # noqa: BLE001 - not a readable PDF, try the next copy
+            logger.info("Split by hand: a copy of file_id=%s is unreadable: %s", record.id, type(exc).__name__)
+    return None
+
+
+def _write_manual_parts(file_id: int) -> bool:
+    """Write the part files of a split a person asked for and record them in the outbox.
+
+    When the parts cannot be written, the proposal goes back to the review list and ``False`` is returned.
+    """
+    with SessionLocal() as db:
+        row, data = _load_outbox(db, file_id)
+        record = db.get(FileRecord, file_id)
+        if row is None or record is None:
+            return False
+        ranges = ranges_of(data)
+        path = _manual_source(record, row.page_count)
+        stem = os.path.splitext(record.original_filename or "scan")[0]
+        out_dir = _split_dir(file_id)
+        shutil.rmtree(out_dir, ignore_errors=True)  # leftovers of an attempt that was never recorded
+        try:
+            if path is None:
+                raise FileNotFoundError("no PDF with the reviewed pages")
+            written = write_parts(path, ranges, out_dir, stem)
+        except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
+            logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
+            shutil.rmtree(out_dir, ignore_errors=True)
+            data.pop("ingest", None)
+            data["apply_failed"] = True
+            row.status = STATUS_PROPOSED
+            row.review = row.reviewed_by = row.reviewed_at = None
+            row.parts = json.dumps(data)
+            db.commit()
+            return False
+        data["ingest"]["dir"] = out_dir
+        data["ingest"]["parts"] = [{"path": p, "name": n, "queued": False, "sheet_id": None} for p, n in written]
+        row.parts = json.dumps(data)
+        db.commit()
+    return True
+
+
 def _hand_on_parts(task_id: str, file_id: int) -> dict:
     """Queue every part of an ``applying`` scan that is not queued yet, then mark it ``applied``."""
     from app.tasks.process_document import process_document
+
+    with SessionLocal() as db:
+        _, data = _load_outbox(db, file_id)
+        ingest = data.get("ingest") or {}
+    if ingest.get("manual") and not ingest.get("parts") and not _write_manual_parts(file_id):
+        return {"status": "failed", "file_id": file_id}
 
     with SessionLocal() as db:
         row, data = _load_outbox(db, file_id)
@@ -214,13 +283,17 @@ def split_incoming_document(
     task_id = self.request.id
     with SessionLocal() as db:
         record = db.get(FileRecord, file_id)
-        if record is None or not record.original_file_path or not os.path.exists(record.original_file_path):
+        row, data = _load_outbox(db, file_id)
+        # A split a person asked for looks for a usable copy itself.
+        manual = row is not None and row.status == STATUS_APPLYING and bool((data.get("ingest") or {}).get("manual"))
+        if record is None or (
+            not manual and (not record.original_file_path or not os.path.exists(record.original_file_path))
+        ):
             logger.warning("Split on ingest: file_id=%s has no original to split", file_id)
             return {"status": "missing", "file_id": file_id}
         path = record.original_file_path
         working_path = record.local_filename
         name = record.original_filename
-        row, data = _load_outbox(db, file_id)
         if row is not None and row.status == STATUS_APPLIED:
             return {"status": STATUS_APPLIED, "file_id": file_id, "resumed": False}
         if row is not None and row.status in (STATUS_CHECKING, STATUS_APPLYING) and owner_id is None:

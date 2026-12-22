@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.30 (2026-12-22)
+
+### Bug Fixes
+
+- **mcp**: Keep searches from exhausting memory and pages from overlapping
+  ([#1770](https://github.com/christianlouis/DocuElevate/pull/1770),
+  [`95b6809`](https://github.com/christianlouis/DocuElevate/commit/95b68095cfab7b53f8d7f00d0daf171eb659b633))
+
+
+## v0.274.29 (2026-12-22)
+
+### Features
+
+- **splits**: Browse, cut, join, recalculate and split scans on the review page
+  ([#1764](https://github.com/christianlouis/DocuElevate/pull/1764),
+  [`d323fb0`](https://github.com/christianlouis/DocuElevate/commit/d323fb0a64ef8cb5b2ec139bd2095b32200f2b04))
+
+
 ## v0.274.28 (2026-12-22)
 
 ### Bug Fixes
