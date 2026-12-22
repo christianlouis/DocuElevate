@@ -4,8 +4,9 @@ Dropbox API endpoints
 
 import logging
 import os
+import secrets
 from typing import Annotated, Optional
-from urllib.parse import quote
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
@@ -14,14 +15,21 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, require_admin_when_auth_enabled, require_login
 from app.config import settings
 from app.database import get_db
+from app.models import UserIntegration
+from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.oauth_helper import exchange_oauth_token
+from app.utils.oauth_transactions import OAuthTransactionUnavailable, consume_pending_oauth, store_pending_oauth
 from app.utils.settings_service import save_setting_to_db
 from app.utils.settings_sync import notify_settings_updated
+from app.utils.user_scope import get_current_owner_id
 
 # Set up logging
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# With AUTH_ENABLED=false there is one trusted person without an id.
+_LOCAL_OWNER = "local"
 
 
 def _require_admin(request: Request) -> dict:
@@ -47,115 +55,193 @@ def _build_dropbox_redirect_uri(request: Request) -> str:
     return f"{request.url.scheme}://{request.url.netloc}/dropbox-callback"
 
 
-@router.get("/dropbox/global-authorize-url")
-@require_login
-async def dropbox_global_authorize_url(request: Request):
-    """Return the Dropbox OAuth authorization URL using the global app credentials.
-
-    This endpoint is used when ``DROPBOX_ALLOW_GLOBAL_CREDENTIALS_FOR_INTEGRATIONS``
-    is enabled so that users can authorize their personal Dropbox integration without
-    needing to supply their own app key/secret.  Only the public ``app_key`` is
-    embedded in the URL; the ``app_secret`` is never sent to the browser.
-    """
-    if not settings.dropbox_allow_global_credentials_for_integrations:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Global credentials for integrations are not enabled",
-        )
-    if not settings.dropbox_app_key or not settings.dropbox_app_secret:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Global Dropbox credentials are not configured",
-        )
-    redirect_uri = _build_dropbox_redirect_uri(request)
-    authorize_url = (
-        "https://www.dropbox.com/oauth2/authorize"
-        f"?client_id={settings.dropbox_app_key}"
-        "&response_type=code"
-        "&token_access_type=offline"
-        f"&redirect_uri={quote(redirect_uri, safe='')}"
+def _owned_integration(db: Session, integration_id: int, owner_id: str) -> UserIntegration:
+    """Return the caller's integration or raise 404."""
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
     )
-    return {"authorize_url": authorize_url}
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    return integration
 
 
-@router.post("/dropbox/exchange-token-global")
+def _operator_app_available() -> bool:
+    """Whether people may sign in through the operator's Dropbox app."""
+    return bool(
+        settings.dropbox_allow_global_credentials_for_integrations
+        and settings.dropbox_app_key
+        and settings.dropbox_app_secret
+    )
+
+
+@router.post("/dropbox/auth-start")
 @require_login
-async def exchange_dropbox_token_global(
+async def start_dropbox_oauth(
     request: Request,
-    code: Annotated[str, Form(...)],
-    redirect_uri: Annotated[str, Form(...)],
+    integration_id: Annotated[Optional[int], Form()] = None,
+    app_key: Annotated[Optional[str], Form()] = None,
+    app_secret: Annotated[Optional[str], Form()] = None,
+    folder_path: Annotated[Optional[str], Form()] = None,
+    db: Session = Depends(get_db),
 ):
-    """Exchange an authorization code using the global Dropbox app credentials.
+    """Create a one-time, owner-bound Dropbox sign-in and return the address to open.
 
-    Used when ``DROPBOX_ALLOW_GLOBAL_CREDENTIALS_FOR_INTEGRATIONS`` is enabled so
-    that the ``app_secret`` is never exposed to the browser.  Only the OAuth code
-    and redirect URI need to be supplied by the client.
+    The app secret stays in encrypted server-side storage until the callback.
+    Without an ``integration_id`` the sign-in sets up the global connection,
+    which only administrators may do.
     """
-    if not settings.dropbox_allow_global_credentials_for_integrations:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Global credentials for integrations are not enabled",
-        )
-    if not settings.dropbox_app_key or not settings.dropbox_app_secret:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Global Dropbox credentials are not configured",
-        )
+    owner_id = get_current_owner_id(request) or _LOCAL_OWNER
+    use_operator_app = False
+    if integration_id is not None:
+        _owned_integration(db, integration_id, owner_id)
+        if not app_key and not app_secret:
+            if not _operator_app_available():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST, detail="App Key and App Secret are required"
+                )
+            use_operator_app = True
+            app_key, app_secret = settings.dropbox_app_key, settings.dropbox_app_secret
+    else:
+        require_admin_when_auth_enabled(request)
+        app_key = app_key or settings.dropbox_app_key
+        # A stored secret belongs to the stored key only.
+        if not app_secret and app_key == settings.dropbox_app_key:
+            app_secret = settings.dropbox_app_secret
+    if not app_key or not app_secret:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="App Key and App Secret are required")
 
-    token_url = "https://api.dropboxapi.com/oauth2/token"
-    payload = {
-        "client_id": settings.dropbox_app_key,
-        "client_secret": settings.dropbox_app_secret,
-        "code": code,
+    state = secrets.token_urlsafe(32)
+    redirect_uri = _build_dropbox_redirect_uri(request)
+    transaction = {
+        "integration_id": integration_id,
+        "owner_id": owner_id,
+        "app_key": app_key,
+        # The operator's secret is read from the settings again, never copied.
+        "app_secret": None if use_operator_app else app_secret,
+        "use_operator_app": use_operator_app,
         "redirect_uri": redirect_uri,
-        "grant_type": "authorization_code",
+        "folder_path": folder_path,
     }
+    try:
+        store_pending_oauth("Dropbox", state, transaction)
+    except OAuthTransactionUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    request.session["dropbox_oauth"] = {"state": state, "owner_id": owner_id, "integration_id": integration_id}
+    query = urlencode(
+        {
+            "client_id": app_key,
+            "response_type": "code",
+            "token_access_type": "offline",
+            "redirect_uri": redirect_uri,
+            "state": state,
+        }
+    )
+    return {"authorize_url": f"https://www.dropbox.com/oauth2/authorize?{query}"}
 
-    token_data = exchange_oauth_token(provider_name="Dropbox", token_url=token_url, payload=payload)
 
-    return {
-        "refresh_token": token_data["refresh_token"],
-        "access_token": token_data["access_token"],
-        "expires_in": token_data.get("expires_in", 14400),
-        # Return the public app_key so the callback can store it in the integration
-        "app_key": settings.dropbox_app_key,
-    }
+def _consume_dropbox_oauth(request: Request, state: str) -> dict:
+    """Return the pending sign-in for *state*, or raise when it is not this caller's or was used before."""
+    invalid = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired Dropbox sign-in")
+    started = request.session.get("dropbox_oauth") or {}
+    owner_id = get_current_owner_id(request) or _LOCAL_OWNER
+    if not started or not secrets.compare_digest(state.encode(), str(started.get("state", "")).encode()):
+        raise invalid
+    if owner_id != started.get("owner_id"):
+        raise invalid
+    try:
+        pending = consume_pending_oauth("Dropbox", state)
+    except OAuthTransactionUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    if (
+        not pending
+        or pending.get("owner_id") != owner_id
+        or pending.get("integration_id") != started.get("integration_id")
+    ):
+        raise invalid
+    return pending
 
 
 @router.post("/dropbox/exchange-token")
 @require_login
 async def exchange_dropbox_token(
     request: Request,
-    client_id: Annotated[str, Form(...)],
-    client_secret: Annotated[str, Form(...)],
-    redirect_uri: Annotated[str, Form(...)],
     code: Annotated[str, Form(...)],
-    folder_path: Annotated[Optional[str], Form()] = None,
+    state: Annotated[str, Form(...)],
+    db: Session = Depends(get_db),
 ):
+    """Finish a sign-in started with ``/dropbox/auth-start`` and save the credentials on the server.
+
+    The answer never contains the refresh token or the app secret. For a personal
+    integration it holds the short-lived access token the folder browser needs.
     """
-    Exchange an authorization code for a refresh token from Dropbox.
-    This is done on the server to avoid exposing client secret in the browser.
-    """
-    # Prepare the token request
-    token_url = "https://api.dropboxapi.com/oauth2/token"
+    started = request.session.get("dropbox_oauth") or {}
+    pending = _consume_dropbox_oauth(request, state)
+    # Checked against the pending sign-in above. Taken from the session, because the pending data also
+    # holds the app secret and these two values are logged.
+    integration_id = started.get("integration_id")
+    owner_id = get_current_owner_id(request) or _LOCAL_OWNER
+    app_key, app_secret = pending.get("app_key"), pending.get("app_secret")
+    if integration_id is not None:
+        integration = _owned_integration(db, integration_id, owner_id)
+        if is_borrowed_for(db, integration, owner_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This connection uses someone else's account. Ask a Tribe admin.",
+            )
+    else:
+        require_admin_when_auth_enabled(request)
+    if pending.get("use_operator_app"):
+        if not _operator_app_available():
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail="Global credentials for integrations are not enabled"
+            )
+        app_key, app_secret = settings.dropbox_app_key, settings.dropbox_app_secret
 
-    payload = {
-        "client_id": client_id,
-        "client_secret": client_secret,
-        "code": code,
-        "redirect_uri": redirect_uri,
-        "grant_type": "authorization_code",
+    token_data = exchange_oauth_token(
+        provider_name="Dropbox",
+        token_url="https://api.dropboxapi.com/oauth2/token",
+        payload={
+            "client_id": app_key,
+            "client_secret": app_secret,
+            "code": code,
+            "redirect_uri": pending["redirect_uri"],
+            "grant_type": "authorization_code",
+        },
+    )
+    request.session.pop("dropbox_oauth", None)
+    refresh_token = token_data["refresh_token"]
+
+    if integration_id is not None:
+        # Same path as a change in the dashboard, so follow-up work such as the Dropbox true-up still starts.
+        from app.api.integrations import IntegrationUpdate, update_integration
+
+        credentials = (
+            {"refresh_token": refresh_token, "use_global_app_secret": True}
+            if pending.get("use_operator_app")
+            else {"refresh_token": refresh_token, "app_key": app_key, "app_secret": app_secret}
+        )
+        update_integration(integration.id, request, IntegrationUpdate(credentials=credentials), db, owner_id)
+        return {"status": "success", "integration_id": integration.id, "access_token": token_data["access_token"]}
+
+    values = {
+        "dropbox_refresh_token": refresh_token,
+        "dropbox_app_key": app_key,
+        "dropbox_app_secret": app_secret,
+        "dropbox_folder": pending.get("folder_path") or settings.dropbox_folder,
     }
-
-    # Use shared OAuth helper (handles secure logging and error handling)
-    token_data = exchange_oauth_token(provider_name="Dropbox", token_url=token_url, payload=payload)
-
-    # Return just what's needed by the frontend
-    return {
-        "refresh_token": token_data["refresh_token"],
-        "access_token": token_data["access_token"],
-        "expires_in": token_data.get("expires_in", 14400),
-    }
+    for key in ("dropbox_refresh_token", "dropbox_app_key", "dropbox_app_secret", "dropbox_folder"):
+        value = values[key]
+        if not value:
+            continue
+        if not save_setting_to_db(db, key, value, changed_by=owner_id):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to save Dropbox settings"
+            )
+        setattr(settings, key, value)
+    notify_settings_updated()
+    return {"status": "success", "integration_id": None}
 
 
 @router.post("/dropbox/update-settings")
