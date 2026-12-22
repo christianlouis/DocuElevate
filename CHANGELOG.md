@@ -10,6 +10,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.25 (2026-12-22)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`3a3d849`](https://github.com/christianlouis/DocuElevate/commit/3a3d8491f981a8c492a724862b465f141301c1f3))
+
+- **roadmap**: Add the Paperless comparison issues and refresh the tables
+  ([#1745](https://github.com/christianlouis/DocuElevate/pull/1745),
+  [`447db4c`](https://github.com/christianlouis/DocuElevate/commit/447db4cb1a81dc8864ca18312d87699612d1d138))
+
+### Features
+
+- **onboarding**: Lead a home install from first sign-in to first document in four steps
+  ([#1732](https://github.com/christianlouis/DocuElevate/pull/1732),
+  [`43b866f`](https://github.com/christianlouis/DocuElevate/commit/43b866f90d169d02fa34ffc5bd92e3f2badfa569))
+
+
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Add the Paperless comparison issues and refresh the tables
+  ([#1745](https://github.com/christianlouis/DocuElevate/pull/1745),
+  [`447db4c`](https://github.com/christianlouis/DocuElevate/commit/447db4cb1a81dc8864ca18312d87699612d1d138))
+
+
+## v0.274.24 (2026-12-21)
+
+### Features
+
+- **mcp**: Connect Claude and ChatGPT to your documents with OAuth
+  ([#1738](https://github.com/christianlouis/DocuElevate/pull/1738),
+  [`f8e4873`](https://github.com/christianlouis/DocuElevate/commit/f8e48736ff2da780d6765181d747dbc0838c1ac3))
+
+- **mobile**: Use several phone folders as sources
+  ([#1744](https://github.com/christianlouis/DocuElevate/pull/1744),
+  [`672bf0f`](https://github.com/christianlouis/DocuElevate/commit/672bf0f2df426a2e7d1c91dc53c6cb365659abc4))
+
+
+## v0.274.23 (2026-12-21)
+
+### Bug Fixes
+
+- **paperless**: Deliver to Paperless-ngx 3.x without failed status and duplicates
+  ([#1734](https://github.com/christianlouis/DocuElevate/pull/1734),
+  [`7fd5d20`](https://github.com/christianlouis/DocuElevate/commit/7fd5d20cb5fe2465bfd402eeff3b7c2a0e4882fe))
+
+
+## v0.274.22 (2026-12-21)
+
+### Bug Fixes
+
+- **security**: Escape error text, raise plist and clear out leftovers
+  ([#1730](https://github.com/christianlouis/DocuElevate/pull/1730),
+  [`a363689`](https://github.com/christianlouis/DocuElevate/commit/a3636897da2b84d78e1534d7764ae71f45f4cc98))
+
+### Features
+
+- **ui**: Make the upload diagnostics button a per-account switch, off by default
+  ([#1731](https://github.com/christianlouis/DocuElevate/pull/1731),
+  [`a2f8b8b`](https://github.com/christianlouis/DocuElevate/commit/a2f8b8b75cfdb8dc1e4ace4bb5024a5425d2cb10))
+
+- **ui**: Paper-cut look for the default theme
+  ([#1728](https://github.com/christianlouis/DocuElevate/pull/1728),
+  [`e070ad7`](https://github.com/christianlouis/DocuElevate/commit/e070ad75377b1b7dbe61fb177398a3e4d1ef74e3))
+
+
 ## v0.274.21 (2026-12-21)
 
 ### Bug Fixes

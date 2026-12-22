@@ -52,6 +52,7 @@ def scanner_setup_page(request: Request, db: Session = Depends(get_db)):
         "setup/scanner.html",
         {
             "request": request,
+            "onboarding_mode": "onboarding" in request.query_params,
             "ways": WAYS,
             "email_settings": EMAIL_SETTINGS,
             "vendors": VENDORS,

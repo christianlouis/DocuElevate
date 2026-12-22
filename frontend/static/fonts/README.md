@@ -7,6 +7,7 @@ Latin subset only (covers German umlauts and ß). Taken from the Fontsource npm 
 | File | Font | Licence |
 |---|---|---|
 | `dm-sans-latin-wght-normal.woff2` | DM Sans (variable weight) | SIL Open Font License 1.1 |
+| `familjen-grotesk-latin-wght-normal.woff2` | Familjen Grotesk (variable weight) | SIL Open Font License 1.1 |
 | `inter-latin-wght-normal.woff2` | Inter (variable weight) | SIL Open Font License 1.1 |
 | `source-sans-3-latin-wght-normal.woff2` | Source Sans 3 (variable weight) | SIL Open Font License 1.1 |
 | `source-serif-4-latin-wght-normal.woff2` | Source Serif 4 (variable weight) | SIL Open Font License 1.1 |

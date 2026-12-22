@@ -68,6 +68,9 @@ stripe>=7.0.0,<16.0.0  # Stripe billing SDK (MIT license)
 # Error and performance monitoring
 sentry-sdk[fastapi,celery,sqlalchemy]>=2.71.0,<3.0.0
 
+# Remote MCP server with OAuth for assistants such as Claude and ChatGPT
+mcp>=2.3.0,<3
+
 # GraphQL API
 strawberry-graphql[fastapi]>=0.323.2,<1.0.0
 

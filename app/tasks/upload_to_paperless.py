@@ -5,7 +5,7 @@ import json
 import logging
 import os
 import time
-from typing import Optional
+from typing import Any, Optional
 
 import requests
 
@@ -151,6 +151,54 @@ def file_md5(file_path: str) -> str:
     return digest.hexdigest()
 
 
+def file_checksums(file_path: str) -> tuple[str, str]:
+    """Return the checksums Paperless-ngx may store for *file_path*: SHA-256 (3.x) and MD5 (2.x)."""
+    digest = hashlib.sha256()
+    with open(file_path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest(), file_md5(file_path)
+
+
+def find_existing_document(host: str, headers: dict[str, str], file_path: str) -> int | None:
+    """Return the id of the Paperless document that already holds this exact file, or ``None``.
+
+    Paperless-ngx 3.x stores a second copy of a known file instead of rejecting it, so a redelivery or a
+    retry has to look first. A failed lookup never stops the upload.
+    """
+    try:
+        for checksum in file_checksums(file_path):
+            doc_id = find_document_by_checksum(host, headers, checksum)
+            if doc_id is not None:
+                return doc_id
+    except (OSError, requests.exceptions.RequestException, TypeError, ValueError) as exc:
+        logger.warning("Paperless lookup before the upload failed: %s", type(exc).__name__)
+    return None
+
+
+def read_task_outcome(task: dict[str, Any]) -> tuple[str, int | None, str]:
+    """Read a Paperless task record as ``(state, document_id, message)``.
+
+    Paperless-ngx 2.x (API up to 9) answers ``SUCCESS``, ``related_document`` and ``result``. Version 3.x
+    answers in API 10 by default: ``success``, ``related_document_ids`` and ``result_data``. ``state`` is
+    ``"success"``, ``"failure"`` or ``"pending"``.
+    """
+    status = str(task.get("status") or "").lower()
+    state = {"success": "success", "failure": "failure", "revoked": "failure"}.get(status, "pending")
+    result_data = task.get("result_data")
+    details = result_data if isinstance(result_data, dict) else {}
+    related = task.get("related_document_ids")
+    candidate = (
+        task.get("related_document")
+        or (related[0] if isinstance(related, list) and related else None)
+        or details.get("document_id")
+    )
+    message = task.get("result") or details.get("error_message") or details.get("reason") or ""
+    if state == "failure" and details.get("duplicate_of"):
+        message = f"Not consuming: duplicate of document {details['duplicate_of']}. {message}".strip()
+    return state, int(candidate) if candidate else None, str(message)
+
+
 def find_document_by_checksum(host: str, headers: dict[str, str], checksum: str, timeout: float = 30) -> int | None:
     """Return the id of the Paperless document whose original has *checksum*, or ``None``."""
     resp = requests.get(
@@ -169,18 +217,24 @@ def find_document_by_checksum(host: str, headers: dict[str, str], checksum: str,
 
 
 def wait_for_document_by_checksum(
-    host: str, headers: dict[str, str], checksum: str, delays: list[float] | None = None
+    host: str, headers: dict[str, str], checksum: str | tuple[str, ...], delays: list[float] | None = None
 ) -> int | None:
     """After an upload timed out, wait until Paperless shows a document with *checksum*.
 
     Paperless may have received the whole file and still be consuming it when
     our read timeout fired. Retrying blindly would upload it a second time, so
     first look for the document for the usual poll budget. Returns the document
-    id, or ``None`` when it never appears (then a retry is safe).
+    id, or ``None`` when it never appears (then a retry is safe). Several checksums may be
+    given, because Paperless-ngx 3.x stores SHA-256 and 2.x stores MD5.
     """
+    checksums = (checksum,) if isinstance(checksum, str) else checksum
     for delay in paperless_poll_delays() if delays is None else delays:
         try:
-            doc_id = find_document_by_checksum(host, headers, checksum)
+            doc_id = None
+            for candidate in checksums:
+                doc_id = find_document_by_checksum(host, headers, candidate)
+                if doc_id is not None:
+                    break
         except (requests.exceptions.RequestException, ValueError) as exc:
             logger.warning("Paperless checksum lookup failed: %s", type(exc).__name__)
             doc_id = None
@@ -192,11 +246,11 @@ def wait_for_document_by_checksum(
 
 def poll_task_for_document_id(task_id: str) -> Optional[int]:
     """
-    Polls /api/tasks/?task_id=<uuid> until we get status=SUCCESS or FAILURE,
-    or until we run out of attempts.
+    Polls /api/tasks/?task_id=<uuid> until the task succeeded or failed,
+    or until we run out of attempts. Reads both task formats (see read_task_outcome).
 
-    On SUCCESS: returns the int document_id from 'related_document'.
-    On FAILURE: raises RuntimeError with the task's 'result' message.
+    On success: returns the int document id.
+    On failure: raises RuntimeError with the task's message.
     If times out, raises TimeoutError.
     """
     url = _paperless_api_url("/api/tasks/")
@@ -219,14 +273,12 @@ def poll_task_for_document_id(task_id: str) -> Optional[int]:
 
         if tasks_data:
             task_info = tasks_data[0]
-            status = task_info.get("status")
-            if status == "SUCCESS":
-                doc_str = task_info.get("related_document")
-                if doc_str:
-                    return int(doc_str)
+            state, document_id, result_message = read_task_outcome(task_info)
+            if state == "success":
+                if document_id is not None:
+                    return document_id
                 raise RuntimeError(f"Task {task_id} completed but no doc ID found. Task info: {task_info}")
-            elif status == "FAILURE":
-                result_message = task_info.get("result")
+            if state == "failure":
                 if _is_duplicate_error(result_message):
                     logger.info("Task %s reported duplicate document: %s", task_id, result_message)
                     return None
@@ -387,6 +439,23 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
     else:
         logger.info(f"[{task_id}] No metadata file found at {json_path}")
 
+    existing_doc_id = find_existing_document(settings.paperless_host, _get_headers(), file_path)
+    if existing_doc_id is not None:
+        logger.info(f"[{task_id}] Paperless already holds this file as document {existing_doc_id}; skipping upload")
+        log_task_progress(
+            task_id,
+            "upload_to_paperless",
+            "skipped",
+            f"Already in Paperless as document {existing_doc_id} - skipping",
+            file_id=file_id,
+        )
+        return {
+            "status": "Duplicate",
+            "paperless_task_id": None,
+            "paperless_document_id": existing_doc_id,
+            "file_path": file_path,
+        }
+
     # Upload the PDF
     logger.info(f"[{task_id}] Posting document to Paperless")
     log_task_progress(task_id, "post_document", "in_progress", "Posting to Paperless API", file_id=file_id)
@@ -417,7 +486,7 @@ def upload_to_paperless(self, file_path: str, file_id: int = None):
                 upload_timeout[1],
             )
             timed_out_doc_id = wait_for_document_by_checksum(
-                settings.paperless_host, _get_headers(), file_md5(file_path)
+                settings.paperless_host, _get_headers(), file_checksums(file_path)
             )
             if timed_out_doc_id is None:
                 error_msg = (

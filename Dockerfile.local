@@ -48,7 +48,6 @@ COPY --from=builder /opt/venv /opt/venv
 #   tesseract-ocr   – OCR engine used by pytesseract and ocrmypdf
 #   ghostscript     – required by ocrmypdf for PDF/PS operations
 #   poppler-utils   – provides pdfinfo/pdftoppm used by pdf2image
-#   unpaper         – optional deskewing pre-processor used by ocrmypdf
 #   wget            – used by ocr_language_manager to download tessdata files
 RUN apt-get update && apt-get install -y --no-install-recommends \
         tesseract-ocr \
@@ -57,7 +56,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         fonts-dejavu-core \
         ghostscript \
         poppler-utils \
-        unpaper \
         wget \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 

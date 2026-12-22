@@ -91,6 +91,8 @@ class StorageBody(BaseModel):
 
 
 _JOURNEY_TOPICS = {"welcome", "profile", "plan", "processing", "sources", "destinations", "automation", "review"}
+# Steps of the shorter wizard at home (#1723).
+_JOURNEY_TOPICS |= {"account", "ai", "intake"}
 
 
 class ProgressBody(BaseModel):

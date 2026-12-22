@@ -211,7 +211,7 @@
           {%- elif is_setup and next_step -%}
             {{ _("start.task.setup_next", step=_("index.checklist_" ~ next_step.key)) }}
           {%- else -%}
-            {{ _("start.task." ~ task.key ~ "_desc") }}
+            {{ _("start.task.upload_desc_no_office") if task.key == "upload" and not feature_availability().office_conversion else _("start.task." ~ task.key ~ "_desc") }}
           {%- endif -%}
         </p>
         {% if task.key == "tribe" and task.count %}

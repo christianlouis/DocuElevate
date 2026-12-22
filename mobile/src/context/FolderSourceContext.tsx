@@ -1,6 +1,6 @@
 /**
- * Runs the phone-folder source (#1520): one folder per account, scanned when
- * the app opens. See src/services/folderSource.ts for the rules.
+ * Runs the phone-folder source (#1520): the account's folders, scanned when the
+ * app opens. See src/services/folderSource.ts for the rules.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -10,47 +10,62 @@ import { AppState } from "react-native";
 import api from "../services/api";
 import {
   confirmFirstScan,
+  createGate,
   emptyState,
+  folderKey,
+  loadFolders,
   syncFolder,
   uploadEntries,
   type FolderDeps,
   type FolderEntry,
+  type FolderRef,
   type FolderState,
+  type Gate,
   type SyncProgress,
   type SyncResult,
 } from "../services/folderSource";
 import { mimeTypeFromFilename } from "../utils/mimeTypes";
 
-interface FolderSourceState {
-  /** False in builds without the native module (Expo Go, Android, web). */
-  available: boolean;
-  folderName: string | null;
+/** One picked folder and what it is doing. */
+export interface FolderView extends FolderRef {
   busy: boolean;
-  /** Set while files are checked and uploaded; null while the folder is only being read. */
+  /** Set while files are checked and uploaded; null while the folder is being read or waits for another one. */
   progress: SyncProgress | null;
+  /** The folder is read and waits until another folder has finished uploading. */
+  waiting: boolean;
   /** Files found by the first scan, waiting for the user's confirmation. */
   pending: FolderEntry[] | null;
   lastResult: SyncResult | null;
   error: string | null;
-  pick: () => Promise<void>;
-  forget: () => Promise<void>;
-  scanNow: () => Promise<void>;
-  confirm: (selected: FolderEntry[]) => Promise<void>;
+}
+
+interface FolderSourceState {
+  /** False in builds without the native module (Expo Go, Android, web). */
+  available: boolean;
+  folders: FolderView[];
+  /** Pick one more folder. */
+  add: () => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  scanNow: (id: string) => Promise<void>;
+  confirm: (id: string, selected: FolderEntry[]) => Promise<void>;
 }
 
 const FolderSourceContext = createContext<FolderSourceState>({
   available: false,
-  folderName: null,
-  busy: false,
-  progress: null,
-  pending: null,
-  lastResult: null,
-  error: null,
-  pick: async () => {},
-  forget: async () => {},
+  folders: [],
+  add: async () => {},
+  remove: async () => {},
   scanNow: async () => {},
   confirm: async () => {},
 });
+
+function view(ref: FolderRef): FolderView {
+  return { ...ref, busy: false, progress: null, waiting: false, pending: null, lastResult: null, error: null };
+}
+
+function listKey(ownerId: string): string {
+  return `folderSources:${ownerId}`;
+}
 
 function storageKey(ownerId: string): string {
   return `folderSource:${ownerId}`;
@@ -61,10 +76,11 @@ function bridgeKey(ownerId: string): string {
   return ownerId.replace(/[^A-Za-z0-9@._-]/g, "_");
 }
 
-function makeDeps(ownerId: string): FolderDeps | null {
+function makeDeps(ownerId: string, folderId: string): FolderDeps | null {
   const bridge = folderBridge();
   if (!bridge) return null;
-  const key = bridgeKey(ownerId);
+  const key = folderKey(bridgeKey(ownerId), folderId);
+  const stateKey = folderKey(storageKey(ownerId), folderId);
   return {
     scan: () => bridge.scanFolder(key),
     hash: (path) => bridge.hashFile(key, path),
@@ -76,7 +92,7 @@ function makeDeps(ownerId: string): FolderDeps | null {
       api.uploadToBatch(batchId, sha256, sha256, uri, entry.name,
         mimeTypeFromFilename(entry.name)),
     load: async () => {
-      const raw = await AsyncStorage.getItem(storageKey(ownerId));
+      const raw = await AsyncStorage.getItem(stateKey);
       if (!raw) return emptyState();
       try {
         return { ...emptyState(), ...(JSON.parse(raw) as FolderState) };
@@ -84,115 +100,154 @@ function makeDeps(ownerId: string): FolderDeps | null {
         return emptyState();
       }
     },
-    save: (state) => AsyncStorage.setItem(storageKey(ownerId), JSON.stringify(state)),
+    save: (state) => AsyncStorage.setItem(stateKey, JSON.stringify(state)),
     now: () => Date.now(),
   };
 }
 
 export function FolderSourceProvider({ ownerId, children }: { ownerId: string | null; children: React.ReactNode }) {
   const bridge = folderBridge();
-  const [folderName, setFolderName] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<SyncProgress | null>(null);
-  const [pending, setPending] = useState<FolderEntry[] | null>(null);
-  const [lastResult, setLastResult] = useState<SyncResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const running = useRef(false);
+  const [folders, setFolders] = useState<FolderView[]>([]);
+  // The stored list, readable from callbacks that outlive a render.
+  const refs = useRef<FolderRef[]>([]);
+  const activeOwner = useRef<string | null>(null);
+  const running = useRef(new Set<string>());
+  const [gate] = useState(createGate);
 
-  const deps = useMemo(() => (ownerId ? makeDeps(ownerId) : null), [ownerId]);
+  const patch = useCallback((owner: string, id: string, change: Partial<FolderView>) => {
+    // A run started before an account switch must not touch the new account's cards.
+    if (activeOwner.current !== owner) return;
+    setFolders((current) => current.map((folder) => (folder.id === id ? { ...folder, ...change } : folder)));
+  }, []);
 
-  const run = useCallback(async () => {
-    if (!deps || !bridge || !ownerId || running.current) return;
-    running.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const name = await bridge.getFolder(bridgeKey(ownerId));
-      setFolderName(name);
-      if (!name) return;
-      const { pending: found, result } = await syncFolder(deps, setProgress);
-      if (result) {
-        setPending(null);
-        setLastResult(result);
-      } else {
-        setPending(found);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      running.current = false;
-      setBusy(false);
-      setProgress(null);
-    }
-  }, [deps, bridge, ownerId]);
-
-  useEffect(() => {
-    (async () => {
-      await run();
-    })();
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void run();
-    });
-    return () => subscription.remove();
-  }, [run]);
-
-  const pick = useCallback(async () => {
-    if (!bridge || !ownerId || !deps) return;
-    const name = await bridge.pickFolder(bridgeKey(ownerId));
-    if (!name) return;
-    // A new folder starts over: its first scan is confirmed again.
-    await deps.save(emptyState());
-    setFolderName(name);
-    setLastResult(null);
-    await run();
-  }, [bridge, ownerId, deps, run]);
-
-  const forget = useCallback(async () => {
-    if (!bridge || !ownerId || !deps) return;
-    await bridge.clearFolder(bridgeKey(ownerId));
-    await deps.save(emptyState());
-    setFolderName(null);
-    setPending(null);
-    setLastResult(null);
-  }, [bridge, ownerId, deps]);
-
-  const confirm = useCallback(
-    async (selected: FolderEntry[]) => {
-      if (!deps || !pending || running.current) return;
-      const chosen = new Set(selected.map((entry) => entry.path));
-      running.current = true;
-      setBusy(true);
-      setError(null);
+  /** Run one job for a folder, unless it is already busy, and keep its card up to date. */
+  const work = useCallback(
+    async (owner: string, id: string, job: (deps: FolderDeps) => Promise<Partial<FolderView>>) => {
+      const deps = makeDeps(owner, id);
+      const key = folderKey(owner, id);
+      if (!deps || running.current.has(key)) return;
+      running.current.add(key);
+      patch(owner, id, { busy: true, error: null });
+      let outcome: Partial<FolderView> = {};
       try {
-        await confirmFirstScan(deps, pending.filter((entry) => !chosen.has(entry.path)));
-        setPending(null);
-        setLastResult(await uploadEntries(deps, selected, setProgress));
+        outcome = await job(deps);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        outcome = { error: err instanceof Error ? err.message : String(err) };
       } finally {
-        running.current = false;
-        setBusy(false);
-        setProgress(null);
+        running.current.delete(key);
+        patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false });
       }
     },
-    [deps, pending]
+    [patch]
+  );
+
+  /** Uploads of all folders go one after another; until it is a folder's turn, its card says so. */
+  const uploadGate = useCallback(
+    (owner: string, id: string): Gate =>
+      (job) => {
+        patch(owner, id, { waiting: true });
+        return gate(() => {
+          patch(owner, id, { waiting: false });
+          return job();
+        });
+      },
+    [gate, patch]
+  );
+
+  const scan = useCallback(
+    (owner: string, id: string) =>
+      work(owner, id, async (deps) => {
+        const { pending, result } = await syncFolder(
+          deps,
+          (progress) => patch(owner, id, { progress }),
+          uploadGate(owner, id)
+        );
+        return result ? { pending: null, lastResult: result } : { pending };
+      }),
+    [work, patch, uploadGate]
+  );
+
+  useEffect(() => {
+    activeOwner.current = ownerId;
+    refs.current = [];
+    let active = true;
+    const scanAll = () => {
+      if (ownerId) refs.current.forEach((folder) => void scan(ownerId, folder.id));
+    };
+    void (async () => {
+      const list =
+        bridge && ownerId
+          ? await loadFolders(
+              () => AsyncStorage.getItem(listKey(ownerId)),
+              () => bridge.getFolder(bridgeKey(ownerId))
+            )
+          : [];
+      if (!active) return;
+      refs.current = list;
+      setFolders(list.map(view));
+      scanAll();
+    })();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") scanAll();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [bridge, ownerId, scan]);
+
+  const add = useCallback(async () => {
+    if (!bridge || !ownerId) return;
+    const id = Date.now().toString(36);
+    const name = await bridge.pickFolder(folderKey(bridgeKey(ownerId), id));
+    if (!name || activeOwner.current !== ownerId) return;
+    const folder = { id, name };
+    refs.current = [...refs.current, folder];
+    await AsyncStorage.setItem(listKey(ownerId), JSON.stringify(refs.current));
+    setFolders((current) => [...current, view(folder)]);
+    await scan(ownerId, id);
+  }, [bridge, ownerId, scan]);
+
+  const remove = useCallback(
+    async (id: string) => {
+      if (!bridge || !ownerId || running.current.has(folderKey(ownerId, id))) return;
+      refs.current = refs.current.filter((folder) => folder.id !== id);
+      setFolders((current) => current.filter((folder) => folder.id !== id));
+      // The list first: it decides which folders are read.
+      await AsyncStorage.setItem(listKey(ownerId), JSON.stringify(refs.current));
+      await bridge.clearFolder(folderKey(bridgeKey(ownerId), id));
+      await AsyncStorage.removeItem(folderKey(storageKey(ownerId), id));
+    },
+    [bridge, ownerId]
+  );
+
+  const scanNow = useCallback(
+    async (id: string) => {
+      if (ownerId) await scan(ownerId, id);
+    },
+    [ownerId, scan]
+  );
+
+  const confirm = useCallback(
+    async (id: string, selected: FolderEntry[]) => {
+      const pending = folders.find((folder) => folder.id === id)?.pending;
+      if (!ownerId || !pending) return;
+      const chosen = new Set(selected.map((entry) => entry.path));
+      await work(ownerId, id, async (deps) => {
+        await confirmFirstScan(deps, pending.filter((entry) => !chosen.has(entry.path)));
+        patch(ownerId, id, { pending: null });
+        const lastResult = await uploadGate(ownerId, id)(() =>
+          uploadEntries(deps, selected, (progress) => patch(ownerId, id, { progress }))
+        );
+        return { lastResult };
+      });
+    },
+    [ownerId, folders, work, patch, uploadGate]
   );
 
   const value = useMemo(
-    () => ({
-      available: Boolean(bridge) && Boolean(ownerId),
-      folderName,
-      busy,
-      progress,
-      pending,
-      lastResult,
-      error,
-      pick,
-      forget,
-      scanNow: run,
-      confirm,
-    }),
-    [bridge, ownerId, folderName, busy, progress, pending, lastResult, error, pick, forget, run, confirm]
+    () => ({ available: Boolean(bridge) && Boolean(ownerId), folders, add, remove, scanNow, confirm }),
+    [bridge, ownerId, folders, add, remove, scanNow, confirm]
   );
   return <FolderSourceContext.Provider value={value}>{children}</FolderSourceContext.Provider>;
 }
