@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.2 (2026-12-22)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`ebc58f0`](https://github.com/christianlouis/DocuElevate/commit/ebc58f044f2a1b6f6d860054353095f08f944549))
+
+- **roadmap**: Receipts and tax is built, update the tables
+  ([#1811](https://github.com/christianlouis/DocuElevate/pull/1811),
+  [`c3cc93b`](https://github.com/christianlouis/DocuElevate/commit/c3cc93b57701862b0ff2c15ae7777a8bbea95bcc))
+
+### Features
+
+- **integrations**: Write notes for a second brain into a chosen folder
+  ([#1808](https://github.com/christianlouis/DocuElevate/pull/1808),
+  [`869a2cb`](https://github.com/christianlouis/DocuElevate/commit/869a2cb944cd8a5a8f78cec9ad1df81e1b6665ea))
+
+
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Receipts and tax is built, update the tables
+  ([#1811](https://github.com/christianlouis/DocuElevate/pull/1811),
+  [`c3cc93b`](https://github.com/christianlouis/DocuElevate/commit/c3cc93b57701862b0ff2c15ae7777a8bbea95bcc))
+
+
+## v0.275.1 (2026-12-22)
+
+### Bug Fixes
+
+- **ui**: Serve scripts, icons and flags from the installation instead of CDNs
+  ([#1810](https://github.com/christianlouis/DocuElevate/pull/1810),
+  [`79f6738`](https://github.com/christianlouis/DocuElevate/commit/79f673825cdb16deec2d1b645947bb3e4e00a314))
+
+
 ## v0.275.0 (2026-12-22)
 
 
