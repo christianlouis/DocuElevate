@@ -271,16 +271,8 @@ def delete_document(file_id: int) -> bool:
 MAX_ID_HITS = 1000
 
 
-def search_document_ids(
-    query: str, file_ids: list[int], *, matching_strategy: str = "all"
-) -> list[tuple[int, float, str]] | None:
-    """Return ``(file_id, score, snippet)`` for every match within *file_ids*, best first.
-
-    Unlike :func:`search_documents` this returns up to :data:`MAX_ID_HITS` matches at once without their full
-    text, and ``None`` instead of an empty result when the search service does not answer.
-    """
-    if not file_ids:
-        return []
+def _id_search(query: str, file_ids: list[int], **options: Any) -> list[dict[str, Any]] | None:
+    """Search within *file_ids* and return the hits, or ``None`` when the search service does not answer."""
     client = get_meilisearch_client(timeout=20)
     if client is None:
         return None
@@ -288,26 +280,50 @@ def search_document_ids(
         result = _get_or_create_index(client).search(
             query,
             {
-                "limit": MAX_ID_HITS,
                 "filter": f"file_id IN [{', '.join(str(int(file_id)) for file_id in file_ids)}]",
-                "matchingStrategy": matching_strategy,
                 "attributesToRetrieve": ["file_id"],
-                "attributesToCrop": ["ocr_text"],
-                "cropLength": 40,
-                "showRankingScore": True,
+                **options,
             },
         )
     except Exception as exc:
         logger.warning("Meilisearch id search failed: %s", exc)
         return None
-    return [
-        (
-            int(hit["file_id"]),
-            float(hit.get("_rankingScore") or 0.0),
-            " ".join(str((hit.get("_formatted") or {}).get("ocr_text") or "").split()),
-        )
-        for hit in result.get("hits", [])
-    ]
+    return list(result.get("hits", []))
+
+
+def search_document_ids(
+    query: str, file_ids: list[int], *, matching_strategy: str = "all"
+) -> list[tuple[int, float]] | None:
+    """Return ``(file_id, score)`` for every match within *file_ids*, best first.
+
+    Unlike :func:`search_documents` this returns up to :data:`MAX_ID_HITS` matches at once without any text, and
+    ``None`` instead of an empty result when the search service does not answer. Snippets for so many documents
+    would make the search many times slower; get them with :func:`search_snippets` for the few that are shown.
+    """
+    if not file_ids:
+        return []
+    hits = _id_search(query, file_ids, limit=MAX_ID_HITS, matchingStrategy=matching_strategy, showRankingScore=True)
+    if hits is None:
+        return None
+    return [(int(hit["file_id"]), float(hit.get("_rankingScore") or 0.0)) for hit in hits]
+
+
+def search_snippets(query: str, file_ids: list[int], *, matching_strategy: str = "all") -> dict[int, str]:
+    """Return the text around the match for a few documents; empty when the search service does not answer."""
+    if not file_ids:
+        return {}
+    hits = _id_search(
+        query,
+        file_ids,
+        limit=len(file_ids),
+        matchingStrategy=matching_strategy,
+        attributesToCrop=["ocr_text"],
+        cropLength=40,
+    )
+    return {
+        int(hit["file_id"]): " ".join(str((hit.get("_formatted") or {}).get("ocr_text") or "").split())
+        for hit in hits or []
+    }
 
 
 def search_documents(
