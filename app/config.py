@@ -1003,6 +1003,13 @@ class Settings(BaseSettings):
             "Off by default because it changes what the AI is asked (#1709)."
         ),
     )
+    metadata_prefer_existing_names: bool = Field(
+        default=False,
+        description=(
+            "Offer the owner's existing correspondents, document types and tags to the AI and reuse matching "
+            "spellings, including names from the document's Paperless destination (#1735)."
+        ),
+    )
     mcp_remote_enabled: bool = Field(
         default=False,
         description=(

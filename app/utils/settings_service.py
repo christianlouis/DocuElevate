@@ -2986,6 +2986,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "metadata_prefer_existing_names": {
+        "category": "AI Services",
+        "description_key": "known_names.setting_enabled",
+        "description": "Prefer existing correspondents, document types and tags during AI metadata extraction",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "mcp_remote_enabled": {
         "category": "Feature Flags",
         "description": "Let users connect assistants (Claude, ChatGPT) to their documents: read-only MCP endpoint /mcp with OAuth",

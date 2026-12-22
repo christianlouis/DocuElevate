@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.35 (2026-12-22)
+
+### Features
+
+- **ai**: Prefer a user's existing names in metadata extraction
+  ([#1771](https://github.com/christianlouis/DocuElevate/pull/1771),
+  [`ca85cac`](https://github.com/christianlouis/DocuElevate/commit/ca85cac175fe0492eec20693475c0a7fadd582c9))
+
+
 ## v0.274.34 (2026-12-22)
 
 ### Features

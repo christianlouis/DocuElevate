@@ -43,7 +43,9 @@ _LEADING_DATE_RE = re.compile(
 _MIN_PLAUSIBLE_YEAR = 1900
 
 
-def build_metadata_prompt(text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = "") -> str:
+def build_metadata_prompt(
+    text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = "", known_names_section: str = ""
+) -> str:
     """Return the user prompt that asks the AI provider for document metadata as JSON.
 
     With *topics* (#1609) the model also picks one topic folder from that list. With *filing* (a
@@ -117,19 +119,19 @@ def build_metadata_prompt(text: str, topics: list[str] | None = None, filing: An
         'never the scan date. When unsure, answer {"relevant": false}. Advertising and newsletters are never '
         "tax relevant. This is a hint for the reader, not tax advice.\n"
         "- **Output Language**: Maintain the document's original language.\n"
-        f"{corrections}\n"
+        f"{corrections}{known_names_section}\n"
         f"Extracted text:\n{text}\n\n"
         "Return only valid JSON with no additional commentary.\n"
     )
 
 
 def build_metadata_messages(
-    text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = ""
+    text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = "", known_names_section: str = ""
 ) -> list[dict[str, str]]:
-    """Return the chat messages for one metadata request; *corrections* is the user's learned examples (#1709)."""
+    """Build the extraction messages with optional corrections and existing names for this document."""
     return [
         {"role": "system", "content": METADATA_SYSTEM_PROMPT},
-        {"role": "user", "content": build_metadata_prompt(text, topics, filing, corrections)},
+        {"role": "user", "content": build_metadata_prompt(text, topics, filing, corrections, known_names_section)},
     ]
 
 

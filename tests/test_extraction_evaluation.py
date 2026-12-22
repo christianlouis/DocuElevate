@@ -9,6 +9,7 @@ from app.models import MetadataCorrection
 from app.utils import extraction_evaluation, metadata_learning
 from app.utils.extraction_evaluation import (
     DEFAULT_DATASET,
+    KNOWN_NAMES_DATASET,
     LEARNING_DATASET,
     ChatReply,
     evaluate_examples,
@@ -21,6 +22,7 @@ from app.utils.extraction_evaluation import (
     split_model_spec,
     title_matches,
 )
+from app.utils.known_names import KnownNames
 from app.utils.metadata_prompt import (
     build_metadata_messages,
     build_metadata_prompt,
@@ -247,7 +249,7 @@ def test_cli_learning_uses_production_prompts_once_per_model_spec(tmp_path: Path
     chat = _fake_chat("{}")
     models = ["m?max_tokens=300", "m?max_tokens=600"]
     output = tmp_path / "report.json"
-    args = ["--model", models[0], "--model", models[1], "--runs", "2", "--output", str(output)]
+    args = ["--model", models[0], "--model", models[1], "--runs", "2", "--output", str(output), "--no-known-names"]
     assert main(args, chat=chat) == 0
     payload = json.loads(output.read_text(encoding="utf-8"))
     assert list(payload["models"]) == models + [f"{model} #2" for model in models]
@@ -279,6 +281,7 @@ def test_cli_learning_scores_are_separate(
     chat = _fake_chat([json.dumps({"language": language}), *titles, *copied])
     output, markdown, saved = tmp_path / "report.json", tmp_path / "report.md", tmp_path / "saved.json"
     args = [
+        "--no-known-names",
         "--model",
         "m",
         "--output",
@@ -316,9 +319,14 @@ def test_cli_learning_scores_are_separate(
 def test_cli_skips_learning(mode: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Skipped comparisons neither read the extra dataset nor change either report."""
     monkeypatch.setattr(extraction_evaluation, "LEARNING_DATASET", tmp_path / "missing.json")
+    monkeypatch.setattr(extraction_evaluation, "KNOWN_NAMES_DATASET", tmp_path / "missing.json")
     dataset = tmp_path / "custom.json"
     dataset.write_text('[{"id": "a", "text": "Test", "expected": {"language": "en"}}]', encoding="utf-8")
-    options = {"--cases": ["--cases", str(DEFAULT_DATASET)], "positional": [str(dataset)], "--no-learning": [mode]}
+    options = {
+        "--cases": ["--cases", str(DEFAULT_DATASET)],
+        "positional": [str(dataset)],
+        "--no-learning": [mode, "--no-known-names"],
+    }
     output, markdown = tmp_path / "report.json", tmp_path / "report.md"
     chat = _fake_chat("{}")
     args = [*options[mode], "--model", "m", "--output", str(output), "--markdown", str(markdown)]
@@ -326,6 +334,108 @@ def test_cli_skips_learning(mode: str, tmp_path: Path, monkeypatch: pytest.Monke
     assert len(chat.calls) == (1 if mode == "positional" else len(load_dataset(DEFAULT_DATASET)))
     assert set(json.loads(output.read_text(encoding="utf-8"))) == {"dataset", "models"}
     assert "Learning from corrections" not in markdown.read_text(encoding="utf-8")
+
+
+def test_known_names_dataset_has_matching_and_unsuitable_options() -> None:
+    """Even on a negative case, the distractor correspondent must pass the production text filter."""
+    cases = load_dataset(KNOWN_NAMES_DATASET)
+    assert len(cases) == len({case["id"] for case in cases}) == 12
+    assert sum(case["negative"] for case in cases) >= 4
+    for case in cases:
+        candidates, expected = case["candidates"], case["expected"]
+        assert candidates.keys() == expected.keys() == {"correspondent", "document_type", "tags"}
+        text = metadata_learning.normalise(case["text"])
+        assert any(metadata_learning.normalise(c) in text for c in candidates["correspondent"])
+        for field, names in candidates.items():
+            wanted = expected[field] if field == "tags" else [expected[field]]
+            assert names and wanted
+            for name in wanted:
+                assert (name in names) is not case["negative"]
+
+
+def test_cli_known_names_maps_spelling_and_counts_tokens(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both passes see identical lowercase answers. Only the production mapping restores the eight known sets."""
+    dataset = tmp_path / "main.json"
+    dataset.write_text('[{"id": "test", "text": "Test", "expected": {"language": "en"}}]', encoding="utf-8")
+    monkeypatch.setattr(extraction_evaluation, "DEFAULT_DATASET", dataset)
+    cases = load_dataset(KNOWN_NAMES_DATASET)
+    answers = [json.dumps(case["expected"], ensure_ascii=False).lower() for case in cases]
+    chat = _fake_chat(
+        ['{"language":"en"}'] * 2
+        + [ChatReply(answer, input_tokens=100) for answer in answers]
+        + [ChatReply(answer, input_tokens=150 + index) for index, answer in enumerate(answers)]
+    )
+    output, markdown, saved = tmp_path / "out.json", tmp_path / "out.md", tmp_path / "raw.json"
+    model = "m?max_tokens=300"
+    args = [
+        "--no-learning",
+        "--model",
+        model,
+        "--runs",
+        "2",
+        "--output",
+        str(output),
+        "--markdown",
+        str(markdown),
+        "--save-results",
+        str(saved),
+        "--fail-under",
+        "1",
+    ]
+    assert main(args, chat=chat) == 0
+    assert [name for name, _ in chat.calls] == [model] * 26
+    for case, (_, without), (_, with_names) in zip(cases, chat.calls[2:14], chat.calls[14:], strict=True):
+        names = KnownNames()
+        for field, values in case["candidates"].items():
+            for name in values:
+                names.add(field, name)
+        section = names.prompt_section(case["text"])
+        assert section and section not in without[1]["content"]
+        assert without == build_metadata_messages(case["text"])
+        assert with_names == build_metadata_messages(case["text"], known_names_section=section)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert "learning" not in payload and list(payload["known_names"]) == [model]
+    comparison = payload["known_names"][model]
+    assert comparison["examples"] == 12
+    score = {"without": 0.0, "with": 8 / 12, "difference": 8 / 12}
+    assert comparison["field_exact_match"] == score
+    assert comparison["field_accuracy"] == dict.fromkeys(["correspondent", "document_type", "tags"], score)
+    assert comparison["extra_prompt_tokens_per_document"] == 55.5
+    assert comparison["token_source"] == "provider"
+    text = markdown.read_text(encoding="utf-8")
+    assert "## Prefer existing names" in text
+    assert f"| {model} | All fields | 0.0% | 66.7% | +66.7 |" in text
+    assert f"| {model} | 55.5 | Provider |" in text
+    for results in json.loads(saved.read_text(encoding="utf-8")).values():
+        assert [row["id"] for row in results] == ["test"]
+
+
+def test_cli_known_names_estimates_tokens_and_penalizes_copying(tmp_path: Path) -> None:
+    """A provider without usage still gets a labelled estimate, separate from the learning comparison."""
+    cases = load_dataset(KNOWN_NAMES_DATASET)
+    baseline = [json.dumps(case["expected"]) for case in cases]
+    copied = []
+    for case in cases:
+        actual = case["expected"]
+        if case["negative"]:
+            candidates = case["candidates"]
+            actual = {
+                "correspondent": candidates["correspondent"][0],
+                "document_type": candidates["document_type"][0],
+                "tags": actual["tags"] + candidates["tags"],
+            }
+        copied.append(json.dumps(actual))
+    count = len(load_dataset(DEFAULT_DATASET)) + 2 * len(load_dataset(LEARNING_DATASET))
+    chat = _fake_chat(["{}"] * count + baseline + copied)
+    output, markdown = tmp_path / "out.json", tmp_path / "out.md"
+    assert main(["--model", "m", "--output", str(output), "--markdown", str(markdown)], chat=chat) == 0
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert "learning" in payload
+    comparison = payload["known_names"]["m"]
+    assert comparison["field_exact_match"] == pytest.approx({"without": 1.0, "with": 8 / 12, "difference": -4 / 12})
+    assert comparison["extra_prompt_tokens_per_document"] > 0
+    assert comparison["token_source"] == "estimate"
+    assert "Estimate for 12 of 12 documents" in markdown.read_text(encoding="utf-8")
 
 
 def test_load_dataset_supports_jsonl(tmp_path):
@@ -347,7 +457,7 @@ def test_cli_scores_stored_results(tmp_path, capsys):
     assert main([str(dataset)]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["field_exact_match"] == 1.0
-    assert "learning" not in report and "models" not in report
+    assert "learning" not in report and "models" not in report and "known_names" not in report
 
 
 def test_cli_runs_models_and_writes_reports(tmp_path):
