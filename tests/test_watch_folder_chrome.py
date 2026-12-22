@@ -3,14 +3,11 @@
 With Chrome and the dev requirements installed, run from the repository root:
 
     python -m pip install playwright
-    npm install --prefix frontend --no-save --package-lock=false alpinejs@3
     pytest tests/test_watch_folder_chrome.py -q --no-cov
 
-The browser uses the local Alpine bundle in place of the CDN. No network services
-or real Dropbox credentials are needed.
+No network services or real Dropbox credentials are needed.
 """
 
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -19,7 +16,6 @@ from fastapi.testclient import TestClient
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Route, expect, sync_playwright
 
-_ALPINE = Path(__file__).resolve().parents[1] / "frontend/node_modules/alpinejs/dist/cdn.min.js"
 _CONNECT = "Connect Dropbox to test this Watch Folder."
 _SUCCESS = "Dropbox folder is accessible."
 
@@ -27,15 +23,11 @@ _SUCCESS = "Dropbox folder is accessible."
 @pytest.mark.e2e
 def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
     """Test saved, edited and unsaved sources without exposing the saved OAuth grant."""
-    if not _ALPINE.is_file():
-        pytest.skip("Install Alpine for Chrome tests as described in this module's docstring")
 
     def serve_dashboard(route: Route) -> None:
         """Send Chrome's requests through the app and its isolated test database."""
         request = route.request
-        if request.url == "https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js":
-            route.fulfill(path=_ALPINE, content_type="application/javascript")
-        elif request.url.startswith("http://localhost/"):
+        if request.url.startswith("http://localhost/"):
             response = client.request(
                 request.method, request.url, headers=request.headers, content=request.post_data_buffer
             )

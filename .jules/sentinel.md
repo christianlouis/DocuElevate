@@ -459,3 +459,8 @@ new tokens and deleting the account, and the member would never learn of it.
 **Prevention:** Only for members without any login; scope `app` (`APP_ROUTES`, everything else refused, not selectable
 for own tokens); the right is checked when the code is created and when it is claimed; audit entries name both people;
 the member gets a mail; documents of protection level E stay hidden. Tests in `test_member_app_login.py`.
+
+## 2026-12-22 - Pages ran a floating script version from a CDN
+**Vulnerability:** Every page, including sign-in, loaded `alpinejs@3.x.x` from a CDN without an integrity hash. Whoever controls that package or CDN could run code in a signed-in session. Each page view also told the CDN the visitor's IP address, and an installation without internet had no icons and no working menus.
+**Learning:** A version range in a CDN address cannot have an integrity hash, so it is never checked.
+**Prevention:** Scripts, styles and fonts live in `frontend/static/vendor/<name>/<version>/`. `tests/test_no_third_party_assets.py` fails when a template loads something from another host.

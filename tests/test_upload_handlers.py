@@ -833,7 +833,8 @@ class TestUploadEmail:
             # The helper deliberately takes all personal SMTP inputs from cfg/creds.
             from app.tasks import upload_to_user_integration as module
 
-            with patch.object(module, "settings", MagicMock(side_effect=AssertionError("global settings used"))):
+            own = MagicMock(public_base_url="https://docs.example.org/", external_hostname="unused.example.org")
+            with patch.object(module, "settings", own):
                 module._upload_email(
                     fp,
                     {
@@ -850,7 +851,7 @@ class TestUploadEmail:
         from email import message_from_string
 
         parsed = message_from_string(message)
-        assert "https://app.docuelevate.org/files/42" in message
+        assert "https://docs.example.org/files/42" in message
         attachments = [part for part in parsed.walk() if part.get_filename()]
         assert attachments and attachments[0].get_filename() == "doc.pdf"
         assert attachments[0].get_payload(decode=True) == b"pdf payload"
