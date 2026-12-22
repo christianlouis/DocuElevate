@@ -28,8 +28,10 @@ def upgrade() -> None:
     # Create index on is_duplicate for efficient filtering
     op.create_index("ix_files_is_duplicate", "files", ["is_duplicate"])
 
-    # Create foreign key relationship
-    op.create_foreign_key("fk_files_duplicate_of_id", "files", "files", ["duplicate_of_id"], ["id"])
+    # Create foreign key relationship. SQLite cannot add a constraint to an existing
+    # table, so batch mode rebuilds it there; other databases still get a plain ALTER TABLE.
+    with op.batch_alter_table("files") as batch_op:
+        batch_op.create_foreign_key("fk_files_duplicate_of_id", "files", ["duplicate_of_id"], ["id"])
 
 
 def downgrade() -> None:

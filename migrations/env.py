@@ -14,6 +14,7 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
 
 # Import application Base and models so target_metadata reflects the full schema.
 from app.database import Base
@@ -79,6 +80,11 @@ def _get_url() -> str:
     return settings.database_url
 
 
+def _render_as_batch(dialect_name: str) -> bool:
+    """Let autogenerate write batch operations on SQLite, which cannot alter columns in place."""
+    return dialect_name == "sqlite"
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -91,6 +97,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        render_as_batch=_render_as_batch(make_url(url).get_backend_name()),
     )
 
     with context.begin_transaction():
@@ -108,7 +115,11 @@ def run_migrations_online() -> None:
 
     if connectable is not None:
         # Already have a connection — run migrations directly.
-        context.configure(connection=connectable, target_metadata=target_metadata)
+        context.configure(
+            connection=connectable,
+            target_metadata=target_metadata,
+            render_as_batch=_render_as_batch(connectable.dialect.name),
+        )
         with context.begin_transaction():
             context.run_migrations()
     else:
@@ -124,7 +135,11 @@ def run_migrations_online() -> None:
         )
 
         with connectable.connect() as connection:
-            context.configure(connection=connection, target_metadata=target_metadata)
+            context.configure(
+                connection=connection,
+                target_metadata=target_metadata,
+                render_as_batch=_render_as_batch(connection.dialect.name),
+            )
             with context.begin_transaction():
                 context.run_migrations()
 
