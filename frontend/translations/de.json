@@ -3750,6 +3750,7 @@
   "setup_hub.desc.scanner": "Wähle dein Gerät, hol dir die Werte zum Eintippen und schick einen Testscan.",
   "setup_hub.nav.paperless_import": "Aus Paperless-ngx importieren",
   "setup_hub.desc.paperless_import": "Hol dein bestehendes Paperless-ngx-Archiv mit Titeln, Korrespondenten, Typen und Tags herüber.",
+  "paperless.rescan_version_label": "Nachscan",
   "paperless_import.title": "Aus Paperless-ngx importieren",
   "paperless_import.intro": "Hol dein vorhandenes Paperless-ngx-Archiv nach DocuElevate. Beginne mit einem Probelauf: Er zählt nur und zeigt die ersten Dokumente. Ein angehaltener Import macht dort weiter, wo er aufgehört hat, und nichts wird doppelt importiert.",
   "paperless_import.start": "Neuer Import",

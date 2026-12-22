@@ -76,6 +76,9 @@ correspondent, DocuElevate reads the result, and delivering the same file again 
 Paperless-ngx 3.x accepts a file it already has and stores it twice (2.x rejected it). DocuElevate therefore asks
 Paperless for the file's checksum before each upload and skips the delivery when the document is already there.
 
+A complete rescan of a letter with missing pages is added to the existing document as a new version (Paperless-ngx
+3.x, checked on 2026-12-22 against 3.6.3). See [Missing pages and rescans](MissingPagesAndRescans.md).
+
 ## The address check
 
 The Paperless address is checked with the same rule as every self-hosted destination when you save it and

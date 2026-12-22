@@ -4539,6 +4539,7 @@
   "sftp.never": "Never",
   "setup_hub.nav.paperless_import": "Import from Paperless-ngx",
   "setup_hub.desc.paperless_import": "Bring your existing Paperless-ngx archive over, with titles, correspondents, types and tags.",
+  "paperless.rescan_version_label": "Rescan",
   "paperless_import.title": "Import from Paperless-ngx",
   "paperless_import.intro": "Bring your existing Paperless-ngx archive into DocuElevate. Start with a dry run: it only counts and shows the first documents. A stopped import continues where it ended, and nothing is imported twice.",
   "paperless_import.start": "New import",
