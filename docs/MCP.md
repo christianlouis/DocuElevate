@@ -32,7 +32,7 @@ There are two ways to give an AI assistant access to your documents:
     - **Do tasks for me:** confirm checks and split proposals, give documents to people in your Tribe, start failed
       deliveries again and mark deadlines as done. This takes effect at once.
     - **Read and fill in my context profile:** what you noted for assistants under **Account → Context for
-      agents**. Your calendar address stays hidden.
+      agents**, and your answers to the guided setup. Your calendar address stays hidden.
 
 A connection keeps exactly what you allowed. To allow more, disconnect the assistant and connect it again. If the
 boxes are missing on the page, remove the connector in the assistant and add it anew.
@@ -58,6 +58,8 @@ after 90 days without use and after one year at the latest.
 | `answer_task`, `mark_deadline_done` | Does one of your tasks | `tasks:write` |
 | `get_context_profile` | Reads your context profile without the calendar address | `profile:read` |
 | `update_context_profile` | Fills in your context profile | `profile:write` |
+| `get_onboarding_questions` | Reads the questions of the [guided setup](howto/GuidedSetup.md), your answers and the next steps | `profile:read` |
+| `save_onboarding_answers` | Stores your answers; you confirm the folders yourself | `profile:write` |
 
 The tools are general building blocks. The assistant plans the search, combines the tools and judges the results;
 DocuElevate does not decide what belongs together. Word search runs on Meilisearch, which tolerates typos and ranks

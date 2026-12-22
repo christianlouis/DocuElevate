@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.6 (2026-12-22)
+
+### Features
+
+- **onboarding**: Guided setup with four questions, also by voice
+  ([#1815](https://github.com/christianlouis/DocuElevate/pull/1815),
+  [`4a5168e`](https://github.com/christianlouis/DocuElevate/commit/4a5168e5a3a51f7407cbefc27c0e94cdee7a02af))
+
+
 ## v0.275.5 (2026-12-22)
 
 ### Features

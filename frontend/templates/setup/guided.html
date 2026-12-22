@@ -1,0 +1,182 @@
+{# The guided setup (#1607): one question at a time, then the next steps. Data: app/services/setup_interview.py #}
+{% extends "base.html" %}
+{% import "components/ui.html" as ui %}
+{% block title %}{{ _("guided_setup.page_title") }}{% endblock %}
+{% set pictures = {"places": "setup-where", "intake": "setup-intake", "self_employed": "setup-business", "filing": "setup-filing"} %}
+
+{% block content %}
+<div class="container mx-auto max-w-2xl px-4 py-8" x-data="guidedSetup()">
+  <p x-show="error" x-cloak x-text="error" role="alert" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"></p>
+
+  {% for question in overview.questions %}
+  <section x-show="step === {{ loop.index }}" x-cloak aria-labelledby="question-{{ question.key }}">
+    <p class="mb-2 text-sm font-semibold text-gray-600">{{ _("guided_setup.progress", number=loop.index, total=loop.length) }}</p>
+    <img src="/static/images/art/{{ pictures[question.key] }}.webp" alt="" class="brand-art mb-6 h-48 w-full rounded-lg object-cover {{ 'object-top' if question.key in ('places', 'self_employed') else 'object-center' }} sm:h-80">
+    <h1 id="question-{{ question.key }}" tabindex="-1" class="text-2xl font-bold text-gray-900 focus:outline-none">{{ question.title }}</h1>
+    <p class="mt-1 text-gray-600">{{ question.hint }}</p>
+    <div class="mt-4 space-y-3" role="{{ 'group' if question.multiple else 'radiogroup' }}" aria-labelledby="question-{{ question.key }}">
+      {% for option in question.options %}
+      <label class="flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-4 shadow focus-within:ring-2 focus-within:ring-blue-500"
+             :class="chosen('{{ question.key }}', {{ option.value | tojson | forceescape }}) ? 'border-blue-600' : 'border-gray-200'">
+        <input type="{{ 'checkbox' if question.multiple else 'radio' }}" name="{{ question.key }}" class="mt-1"
+               :checked="chosen('{{ question.key }}', {{ option.value | tojson | forceescape }})"
+               @change="choose('{{ question.key }}', {{ option.value | tojson | forceescape }}, $event.target.checked)">
+        <span class="min-w-0 flex-1">
+          <span class="block font-semibold text-gray-900">{{ option.title }}</span>
+          <span class="block text-sm text-gray-600">{{ option.text }}</span>
+          {% if question.key == "filing" %}
+          <span class="mt-2 block space-y-1 rounded-md bg-blue-50 p-3 text-sm text-gray-700">
+            <template x-for="line in example('{{ option.value }}')" :key="line"><span class="block break-words" x-text="line"></span></template>
+          </span>
+          {% endif %}
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+
+  <div x-show="step <= 4" x-cloak class="mt-6 flex items-center justify-between gap-3">
+    <button type="button" x-show="step > 1" @click="go(step - 1)" class="min-h-[44px] px-4 font-semibold text-blue-700 hover:underline dark:text-blue-300">{{ _("guided_setup.back") }}</button>
+    <a href="/upload" x-show="step === 1" class="inline-flex min-h-[44px] items-center px-4 font-semibold text-blue-700 hover:underline dark:text-blue-300">{{ _("guided_setup.later") }}</a>
+    {{ ui.button(_("guided_setup.next"), attrs={"@click": "next()", ":disabled": "busy || !answered()"}) }}
+  </div>
+
+  <section x-show="step === 5" x-cloak aria-labelledby="guided-result">
+    <img src="/static/images/art/setup-finished.webp" alt="" class="brand-art mb-6 h-48 w-full rounded-lg object-cover object-top sm:h-80">
+    <h1 id="guided-result" tabindex="-1" class="text-2xl font-bold text-gray-900 focus:outline-none">{{ _("guided_setup.result_title") }}</h1>
+    <p class="mt-1 text-gray-600" x-text="open().length ? {{ _('guided_setup.result_text') | tojson | forceescape }} : {{ _('guided_setup.result_all_done') | tojson | forceescape }}"></p>
+    <ol class="mt-4 space-y-3">
+      <template x-for="(item, index) in overview.steps" :key="item.key">
+        <li class="flex items-start gap-3 rounded-lg bg-white p-4 shadow">
+          <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full font-bold"
+                :class="item.done ? 'bg-green-100 text-green-800' : (item === open()[0] ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-800')">
+            <span x-show="!item.done" x-text="index + 1"></span>
+            <span x-show="item.done"><i class="fas fa-check" aria-hidden="true"></i><span class="sr-only">{{ _("index.checklist_done") }}</span></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <h2 class="font-semibold text-gray-900" x-text="item.title"></h2>
+            <p class="text-sm text-gray-600" x-text="item.text"></p>
+            <a x-show="item === open()[0]" :href="item.href" x-text="item.action"
+               class="mt-3 inline-flex min-h-[44px] items-center rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"></a>
+            <a x-show="!item.done && item !== open()[0]" :href="item.href" x-text="item.action" class="mt-1 inline-block text-sm text-blue-600 hover:underline dark:text-blue-400"></a>
+          </div>
+        </li>
+      </template>
+    </ol>
+
+    <div class="mt-6 rounded-lg bg-white p-4 shadow" x-show="overview.filing">
+      <h2 class="font-semibold text-gray-900">{{ _("guided_setup.filing_title") }}</h2>
+      <div class="mt-2 space-y-1 rounded-md bg-blue-50 p-3 text-sm text-gray-700">
+        <template x-for="line in example(answers.filing)" :key="line"><span class="block break-words" x-text="line"></span></template>
+      </div>
+      <div x-show="changes().length">
+        <p class="mt-4 text-sm text-gray-700">{{ _("guided_setup.filing_changes") }}</p>
+        <template x-for="place in changes()" :key="place.id">
+          <label class="mt-2 flex items-start gap-3 text-sm text-gray-800">
+            <input type="checkbox" class="mt-1" x-model="place.selected">
+            <span class="min-w-0">
+              <span class="block font-semibold" x-text="place.name"></span>
+              <span class="block break-words text-gray-600"><span x-text="place.current"></span> <i class="fas fa-arrow-right mx-1" aria-hidden="true"></i><span class="sr-only">{{ _("guided_setup.becomes") }}</span> <span x-text="readable(place.folder)"></span></span>
+            </span>
+          </label>
+        </template>
+      </div>
+      <p class="mt-3 text-sm text-gray-600">{{ _("guided_setup.filing_only_new") }}</p>
+      <div class="mt-3" x-show="!done() || changes().length">
+        {{ ui.button(_("guided_setup.filing_confirm"), variant="secondary", attrs={"@click": "confirmFiling()", ":disabled": "busy"}) }}
+      </div>
+      <p x-show="done()" role="status" class="mt-3 text-sm font-semibold text-green-800"><i class="fas fa-check mr-1" aria-hidden="true"></i>{{ _("guided_setup.filing_done") }}</p>
+    </div>
+
+    <p class="mt-6 flex flex-wrap gap-4 text-sm">
+      <button type="button" @click="go(1)" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("guided_setup.change_answers") }}</button>
+      <a href="/" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("guided_setup.to_start") }}</a>
+    </p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function guidedSetup() {
+  const keys = ['places', 'intake', 'self_employed', 'filing'];
+  const examples = {{ examples | tojson }};
+  return {
+    overview: {{ overview | tojson }},
+    answers: { places: [], intake: null, self_employed: null, filing: null },
+    step: 1,
+    busy: false,
+    error: '',
+    init() {
+      this.show(this.overview);
+      if (this.overview.answers) this.step = 5;
+    },
+    show(overview) {
+      ((overview.filing || {}).destinations || []).forEach((place) => { place.selected = true; });
+      this.overview = overview;
+      if (overview.answers) this.answers = JSON.parse(JSON.stringify(overview.answers));
+    },
+    chosen(key, value) {
+      return key === 'places' ? this.answers.places.includes(value) : this.answers[key] === value;
+    },
+    choose(key, value, on) {
+      if (key !== 'places') this.answers[key] = value;
+      else this.answers.places = this.answers.places.filter((place) => place !== value).concat(on ? [value] : []);
+    },
+    answered() { return this.step === 1 || this.answers[keys[this.step - 1]] !== null; },
+    example(filing) {
+      const lines = examples[filing];
+      return lines ? lines[this.answers.self_employed ? 'business' : 'private'] : [];
+    },
+    // The placeholders mean nothing to most people.
+    readable(folder) {
+      return folder.replace('{Eingangsjahr}', {{ _("guided_setup.year_folder") | tojson }}).replace('{Standardablage}', {{ _("guided_setup.tree_folders") | tojson }});
+    },
+    open() { return this.overview.steps.filter((item) => !item.done); },
+    changes() { return (this.overview.filing || {}).destinations || []; },
+    done() { return Boolean(this.overview.filing) && this.overview.filing.confirmed; },
+    go(step) {
+      this.step = step;
+      this.error = '';
+      this.$nextTick(() => {
+        const heading = document.getElementById(step === 5 ? 'guided-result' : 'question-' + keys[step - 1]);
+        if (heading) heading.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      });
+    },
+    async next() {
+      if (this.step < 4) return this.go(this.step + 1);
+      if (await this.send('PUT', '', this.answers)) this.go(5);
+    },
+    async confirmFiling() {
+      const destinations = this.changes().filter((place) => place.selected).map(({ id, folder }) => ({ id, folder }));
+      await this.send('POST', '/filing', { destinations });
+    },
+    async send(method, path, body) {
+      this.busy = true;
+      this.error = '';
+      try {
+        const response = await fetch('/api/onboarding/interview' + path, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!response.ok) {
+          this.error = response.status === 409 ? {{ _("guided_setup.outdated") | tojson }} : {{ _("guided_setup.failed") | tojson }};
+          return false;
+        }
+        this.show(await response.json());
+        return true;
+      } catch (_) {
+        this.error = {{ _("guided_setup.failed") | tojson }};
+        return false;
+      } finally {
+        this.busy = false;
+        if (this.error) window.scrollTo(0, 0);
+      }
+    }
+  };
+}
+</script>
+{% endblock %}

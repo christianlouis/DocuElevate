@@ -190,8 +190,8 @@ class TestWelcome:
         assert profile.terms_accepted_version == CURRENT_TERMS_VERSION
         assert load_checklist_state(profile)["dismissed"] is True
 
-    def test_finishing_the_full_wizard_still_leads_to_the_upload(self, client, session, db_session, tribe):
+    def test_finishing_the_full_wizard_leads_to_the_guided_setup(self, client, session, db_session, tribe):
         done = client.post("/api/onboarding/complete", json=CONSENT)
-        assert done.json()["redirect_url"] == "/upload?onboarding=first-document"
+        assert done.json()["redirect_url"] == "/setup/guided"
         profile = db_session.query(UserProfile).filter(UserProfile.user_id == JULIA).one()
         assert load_checklist_state(profile)["dismissed"] is False

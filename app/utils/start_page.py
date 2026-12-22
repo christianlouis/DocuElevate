@@ -208,8 +208,14 @@ def _checklist(
     has_documents: bool,
     newest_document_id: int | None,
     system_destinations: int,
+    profile: UserProfile | None = None,
 ) -> dict[str, Any]:
-    """Build the setup checklist for a new account."""
+    """Build the setup checklist for a new account.
+
+    Someone who answered the guided setup (#1607) sees the steps from their answers instead of "connect a source".
+    """
+    from app.services.setup_interview import GUIDED_SETUP_PATH, filing_confirmed, load_answers, next_steps
+
     has_source = any(row.direction == IntegrationDirection.SOURCE for row in integrations)
     if not has_source and owner_id:
         has_source = (
@@ -233,6 +239,11 @@ def _checklist(
         "result": f"/files/{newest_document_id}" if newest_document_id else "/files",
     }
     steps = [{"key": key, "done": done[key], "href": hrefs[key]} for key in CHECKLIST_STEPS]
+    answers = load_answers(profile)
+    if answers is not None and owner_id and not state["dismissed"]:
+        guided = next_steps(db, owner_id, answers, integrations, has_documents)
+        filing = {"key": "filing", "done": filing_confirmed(profile, answers), "href": GUIDED_SETUP_PATH}
+        steps = [*guided, steps[1], filing, *steps[2:]]
     done_count = sum(1 for step in steps if step["done"])
     return {
         "steps": steps,
@@ -304,5 +315,6 @@ def build_start_page(
             document_count > 0,
             newest,
             system_destinations,
+            profile,
         ),
     }

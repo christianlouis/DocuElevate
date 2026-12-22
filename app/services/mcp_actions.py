@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field, ValidationError
 
-from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentFact, FileRecord, McpOAuthGrant
+from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, DocumentFact, FileRecord, McpOAuthGrant, UserProfile
 from app.services.mcp_oauth import (
     SCOPE_PROFILE_READ,
     SCOPE_PROFILE_WRITE,
@@ -345,12 +345,76 @@ def update_context_profile(
         return save_context(caller.db, caller.owner_id, body)
 
 
+def get_onboarding_questions() -> dict[str, Any]:
+    """Read the four questions of the guided setup, the user's answers so far and the next steps.
+
+    Ask them one at a time in a conversation, in your own words. The value of an option is what you store.
+    """
+    from app.services.setup_interview import overview
+
+    with open_caller("get_onboarding_questions") as caller:
+        _require(caller, SCOPE_PROFILE_READ, "reading the context profile")
+        return _setup_view(caller, overview(caller.db, caller.request, caller.owner_id, _language(caller)))
+
+
+def save_onboarding_answers(
+    places: Annotated[
+        list[Literal["paper", "mail", "cloud", "photos"]],
+        Field(max_length=4, description="Where the documents are today; empty when none of these fits"),
+    ],
+    intake: Annotated[
+        Literal["scanner_mail", "scanner_folder", "phone"], Field(description="How new paper comes in from now on")
+    ],
+    self_employed: Annotated[bool, Field(description="Self-employed, also as a sideline")],
+    filing: Annotated[
+        Literal["simple", "recommended"],
+        Field(description="simple: one folder per year. recommended: contracts stay together, the rest goes by year"),
+    ],
+) -> dict[str, Any]:
+    """Store the user's answers to the guided setup and return their next steps, which also wait on the start page.
+
+    Only what the user told you; read the answers back and wait for a yes first. Folders do not change: the user
+    confirms them on the page in confirm_folders_at.
+    """
+    from app.services.setup_interview import InterviewAnswers, overview, save_answers
+
+    with open_caller("save_onboarding_answers") as caller:
+        _require(caller, SCOPE_PROFILE_WRITE, "filling in the context profile")
+        answers = InterviewAnswers(places=places, intake=intake, self_employed=self_employed, filing=filing)
+        save_answers(caller.db, caller.owner_id, answers)
+        return _setup_view(caller, overview(caller.db, caller.request, caller.owner_id, _language(caller)))
+
+
+def _language(caller: Caller) -> str | None:
+    row = caller.db.query(UserProfile.preferred_language).filter(UserProfile.user_id == caller.owner_id).first()
+    return row[0] if row else None
+
+
+def _setup_view(caller: Caller, view: dict[str, Any]) -> dict[str, Any]:
+    """Return the guided setup for an assistant: full addresses, and no names of destinations."""
+    from app.mcp_remote import public_base_url
+    from app.services.setup_interview import GUIDED_SETUP_PATH
+
+    base = public_base_url() or ""
+    steps = [
+        {**step, "href": f"{base}{step['href']}" if step["href"][0] == "/" else step["href"]} for step in view["steps"]
+    ]
+    open_folders = view["filing"] is not None and not view["filing"]["confirmed"]
+    return {
+        "questions": view["questions"],
+        "answers": view["answers"],
+        "next_steps": steps,
+        "confirm_folders_at": f"{base}{GUIDED_SETUP_PATH}" if open_folders else None,
+    }
+
+
 #: Tools that change nothing, and tools that do.
 READ_TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     list_answers,
     list_tasks,
     list_upcoming,
     get_context_profile,
+    get_onboarding_questions,
 )
 WRITE_TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     ask_user,
@@ -358,4 +422,5 @@ WRITE_TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     mark_deadline_done,
     suggest_tax_entry,
     update_context_profile,
+    save_onboarding_answers,
 )

@@ -248,10 +248,10 @@ _READERS = {
 }
 
 
-def folder_of(row: UserIntegration) -> str:
-    """Return the configured folder of a destination, or an empty string."""
+def folder_of(row: UserIntegration, default: str = "") -> str:
+    """Return the configured folder of a destination, or *default* when the settings name none."""
     key = FOLDER_KEYS.get(str(row.integration_type))
-    return str(_config(row).get(key) or "") if key else ""
+    return str(_config(row).get(key, default) or "") if key else ""
 
 
 def _config(row: UserIntegration) -> dict[str, Any]:
