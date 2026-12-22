@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.50 (2026-12-22)
+
+### Bug Fixes
+
+- **dropbox**: Keep the app secret on the server during sign-in
+  ([#1799](https://github.com/christianlouis/DocuElevate/pull/1799),
+  [`d07d01d`](https://github.com/christianlouis/DocuElevate/commit/d07d01d2f40cd1c7dcd6bdf8f70c1c5ea03efd6b))
+
+
 ## v0.274.49 (2026-12-22)
 
 ### Features
