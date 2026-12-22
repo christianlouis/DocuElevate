@@ -559,11 +559,12 @@ def search_knowledge(request: Request, body: KnowledgeSearchRequest, db: DbSessi
     found = _search_knowledge(request, body, db)
     if is_limited_token(request):
         records = _accessible_records(db, request, [int(hit["document_id"]) for hit in found["results"]])
-        for hit in found["results"]:
-            record = records.get(hit["document_id"])
-            if record is None or token_withholds_content(request, record):
-                hit["text"] = ""  # header data only (#1577)
-                hit["text_withheld"] = "protection_level"
+        # A passage or its score tells about the text, so documents the token may not read are left out (#1577).
+        found["results"] = [
+            hit
+            for hit in found["results"]
+            if hit["document_id"] in records and not token_withholds_content(request, records[hit["document_id"]])
+        ]
     return found
 
 

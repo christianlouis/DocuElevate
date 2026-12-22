@@ -271,13 +271,26 @@ def delete_document(file_id: int) -> bool:
 MAX_ID_HITS = 1000
 
 
+#: Everything that can be searched except the text itself.
+_HEADER_ATTRIBUTES = [
+    "document_title",
+    "original_filename",
+    "tags",
+    "sender",
+    "recipient",
+    "document_type",
+    "correspondent",
+]
+
+
 def search_document_ids(
-    query: str, file_ids: list[int], *, matching_strategy: str = "all"
+    query: str, file_ids: list[int], *, matching_strategy: str = "all", header_only: bool = False
 ) -> list[tuple[int, float, str]] | None:
     """Return ``(file_id, score, snippet)`` for every match within *file_ids*, best first.
 
     Unlike :func:`search_documents` this returns up to :data:`MAX_ID_HITS` matches at once without their full
-    text, and ``None`` instead of an empty result when the search service does not answer.
+    text, and ``None`` instead of an empty result when the search service does not answer. With *header_only* the
+    text of the documents is not searched (#1577).
     """
     if not file_ids:
         return []
@@ -295,6 +308,7 @@ def search_document_ids(
                 "attributesToCrop": ["ocr_text"],
                 "cropLength": 40,
                 "showRankingScore": True,
+                **({"attributesToSearchOn": _HEADER_ATTRIBUTES} if header_only else {}),
             },
         )
     except Exception as exc:

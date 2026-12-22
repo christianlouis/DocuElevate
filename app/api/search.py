@@ -116,8 +116,14 @@ def search_api(
     # follows the same unowned-document policy as the rest of the application.
     accessible_file_ids: list[int] | None = None
     if settings.multi_user_enabled or is_limited_token(request):
+        # A match in the text already tells something about it, so a limited token searches only the documents whose
+        # contents it may read (#1577). It finds the others by name through GET /api/files.
         accessible_file_ids = [
-            row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()
+            row.id
+            for row in apply_owner_filter(db.query(FileRecord.id, FileRecord.protection_level), request)
+            .order_by(FileRecord.id.asc())
+            .all()
+            if not token_withholds_content(request, row)
         ]
 
     result = search_documents(
@@ -137,22 +143,13 @@ def search_api(
         per_page=per_page,
     )
 
-    if is_limited_token(request):
-        # Snippets repeat the text; a limited token gets them only up to the level it may read (#1577).
-        ids = [int(item["file_id"]) for item in result["results"]]
-        withheld = {
-            row.id
-            for row in db.query(FileRecord.id, FileRecord.protection_level).filter(FileRecord.id.in_(ids))
-            if token_withholds_content(request, row)
-        }
-        for item in result["results"]:
-            if int(item["file_id"]) in withheld:
-                item.pop("_formatted", None)
-
     if mode == "keyword":
         return result
 
     semantic = semantic_candidates(db, request, q, mime_type=mime_type)
+    if accessible_file_ids is not None:
+        allowed = set(accessible_file_ids)
+        semantic = [item for item in semantic if item["file_id"] in allowed]
     ranked = semantic if mode == "semantic" else hybrid_rank(result["results"], semantic)
     start = (page - 1) * per_page
     page_results = ranked[start : start + per_page]

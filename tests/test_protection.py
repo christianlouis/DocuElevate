@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.api_tokens import generate_api_token, hash_token
 from app.config import settings
-from app.models import ApiToken, DocumentFact, FileProcessingStep, FileRecord, SharedLink
+from app.models import ApiToken, Contract, ContractDocument, DocumentFact, FileProcessingStep, FileRecord, SharedLink
 from app.tasks import extract_metadata_with_gpt as extract
 from app.tasks import protection_backfill as backfill
 from app.utils import protection_ai
@@ -314,6 +314,32 @@ def test_level_e_is_invisible_to_limited_tokens_only(client, db_session, token):
 
 
 # -- backfill -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("level", ["D2", None])
+def test_limited_token_cannot_probe_the_text(client, db_session, token, monkeypatch, level):
+    """Search and similarity leave out what the token may not read: a hit alone would tell what the text says."""
+    hidden, shown = add_file(db_session, level=level), add_file(db_session, level="B")
+    search = MagicMock(return_value={"results": [], "total": 0, "page": 1, "pages": 0, "query": "x"})
+    monkeypatch.setattr("app.api.search.search_documents", search)
+    monkeypatch.setattr("app.api.search.semantic_candidates", lambda *a, **k: [{"file_id": hidden.id}])
+    limited = token("read")
+    assert client.get("/api/search?q=diagnosis&mode=semantic", headers=limited).json()["results"] == []
+    assert search.call_args.kwargs["file_ids"] == [shown.id]
+    client.get("/api/search?q=diagnosis", headers=token("read", "read_sensitive"))
+    assert search.call_args.kwargs["file_ids"] == [hidden.id, shown.id]
+    assert client.get(f"/api/files/{hidden.id}/similar", headers=limited).status_code == 403
+
+
+def test_contract_with_a_level_e_document_is_hidden_from_limited_tokens(client, db_session, token):
+    doc = add_file(db_session, level="E")
+    contract = Contract(owner_id="alice", provider="SECRET-PROVIDER", provider_key="secret", status="active")
+    db_session.add(contract)
+    db_session.flush()
+    db_session.add(ContractDocument(contract_id=contract.id, file_id=doc.id))
+    db_session.commit()
+    assert client.get("/api/contracts", headers=token("read")).json()["contracts"] == []
+    assert len(client.get("/api/contracts", headers=token("*")).json()["contracts"]) == 1
 
 
 @pytest.mark.parametrize(

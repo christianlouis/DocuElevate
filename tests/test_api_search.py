@@ -2,6 +2,7 @@
 client utilities (app/utils/meilisearch_client.py).
 """
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -488,7 +489,10 @@ class TestSearchAPIEndpoint:
         """The external search index receives only IDs authorized by the DB scope."""
         mock_result = {"results": [], "total": 0, "page": 1, "pages": 0, "query": "private"}
         scoped_query = MagicMock()
-        scoped_query.order_by.return_value.all.return_value = [(11,), (42,)]
+        scoped_query.order_by.return_value.all.return_value = [
+            SimpleNamespace(id=11, protection_level=None),
+            SimpleNamespace(id=42, protection_level=None),
+        ]
 
         with (
             patch("app.api.search.settings.multi_user_enabled", True),

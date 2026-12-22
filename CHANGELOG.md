@@ -10,6 +10,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.27 (2026-12-22)
+
+### Features
+
+- **mcp**: Give the assistant more control over the search
+  ([#1763](https://github.com/christianlouis/DocuElevate/pull/1763),
+  [`b664b97`](https://github.com/christianlouis/DocuElevate/commit/b664b976b77ee5e31fc47645d10c94c88e238c5a))
+
+
+## v0.274.26 (2026-12-22)
+
+### Documentation
+
+- **roadmap**: Remove finished issues from the work queue
+  ([#1755](https://github.com/christianlouis/DocuElevate/pull/1755),
+  [`5b0fd54`](https://github.com/christianlouis/DocuElevate/commit/5b0fd540074a399b0489b17aa2971ea879cd620d))
+
+### Performance Improvements
+
+- **docker**: Shrink the lite image and give it three layers
+  ([#1766](https://github.com/christianlouis/DocuElevate/pull/1766),
+  [`6f10646`](https://github.com/christianlouis/DocuElevate/commit/6f1064613a2f15e66d41b11a011670bdf4801d45))
+
+### Testing
+
+- **pdf**: Give the password budget test enough time on a busy runner
+  ([#1765](https://github.com/christianlouis/DocuElevate/pull/1765),
+  [`b9fc3fc`](https://github.com/christianlouis/DocuElevate/commit/b9fc3fc8f5e43c74d03ec10dda2467613fdb71c3))
+
+
 ## v0.274.25 (2026-12-22)
 
 ### Documentation
