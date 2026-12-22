@@ -3,6 +3,9 @@
 {% block content %}
 {% import "components/ui.html" as ui %}
 <div class="container mx-auto max-w-3xl px-4 py-8" x-data="scannerGuide({{ poll_seconds }}, {{ timeout_seconds }})">
+  {% if onboarding_mode %}
+  <p class="mb-4">{{ ui.button(_("integrations.back_to_onboarding"), href="/onboarding", icon="fas fa-arrow-left", variant="secondary") }}</p>
+  {% endif %}
   {{ ui.page_header(_("scanner_guide.title"), subtitle=_("scanner_guide.intro"), icon="fas fa-print") }}
 
   {# 1. The way in #}

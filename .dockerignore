@@ -30,6 +30,9 @@ htmlcov/
 junit.xml
 coverage.xml
 
+# ── Translation sync bookkeeping (the app only reads the locale files) ───────
+frontend/translations/translation_state.json
+
 # ── Mobile app / browser extension ──────────────────────────────────────────
 mobile/
 browser-extension/

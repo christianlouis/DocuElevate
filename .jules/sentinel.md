@@ -1,3 +1,8 @@
+## 2026-12-21 - Reset link could run a script (password_reset_form.html)
+**Vulnerability:** The reset page put the `token` query parameter into an Alpine `x-data` attribute as `'{{ token }}'`. HTML escaping turns `'` into `&#39;`, the browser turns it back before Alpine evaluates the attribute, so a prepared link could run a script on the page (reflected XSS).
+**Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.
+**Prevention:** Write values into `x-data`, `x-init` and `@click` with `| tojson | forceescape`, or read them from a `data-` attribute.
+
 ## 2026-12-21 - Escape error text on the document page
 **Vulnerability:** `file_detail.html` put `data.detail` and `error.message` into `innerHTML` when a reprocess or retry failed.
 **Learning:** Older template literals survive every XSS sweep that looks at one page at a time.

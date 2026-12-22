@@ -31,6 +31,7 @@ from app.tasks.batch_tasks import (  # noqa: F401
     sync_search_index,
 )
 from app.tasks.binder_export import build_binder, delete_expired_binders  # noqa: F401
+from app.tasks.bootstrap_admin import move_late_arrivals  # noqa: F401
 from app.tasks.carveout import carveout_deliver, carveout_dry_run  # noqa: F401
 from app.tasks.check_credentials import check_credentials
 from app.tasks.classify_document import classify_document_task  # noqa: F401

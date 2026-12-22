@@ -1591,6 +1591,15 @@ function integrationsDashboard() {
         if (onboardingDirection === 'source' || onboardingDirection === 'destination') {
           this.openCreateModal();
           this.form.direction = onboardingDirection.toUpperCase();
+          // The wizard at home links straight to a watched folder (#1723).
+          if (onboardingDirection === 'source' && new URLSearchParams(window.location.search).get('type') === 'WATCH_FOLDER') {
+            this.form.integration_type = 'WATCH_FOLDER';
+            this.$nextTick(() => {
+              this.onTypeChange();
+              // The mount point the instructions for the one-container install use.
+              this.form.config.folder_path = '/scans';
+            });
+          }
         }
       }
     },

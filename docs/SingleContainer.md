@@ -16,7 +16,14 @@ Open `http://<host>:8000`. You land on the sign-in page, which also shows how to
 docker exec docuelevate cat /data/secrets/admin_password
 ```
 
-Then create your own admin account under **Admin → Users**. As soon as a database admin exists, the bootstrap `admin` login stops working.
+A short setup follows, in four steps:
+
+1. **Your account.** You enter your name, email address and password. This account replaces the bootstrap `admin` login, which stops working at once. Documents, sources and settings the bootstrap admin already has move to your account. The step waits while documents are being processed.
+2. **AI.** Your own key (OpenAI or Anthropic), a model on your own [Ollama](#local-ai), or no AI. DocuElevate checks the key or the address before it saves it. Other providers are under **Admin → Settings → AI**.
+3. **Scanner or folder.** Connect a scanner, watch a folder, or skip the step. To watch a folder of the host, mount it into the container (`-v /share/scans:/scans`) and enter `/scans`.
+4. **First document.** Upload a letter and see the result.
+
+If you started with an older version and still sign in as `admin`, you get the same steps at the next sign-in. Create your account there and not under **Admin → Users**: only the setup moves the documents of `admin`.
 
 ## What is inside, and what is not
 
@@ -93,7 +100,11 @@ Images are published for **linux/amd64** and **linux/arm64** (one tag, Docker pi
 | Proxmox | yes | Docker in a VM or in an unprivileged LXC container with `nesting=1` |
 | Unraid, TrueNAS SCALE, Portainer | yes | plain Docker container with one volume |
 
-Measured on amd64 (December 2026): image about 1.6 GB, about **0.8 GB RAM** after start with `LITE_WORKER_CONCURRENCY=2`.
+The image has three content layers: system, Python packages and app. An update that only changes the app downloads the
+last one, about 15 MB; updated Python packages or system packages add about 190 MB and 120 MB. PostgreSQL client tools
+are not included, because lite stores its data in SQLite.
+
+Measured on amd64 (December 2026): about 330 MB to download, about 1 GB on disk, about **0.8 GB RAM** after start with `LITE_WORKER_CONCURRENCY=2`.
 
 Lite is designed for one household with up to about 10,000 documents. Beyond that, or for many users at once, use the full setup with PostgreSQL.
 

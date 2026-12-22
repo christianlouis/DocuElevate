@@ -1,6 +1,6 @@
 # DocuElevate Roadmap
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 ![Roadmap: three releases, eleven milestones in working order](docs/roadmap.svg)
 
@@ -77,60 +77,47 @@ the PR before it is cut:
 The order below is the order of work. It follows what the maintainer set on
 2026-12-20. Four things matter most to him: the family carve-out, a filing
 structure that statements and tax returns can be made from, sorting unsorted
-archives (as copies), and doing the groundwork for the tax adviser. Around
-them: clear out what nobody uses, ship the one container, make the
-agent-readable companion file the common core, then onboarding and use
-without login.
+archives (as copies), and doing the groundwork for the tax adviser. The first
+three are built; what remains is the groundwork for the tax adviser, then
+agents, onboarding and use without login.
 
 ### Now
 
+Finished rows are removed when their issue closes, so the first row is always
+the next one in the maintainer's order.
+
 | # | Issue | Why now |
 |---|---|---|
-| 1 | #1592 Verify that production runs in multi-user mode | Safety gate: nobody else gets a login before this is answered |
-| 2 | #1510 Acceptance test on the real scanner | Hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
-| 3 | #1399 Detect missing pages and sort out superseded rescans | The maintainer's first wish for scan handling |
-| 4 | #1145 Carve-out: review results and deliver copies | The main use case of 1.0 |
-| 5 | #1566 Remove Evernote | Optional feature switches (#1636 to #1646) merged in #1650. Keep code and data until the separate review in #1647, no earlier than 2027-03-20. |
-| 6 | #1539 One-container image (in progress, PR 1584), then its follow-ups | One `docker run` on a NAS, a Raspberry Pi or a small VM |
-| 7 | #1599 Folder templates, #1609 Own topic folders | Needed before 1 January for year folders; both are the base of the filing tree |
-| 8 | #1578 Companion file, #1579 Context profile | The base of `Kontext für Agenten` and of `Belege und Steuer`: properties and business are entries in the profile, the index is a companion file |
-| 9 | #1617 Recommended filing tree | Year files and permanent files, private and business, one folder per property; after row 7 |
-| 10 | #1581 Tax entry: purpose, property, share | Employment, capital, business, rental; after #1579 |
-| 11 | #1610 Sort an unsorted archive as copies, #1620 Monthly receipts session | Both need a design first; the design can start now |
-| 12 | #1629 Accounts list learned from filed documents | Ready now; the base for the monthly fetch checklist (#1630) and for bank lines (#1632) |
-| 13 | #1649 Receipt inbox by mail (WISO Steuer-Box, Lexware) | Ready now; the mail destination exists, it gets a filter and telling file names |
-| 14 | #1604 Clean up the backlog (steps 1 and 2 are read-only) | A quarter of the documents lack metadata or an embedding |
-| 15 | #1580 Scoped tokens, #1585 One question model with fixed answers | The cores of the MCP server and of `Ohne Login` |
-| 16 | #1147 Privacy matrix inside a Tribe, #1596 Secure destinations that use someone else's cloud account | Proof before a second person logs in |
-| 17 | #1735 Prefer existing correspondents, document types and tags in AI extraction | Ready now; keeps one spelling per sender and type instead of near-duplicates |
+| 1 | #1510 Acceptance test on the real scanner | Waits for the maintainer: hands-on, about 30 minutes; decides whether splitting and separator sheets hold |
+| 2 | #1604 Clean up the backlog (in progress) | A quarter of the documents lack metadata or an embedding |
+| 3 | #1147 Privacy matrix inside a Tribe (in progress) | Proof before a second person logs in |
+| 4 | #1735 Prefer existing correspondents, document types and tags in AI extraction | Ready; keeps one spelling per sender and type instead of near-duplicates |
+| 5 | #1632 Bank lines from statement PDFs and CSV, #1630 Monthly fetch checklist per account | Ready since the accounts list (#1629) is done; the base for the tax adviser groundwork |
+| 6 | #1577 Protection levels | Ready; the limit for agents. #1578 (companion file) and #1560 (MCP server) are built except for the parts that need it |
+| 7 | #1605 Destinations per document type | Ready; rules decide what goes where |
+| 8 | #1557 Own mail address through inbound webhooks | Ready; Postmark first, because the scanner already uses it |
+| 9 | #1594, #1597, #1595, #1598 Invitation page, welcome, mail, "where are my documents" | Ready; a login for a member who exists only as a profile (#1593) waits for a decision |
+| 10 | #1541 Local AI tested (now including local OCR engines), #1540 Paperless companion guide followed word for word | Ready; delivery to Paperless-ngx 3.6.2 is checked (#1734) |
+| 11 | #1736 Rescan becomes a new version in Paperless-ngx 3 | Ready; builds on #1734 |
+| 12 | #1586 Answer links, #1626 App for a member without a password | Ready since the question model (#1585) is done; both open the way for `Ohne Login` |
 
 ### Next
 
 | Issue | Note |
 |---|---|
-| #1621 Property year file for external tools | After #1578, #1579, #1617 and #1581 |
-| #1630 Monthly fetch checklist per account, #1632 Bank lines from statement PDFs and CSV | After #1629. PDF and CSV work for every bank and card |
+| #1578 Companion file, #1560 MCP server: the remaining parts | After #1577 |
+| #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design and #1632; #1618 builds on it |
 | #1631 Browser extension guides the monthly download, #1633 Direct bank connection | #1631 needs a design. #1633 after #1632: an account data service with your own key first (Enable Banking), FinTS second, once the product registration is back |
-| #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design; #1618 builds on it |
-| #1622 DATEV file export for the tax adviser | Needs research first; moves forward as soon as a tax office confirms the import format |
-| #1619 Print a year file as a binder | Can start any time; sections follow #1617 |
-| #1394 Merge single-page scans | After #1399 |
-| #1605 Destinations per document type | Rules decide what goes where |
-| #1559 E-invoices: plain XML and mail with PDF plus XML | Part 1 is merged |
-| #1557 Own mail address through inbound webhooks | Postmark first, because the scanner already uses it |
-| #1594, #1595, #1597, #1598 Invitation page, mail, welcome, "where are my documents" | After #1592 and #1593 |
-| #1541 Local AI tested (now including local OCR engines), #1540 Paperless companion guide followed word for word | Delivery to Paperless-ngx 3.6.2 is checked (#1734) |
-| #1736 Rescan becomes a new version in Paperless-ngx 3 | Ready; builds on #1399 and #1734 |
-| #1560 MCP server | After #1580 and #1577 |
-| #1586 Answer links, #1588 The app as a chat (push with answer buttons), #1626 App for a member without a password, #1587 Daily mail | After #1585, in this order |
-| #1045 Watch-folder connection tests, #1498 App crash reporting | Small and independent |
-| #1527 Payment QR code, #1531 Contracts overview, #1528 Facts for filed documents | After filing |
+| #1622 DATEV file export for the tax adviser | Built (#1696); waits for a real import into Unternehmen online and the check against the official schema |
+| #1587 Daily mail with open questions, #1588 The app as a chat (push with answer buttons) | #1587 after #1586, #1588 after #1626 |
+| #1498 App crash reporting | Built (#1658); waits for the release configuration and a check on a device |
 
 ### Later
 
 Einstieg beyond the mail address (#1535, #1536, #1537, #1151, and the landing
-page for self-employed people, #1625), the rest of Oberfläche, the whole SaaS
-milestone (not started on purpose yet), and everything in Später.
+page for self-employed people, #1625), the whole SaaS milestone (not started
+on purpose yet), the removal of unused features (#1647, no earlier than
+2027-03-20), and everything in Später.
 
 ## Waiting for the maintainer
 
@@ -217,13 +204,14 @@ Epic: #1142. Open: 1 in progress, 1 needs decision, 1 needs concept.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 1 in progress, 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1723 | Shorten the first-run wizard to four steps at home | in progress | high |
 | #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
 | #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
+| #1747 | Restore missing creation times in the audit log and 27 other tables | ready | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
 | #1729 | Keep the Dropbox app secret on the server during sign-in | ready | medium |
 | #1736 | Deliver a complete rescan to Paperless-ngx 3 as a new version of the old document | ready | medium |
@@ -235,12 +223,12 @@ Epic: #1538. Open: 1 in progress, 5 ready, 1 blocked, 1 needs decision, 3 needs 
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 1 ready, 5 blocked, 1 needs concept.
+Epic: #1583. Open: 2 ready, 4 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | ready | high |
 | #1605 | Destinations per document type: keep a class of documents out of a destination | ready | high |
-| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | blocked | high |
 | #1578 | Agent-readable companion file: Markdown with YAML header next to every PDF, plus a monthly index | blocked | high |
 | #1560 | MCP server and second-brain inbox: the corpus searchable for agents, action notes and condensed notes | blocked | medium |
 | #1563 | Tax during the year: report missing receipts and let agents ask the user through MCP | blocked | medium |
@@ -249,14 +237,14 @@ Epic: #1583. Open: 1 ready, 5 blocked, 1 needs concept.
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 5 blocked, 2 needs concept.
+Epic: #1624. Open: 2 ready, 3 blocked, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1630 | Monthly fetch checklist: per account, where to go and what to download | blocked | high |
+| #1630 | Monthly fetch checklist: per account, where to go and what to download | ready | high |
+| #1632 | Read bank lines from statement PDFs and CSV exports | ready | medium |
 | #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
 | #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | blocked | medium |
-| #1632 | Read bank lines from statement PDFs and CSV exports | blocked | medium |
 | #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | blocked | medium |
 | #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
 | #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
@@ -279,12 +267,12 @@ Epic: #1603. Open: 6 ready, 1 needs decision, 2 needs concept.
 
 ### Ohne Login
 
-Epic: #1591. Open: 1 ready, 5 blocked.
+Epic: #1591. Open: 2 ready, 4 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1586 | Answer a single open question from a link without signing in | ready | high |
 | #1626 | Let a Tribe admin connect the app for a member without a password | ready | medium |
-| #1586 | Answer a single open question from a link without signing in | blocked | high |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
 | #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 | #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
@@ -335,9 +323,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 14 parked.
+Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 11 needs concept, 26 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761
 <!-- /generated:milestones -->
 
 ## Already done
