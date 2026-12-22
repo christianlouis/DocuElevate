@@ -29,8 +29,8 @@ def test_registry_order_and_unique_keys() -> None:
 
 
 @pytest.mark.unit
-def test_minimal_user_sees_only_scan_and_upload() -> None:
-    assert _keys(StartContext()) == ["scan", "upload"]
+def test_minimal_user_sees_scan_upload_and_find() -> None:
+    assert _keys(StartContext()) == ["scan", "upload", "find"]
 
 
 @pytest.mark.unit
@@ -42,7 +42,6 @@ def test_every_card_visible_when_every_rule_holds() -> None:
         upcoming=2,
         tax_year=2026,
         tax_enabled=True,
-        search_available=True,
         tribes=[{"id": "t1", "name": "Familie Krakau", "inbox": 0}],
         checklist=CHECKLIST_OPEN,
     )
@@ -101,3 +100,10 @@ def test_tax_and_deadlines_need_the_feature() -> None:
 @pytest.mark.unit
 def test_setup_card_hidden_when_checklist_is_done() -> None:
     assert "setup" not in _keys(StartContext(checklist={"show": False, "steps": []}))
+
+
+@pytest.mark.unit
+def test_setup_card_returns_to_the_unfinished_wizard() -> None:
+    """Whoever leaves the wizard before creating an account gets back to it, not to the sources."""
+    assert _card(StartContext(checklist=CHECKLIST_OPEN, setup_wizard_open=True), "setup")["path"] == "/onboarding"
+    assert _card(StartContext(setup_wizard_open=True), "setup")["path"] == "/onboarding"

@@ -127,16 +127,13 @@ class TestFilesView:
         assert response.text.count('href="/search') == 1  # reachable from here, but not a menu entry
         assert 'id="activeFilters"' not in content
 
-    def test_files_view_search_placeholder_follows_full_text_availability(self, client: TestClient):
-        """Without the search index the field only promises a name search."""
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_files_view_search_covers_names_and_content(self, client: TestClient, enabled: bool):
+        """Without the search index the database searches the recognised text."""
         from unittest.mock import patch
 
-        with patch("app.config.settings.enable_search", True):
+        with patch("app.config.settings.enable_search", enabled):
             assert "Search names and content" in client.get("/files").text
-        with patch("app.config.settings.enable_search", False):
-            content = client.get("/files").text
-        assert "Search file names" in content
-        assert "Search names and content" not in content
 
     def test_files_view_shows_active_filters_as_removable_chips(self, client: TestClient):
         """Each active filter is a chip whose link drops only that filter."""

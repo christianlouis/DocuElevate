@@ -276,13 +276,17 @@ def test_admin_card_only_for_admins(client, db_session):
 
 
 @pytest.mark.integration
-def test_find_card_only_with_search(client, db_session):
-    with patch.object(settings, "enable_search", True):
+@pytest.mark.parametrize("enabled", [True, False])
+def test_find_card_with_and_without_the_search_index(client, db_session, enabled):
+    """Without the index ``/search`` forwards to the documents list, which searches the database."""
+    with patch.object(settings, "enable_search", enabled):
         html = _home(client, ALICE)
-    assert "find" in _cards(html)
-    assert 'action="/search"' in html and 'name="q"' in html
-    with patch.object(settings, "enable_search", False):
-        assert "find" not in _cards(_home(client, ALICE))
+        assert "find" in _cards(html)
+        assert 'action="/search"' in html and 'name="q"' in html
+        if not enabled:
+            with _signed_in(ALICE):
+                response = client.get("/search?q=strom", follow_redirects=False)
+            assert response.headers["location"] == "/files?search=strom"
 
 
 @pytest.mark.integration

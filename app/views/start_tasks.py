@@ -25,6 +25,7 @@ from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
 SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
 SCANNER_GUIDE_PATH = "/setup/scanner"
 SEARCH_PATH = "/search"
+ONBOARDING_PATH = "/onboarding"
 TRIBE_PATH = "/tribe"
 
 
@@ -42,9 +43,9 @@ class StartContext:
         upcoming: Open dates and payments that are overdue or due soon.
         tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
         tax_enabled: The optional feature "tax and deadlines" is on.
-        search_available: Full text search is available on this instance.
         tribes: Shared Tribes the user administers, each ``{"id", "name", "inbox"}``.
         checklist: The first-run checklist from ``app.utils.start_page``.
+        setup_wizard_open: The user still signs in with the start password and has no own account.
     """
 
     is_admin: bool = False
@@ -56,9 +57,9 @@ class StartContext:
     upcoming: int = 0
     tax_year: int | None = None
     tax_enabled: bool = False
-    search_available: bool = False
     tribes: list[dict[str, Any]] = field(default_factory=list)
     checklist: dict[str, Any] = field(default_factory=dict)
+    setup_wizard_open: bool = False
 
     @property
     def attention_total(self) -> int:
@@ -119,7 +120,9 @@ def _tribe_path(ctx: StartContext) -> str:
 
 
 def _setup_path(ctx: StartContext) -> str:
-    """The first checklist step that is not done yet."""
+    """The unfinished first-run setup, else the first checklist step that is not done yet."""
+    if ctx.setup_wizard_open:
+        return ONBOARDING_PATH
     for step in ctx.checklist.get("steps") or []:
         if not step.get("done"):
             return str(step.get("href") or UPLOAD_PATH)
@@ -149,9 +152,7 @@ START_TASKS: tuple[StartTask, ...] = (
         count=lambda ctx: ctx.questions,
     ),
     StartTask("upload", "fas fa-upload", _always, lambda _ctx: UPLOAD_PATH),
-    StartTask(
-        "find", "fas fa-magnifying-glass", lambda ctx: ctx.search_available, lambda _ctx: SEARCH_PATH, search=True
-    ),
+    StartTask("find", "fas fa-magnifying-glass", _always, lambda _ctx: SEARCH_PATH, search=True),
     StartTask("tribe", "fas fa-people-roof", lambda ctx: bool(ctx.tribes), _tribe_path, count=_tribe_inbox),
     StartTask(
         "tax",
@@ -166,7 +167,9 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda _ctx: "/upcoming",
         count=lambda ctx: ctx.upcoming,
     ),
-    StartTask("setup", "fas fa-route", lambda ctx: bool(ctx.checklist.get("show")), _setup_path),
+    StartTask(
+        "setup", "fas fa-route", lambda ctx: ctx.setup_wizard_open or bool(ctx.checklist.get("show")), _setup_path
+    ),
     StartTask("admin", "fas fa-shield-halved", lambda ctx: ctx.is_admin, lambda _ctx: ADMIN_HOME_PATH),
 )
 

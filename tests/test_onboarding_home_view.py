@@ -42,6 +42,13 @@ def test_steps_fit_the_person(home, user, needs_account, journey, saved, steps, 
     assert (context["steps"], context["start_step"]) == (steps, start)
 
 
+@pytest.mark.unit
+def test_skipped_steps_are_not_shown_as_done(home):
+    journey = json.dumps({"completed": ["account"], "skipped": ["ai", "intake", "plan"]})
+    profile = UserProfile(user_id="x", onboarding_journey_state=journey, onboarding_current_step=4)
+    assert _home_context(MagicMock(), ADMIN, profile, False)["skipped_steps"] == ["ai", "intake"]
+
+
 @pytest.mark.integration
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_wizard_shows_four_steps_and_no_hosted_topics(client, home, language):

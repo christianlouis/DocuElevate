@@ -251,7 +251,7 @@
         <div class="doc-card-title"><i class="fas fa-info-circle" aria-hidden="true" style="color:#6b7280;margin-right:0.4rem;"></i>File Info</div>
         <div class="info-row">
           <span class="info-key">Uploaded</span>
-          <span class="info-val">{{ file.created_at.strftime('%Y-%m-%d %H:%M') if file.created_at else 'N/A' }}</span>
+          <span class="info-val">{{ local_time(file.created_at) or 'N/A' }}</span>
         </div>
         <div class="info-row">
           <span class="info-key">Size</span>

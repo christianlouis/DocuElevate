@@ -35,7 +35,7 @@ If you started with an older version and still sign in as `admin`, you get the s
 | Database | PostgreSQL | SQLite in `/data/db` (WAL mode, automatic backups in `/data/workdir/backups`) |
 | OCR | Tesseract | Tesseract (same) |
 | AI | any provider | any provider; no language model is bundled, see [Local AI](#local-ai) |
-| Full-text search | Meilisearch | **off**. Search by filename in **Documents**. |
+| Full-text search | Meilisearch | Built-in: **Documents** finds words in the name, the title and the recognised text. No ranking, typo tolerance or `/search` page. |
 | Similar documents, knowledge search | Qdrant | **off**. Exact duplicates are still available. |
 | Office files (DOCX, XLSX, ...) | Gotenberg | **off**. The upload picker offers PDFs and images. |
 
@@ -46,7 +46,8 @@ On start the container prints which features are on and off.
 ### Using lite without external services
 
 - With `ENABLE_SEARCH=false`, **Advanced search** is hidden. Bookmarks to `/search` open the document list
-  with the same search term.
+  with the same search term. The document list then looks for every word in name, title and recognised text
+  directly in the database.
 - With `VECTOR_INDEX_ENABLED=false`, the similarity dashboard, similar documents, near-duplicate finder
   and knowledge chat are hidden. Chat also requires `FEATURE_DOCUMENT_CHAT=true`.
 - With an empty `GOTENBERG_URL`, open **Upload** and choose a PDF or a JPEG, PNG, TIFF, GIF, BMP or WebP image.
