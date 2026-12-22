@@ -87,6 +87,9 @@ def _truncate_utf8_bytes(text: str, max_bytes: int) -> str:
 def _truncate_text_for_embedding(text: str, model: str, configured_limit: int) -> str:
     """Truncate embedding input by tokens, with a safe fallback when unavailable."""
     token_limit = _effective_embedding_token_limit(model, configured_limit)
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return _truncate_utf8_bytes(text, token_limit)
 
     try:
         import tiktoken

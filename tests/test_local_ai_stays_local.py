@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
@@ -9,7 +10,9 @@ import pytest
 
 from app.config import settings
 from app.utils.ai_provider import OllamaProvider, get_ai_provider
-from app.utils.similarity import generate_embedding, generate_embeddings
+from app.utils.metadata_pilot import count_tokens
+from app.utils.similarity import _truncate_text_for_embedding, generate_embedding, generate_embeddings
+from app.utils.vector_index import chunk_text
 
 LETTER = "Stadtwerke Musterstadt, Rechnung vom 3. März 2026, Summe 84,20 EUR"
 
@@ -88,6 +91,16 @@ class TestLocalAiStaysLocal:
         assert head.splitlines() == lines[: len(head.splitlines())]
         assert tail.splitlines() == lines[-len(tail.splitlines()) :]
         assert contacted == []
+
+    def test_counting_and_cutting_text_downloads_no_word_list(self, ollama, monkeypatch):
+        """The tokenizer would fetch its word list from the internet, so it is not loaded at all."""
+        monkeypatch.setitem(sys.modules, "tiktoken", None)
+        chunks = chunk_text(LETTER * 100, model="nomic-embed-text", size=100, overlap=10)
+        assert len(chunks) > 1
+        assert "".join(c.text for c in chunks).count("Stadtwerke") >= 90
+        assert len(_truncate_text_for_embedding(LETTER * 500, "nomic-embed-text", 2048).encode()) <= 2048
+        assert count_tokens(LETTER, "granite4.2:3b") >= len(LETTER) // 2
+        assert ollama[1] == []
 
     def test_embeddings_on_an_own_server_are_allowed(self, ollama, monkeypatch):
         from app.utils.similarity import _get_embedding_client
