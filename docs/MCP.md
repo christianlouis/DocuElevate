@@ -23,7 +23,10 @@ There are two ways to give an AI assistant read access to your documents:
       to sign in.
 3. DocuElevate opens. Sign in if necessary and choose what the assistant may read:
     - **Overview only:** title, date, sender, recipient, type, amounts, reference and tags.
-    - **Overview and contents:** also the summary, the full text and text passages.
+    - **Overview and contents:** also the summary, the full text and text passages, up to
+      [protection level](howto/ProtectionLevels.md) D1.
+    - **Everything, including especially sensitive documents:** also the contents of level D2 and of documents
+      without a level.
 
 The same page lists the connected assistants. **Disconnect** ends a connection at once. A connection also ends
 after 90 days without use and after one year at the latest.
@@ -34,7 +37,7 @@ after 90 days without use and after one year at the latest.
 |---|---|---|
 | `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 10 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read` |
 | `find_in_documents` | Looks for exact words in up to 100 documents and shows the text around them | `read_fulltext` |
-| `get_document` | Header data, deadlines and payments, tax entries and the text of one document | `read`; text needs `read_fulltext`, tax entries need `tax:read` |
+| `get_document` | Header data, deadlines and payments, tax entries and the text of one document | `read`; text needs `read_fulltext` (level D2 and unclassified: also `read_sensitive`), tax entries need `tax:read` |
 | `search_passages` | Finds text passages by meaning with their similarity; the least similarity can be set (needs the knowledge index) | `read_fulltext` |
 | `list_values` | Lists senders, recipients, types or tags with counts, for all documents or those of one query | `read` |
 | `list_tax_items` | Tax entries by year, category and project | `tax:read` |
@@ -52,6 +55,8 @@ supplier, period and amount, and tell me what is missing or unclear."
 - The server has no tool that changes, sends or deletes anything.
 - An assistant sees what the user who allowed it sees in the app, nothing more. Private documents of other
   people stay invisible, also for administrators.
+- Where the assistant may not read the text, the search only looks at title, sender, tags and the like.
+- Documents of protection level E never appear, whatever was allowed.
 - Documents for which AI is switched off never leave as text. Such documents of other people are left out
   completely.
 - The tokens work at `/mcp` only, not for the REST API. They are stored as hashes. The access token lasts one

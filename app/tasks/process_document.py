@@ -610,6 +610,7 @@ def process_document(
     fresh_intake: bool = False,
     quality_level: str | None = None,
     recipient_sheet_id: str | None = None,
+    source_filehash: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -633,6 +634,8 @@ def process_document(
         recipient_sheet_id: Separator sheet in front of this part of a stack scan. When the sheet
                     was printed for a person in the owner's Tribe, that person becomes a recipient
                     and gets a delivery copy (#1487).
+        source_filehash: SHA-256 of the file the user sent, when *original_local_file* is a PDF
+                    converted from it. Used to recognise the same file when it is sent again.
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -688,10 +691,10 @@ def process_document(
     if settings.enable_deduplication:
         logger.info(f"[{task_id}] Computing file hash for deduplication check...")
         log_task_progress(task_id, "check_for_duplicates", "in_progress", "Computing file hash for deduplication")
-        filehash = hash_file(original_local_file)
+        filehash = source_filehash or hash_file(original_local_file)
     else:
         logger.info(f"[{task_id}] Computing file hash (deduplication disabled)...")
-        filehash = hash_file(original_local_file)
+        filehash = source_filehash or hash_file(original_local_file)
 
     # Use provided original_filename or fall back to basename of path
     if original_filename is None:
@@ -823,6 +826,7 @@ def process_document(
             # Not a duplicate (or deduplication disabled) -> insert a new record
             logger.info(f"[{task_id}] Creating new file record in database")
             log_task_progress(task_id, "create_file_record", "in_progress", "Creating file record")
+            from app.services.document_merge import protect_new_file
             from app.utils.tribe_inbox import document_scope
 
             scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
@@ -838,6 +842,7 @@ def process_document(
                 split_parent_id=split_parent_id,
                 **scope,
             )
+            protect_new_file(db, new_record)
             db.add(new_record)
             db.commit()
             db.refresh(new_record)

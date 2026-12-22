@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_VIEWER, FILE_SHARE_ROLES, FileRecord, FileShare, UserProfile
+from app.utils.i18n import translate
 from app.utils.user_scope import get_current_owner_id, get_file_role
 
 logger = logging.getLogger(__name__)
@@ -130,6 +131,9 @@ def create_share(
             status_code=status.HTTP_409_CONFLICT,
             detail="Private files are owner-only; make the file tribe-visible before sharing it with a user",
         )
+
+    if file_record.protection_level == "E":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=translate("protection.locked", None))
 
     if role not in FILE_SHARE_ROLES:
         raise HTTPException(

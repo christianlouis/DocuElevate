@@ -1,30 +1,42 @@
 /**
- * Runs the phone-folder source (#1520): the account's folders, scanned when the
- * app opens. See src/services/folderSource.ts for the rules.
+ * Shows and runs the phone-folder source (#1520) while the app is open. See
+ * src/services/folderSource.ts for the rules and folderRuntime.ts for what goes
+ * on in the background.
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { folderBridge } from "@docuelevate/folder-source";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import api from "../services/api";
+import { setBackgroundSync } from "../backgroundSync";
+import {
+  bridgeKey,
+  isRunning,
+  listKey,
+  makeDeps,
+  renewRun,
+  runJob,
+  stopBackgroundSync,
+  storageKey,
+  storedFolders,
+  trackUpload,
+  uploadGate as gate,
+} from "../services/folderRuntime";
 import {
   confirmFirstScan,
-  createGate,
-  emptyState,
   folderKey,
-  loadFolders,
+  rejectedFiles,
+  retryRejected,
   syncFolder,
   uploadEntries,
   type FolderDeps,
   type FolderEntry,
   type FolderRef,
-  type FolderState,
   type Gate,
+  type RejectedFile,
   type SyncProgress,
   type SyncResult,
 } from "../services/folderSource";
-import { mimeTypeFromFilename } from "../utils/mimeTypes";
 
 /** One picked folder and what it is doing. */
 export interface FolderView extends FolderRef {
@@ -38,6 +50,8 @@ export interface FolderView extends FolderRef {
   /** Files found by the first scan, waiting for the user's confirmation. */
   pending: FolderEntry[] | null;
   lastResult: SyncResult | null;
+  /** Files the server refuses as they are. */
+  rejected: RejectedFile[];
   error: string | null;
 }
 
@@ -62,57 +76,16 @@ const FolderSourceContext = createContext<FolderSourceState>({
 });
 
 function view(ref: FolderRef): FolderView {
-  return { ...ref, busy: false, progress: null, waiting: false, scanned: null, pending: null, lastResult: null, error: null };
-}
-
-function listKey(ownerId: string): string {
-  return `folderSources:${ownerId}`;
-}
-
-function storageKey(ownerId: string): string {
-  return `folderSource:${ownerId}`;
-}
-
-function bridgeKey(ownerId: string): string {
-  // The native side stores one bookmark per key; keep the key short and plain.
-  return ownerId.replace(/[^A-Za-z0-9@._-]/g, "_");
-}
-
-function makeDeps(
-  ownerId: string,
-  folderId: string,
-  otherIds: () => string[],
-  cancelled: () => boolean
-): FolderDeps | null {
-  const bridge = folderBridge();
-  if (!bridge) return null;
-  const key = folderKey(bridgeKey(ownerId), folderId);
-  const stateKey = folderKey(storageKey(ownerId), folderId);
   return {
-    scan: () => bridge.scanFolder(key, otherIds().map((id) => folderKey(bridgeKey(ownerId), id))),
-    hash: (path) => bridge.hashFile(key, path),
-    copy: (path) => bridge.copyFile(key, path),
-    discard: (uri) => bridge.discardCopy(uri),
-    createBatch: (id, files, bytes) => api.createUploadBatch(id, files, bytes),
-    preflight: (batchId, files) => api.preflightUploads(batchId, files),
-    upload: (batchId, entry, sha256, uri) =>
-      api.uploadToBatch(batchId, sha256, sha256, uri, entry.name,
-        mimeTypeFromFilename(entry.name)),
-    load: async () => {
-      const raw = await AsyncStorage.getItem(stateKey);
-      if (!raw) return emptyState();
-      try {
-        return { ...emptyState(), ...(JSON.parse(raw) as FolderState) };
-      } catch {
-        return emptyState();
-      }
-    },
-    save: async (state) => {
-      // A run that ends after its folder was removed must not bring the state back.
-      if (!cancelled()) await AsyncStorage.setItem(stateKey, JSON.stringify(state));
-    },
-    now: () => Date.now(),
-    cancelled,
+    ...ref,
+    busy: false,
+    progress: null,
+    waiting: false,
+    scanned: null,
+    pending: null,
+    lastResult: null,
+    rejected: [],
+    error: null,
   };
 }
 
@@ -122,8 +95,6 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
   // The stored list, readable from callbacks that outlive a render.
   const refs = useRef<FolderRef[]>([]);
   const activeOwner = useRef<string | null>(null);
-  const running = useRef(new Set<string>());
-  const [gate] = useState(createGate);
 
   const patch = useCallback((owner: string, id: string, change: Partial<FolderView>) => {
     // A run started before an account switch must not touch the new account's cards.
@@ -141,18 +112,18 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
         () => activeOwner.current === owner && !refs.current.some((folder) => folder.id === id)
       );
       const key = folderKey(owner, id);
-      if (!deps || running.current.has(key)) return;
-      running.current.add(key);
+      if (!deps || isRunning(key)) return;
       patch(owner, id, { busy: true, error: null });
       let outcome: Partial<FolderView> = {};
-      try {
-        outcome = await job(deps);
-      } catch (err) {
-        outcome = { error: err instanceof Error ? err.message : String(err) };
-      } finally {
-        running.current.delete(key);
-        patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false, scanned: null });
-      }
+      await runJob(key, async () => {
+        try {
+          outcome = await job(deps);
+          outcome.rejected = rejectedFiles(await deps.load());
+        } catch (err) {
+          outcome = { error: err instanceof Error ? err.message : String(err) };
+        }
+      });
+      patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false, scanned: null });
     },
     [patch]
   );
@@ -167,20 +138,29 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
           return job();
         });
       },
-    [gate, patch]
+    [patch]
+  );
+
+  const showProgress = useCallback(
+    (owner: string, id: string) => (progress: SyncProgress) => {
+      patch(owner, id, { progress });
+      trackUpload(folderKey(owner, id), progress);
+    },
+    [patch]
   );
 
   const scan = useCallback(
-    (owner: string, id: string) =>
+    (owner: string, id: string, again = false) =>
       work(owner, id, async (deps) => {
+        if (again) await retryRejected(deps);
         const { pending, result } = await syncFolder(
           deps,
-          (progress) => patch(owner, id, { progress }),
+          showProgress(owner, id),
           uploadGate(owner, id)
         );
         return result ? { pending: null, lastResult: result } : { pending };
       }),
-    [work, patch, uploadGate]
+    [work, showProgress, uploadGate]
   );
 
   useEffect(() => {
@@ -191,26 +171,28 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       if (ownerId) refs.current.forEach((folder) => void scan(ownerId, folder.id));
     };
     void (async () => {
-      const list =
-        bridge && ownerId
-          ? await loadFolders(
-              () => AsyncStorage.getItem(listKey(ownerId)),
-              () => bridge.getFolder(bridgeKey(ownerId))
-            )
-          : [];
+      const list = ownerId ? await storedFolders(ownerId) : [];
       if (!active) return;
       refs.current = list;
       setFolders(list.map(view));
-      scanAll();
+      if (ownerId) void setBackgroundSync(list.length > 0);
+      // Started by iOS without a screen: the background run does the work.
+      if (AppState.currentState === "background") return;
+      await stopBackgroundSync();
+      if (active) scanAll();
     })();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") scanAll();
+      if (state !== "active") return;
+      renewRun();
+      void stopBackgroundSync().then(() => {
+        if (active) scanAll();
+      });
     });
     return () => {
       active = false;
       subscription.remove();
     };
-  }, [bridge, ownerId, scan]);
+  }, [ownerId, scan]);
 
   useEffect(() => {
     if (!bridge || !ownerId) return;
@@ -230,6 +212,7 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
     refs.current = [...refs.current, folder];
     await AsyncStorage.setItem(listKey(ownerId), JSON.stringify(refs.current));
     setFolders((current) => [...current, view(folder)]);
+    void setBackgroundSync(true);
     await scan(ownerId, id);
   }, [bridge, ownerId, scan]);
 
@@ -243,13 +226,14 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
       await AsyncStorage.setItem(listKey(ownerId), JSON.stringify(refs.current));
       await bridge.clearFolder(folderKey(bridgeKey(ownerId), id));
       await AsyncStorage.removeItem(folderKey(storageKey(ownerId), id));
+      if (refs.current.length === 0) await setBackgroundSync(false);
     },
     [bridge, ownerId]
   );
 
   const scanNow = useCallback(
     async (id: string) => {
-      if (ownerId) await scan(ownerId, id);
+      if (ownerId) await scan(ownerId, id, true);
     },
     [ownerId, scan]
   );
@@ -263,12 +247,12 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
         await confirmFirstScan(deps, pending.filter((entry) => !chosen.has(entry.path)));
         patch(ownerId, id, { pending: null });
         const lastResult = await uploadGate(ownerId, id)(() =>
-          uploadEntries(deps, selected, (progress) => patch(ownerId, id, { progress }))
+          uploadEntries(deps, selected, showProgress(ownerId, id))
         );
         return { lastResult };
       });
     },
-    [ownerId, folders, work, patch, uploadGate]
+    [ownerId, folders, work, patch, showProgress, uploadGate]
   );
 
   const value = useMemo(

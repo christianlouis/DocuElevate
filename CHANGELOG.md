@@ -10,6 +10,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.33 (2026-12-22)
+
+### Features
+
+- **mobile**: Keep phone folder uploads running in the background
+  ([#1773](https://github.com/christianlouis/DocuElevate/pull/1773),
+  [`0c7a0c5`](https://github.com/christianlouis/DocuElevate/commit/0c7a0c5cdccb89e46cf5711f28c17e44e2812c00))
+
+
+## v0.274.32 (2026-12-22)
+
+### Continuous Integration
+
+- Ignore CVE-2026-137940 in pip-audit until Pillow releases a fix
+  ([#1772](https://github.com/christianlouis/DocuElevate/pull/1772),
+  [`b69a37f`](https://github.com/christianlouis/DocuElevate/commit/b69a37fd220b81e7bf9b824953761b00af791125))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`7c3053a`](https://github.com/christianlouis/DocuElevate/commit/7c3053ae548e732adb7e5bb269bb06f3051e2c14))
+
+### Features
+
+- **privacy**: Protection levels decide what assistants may read
+  ([#1768](https://github.com/christianlouis/DocuElevate/pull/1768),
+  [`138e904`](https://github.com/christianlouis/DocuElevate/commit/138e9049b61902aa995c88a4171b409edb7a86ba))
+
+
 ## Unreleased
 
 ### Continuous Integration

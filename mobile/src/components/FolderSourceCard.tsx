@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
-import { displayName, totalBytes, type FolderEntry, type SyncProgress } from "../services/folderSource";
+import { displayName, totalBytes, type FolderEntry, type RejectedFile, type SyncProgress } from "../services/folderSource";
 import { t } from "../i18n";
 
 /** Rows shown at once in the first-scan list; thousands of rows would freeze the screen. */
@@ -47,10 +47,39 @@ function FolderProgress({ folder: { progress, waiting, scanned } }: { folder: Fo
       >
         <View style={[styles.fill, { width: `${total > 0 ? (done / total) * 100 : 0}%` }]} />
       </View>
+      <Text style={styles.progressFile}>
+        {t("folder.progress_detail", {
+          uploaded: String(progress.uploaded),
+          duplicates: String(progress.duplicates),
+        })}
+      </Text>
       <Text style={styles.progressFile} numberOfLines={1} ellipsizeMode="middle">
         {progressLabel(progress)}
       </Text>
       <Text style={styles.progressFile}>{t("folder.keep_open")}</Text>
+    </View>
+  );
+}
+
+/** Rejected files named on the card; the rest is only counted. */
+const REJECTED_ROWS = 10;
+
+/** Files the server refuses, each with the reason. */
+function RejectedFiles({ files }: { files: RejectedFile[] }) {
+  if (files.length === 0) return null;
+  return (
+    <View>
+      <Text style={styles.rejected}>{t("folder.rejected", { count: String(files.length) })}</Text>
+      {files.slice(0, REJECTED_ROWS).map((file) => (
+        <Text key={file.path} style={styles.progressFile}>
+          {`${file.path}: ${t(`folder.rejected_${file.reason}`)}`}
+        </Text>
+      ))}
+      {files.length > REJECTED_ROWS ? (
+        <Text style={styles.progressFile}>
+          {t("folder.rejected_more", { count: String(files.length - REJECTED_ROWS) })}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -160,6 +189,7 @@ function FolderSection({ folder }: { folder: FolderView }) {
           })}
         </Text>
       ) : null}
+      {folder.busy ? null : <RejectedFiles files={folder.rejected} />}
       <View style={styles.links}>
         <Pressable onPress={() => void source.scanNow(folder.id)} disabled={folder.busy} accessibilityRole="button">
           <Text style={[styles.link, folder.busy && styles.buttonDisabled]}>{t("folder.scan_now")}</Text>
@@ -240,6 +270,7 @@ const styles = StyleSheet.create({
   buttonDisabled: { opacity: 0.5 },
   buttonLabel: { color: "#fff", fontWeight: "600" },
   result: { fontSize: 13, color: "#065f46" },
+  rejected: { fontSize: 13, color: "#92400e" },
   progress: { gap: 6 },
   progressCount: { fontSize: 14, fontWeight: "600", color: "#111827" },
   track: { height: 8, borderRadius: 4, backgroundColor: "#e5e7eb", overflow: "hidden" },

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_login
 from app.database import get_db
-from app.models import Contract, ContractPrice
+from app.models import Contract, ContractDocument, ContractPrice, FileRecord
 from app.utils.contracts import (
     PERIOD_MONTHS,
     STATUSES,
@@ -25,6 +25,8 @@ from app.utils.contracts import (
     monthly_total,
     next_cancel_dates,
 )
+from app.utils.protection import LEVEL_E
+from app.utils.token_scopes import is_limited_token
 from app.utils.upcoming import invalidate_upcoming_counts
 from app.utils.user_scope import get_current_owner_id
 
@@ -61,7 +63,16 @@ class MergeBody(BaseModel):
 def _own(db: Session, request: Request):
     owner_id = get_current_owner_id(request)
     query = db.query(Contract)
-    return query.filter(Contract.owner_id.is_(None) if owner_id is None else Contract.owner_id == owner_id)
+    query = query.filter(Contract.owner_id.is_(None) if owner_id is None else Contract.owner_id == owner_id)
+    if is_limited_token(request):
+        # A contract repeats what its documents say; one with a level E document does not exist for agents (#1577).
+        locked = (
+            db.query(ContractDocument.contract_id)
+            .join(FileRecord, FileRecord.id == ContractDocument.file_id)
+            .filter(FileRecord.protection_level == LEVEL_E)
+        )
+        query = query.filter(Contract.id.notin_(locked))
+    return query
 
 
 def _get(db: Session, request: Request, contract_id: int) -> Contract:

@@ -10,13 +10,13 @@ documents are visible to all users (single-user / shared mode).
 import logging
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import and_, or_, select, tuple_
+from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.orm import Query, Session
 from sqlalchemy.sql import Select, false
 
 from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, FileRecord, FileShare, TribeMembership
-from app.utils.token_scopes import TokenScopeDenied
+from app.utils.token_scopes import TokenScopeDenied, is_limited_token
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,9 @@ def apply_owner_filter(query: Query, request: Request) -> Query:
     Returns:
         The (possibly filtered) query.
     """
+    if is_limited_token(request):
+        # Level E is never handed to agents and scripts (#1577), whatever else the token may do.
+        query = query.filter(func.coalesce(FileRecord.protection_level, "") != "E")
     if not settings.multi_user_enabled:
         return query
 

@@ -61,7 +61,7 @@ Abschlagsrechnung für Strom. Fällig am 15. November.
 | `docuelevate_id` | The document's id in DocuElevate. |
 | `titel`, `datum`, `absender`, `empfaenger`, `typ` | From the extracted metadata. `datum` is the document date, `null` when the document has none. |
 | `betrag`, `waehrung` | The first amount found, as written in the document, and its currency code when it is clear. |
-| `schutzstufe` | `C`: header and description. `D2`: header only. |
+| `schutzstufe` | The [protection level](ProtectionLevels.md). `A` to `D1`: header and description. `D2` or `null` (not classified yet): header only. |
 | `steuer` | The document's tax entry (year, category, status); `zweck` and `anteil` follow with #1581. |
 | `projekt` | Reserved, always `null` for now. |
 | `tags`, `original`, `link` | Tags, the uploaded file name and the address of the document in DocuElevate. |
@@ -69,8 +69,8 @@ Abschlagsrechnung für Strom. Fällig am 15. November.
 
 Unknown values are `null`. Strings are always quoted, so titles with colons, quotes or `#` stay valid YAML.
 
-**Private documents** get the header only, without the description (`schutzstufe: "D2"`). Finer protection levels
-come with #1577.
+**Private documents** get the header only, without the description, whatever their level. Documents of **level E**
+get no companion file and no line in the overviews; a file delivered earlier is replaced by an empty note.
 
 ## Month overview
 
@@ -84,7 +84,7 @@ For each property in your context profile the same folder also gets `_index/Immo
 
 ## Corrections
 
-When you edit a document's metadata, its privacy or its tax entry, the companion file is written again about a
+When you edit a document's metadata, its privacy, its protection level or its tax entry, the companion file is written again about a
 minute later. The PDF is not sent again.
 
 ## Existing documents

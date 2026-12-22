@@ -5,6 +5,7 @@
   <script src="/static/js/list-return.js" defer></script>
   <script src="/static/js/common.js"></script>
   <script src="/static/js/metadata-form.js"></script>
+  <script src="/static/js/protection-level.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
@@ -297,6 +298,12 @@
           <span class="info-val" id="privacy-state">
             {% if file.is_private %}<i class="fas fa-lock" aria-hidden="true"></i> {{ _("file.visibility_private") }}{% else %}<i class="fas fa-users" aria-hidden="true"></i> {{ _("file.visibility_tribe") }}{% endif %}
             {% if file.privacy_manual_override is not none %}<small style="color:#92400e;">({{ _("file.privacy_manual") }})</small>{% endif %}
+          </span>
+        </div>
+        <div class="info-row">
+          <span class="info-key">{{ _("protection.label") }}</span>
+          <span class="info-val" style="font-family:inherit;word-break:normal;">
+            {% include "components/protection_level.html" %}
           </span>
         </div>
       </div>

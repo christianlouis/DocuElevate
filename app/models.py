@@ -269,6 +269,11 @@ class FileRecord(Base):
     # returns the file to automatic handling.
     privacy_manual_override = Column(Boolean, nullable=True)
 
+    # Protection level (#1577): A, B, C, D1, D2 or E; NULL = not classified yet (agents treat it like D2).
+    # The source is "derived" (rules), "ai_raised" or "manual"; a manual level is never changed automatically.
+    protection_level = Column(String(2), nullable=True, index=True)
+    protection_level_source = Column(String(20), nullable=True)
+
     # If this is a duplicate, record the ID of the original file for reference
     duplicate_of_id = Column(Integer, ForeignKey(_FILES_ID_FK), nullable=True)
 
@@ -2166,6 +2171,8 @@ class McpOAuthGrant(Base):
     client_name = Column(String(100), nullable=True)
     redirect_host = Column(String(255), nullable=False)
     scopes = Column(Text, nullable=False)  # JSON list, app/services/mcp_oauth.py
+    # Allowed with contents before protection levels existed (#1577): still reads documents without a level.
+    reads_unclassified = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     resource = Column(String(500), nullable=False)
 
     code_hash = Column(String(64), nullable=True, unique=True, index=True)

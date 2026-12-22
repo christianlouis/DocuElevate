@@ -15,6 +15,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
     backfill_agent_sidecars,
     deliver_agent_sidecar,
     deliver_context_file,
+    withdraw_agent_sidecars,
 )
 from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
@@ -65,6 +66,7 @@ from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401
 from app.tasks.process_with_ocr import process_with_ocr  # noqa: F401
+from app.tasks.protection_backfill import run_protection_backfill  # noqa: F401
 from app.tasks.receipt_reminders import send_receipt_reminders  # noqa: F401
 from app.tasks.reconcile_file_privacy import reconcile_file_privacy  # noqa: F401
 from app.tasks.refine_text_with_gpt import refine_text_with_gpt  # noqa: F401
@@ -177,6 +179,12 @@ celery.conf.beat_schedule = {
     "delete-expired-tax-exports": {
         "task": "app.tasks.tax_export.delete_expired_tax_exports",
         "schedule": crontab(minute="25"),
+        "options": {"expires": 3000},
+    },
+    # Companion files of level E documents that could not be emptied at once (#1577)
+    "withdraw-agent-sidecars": {
+        "task": "app.tasks.agent_sidecar.withdraw_agent_sidecars",
+        "schedule": crontab(minute="45"),
         "options": {"expires": 3000},
     },
     # Year binder PDFs live for 24 hours (#1619)

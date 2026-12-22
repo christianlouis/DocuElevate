@@ -101,6 +101,16 @@ def generate_summary(record: Any, level: str, model_override: str | None = None)
         raise ValueError(f"Unknown quality level: {level}")
     if not (record.ocr_text or "").strip() or not ai_enabled_for_file(record.id):
         return None
+    messages = build_summary_messages(record.ocr_text, document_language(record))
+    answer, model = ask_model(record, messages, level, model_override)
+    summary = clean_summary(answer)
+    return (summary, model) if summary else None
+
+
+def ask_model(
+    record: Any, messages: list[dict[str, str]], level: str, model_override: str | None = None
+) -> tuple[str, str]:
+    """Send one small request about *record* and return ``(answer, model)``. The caller checks the AI switch."""
     own = effective_ai_config(record.owner_id, tribe_id=record.tribe_id)
     with ai_owner_scope(record.owner_id):
         if own:
@@ -109,11 +119,8 @@ def generate_summary(record: Any, level: str, model_override: str | None = None)
             from app.utils.ai_provider import instance_provider
 
             provider, model = instance_provider(), model_override or model_for(level)
-        answer = provider.chat_completion(
-            messages=build_summary_messages(record.ocr_text, document_language(record)), model=model, temperature=0
-        )
-    summary = clean_summary(answer)
-    return (summary, model) if summary else None
+        answer = provider.chat_completion(messages=messages, model=model, temperature=0)
+    return answer, model
 
 
 def store_summary(record: Any, summary: str, model: str) -> None:

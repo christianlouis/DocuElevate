@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.similarity import embedding_signature, signature_matches_condition, signature_stale_condition
 from app.utils.user_scope import apply_owner_filter
 
@@ -75,6 +76,7 @@ def get_similar_documents(
     file_record = accessible_query.filter(FileRecord.id == file_id).first()
     if not file_record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+    require_content(request, file_record)
 
     if not file_record.ocr_text or not file_record.ocr_text.strip():
         return {
@@ -100,7 +102,12 @@ def get_similar_documents(
     try:
         from app.utils.similarity import find_similar_documents
 
-        accessible_ids = [row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).all()]
+        # Similarity is computed from the text, so documents the token may not read are left out (#1577).
+        accessible_ids = [
+            row.id
+            for row in apply_owner_filter(db.query(FileRecord.id, FileRecord.protection_level), request).all()
+            if not token_withholds_content(request, row)
+        ]
         similar = find_similar_documents(
             db,
             file_id,

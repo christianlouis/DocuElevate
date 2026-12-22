@@ -25,6 +25,7 @@ from app.utils.filename_utils import sanitize_filename
 from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
 from app.utils.pdf_security import open_pdf_reader
+from app.utils.protection import inherit_protection
 
 logger = logging.getLogger(__name__)
 
@@ -227,11 +228,35 @@ def merged_filename(records: list[FileRecord], proposal_id: int) -> str:
     return f"{safe}_merged{proposal_id}.pdf"
 
 
+def _sources(db: Session, row: DocumentMergeProposal) -> list[FileRecord]:
+    return db.query(FileRecord).filter(FileRecord.id.in_(proposal_file_ids(row))).all()
+
+
+def protect_new_file(db: Session, record: FileRecord) -> None:
+    """Give a file that is just being created the privacy and protection level of what it was made from (#1577).
+
+    Called by the intake before the first commit, so a merged file or a part of a stack is never open, not even
+    for a moment. The caller commits.
+    """
+    if record.split_parent_id:
+        parent = db.get(FileRecord, record.split_parent_id)
+        if parent is not None:
+            inherit_protection(record, [parent], manual_only=True)
+        return
+    owner = DocumentMergeProposal.owner_id
+    rows = db.query(DocumentMergeProposal).filter(
+        DocumentMergeProposal.merged_filehash == record.filehash,
+        owner.is_(None) if record.owner_id is None else owner == record.owner_id,
+    )
+    for row in rows.all():
+        inherit_protection(record, _sources(db, row))
+
+
 def link_merged_file(db: Session, row: DocumentMergeProposal) -> FileRecord | None:
     """Find the file the intake created for an applied proposal and remember it.
 
     The intake runs in a worker, so the new file is matched by its hash once it exists. The merged file keeps
-    the privacy flag of its sources.
+    the privacy flag and the protection level of its sources.
     """
     if row.merged_file_id or not row.merged_filehash:
         return db.get(FileRecord, row.merged_file_id) if row.merged_file_id else None
@@ -240,9 +265,7 @@ def link_merged_file(db: Session, row: DocumentMergeProposal) -> FileRecord | No
     record = query.order_by(FileRecord.id).first()
     if record is None:
         return None
-    sources = db.query(FileRecord.is_private).filter(FileRecord.id.in_(proposal_file_ids(row))).all()
-    if any(is_private for (is_private,) in sources) and not record.is_private:
-        record.is_private = True
+    inherit_protection(record, _sources(db, row))
     row.merged_file_id = record.id
     db.commit()
     return record

@@ -4,9 +4,9 @@ Agents and other models can then work with the documents without MCP and without
 ``<name>.md`` sits next to ``<name>.pdf`` in the destination; ``_index/YYYY-MM.md`` in the destination's root
 folder lists the documents of one month as a Markdown table.
 
-Protection levels (#1577) are not built yet. Until they are, a document marked private gets header data only
-(level ``D2``); every other document also gets its short description (level ``C``). Level ``E`` (no file at all)
-is reserved for #1577 and is never produced here.
+The content comes from :func:`app.utils.protection.agent_view` (#1577): up to level D1 the short description is
+included, from D2 on (and for documents not classified yet) header data only, and level E gets no file. A document
+marked private gets header data only as well, whatever its level.
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from typing import Any
 
 from app.utils.filename_utils import sanitize_filename
-from app.utils.metadata_prompt import filename_date
+from app.utils.protection import agent_view, document_date
 
 #: Version of the header layout. Raise it when a field changes meaning or is removed.
 SIDECAR_FORMAT = 1
@@ -35,7 +35,6 @@ INDEX_FOLDER = "_index"
 
 _CURRENCY_RE = re.compile(r"\b(EUR|USD|CHF|GBP)\b|([€$£])")
 _SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP"}
-_UNKNOWN = {"", "unknown", "unbekannt", "none", "null"}
 
 
 def sidecar_enabled(cfg: dict[str, Any] | None) -> bool:
@@ -50,32 +49,6 @@ def sidecar_name(delivered_name: str) -> str:
     return f"{stem or 'document'}.md"
 
 
-def protection_level(record: Any) -> str:
-    """Return the provisional protection level until #1577 provides ``agent_view()``."""
-    return "D2" if bool(getattr(record, "is_private", False)) else "C"
-
-
-def _metadata(record: Any) -> dict[str, Any]:
-    try:
-        data = json.loads(getattr(record, "ai_metadata", None) or "{}")
-    except (TypeError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _text(value: Any) -> str | None:
-    if value is None or isinstance(value, (dict, list)):
-        return None
-    text = str(value).strip()
-    return None if text.lower() in _UNKNOWN else text
-
-
-def document_date(record: Any) -> date | None:
-    """Return the document date taken from the AI file name, or None when it has none."""
-    found = filename_date(str(_metadata(record).get("filename") or ""))
-    return date.fromisoformat(found) if found else None
-
-
 def index_month(record: Any) -> tuple[int, int]:
     """Return (year, month) the document is listed under: its document date, else its intake date."""
     found = document_date(record)
@@ -85,24 +58,9 @@ def index_month(record: Any) -> tuple[int, int]:
     return created.year, created.month
 
 
-def _amount(metadata: dict[str, Any]) -> tuple[str | None, str | None]:
-    amounts = metadata.get("monetary_amounts")
-    first = amounts[0] if isinstance(amounts, list) and amounts else None
-    text = _text(first)
-    if not text:
-        return None, None
-    match = _CURRENCY_RE.search(text)
-    currency = (match.group(1) or _SYMBOLS.get(match.group(2) or "")) if match else None
-    return text, currency
-
-
-def _tags(metadata: dict[str, Any]) -> list[str]:
-    tags = metadata.get("tags")
-    if isinstance(tags, str):
-        tags = [part for part in tags.split(",")]
-    if not isinstance(tags, list):
-        return []
-    return [t for t in (_text(tag) for tag in tags) if t][:10]
+def _currency(amount: str | None) -> str | None:
+    match = _CURRENCY_RE.search(amount or "")
+    return (match.group(1) or _SYMBOLS.get(match.group(2) or "")) if match else None
 
 
 @dataclass
@@ -117,29 +75,30 @@ class TaxSummary:
 def sidecar_fields(
     record: Any, *, base_url: str, tax: TaxSummary | None = None, now: datetime | None = None
 ) -> dict[str, Any]:
-    """Return the header fields in their fixed order (format 1)."""
-    metadata = _metadata(record)
-    amount, currency = _amount(metadata)
-    found = document_date(record)
+    """Return the header fields in their fixed order (format 1), or an empty dict for level E."""
+    view = agent_view(record)
+    if not view:
+        return {}
+    amount = view["amounts"][0] if view["amounts"] else None
     original = getattr(record, "original_filename", None)
     return {
         "format": SIDECAR_FORMAT,
-        "docuelevate_id": int(record.id),
-        "titel": _text(metadata.get("title")),
-        "datum": found.isoformat() if found else None,
-        "absender": _text(metadata.get("correspondent")) or _text(metadata.get("absender")),
-        "empfaenger": _text(metadata.get("empfaenger")),
-        "typ": _text(metadata.get("document_type")) or _text(metadata.get("kommunikationsart")),
+        "docuelevate_id": view["document_id"],
+        "titel": view["title"],
+        "datum": view["date"],
+        "absender": view["correspondent"],
+        "empfaenger": view["recipient"],
+        "typ": view["type"],
         "betrag": amount,
-        "waehrung": currency,
-        "schutzstufe": protection_level(record),
+        "waehrung": _currency(amount),
+        "schutzstufe": view["protection_level"],
         "steuer": (
             {"jahr": tax.year, "kategorie": tax.category, "zweck": None, "anteil": None, "status": tax.status}
             if tax
             else None
         ),
         "projekt": None,
-        "tags": _tags(metadata),
+        "tags": view["tags"],
         "original": sanitize_filename(str(original).replace("\\", "/").rsplit("/", 1)[-1]) if original else None,
         "link": f"{base_url.rstrip('/')}/files/{int(record.id)}" if base_url else None,
         "aktualisiert": (now or datetime.now(timezone.utc)).replace(microsecond=0).isoformat(),
@@ -173,18 +132,19 @@ def _yaml(fields: dict[str, Any]) -> str:
 def render_sidecar(
     record: Any, *, base_url: str, tax: TaxSummary | None = None, now: datetime | None = None
 ) -> str | None:
-    """Return the companion file text for *record*, or None when its level allows no file (``E``, #1577)."""
-    level = protection_level(record)
-    if level == "E":
-        return None
+    """Return the companion file text for *record*, or None when its level allows no file (``E``)."""
     fields = sidecar_fields(record, base_url=base_url, tax=tax, now=now)
-    body = ""
-    if level == "C":
-        summary = _text(_metadata(record).get("summary"))
-        if summary:
-            body = summary.replace("\r\n", "\n").strip() + "\n"
+    if not fields:
+        return None
+    summary = None if getattr(record, "is_private", False) else agent_view(record).get("summary")
+    body = summary.replace("\r\n", "\n").strip() + "\n" if summary else ""
     title = fields["titel"] or sidecar_name(str(getattr(record, "original_filename", "") or "document"))[:-3]
     return f"---\n{_yaml(fields)}\n---\n\n# {_line(title)}\n\n{body}"
+
+
+def withdrawn_sidecar(record: Any) -> str:
+    """Return the text that replaces an already delivered companion file once the document is level E."""
+    return f"---\n{_yaml({'format': SIDECAR_FORMAT, 'docuelevate_id': int(record.id), 'schutzstufe': 'E'})}\n---\n"
 
 
 def _line(value: Any) -> str:
@@ -199,7 +159,7 @@ def _cell(value: Any) -> str:
 def render_month_index(year: int, month: int, rows: list[tuple[Any, str, TaxSummary | None]]) -> str:
     """Return ``_index/YYYY-MM.md``: one table row per document (record, delivered file name, tax entry).
 
-    Private documents (level D2) are listed with header data only, like their companion files.
+    The table holds header data only. Documents of level E are left out.
     """
     header = (
         f"# Dokumente {year:04d}-{month:02d}\n\n"
@@ -214,6 +174,8 @@ def render_month_index(year: int, month: int, rows: list[tuple[Any, str, TaxSumm
     lines = []
     for record, delivered, tax in sorted(rows, key=sort_key):
         fields = sidecar_fields(record, base_url="", tax=tax)
+        if not fields:
+            continue
         name = sanitize_filename(delivered.replace("\\", "/").rsplit("/", 1)[-1])
         lines.append(
             "| "

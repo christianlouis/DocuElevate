@@ -46,6 +46,7 @@ def _record(**extra):
         "id": 7,
         "ai_metadata": _meta(),
         "is_private": False,
+        "protection_level": "C",
         "original_filename": "../../scan 001.pdf",
         "created_at": datetime(2026, 11, 5, tzinfo=timezone.utc),
     }
@@ -95,7 +96,7 @@ class TestRenderSidecar:
     def test_private_document_gets_header_only(self):
         text = render_sidecar(_record(is_private=True), base_url="https://x", now=NOW)
         header = _header(text)
-        assert header["schutzstufe"] == "D2"
+        assert header["schutzstufe"] == "C"
         assert "Abschlagsrechnung" not in text
         assert header["titel"].startswith("Rechnung")
 
