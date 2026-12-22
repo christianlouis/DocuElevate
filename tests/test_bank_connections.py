@@ -194,6 +194,20 @@ class TestErrors:
         assert _fetch(client, answer["connection"]["id"])["status"] == "done"
         assert client.get(API).json()["connections"][0]["status"] == "active"
 
+    def test_reason_survives_a_bank_that_hangs_up(self, client: TestClient, monkeypatch, bank):
+        """DKB answers 9078 and then refuses the end of the dialog with HTTP 400."""
+        bank.unknown_product = bank.hangs_up = True
+        _login(monkeypatch, "alice")
+        answer = _connect(client)
+        assert answer["step"]["code"] == "product_not_registered"
+        assert answer["connection"]["status"] == "waiting_bank"
+
+    def test_wrong_pin_is_named_when_the_bank_hangs_up(self, client: TestClient, monkeypatch, bank):
+        """Otherwise the person tries the wrong PIN again until the bank locks the sign-in."""
+        bank.hangs_up = True
+        _login(monkeypatch, "alice")
+        assert _connect(client, pin="falsch")["step"]["code"] == "pin_rejected"
+
     def test_wrong_pin_leaves_nothing_behind(self, client: TestClient, db_session: Session, monkeypatch, bank):
         _login(monkeypatch, "alice")
         answer = _connect(client, pin="falsch")

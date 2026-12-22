@@ -52,6 +52,8 @@ _NOT_REGISTERED = {"9078"}
 _LOCKED = {"3938", "9930", "9931"}
 _PIN_REJECTED = {"9340", "9910", "9942"}
 _TAN_REJECTED = {"9941", "9943", "9951"}
+#: Replies that explain a connection that fails right after them: the bank ended the dialog and refuses the goodbye.
+_ENDED_BY_BANK = _NOT_REGISTERED | _LOCKED | _PIN_REJECTED | _TAN_REJECTED | {"9800"}
 _IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif")
 
 
@@ -197,13 +199,15 @@ class ReadOnlyClient(FinTS3PinTanClient):
 
 def classify(client: ReadOnlyClient | None, exc: Exception | None = None) -> BankError:
     """Turn whatever went wrong into a :class:`BankError` without account data, PIN or product number."""
+    replies = client.replies if client else []
+    codes = {code for code, _ in replies}
     cause: BaseException | None = exc
     while cause is not None:  # the library wraps errors that happen while a dialog opens
         if isinstance(cause, BankError):
+            if cause.code == "unreachable" and codes & _ENDED_BY_BANK:
+                break  # the bank did answer; what it said matters more than the refused goodbye
             return cause
         cause = cause.__cause__
-    replies = client.replies if client else []
-    codes = {code for code, _ in replies}
     shown = list(dict.fromkeys(f"{code}: {text}"[:300] for code, text in replies if code[:1] == "9" or code == "3938"))
     # "Not registered" comes first: some banks add a general sign-in error that looks like a wrong PIN.
     refused = [text.lower() for code, text in replies if code.startswith("9")]
