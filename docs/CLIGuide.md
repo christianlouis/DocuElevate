@@ -309,7 +309,7 @@ docuelevate relink-files --owner alice --apply --process --limit 50
 Without `--apply` nothing changes. The command looks at records of the account that have no archived original and no
 file at their stored path. It compares files directly in the work directory and in its `tmp` folder, first by original
 name, then by size. A record counts as `matched` only when the SHA-256 of the file equals the one stored at upload.
-`not_found` lists the rest. A dry run hashes every match, so it can take a while on network storage.
+`not_found` lists the rest. Records of empty files are left out. A dry run hashes every match, so it can take a while on network storage.
 
 `--apply` copies up to `--limit` matches (default 50) into the archive of originals and links the records. The files in
 the work directory stay where they are. `--process` also queues the relinked records that have no text for OCR and
