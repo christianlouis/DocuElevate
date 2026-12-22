@@ -196,7 +196,7 @@ class TestCodeMail:
         assert send_due_mails(db_session)["codes"] == 0
         assert len(mails) == 2
         assert mails[1][3] == JULIA
-        assert "https://docs.example.com" in mails[1][2].split(), "the app needs the address of this server"
+        assert any(word == settings.public_base_url for word in mails[1][2].split()), "the app needs this server"
 
     def test_one_reminder_then_silence(self, client, code, mails, db_session):
         _later(db_session, REMIND_AFTER)
