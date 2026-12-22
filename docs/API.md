@@ -2141,6 +2141,16 @@ destination received in the last `days` days. With `"apply": true` it queues com
 them, newest first. Returns `documents`, `queued`, `slice`, `days` and `dry_run`. 409 when the switch is off,
 404 for another user's destination.
 
+### Notes for a second brain
+
+Folder destinations also take `config.notes`: `actions` and `summaries` (booleans), `folder` (plain path, empty for the
+default), `ai_text` (`off`, `sample` or `on`). `since` is read-only: the first day from which documents count.
+
+`POST /api/integrations/{id}/notes` with `{"days": 90, "apply": false}` counts the notes for documents of the last
+`days` days: `actions`, `contracts`, `projects`, `new_or_changed` and `ai_texts`. With `"apply": true` it moves `since`
+back and starts a run (at most 100 notes; the hourly run goes on). 409 when notes are off, 404 for another user's
+destination. See [Notes for a Second Brain](howto/NotesForSecondBrain.md).
+
 ### Destination size handling
 
 Personal `EMAIL` and `NOTION` configs accept `size_policy` (`stop`, the default,

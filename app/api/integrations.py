@@ -408,6 +408,42 @@ def _checked_document_rule(direction: str, config: dict[str, Any] | None, locale
     return result
 
 
+def _checked_notes(
+    direction: str,
+    integration_type: str,
+    config: dict[str, Any] | None,
+    locale: str | None,
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Return *config* with checked settings for notes (#1775); switched-off notes are dropped.
+
+    The day from which documents count is kept from *previous*, so that saving the form never widens it.
+    """
+    from app.utils.agent_notes import NOTES_KEY, NotesConfigError, clean_notes, notes_config
+
+    if not config or NOTES_KEY not in config:
+        return config
+    result = dict(config)
+    raw = result.pop(NOTES_KEY)
+    before = notes_config(previous)
+    if isinstance(raw, dict):
+        raw = {**raw, "since": before.since.isoformat() if before else None}
+    try:
+        notes = clean_notes(raw)
+    except NotesConfigError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.notes_invalid", locale)
+        ) from exc
+    if notes is None:
+        return result
+    if direction != IntegrationDirection.DESTINATION or integration_type not in SIDECAR_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.notes_folder_only", locale)
+        )
+    result[NOTES_KEY] = notes
+    return result
+
+
 def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
     """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
     from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
@@ -561,6 +597,7 @@ def create_integration(
     _check_quota(db, owner_id, body.direction, body.integration_type)
 
     config = _checked_document_rule(body.direction, body.config, detect_language(request))
+    config = _checked_notes(body.direction, body.integration_type, config, detect_language(request))
     if body.direction == IntegrationDirection.DESTINATION and body.integration_type in SIDECAR_TYPES:
         # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
         config = dict(config or {})
@@ -674,8 +711,12 @@ def update_integration(
         _validate_folder_template(
             integration.direction, integration.integration_type, body.config, detect_language(request)
         )
+        locale = detect_language(request)
+        checked = _checked_document_rule(str(integration.direction), body.config, locale)
         integration.config = json.dumps(
-            _checked_document_rule(str(integration.direction), body.config, detect_language(request))
+            _checked_notes(
+                str(integration.direction), str(integration.integration_type), checked, locale, previous_config
+            )
         )
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
@@ -1063,6 +1104,47 @@ def sidecar_backfill(
         "days": body.days,
         "dry_run": not body.apply,
     }
+
+
+class NotesRun(BaseModel):
+    """Count or write the notes of a destination (#1775), older documents included."""
+
+    days: int = Field(default=90, ge=1, le=3650, description="Documents received in the last N days")
+    apply: bool = Field(default=False, description="False only counts; True widens the period and queues a run")
+
+
+@router.post("/{integration_id}/notes", summary="Write notes for existing documents")
+def write_destination_notes(
+    integration_id: int, body: NotesRun, db: DbSession, owner_id: CurrentOwner
+) -> dict[str, Any]:
+    """Count (dry run) the notes this destination would get for the last *days* days, or start writing them.
+
+    Each run writes at most 100 notes; the hourly run goes on until all are there.
+    """
+    import datetime as dt
+
+    from app.tasks.agent_notes import SLICE, plan, queue_notes
+    from app.utils.agent_notes import NOTES_KEY
+
+    integration = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if not integration:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    counts = plan(db, integration_id, since_days=body.days)
+    if counts is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Notes are switched off here")
+    queued = False
+    if body.apply:
+        config = json.loads(str(integration.config))
+        start = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=body.days)).date().isoformat()
+        config[NOTES_KEY]["since"] = min(start, str(config[NOTES_KEY].get("since") or start))
+        integration.config = json.dumps(config)
+        db.commit()
+        queued = queue_notes(integration_id)
+    return {**counts, "slice": SLICE, "days": body.days, "dry_run": not body.apply, "queued": queued}
 
 
 class ReceiptYear(BaseModel):

@@ -11,6 +11,7 @@ from app import tasks  # noqa: F401 - Imports app/tasks.py so Celery can registe
 from app.celery_app import celery
 from app.config import settings
 from app.imap_pipeline import download_imap_batch, publish_candidate_batches  # noqa: F401
+from app.tasks.agent_notes import write_all_notes, write_notes  # noqa: F401
 from app.tasks.agent_sidecar import (  # noqa: F401
     backfill_agent_sidecars,
     deliver_agent_sidecar,
@@ -199,6 +200,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.projects.suggest_projects_for_all",
         "schedule": crontab(minute="15", hour="3", day_of_week="sun"),
         "options": {"expires": 3600},
+    },
+    # Notes for a second brain (#1775): only destinations with notes on, only what changed
+    "write-agent-notes": {
+        "task": "app.tasks.agent_notes.write_all_notes",
+        "schedule": crontab(minute="50"),
+        "options": {"expires": 3000},
     },
     # Public demo (#1534): the tasks do nothing unless DEMO_MODE is on
     "expire-demo-accounts": {

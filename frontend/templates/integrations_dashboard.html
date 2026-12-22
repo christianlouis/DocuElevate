@@ -813,6 +813,46 @@
           </div>
         </template>
 
+        <!-- Notes for a second brain (#1775) -->
+        <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type)">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3 text-sm">
+            <div>
+              <label class="flex items-center gap-2">
+                <input type="checkbox" x-model="notes.actions" aria-describedby="notes-actions-hint" /> {{ _("integrations.notes_actions") }}
+              </label>
+              <p id="notes-actions-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.notes_actions_hint") }}</p>
+            </div>
+            <label class="flex items-center gap-2">
+              <input type="checkbox" x-model="notes.summaries" /> {{ _("integrations.notes_summaries") }}
+            </label>
+            <div x-show="notes.summaries">
+              <label for="notes-ai" class="block font-medium mb-1">{{ _("integrations.notes_ai") }}</label>
+              <select id="notes-ai" x-model="notes.ai_text" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+                <option value="off">{{ _("integrations.notes_ai_off") }}</option>
+                <option value="sample">{{ _("integrations.notes_ai_sample") }}</option>
+                <option value="on">{{ _("integrations.notes_ai_on") }}</option>
+              </select>
+            </div>
+            <div x-show="notes.actions || notes.summaries">
+              <label for="notes-folder" class="block font-medium mb-1">{{ _("integrations.notes_folder") }}</label>
+              <input id="notes-folder" type="text" x-model="notes.folder" aria-describedby="notes-folder-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p id="notes-folder-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.notes_folder_hint") }}</p>
+            </div>
+            <div x-show="editingIntegration && (notes.actions || notes.summaries)" class="space-y-2">
+              <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.notes_new_only") }}</p>
+              <div class="flex flex-wrap items-center gap-2">
+                <label for="notes-days">{{ _("integrations.notes_days") }}</label>
+                <input id="notes-days" type="number" min="1" max="3650" x-model.number="notesDays" @input="notesPlan = null" class="w-24 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                <button type="button" class="font-semibold underline" :disabled="notesBusy" @click="runNotes(false)">{{ _("integrations.notes_count") }}</button>
+              </div>
+              <div x-show="notesPlan" role="status" class="space-y-1">
+                <p x-text="notesPlanText()"></p>
+                <button type="button" class="font-semibold underline" x-show="notesPlan && notesPlan.dry_run" :disabled="notesBusy" @click="runNotes(true)">{{ _("integrations.notes_start") }}</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
         <!-- Size handling for personal destinations -->
         <template x-if="['EMAIL', 'NOTION'].includes(form.integration_type)">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
@@ -1386,6 +1426,8 @@ const integrationI18n = {
   ruleAllow: {{ _("integrations.rule_badge_allow") | tojson }},
   borrowedNotice: {{ _("integrations.borrowed_notice") | tojson }},
   borrowedSomeone: {{ _("integrations.borrowed_someone") | tojson }},
+  notesPlan: {{ _("integrations.notes_plan") | tojson }},
+  notesQueued: {{ _("integrations.notes_queued") | tojson }},
   receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
   receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
@@ -1770,6 +1812,8 @@ function integrationsDashboard() {
     // Rule for the kinds of documents a destination takes (#1605); types are edited as comma-separated text.
     loadDocumentRule(config) {
       const rule = config.document_rule || {};
+      this.notes = Object.assign({ actions: false, summaries: false, folder: '', ai_text: 'off' }, config.notes || {});
+      this.notesPlan = null;
       this.documentRule = { mode: rule.mode || '', groups: [...(rule.groups || [])], types: (rule.types || []).join(', '), level: config.max_protection_level || '' };
       if (this.documentTypes.length) return;
       fetch('/api/integrations/document-kinds', { headers: authHeaders(false) })
@@ -1891,6 +1935,8 @@ function integrationsDashboard() {
       delete cfg.document_rule;
       const rule = this.form.direction === 'DESTINATION' ? this.documentRulePayload() : null;
       if (rule) cfg.document_rule = rule;
+      delete cfg.notes;
+      if (this.form.direction === 'DESTINATION' && this.isSidecarType(this.form.integration_type) && (this.notes.actions || this.notes.summaries)) cfg.notes = { ...this.notes };
       delete cfg.max_protection_level;
       if (this.form.direction === 'DESTINATION' && this.documentRule.level) cfg.max_protection_level = this.documentRule.level;
       if (this.editingIntegration || Object.keys(cfg).length > 0) {
@@ -1928,6 +1974,40 @@ function integrationsDashboard() {
       }
       const idx = this.integrations.findIndex(i => i.id === data.id);
       if (idx !== -1) this.integrations.splice(idx, 1, data);
+    },
+
+    notes: { actions: false, summaries: false, folder: '', ai_text: 'off' },
+    notesDays: 90,
+    notesPlan: null,
+    notesBusy: false,
+
+    notesPlanText() {
+      const p = this.notesPlan;
+      if (!p) return '';
+      if (!p.dry_run) return integrationI18n.notesQueued;
+      return integrationI18n.notesPlan.replace('__ACTIONS__', String(p.actions)).replace('__CONTRACTS__', String(p.contracts))
+        .replace('__PROJECTS__', String(p.projects)).replace('__NEW__', String(p.new_or_changed)).replace('__AI__', String(p.ai_texts));
+    },
+
+    async runNotes(apply) {
+      if (!this.editingIntegration) return;
+      this.notesBusy = true;
+      this.formError = '';
+      try {
+        const resp = await fetch(`/api/integrations/${this.editingIntegration.id}/notes`, {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ days: Number(this.notesDays) || 90, apply }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          this.formError = String(data.detail || resp.status);
+          return;
+        }
+        this.notesPlan = data;
+      } finally {
+        this.notesBusy = false;
+      }
     },
 
     receiptYear: new Date().getFullYear() - 1,
