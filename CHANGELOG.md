@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- Ignore CVE-2026-137940 in pip-audit until Pillow releases a fix
+  ([#1772](https://github.com/christianlouis/DocuElevate/pull/1772),
+  [`b69a37f`](https://github.com/christianlouis/DocuElevate/commit/b69a37fd220b81e7bf9b824953761b00af791125))
+
+
 ## v0.274.31 (2026-12-22)
 
 ### Bug Fixes
