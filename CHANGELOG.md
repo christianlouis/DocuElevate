@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.36 (2026-12-22)
+
+### Features
+
+- **tribes**: One colour per person, also on separator sheets
+  ([#1776](https://github.com/christianlouis/DocuElevate/pull/1776),
+  [`6bb8691`](https://github.com/christianlouis/DocuElevate/commit/6bb8691df072134a4654c0a0c7bdf6493a8e5fb5))
+
+
 ## v0.274.35 (2026-12-22)
 
 ### Features
