@@ -334,31 +334,45 @@ class GeminiProvider(AIProvider):
         return _require_text_content(_content)
 
 
+def _ollama_message(message: dict[str, Any]) -> dict[str, Any]:
+    """Convert one OpenAI-style message to Ollama's own format (text plus a list of base64 images)."""
+    content = message.get("content")
+    if not isinstance(content, list):
+        return {"role": message["role"], "content": content or ""}
+    texts: list[str] = []
+    images: list[str] = []
+    for part in content:
+        if part.get("type") == "text":
+            texts.append(str(part.get("text") or ""))
+        elif part.get("type") == "image_url":
+            url = str(part["image_url"]["url"])
+            header, _, data = url.partition(",")
+            if not header.startswith("data:") or not data:
+                raise ValueError("Ollama accepts only embedded images (data: URLs)")
+            images.append(data)
+    return {"role": message["role"], "content": "\n".join(texts), "images": images}
+
+
 class OllamaProvider(AIProvider):
-    """Ollama local LLM provider via its OpenAI-compatible REST API.
+    """Local models through Ollama's own chat API (``/api/chat``).
 
-    Ollama exposes an OpenAI-compatible endpoint at ``/v1``.  Any model
-    pulled into your Ollama instance (e.g. ``llama3.2``, ``qwen2.5``,
-    ``phi3``) can be used directly by name.
+    The OpenAI-compatible endpoint (``/v1``) cannot set the context window. Ollama then uses its
+    default, often 4096 tokens, and silently cuts longer documents. It also lets models "think" by
+    default, which can take minutes on a home server and never reach an answer. This provider sizes
+    the window for each request, switches thinking off and limits the length of the answer.
 
-    For CPU-only deployments the recommended models are:
-
-    * ``llama3.2`` (3B) – good balance of speed and quality
-    * ``qwen2.5`` (3B/7B) – excellent at structured JSON output
-    * ``phi3`` (3.8B) – strong reasoning, fast on CPU
-
-    See https://ollama.com for installation and model management.
+    See docs/howto/LocalAI.md for models and hardware.
     """
 
-    def __init__(self, base_url: str = "http://localhost:11434") -> None:
-        import openai
+    # Few fixed sizes: Ollama reloads the model whenever the window changes.
+    _CONTEXT_SIZES = (8192, 16384, 32768, 65536, 131072)
+    _MIN_ANSWER_TOKENS = 4096
+    _TOKENS_PER_IMAGE = 2048
+    _TIMEOUT_SECONDS = 600.0
 
-        self._api_key = "ollama"
-        self._client = openai.OpenAI(
-            api_key="ollama",  # Ollama does not require a real API key
-            base_url=f"{base_url.rstrip('/')}/v1",
-            **_sdk_retry_options(),
-        )
+    def __init__(self, base_url: str = "http://localhost:11434") -> None:
+        self._api_key = "ollama"  # Ollama has no key; the shared limiter needs a label.
+        self._url = f"{base_url.strip().rstrip('/').removesuffix('/v1')}/api/chat"
 
     def chat_completion(
         self,
@@ -367,14 +381,44 @@ class OllamaProvider(AIProvider):
         temperature: float = 0,
         **kwargs: Any,
     ) -> str:
-        call_kwargs: Dict[str, Any] = {"model": model, "messages": messages}
-        safe_temp = _resolve_temperature(model, temperature)
-        if safe_temp is not None:
-            call_kwargs["temperature"] = safe_temp
-        call_kwargs.update(kwargs)
-        completion = self._client.chat.completions.create(**call_kwargs)
-        _content = completion.choices[0].message.content
-        return _require_text_content(_content)
+        import httpx
+        import openai
+
+        converted = [_ollama_message(message) for message in messages]
+        # Three characters per token is on the safe side for German text and JSON.
+        prompt_tokens = sum(
+            len(message["content"]) // 3 + self._TOKENS_PER_IMAGE * len(message.get("images", []))
+            for message in converted
+        )
+        limit = kwargs.get("max_tokens") or kwargs.get("max_completion_tokens")
+        answer_tokens = int(limit) if limit else max(self._MIN_ANSWER_TOKENS, prompt_tokens * 3 // 2)
+        needed = prompt_tokens + answer_tokens
+        context = next((size for size in self._CONTEXT_SIZES if size >= needed), self._CONTEXT_SIZES[-1])
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": converted,
+            "stream": False,
+            "think": False,
+            "options": {"temperature": temperature, "num_ctx": context, "num_predict": answer_tokens},
+        }
+        if (kwargs.get("response_format") or {}).get("type") == "json_object":
+            payload["format"] = "json"
+        timeout = httpx.Timeout(kwargs.get("timeout") or self._TIMEOUT_SECONDS, connect=10.0)
+        # Callers already handle the SDK's error types, so local failures use the same ones.
+        try:
+            response = httpx.post(self._url, json=payload, timeout=timeout)
+        except httpx.TimeoutException as exc:
+            raise openai.APITimeoutError(request=httpx.Request("POST", self._url)) from exc
+        except httpx.TransportError as exc:
+            raise openai.APIConnectionError(request=httpx.Request("POST", self._url)) from exc
+        if response.is_error:
+            raise openai.APIStatusError(
+                f"Ollama answered with HTTP {response.status_code}", response=response, body=None
+            )
+        answer = response.json()
+        if answer.get("done_reason") == "length":
+            logger.warning("Ollama model %s stopped at the answer limit of %d tokens", model, answer_tokens)
+        return _require_text_content((answer.get("message") or {}).get("content"))
 
 
 class OpenRouterProvider(AIProvider):

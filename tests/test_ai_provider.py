@@ -3,6 +3,8 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import httpx
+import openai
 import pytest
 
 from app.utils.ai_provider import (
@@ -400,49 +402,98 @@ class TestGeminiProvider:
 # ---------------------------------------------------------------------------
 
 
+def _ollama_response(content: str | None = "Llama response", status: int = 200, **extra) -> httpx.Response:
+    body = {"message": {"role": "assistant", "content": content}, "done_reason": "stop", **extra}
+    return httpx.Response(status, json=body, request=httpx.Request("POST", "http://ollama:11434/api/chat"))
+
+
 @pytest.mark.unit
 class TestOllamaProvider:
-    """Tests for OllamaProvider."""
+    """Tests for OllamaProvider, which talks to Ollama's own chat API."""
 
-    @patch("openai.OpenAI")
-    def test_initialises_with_default_base_url(self, mock_openai_cls):
-        """Provider appends /v1 to the default Ollama base URL."""
-        OllamaProvider()
-        mock_openai_cls.assert_called_once_with(
-            api_key="ollama",
-            base_url="http://localhost:11434/v1",
-        )
+    @pytest.mark.parametrize(
+        ("base_url", "expected"),
+        [
+            ("http://localhost:11434", "http://localhost:11434/api/chat"),
+            ("http://ollama:11434/", "http://ollama:11434/api/chat"),
+            ("http://nas:11434/v1", "http://nas:11434/api/chat"),
+        ],
+    )
+    def test_address(self, base_url, expected):
+        with patch("httpx.post", return_value=_ollama_response()) as post:
+            assert (
+                OllamaProvider(base_url).chat_completion([{"role": "user", "content": "hi"}], "m") == "Llama response"
+            )
+        assert post.call_args.args[0] == expected
 
-    @patch("openai.OpenAI")
-    def test_initialises_with_custom_base_url(self, mock_openai_cls):
-        """Provider appends /v1 to a custom Ollama base URL."""
-        OllamaProvider(base_url="http://my-ollama:11434")
-        mock_openai_cls.assert_called_once_with(
-            api_key="ollama",
-            base_url="http://my-ollama:11434/v1",
-        )
+    def test_short_request_has_window_limit_and_no_thinking(self):
+        with patch("httpx.post", return_value=_ollama_response()) as post:
+            OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
+        payload = post.call_args.kwargs["json"]
+        assert payload["think"] is False
+        assert payload["stream"] is False
+        assert payload["options"] == {"temperature": 0, "num_ctx": 8192, "num_predict": 4096}
 
-    @patch("openai.OpenAI")
-    def test_strips_trailing_slash_before_appending_v1(self, mock_openai_cls):
-        """Provider normalises trailing slashes before appending /v1."""
-        OllamaProvider(base_url="http://ollama:11434/")
-        call_kwargs = mock_openai_cls.call_args[1]
-        assert call_kwargs["base_url"] == "http://ollama:11434/v1"
+    def test_window_grows_with_the_document(self):
+        """A long document must fit completely; Ollama cuts it without a word otherwise."""
+        with patch("httpx.post", return_value=_ollama_response()) as post:
+            OllamaProvider().chat_completion([{"role": "user", "content": "x" * 30_000}], "m")
+        options = post.call_args.kwargs["json"]["options"]
+        assert options["num_ctx"] == 32768
+        assert options["num_ctx"] >= 10_000 + options["num_predict"]
 
-    @patch("openai.OpenAI")
-    def test_chat_completion_returns_content(self, mock_openai_cls):
-        """chat_completion returns the message content string."""
-        mock_client = MagicMock()
-        mock_client.chat.completions.create.return_value = _make_openai_response("Llama response")
-        mock_openai_cls.return_value = mock_client
+    def test_caller_limits_and_json_mode(self):
+        with patch("httpx.post", return_value=_ollama_response()) as post:
+            OllamaProvider().chat_completion(
+                [{"role": "user", "content": "hi"}],
+                "m",
+                max_tokens=5,
+                timeout=7,
+                response_format={"type": "json_object"},
+            )
+        payload = post.call_args.kwargs["json"]
+        assert payload["options"]["num_predict"] == 5
+        assert payload["format"] == "json"
+        assert post.call_args.kwargs["timeout"].read == 7
 
-        provider = OllamaProvider()
-        result = provider.chat_completion(
-            messages=[{"role": "user", "content": "hello"}],
-            model="llama3.2",
-        )
+    def test_images_are_passed_as_base64(self):
+        content = [
+            {"type": "text", "text": "What is this?"},
+            {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,QUJD"}},
+        ]
+        with patch("httpx.post", return_value=_ollama_response()) as post:
+            OllamaProvider().chat_completion([{"role": "user", "content": content}], "m")
+        assert post.call_args.kwargs["json"]["messages"] == [
+            {"role": "user", "content": "What is this?", "images": ["QUJD"]}
+        ]
 
-        assert result == "Llama response"
+    def test_remote_image_is_refused(self):
+        content = [{"type": "image_url", "image_url": {"url": "https://example.com/a.jpg"}}]
+        with patch("httpx.post") as post, pytest.raises(ValueError, match="embedded images"):
+            OllamaProvider().chat_completion([{"role": "user", "content": content}], "m")
+        post.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("failure", "expected"),
+        [
+            (httpx.ConnectError("refused"), openai.APIConnectionError),
+            (httpx.ReadTimeout("slow"), openai.APITimeoutError),
+        ],
+    )
+    def test_network_errors_use_the_known_types(self, failure, expected):
+        with patch("httpx.post", side_effect=failure), pytest.raises(expected):
+            OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
+
+    def test_http_error_and_missing_content(self):
+        with patch("httpx.post", return_value=_ollama_response(status=404)), pytest.raises(openai.APIStatusError):
+            OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
+        with patch("httpx.post", return_value=_ollama_response(content=None)), pytest.raises(ValueError):
+            OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
+
+    def test_answer_cut_at_the_limit_is_logged(self, caplog):
+        with patch("httpx.post", return_value=_ollama_response(done_reason="length")), caplog.at_level("WARNING"):
+            OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
+        assert "answer limit" in caplog.text
 
 
 # ---------------------------------------------------------------------------
