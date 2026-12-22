@@ -25,6 +25,10 @@ type FolderBridge = {
   hashFile(key: string, path: string): Promise<string>;
   copyFile(key: string, path: string): Promise<string>;
   discardCopy(uri: string): Promise<void>;
+  /** Ask iOS to keep the app running after it is left. `visible` shows a system activity (iOS 26 and later). */
+  beginBackgroundRun(title: string, subtitle: string, visible: boolean): Promise<void>;
+  updateBackgroundRun(work: number, total: number, subtitle: string): Promise<void>;
+  endBackgroundRun(): Promise<void>;
 };
 
 const native = Platform.OS === "ios" ? requireOptionalNativeModule<FolderBridge>("DocuElevateFolder") : undefined;

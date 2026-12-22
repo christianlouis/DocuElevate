@@ -17,7 +17,11 @@
         "NSCameraUsageDescription": "DocuElevate uses the camera to scan QR codes for login and to capture documents for upload.",
         "NSPhotoLibraryUsageDescription": "DocuElevate accesses your photo library to select documents for upload.",
         "NSPhotoLibraryAddUsageDescription": "DocuElevate saves scanned documents to your photo library.",
-        "UIBackgroundModes": ["remote-notification"],
+        "UIBackgroundModes": ["remote-notification", "processing"],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.expo.modules.backgroundtask.processing",
+          "org.docuelevate.mobile.folder-upload"
+        ],
         "ITSAppUsesNonExemptEncryption": false,
         "LSSupportsOpeningDocumentsInPlace": false,
         "CFBundleDocumentTypes": [
@@ -192,6 +196,7 @@
           "cameraPermission": "DocuElevate uses the camera to scan QR codes for login and to capture documents for upload."
         }
       ],
+      "expo-background-task",
       "expo-document-picker",
       "expo-secure-store"
     ],

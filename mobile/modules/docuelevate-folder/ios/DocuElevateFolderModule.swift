@@ -1,3 +1,4 @@
+import BackgroundTasks
 import CryptoKit
 import ExpoModulesCore
 import Foundation
@@ -7,7 +8,7 @@ import UniformTypeIdentifiers
 /// Document types a folder scan picks up. Everything else in the folder is ignored.
 private let allowedExtensions: Set<String> = [
   "pdf", "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "webp", "bmp",
-  "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "eml", "msg",
+  "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt",
 ]
 /// Upper bound for one scan, so a huge folder cannot stall the app.
 private let maxEntries = 5000
@@ -102,6 +103,133 @@ public class DocuElevateFolderModule: Module {
             folder.standardizedFileURL.path.hasPrefix(caches + "/") else { return }
       try? FileManager.default.removeItem(at: folder)
     }
+
+    AsyncFunction("beginBackgroundRun") { (title: String, subtitle: String, visible: Bool) in
+      MainActor.assumeIsolated { BackgroundRun.shared.begin(title: title, subtitle: subtitle, visible: visible) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("updateBackgroundRun") { (work: Double, total: Double, subtitle: String) in
+      MainActor.assumeIsolated { BackgroundRun.shared.update(work: work, total: total, subtitle: subtitle) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("endBackgroundRun") {
+      MainActor.assumeIsolated { BackgroundRun.shared.end() }
+    }.runOnQueue(.main)
+  }
+}
+
+/// Keeps the app running after the user leaves it, so uploads that are under way go on.
+///
+/// Every run gets the short time iOS grants any app (about half a minute). A visible run on iOS 26 and later also
+/// becomes a continued processing task: iOS shows it with its progress, lets the user stop it, and lets the app go on
+/// for as long as there is progress and the system has room. The uploads themselves run in JavaScript; this class only
+/// asks for time. When iOS takes the time away, the app is paused and the uploads go on the next time it runs.
+@MainActor
+private final class BackgroundRun {
+  static let shared = BackgroundRun()
+
+  /// Also listed under BGTaskSchedulerPermittedIdentifiers in app.json.
+  private let identifier = "org.docuelevate.mobile.folder-upload"
+  /// Steps per file, so progress also moves while one large file is sent.
+  private let stepsPerFile = 100.0
+
+  private var active = false
+  private var registered = false
+  private var requested = false
+  private var shortTime: UIBackgroundTaskIdentifier = .invalid
+  private var task: BGTask?
+  private var title = ""
+  private var subtitle = ""
+  private var completedSteps: Int64 = 0
+  private var totalSteps: Int64 = 1
+
+  /// Safe to call again while a run is active: it asks anew for whatever iOS has ended meanwhile.
+  func begin(title: String, subtitle: String, visible: Bool) {
+    active = true
+    self.title = title
+    self.subtitle = subtitle
+    if shortTime == .invalid {
+      shortTime = UIApplication.shared.beginBackgroundTask(withName: "folder-upload") {
+        MainActor.assumeIsolated { BackgroundRun.shared.endShortTime() }
+      }
+    }
+    if #available(iOS 26.0, *), visible, task == nil, !requested {
+      requestContinuedTask()
+    }
+  }
+
+  func update(work: Double, total: Double, subtitle: String) {
+    guard active else { return }
+    self.subtitle = subtitle
+    totalSteps = max(1, Int64(total * stepsPerFile))
+    completedSteps = min(totalSteps, max(0, Int64(work * stepsPerFile)))
+    showProgress()
+  }
+
+  func end() {
+    active = false
+    if requested, task == nil {
+      BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
+    }
+    requested = false
+    task?.setTaskCompleted(success: true)
+    task = nil
+    completedSteps = 0
+    totalSteps = 1
+    endShortTime()
+  }
+
+  private func endShortTime() {
+    guard shortTime != .invalid else { return }
+    let ending = shortTime
+    shortTime = .invalid
+    UIApplication.shared.endBackgroundTask(ending)
+  }
+
+  @available(iOS 26.0, *)
+  private func requestContinuedTask() {
+    if !registered {
+      // Unlike other background tasks, a continued one may be registered after launch, but only once.
+      registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+        MainActor.assumeIsolated { BackgroundRun.shared.started(task) }
+      }
+    }
+    guard registered else { return }
+    let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: subtitle)
+    do {
+      try BGTaskScheduler.shared.submit(request)
+      requested = true
+    } catch {
+      // Refused, for example because background activity is switched off: the short time has to do.
+      requested = false
+    }
+  }
+
+  private func started(_ task: BGTask) {
+    requested = false
+    guard active else {
+      task.setTaskCompleted(success: true)
+      return
+    }
+    self.task = task
+    task.expirationHandler = {
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated { BackgroundRun.shared.expired() }
+      }
+    }
+    showProgress()
+  }
+
+  private func expired() {
+    task?.setTaskCompleted(success: false)
+    task = nil
+  }
+
+  private func showProgress() {
+    guard #available(iOS 26.0, *), let continued = task as? BGContinuedProcessingTask else { return }
+    continued.progress.totalUnitCount = totalSteps
+    continued.progress.completedUnitCount = completedSteps
+    continued.updateTitle(title, subtitle: subtitle)
   }
 }
 

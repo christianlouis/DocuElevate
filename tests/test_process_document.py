@@ -215,6 +215,28 @@ def test_index_first_pending_never_deletes_only_remaining_source(db_session, tmp
 
 
 @pytest.mark.unit
+def test_converted_file_is_recognised_by_its_original(db_session, tmp_path):
+    """The same Word or image file is a duplicate, although every conversion writes a different PDF."""
+    converted = tmp_path / "letter.pdf"
+    converted.write_bytes(b"second conversion")
+    original = FileRecord(filehash="a" * 64, original_filename="letter.pdf", local_filename="x", file_size=1)
+    db_session.add(original)
+    db_session.commit()
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as session,
+        patch("app.tasks.process_document.log_task_progress"),
+    ):
+        session.return_value.__enter__.return_value = db_session
+        session.return_value.__exit__.return_value = None
+        result = process_document.run(str(converted), source_filehash="a" * 64)
+
+    assert result["status"] == "duplicate_file"
+    assert result["original_file_id"] == original.id
+    assert db_session.get(FileRecord, result["file_id"]).filehash == "a" * 64
+
+
+@pytest.mark.unit
 @pytest.mark.requires_db
 def test_process_document_duplicate_file(db_session, tmp_path):
     """

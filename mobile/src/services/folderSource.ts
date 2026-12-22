@@ -12,6 +12,10 @@
  * is asked by checksum before uploading, so a document that is already in
  * DocuElevate is skipped. Progress is saved after every file, so a large first
  * scan continues where it stopped when the app was closed.
+ *
+ * A file the server refuses for good (wrong type, damaged, too large) is
+ * remembered with the reason and left alone until it changes or the user asks
+ * for a new check.
  */
 
 import type { FolderEntry } from "@docuelevate/folder-source";
@@ -19,9 +23,19 @@ import type { FolderEntry } from "@docuelevate/folder-source";
 export type { FolderEntry };
 
 /** What happened to one file of the folder. */
-export type SeenState = "uploaded" | "duplicate" | "skipped";
+export type SeenState = "uploaded" | "duplicate" | "skipped" | "rejected";
 
-export type SeenEntry = { size: number; modified: number; sha256?: string; state: SeenState };
+/** Why the server refuses a file for good. */
+export type RejectReason = "too_large" | "type" | "content";
+
+export type SeenEntry = {
+  size: number;
+  modified: number;
+  sha256?: string;
+  state: SeenState;
+  /** Only with state "rejected". */
+  reason?: RejectReason;
+};
 
 /** Per-account state, kept on the phone. */
 export type FolderState = {
@@ -38,7 +52,14 @@ export type FolderDeps = {
   discard(uri: string): Promise<void>;
   createBatch(clientBatchId: string, totalFiles: number, totalBytes: number): Promise<string>;
   preflight(batchId: string, files: { client_id: string; sha256: string }[]): Promise<PreflightResult[]>;
-  upload(batchId: string, entry: FolderEntry, sha256: string, uri: string): Promise<void>;
+  upload(
+    batchId: string,
+    entry: FolderEntry,
+    sha256: string,
+    uri: string,
+    /** Share of the file that is sent, 0 to 1. */
+    onSent: (share: number) => void
+  ): Promise<void>;
   load(): Promise<FolderState>;
   save(state: FolderState): Promise<void>;
   now(): number;
@@ -58,6 +79,11 @@ export type SyncProgress = {
   /** Files finished so far: uploaded, already known or failed. */
   done: number;
   total: number;
+  /** Of the finished files: how many were new and how many the server already had. */
+  uploaded: number;
+  duplicates: number;
+  /** Finished work in files, with parts of files, so it also moves while one large file is sent. */
+  work: number;
   /** The file being worked on. */
   name: string;
   /** iOS has to fetch this file from iCloud first, which can take a while. */
@@ -83,6 +109,33 @@ export function pendingEntries(entries: FolderEntry[], state: FolderState): Fold
     const seen = state.seen[entry.path];
     return !seen || seen.size !== entry.size || seen.modified !== entry.modified;
   });
+}
+
+/** Status codes that will be the same next time, as long as the file does not change. */
+const REJECT_REASONS: Record<number, RejectReason> = { 413: "too_large", 415: "type", 422: "content" };
+
+/** The reason when the server refused the file for good; undefined for everything worth another try. */
+export function rejectReason(err: unknown): RejectReason | undefined {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === "number" ? REJECT_REASONS[status] : undefined;
+}
+
+/** A file the server refused, for the list on the card. */
+export type RejectedFile = { path: string; reason: RejectReason };
+
+export function rejectedFiles(state: FolderState): RejectedFile[] {
+  return Object.entries(state.seen).flatMap(([path, seen]) =>
+    seen.state === "rejected" ? [{ path, reason: seen.reason ?? "content" }] : []
+  );
+}
+
+/** Forget refusals, so the next scan offers those files to the server once more. */
+export async function retryRejected(deps: Pick<FolderDeps, "load" | "save">): Promise<void> {
+  const state = await deps.load();
+  const rejected = rejectedFiles(state);
+  if (rejected.length === 0) return;
+  for (const { path } of rejected) delete state.seen[path];
+  await deps.save(state);
 }
 
 /** Total size in bytes. */
@@ -121,6 +174,9 @@ export function localFirst(entries: FolderEntry[]): FolderEntry[] {
   return [...entries.filter((entry) => !entry.cloud), ...entries.filter((entry) => entry.cloud)];
 }
 
+/** Part of a file's work that counts as done once it is read and hashed. */
+const HASHED_SHARE = 0.2;
+
 /**
  * Upload `entries` (already filtered to what should go up) in small chunks:
  * hash, ask the server by checksum, upload what is new. The first documents go
@@ -136,14 +192,21 @@ export async function uploadEntries(
   if (entries.length === 0) return result;
   const state = await deps.load();
   const ordered = localFirst(entries);
-  const report = (phase: SyncProgress["phase"], entry: FolderEntry) =>
+  /** Files that are hashed but not finished, plus the sent part of the current one. */
+  let hashed = 0;
+  const report = (phase: SyncProgress["phase"], entry: FolderEntry, sent = 0) => {
+    const done = result.uploaded + result.duplicates + result.failed;
     onProgress({
       phase,
-      done: result.uploaded + result.duplicates + result.failed,
+      done,
       total: ordered.length,
+      uploaded: result.uploaded,
+      duplicates: result.duplicates,
+      work: done + hashed * HASHED_SHARE + sent * (1 - HASHED_SHARE),
       name: entry.name,
       cloud: Boolean(entry.cloud),
     });
+  };
   const cancelled = () => deps.cancelled?.() ?? false;
   const timeoutMs = deps.fileTimeoutMs ?? FILE_TIMEOUT_MS;
   let batchId: string | null = null;
@@ -155,6 +218,7 @@ export async function uploadEntries(
       report("checking", entry);
       try {
         chunk.push({ entry, sha256: (await withTimeout(deps.hash(entry.path), timeoutMs)).toLowerCase() });
+        hashed += 1;
       } catch {
         result.failed += 1;
       }
@@ -170,11 +234,18 @@ export async function uploadEntries(
     for (let index = 0; index < chunk.length; index += 1) {
       if (cancelled()) return result;
       const { entry, sha256 } = chunk[index];
-      const mark = (seenState: SeenState) => {
-        state.seen[entry.path] = { size: entry.size, modified: entry.modified, sha256, state: seenState };
+      const mark = (seenState: SeenState, reason?: RejectReason) => {
+        state.seen[entry.path] = {
+          size: entry.size,
+          modified: entry.modified,
+          sha256,
+          state: seenState,
+          ...(reason ? { reason } : {}),
+        };
       };
       if (known.has(String(start + index))) {
         mark("duplicate");
+        hashed -= 1;
         result.duplicates += 1;
         await deps.save(state);
         continue;
@@ -188,14 +259,20 @@ export async function uploadEntries(
           copy.then((late) => deps.discard(late)).catch(() => undefined);
           throw err;
         });
-        await deps.upload(batchId, entry, sha256, uri);
+        await deps.upload(batchId, entry, sha256, uri, (share) => report("uploading", entry, share));
         mark("uploaded");
         result.uploaded += 1;
         await deps.save(state);
-      } catch {
-        // Not marked: the next scan tries this file again.
+      } catch (err) {
         result.failed += 1;
+        const reason = rejectReason(err);
+        if (reason) {
+          mark("rejected", reason);
+          await deps.save(state);
+        }
+        // Otherwise not marked: the next scan tries this file again.
       } finally {
+        hashed -= 1;
         if (uri) await deps.discard(uri).catch(() => undefined);
       }
     }
@@ -234,6 +311,39 @@ export function createGate(): Gate {
     const next = last.then(job, job);
     last = next.catch(() => undefined);
     return next;
+  };
+}
+
+/**
+ * Adds up the uploads of all folders of one run. A finished folder keeps
+ * counting, so the total never jumps back while the next folder is busy.
+ */
+export function createRunProgress() {
+  const parts = new Map<string, { work: number; done: number; total: number }>();
+  let finished = 0;
+  return {
+    update(key: string, { work, done, total }: SyncProgress): void {
+      parts.set(key, { work, done, total });
+    },
+    finish(key: string): void {
+      const part = parts.get(key);
+      if (!part) return;
+      parts.delete(key);
+      // Under its own name, so another scan of the same folder adds to it.
+      parts.set(`finished-${(finished += 1)}`, { work: part.total, done: part.total, total: part.total });
+    },
+    reset(): void {
+      parts.clear();
+    },
+    sum(): { work: number; done: number; total: number } {
+      const all = { work: 0, done: 0, total: 0 };
+      for (const part of parts.values()) {
+        all.work += part.work;
+        all.done += part.done;
+        all.total += part.total;
+      }
+      return all;
+    },
   };
 }
 

@@ -9,6 +9,7 @@ from pypdf import PdfReader
 
 from app.config import settings
 from app.tasks.convert_to_pdf import PermanentConversionError, TransientConversionError, convert_to_pdf
+from app.utils import hash_file
 
 
 @pytest.mark.unit
@@ -73,7 +74,7 @@ def test_transparent_png_is_flattened_on_white(tmp_path: Path) -> None:
 
     post.assert_not_called()
     assert result and PdfReader(result).pages[0].images[0].image.getpixel((0, 0)) == (255, 255, 255)
-    process.assert_called_once_with(result, file_id=None, owner_id=None)
+    process.assert_called_once_with(result, file_id=None, owner_id=None, source_filehash=hash_file(str(source)))
 
 
 @pytest.mark.unit
@@ -118,7 +119,9 @@ def test_image_conversion_keeps_existing_pdf(tmp_path: Path) -> None:
     post.assert_not_called()
     assert existing.read_bytes() == b"separate document"
     assert result and len(PdfReader(result).pages) == 1
-    process.assert_called_once_with(result, original_filename="scan.pdf", file_id=None, owner_id=None)
+    process.assert_called_once_with(
+        result, original_filename="scan.pdf", file_id=None, owner_id=None, source_filehash=hash_file(str(source))
+    )
 
 
 @pytest.mark.unit

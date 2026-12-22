@@ -28,6 +28,14 @@ export const SECURE_STORE_API_TOKEN_KEY = "de_api_token";
 export const SECURE_STORE_BASE_URL_KEY = "de_base_url";
 export const SECURE_STORE_OWNER_ID_KEY = "de_owner_id";
 
+/**
+ * Folder uploads go on while the phone is locked, so the session must be readable then.
+ * iOS still keeps it encrypted until the first unlock after a restart.
+ */
+export const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+};
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -193,7 +201,7 @@ class DocuElevateAPI {
 
   async init(baseUrl: string): Promise<void> {
     this.baseUrl = baseUrl.replace(/\/$/, "");
-    await SecureStore.setItemAsync(SECURE_STORE_BASE_URL_KEY, this.baseUrl);
+    await SecureStore.setItemAsync(SECURE_STORE_BASE_URL_KEY, this.baseUrl, SECURE_STORE_OPTIONS);
   }
 
   async loadFromStorage(): Promise<boolean> {
@@ -402,7 +410,8 @@ class DocuElevateAPI {
     sha256: string,
     uri: string,
     filename: string,
-    mimeType?: string
+    mimeType?: string,
+    onSent?: (share: number) => void
   ): Promise<void> {
     const token = await this.getToken();
     await uploadMultipart<unknown>({
@@ -412,6 +421,7 @@ class DocuElevateAPI {
       mimeType,
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       parameters: { batch_id: batchId, client_id: clientId, sha256 },
+      onSent,
     });
   }
 
