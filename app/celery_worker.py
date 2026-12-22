@@ -63,6 +63,7 @@ from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 # **Ensure all tasks are imported before Celery starts**
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
 from app.tasks.paperless_import import run_paperless_import  # noqa: F401
+from app.tasks.payment_matching import match_payments  # noqa: F401
 from app.tasks.prepare_delivery_copy import prepare_delivery_copy  # noqa: F401
 from app.tasks.process_document import process_document  # noqa: F401
 from app.tasks.process_with_azure_document_intelligence import process_with_azure_document_intelligence  # noqa: F401

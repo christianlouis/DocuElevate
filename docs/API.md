@@ -4345,3 +4345,20 @@ Only the account's owner; everybody else gets `404`.
   `queued`).
 
 See [howto/BankLines.md](howto/BankLines.md).
+
+### Payments and receipts (#1606)
+
+Only the caller's own bank lines and own documents; everything else is `404`.
+
+- `GET /api/payments/{year}?month=1-12` returns `suggested`, `missing` (business accounts), `unpaid`, `matched`,
+  `not_needed` and a `summary` with the counts. A matched or suggested payment has `documents` and a `rule`
+  (`reference`, `iban`, `similar`, `sum`, `user`).
+- `POST /api/payments/match` compares again (`202`).
+- `GET /api/payments/lines/{id}/candidates` lists up to 10 documents that could belong to a payment.
+- `POST /api/payments/lines/{id}/links` with `{"file_ids": [1]}` (up to 5) links by hand; `/accept` says yes to the
+  suggestion; `/undo` refuses or undoes, and the pair is not proposed again.
+- `PUT /api/payments/lines/{id}` with `{"no_receipt_needed": true}` takes a payment off the list.
+- `POST /api/payments/{year}/package` queues the ZIP for the tax adviser (`202` with `id`; `409` when there is nothing).
+  Status, download and link: `/api/tax-folder/exports/{id}`.
+
+See [howto/PaymentsAndReceipts.md](howto/PaymentsAndReceipts.md).

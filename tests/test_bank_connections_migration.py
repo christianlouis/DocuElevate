@@ -12,7 +12,7 @@ from alembic.operations import Operations
 from app.models import BankConnection, BankLine
 
 NEW_COLUMNS = {"bank_connection_id", "lines_fetched_until"}
-LATER_COLUMNS = {"counterparty_key"}  # migration 141
+LATER_COLUMNS = {"counterparty_key", "no_receipt_needed"}  # migrations 141 and 142
 
 
 def _load_migration():

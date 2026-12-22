@@ -24,6 +24,14 @@ DAY = date.today() - timedelta(days=5)
 LOGIN = "anmelde-name-77"
 
 
+@pytest.fixture(autouse=True)
+def _matching(monkeypatch) -> list:
+    """New lines start the matching with receipts (#1606); there is no broker in a test."""
+    queued: list = []
+    monkeypatch.setattr("app.tasks.payment_matching.match_payments.delay", lambda *args: queued.append(args))
+    return queued
+
+
 @pytest.fixture
 def bank(monkeypatch) -> FakeBank:
     """A reachable bank and a registered product."""

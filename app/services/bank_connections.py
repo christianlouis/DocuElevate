@@ -32,6 +32,7 @@ from app.models import BankConnection, FinancialAccount
 from app.services import fints_client as bank
 from app.services.bank_lines import store_lines
 from app.services.fints_client import BankError
+from app.tasks.payment_matching import match_payments
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.financial_accounts import mask, number_key
 from app.utils.learned_identifiers import digest
@@ -355,6 +356,8 @@ def _fetch(
         queue.pop(0)
         answer = None
     bank.close(client)
+    if report["new"] and (read := db.get(FinancialAccount, report["fetched"][0])) is not None:
+        match_payments.delay(str(read.owner_id))
     return {"status": "done", **report}
 
 

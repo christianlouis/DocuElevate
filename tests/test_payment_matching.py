@@ -1,0 +1,437 @@
+"""Payments and their receipts (#1606) and the package for the tax adviser (#1618)."""
+
+import csv
+import io
+import json
+import zipfile
+from datetime import date
+from itertools import count
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import (
+    BankLine,
+    DocumentFact,
+    FileRecord,
+    FinancialAccount,
+    FinancialAccountDocument,
+    PaymentLink,
+    TaxExport,
+    TaxItem,
+    TribeMembership,
+)
+from app.services import adviser_package
+from app.services import payment_matching as pm
+from app.tasks.payment_matching import match_payments
+from app.utils.encryption import encrypt_value
+from app.utils.learned_identifiers import digest
+from app.utils.payment_rules import Payment, Receipt, match, similar, words
+from app.utils.tax_folder import create_export, run_export
+from app.utils.tribe_scope import ensure_document_scope
+
+PAYEE = "DE02500105170137075030"
+SAVINGS = "DE02120300000000202051"
+numbers = count(1)
+
+
+def _pay(id: int, day: str, cents: int, **more) -> Payment:
+    return Payment(id=id, day=date.fromisoformat(day), cents=cents, **more)
+
+
+def _receipt(id: int, day: str | None, cents: int, **more) -> Receipt:
+    due = more.pop("due", None)
+    return Receipt(
+        id=id,
+        amounts=frozenset({("EUR", cents)}),
+        day=date.fromisoformat(day) if day else None,
+        due=date.fromisoformat(due) if due else None,
+        **more,
+    )
+
+
+def _result(payments, receipts, refused=()) -> list[tuple[int, int, str, bool]]:
+    return sorted((m.payment_id, m.receipt_id, m.rule, m.certain) for m in match(payments, receipts, refused))
+
+
+@pytest.mark.unit
+class TestRules:
+    @pytest.mark.parametrize(
+        "text,found",
+        [
+            ("Rechnung RE-2026-0815 vom 01.03.", True),
+            ("RE2026 0815", True),  # the bank broke the text and dropped the separators
+            ("re/2026/0815", True),
+            ("RE-2026-08155", False),  # another, longer number
+            ("Rechnung", False),
+        ],
+    )
+    def test_invoice_number_and_amount(self, text, found):
+        receipts = [_receipt(1, "2026-03-01", 4990, numbers=("RE-2026-0815",))]
+        got = _result([_pay(7, "2026-03-20", -4990, text=text)], receipts)
+        assert got == ([(7, 1, "reference", True)] if found else [])
+
+    def test_the_amount_must_be_equal(self):
+        receipts = [_receipt(1, "2026-03-01", 4990, numbers=("RE-2026-0815",))]
+        assert _result([_pay(7, "2026-03-20", -4991, text="RE-2026-0815")], receipts) == []
+
+    def test_short_numbers_prove_nothing(self):
+        assert (
+            _result([_pay(7, "2026-03-20", -4990, text="4711")], [_receipt(1, "2026-03-01", 4990, numbers=("4711",))])
+            == []
+        )
+
+    def test_money_for_an_own_invoice(self):
+        receipts = [_receipt(1, "2026-03-01", 100000, numbers=("2026-0042",))]
+        assert _result([_pay(7, "2026-03-20", 100000, text="Rg 2026-0042")], receipts) == [(7, 1, "reference", True)]
+
+    def test_iban_amount_and_due_date(self):
+        receipt = _receipt(1, "2026-03-01", 4990, due="2026-03-15", iban_keys=frozenset({"k"}))
+        assert _result([_pay(7, "2026-04-14", -4990, iban_key="k")], [receipt]) == [(7, 1, "iban", True)]
+        assert _result([_pay(7, "2026-04-15", -4990, iban_key="k")], [receipt]) == []
+        assert _result([_pay(7, "2026-04-14", -4990, iban_key="other")], [receipt]) == []
+
+    def test_monthly_bills_of_one_sender_find_their_month(self):
+        receipts = [_receipt(m, f"2026-0{m}-01", 1999, iban_keys=frozenset({"k"})) for m in (1, 2, 3)]
+        payments = [_pay(10 + m, f"2026-0{m}-04", -1999, iban_key="k") for m in (1, 2, 3)]
+        assert _result(payments, receipts) == [(11, 1, "iban", True), (12, 2, "iban", True), (13, 3, "iban", True)]
+
+    def test_two_that_fit_equally_well_are_only_suggested(self):
+        same = {"iban_keys": frozenset({"k"})}
+        receipts = [_receipt(1, "2026-03-01", 4990, **same), _receipt(2, "2026-03-03", 4990, **same)]
+        assert _result([_pay(7, "2026-03-04", -4990, iban_key="k")], receipts) == [(7, 2, "iban", False)]
+
+    def test_similar_name_is_only_a_suggestion(self):
+        receipt = _receipt(1, "2026-03-01", 4990, names=("Müller Bürobedarf GmbH",))
+        assert _result([_pay(7, "2026-03-11", -4990, name="MUELLER SAGT DANKE")], [receipt]) == [
+            (7, 1, "similar", False)
+        ]
+        assert _result([_pay(7, "2026-03-12", -4990, name="MUELLER SAGT DANKE")], [receipt]) == []
+        assert _result([_pay(7, "2026-03-02", -4990, name="Schulze GmbH")], [receipt]) == []
+
+    def test_receipts_that_add_up(self):
+        receipts = [
+            _receipt(i, "2026-03-01", cents, names=("Druckerei Blau",)) for i, cents in ((1, 1000), (2, 2500), (3, 400))
+        ]
+        assert _result([_pay(7, "2026-03-20", -3500, name="Druckerei Blau")], receipts) == [
+            (7, 1, "sum", False),
+            (7, 2, "sum", False),
+        ]
+
+    def test_refused_pairs_do_not_come_back(self):
+        receipts = [_receipt(1, "2026-03-01", 4990, names=("Schulze",))]
+        assert _result([_pay(7, "2026-03-02", -4990, name="Schulze")], receipts, {(7, 1)}) == []
+
+    def test_words(self):
+        assert words("Bäcker & Söhne GmbH") == {"baecker", "soehne"}
+        assert similar(words("AMAZON.DE"), words("Amazon Europe"))
+        assert not similar(words("Deutsche Bank"), words("Deutsche Bahn"))
+
+
+# --- With the database -----------------------------------------------------------------------------------------------
+
+
+def _account(db: Session, owner: str, purpose: str, label: str, iban: str | None = None) -> FinancialAccount:
+    account = FinancialAccount(
+        owner_id=owner,
+        label=label,
+        purpose=purpose,
+        status="confirmed",
+        number_hash=digest("account", iban) if iban else None,
+        number_last4=iban[-4:] if iban else None,
+    )
+    db.add(account)
+    db.flush()
+    return account
+
+
+def _line(db: Session, account: FinancialAccount, day: str, cents: int, name: str, text: str = "", **more) -> BankLine:
+    iban = more.pop("iban", None)
+    line = BankLine(
+        account_id=account.id,
+        owner_id=account.owner_id,
+        booking_date=date.fromisoformat(day),
+        amount_cents=cents,
+        counterparty=name,
+        reference=text,
+        counterparty_key=digest("account", iban) if iban else None,
+        line_hash=f"{next(numbers):064d}",
+        **more,
+    )
+    db.add(line)
+    db.flush()
+    return line
+
+
+def _document(db: Session, owner: str, folder: Path, name: str, day: str, sender: str, cents: int | None, **more):
+    path = folder / f"{name}.pdf"
+    path.write_bytes(b"%PDF-1.4 " + name.encode())
+    metadata = {"date": day, "correspondent": sender, "title": name, "reference_number": more.get("number")}
+    record = FileRecord(
+        owner_id=owner,
+        filehash=f"{next(numbers):064d}",
+        original_filename=f"{name}.pdf",
+        local_filename=str(path),
+        original_file_path=str(path),
+        file_size=10,
+        mime_type="application/pdf",
+        ai_metadata=json.dumps(metadata),
+        is_duplicate=more.get("duplicate", False),
+    )
+    db.add(record)
+    db.flush()
+    if cents is not None:
+        db.add(
+            TaxItem(
+                file_id=record.id,
+                owner_id=owner,
+                tax_year=int(day[:4]),
+                category="business_expense",
+                amount_cents=cents,
+                purpose=more.get("purpose", "business"),
+                status=more.get("status", "confirmed"),
+                source="user",
+            )
+        )
+        if more.get("iban"):
+            db.add(
+                DocumentFact(
+                    file_id=record.id, owner_id=owner, kind="payment_due", label="Pay", amount_cents=cents,
+                    currency="EUR", iban=encrypt_value(more["iban"]), due_date=date.fromisoformat(day),
+                )
+            )  # fmt: skip
+    db.flush()
+    return record
+
+
+@pytest.fixture
+def tine(db_session: Session, tmp_path, monkeypatch):
+    """A year of a self-employed person: a business and a private account, receipts for some of the payments."""
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    db, me = db_session, "alice"
+    shop = _account(db, me, "business", "Studio", "DE89370400440532013000")
+    home = _account(db, me, "private", "Haushalt")
+    _account(db, me, "private", "Tagesgeld", SAVINGS)
+    made = {
+        "shop": shop,
+        "home": home,
+        "number": _line(db, shop, "2026-03-10", -11900, "Fotoladen", "RE-2026-0815"),
+        "iban": _line(db, shop, "2026-04-02", -4990, "Hoster", "Kunde 1", iban=PAYEE),
+        "similar": _line(db, shop, "2026-05-04", -2500, "Taxi Blitz", "Karte"),
+        "missing": _line(db, shop, "2026-06-01", -7700, "Laden ohne Beleg", "=1+1"),
+        "transfer": _line(db, shop, "2026-06-02", -100000, "Alice", "Umbuchung", iban=SAVINGS),
+        "income": _line(db, shop, "2026-06-03", 50000, "Kundin", "Hochzeit"),
+        "private": _line(db, home, "2026-07-01", -3300, "Papierhaus", "RG 77001122"),
+        "secret": _line(db, home, "2026-07-02", -6600, "Arztpraxis", "Behandlung"),
+        "camera": _document(db, me, tmp_path, "Kamera", "2026-03-01", "Fotoladen", 11900, number="RE-2026-0815"),
+        "hosting": _document(db, me, tmp_path, "Hosting", "2026-04-01", "Hoster AG", 4990, iban=PAYEE),
+        "taxi": _document(db, me, tmp_path, "Taxi", "2026-05-03", "Taxi Blitz", 2500),
+        "paper": _document(db, me, tmp_path, "Papier", "2026-06-28", "Papierhaus", 3300, number="77001122"),
+        "cash": _document(db, me, tmp_path, "Barkauf", "2026-08-08", "Kiosk", 800),
+        "copy": _document(db, me, tmp_path, "Kopie", "2026-03-01", "Fotoladen", 11900, duplicate=True),
+    }
+    db.commit()
+    return made
+
+
+def _pairs(db: Session, status: str) -> set[tuple[int, int]]:
+    return {(x.line_id, x.file_id) for x in db.query(PaymentLink).filter(PaymentLink.status == status)}
+
+
+@pytest.mark.unit
+class TestMatching:
+    def test_finds_the_expected_pairs(self, db_session: Session, tine):
+        assert pm.run(db_session, "alice") == {"linked": 3, "suggested": 1}
+        assert _pairs(db_session, "linked") == {
+            (tine["number"].id, tine["camera"].id),
+            (tine["iban"].id, tine["hosting"].id),
+            (tine["private"].id, tine["paper"].id),
+        }
+        assert _pairs(db_session, "suggested") == {(tine["similar"].id, tine["taxi"].id)}
+        assert pm.run(db_session, "alice") == {"linked": 0, "suggested": 1}  # a second run changes nothing
+        assert db_session.query(PaymentLink).count() == 4
+
+    def test_lists_match_the_fixture(self, db_session: Session, tine):
+        pm.run(db_session, "alice")
+        data = pm.overview(db_session, "alice", 2026)
+        assert [p["line_id"] for p in data["missing"]] == [tine["missing"].id]
+        assert [d["file_id"] for d in data["unpaid"]] == [tine["cash"].id]  # the taxi waits for a yes, see below
+        assert [p["line_id"] for p in data["suggested"]] == [tine["similar"].id]
+        assert data["summary"]["matched"] == 3 and data["summary"]["missing_cents"] == -7700
+        assert data["business_accounts"] == ["Studio •••• 3000"]
+        assert pm.overview(db_session, "alice", 2026, "2026-05")["summary"]["missing"] == 0
+        assert pm.overview(db_session, "alice", 2025)["summary"]["matched"] == 0
+
+    def test_a_new_document_finds_its_payment(self, db_session: Session, tine, tmp_path):
+        new = _document(db_session, "alice", tmp_path, "Nachzügler", "2026-05-30", "Laden ohne Beleg", 7700)
+        assert pm.run(db_session, "alice", int(new.id)) == {"linked": 0, "suggested": 1}
+        assert _pairs(db_session, "suggested") == {(tine["missing"].id, new.id)}
+
+    def test_undone_links_stay_undone(self, db_session: Session, tine):
+        pm.run(db_session, "alice")
+        assert pm.undo(db_session, tine["number"]) == 1
+        pm.run(db_session, "alice")
+        assert (tine["number"].id, tine["camera"].id) in _pairs(db_session, "rejected")
+        pm.link(db_session, tine["number"], [int(tine["camera"].id)])  # by hand it works again
+        assert (tine["number"].id, tine["camera"].id) in _pairs(db_session, "linked")
+
+    def test_documents_of_others_and_statements_are_no_receipts(self, db_session: Session, tine, tmp_path):
+        foreign = _document(db_session, "bob", tmp_path, "Fremd", "2026-06-01", "Laden ohne Beleg", 7700)
+        statement = _document(db_session, "alice", tmp_path, "Auszug", "2026-06-01", "Laden ohne Beleg", 7700)
+        db_session.add(FinancialAccountDocument(account_id=tine["shop"].id, file_id=statement.id, owner_id="alice"))
+        db_session.flush()
+        pm.run(db_session, "alice")
+        assert not {foreign.id, statement.id} & {f for s in ("linked", "suggested") for _, f in _pairs(db_session, s)}
+        for record in (foreign, statement):
+            with pytest.raises(pm.PaymentError):
+                pm.link(db_session, tine["missing"], [int(record.id)])
+
+    def test_a_document_given_away_no_longer_counts(self, db_session: Session, tine):
+        pm.run(db_session, "alice")
+        tine["camera"].owner_id = "bob"
+        db_session.flush()
+        assert tine["number"].id in [p["line_id"] for p in pm.overview(db_session, "alice", 2026)["missing"]]
+
+    def test_task(self, db_session: Session, tine, monkeypatch, caplog):
+        class Same:
+            def __enter__(self):
+                return db_session
+
+            def __exit__(self, *_):
+                return False
+
+        monkeypatch.setattr("app.tasks.payment_matching.SessionLocal", Same)
+        with caplog.at_level("INFO"):
+            assert match_payments("alice") == {"linked": 3, "suggested": 1}
+        assert "Fotoladen" not in caplog.text and "119" not in caplog.text
+
+
+def _csv(archive: zipfile.ZipFile, name: str) -> list[list[str]]:
+    return list(csv.reader(io.StringIO(archive.read(name).decode("utf-8-sig")), delimiter=";"))
+
+
+@pytest.mark.unit
+class TestPackage:
+    def _build(self, db: Session, folder: Path) -> zipfile.ZipFile:
+        export = create_export(db, "alice", 2026, "alice", False, export_format="package")
+        assert run_export(db, export.id) == "ready"
+        return zipfile.ZipFile(db.get(TaxExport, export.id).file_path)
+
+    def test_holds_business_and_nothing_private(self, db_session: Session, tine, tmp_path):
+        own = _document(db_session, "alice", tmp_path, "Auszug-Studio", "2026-03-31", "Bank", None)
+        mixed = _document(db_session, "alice", tmp_path, "Auszug-Beide", "2026-04-30", "Bank", None)
+        for record, month in ((own, "2026-03"), (mixed, "2026-04")):
+            db_session.add(
+                FinancialAccountDocument(
+                    account_id=tine["shop"].id, file_id=record.id, owner_id="alice", statement_month=month
+                )
+            )
+        tine["secret"].file_id = mixed.id  # this report shows the private account too
+        _document(db_session, "alice", tmp_path, "Unbestaetigt", "2026-09-01", "Laden", 100, status="suggested")
+        _document(db_session, "alice", tmp_path, "Privat", "2026-09-01", "Laden", 200, purpose="private")
+        pm.run(db_session, "alice")
+        db_session.commit()
+        with self._build(db_session, tmp_path) as archive:
+            names = set(archive.namelist())
+            assert names == {
+                "Uebersicht.pdf",
+                "Zahlungen.csv",
+                "Zahlungen_ohne_Beleg.csv",
+                "Belege_ohne_Zahlung.csv",
+                "Belege/2026-03/Kamera.pdf",
+                "Belege/2026-04/Hosting.pdf",
+                "Belege/2026-05/Taxi.pdf",
+                "Belege/2026-06/Papier.pdf",
+                "Belege/2026-08/Barkauf.pdf",
+                "Kontoauszuege/Auszug-Studio.pdf",
+            }
+            payments = _csv(archive, "Zahlungen.csv")
+            everything = b"".join(archive.read(name) for name in names).decode("utf-8", "replace")
+            missing = _csv(archive, "Zahlungen_ohne_Beleg.csv")
+            unpaid = _csv(archive, "Belege_ohne_Zahlung.csv")
+            index = archive.read("Uebersicht.pdf")
+        assert "Arztpraxis" not in everything
+        assert len(payments) == 1 + 7  # six lines of the business account and the paper from the private one
+        by_name = {row[5]: row for row in payments[1:]}
+        assert by_name["Fotoladen"][3] == "-119,00" and by_name["Fotoladen"][7:] == [
+            "Belege/2026-03/Kamera.pdf",
+            "zugeordnet",
+        ]
+        assert by_name["Papierhaus"][2] == "Haushalt"
+        assert by_name["Laden ohne Beleg"][6:] == ["'=1+1", "", "Beleg fehlt"]
+        assert [row[5] for row in missing[1:]] == ["Laden ohne Beleg", "Taxi Blitz"][::-1]
+        assert {row[2] for row in unpaid[1:]} == {"Barkauf", "Taxi"}
+        assert index.count(b"/Type /Page ") == 1
+        assert "5 bestätigte geschäftliche Belege, davon 5 als Datei".encode("cp1252") in index  # not the copy
+
+    def test_no_receipt_needed_is_not_missing(self, db_session: Session, tine):
+        tine["missing"].no_receipt_needed = True
+        db_session.commit()
+        package = adviser_package.collect(db_session, "alice", 2026)
+        assert tine["missing"].id not in [line.id for line in package.missing]
+
+
+def _login(monkeypatch, user: str) -> None:
+    for module in ("app.auth", "app.utils.user_scope"):
+        monkeypatch.setattr(f"{module}.get_current_user", lambda _r: {"sub": user}, raising=False)
+    monkeypatch.setattr("app.api.financial_accounts.get_current_owner_id", lambda _r: user)
+    monkeypatch.setattr("app.api.tax_folder.get_current_owner_id", lambda _r: user)
+
+
+@pytest.mark.unit
+class TestApi:
+    def test_lists_yes_no_and_by_hand(self, client: TestClient, db_session: Session, tine, monkeypatch):
+        _login(monkeypatch, "alice")
+        pm.run(db_session, "alice")
+        db_session.commit()
+        lines = "/api/payments/lines"
+        assert client.get("/api/payments/2026").json()["summary"]["suggested"] == 1
+        assert client.post(f"{lines}/{tine['similar'].id}/accept").json() == {"linked": 1}
+        assert client.post(f"{lines}/{tine['number'].id}/undo").json() == {"removed": 1}
+        found = client.get(f"{lines}/{tine['number'].id}/candidates").json()["documents"]
+        assert [d["file_id"] for d in found] == [tine["camera"].id]
+        body = {"file_ids": [tine["camera"].id]}
+        assert client.post(f"{lines}/{tine['number'].id}/links", json=body).status_code == 200
+        assert client.put(f"{lines}/{tine['missing'].id}", json={"no_receipt_needed": True}).status_code == 200
+        summary = client.get("/api/payments/2026").json()["summary"]
+        assert (summary["matched"], summary["missing"], summary["not_needed"]) == (4, 0, 1)
+        month = client.get("/api/receipt-months/2026-05").json()["summary"]
+        assert month["payments"] == {"suggested": 0, "missing": 0}
+
+    def test_package_is_queued(self, client: TestClient, db_session: Session, tine, monkeypatch):
+        _login(monkeypatch, "alice")
+        queued = []
+        monkeypatch.setattr("app.api.payments.build_tax_export.delay", queued.append)
+        started = client.post("/api/payments/2026/package").json()
+        assert queued == [started["id"]]
+        assert client.get(f"/api/tax-folder/exports/{started['id']}").json()["format"] == "package"
+        assert client.post("/api/payments/2019/package").status_code == 409
+
+    @pytest.mark.parametrize("stranger", ["bob", "carol"])  # same Tribe, another Tribe
+    def test_nobody_else_reaches_them(self, client, db_session: Session, tine, monkeypatch, stranger):
+        tenant, tribe = ensure_document_scope(db_session, "alice")
+        db_session.add(TribeMembership(tenant_id=tenant, tribe_id=tribe, user_id="bob", role="member"))
+        ensure_document_scope(db_session, "carol")
+        pm.run(db_session, "alice")
+        db_session.commit()
+        _login(monkeypatch, stranger)
+        data = client.get("/api/payments/2026").json()
+        assert not any(data["summary"].values()) and data["has_lines"] is False
+        base = f"/api/payments/lines/{tine['similar'].id}"
+        assert client.get(f"{base}/candidates").status_code == 404
+        assert client.post(f"{base}/accept").status_code == 404
+        assert client.post(f"{base}/undo").status_code == 404
+        assert client.post(f"{base}/links", json={"file_ids": [tine["taxi"].id]}).status_code == 404
+        assert client.put(base, json={"no_receipt_needed": True}).status_code == 404
+        assert client.post("/api/payments/2026/package").status_code == 409
+        assert len(_pairs(db_session, "suggested")) == 1
+
+    def test_pages(self, client: TestClient, monkeypatch):
+        _login(monkeypatch, "alice")
+        page = client.get("/payments/2026")
+        assert page.status_code == 200 and "payments.js" in page.text
+        assert client.get("/payments/1800").status_code == 404
+        assert client.get("/payments", follow_redirects=False).status_code == 302

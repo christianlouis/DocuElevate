@@ -1331,7 +1331,8 @@ class TaxExport(Base):
     tax_year = Column(Integer, nullable=False)
     person_owner_id = Column(String, nullable=True)
     include_unchecked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
-    # "folder" = folders by category with overview (#1530); "datev" = DATEV XML interface online (#1622).
+    # "folder" = folders by category with overview (#1530); "datev" = DATEV XML interface online (#1622);
+    # "package" = business payments with their receipts (#1618).
     export_format = Column(String(12), nullable=False, default="folder", server_default="folder")
     month = Column(Integer, nullable=True)  # only for "datev": one month instead of the year
     status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
@@ -2947,7 +2948,29 @@ class BankLine(Base):
     source = Column(String(10), nullable=False, default="fints", server_default="fints")
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     line_hash = Column(String(64), nullable=False)
+    #: The person said that this payment needs no receipt (#1606).
+    no_receipt_needed = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaymentLink(Base):
+    """A booked line and the receipt that belongs to it (#1606).
+
+    ``status`` is ``linked``, ``suggested`` or ``rejected`` (undone or refused by the person, never proposed again).
+    ``rule`` says why: ``reference``, ``iban``, ``similar``, ``sum`` or ``user``.  Several receipts can share a line.
+    """
+
+    __tablename__ = "payment_links"
+    __table_args__ = (UniqueConstraint("line_id", "file_id", name="uq_payment_link"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    line_id = Column(Integer, ForeignKey("bank_lines.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(10), nullable=False)
+    rule = Column(String(10), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class FinancialAccountDocument(Base):
