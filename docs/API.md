@@ -4321,13 +4321,33 @@ connection or account. The PIN is part of each request that talks to the bank an
   unknown banks; https, public host) signs in and fetches the last 90 days.
 - `POST /api/bank-connections/{id}/fetch` with `pin` and optional `method` or `medium` fetches new transactions.
 - `POST /api/bank-connections/{id}/approve` with `pin` and optional `tan` continues after an approval.
+- `keep_pin: true` in these three keeps the PIN encrypted once the bank accepted it, if the operator allows it. Then
+  `pin` can be left out of `fetch` and `approve`; without a kept PIN they answer `422` (`pin_needed`).
+- `DELETE /api/bank-connections/{id}/pin` deletes the kept PIN.
+- `PATCH /api/bank-connections/{id}/accounts/{account_id}` with `fetch_statements` switches PDF statements on or off.
 - `DELETE /api/bank-connections/{id}` deletes the sign-in; fetched transactions stay.
 
 The three `POST` routes return `connection` and `step`. `step.status` is `choose_method` or `choose_medium` (with
 `options`; answer with `fetch`), `approve` (`text`, `image`, `decoupled`, `waiting`, `wait_first`, `wait_next`,
-`auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `replies`) or
+`auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `statements`,
+`statements_left`, `statements_failed`, `statements_unreadable`, `replies`) or
 `error` (`code`, `replies`). `409` (`busy`) means that another request is talking to this bank.
 See [howto/BankConnections.md](howto/BankConnections.md).
+
+### Bank accounts through Enable Banking (#1633)
+
+`404` while `ENABLE_BANKING_ENABLED` is off. Only the caller's own key and consents.
+
+- `GET /api/bank-consents` returns `key` (`own`, `operator` or null), `redirect_url` and `connections` (with
+  `consent_until`, `status` `new`, `active` or `expired`, and `last_error`).
+- `PUT /api/bank-consents/key` with `application_id` and `private_key` checks and stores the caller's own access;
+  the answer is `active` and `redirect_known`. `DELETE` on the same path removes it.
+- `GET /api/bank-consents/banks?country=DE` lists the banks.
+- `POST /api/bank-consents` with `bank`, `country` and `psu_type` begins or renews a consent and returns the `url` to open.
+- `POST /api/bank-consents/finish` with `code` and `state` from the return address takes the consent over.
+- `POST /api/bank-consents/{id}/fetch` queues a fetch; `DELETE /api/bank-consents/{id}` ends the consent.
+
+See [howto/EnableBanking.md](howto/EnableBanking.md).
 
 ### Transactions of an account (#1632)
 

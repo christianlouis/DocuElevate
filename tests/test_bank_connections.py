@@ -283,12 +283,12 @@ class TestSecrets:
         response = client.post(API, json={"bank_code": GIRO, "login": LOGIN, "pin": PIN})
         row = db_session.query(BankConnection).one()
         assert row.login_encrypted.startswith("enc:") and row.state_encrypted.startswith("enc:")
-        state = service._unseal(row.state_encrypted)
+        state = service.unseal(row.state_encrypted)
         assert state["pending"]["stage"] == "lines"
         connection_id = row.id
         _approve(client, connection_id, TAN)
         db_session.expire_all()
-        after = service._unseal(db_session.get(BankConnection, connection_id).state_encrypted)
+        after = service.unseal(db_session.get(BankConnection, connection_id).state_encrypted)
         for data in (state, after):
             blobs = [json.dumps(data).encode(), base64.b64decode(data["client"])]
             if "pending" in data:
@@ -361,7 +361,7 @@ class TestScoping:
         account_id = connection["accounts"][0]["id"]
         # bob is in the same Tribe or in another one: lines belong to the person, a Tribe opens nothing.
         _login(monkeypatch, "bob")
-        assert client.get(API).json() == {"connections": []}
+        assert client.get(API).json()["connections"] == []
         assert client.get(f"/api/financial-accounts/{account_id}/lines").status_code == 404
         assert client.post(f"{API}/{connection['id']}/fetch", json={"pin": PIN}).status_code == 404
         assert client.post(f"{API}/{connection['id']}/approve", json={"pin": PIN}).status_code == 404

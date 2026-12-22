@@ -41,6 +41,7 @@ _VENDORS: dict[str, dict[str, str]] = {
     },
     "aws_textract": {"name": "Amazon Web Services (Textract)", "url": "https://aws.amazon.com/privacy/"},
     "sentry": {"name": "Sentry (Functional Software)", "url": "https://sentry.io/privacy/"},
+    "enable_banking": {"name": "Enable Banking", "url": "https://enablebanking.com/terms"},
     "stripe": {"name": "Stripe", "url": "https://stripe.com/privacy"},
 }
 
@@ -191,6 +192,16 @@ def list_data_processors() -> list[dict[str, Any]]:
     detected.extend(_ocr_entries())
     if getattr(settings, "sentry_dsn", None):
         detected.append(_entry("sentry", "processors.purpose_sentry", "processors.data_sentry", ai=False))
+    if getattr(settings, "enable_banking_enabled", False):
+        detected.append(
+            _entry(
+                "enable_banking",
+                "processors.purpose_bank",
+                "processors.data_bank",
+                ai=False,
+                note="processors.note_bank",
+            )
+        )
     if getattr(settings, "stripe_secret_key", None):
         detected.append(_entry("stripe", "processors.purpose_stripe", "processors.data_stripe", ai=False))
 
