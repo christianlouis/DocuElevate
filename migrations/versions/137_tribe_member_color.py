@@ -5,8 +5,8 @@ from collections import Counter
 import sqlalchemy as sa
 from alembic import op
 
-revision = "135_tribe_member_color"
-down_revision = "133_mcp_oauth"
+revision = "137_tribe_member_color"
+down_revision = "136_agent_questions"
 branch_labels = None
 depends_on = None
 

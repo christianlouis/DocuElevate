@@ -150,8 +150,8 @@ def test_colour_is_readable_and_matches_the_stylesheet(name):
 
 @pytest.mark.unit
 def test_migration_hands_out_colours_in_joining_order():
-    path = ROOT / "migrations/versions/135_tribe_member_color.py"
-    spec = importlib.util.spec_from_file_location("migration_135", path)
+    path = ROOT / "migrations/versions/137_tribe_member_color.py"
+    spec = importlib.util.spec_from_file_location("migration_137", path)
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
     engine = sa.create_engine("sqlite://")
