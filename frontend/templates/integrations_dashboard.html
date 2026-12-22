@@ -213,6 +213,9 @@
                     <template x-if="intg.config && intg.config.ai_processing === false">
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">{{ _("integrations.ai_off_badge") }}</span>
                     </template>
+                    <template x-if="intg.config && intg.config.max_protection_level">
+                      <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" x-text="integrationI18n.ruleLevel.replace('__level__', intg.config.max_protection_level)"></span>
+                    </template>
                     <template x-if="intg.config && intg.config.document_rule">
                       <span class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" x-text="intg.config.document_rule.mode === 'allow' ? integrationI18n.ruleAllow : integrationI18n.ruleBlock"></span>
                     </template>
@@ -787,6 +790,16 @@
               </div>
               <p class="text-xs text-amber-700" x-show="!documentRulePayload()">{{ _("integrations.rule_empty") }}</p>
             </div>
+            <label for="document-rule-level" class="block text-sm font-medium">{{ _("integrations.rule_level_title") }}</label>
+            <select id="document-rule-level" x-model="documentRule.level" aria-describedby="document-rule-level-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm">
+              <option value="">{{ _("integrations.rule_level_all") }}</option>
+              <option value="B">{{ _("integrations.rule_level_b") }}</option>
+              <option value="C">{{ _("integrations.rule_level_c") }}</option>
+              <option value="D1">{{ _("integrations.rule_level_d1") }}</option>
+              <option value="D2">{{ _("integrations.rule_level_d2") }}</option>
+              <option value="A" x-show="documentRule.level === 'A'">{{ _("integrations.rule_level_a") }}</option>
+            </select>
+            <p id="document-rule-level-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.rule_level_hint") }}</p>
           </div>
         </template>
 
@@ -1369,6 +1382,7 @@ print(response.json())</code></pre>
 <script>
 const integrationI18n = {
   ruleBlock: {{ _("integrations.rule_badge_block") | tojson }},
+  ruleLevel: {{ _("integrations.rule_badge_level", level="__level__") | tojson }},
   ruleAllow: {{ _("integrations.rule_badge_allow") | tojson }},
   borrowedNotice: {{ _("integrations.borrowed_notice") | tojson }},
   borrowedSomeone: {{ _("integrations.borrowed_someone") | tojson }},
@@ -1486,7 +1500,7 @@ function integrationsDashboard() {
     // Modal state
     modalOpen: false,
     editingIntegration: null,
-    documentRule: { mode: '', groups: [], types: '' },
+    documentRule: { mode: '', groups: [], types: '', level: '' },
     documentTypes: [],
     form: {
       direction: '',
@@ -1756,7 +1770,7 @@ function integrationsDashboard() {
     // Rule for the kinds of documents a destination takes (#1605); types are edited as comma-separated text.
     loadDocumentRule(config) {
       const rule = config.document_rule || {};
-      this.documentRule = { mode: rule.mode || '', groups: [...(rule.groups || [])], types: (rule.types || []).join(', ') };
+      this.documentRule = { mode: rule.mode || '', groups: [...(rule.groups || [])], types: (rule.types || []).join(', '), level: config.max_protection_level || '' };
       if (this.documentTypes.length) return;
       fetch('/api/integrations/document-kinds', { headers: authHeaders(false) })
         .then(resp => (resp.ok ? resp.json() : { types: [] }))
@@ -1877,6 +1891,8 @@ function integrationsDashboard() {
       delete cfg.document_rule;
       const rule = this.form.direction === 'DESTINATION' ? this.documentRulePayload() : null;
       if (rule) cfg.document_rule = rule;
+      delete cfg.max_protection_level;
+      if (this.form.direction === 'DESTINATION' && this.documentRule.level) cfg.max_protection_level = this.documentRule.level;
       if (this.editingIntegration || Object.keys(cfg).length > 0) {
         payload.config = cfg;
       }

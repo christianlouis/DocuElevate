@@ -2107,7 +2107,8 @@ server-side and create no pages. See [Notion](Notion.md) for provider setup and 
 `config.document_rule` of a destination keeps kinds of documents out (`"mode": "block"`) or lets only them in
 (`"mode": "allow"`): `{"mode": "block", "groups": ["health"], "types": ["Invitation"]}`. `null` or a rule without
 groups and types means every document. `GET /api/integrations/document-kinds` returns the known `groups` and the most
-frequent `types` of your own documents. An unknown mode or group answers 400. See
+frequent `types` of your own documents. `config.max_protection_level` (`A`,
+`B`, `C`, `D1` or `D2`) keeps documents of stricter levels out; no level counts as D2. Unknown values answer 400. See
 [Choose What Goes to a Destination](howto/DestinationRules.md).
 
 ### Companion files for AI assistants
