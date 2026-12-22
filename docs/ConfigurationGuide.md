@@ -1108,6 +1108,7 @@ DocuElevate supports multiple AI providers for metadata extraction and OCR text 
 | `AI_QUALITY_LEVELS` | Server-only JSON list of metadata extraction levels in ascending order. | One `standard` level using `AI_MODEL` or `OPENAI_MODEL` |
 | `AI_QUALITY_DEFAULT_LEVEL` | Key used on new documents, scheduled work and retries. | `standard` when available, otherwise the first configured level |
 | `METADATA_LEARN_FROM_CORRECTIONS` | Remember each user's corrections of AI metadata and give the AI up to 6 recent ones for a sender named in the new document as examples. Only the user's own corrections, never document text. See [Learning from your corrections](UserGuide.md#learning-from-your-corrections). | `false` |
+| `METADATA_PREFER_EXISTING_NAMES` | Offer existing correspondents, document types and tags to the AI and restore matching spellings. Uses the owner's recent documents in the same Tribe and applicable Paperless destinations. Adds input tokens. See [Prefer existing names](UserGuide.md#prefer-existing-names). | `false` |
 
 **Supported `AI_PROVIDER` values**: `openai`, `azure`, `anthropic`, `gemini`, `ollama`, `openrouter`, `portkey`, `litellm`
 

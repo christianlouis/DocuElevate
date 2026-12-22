@@ -10,7 +10,7 @@ from app.database import SessionLocal
 from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
-from app.utils import log_task_progress
+from app.utils import known_names, log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
 from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
 from app.utils.ai_quality import (
@@ -385,7 +385,14 @@ def extract_metadata_with_gpt(
         from app.utils.metadata_learning import prompt_section_for_file_id
 
         corrections = prompt_section_for_file_id(file_id, metadata_text)
-        messages = build_metadata_messages(metadata_text, topics, filing, corrections)
+        names = known_names.for_file_id(file_id)
+        messages = build_metadata_messages(
+            metadata_text,
+            topics,
+            filing,
+            corrections,
+            known_names_section=names.prompt_section(metadata_text) if names else "",
+        )
         metadata: dict | None = None
         content = ""
         for attempt in range(1, AI_JSON_MAX_ATTEMPTS + 1):
@@ -448,6 +455,9 @@ def extract_metadata_with_gpt(
         raw_facts = metadata.pop("facts", None)
         raw_tax = metadata.pop("tax", None)  # kept in its own table too (#1529)
         raw_facts = _apply_einvoice(file_id, filename, metadata, raw_facts)
+        # Match even structured senders, then let _metadata_for_embedding restore the user's edits.
+        if names is not None:
+            names.map_metadata(metadata)
 
         # SECURITY: Validate filename format from GPT to prevent path traversal
         # The prompt requests filenames with only letters, numbers, periods, and underscores

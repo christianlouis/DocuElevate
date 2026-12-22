@@ -47,6 +47,36 @@ accuracy with corrections minus accuracy without them, in percentage points (pp)
 model specification. Its `field_exact_match` and each entry in `field_accuracy` contain `without`, `with` and
 `difference` as fractions. The main `models` reports, `--save-results` and `--fail-under` use only the main dataset.
 
+## Prefer existing names
+
+With `--model` and the default dataset, the harness runs 12 invented documents from
+`app/evaluation/known_names_cases.json` twice. The second pass adds the candidate names to the production prompt
+and maps the answer to existing spellings just as extraction does. Eight documents have matching names. In the
+other four, the known company is the recipient and none of the proposed types or tags fit. The harness uses
+synthetic candidates only. It never queries Paperless or user records for names and leaves
+`METADATA_PREFER_EXISTING_NAMES` unchanged.
+
+This adds **24 calls per distinct model specification** before retries. Use `--no-known-names` to skip this
+comparison independently of `--no-learning`. Both comparisons run once per model even with `--runs` and are
+skipped for `--cases`, a custom dataset or offline scoring. To compare existing names alongside the main
+benchmark, run
+
+```bash
+python -m app.utils.extraction_evaluation --model docuelevate-metadata --no-learning \
+  --output names.json --markdown names.md
+```
+
+The **Prefer existing names** table and the JSON object `known_names` compare accuracy with and without names,
+using the same columns and units as the corrections comparison. Here the correspondent and document type must
+match the exact spelling, including case and accents. Tags count as one field. All expected tags must appear
+with their exact spelling, in any order. Additional tags are allowed unless they copy a distractor. These
+scores stay separate from the main results, saved answers and `--fail-under`.
+
+`extra_prompt_tokens_per_document` is the mean increase in input tokens for the same documents. When the
+provider reports both counts, the difference includes retries. Otherwise the harness estimates the added
+section at about one token per three characters. `token_source` is `provider` or `estimate` and
+`estimated_documents` counts how many documents needed the fallback. Use `--base-url` for gateway token counts.
+
 ## Comparing models on a private case set
 
 To compare models on real documents, keep the case file **outside the repository** (for example in the

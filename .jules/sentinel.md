@@ -373,3 +373,9 @@ and process that document on its own.
 **Learning:** A PDF header near the start of an upload can belong to a nested file.
 **Prevention:** Identify the outer format before page counting, repair, fallback extraction and forced OCR.
 Reject archives without unpacking them. Test with an uncompressed PDF inside a ZIP and XML containing a PDF header.
+
+## 2026-12-22 - Paperless name lookup and DNS errors (#1735)
+**Vulnerability:** A failed DNS check logged the user-supplied hostname, which could identify a private destination.
+**Learning:** The address checker logs failures before the caller can handle them.
+**Prevention:** Keep blocking unresolved hosts and record only the exception type. A mocked DNS failure in
+`test_paperless_known_names.py` checks that the destination and error details stay out of logs.

@@ -384,6 +384,25 @@ later document of yours names the same sender, the AI sees your last few correct
 so it does not repeat the same mistake. Only your own corrections are used, never those of other people in your
 Tribe, and no text from other documents is sent along. Fields you had already corrected before are not counted twice.
 
+### Prefer existing names
+
+An operator can enable `METADATA_PREFER_EXISTING_NAMES` under **AI Services**. It is off by default. To try it,
+upload a new document from a sender you have filed before and check the sender, type and tags in the document
+details. For example, if the AI returns “stadtwerke münchen”, DocuElevate can restore “Stadtwerke München”.
+Only differences in case, whitespace and accents are ignored. A new name is fine when none fits. Your manual
+edits still win, and switching this on leaves previously filed documents alone.
+
+DocuElevate looks at the 2,000 most recent other documents you own in the same Tribe. It sends the AI up to
+20 common document types, 30 tags and 15 correspondents mentioned in the new text. It sends no text from
+other documents. Unowned files contribute no names. These suggestions add input tokens, which may affect cost.
+Operators can [compare results and token use](ExtractionEvaluation.md#prefer-existing-names) before enabling it.
+
+If delivery goes to Paperless-ngx, the suggestions can also include names visible to that destination's API
+token. This includes the operator's Paperless server only when global delivery applies. Workers cache names
+per owner and destination for about an hour. If a list fails or the three-second lookup limit expires,
+extraction uses local names and any Paperless lists it read completely. Workers cache this partial result for
+about five minutes. Suggestions do not change which names DocuElevate may create in Paperless.
+
 ### Import an existing Paperless-ngx archive
 
 **Sources and destinations → Import from Paperless-ngx** takes over your Paperless documents with their text,
