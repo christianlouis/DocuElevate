@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
 from app.services import app_welcome, member_app_login, tribe_invitations
+from app.utils.i18n import detect_language
 from app.utils.tribe_colors import TRIBE_COLORS
-from app.utils.tribe_scope import personal_tribe_id
+from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,7 @@ def _invitation_payload(
 def list_tribes(request: Request, db: DbSession) -> list[dict[str, Any]]:
     """List only Tribes the current user belongs to."""
     user_id = _current_user_id(request)
+    locale = detect_language(request)
     rows = (
         db.query(TribeMembership, Tribe)
         .join(Tribe, Tribe.id == TribeMembership.tribe_id)
@@ -161,7 +163,7 @@ def list_tribes(request: Request, db: DbSession) -> list[dict[str, Any]]:
         {
             "tenant_id": tribe.tenant_id,
             "tribe_id": tribe.id,
-            "name": tribe.name,
+            "name": tribe_display_name(tribe, user_id, locale),
             "role": membership.role,
             "personal": tribe.id == personal_tribe_id(user_id, tribe.tenant_id),
         }
@@ -289,7 +291,6 @@ def _send_invitation_mail(
     if not settings.email_host:
         return False
     try:
-        from app.utils.i18n import detect_language
         from app.utils.local_auth import send_tribe_invitation_email
 
         tribe_name = tribe_invitations.tribe_name(db, invitation.tribe_id)

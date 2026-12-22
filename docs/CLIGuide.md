@@ -319,6 +319,39 @@ record is listed under `not_queued` and stays linked. Reprocess it from the file
 Relinked documents were delivered when they were uploaded, so automatic processing does not deliver them again and
 sends no completion message, no review push and no webhook. This also applies when you reprocess them later.
 
+### `restore-check` — Check whether a restored database and its files belong together
+
+A database backup is one moment. A file backup reads for minutes or hours. Run this operator command in the restored,
+isolated copy before you trust it. It only reads.
+
+```bash
+docuelevate --format json restore-check \
+  --database-at 2026-12-22T02:55:00+00:00 \
+  --files-from 2026-12-22T02:00:00+00:00 --files-until 2026-12-22T02:50:00+00:00 \
+  --workdir /restored --expected-documents 41520
+```
+
+Take the times from the backups themselves, not from the schedule. All three need a time zone. `WORKDIR` stays the
+folder of the original installation, because the database stores those paths. `--workdir` is where the files are now.
+Count `--expected-documents` in another source from the same moment, for example a database dump. After restoring only a
+sample, list its document ids in a file and pass `--ids-from`.
+
+| Outcome | Exit code | Meaning |
+|---|---|---|
+| `match` | 0 | Every stored path was found, and every compared checksum is right. |
+| `time_gap` | 3 | The only differences are documents from the time between the two backups. |
+| `different` | 1 | Something is missing, empty, changed or outside the folder, the count is wrong, or no file could be read. |
+
+The report names document ids, never file names. These lines need an explanation:
+
+- `newer_than_files`: the record arrived after the file backup began, and its file is missing.
+- `newer_than_database`: a file without a record that is newer than the database. The document has to be uploaded again.
+- `missing`: also a document whose processed copy was written during the file backup, or that was purged from the trash
+  between the two backups. Look these ids up in the running installation.
+- `changed`: the original has another checksum than at upload. Unlocked copies of password-protected PDFs are left out,
+  because they keep the checksum of the protected file.
+- `without_path` and `without_record`: only notes. Old installations have both without any loss.
+
 ### `metadata-pilot` — Capped pilot for documents without metadata
 
 Operator command (#1604), run on the server (for example in the worker container), because it reads the database

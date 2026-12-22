@@ -152,8 +152,11 @@ Check the worker, shared storage, queue backlog, Beat and the
 ### Step 4: Verify the Installation
 
 Access the web interface at `http://localhost:8000` and complete the deployment
-wizard. Then create normal user accounts and follow the per-user onboarding
-journey. Multi-user isolation is enabled by default and unowned documents are
+wizard. It asks for the administrator's name and password; there is no default
+password. Then sign in and create an account for each person under **Users →
+Create Local Account**. People can sign up by themselves only after you have
+configured email delivery, because the address must be confirmed. Each person
+then follows the onboarding journey. Multi-user isolation is enabled by default and unowned documents are
 not visible to ordinary users.
 
 For automated or AI-operated installations, use the versioned

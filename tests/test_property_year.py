@@ -11,9 +11,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileRecord, PropertyYearSetting, TaxItem, UserContextProfile, UserIntegration
+from app.models import FileRecord, PropertyYearSetting, TaxItem, UserIntegration
 from app.utils import property_year as py
 from app.utils.binder import property_code
+from app.utils.projects import create_project
 from app.utils.tribe_scope import ensure_document_scope
 
 YEAR = 2026
@@ -27,7 +28,8 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _profile(db: Session, owner: str, *names: str) -> None:
-    db.add(UserContextProfile(owner_id=owner, objects=json.dumps([{"name": n, "kind": "rental"} for n in names])))
+    for name in names:
+        create_project(db, owner, name, kind="rental")
     db.commit()
 
 

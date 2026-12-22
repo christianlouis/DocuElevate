@@ -439,6 +439,7 @@ Google Drive, OneDrive, Nextcloud and WebDAV check the selected folder. S3 check
 with the configured prefix. An empty prefix result is valid.
 
 Local tests check the absolute path format only. The worker checks the actual mount and folder access during scanning.
+In the one-container image an administrator's test also checks that the folder exists and can be read.
 
 #### Local Watch Folders (including SMB/CIFS and NFS)
 

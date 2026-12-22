@@ -1,3 +1,12 @@
+## 2026-12-22 - Dropbox app secret passed through the browser (#1729, CodeQL 356)
+**Vulnerability:** The setup page wrote the app secret to `sessionStorage` and posted it back from the callback page, the
+admin page rendered the stored secret and refresh token, and the sign-in had no `state`, so a foreign code could be
+bound to someone's integration (login CSRF).
+**Learning:** A provider added before the server-side OAuth transactions existed was never moved over.
+**Prevention:** Start every OAuth sign-in with `store_pending_oauth` and finish it with `consume_pending_oauth`
+(`app/utils/oauth_transactions.py`). Pages get booleans such as `app_secret_set`, never the value.
+`tests/test_dropbox_oauth.py` checks the pages, a wrong and a reused state and a second user.
+
 ## 2026-12-22 - Carve-out handed over letters that were also addressed to the owner (#1142)
 **Vulnerability:** The recipient check only knows the people who have a profile. When the owner of the documents had none, a health or bank letter to the owner and one member counted as clearly the member's and was released for delivery without a review.
 **Learning:** "Exactly one person found" is only as good as the list of people searched for. A missing profile must not raise the certainty.

@@ -263,3 +263,7 @@ docker build --target lite -t docuelevate:lite .
 docker run -d --name delite -p 8000:8000 -v delite:/data docuelevate:lite
 python scripts/lite_smoke_test.py --password "$(docker exec delite cat /data/secrets/admin_password)"
 ```
+
+Run it again after `docker restart delite` with `--expect-files 1` to check that documents, users and secrets survive
+a restart. GitHub does both for every pull request that touches the app or the image
+(`.github/workflows/lite-smoke.yml`).

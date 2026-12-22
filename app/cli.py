@@ -21,6 +21,7 @@ db          Copy a local lite database to the full setup.
 
 import json
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -805,6 +806,66 @@ def relink_files_command(
             for key, ids in report.items()
         ]
     )
+
+
+@cli.command("restore-check", help=translate("cli.restore_help"))
+@click.option("--database-at", required=True, metavar="TIME", help=translate("cli.restore_database_at"))
+@click.option("--files-from", required=True, metavar="TIME", help=translate("cli.restore_files_from"))
+@click.option("--files-until", required=True, metavar="TIME", help=translate("cli.restore_files_until"))
+@click.option(
+    "--workdir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help=translate("cli.restore_workdir"),
+)
+@click.option("--expected-documents", type=click.IntRange(min=0), help=translate("cli.restore_expected"))
+@click.option(
+    "--ids-from", type=click.Path(exists=True, dir_okay=False, path_type=Path), help=translate("cli.restore_ids")
+)
+@click.option("--no-hashes", is_flag=True, help=translate("cli.restore_no_hashes"))
+@click.pass_context
+def restore_check_command(
+    ctx: click.Context,
+    database_at: str,
+    files_from: str,
+    files_until: str,
+    workdir: Path | None,
+    expected_documents: int | None,
+    ids_from: Path | None,
+    no_hashes: bool,
+) -> None:
+    """Compare a restored database with the restored files (#1663). Exit code 0: match, 3: time gap, 1: different."""
+    from app.config import settings
+    from app.utils.restore_check import DIFFERENT, TIME_GAP, RecoveryPoint, check_restore
+
+    try:
+        point = RecoveryPoint(*(datetime.fromisoformat(value) for value in (database_at, files_from, files_until)))
+        ids = {int(value) for value in ids_from.read_text("utf-8").split()} if ids_from else None
+    except ValueError as exc:
+        raise click.UsageError(translate("cli.restore_bad_input", error=str(exc))) from None
+    stored_workdir = Path(settings.workdir)
+    report = check_restore(
+        point,
+        workdir or stored_workdir,
+        stored_workdir,
+        expected_documents=expected_documents,
+        ids=ids,
+        hashes=not no_hashes,
+    )
+    result = {
+        "outcome": report.outcome,
+        "documents": report.documents,
+        "files_read": report.files,
+        "hashes_compared": report.hashes,
+        "count_checked": expected_documents is not None and ids is None,
+    }
+    if ctx.obj["fmt"] == "json":
+        counts = {name: len(found) for name, found in report.findings.items()}
+        _output({**result, "counts": counts, "file_ids": report.findings}, "json")
+    else:
+        rows = [*result.items(), *((name, len(found)) for name, found in report.findings.items())]
+        _print_table([{translate("cli.relink_result"): k, translate("cli.mislabelled_count"): v} for k, v in rows])
+        click.echo(translate(f"cli.restore_{report.outcome}"))
+    ctx.exit({DIFFERENT: 1, TIME_GAP: 3}.get(report.outcome, 0))
 
 
 @cli.command("repair-text")

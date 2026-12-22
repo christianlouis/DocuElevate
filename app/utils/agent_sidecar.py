@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -73,7 +74,12 @@ class TaxSummary:
 
 
 def sidecar_fields(
-    record: Any, *, base_url: str, tax: TaxSummary | None = None, now: datetime | None = None
+    record: Any,
+    *,
+    base_url: str,
+    tax: TaxSummary | None = None,
+    projects: Sequence[str] = (),
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Return the header fields in their fixed order (format 1), or an empty dict for level E."""
     view = agent_view(record)
@@ -97,7 +103,7 @@ def sidecar_fields(
             if tax
             else None
         ),
-        "projekt": None,
+        "projekt": "; ".join(projects) or None,
         "tags": view["tags"],
         "original": sanitize_filename(str(original).replace("\\", "/").rsplit("/", 1)[-1]) if original else None,
         "link": f"{base_url.rstrip('/')}/files/{int(record.id)}" if base_url else None,
@@ -130,10 +136,15 @@ def _yaml(fields: dict[str, Any]) -> str:
 
 
 def render_sidecar(
-    record: Any, *, base_url: str, tax: TaxSummary | None = None, now: datetime | None = None
+    record: Any,
+    *,
+    base_url: str,
+    tax: TaxSummary | None = None,
+    projects: Sequence[str] = (),
+    now: datetime | None = None,
 ) -> str | None:
     """Return the companion file text for *record*, or None when its level allows no file (``E``)."""
-    fields = sidecar_fields(record, base_url=base_url, tax=tax, now=now)
+    fields = sidecar_fields(record, base_url=base_url, tax=tax, projects=projects, now=now)
     if not fields:
         return None
     summary = None if getattr(record, "is_private", False) else agent_view(record).get("summary")

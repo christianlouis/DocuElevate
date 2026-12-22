@@ -12,7 +12,7 @@ from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import known_names, log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
-from app.utils.ai_provider import get_ai_provider, is_ai_provider_configured
+from app.utils.ai_provider import OllamaProvider, get_ai_provider, is_ai_provider_configured
 from app.utils.ai_quality import (
     allow_unbound_document,
     default_level,
@@ -44,6 +44,7 @@ from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing
     normalize_metadata,
     parse_metadata_json,
 )
+from app.utils.projects import assign_document
 from app.utils.protection import METADATA_KEY as PROTECTION_KEY
 from app.utils.protection import apply_automatic_level
 from app.utils.provider_limits import ProviderQuotaError
@@ -57,11 +58,38 @@ from app.utils.user_scope import has_file_role
 logger = logging.getLogger(__name__)
 
 
+def _sample_by_characters(text: str, max_tokens: int) -> tuple[str, int, int]:
+    """Keep the start and the end of a long document, cut at line ends, without a tokenizer.
+
+    Three characters per token is a careful estimate, so the request stays bounded.
+    """
+    char_limit = max_tokens * 3
+    if len(text) <= char_limit:
+        estimated = (len(text) + 2) // 3
+        return text, estimated, estimated
+    tail_size = char_limit // 8
+    marker = "\n\n[Document ending]\n"
+    head = text[: char_limit - tail_size - len(marker)]
+    tail = text[-tail_size:]
+    # Do not stop in the middle of a sentence, unless the document has no usable line breaks.
+    line_end = head.rfind("\n")
+    if line_end > len(head) // 2:
+        head = head[:line_end]
+    line_start = tail.find("\n")
+    if 0 <= line_start < len(tail) // 2:
+        tail = tail[line_start + 1 :]
+    sampled = head + marker + tail
+    return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
+
+
 def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[str, int, int]:
     """Fit long documents into the metadata prompt while retaining coverage."""
     if not text:
         return text, 0, 0
     max_tokens = max(1000, int(max_tokens))
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return _sample_by_characters(text, max_tokens)
     try:
         import tiktoken
 
@@ -83,17 +111,7 @@ def _sample_text_for_metadata(text: str, model: str, max_tokens: int) -> tuple[s
         sampled_tokens = encoding.encode("".join(parts))[:max_tokens]
         return encoding.decode(sampled_tokens), original_count, len(sampled_tokens)
     except Exception:  # noqa: BLE001
-        # A conservative character fallback keeps the LLM request bounded even
-        # when the optional tokenizer is unavailable.
-        char_limit = max_tokens * 3
-        if len(text) <= char_limit:
-            estimated = (len(text) + 2) // 3
-            return text, estimated, estimated
-        tail_size = char_limit // 8
-        marker = "\n\n[Document ending]\n"
-        head_size = char_limit - tail_size - len(marker)
-        sampled = text[:head_size] + marker + text[-tail_size:]
-        return sampled, (len(text) + 2) // 3, (len(sampled) + 2) // 3
+        return _sample_by_characters(text, max_tokens)
 
 
 def _task_choice(file_id: int | None, requested: str | None) -> tuple[str, dict[str, str] | None, str | None] | None:
@@ -216,6 +234,19 @@ def _store_protection_level(file_id: int | None, metadata: dict, raw_level: obje
         logger.warning("Could not store the protection level of file %s (%s)", file_id, type(exc).__name__)
 
 
+def _assign_projects(file_id: int | None, metadata: dict, text: str) -> None:
+    """Suggest or assign the owner's projects (#1564). A failure here never stops the pipeline."""
+    if file_id is None:
+        return
+    try:
+        with SessionLocal() as db:
+            record = db.get(FileRecord, file_id)
+            if record is not None and assign_document(db, record, metadata, text):
+                db.commit()
+    except Exception as exc:  # noqa: BLE001 - projects are optional
+        logger.warning("Could not assign file %s to projects (%s)", file_id, type(exc).__name__)
+
+
 def _describe_pictures(
     task_id: str, filename: str, file_id: int | None, own: dict | None, model: str
 ) -> tuple[ImageDescription | None, str | None]:
@@ -242,10 +273,20 @@ def _describe_pictures(
     code = (language or "en").strip().lower()[:2]
     try:
         provider = build_user_provider(own) if own else get_ai_provider()
+        vision_model = settings.image_description_model or model
+        if isinstance(provider, OllamaProvider) and not provider.sees_images(vision_model):
+            log_task_progress(
+                task_id,
+                "describe_images",
+                "skipped",
+                translate("image_description.no_vision", model=vision_model),
+                file_id=file_id,
+            )
+            return None, original_name
         description = describe_document(
             path,
             provider,
-            settings.image_description_model or model,
+            vision_model,
             original_name=original_name,
             language=LANGUAGE_NAMES.get(code, code),
         )
@@ -510,6 +551,7 @@ def extract_metadata_with_gpt(
         _store_facts(file_id, metadata, raw_facts)
         _store_tax(file_id, metadata, raw_tax)
         _store_protection_level(file_id, metadata, raw_level)
+        _assign_projects(file_id, metadata, cleaned_text)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(
             task_id, "extract_metadata_with_gpt", "success", "Metadata extracted, queuing embed task", file_id=file_id

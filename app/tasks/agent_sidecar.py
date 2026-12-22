@@ -38,6 +38,7 @@ from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
+from app.utils.projects import names_for_file
 from app.utils.protection import LEVEL_E
 
 logger = logging.getLogger(__name__)
@@ -203,7 +204,9 @@ def deliver_agent_sidecar(
         itype = str(integration.integration_type)
         creds = _credentials(integration)
         cfg = resolve_destination_config(itype, raw_cfg, record)
-        text = render_sidecar(record, base_url=_base_url(), tax=_tax_summary(db, file_id))
+        text = render_sidecar(
+            record, base_url=_base_url(), tax=_tax_summary(db, file_id), projects=names_for_file(db, record)
+        )
         withdraw = text is None and _was_written(db, file_id, step)
         if withdraw:
             text = withdrawn_sidecar(record)  # level E (#1577): take back what an earlier delivery wrote
@@ -334,11 +337,11 @@ def deliver_context_file(self: Any, owner_id: str) -> dict[str, Any]:
 
     The calendar address is never part of the file. Idempotent: uploads overwrite.
     """
-    from app.utils.context_profile import CONTEXT_FILE, get_profile, render_context_markdown
+    from app.utils.context_profile import CONTEXT_FILE, context_view, render_context_markdown
 
     task_id = self.request.id or "context"
     with SessionLocal() as db:
-        text = render_context_markdown(get_profile(db, owner_id))
+        text = render_context_markdown(context_view(db, owner_id))
         ids = [
             int(row.id)
             for row in db.query(UserIntegration.id)

@@ -280,7 +280,7 @@ class TestOnboardingAPI:
             {
                 "tenant_id": DEFAULT_TENANT_ID,
                 "tribe_id": personal.id,
-                "name": f"Personal space for {_TEST_USER['sub']}",
+                "name": "My personal space",
                 "role": "admin",
                 "is_personal": True,
             }

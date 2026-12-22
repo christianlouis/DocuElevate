@@ -2783,11 +2783,78 @@ class FileShare(Base):
     __table_args__ = (UniqueConstraint("file_id", "shared_with_user_id", name="uq_file_share_file_user"),)
 
 
+class Project(Base):
+    """Something documents belong to besides person and folder, e.g. a house or a renovation (#1564).
+
+    A project belongs to one person and has no login. ``status`` is ``suggested`` (found in the documents, waits
+    for a yes), ``active``, ``archived`` or ``dismissed`` (a no; the same suggestion does not come back). The
+    properties of the context profile (#1579) are the projects of the kinds ``rental`` and ``own_use``.
+    ``suggestion_key`` is the normalised address a suggestion came from.
+    """
+
+    __tablename__ = "projects"
+    __table_args__ = (UniqueConstraint("owner_id", "suggestion_key", name="uq_projects_owner_suggestion"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    kind = Column(String(12), nullable=False, default="other", server_default="other")
+    address = Column(String(300), nullable=True)
+    description = Column(Text, nullable=True)
+    status = Column(String(12), nullable=False, default="active", server_default="active", index=True)
+    source = Column(String(12), nullable=False, default="user", server_default="user")
+    suggestion_key = Column(String(200), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class ProjectIdentifier(Base):
+    """A mark by which documents of a project are recognised (#1564).
+
+    ``kind`` is ``address``, ``name``, ``person``, ``sender`` or ``number``. ``confirmed`` and ``rejected`` count
+    the person's own decisions on documents this mark led to; they decide whether it may assign by itself.
+    """
+
+    __tablename__ = "project_identifiers"
+    __table_args__ = (UniqueConstraint("project_id", "kind", "value_key", name="uq_project_identifiers_value"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(10), nullable=False)
+    value = Column(String(200), nullable=False)
+    value_key = Column(String(200), nullable=False, index=True)
+    source = Column(String(12), nullable=False, default="user", server_default="user")
+    confirmed = Column(Integer, nullable=False, default=0, server_default="0")
+    rejected = Column(Integer, nullable=False, default=0, server_default="0")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ProjectDocument(Base):
+    """A document of a project (#1564): ``suggested``, ``confirmed`` or ``rejected``.
+
+    ``source`` is ``user`` when the person decided and ``rule`` when a mark led here. ``reason`` is a JSON list
+    of the marks (kind and value) that matched.
+    """
+
+    __tablename__ = "project_documents"
+    __table_args__ = (UniqueConstraint("project_id", "file_id", name="uq_project_documents_project_file"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(12), nullable=False, default="suggested", server_default="suggested", index=True)
+    source = Column(String(12), nullable=False, default="rule", server_default="rule")
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class UserContextProfile(Base):
     """What an agent needs to sort a person's documents (#1579): calendar, employer, business, objects.
 
     ``calendar_ics_url`` is encrypted with ``app.utils.encryption`` and never returned by the API; DocuElevate
-    stores only the address, no appointments. ``employer_reimburses`` and ``objects`` are JSON lists.
+    stores only the address, no appointments. ``employer_reimburses`` is a JSON list. ``objects`` is no longer
+    used: properties are projects now (#1564); the old values stay as a way back.
     """
 
     __tablename__ = "user_context_profiles"

@@ -6,8 +6,13 @@ document is for. Every signal is explainable and deterministic; no AI is used.
 Signals:
 - **strong**: a name, alias or household label in the address block (the top
   of the first page), an e-mail address, or a customer/contract/insurance
-  identifier anywhere in the text.
-- **weak**: a name or alias elsewhere in the text, or a postal address line.
+  identifier of at least ``MIN_STRONG_IDENTIFIER`` characters.
+- **weak**: a name or alias elsewhere in the text, a shorter identifier, or a
+  postal address line.
+
+Rows of an exported table (call lists, transaction logs) say who somebody dealt
+with, not whom the document is for, so names in them are no signal. Identifiers
+must stand alone: digits inside a longer number are no match.
 
 Decisions (Christian, 2026-11-30, recorded on #1142):
 - ``auto``: exactly one person with a strong signal.
@@ -26,9 +31,12 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-CLASSIFIER_VERSION = 1
+CLASSIFIER_VERSION = 2
 ADDRESS_ZONE_CHARS = 1200
 MAX_TEXT_CHARS = 60000
+# Shorter numbers turn up by chance in price lists, statistics and terms of use.
+MIN_STRONG_IDENTIFIER = 8
+TABLE_ROW_SEPARATORS = 3
 
 SENSITIVE_HEALTH = re.compile(
     r"\b(arzt|ärzt|praxis|klinik|krankenhaus|befund|diagnose|rezept|krankenkasse|krankenversicherung|"
@@ -97,6 +105,23 @@ def _compact(text: str) -> str:
     return re.sub(r"[^0-9a-z]", "", _fold(text))
 
 
+def _without_table_rows(text: str) -> str:
+    """Drop the rows of ``;`` separated exports."""
+    return "\n".join(line for line in text.splitlines() if line.count(";") < TABLE_ROW_SEPARATORS)
+
+
+def _identifier_pattern(identifier: str) -> re.Pattern[str] | None:
+    """Match *identifier*, but not as part of a longer number or word.
+
+    A long identifier may be printed with spaces or punctuation inside, a short one must appear in one piece.
+    """
+    chars = _compact(identifier)
+    if len(chars) < 5:
+        return None
+    gap = r"[ ./-]{0,3}" if len(chars) >= MIN_STRONG_IDENTIFIER else ""
+    return re.compile(r"(?<![0-9a-z])" + gap.join(map(re.escape, chars)) + r"(?![0-9a-z])")
+
+
 def _name_pattern(name: str) -> re.Pattern[str] | None:
     words = [w for w in re.split(r"[\s,]+", _fold(name)) if w]
     if not words:
@@ -125,8 +150,8 @@ def classify(text: str, profiles: list[Profile], document_type: str | None = Non
     """Decide whom the document with *text* is for."""
     text = (text or "")[:MAX_TEXT_CHARS]
     folded = _fold(text)
-    zone = _fold(text[:ADDRESS_ZONE_CHARS])
-    compact = _compact(text)
+    prose = _fold(_without_table_rows(text))
+    zone = _fold(_without_table_rows(text[:ADDRESS_ZONE_CHARS]))
     category = category_of(text, document_type)
 
     strong: dict[str, list[dict[str, str]]] = {}
@@ -145,15 +170,16 @@ def classify(text: str, profiles: list[Profile], document_type: str | None = Non
             if pattern.search(zone):
                 note(strong, profile, "name_in_address", name)
                 household_hit = household_hit or profile.kind == "household"
-            elif pattern.search(folded):
+            elif pattern.search(prose):
                 note(weak, profile, "name_in_text", name)
         for email in profile.emails:
             if email and _fold(email) in folded:
                 note(strong, profile, "email", email)
         for identifier in profile.identifiers:
-            ident = _compact(identifier)
-            if len(ident) >= 5 and ident in compact:
-                note(strong, profile, "identifier", identifier)
+            ident = _identifier_pattern(identifier)
+            if ident is not None and ident.search(folded):
+                certain = len(_compact(identifier)) >= MIN_STRONG_IDENTIFIER
+                note(strong if certain else weak, profile, "identifier", identifier)
         for address in profile.addresses:
             line = _fold(address).strip()
             if len(line) >= 6 and line in folded:

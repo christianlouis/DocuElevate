@@ -10,7 +10,6 @@ from time import monotonic
 from app.config import settings
 from app.utils.ai_provider import (
     AzureOpenAIProvider,
-    OllamaProvider,
     OpenAIProvider,
     OpenRouterProvider,
     PortkeyProvider,
@@ -135,7 +134,7 @@ def correct_pages(pages: list[Page], own: dict[str, str] | None, deadline: float
     # Each factory builds a fresh provider. Disable SDK retries for this
     # optional call only. The other adapters forward options to LiteLLM.
     options = {"max_tokens": 1450}
-    if isinstance(provider, (OpenAIProvider, AzureOpenAIProvider, OllamaProvider, OpenRouterProvider, PortkeyProvider)):
+    if isinstance(provider, (OpenAIProvider, AzureOpenAIProvider, OpenRouterProvider, PortkeyProvider)):
         provider._client = provider._client.with_options(max_retries=0)
         if isinstance(provider, (OpenAIProvider, AzureOpenAIProvider)):
             options = {"max_completion_tokens": 1450}

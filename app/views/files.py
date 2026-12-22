@@ -574,6 +574,19 @@ def _settle_finished_summary(
     step_summary["total_main_steps"] = max(step_summary.get("total_main_steps", 0), main["success"] + main["skipped"])
 
 
+def _only_ai_skipped(db: Session, file_id: int) -> bool:
+    """Return whether nothing but AI steps was skipped and no AI is set up, so the document lacks nothing."""
+    from app.models import FileProcessingStep
+    from app.utils.ai_provider import is_ai_provider_configured
+
+    if is_ai_provider_configured():
+        return False
+    rows = db.query(FileProcessingStep.step_name).filter(
+        FileProcessingStep.file_id == file_id, FileProcessingStep.status == "skipped"
+    )
+    return {normalize_stage_name(row.step_name) for row in rows} <= {"extract_metadata_with_gpt", "compute_embedding"}
+
+
 @router.get("/files/{file_id}/process")
 @require_login
 def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_db)):
@@ -696,6 +709,7 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
                 "gpt_metadata": gpt_metadata,
                 "flow_data": flow_data,
                 "step_summary": step_summary,
+                "only_ai_skipped": _only_ai_skipped(db, file_id),
                 "pipeline_info": pipeline_info,
                 "encrypted_pdf_password_required": encrypted_pdf_password_required,
             },
@@ -905,30 +919,46 @@ def _compute_processing_flow(logs, pipeline_steps=None, destination_labels=None,
     """
     from app.utils.pdf_security import ENCRYPTED_PDF_ERROR_CODE
 
+    def stage_label(key: str) -> str:
+        return translate(f"file_processing.stage_{key}", locale)
+
     # Define the full catalogue of main processing stages
     stages = {
-        "convert_to_pdf": {"label": "Convert to PDF", "next": ["check_for_duplicates", "create_file_record"]},
-        "check_for_duplicates": {"label": "Check for Duplicates", "next": ["create_file_record"]},
-        "create_file_record": {"label": "Create File Record", "next": ["check_text"]},
+        "convert_to_pdf": {
+            "label": stage_label("convert_to_pdf"),
+            "next": ["check_for_duplicates", "create_file_record"],
+        },
+        "check_for_duplicates": {"label": stage_label("check_for_duplicates"), "next": ["create_file_record"]},
+        "create_file_record": {"label": stage_label("create_file_record"), "next": ["check_text"]},
         "check_text": {
-            "label": "Check Embedded Text",
+            "label": stage_label("check_text"),
             "next": ["extract_text", "clean_scan", "process_with_ocr"],
         },
-        "extract_text": {"label": "Extract Text (Local)", "next": ["extract_metadata_with_gpt"]},
+        "extract_text": {"label": stage_label("extract_text"), "next": ["extract_metadata_with_gpt"]},
         "clean_scan": {"label": translate("scan_cleanup.label", locale), "next": ["process_with_ocr"]},
         "process_with_ocr": {
-            "label": "OCR Processing",
+            "label": stage_label("process_with_ocr"),
             "next": ["extract_metadata_with_gpt"],
         },
         "repair_text": {"label": translate("text_repair.label", locale), "next": ["extract_metadata_with_gpt"]},
-        "extract_metadata_with_gpt": {"label": "Extract Metadata (GPT)", "next": ["embed_metadata_into_pdf"]},
-        "embed_metadata_into_pdf": {"label": "Embed Metadata into PDF", "next": ["finalize_document_storage"]},
+        "extract_metadata_with_gpt": {
+            "label": stage_label("extract_metadata_with_gpt"),
+            "next": ["embed_metadata_into_pdf"],
+        },
+        "embed_metadata_into_pdf": {
+            "label": stage_label("embed_metadata_into_pdf"),
+            "next": ["finalize_document_storage"],
+        },
         "finalize_document_storage": {
-            "label": "Finalize & Queue Distribution",
+            "label": stage_label("finalize_document_storage"),
             "next": ["send_to_all_destinations", "compute_embedding"],
         },
-        "send_to_all_destinations": {"label": "Upload to Destinations", "next": [], "has_branches": True},
-        "compute_embedding": {"label": "Compute Embedding", "next": []},
+        "send_to_all_destinations": {
+            "label": stage_label("send_to_all_destinations"),
+            "next": [],
+            "has_branches": True,
+        },
+        "compute_embedding": {"label": stage_label("compute_embedding"), "next": []},
     }
 
     # Filter out deduplication step if not enabled or if not showing it

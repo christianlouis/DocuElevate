@@ -43,7 +43,7 @@ steuer:
   zweck: null
   anteil: null
   status: "confirmed"
-projekt: null
+projekt: "Gartenweg 5"
 tags: ["Strom", "Energie"]
 original: "scan 001.pdf"
 link: "https://docs.example.com/files/4711"
@@ -63,7 +63,7 @@ Abschlagsrechnung für Strom. Fällig am 15. November.
 | `betrag`, `waehrung` | The first amount found, as written in the document, and its currency code when it is clear. |
 | `schutzstufe` | The [protection level](ProtectionLevels.md). `A` to `D1`: header and description. `D2` or `null` (not classified yet): header only. |
 | `steuer` | The document's tax entry (year, category, status); `zweck` and `anteil` follow with #1581. |
-| `projekt` | Reserved, always `null` for now. |
+| `projekt` | Names of your [projects](Projects.md) this document belongs to, separated by `; `, or `null`. Suggestions you have not confirmed are left out. |
 | `tags`, `original`, `link` | Tags, the uploaded file name and the address of the document in DocuElevate. |
 | `aktualisiert` | When the file was written (UTC). |
 

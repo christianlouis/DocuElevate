@@ -75,8 +75,10 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
       <!-- Upload controls -->
       <div class="flex-1 space-y-3">
         <p class="text-sm text-gray-600 dark:text-gray-400">
+          {% if home_mode() %}{{ _("profile.avatar_upload_hint_home") }}{% else %}
           {% set gravatar_anchor %}<a href="https://gravatar.com" class="underline" target="_blank" rel="noopener noreferrer" aria-label="{{ _('profile.gravatar_link') }} (opens in new tab)">{{ _("profile.gravatar_link") }}</a>{% endset %}
           {{ _("profile.avatar_upload_hint", gravatar=gravatar_anchor) | safe }}
+          {% endif %}
         </p>
         <label
           for="avatar-input"
@@ -762,7 +764,7 @@ function profileSettings() {
         }
         this.avatarUrl = data.avatar_url;
         this.hasCustomAvatar = false;
-        this._showBanner('Custom avatar removed. Gravatar is now shown.', false);
+        this._showBanner('Custom avatar removed.', false);
       } catch (_e) {
         this._showBanner('Network error — please try again.', true);
       }

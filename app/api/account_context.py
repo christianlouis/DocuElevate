@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import UserContextProfile
-from app.utils.context_profile import ContextProfileError, apply_update, get_profile, public_view
+from app.utils.context_profile import ContextProfileError, apply_update, clean_objects, context_view, get_profile
+from app.utils.projects import ProjectError, replace_property_objects
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 
 class ContextObject(BaseModel):
-    """An object such as a rented flat; replaced by projects (#1564) once they exist."""
+    """A property such as a rented flat; stored as a project of the kind rental or own_use (#1564)."""
 
     name: str = Field(..., max_length=120)
     address: str = Field(default="", max_length=300)
@@ -53,7 +54,7 @@ def _owner(request: Request) -> str:
 @require_login
 def get_context(request: Request, db: DbSession) -> dict[str, Any]:
     """Return the caller's context profile (empty values when none is stored)."""
-    return public_view(get_profile(db, _owner(request)))
+    return context_view(db, _owner(request))
 
 
 @router.put("")
@@ -79,11 +80,13 @@ def save_context(db: Session, owner: str, body: ContextProfileBody) -> dict[str,
         db.add(profile)
     try:
         apply_update(profile, data)
-    except ContextProfileError as exc:
+        if "objects" in data:
+            replace_property_objects(db, owner, clean_objects(data["objects"]))
+    except (ContextProfileError, ProjectError) as exc:
         db.rollback()
         raise HTTPException(status_code=422, detail=str(exc)) from None
     db.commit()
     from app.tasks.agent_sidecar import queue_context_mirror
 
     queue_context_mirror(owner)
-    return public_view(profile)
+    return context_view(db, owner)

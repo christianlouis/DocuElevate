@@ -128,6 +128,9 @@ def chunk_text(
     if size <= 0 or overlap < 0 or overlap >= size:
         raise ValueError("vector chunk overlap must be non-negative and smaller than chunk size")
 
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return _character_chunks(normalized, size, overlap)
     try:
         return _token_chunks(normalized, model, size, overlap)
     except Exception as exc:

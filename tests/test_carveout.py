@@ -65,6 +65,28 @@ class TestClassify:
     def test_nothing_is_unmatched(self):
         assert classify(_letter("Herrn Max Muster"), PROFILES).decision == "unmatched"
 
+    def test_call_list_is_for_nobody(self):
+        """A phone export of the owner names the people they called."""
+        rows = "sep=;\nTyp; Datum; Name; Rufnummer; Dauer\n1;23.01.2018 17:14;Julia Krakau;0170000000;00:01"
+        assert classify(rows, PROFILES).decision == "unmatched"
+
+    @pytest.mark.parametrize(
+        ("line", "decision"),
+        [
+            ("Kundennummer 14123", "review"),
+            ("Kundennummer: 14 123", "unmatched"),
+            ("Artikel 9914123", "unmatched"),
+            ("Betrag 141 23,00 EUR, Stand 14.12.3000", "unmatched"),
+        ],
+    )
+    def test_short_identifier_is_only_a_hint(self, line, decision):
+        profile = Profile(label="Julia", user_id="julia", identifiers=["14123"])
+        assert classify(_letter("Herrn Max Muster", BODY + "\n" + line), [profile]).decision == decision
+
+    def test_long_identifier_inside_a_longer_number_is_no_match(self):
+        text = _letter("Kundenservice", BODY + "\nReferenz 99KV1234567890")
+        assert classify(text, PROFILES).decision == "unmatched"
+
     def test_category(self):
         assert category_of("Kontoauszug Nr. 5") == "finance"
         assert category_of("Rechnung", document_type="Arztrechnung") == "health"

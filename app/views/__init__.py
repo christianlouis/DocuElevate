@@ -40,6 +40,7 @@ from app.views.pipelines import router as pipelines_router  # Processing pipelin
 from app.views.plans import router as plans_router  # Admin Plan Designer
 from app.views.privacy_rules import router as privacy_rules_router
 from app.views.profile import router as profile_router  # User self-service profile
+from app.views.projects import router as projects_router  # Projects (#1564)
 from app.views.qr_login import router as qr_login_router  # QR code mobile login
 from app.views.queue import router as queue_router
 from app.views.scanner_setup import router as scanner_setup_router  # Scanner setup guide
@@ -110,6 +111,7 @@ router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scann
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
 router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
 router.include_router(context_profile_router)  # /account/context (#1579)
+router.include_router(projects_router)  # /projects (#1564)
 router.include_router(financial_accounts_router)  # /account/financial-accounts (#1629)
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>

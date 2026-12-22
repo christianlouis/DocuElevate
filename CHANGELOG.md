@@ -10,6 +10,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.52 (2026-12-22)
+
+### Bug Fixes
+
+- **carveout**: Do not take call lists and chance numbers for recipients
+  ([#1803](https://github.com/christianlouis/DocuElevate/pull/1803),
+  [`57c4d7f`](https://github.com/christianlouis/DocuElevate/commit/57c4d7f549eb6b965b58487b269a064fe4af1b28))
+
+### Features
+
+- **home**: Finish home installations, Paperless rescans and local AI
+  ([#1807](https://github.com/christianlouis/DocuElevate/pull/1807),
+  [`dae6969`](https://github.com/christianlouis/DocuElevate/commit/dae6969819a64d9fa3df6762dad77b10a142c027))
+
+
+## v0.274.51 (2026-12-22)
+
+### Features
+
+- **projects**: Collect the documents of a house or another matter
+  ([#1798](https://github.com/christianlouis/DocuElevate/pull/1798),
+  [`5c18349`](https://github.com/christianlouis/DocuElevate/commit/5c183496bfed78dbdf211db000eb569aced9e29e))
+
+
+## v0.274.50 (2026-12-22)
+
+### Bug Fixes
+
+- **dropbox**: Keep the app secret on the server during sign-in
+  ([#1799](https://github.com/christianlouis/DocuElevate/pull/1799),
+  [`d07d01d`](https://github.com/christianlouis/DocuElevate/commit/d07d01d2f40cd1c7dcd6bdf8f70c1c5ea03efd6b))
+
+
+## v0.274.49 (2026-12-22)
+
+### Features
+
+- **tribes**: Invitation page, first login, welcome and app access for members
+  ([#1795](https://github.com/christianlouis/DocuElevate/pull/1795),
+  [`8741ae4`](https://github.com/christianlouis/DocuElevate/commit/8741ae448d0baef4232fcff93b95a14ddc11fdf8))
+
+
 ## v0.274.48 (2026-12-22)
 
 ### Bug Fixes

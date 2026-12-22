@@ -80,15 +80,12 @@ async def dropbox_setup_page(
                     "folder_path": folder_path,
                     # Only expose the public app key (not the secret) when global creds are allowed
                     "app_key_value": settings.dropbox_app_key if global_creds_available else "",
-                    "app_secret_value": "",
-                    "refresh_token_value": "",
                     "global_creds_available": global_creds_available,
                     "callback_url": callback_url,
                 },
             )
 
     # ── Admin / global mode ──────────────────────────────────────────────────
-    # This page renders the global app secret and refresh token.
     require_admin_when_auth_enabled(request)
     is_configured = bool(settings.dropbox_app_key and settings.dropbox_app_secret and settings.dropbox_refresh_token)
 
@@ -99,8 +96,9 @@ async def dropbox_setup_page(
             "user_mode": False,
             "is_configured": is_configured,
             "app_key_value": settings.dropbox_app_key or "",
-            "app_secret_value": settings.dropbox_app_secret if settings.dropbox_app_secret else "",
-            "refresh_token_value": settings.dropbox_refresh_token if settings.dropbox_refresh_token else "",
+            # Never render the secret or the refresh token. The booleans say whether they are set.
+            "app_secret_set": bool(settings.dropbox_app_secret),
+            "refresh_token_set": bool(settings.dropbox_refresh_token),
             "folder_path": settings.dropbox_folder or "/Documents/Uploads",
             "integration_id": integration_id,
             "integration_name": None,
@@ -125,17 +123,14 @@ async def dropbox_callback(request: Request, code: str = None, error: str = None
             "dropbox_callback_error.html", {"request": request, "error": "No authorization code received from Dropbox"}
         )
 
-    # Display the processing page with automatic token exchange
-    # Note: We provide empty strings for app_key_value and app_secret_value
-    # to prevent overriding what's in sessionStorage
+    # The page posts code and state back once; the server exchanges them and saves the result.
+    started = request.session.get("dropbox_oauth") or {}
     return templates.TemplateResponse(
         "dropbox_callback.html",
         {
             "request": request,
             "code": code,
-            "app_key_value": "",  # The callback will prioritize sessionStorage values
-            "app_secret_value": "",  # The callback will prioritize sessionStorage values
-            "folder_path": "",  # The callback will prioritize sessionStorage values
-            "callback_url": _get_dropbox_callback_url(request),
+            "state": request.query_params.get("state", ""),
+            "integration_id": started.get("integration_id"),
         },
     )
