@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.30 (2026-12-22)
+
+### Bug Fixes
+
+- **mcp**: Keep searches from exhausting memory and pages from overlapping
+  ([#1770](https://github.com/christianlouis/DocuElevate/pull/1770),
+  [`95b6809`](https://github.com/christianlouis/DocuElevate/commit/95b68095cfab7b53f8d7f00d0daf171eb659b633))
+
+
 ## v0.274.29 (2026-12-22)
 
 ### Features
