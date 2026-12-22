@@ -79,6 +79,7 @@ from app.api.search import router as search_router
 from app.api.separator_sheets import router as separator_sheets_router
 from app.api.sessions import router as sessions_router
 from app.api.settings import router as settings_router
+from app.api.setup_interview import router as setup_interview_router  # Guided setup (#1607)
 from app.api.sftp_intake import router as sftp_intake_router
 from app.api.shared_links import public_router as shared_links_public_router
 from app.api.shared_links import router as shared_links_router
@@ -195,6 +196,7 @@ router.include_router(properties_router)
 router.include_router(receipt_session_router)
 router.include_router(archive_sort_router)
 router.include_router(calendar_feed_router)
+router.include_router(setup_interview_router)
 router.include_router(topic_folders_router)
 router.include_router(account_context_router)
 router.include_router(financial_accounts_router)

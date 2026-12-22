@@ -25,6 +25,7 @@ from app.views.financial_accounts import router as financial_accounts_router  # 
 # Import all the view routers
 from app.views.general import router as general_router
 from app.views.google_drive import router as google_drive_router
+from app.views.guided_setup import router as guided_setup_router  # Guided setup (#1607)
 from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
@@ -116,6 +117,7 @@ router.include_router(financial_accounts_router)  # /account/financial-accounts 
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)
+router.include_router(guided_setup_router)  # Guided setup (/setup/guided)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
 router.include_router(devices_router)  # Mobile devices dashboard

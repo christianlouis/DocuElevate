@@ -72,6 +72,9 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         # The month's account checklist, without documents or amounts (browser extension, #1631)
         ("GET", r"/api/receipt-months/\d{4}-\d{2}/statements", "profile:read"),
         ("PUT", r"/api/account/context", "profile:write"),
+        # The guided setup (#1611); confirming the folders stays with the person
+        ("GET", r"/api/onboarding/interview", "profile:read"),
+        ("PUT", r"/api/onboarding/interview", "profile:write"),
         # questions to the user
         ("GET,POST", r"/api/agent-questions", "questions:write"),
         # upload
