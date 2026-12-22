@@ -70,12 +70,44 @@
             </select>
             <button type="button" x-show="member.without_login" @click="giveAccess(member)" :disabled="busy"
                     class="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">{{ _("tribe_manage.give_access") }}</button>
+            <button type="button" x-show="member.without_login" @click="openApp(member)" :disabled="busy"
+                    class="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">{{ _("tribe_manage.app") }}</button>
             <button type="button" @click="removeMember(member)" :disabled="busy"
                     class="text-sm text-red-600 hover:text-red-800 disabled:opacity-50">{{ _("tribe_manage.remove") }}</button>
           </div>
         </li>
       </template>
     </ul>
+
+    {# App for a member without a login (#1626) #}
+    <div x-show="app.member" x-cloak class="mt-4 rounded-md border border-indigo-200 p-4 dark:border-indigo-800" role="region" aria-labelledby="app-heading">
+      <h3 id="app-heading" class="font-semibold text-gray-900 dark:text-white" x-text="i18n.appTitle.replace('{person}', () => memberName(app.member))"></h3>
+      <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ _("tribe_manage.app_intro") }}</p>
+      <div x-show="app.devices.length" class="mt-3">
+        <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ _("tribe_manage.app_devices") }}</h4>
+        <ul class="mt-1 space-y-1">
+          <template x-for="device in app.devices" :key="device.token_id">
+            <li class="flex items-center gap-3 text-sm">
+              <span class="min-w-0 truncate" x-text="device.device_name"></span>
+              <button type="button" @click="disconnectApp(device)" :disabled="busy" class="text-red-600 hover:text-red-800 disabled:opacity-50">{{ _("tribe_manage.app_disconnect") }}</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+      <div class="mt-3" aria-live="polite">
+        <div x-show="app.state === 'pending'">
+          <img :src="app.svg" width="224" height="224" alt="{{ _('tribe_manage.app_qr_alt') }}" class="rounded-lg bg-white p-3">
+          <p class="mt-2 text-sm text-gray-600 dark:text-gray-300" x-text="i18n.appCountdown.replace('{seconds}', app.seconds)"></p>
+        </div>
+        <p x-show="app.state === 'claimed'" class="text-sm font-medium text-green-800">{{ _("tribe_manage.app_connected") }}</p>
+        <p x-show="app.state === 'expired'" class="text-sm text-gray-600 dark:text-gray-300">{{ _("tribe_manage.app_expired") }}</p>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-3">
+        <button type="button" x-show="app.state !== 'pending'" @click="showAppCode()" :disabled="busy"
+                class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{{ _("tribe_manage.app_show_code") }}</button>
+        <button type="button" @click="closeApp()" class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800 hover:bg-gray-50">{{ _("tribe_manage.app_close") }}</button>
+      </div>
+    </div>
   </section>
 
   {# ── Invitations ───────────────────────────────────────────────────── #}
@@ -258,6 +290,9 @@ function tribeManage() {
     "confirmRole": _("tribe_manage.confirm_role"),
     "confirmRevoke": _("tribe_manage.confirm_revoke"),
     "confirmKeyRemove": _("tribe_manage.confirm_key_remove"),
+    "appTitle": _("tribe_manage.app_title", person="{person}"),
+    "appCountdown": _("tribe_manage.app_countdown", seconds="{seconds}"),
+    "appConfirmDisconnect": _("tribe_manage.app_confirm_disconnect"),
     "accepted": _("tribe_manage.status_accepted"),
     "revoked": _("tribe_manage.status_revoked"),
     "expired": _("tribe_manage.status_expired"),
@@ -267,7 +302,8 @@ function tribeManage() {
 
   return {
     members: [], invitations: [], key: null, busy: false, notice: '', noticeError: false,
-    draft: { invitee_id: '', role: 'member' }, inviteLink: '',
+    draft: { invitee_id: '', role: 'member' }, inviteLink: '', i18n,
+    app: { member: null, devices: [], state: '', svg: '', seconds: 0, challenge: null, timer: null },
     aiDefault: 'inherit', aiPolicy: 'default_on', topicsText: '', filingStructure: 'simple',
     keyForm: { provider: '', model: '', api_key: '' },
 
@@ -357,6 +393,62 @@ function tribeManage() {
         const body = { invitee_id: member.user_id, role: member.role };
         mailed = !!(await this.request(api + '/invitations', { method: 'POST', body })).email_sent;
       }, () => (mailed ? i18n.mailSent : i18n.accessMailNotSent));
+    },
+
+    memberName(member) { return member ? (member.display_name || member.user_id) : ''; },
+
+    appUrl(rest) { return api + '/members/' + this.app.member.membership_id + rest; },
+
+    async openApp(member) {
+      this.closeApp();
+      this.app.member = member;
+      await this.loadDevices();
+    },
+
+    async loadDevices() {
+      try { this.app.devices = await this.request(this.appUrl('/devices')); }
+      catch (e) { this.say(i18n.failed + ' ' + e.message, true); }
+    },
+
+    closeApp() {
+      clearInterval(this.app.timer);
+      this.app = { member: null, devices: [], state: '', svg: '', seconds: 0, challenge: null, timer: null };
+    },
+
+    async showAppCode() {
+      this.busy = true;
+      try {
+        const code = await this.request(this.appUrl('/app-login'), { method: 'POST' });
+        clearInterval(this.app.timer);
+        Object.assign(this.app, { state: 'pending', svg: code.qr_code_svg, seconds: code.ttl_seconds, challenge: code.challenge_id });
+        this.app.timer = setInterval(() => this.watchAppCode(), 1000);
+      } catch (e) {
+        this.say(i18n.failed + ' ' + e.message, true);
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async watchAppCode() {
+      const challenge = this.app.challenge;
+      this.app.seconds = Math.max(0, this.app.seconds - 1);
+      if (this.app.seconds % 3 !== 0) return;
+      let state = this.app.seconds ? 'pending' : 'expired';
+      try { state = (await this.request('/api/qr-auth/challenge/' + challenge + '/status')).status; }
+      catch (e) { /* the next second tries again */ }
+      if (this.app.challenge !== challenge || this.app.state !== 'pending' || state === 'pending') return;
+      clearInterval(this.app.timer);
+      this.app.state = state === 'claimed' ? 'claimed' : 'expired';
+      this.app.svg = '';
+      if (state === 'claimed') await this.loadDevices();
+    },
+
+    disconnectApp(device) {
+      if (!window.confirm(i18n.appConfirmDisconnect)) return;
+      return this.run(async () => {
+        await this.request(this.appUrl('/devices/' + device.token_id), { method: 'DELETE' });
+        await this.loadDevices();
+      });
     },
 
     invite() {

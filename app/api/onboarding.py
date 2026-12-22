@@ -230,6 +230,7 @@ def get_onboarding_status(request: Request, db: DbSession) -> dict[str, Any]:
 
     # A paused integration is deliberately unavailable and must not make the
     # review screen claim that automated intake or delivery is ready.
+    invited_to = tribe_joined_as_guest(db, user_id)
     integrations = (
         db.query(UserIntegration.direction)
         .filter(
@@ -244,6 +245,8 @@ def get_onboarding_status(request: Request, db: DbSession) -> dict[str, Any]:
         "step": step,
         "profile": _profile_to_dict(profile),
         "spaces": spaces,
+        # The app then asks for the consent only; everything else is set up already (#1597, #1626).
+        "invited_to": invited_to.name if invited_to else None,
         "integrations": {
             "sources": sum(1 for (direction,) in integrations if direction == "SOURCE"),
             "destinations": sum(1 for (direction,) in integrations if direction == "DESTINATION"),

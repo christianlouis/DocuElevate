@@ -436,3 +436,17 @@ matching address does not help either: some providers let people set an unverifi
 is connected (`connect_login`), only after the person chose the provider on the invitation page, only for a profile that
 never had a login, and only for a provider account without own data. The token moves from the address into the session
 and is masked in access logs. Tests in `test_tribe_invite_page.py`.
+
+## 2026-12-22 - A QR code could be claimed twice at the same moment (#1626)
+**Vulnerability:** `claim_qr_challenge` read `is_claimed` and set it later. Two phones that scanned in the same moment
+could both get a token.
+**Learning:** "Mark as used first" protects only when reading and marking are one statement.
+**Prevention:** The claim is one conditional UPDATE; whoever changes no row gets nothing.
+
+## 2026-12-22 - A Tribe admin signs a phone in as a member (#1626)
+**Vulnerability:** By design an admin gets a token for another person. With a normal token that would include settings,
+new tokens and deleting the account, and the member would never learn of it.
+**Learning:** Acting for someone needs its own, smaller right, checked again at the moment of use.
+**Prevention:** Only for members without any login; scope `app` (`APP_ROUTES`, everything else refused, not selectable
+for own tokens); the right is checked when the code is created and when it is claimed; audit entries name both people;
+the member gets a mail; documents of protection level E stay hidden. Tests in `test_member_app_login.py`.

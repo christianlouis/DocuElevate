@@ -193,7 +193,8 @@
     "current_destination": "Aktuelles externes Ziel: {destination}.",
     "local_only": "Nur lokalen Speicher verwenden",
     "configure_cloud": "Integrationen im Browser einrichten",
-    "status_failed": "Die Kontoeinrichtung konnte nicht geprüft werden."
+    "status_failed": "Die Kontoeinrichtung konnte nicht geprüft werden.",
+    "invited_intro": "Du gehörst zum Tribe „{tribe}“. Alles ist schon für dich eingerichtet."
   },
   "tabs": {
     "upload": "Hochladen",

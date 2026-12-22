@@ -31,6 +31,9 @@ SCOPES = (
 )
 #: Preset "Agent (read only)" offered when a token is created in the UI.
 AGENT_READ_ONLY = ("read", "tax:read", "profile:read", "questions:write")
+#: The app of a Tribe member without a login (#1626). Nobody can choose it when creating a token, so it is not in
+#: SCOPES; see :data:`APP_ROUTES` for what it opens.
+APP = "app"
 #: Longest lifetime of a token with limited scopes.
 MAX_SCOPED_DAYS = 365
 #: Marker for routes every token may call (e.g. "which scopes do I have").
@@ -71,6 +74,34 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("POST", r"/api/uploads/(batches|files|preflight)", "upload"),
         ("GET", r"/api/uploads/(capacity|batches/[^/]+)", "upload"),
         ("POST", r"/api/automation/actions/upload", "upload"),
+    )
+)
+
+#: Everything the app does with the member's own documents. Not listed, so refused: settings, profile, plan, tokens,
+#: Tribe management, integrations and deleting the account.
+APP_ROUTES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
+    (frozenset(methods.split(",")), re.compile(pattern))
+    for methods, pattern in (
+        ("GET", r"/api/mobile/whoami"),
+        ("POST", r"/api/mobile/register-device"),
+        ("DELETE", r"/api/mobile/devices/\d+"),
+        ("GET", r"/api/onboarding/status"),
+        ("POST", r"/api/onboarding/complete"),
+        ("GET", r"/api/files"),
+        ("GET", _FILE),
+        ("GET", _FILE + r"/(download|preview)"),
+        ("GET", _FILE + r"/pages/\d+/thumbnail"),
+        ("GET", r"/api/search"),
+        ("POST", r"/api/ui-upload"),
+        ("POST", r"/api/uploads/(batches|files|preflight)"),
+        ("GET", r"/api/uploads/(capacity|batches/[^/]+)"),
+        ("GET", r"/api/attention/(summary|failed|delivery|items)"),
+        ("POST", r"/api/attention/items/\d+/answer"),
+        ("GET", r"/api/review-queue"),
+        ("POST", r"/api/review-queue/\d+/resolve"),
+        ("PATCH", _FILE + r"/metadata"),
+        ("POST", _FILE + r"/(reprocess|unlock|redeliver)"),
+        ("POST", r"/api/files/skip-delivery"),
     )
 )
 
@@ -129,9 +160,16 @@ def required_scope(method: str, path: str) -> str | None:
     return None
 
 
+def _app_allows(method: str, path: str) -> bool:
+    """Return whether the scope ``app`` opens *method* *path*."""
+    method = "GET" if method.upper() == "HEAD" else method.upper()
+    path = path.rstrip("/") or "/"
+    return any(method in methods and pattern.fullmatch(path) for methods, pattern in APP_ROUTES)
+
+
 def token_allows(scopes: list[str], method: str, path: str) -> bool:
     """Return whether a token with *scopes* may call *method* *path*."""
-    if ALL in scopes:
+    if ALL in scopes or (APP in scopes and _app_allows(method, path)):
         return True
     needed = required_scope(method, path)
     if needed is None:

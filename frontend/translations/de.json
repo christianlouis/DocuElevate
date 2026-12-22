@@ -4572,5 +4572,22 @@
   "welcome.later": "Wenn du magst, später:",
   "welcome.later_ai": "Über KI entscheiden",
   "welcome.later_app": "App auf dem Handy einrichten",
-  "welcome.failed": "Das hat nicht geklappt. Bitte versuche es noch einmal."
+  "welcome.failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "tribe_manage.app": "App verbinden",
+  "tribe_manage.app_title": "App für {person}",
+  "tribe_manage.app_intro": "Öffne auf dem Handy dieser Person die DocuElevate-App, wähle „Mit QR-Code anmelden“ und scanne den Code. Das Handy ist dann als diese Person angemeldet. Es zeigt nur ihre Dokumente und kann keine Einstellungen ändern. Hat die Person eine E-Mail-Adresse, bekommt sie eine Nachricht darüber.",
+  "tribe_manage.app_devices": "Verbundene Handys",
+  "tribe_manage.app_disconnect": "Trennen",
+  "tribe_manage.app_confirm_disconnect": "Dieses Handy abmelden?",
+  "tribe_manage.app_qr_alt": "QR-Code für die Anmeldung in der App",
+  "tribe_manage.app_countdown": "Der Code gilt einmal und noch {seconds} Sekunden.",
+  "tribe_manage.app_connected": "Das Handy ist verbunden.",
+  "tribe_manage.app_expired": "Der Code ist abgelaufen.",
+  "tribe_manage.app_show_code": "QR-Code zeigen",
+  "tribe_manage.app_close": "Schließen",
+  "app_connected_mail.subject": "Ein Handy wurde mit deinen DocuElevate-Dokumenten verbunden",
+  "app_connected_mail.heading": "Ein Handy wurde verbunden",
+  "app_connected_mail.body": "{admin} hat das Handy „{device}“ mit deinen Dokumenten im Tribe „{tribe}“ verbunden.",
+  "app_connected_mail.rights": "Die App darauf zeigt deine Dokumente, beantwortet Fragen dazu und nimmt neue auf. Einstellungen kann sie nicht ändern.",
+  "app_connected_mail.wrong": "Ist das nicht dein Handy? Dann bitte {admin}, es wieder zu trennen."
 }

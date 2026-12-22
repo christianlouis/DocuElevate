@@ -196,7 +196,8 @@
     "current_destination": "Current external destination: {destination}.",
     "local_only": "Use local storage only",
     "configure_cloud": "Configure integrations in the browser",
-    "status_failed": "Could not check account setup."
+    "status_failed": "Could not check account setup.",
+    "invited_intro": "You are a member of the Tribe “{tribe}”. Everything is set up for you."
   },
   "tabs": {
     "upload": "Upload",

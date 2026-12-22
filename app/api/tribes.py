@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
-from app.services import tribe_invitations
+from app.services import member_app_login, tribe_invitations
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
@@ -372,6 +372,84 @@ def revoke_invitation(request: Request, tribe_id: str, invitation_id: int, db: D
         invitation.revoked_at = datetime.now(timezone.utc)
         db.commit()
     return {"revoked": True}
+
+
+def _connectable_member(db: Session, tribe_id: str, membership_id: int, actor_id: str) -> str:
+    """Return the user id of a member of a Tribe that *actor_id* administers, or raise."""
+    _require_admin(db, tribe_id, actor_id)
+    member = (
+        db.query(TribeMembership)
+        .filter(TribeMembership.id == membership_id, TribeMembership.tribe_id == tribe_id)
+        .first()
+    )
+    if member is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tribe member not found")
+    return str(member.user_id)
+
+
+@router.post("/{tribe_id}/members/{membership_id}/app-login", status_code=status.HTTP_201_CREATED)
+def create_member_app_login(request: Request, tribe_id: str, membership_id: int, db: DbSession) -> dict[str, Any]:
+    """Create a one-time QR code that signs the app in as a member who has no login of their own (#1626).
+
+    The page polls ``GET /api/qr-auth/challenge/{id}/status`` like for one's own phone.
+    """
+    from app.api.qr_auth import challenge_payload, https_base_url
+    from app.middleware.audit_log import get_client_ip
+    from app.utils.audit_service import record_event
+    from app.utils.session_manager import create_qr_challenge
+
+    actor_id = _current_user_id(request)
+    member_id = _connectable_member(db, tribe_id, membership_id, actor_id)
+    if not member_app_login.may_connect(db, actor_id, tribe_id, member_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This person can sign in on their own and connects the app under Devices",
+        )
+    base_url = https_base_url(request)
+    ip = get_client_ip(request)
+    challenge = create_qr_challenge(db, member_id, ip_address=ip, created_by=actor_id, tribe_id=tribe_id)
+    record_event(
+        db,
+        action="member_app_login_created",
+        user=actor_id,
+        resource_type="user",
+        resource_id=member_id,
+        ip_address=ip,
+        details={"tribe_id": tribe_id, "challenge_id": challenge.id},
+        severity="warning",
+    )
+    return challenge_payload(base_url, challenge)
+
+
+@router.get("/{tribe_id}/members/{membership_id}/devices")
+def list_member_devices(request: Request, tribe_id: str, membership_id: int, db: DbSession) -> list[dict[str, Any]]:
+    """List the phones that admins of this Tribe connected for a member. Phones the member connected are not shown."""
+    member_id = _connectable_member(db, tribe_id, membership_id, _current_user_id(request))
+    return member_app_login.connected_devices(db, tribe_id, member_id)
+
+
+@router.delete("/{tribe_id}/members/{membership_id}/devices/{token_id}")
+def disconnect_member_device(
+    request: Request, tribe_id: str, membership_id: int, token_id: int, db: DbSession
+) -> dict[str, bool]:
+    """Sign out a phone that an admin of this Tribe connected for a member."""
+    from app.middleware.audit_log import get_client_ip
+    from app.utils.audit_service import record_event
+
+    actor_id = _current_user_id(request)
+    member_id = _connectable_member(db, tribe_id, membership_id, actor_id)
+    if not member_app_login.disconnect(db, tribe_id, member_id, token_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
+    record_event(
+        db,
+        action="member_app_login_revoked",
+        user=actor_id,
+        resource_type="user",
+        resource_id=member_id,
+        ip_address=get_client_ip(request),
+        details={"tribe_id": tribe_id, "token_id": token_id},
+    )
+    return {"disconnected": True}
 
 
 @router.patch("/{tribe_id}/members/{membership_id}")

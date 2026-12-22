@@ -4730,5 +4730,22 @@
   "welcome.later": "If you like, later:",
   "welcome.later_ai": "Decide about AI",
   "welcome.later_app": "Get the app on your phone",
-  "welcome.failed": "That did not work. Please try again."
+  "welcome.failed": "That did not work. Please try again.",
+  "tribe_manage.app": "Connect app",
+  "tribe_manage.app_title": "App for {person}",
+  "tribe_manage.app_intro": "Open the DocuElevate app on this person's phone, choose “Sign in with QR code” and scan the code. The phone is then signed in as this person. It shows only their documents and cannot change settings. If this person has an email address, they get a notice.",
+  "tribe_manage.app_devices": "Connected phones",
+  "tribe_manage.app_disconnect": "Disconnect",
+  "tribe_manage.app_confirm_disconnect": "Sign this phone out?",
+  "tribe_manage.app_qr_alt": "QR code for signing in to the app",
+  "tribe_manage.app_countdown": "The code works once and is valid for another {seconds} seconds.",
+  "tribe_manage.app_connected": "The phone is connected.",
+  "tribe_manage.app_expired": "The code has expired.",
+  "tribe_manage.app_show_code": "Show QR code",
+  "tribe_manage.app_close": "Close",
+  "app_connected_mail.subject": "A phone was connected to your DocuElevate documents",
+  "app_connected_mail.heading": "A phone was connected",
+  "app_connected_mail.body": "{admin} connected the phone “{device}” to your documents in the Tribe “{tribe}”.",
+  "app_connected_mail.rights": "The app on it shows your documents, answers questions about them and adds new ones. It cannot change settings.",
+  "app_connected_mail.wrong": "Is this not your phone? Then ask {admin} to disconnect it."
 }

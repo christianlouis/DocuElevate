@@ -2568,6 +2568,11 @@ class QRLoginChallenge(Base):
     # The user who created this challenge (from the web session).
     user_id = Column(String, nullable=False, index=True)
 
+    # Set when a Tribe admin created the challenge for a member without a login (#1626):
+    # the admin and the Tribe. The app is then signed in as ``user_id`` with limited rights.
+    created_by = Column(String, nullable=True)
+    tribe_id = Column(String(64), nullable=True)
+
     # Whether the challenge has been successfully claimed by a mobile app.
     is_claimed = Column(Boolean, nullable=False, default=False)
 
