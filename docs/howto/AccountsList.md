@@ -33,6 +33,11 @@ property.
 Accounts that have no statements in DocuElevate yet can be added with institution, type and IBAN or number. Added
 accounts are confirmed at once.
 
+## Fetch transactions from your bank
+
+If the operator has switched it on, you can also [connect your bank](BankConnections.md). It adds your accounts and
+fetches their transactions, read-only.
+
 ## Missing months
 
 For monthly and quarterly accounts the list shows the months between the first filed statement and last month that

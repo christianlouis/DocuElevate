@@ -2780,8 +2780,71 @@ class FinancialAccount(Base):
     purpose = Column(String(10), nullable=False, default="private")
     property_name = Column(String(120), nullable=True)
     status = Column(String(10), nullable=False, default="suggested", index=True)
+    #: Bank sign-in that fetches the lines of this account (#1633), and the last day already fetched.
+    bank_connection_id = Column(
+        Integer,
+        ForeignKey("bank_connections.id", name="fk_financial_accounts_bank_connection", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    lines_fetched_until = Column(Date, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BankConnection(Base):
+    """One online banking sign-in of a person, read over FinTS (#1633).  The PIN is never stored.
+
+    ``login_encrypted`` holds the sign-in name, ``state_encrypted`` what the bank expects to see again (system id,
+    TAN method, an open approval).  ``busy_until`` keeps two requests from talking in the same dialog.
+    """
+
+    __tablename__ = "bank_connections"
+    __table_args__ = (UniqueConstraint("owner_id", "bank_code", "login_hash", name="uq_bank_connection_login"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    bank_code = Column(String(8), nullable=False)
+    bank_name = Column(String(200), nullable=True)
+    server_url = Column(String(300), nullable=False)
+    login_hash = Column(String(64), nullable=False)
+    login_encrypted = Column(Text, nullable=False)
+    state_encrypted = Column(Text, nullable=True)
+    #: new, active, waiting_bank (the bank does not know the product registration yet)
+    status = Column(String(16), nullable=False, default="new", server_default="new")
+    last_error = Column(String(40), nullable=True)
+    last_fetch_at = Column(DateTime(timezone=True), nullable=True)
+    busy_until = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class BankLine(Base):
+    """One booked line of a financial account.  ``line_hash`` makes every import idempotent.
+
+    Visible to the account's owner only; never sent to a destination and never part of a companion file.
+    """
+
+    __tablename__ = "bank_lines"
+    __table_args__ = (
+        UniqueConstraint("account_id", "line_hash", name="uq_bank_line_hash"),
+        Index("ix_bank_lines_account_date", "account_id", "booking_date"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=False)
+    owner_id = Column(String, nullable=False, index=True)
+    booking_date = Column(Date, nullable=False)
+    value_date = Column(Date, nullable=True)
+    amount_cents = Column(BigInteger, nullable=False)
+    currency = Column(String(3), nullable=False, default="EUR", server_default="EUR")
+    counterparty = Column(String(300), nullable=True)
+    reference = Column(Text, nullable=True)
+    #: fints; later csv, camt or pdf (#1632), then with the document the line was read from.
+    source = Column(String(10), nullable=False, default="fints", server_default="fints")
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    line_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class FinancialAccountDocument(Base):

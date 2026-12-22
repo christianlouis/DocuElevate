@@ -1018,6 +1018,20 @@ class Settings(BaseSettings):
             "address (PUBLIC_BASE_URL)."
         ),
     )
+    fints_product_id: str | None = Field(
+        default=None,
+        description=(
+            "Product registration number of the Deutsche Kreditwirtschaft for reading bank accounts over FinTS "
+            "(#1633). Empty: the feature is off and hidden. Treat it as a secret and never publish it."
+        ),
+    )
+    fints_bank_list_path: str | None = Field(
+        default=None,
+        description=(
+            "Path to the FinTS bank list (CSV) that registered manufacturers get by mail. With it users only enter "
+            "a bank code. Without it a short built-in list is used and other banks need their server address."
+        ),
+    )
     sftp_intake_enabled: bool = Field(
         default=False,
         description=(

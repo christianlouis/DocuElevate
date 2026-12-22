@@ -879,3 +879,12 @@ IMAP account passwords in the `user_imap_accounts` table are stored in plain tex
 **Future improvement:** Encrypt IMAP passwords at rest using `cryptography.fernet` (symmetric encryption with the app's `SESSION_SECRET` as key material). This is tracked as a TODO item in `app/api/imap_accounts.py` and should be implemented before this feature is used in high-security environments.
 
 **Recommended admin action:** Use app-specific passwords (Gmail, Outlook) rather than account passwords where possible, so that compromised IMAP credentials can be revoked without affecting the user's primary account.
+
+## Bank Accounts over FinTS (Added 2026-12-22, #1633)
+
+- **Read-only:** every outgoing message is checked against an allow-list of orders (`app/services/fints_client.py`, `assert_read_only`). A transfer raises an error before anything is sent.
+- **PIN and TAN are never stored:** they arrive with each API request and are used in memory. The bank step is not a Celery task, because task arguments would be written to Redis. python-fints' own way to pause a dialog is not used, because its stored form contains the PIN.
+- **At rest:** sign-in name and dialog state are encrypted; without a working encryption key nothing is saved.
+- **Logs:** the `fints` and `mt940` loggers are silenced; DocuElevate logs reply codes only.
+- **Outbound requests:** https on port 443 to public hosts, checked before saving and before each message, no redirects, limits for time and size. As elsewhere, the DNS answer could change between the check and the connection; TLS certificate checks limit what an attacker gains from that.
+- **Remaining risk:** a user can type the server address of an unknown bank and could be tricked into a wrong one. The page warns about it. The browser holds the PIN in memory until the fetch ends.

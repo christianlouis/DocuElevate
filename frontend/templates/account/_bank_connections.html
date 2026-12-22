@@ -1,0 +1,305 @@
+{# Bank connections over FinTS (#1633). Needs the macro file "ui"; shown only while a product number is set. #}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="mb-6" x-data="bankConnections()" x-init="load()">
+  {% call ui.card(_("bank.title")) %}
+    <p class="text-sm text-gray-600">{{ _("bank.intro") }} {{ _("bank.pin_note") }}</p>
+    <p role="alert" x-show="error" x-cloak class="mt-3 break-words text-sm text-red-700" x-text="error"></p>
+    <div x-show="replies.length" x-cloak class="mt-1 text-xs text-gray-600">
+      <span>{{ _("bank.bank_says") }}</span>
+      <template x-for="(reply, i) in replies" :key="i"><p class="break-words" x-text="reply"></p></template>
+    </div>
+    <div role="status" class="mt-3 text-sm text-gray-700">
+      <p x-show="busy" x-cloak><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ _("bank.working") }}</p>
+      <template x-for="(note, i) in notes" :key="i"><p class="break-words" x-text="note"></p></template>
+    </div>
+
+    <template x-for="conn in connections" :key="conn.id">
+      <div class="mt-4 rounded-lg border border-gray-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold text-gray-900" x-text="conn.bank_name || conn.bank_code"></p>
+            <p class="text-xs text-gray-600" x-text="conn.last_fetch_at ? labels.last_fetch + ' ' + dateTime(conn.last_fetch_at) : labels.never"></p>
+          </div>
+          <div class="flex flex-wrap gap-2" x-show="!step">
+            {{ ui.button(_("bank.fetch"), size="sm", icon="fas fa-rotate", attrs={"@click": "ask(conn)", ":disabled": "busy"}) }}
+            {{ ui.button(_("bank.remove"), size="sm", variant="secondary", attrs={"@click": "removing = conn.id", ":disabled": "busy"}) }}
+          </div>
+        </div>
+        <p class="mt-2 text-sm text-amber-800" x-show="conn.status === 'waiting_bank' && !error">{{ _("bank.error.product_not_registered") }}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm" x-show="removing === conn.id" x-cloak>
+          <span>{{ _("bank.remove_confirm") }}</span>
+          {{ ui.button(_("bank.remove_yes"), size="sm", attrs={"@click": "remove(conn)", ":disabled": "busy"}) }}
+          {{ ui.button(_("bank.cancel"), size="sm", variant="secondary", attrs={"@click": "removing = null"}) }}
+        </div>
+        <template x-for="acc in conn.accounts" :key="acc.id">
+          <div class="mt-3 border-t border-gray-100 pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-sm text-gray-900" x-text="accountName(acc)"></p>
+              <button type="button" class="text-sm text-blue-700 underline" :aria-expanded="String(open === acc.id)" @click="toggle(acc)"
+                      x-text="open === acc.id ? labels.lines_hide : labels.lines"></button>
+            </div>
+            <div x-show="open === acc.id" x-cloak class="mt-2">
+              <label class="text-sm text-gray-700" x-show="book.months.length">{{ _("bank.month") }}
+                <select x-model="book.month" @change="showLines(acc.id, book.month)" class="ml-1 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900">
+                  <template x-for="m in book.months" :key="m"><option :value="m" x-text="m" :selected="m === book.month"></option></template>
+                </select>
+              </label>
+              <p class="mt-2 text-sm text-gray-600" x-show="!book.lines.length">{{ _("bank.lines_none") }}</p>
+              <div class="mt-2 overflow-x-auto" x-show="book.lines.length">
+                <table class="w-full text-left text-sm">
+                  <thead><tr class="border-b border-gray-200 text-xs text-gray-600">
+                    <th scope="col" class="py-1 pr-3">{{ _("bank.col_date") }}</th>
+                    <th scope="col" class="py-1 pr-3">{{ _("bank.col_who") }}</th>
+                    <th scope="col" class="py-1 text-right">{{ _("bank.col_amount") }}</th>
+                  </tr></thead>
+                  <tbody>
+                    <template x-for="line in book.lines" :key="line.id">
+                      <tr class="border-b border-gray-100 align-top">
+                        <td class="whitespace-nowrap py-2 pr-3" x-text="day(line.booking_date)"></td>
+                        <td class="py-2 pr-3"><span class="block break-words font-medium" x-text="line.counterparty || ''"></span>
+                          <span class="block break-words text-xs text-gray-600" x-text="line.reference || ''"></span></td>
+                        <td class="whitespace-nowrap py-2 text-right font-medium" x-text="money(line)"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </template>
+
+    {# --- one step at a time: bank, sign-in, PIN, method, approval --- #}
+    <div class="mt-4 rounded-lg border border-gray-300 bg-gray-50 p-4" x-show="step" x-cloak x-ref="step" tabindex="-1">
+      <form x-show="step === 'bank'" @submit.prevent="findBank()" autocomplete="off">
+        <label class="block text-sm font-medium text-gray-700">{{ _("bank.code") }}
+          <input type="text" x-model="form.code" maxlength="42" inputmode="text" autocomplete="off" class="{{ field }}">
+        </label>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("bank.code_check"), type="submit", attrs={":disabled": "busy || !form.code.trim()"}) }}
+          {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "reset()"}) }}
+        </div>
+      </form>
+
+      <form x-show="step === 'login'" @submit.prevent="connect()" autocomplete="off">
+        <p class="text-sm font-medium text-gray-900" x-show="bank.known" x-text="labels.found + ' ' + (bank.name || '')"></p>
+        <div x-show="!bank.known">
+          <p class="text-sm text-gray-700">{{ _("bank.unknown_bank") }}</p>
+          <label class="mt-2 block text-sm font-medium text-gray-700">{{ _("bank.server") }}
+            <input type="url" x-model="form.server" maxlength="300" placeholder="https://" autocomplete="off" class="{{ field }}">
+          </label>
+          <p class="mt-1 text-sm text-amber-800">{{ _("bank.server_warning") }}</p>
+        </div>
+        <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("bank.login") }}
+          <input type="text" x-model="form.login" maxlength="60" autocomplete="off" class="{{ field }}">
+        </label>
+        <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("bank.customer_id") }}
+          <input type="text" x-model="form.customer" maxlength="60" autocomplete="off" class="{{ field }}">
+        </label>
+        <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("bank.pin") }}
+          <input type="password" x-model="pin" maxlength="64" autocomplete="off" class="{{ field }}">
+        </label>
+        <p class="mt-1 text-xs text-gray-600">{{ _("bank.pin_note") }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("bank.start"), type="submit", attrs={":disabled": "busy || !pin || !form.login.trim()"}) }}
+          {{ ui.button(_("bank.back"), variant="secondary", attrs={"@click": "step = 'bank'", ":disabled": "busy"}) }}
+        </div>
+      </form>
+
+      <form x-show="step === 'pin'" @submit.prevent="talk('/' + current + '/fetch', {})" autocomplete="off">
+        <label class="block text-sm font-medium text-gray-700">{{ _("bank.pin") }}
+          <input type="password" x-model="pin" maxlength="64" autocomplete="off" class="{{ field }}">
+        </label>
+        <p class="mt-1 text-xs text-gray-600">{{ _("bank.pin_note") }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("bank.start"), type="submit", attrs={":disabled": "busy || !pin"}) }}
+          {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "reset()", ":disabled": "busy"}) }}
+        </div>
+      </form>
+
+      <div x-show="step === 'choose_method' || step === 'choose_medium'">
+        <p class="text-sm font-medium text-gray-900" x-text="step === 'choose_method' ? labels.choose_method : labels.choose_medium"></p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <template x-for="option in options" :key="option.value">
+            <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" :disabled="busy"
+                    @click="talk('/' + current + '/fetch', step === 'choose_method' ? { method: option.value } : { medium: option.value })" x-text="option.name"></button>
+          </template>
+          {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "reset()", ":disabled": "busy"}) }}
+        </div>
+      </div>
+
+      <form x-show="step === 'approve'" @submit.prevent="approve()" autocomplete="off">
+        <p class="font-medium text-gray-900" x-text="challenge.decoupled ? labels.approve_app : labels.approve_tan"></p>
+        <p class="mt-1 break-words text-sm text-gray-700" x-text="challenge.text || ''"></p>
+        <template x-if="challenge.image"><img :src="challenge.image" alt="{{ _('bank.tan_image') }}" class="mt-3 w-64 max-w-full bg-white p-2"></template>
+        <p class="mt-1 text-sm text-gray-600" x-show="challenge.decoupled && challenge.auto_poll">{{ _("bank.approve_app_hint") }}</p>
+        <label class="mt-3 block text-sm font-medium text-gray-700" x-show="!challenge.decoupled">{{ _("bank.tan") }}
+          <input type="text" x-model="tan" maxlength="99" inputmode="text" autocomplete="one-time-code" class="{{ field }}">
+        </label>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="submit" class="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white" :disabled="busy || (!challenge.decoupled && !tan)"
+                  x-text="challenge.decoupled ? labels.approve_done : labels.tan_send"></button>
+          {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "reset()", ":disabled": "busy"}) }}
+        </div>
+      </form>
+    </div>
+
+    <div class="mt-4" x-show="!step">
+      {{ ui.button(_("bank.connect"), icon="fas fa-plus", attrs={"@click": "begin()", ":disabled": "busy"}) }}
+    </div>
+  {% endcall %}
+</div>
+<script>
+function bankConnections() {
+  const labels = {{ {
+    "last_fetch": _("bank.last_fetch"), "never": _("bank.never"), "found": _("bank.found"),
+    "lines": _("bank.lines"), "lines_hide": _("bank.lines_hide"),
+    "choose_method": _("bank.choose_method"), "choose_medium": _("bank.choose_medium"),
+    "approve_app": _("bank.approve_app"), "approve_tan": _("bank.approve_tan"),
+    "approve_done": _("bank.approve_done"), "approve_waiting": _("bank.approve_waiting"), "tan_send": _("bank.tan_send"),
+    "done_new": _("bank.done_new"), "done_none": _("bank.done_none"), "done_failed": _("bank.done_failed"),
+    "done_unsupported": _("bank.done_unsupported"), "done_unreadable": _("bank.done_unreadable"),
+    "load_failed": _("bank.load_failed"),
+  } | tojson }};
+  const errors = {{ {
+    "busy": _("bank.error.busy"), "code_invalid": _("bank.error.code_invalid"),
+    "server_needed": _("bank.error.server_needed"), "server_invalid": _("bank.error.server_invalid"),
+    "server_blocked": _("bank.error.server_blocked"), "encryption_missing": _("bank.error.encryption_missing"),
+    "product_not_registered": _("bank.error.product_not_registered"), "pin_rejected": _("bank.error.pin_rejected"),
+    "locked": _("bank.error.locked"), "tan_rejected": _("bank.error.tan_rejected"),
+    "approval_expired": _("bank.error.approval_expired"), "unreachable": _("bank.error.unreachable"),
+    "unsupported": _("bank.error.unsupported"), "no_accounts": _("bank.error.no_accounts"),
+    "bank_error": _("bank.error.bank_error"), "other": _("bank.error.other"),
+  } | tojson }};
+  const locale = document.documentElement.lang || undefined;
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    labels, connections: [], step: '', busy: false, error: '', notes: [], replies: [], removing: null,
+    form: { code: '', server: '', login: '', customer: '' }, bank: { known: true, name: '' },
+    pin: '', tan: '', current: null, options: [], challenge: {}, timer: null, waits: 0,
+    open: null, book: { months: [], month: '', lines: [] },
+    text(code) { return errors[code] || errors.other; },
+    async call(method, path, body) {
+      const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
+      if (body !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const response = await fetch('/api/bank-connections' + path, opts);
+      if (response.status === 204) return null;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'other');
+      return data;
+    },
+    async load() {
+      try { this.connections = (await this.call('GET', '')).connections; } catch (e) { this.error = labels.load_failed; }
+    },
+    clear() { this.error = ''; this.notes = []; this.replies = []; },
+    reset() {
+      clearTimeout(this.timer);
+      this.step = ''; this.pin = ''; this.tan = ''; this.current = null; this.challenge = {}; this.options = [];
+      this.form = { code: '', server: '', login: '', customer: '' };
+    },
+    show(step) { this.step = step; this.$nextTick(() => [...this.$refs.step.querySelectorAll('input')].find(input => input.offsetParent)?.focus()); },
+    begin() { this.clear(); this.reset(); this.show('bank'); },
+    ask(conn) { this.clear(); this.reset(); this.current = conn.id; this.show('pin'); },
+    async findBank() {
+      this.clear(); this.busy = true;
+      // Addresses end up in access logs, so only the bank code of a typed IBAN is sent.
+      let code = this.form.code.replace(/\s/g, '').toUpperCase();
+      if (/^DE\d{20}$/.test(code)) code = code.slice(4, 12);
+      try {
+        this.bank = await this.call('GET', '/bank?code=' + encodeURIComponent(code));
+        this.show('login');
+      } catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
+    },
+    connect() {
+      return this.talk('', { bank_code: this.bank.bank_code, server_url: this.bank.known ? null : this.form.server.trim(),
+                             login: this.form.login, customer_id: this.form.customer || null });
+    },
+    approve() {
+      const body = this.challenge.decoupled ? {} : { tan: this.tan };
+      this.tan = '';
+      return this.talk('/' + this.current + '/approve', body);
+    },
+    // Every request to the bank carries the PIN from this page's memory. It is dropped as soon as the fetch ends.
+    async talk(path, body) {
+      if (this.busy) return;
+      clearTimeout(this.timer);
+      const waited = this.step === 'approve';
+      this.clear(); this.busy = true;
+      let answer;
+      try { answer = await this.call('POST', path, Object.assign({ pin: this.pin }, body)); }
+      catch (e) {
+        this.error = this.text(e.message);
+        if (waited) this.poll();
+        return;
+      } finally { this.busy = false; }
+      if (answer.connection) this.current = answer.connection.id;
+      await this.load();
+      this.next(answer.step, path === '');
+    },
+    next(step, first) {
+      if (step.status === 'choose_method' || step.status === 'choose_medium') {
+        this.options = step.options; this.step = step.status;
+      } else if (step.status === 'approve') {
+        if (!step.waiting) { this.waits = 0; this.tan = ''; }
+        this.challenge = step;
+        if (this.step !== 'approve') this.show('approve');
+        if (step.waiting) this.notes = [labels.approve_waiting];
+        this.poll();
+      } else if (step.status === 'done') {
+        this.reset();
+        this.notes = this.summary(step);
+        this.replies = step.replies;
+        this.open = null;
+        this.$dispatch('bank-accounts-changed');
+      } else {
+        this.error = this.text(step.code); this.replies = step.replies || [];
+        this.pin = '';
+        // A first sign-in that failed was not kept: stay in the form so that a typo is quick to correct.
+        if (!first || step.code === 'product_not_registered') this.reset();
+      }
+    },
+    poll() {
+      if (!this.challenge.decoupled || !this.challenge.auto_poll || this.waits > 60) return;
+      const seconds = this.waits ? this.challenge.wait_next : this.challenge.wait_first;
+      this.waits += 1;
+      this.timer = setTimeout(() => { if (this.step === 'approve') this.approve(); }, seconds * 1000);
+    },
+    summary(step) {
+      const notes = [step.new ? labels.done_new.replace('__N__', String(step.new)) : labels.done_none];
+      if (!step.new && !step.fetched.length) notes.pop();
+      if (step.unreadable) notes.push(labels.done_unreadable.replace('__N__', String(step.unreadable)));
+      if (step.failed.length) notes.push(labels.done_failed + ' ' + this.names(step.failed));
+      if (step.unsupported.length) notes.push(labels.done_unsupported + ' ' + this.names(step.unsupported));
+      return notes;
+    },
+    names(ids) {
+      const all = this.connections.flatMap(c => c.accounts);
+      return ids.map(id => { const acc = all.find(a => a.id === id); return acc ? this.accountName(acc) : ''; }).filter(Boolean).join(', ');
+    },
+    accountName(acc) { return (acc.name || '') + (acc.number_masked ? ' · ' + acc.number_masked : ''); },
+    async remove(conn) {
+      this.clear(); this.busy = true;
+      try { await this.call('DELETE', '/' + conn.id); this.removing = null; }
+      catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
+      await this.load();
+    },
+    async toggle(acc) {
+      if (this.open === acc.id) { this.open = null; return; }
+      this.book = { months: [], month: '', lines: [] };
+      await this.showLines(acc.id, '');
+      this.open = acc.id;
+    },
+    async showLines(id, month) {
+      try { this.book = await this.call('GET', '/accounts/' + id + '/lines' + (month ? '?month=' + month : '')); }
+      catch (e) { this.error = this.text(e.message); }
+    },
+    day(iso) { return new Date(iso + 'T12:00:00').toLocaleDateString(locale); },
+    dateTime(iso) { return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }); },
+    money(line) { return new Intl.NumberFormat(locale, { style: 'currency', currency: line.currency }).format(line.amount_cents / 100); },
+  };
+}
+</script>

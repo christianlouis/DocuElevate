@@ -51,6 +51,7 @@ nav:
       - Protection Levels: howto/ProtectionLevels.md
       - Receipts to Tax Software: howto/ReceiptInbox.md
       - Accounts List: howto/AccountsList.md
+      - Connect Your Bank (FinTS): howto/BankConnections.md
       - Print a Year as a Binder: howto/YearBinder.md
       - Start Your Assistant on a Property Year: howto/PropertyYearFile.md
       - Receipts for DATEV: howto/DatevExport.md

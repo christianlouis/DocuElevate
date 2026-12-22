@@ -36,7 +36,7 @@ The full license text is in [`LICENSE`](../LICENSE) at the root of the repositor
 
 ## LGPL Dependencies
 
-One dependency requires special handling under its license:
+Two dependencies require special handling under their licenses:
 
 ### Paramiko (LGPL 2.1)
 
@@ -51,6 +51,10 @@ One dependency requires special handling under its license:
 3. **Attribution** — DocuElevate's attribution page (`/attribution`) prominently credits Paramiko and links to its source repository and the LGPL license text.  The `NOTICE` file at the root of the repository also includes a formal LGPL attribution notice.
 
 4. **No modification** — DocuElevate does not modify Paramiko's source code.  It is used as an unmodified library dependency installed via pip.  This means the "dynamic linking" exception applies, and DocuElevate's own Apache 2.0 license is not affected.
+
+### python-fints (LGPL 3.0)
+
+[python-fints](https://github.com/raphaelm/python-fints) talks to banks over FinTS and is licensed under the **GNU Lesser General Public License (LGPL) v3.0**. It is installed via pip and used unmodified, and can be replaced in the image by another version. Its license text is installed with the package, and it is credited in `NOTICE` and on `/attribution`.
 
 **In-app compliance endpoints:**
 
@@ -78,6 +82,7 @@ The table below summarizes the licenses of DocuElevate's key runtime dependencie
 | pypdf | BSD | https://github.com/py-pdf/pypdf |
 | Requests | Apache 2.0 | https://github.com/psf/requests |
 | **Paramiko** | **LGPL 2.1** | https://github.com/paramiko/paramiko |
+| **python-fints** | **LGPL 3.0** | https://github.com/raphaelm/python-fints |
 | Dropbox SDK | MIT | https://github.com/dropbox/dropbox-sdk-python |
 | google-auth | Apache 2.0 | https://github.com/googleapis/google-auth-library-python |
 | msal | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-python |

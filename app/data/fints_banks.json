@@ -1,0 +1,16 @@
+{
+  "checked": "2026-12-22",
+  "banks": [
+    {"name": "Commerzbank", "codes": ["50040000", "37040044", "76040061"], "url": "https://fints.commerzbank.de/fints"},
+    {"name": "comdirect", "codes": ["20041111", "20041133", "20041144", "20041155"], "url": "https://fints.comdirect.de/fints"},
+    {"name": "Consorsbank", "codes": ["70120400", "76030080"], "url": "https://brokerage-hbci.consorsbank.de/hbci"},
+    {"name": "Deutsche Bank", "codes": ["10070024", "12070024", "50070010"], "url": "https://fints.deutsche-bank.de/"},
+    {"name": "Deutsche Apotheker- und Ärztebank", "codes": ["30060601"], "url": "https://fints.apobank.de/FinTs30PinTanHttpGate"},
+    {"name": "DKB", "codes": ["12030000"], "url": "https://fints.dkb.de/fints"},
+    {"name": "GLS Bank", "codes": ["43060967"], "url": "https://fints1.atruvia.de/cgi-bin/hbciservlet"},
+    {"name": "HypoVereinsbank", "codes": ["10020890", "70020270"], "url": "https://hbci-01.hypovereinsbank.de/bank/hbci"},
+    {"name": "ING", "codes": ["50010517"], "url": "https://fints.ing.de/fints/"},
+    {"name": "norisbank", "codes": ["10077777", "76026000"], "url": "https://fints.norisbank.de/"},
+    {"name": "Postbank", "codes": ["10010010", "25010030", "37010050", "50010060"], "url": "https://hbci.postbank.de/banking/hbci.do"}
+  ]
+}

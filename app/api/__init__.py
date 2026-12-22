@@ -19,6 +19,7 @@ from app.api.audit_logs import router as audit_logs_router
 from app.api.automation import router as automation_router
 from app.api.azure import router as azure_router
 from app.api.backup import router as backup_router
+from app.api.bank_connections import router as bank_connections_router  # Bank accounts over FinTS (#1633)
 from app.api.billing import router as billing_router
 from app.api.binders import router as binders_router  # Year binder to print (#1619)
 from app.api.bulk_upload import router as bulk_upload_router
@@ -192,4 +193,5 @@ router.include_router(calendar_feed_router)
 router.include_router(topic_folders_router)
 router.include_router(account_context_router)
 router.include_router(financial_accounts_router)
+router.include_router(bank_connections_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
