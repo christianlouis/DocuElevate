@@ -72,6 +72,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
 
     from app.models import FileRecord, UserProfile
     from app.services.bootstrap_admin import needs_own_admin_account
+    from app.services.folder_structure import fixed_years
     from app.utils.features import feature_enabled
     from app.utils.start_page import build_start_page, empty_start_page, own_files
     from app.utils.tribe_inbox import pending_inbox_counts
@@ -90,6 +91,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     # error with a retry link above the cards that need no data.
     start_page_error = False
     setup_wizard_open = False
+    years = 0
     try:
         setup_wizard_open = home_mode() and needs_own_admin_account(db, get_current_user(request))
         # Everything a signed-in user sees covers only their own documents.
@@ -108,6 +110,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             tribes = managed_tribes(db, owner_id)
             inbox = pending_inbox_counts(db, [tribe["id"] for tribe in tribes])
             tribes = [{**tribe, "inbox": inbox.get(tribe["id"], 0)} for tribe in tribes]
+            years = len(fixed_years(db, owner_id, today))
     except Exception as e:
         logger.error(f"Error computing start page data: {e}")
         start_page = empty_start_page()
@@ -130,6 +133,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             tribes=tribes,
             checklist=start_page["checklist"],
             setup_wizard_open=setup_wizard_open,
+            fixed_years=years,
         )
     )
 

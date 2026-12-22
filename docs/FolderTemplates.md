@@ -23,6 +23,34 @@ to `/Posteingang/2027ff`. The form shows a preview for today and for 1 January o
 | `{Bereich}` | `{area}` | The document's [topic folder](#topic-folders) from your own list; `Sonstiges` when none fits or no list is set |
 | `{Standardablage}` | `{default_tree}` | The document's place in the [recommended structure](#recommended-structure), e.g. `Privat/2026/Steuer` (several folders); the document year when the simple structure applies |
 
+## Let DocuElevate look at your folders
+
+You do not have to write a template yourself. Under **Sources and destinations**, choose **Check folders** on a
+destination. DocuElevate reads the names of the folders there, says what it recognises and offers one template:
+
+| What it finds | What it offers |
+|---|---|
+| A folder for every year, such as `2010ff` to `2026ff` | The same with `{Eingangsjahr}` |
+| A folder with your name, next to those of others | Your folder, sorted by year |
+| Folders by topic, such as Steuer or Versicherung | `{Bereich}`, once you have set up your topic folders |
+| No structure yet | A folder for every year |
+
+- Nothing changes until you accept. Existing files stay where they are.
+- The check also runs once after you add a destination, and only speaks up when it has a suggestion.
+- Only folder names are read, no files. The names are not stored, not logged and not sent to an AI.
+- Works for Dropbox, OneDrive, WebDAV, Nextcloud, Amazon S3 and SFTP. Servers in a private network are refused.
+- API: `POST /api/integrations/{id}/folder-structure` for the check, and
+  `PUT /api/integrations/{id}/folder-template` with `{"folder": "..."}` to accept a template.
+
+## Notice before the year ends
+
+A destination with a fixed year, such as `/Posteingang/2026ff`, keeps filing under 2026 after New Year. From
+1 December the start page shows the card **New year, new folder?**. It leads to **Account → Where your documents are**,
+where you switch the destination to `{Eingangsjahr}` with one click or keep the folder on purpose. The notice stays
+after 1 January until you have decided.
+
+Operators can list all destinations with a fixed year with `python -m app.services.folder_structure`.
+
 ## Details
 
 - **Time zone:** the year and month are taken in the instance time zone, `REMINDER_TIME_ZONE` (default

@@ -413,6 +413,9 @@ class SftpHandler(Handler):
             "hostname": self.cfg.get("host") or "",
             "port": int(self.cfg.get("port") or 22),
             "username": self.cfg.get("username") or "",
+            "timeout": 30,
+            "banner_timeout": 30,
+            "auth_timeout": 30,
         }
         if self.creds.get("private_key"):
             passphrase = self.creds.get("private_key_passphrase") or None

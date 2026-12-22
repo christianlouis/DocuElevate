@@ -46,6 +46,7 @@ class StartContext:
         tax_enabled: The optional feature "tax and deadlines" is on.
         tribes: Shared Tribes the user administers, each ``{"id", "name", "inbox"}``.
         checklist: The first-run checklist from ``app.utils.start_page``.
+        fixed_years: Own destinations that file under a year that ends or is over (#1601).
         setup_wizard_open: The user still signs in with the start password and has no own account.
     """
 
@@ -61,6 +62,7 @@ class StartContext:
     tribes: list[dict[str, Any]] = field(default_factory=list)
     checklist: dict[str, Any] = field(default_factory=dict)
     setup_wizard_open: bool = False
+    fixed_years: int = 0
 
     @property
     def attention_total(self) -> int:
@@ -151,6 +153,13 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.questions > 0,
         lambda _ctx: "/attention/questions",
         count=lambda ctx: ctx.questions,
+    ),
+    StartTask(
+        "fixed_year",
+        "fas fa-calendar-day",
+        lambda ctx: ctx.fixed_years > 0,
+        lambda _ctx: PLACES_PATH,
+        count=lambda ctx: ctx.fixed_years,
     ),
     StartTask("upload", "fas fa-upload", _always, lambda _ctx: UPLOAD_PATH),
     StartTask("find", "fas fa-magnifying-glass", _always, lambda _ctx: SEARCH_PATH, search=True),

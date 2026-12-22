@@ -81,6 +81,7 @@ when it has something for you:
 | **Check documents** | when documents failed, wait for review or were not filed everywhere, or a destination is paused | the work list with the most documents (`/attention/review`, `/attention/failed` or `/attention/delivery`) |
 | **Upload** | always | the upload page |
 | **Find a document** | when full text search is set up | a search field that opens the search page |
+| **New year, new folder?** | from 1 December, when a destination files under a fixed year | the page where you let the folder follow the year or keep it (`/account/places`), see [Folder templates](FolderTemplates.md) |
 | **Where are my documents?** | always | the list of folders your documents are filed in (`/account/places`) |
 | **Manage Tribe** | when you are an admin of a Tribe | your Tribe's inbox when documents wait for an assignment, else its management page; with several Tribes the list of them |
 | **Prepare taxes** | January to July, when tax and deadlines are switched on | last year's tax folder |

@@ -6,6 +6,23 @@
 {% from "components/document_places.html" import place_list with context %}
 <div class="max-w-3xl">
   {{ ui.page_header(_("account.nav.places"), subtitle=_("places.intro"), icon="fas fa-location-dot") }}
+  {% if fixed_years %}
+  <section id="fixed-years" class="mb-6 space-y-4" aria-labelledby="fixed-years-title" data-error="{{ _('places.year_error') }}">
+    <h2 id="fixed-years-title" class="text-lg font-semibold text-gray-900">{{ _("places.year_title") }}</h2>
+    {% for item in fixed_years %}
+    <div class="rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900" data-integration="{{ item.integration_id }}" data-template="{{ item.template }}">
+      <p class="break-words">{{ _("places.year_over" if item.over else "places.year_ends", name=item.name, folder=item.folder, year=item.year) }}</p>
+      <p class="mt-1 break-words text-sm">{{ _("places.year_offer", template=item.template) }}</p>
+      <div class="mt-3 flex flex-wrap gap-3">
+        <button type="button" data-action="switch" class="rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ _("places.year_switch") }}</button>
+        <button type="button" data-action="keep" class="rounded-md border border-gray-300 bg-white px-4 py-2 font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ _("places.year_keep") }}</button>
+      </div>
+      <p class="mt-2 text-sm" role="status"></p>
+    </div>
+    {% endfor %}
+  </section>
+  <script src="/static/js/fixed-years.js" defer></script>
+  {% endif %}
   {% call ui.card() %}
   {{ place_list(places) }}
   {% if not places %}<p class="mt-3 text-sm text-gray-600">{{ _("places.none") }}</p>{% endif %}
