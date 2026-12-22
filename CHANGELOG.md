@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.45 (2026-12-22)
+
+### Features
+
+- **ai**: Choose the AI key by person and prove privacy with real search services
+  ([#1790](https://github.com/christianlouis/DocuElevate/pull/1790),
+  [`eb085f2`](https://github.com/christianlouis/DocuElevate/commit/eb085f2df81074a6f3a619e208fea7c9f2c6bce1))
+
+
 ## v0.274.44 (2026-12-22)
 
 ### Bug Fixes
