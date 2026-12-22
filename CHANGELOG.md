@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.37 (2026-12-22)
+
+### Bug Fixes
+
+- **ui**: Repair the first steps found on a real NAS install
+  ([#1778](https://github.com/christianlouis/DocuElevate/pull/1778),
+  [`1f38c18`](https://github.com/christianlouis/DocuElevate/commit/1f38c18b0df5b494a9bcc7903445755f5cfacb09))
+
+
 ## v0.274.36 (2026-12-22)
 
 ### Features
