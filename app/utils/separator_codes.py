@@ -20,6 +20,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from app.config import settings
+from app.utils.tribe_colors import TRIBE_COLORS
 
 if TYPE_CHECKING:
     from PIL import Image
@@ -109,12 +110,48 @@ def render_sheet(
     return page.convert("1", dither=Image.Dither.NONE)
 
 
+def _with_color_bands(pdf: bytes, colors: list[str]) -> bytes:
+    """Lay a colour band over the empty top and bottom margin of every page, one field per colour.
+
+    The bands are vector shapes on top of the finished sheet, so the QR code
+    stays pure black and white. A dark outline keeps them visible in a black-and-white print.
+    """
+    from fpdf import FPDF
+    from pypdf import PdfReader, PdfWriter
+
+    overlay = FPDF(unit="mm", format="A4")
+    overlay.set_auto_page_break(False)
+    overlay.add_page()
+    overlay.set_line_width(0.4)
+    margin, height = 10.0, 13.0
+    width = (overlay.w - 2 * margin) / len(colors)
+    for y in (margin, overlay.h - margin - height):
+        for index, name in enumerate(colors):
+            paper, ink = TRIBE_COLORS[name]
+            overlay.set_fill_color(paper)
+            overlay.set_draw_color(ink)
+            overlay.rect(margin + index * width, y, width, height, style="DF")
+    band = PdfReader(io.BytesIO(bytes(overlay.output()))).pages[0]
+    writer = PdfWriter(clone_from=io.BytesIO(pdf))
+    for page in writer.pages:
+        page.merge_page(band)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
 def separator_sheets_pdf(
-    count: int, *, footer: str, recipient_line: str | None = None, sheet_ids: list[str] | None = None
+    count: int,
+    *,
+    footer: str,
+    recipient_line: str | None = None,
+    sheet_ids: list[str] | None = None,
+    colors: list[str] | None = None,
 ) -> bytes:
     """Return a PDF with *count* separator sheets, each with its own sheet id.
 
     *sheet_ids* lets the caller choose (and store) the ids; otherwise they are random.
+    *colors* are the compartment colours of the people the sheets are for (``TRIBE_COLORS`` names).
 
     Raises:
         ValueError: If *count* is outside ``MIN_SHEETS``..``MAX_SHEETS``.
@@ -134,7 +171,8 @@ def separator_sheets_pdf(
         resolution=float(_DPI),
         title="DocuElevate Trennblätter",
     )
-    return buffer.getvalue()
+    known = [color for color in colors or [] if color in TRIBE_COLORS]
+    return _with_color_bands(buffer.getvalue(), known) if known else buffer.getvalue()
 
 
 def sheet_id_from_payload(text: str | None) -> str | None:

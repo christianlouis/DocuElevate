@@ -250,5 +250,9 @@ class TestPrintForAPerson:
         with patch("app.database.SessionLocal", session):
             response = client.get("/account/separator-sheets")
         assert response.status_code == 200
-        assert f'value="{TRIBE}:julia"' in response.text and 'label="Familie"' in response.text
+        assert (
+            f'value="{TRIBE}:julia"' in response.text
+            and 'data-person-color="sky"' in response.text
+            and "Familie" in response.text
+        )
         assert f'value="{TRIBE}:*"' in response.text

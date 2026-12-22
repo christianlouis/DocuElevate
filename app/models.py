@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session as _SaSession
 from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
 
 from app.database import Base
+from app.utils.tribe_colors import DEFAULT_COLOR, pick_color
 
 # Foreign key constants
 _FILES_ID_FK = "files.id"
@@ -84,9 +85,28 @@ class TribeMembership(Base):
     tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id = Column(String, nullable=False, index=True)
     role = Column(String(32), nullable=False, default="member", server_default="member")
+    # Compartment colour of this person in this Tribe, a key of TRIBE_COLORS. Set before the first flush.
+    color = Column(String(16), nullable=False, server_default=DEFAULT_COLOR)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (UniqueConstraint("tribe_id", "user_id", name="uq_tribe_memberships_tribe_user"),)
+
+
+@_sa_event.listens_for(_SaSession, "before_flush")
+def _assign_tribe_colors(session: _SaSession, _flush_context: object, _instances: object) -> None:
+    """Give new Tribe members a colour nobody in their Tribe has yet."""
+    new = [row for row in session.new if isinstance(row, TribeMembership) and not row.color]
+    if not new:
+        return
+    used: dict[str, list[str]] = {}
+    with session.no_autoflush:
+        for row in new:
+            tribe_id = str(row.tribe_id)
+            if tribe_id not in used:
+                stored = session.query(TribeMembership.color).filter(TribeMembership.tribe_id == tribe_id)
+                used[tribe_id] = [color for (color,) in stored]
+            row.color = pick_color(used[tribe_id])
+            used[tribe_id].append(row.color)
 
 
 class TribeInvitation(Base):

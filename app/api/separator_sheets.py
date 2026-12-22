@@ -57,21 +57,19 @@ def recipient_choices(db: Session, user_id: str | None) -> list[dict[str, Any]]:
     for membership, tribe in own:
         if tribe.id == personal_tribe_id(user_id, tribe.tenant_id):
             continue
-        if membership.role == "admin":
-            members = (
-                db.query(TribeMembership.user_id)
-                .filter(TribeMembership.tribe_id == tribe.id)
-                .order_by(TribeMembership.created_at.asc(), TribeMembership.user_id.asc())
-                .all()
-            )
-            people = [row.user_id for row in members]
-        else:
-            people = [user_id]
-        choices.append({"tribe_id": tribe.id, "tribe_name": tribe.name, "user_id": ALL_MEMBERS, "label": ""})
-        for person in people:
-            choices.append(
-                {"tribe_id": tribe.id, "tribe_name": tribe.name, "user_id": person, "label": _label(db, person)}
-            )
+        members = (
+            db.query(TribeMembership.user_id, TribeMembership.color)
+            .filter(TribeMembership.tribe_id == tribe.id)
+            .order_by(TribeMembership.created_at.asc(), TribeMembership.user_id.asc())
+            .all()
+        )
+        scope = {"tribe_id": tribe.id, "tribe_name": tribe.name}
+        choices.append({**scope, "user_id": ALL_MEMBERS, "label": "", "colors": [row.color for row in members]})
+        for row in members:
+            if membership.role == "admin" or row.user_id == user_id:
+                choices.append(
+                    {**scope, "user_id": row.user_id, "label": _label(db, row.user_id), "colors": [row.color]}
+                )
     return choices
 
 
@@ -101,6 +99,7 @@ async def separator_sheets(
     footer = translate("separator_sheets.sheet_footer", locale)
     sheet_ids: list[str] | None = None
     recipient_line: str | None = None
+    colors: list[str] = []
     wanted = [value for value in dict.fromkeys(recipient or []) if value]
     if len(wanted) > MAX_RECIPIENTS:
         raise HTTPException(400, translate("separator_sheets.recipient_too_many", locale, max=MAX_RECIPIENTS))
@@ -117,11 +116,13 @@ async def separator_sheets(
         people = [c["user_id"] for c in chosen if c is not None and c["user_id"] != ALL_MEMBERS]
         if everyone:
             audience, people = "tribe", []
+            colors = next(c["colors"] for c in chosen if c is not None and c["user_id"] == ALL_MEMBERS)
             recipient_line = translate(
                 "separator_sheets.sheet_for_tribe", locale, name=tribe.name if tribe is not None else ""
             )
         else:
             audience = "person"
+            colors = [color for c in chosen if c is not None for color in c["colors"]]
             names = ", ".join(c["label"] for c in chosen if c is not None)
             recipient_line = translate("separator_sheets.sheet_for", locale, name=names)
         sheet_ids = [new_sheet_id() for _ in range(count)]
@@ -139,7 +140,12 @@ async def separator_sheets(
             )
         db.commit()
     pdf = await run_in_threadpool(
-        separator_sheets_pdf, count, footer=footer, recipient_line=recipient_line, sheet_ids=sheet_ids
+        separator_sheets_pdf,
+        count,
+        footer=footer,
+        recipient_line=recipient_line,
+        sheet_ids=sheet_ids,
+        colors=colors,
     )
     return Response(
         content=pdf,

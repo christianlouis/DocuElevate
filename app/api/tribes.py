@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings
+from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
 
@@ -64,6 +65,12 @@ class TribeAIKeyUpdate(BaseModel):
 
 class MembershipRoleUpdate(BaseModel):
     role: Literal["member", "routing_manager", "admin"]
+
+
+class MemberColorUpdate(BaseModel):
+    """Body for PUT /api/tribes/{tribe_id}/members/{membership_id}/color."""
+
+    color: str = Field(max_length=16, description="A colour name from the fixed list, e.g. sky or mint.")
 
 
 def _identity_values(request: Request) -> set[str]:
@@ -185,6 +192,7 @@ def list_members(request: Request, tribe_id: str, db: DbSession) -> list[dict[st
             "membership_id": row.id,
             "user_id": row.user_id,
             "role": row.role,
+            "color": row.color,
             "created_at": row.created_at.isoformat(),
         }
         for row in rows
@@ -410,6 +418,32 @@ def update_member_role(
     membership.role = body.role
     db.commit()
     return {"user_id": membership.user_id, "role": membership.role}
+
+
+@router.put("/{tribe_id}/members/{membership_id}/color")
+def update_member_color(
+    request: Request, tribe_id: str, membership_id: int, body: MemberColorUpdate, db: DbSession
+) -> dict[str, str]:
+    """Change a member's compartment colour (a Tribe admin for everyone, members for themselves).
+
+    A colour belongs to one person: a taken one is refused as long as the Tribe has a free colour.
+    """
+    actor_id = _current_user_id(request)
+    actor = _require_membership(db, tribe_id, actor_id)
+    if actor.role != "admin" and actor.id != membership_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tribe administrator access is required")
+    if body.color not in TRIBE_COLORS:
+        raise HTTPException(status_code=422, detail="Unknown colour")
+    members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe_id).all()
+    membership = next((row for row in members if row.id == membership_id), None)
+    if membership is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tribe member not found")
+    others = {row.color for row in members if row.id != membership_id}
+    if body.color in others and len(others) < len(TRIBE_COLORS):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Another member already has this colour")
+    membership.color = body.color
+    db.commit()
+    return {"user_id": membership.user_id, "color": membership.color}
 
 
 @router.delete("/{tribe_id}/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)

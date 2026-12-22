@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.models import Tribe, TribeMembership
+from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, settings, templates
@@ -71,6 +72,7 @@ async def tribe_manage_page(request: Request, tribe_id: str, db: Session = Depen
             "app_version": settings.version,
             "tribe": current,
             "tribes": tribes,
+            "tribe_colors": list(TRIBE_COLORS),
             "base_path": TRIBE_MANAGE_PATH,
             "byok_enabled": bool(getattr(settings, "ai_byok_enabled", False)),
         },
