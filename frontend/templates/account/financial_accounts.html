@@ -60,7 +60,7 @@
           <template x-for="p in purposes" :key="p"><option :value="p" x-text="labels.purpose[p]"></option></template>
         </select>
         <input type="text" maxlength="120" x-show="acc.purpose === 'rental'" x-model="acc.property_name" :aria-label="labels.property" :placeholder="labels.property" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
-        <div class="sm:col-span-2">{{ ui.button(_("financial_accounts.save"), icon="fas fa-save", attrs={"type": "submit"}) }}</div>
+        <div class="sm:col-span-2">{{ ui.button(_("financial_accounts.save"), icon="fas fa-save", type="submit") }}</div>
       </form>
     </div>
   </template>
@@ -75,7 +75,7 @@
       <select x-model="draft.rhythm" :aria-label="labels.rhythm_label" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
         <template x-for="r in rhythms" :key="r"><option :value="r" x-text="labels.rhythm[r]"></option></template>
       </select>
-      <div class="sm:col-span-2">{{ ui.button(_("financial_accounts.add"), icon="fas fa-plus", attrs={"type": "submit"}) }}</div>
+      <div class="sm:col-span-2">{{ ui.button(_("financial_accounts.add"), icon="fas fa-plus", type="submit") }}</div>
     </form>
   {% endcall %}
 </div>
@@ -155,7 +155,8 @@ function financialAccounts() {
       await this.run(async () => {
         const body = Object.assign({}, this.draft);
         if (!body.number) delete body.number;
-        this.accounts.push(await this.call('POST', '', body));
+        const created = await this.call('POST', '', body);  // the list may be replaced while this waits
+        this.accounts.push(created);
         this.draft = { institution: '', number: '', kind: 'current', rhythm: 'monthly' };
         this.status = labels.saved;
       });

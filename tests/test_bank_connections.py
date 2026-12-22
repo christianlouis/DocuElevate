@@ -92,6 +92,22 @@ class TestFetch:
         assert _fetch(client, connection["id"])["new"] == 1
         assert db_session.query(BankLine).count() == 5
 
+    def test_lines_stored_with_glued_words_are_healed_not_doubled(
+        self, client: TestClient, db_session: Session, monkeypatch, bank
+    ):
+        day = date.today() - timedelta(days=2)
+        bank.lines = {GIRO: [(day, "D50,00", "FONDS AG", "WERTPAPIERE?21FONDS WORLD?22WPKNR: A1")] * 2}
+        _login(monkeypatch, "alice")
+        connection_id = _connect(client)["connection"]["id"]
+        rows = db_session.query(BankLine).all()
+        assert [r.reference for r in rows] == ["WERTPAPIERE FONDS WORLD WPKNR: A1"] * 2
+        for number, row in enumerate(rows):  # as the first version stored them
+            row.reference, row.line_hash = "WERTPAPIEREFONDS WORLDWPKNR: A1", f"old{number}"
+        db_session.commit()
+        assert _fetch(client, connection_id)["new"] == 0
+        db_session.expire_all()
+        assert [r.reference for r in db_session.query(BankLine)] == ["WERTPAPIERE FONDS WORLD WPKNR: A1"] * 2
+
     def test_known_account_is_reused_and_ignored_one_is_skipped(
         self, client: TestClient, db_session: Session, monkeypatch, bank
     ):
@@ -433,3 +449,36 @@ class TestBankList:
         assert client.get(f"{API}/bank?code=abc").status_code == 422
         response = client.post(API, json={"bank_code": "99999999", "login": LOGIN, "pin": PIN})
         assert response.json()["detail"] == "server_needed"
+
+
+@pytest.mark.unit
+class TestTexts:
+    @pytest.mark.parametrize(
+        ("parts", "text"),
+        [
+            ("?20WERTPAPIERE?21FONDS WORLD?22REF. 1", "WERTPAPIERE FONDS WORLD REF. 1"),
+            # A full part was cut by the bank, also inside a word.
+            ("?20SVWZ+Rechnung 26-1234 Kunde?21nnummer 77", "Rechnung 26-1234 Kundennummer 77"),
+            ("?20EREF+ABC-1?21SVWZ+Miete Januar", "Miete Januar"),
+        ],
+    )
+    def test_purpose_parts(self, parts, text):
+        from app.services.fints_client import parse_mt940, read_lines
+
+        raw = f"\r\n:20:X\r\n:25:1/2\r\n:28C:0\r\n:60F:C260101EUR1,00\r\n:61:2601020102D3,00NMSCNONREF\r\n:86:166?00X{parts}?32MAX?33MUSTER\r\n:62F:C260101EUR1,00\r\n-"
+        (line,) = read_lines(parse_mt940(raw)).items
+        assert (line.reference, line.counterparty) == (text, "MAX MUSTER")
+
+    @pytest.mark.parametrize(
+        ("number", "name", "kind"),
+        [
+            (1, "Tagesgeld PLUS", "savings"),
+            (1, "Girokonto", "current"),
+            (None, "Sparkassenkonto", "current"),
+            (30, "Spardepot", "depot"),
+        ],
+    )
+    def test_kind_of_account(self, number, name, kind):
+        from app.services.bank_connections import _kind
+
+        assert _kind(number, name) == kind

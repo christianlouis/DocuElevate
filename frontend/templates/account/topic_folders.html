@@ -26,7 +26,7 @@
       </fieldset>
       <p class="text-sm text-gray-600">{{ _("filing_structure.example") }}</p>
       <p class="text-sm text-gray-600">{{ _("filing_structure.placeholder_help") }}</p>
-      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", type="submit", attrs={":disabled": "busy"}) }}
     </form>
   {% endcall %}
   {% call ui.card(_("topic_folders.card")) %}
@@ -37,7 +37,7 @@
       <p class="text-sm text-gray-600">{{ _("topic_folders.list_help") }}</p>
       <p class="text-sm text-gray-600">{{ _("topic_folders.placeholder_help") }}</p>
       <p class="text-sm text-gray-600">{{ _("topic_folders.no_move") }}</p>
-      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", attrs={"type": "submit", ":disabled": "busy"}) }}
+      {{ ui.button(_("topic_folders.save"), icon="fas fa-save", type="submit", attrs={":disabled": "busy"}) }}
     </form>
   {% endcall %}
 </div>

@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.43 (2026-12-22)
+
+### Bug Fixes
+
+- **accounts**: Make the save buttons send their form, separate words in bank lines
+  ([#1788](https://github.com/christianlouis/DocuElevate/pull/1788),
+  [`9c0591e`](https://github.com/christianlouis/DocuElevate/commit/9c0591ead1c2b85f3ba750187bfad3efd4a89319))
+
+
 ## v0.274.42 (2026-12-22)
 
 ### Bug Fixes

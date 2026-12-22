@@ -303,3 +303,11 @@ def test_admin_overview_is_built_from_the_components(client):
     assert '<h1 class="text-2xl font-bold text-gray-900">' in response.text
     assert 'id="adminSidebarNav"' in response.text
     assert "focus-visible:ring-blue-500" in response.text
+
+
+@pytest.mark.unit
+def test_no_button_sets_its_type_through_attrs():
+    """``attrs={"type": "submit"}`` renders a second type attribute; browsers keep the first, so nothing is sent."""
+    pattern = re.compile(r"""attrs=\{[^}]*["']type["']""")
+    bad = [str(path) for path in (_FRONTEND / "templates").rglob("*.html") if pattern.search(path.read_text("utf-8"))]
+    assert bad == []
