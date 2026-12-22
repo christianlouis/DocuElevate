@@ -13,11 +13,15 @@ export type FolderEntry = {
   cloud?: boolean;
 };
 
+/** How far a running scan is. */
+export type ScanProgress = { key: string; visited: number; found: number };
+
 type FolderBridge = {
+  addListener(event: "scanProgress", listener: (progress: ScanProgress) => void): { remove(): void };
   pickFolder(key: string): Promise<string | null>;
   getFolder(key: string): Promise<string | null>;
   clearFolder(key: string): Promise<void>;
-  scanFolder(key: string): Promise<FolderEntry[]>;
+  scanFolder(key: string, otherKeys: string[]): Promise<FolderEntry[]>;
   hashFile(key: string, path: string): Promise<string>;
   copyFile(key: string, path: string): Promise<string>;
   discardCopy(uri: string): Promise<void>;
