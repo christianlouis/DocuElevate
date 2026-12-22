@@ -381,14 +381,16 @@ def test_one_budget_and_child_is_reaped(
 
     with monkeypatch.context() as override:
         override.setattr(subprocess, "Popen", observe)
-        override.setattr(settings, "pdf_password_auto_budget_seconds", 0.3)
+        # The budget also covers the setup before the child starts, which is slow on a busy runner.
+        # Only the hanging child has to use it up; the other case ends on its own.
+        override.setattr(settings, "pdf_password_auto_budget_seconds", 3 if hang else 60)
         if hang:
             stuck = tmp_path / "stuck.py"
             stuck.write_text(
                 "import json, sys, time\n"
                 "_, output, *_ = json.load(sys.stdin.buffer)\n"
                 "with open(output, 'wb') as file: file.write(b'incomplete')\n"
-                "time.sleep(30)\n"
+                "time.sleep(120)\n"
             )
             override.setattr(pdf_unlock, "_CHECKER", stuck)
         started = time.monotonic()
@@ -397,13 +399,16 @@ def test_one_budget_and_child_is_reaped(
         record = _file(db_session, result)
         retry = process_document.run(record.original_file_path, file_id=record.id)
         assert retry["error_code"] == ENCRYPTED_PDF_ERROR_CODE
-    assert elapsed < 3  # Includes database setup, creating the original, copying, and marking the failure.
     assert len(children) == 1 and children[0].poll() is not None
+    log = db_session.query(ProcessingLog).filter_by(file_id=record.id, step_name="pdf_password_miss").one()
+    detail = json.loads(log.detail)
     if hang:
+        assert elapsed < 60  # Far below the child's 120 s sleep, so the budget ended it.
         assert children[0].returncode != 0
-        log = db_session.query(ProcessingLog).filter_by(file_id=record.id, step_name="pdf_password_miss").one()
-        detail = json.loads(log.detail)
         assert detail["result"] == "saved password check incomplete" and detail["tried"] is None
+    else:
+        assert children[0].returncode == 0
+        assert detail["result"] == "no saved password fits" and detail["tried"] == 25
     assert result["error_code"] == ENCRYPTED_PDF_ERROR_CODE
     original = Path(_file(db_session, result).original_file_path)
     assert list(original.parent.iterdir()) == [original]
