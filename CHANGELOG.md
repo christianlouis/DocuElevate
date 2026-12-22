@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.28 (2026-12-22)
+
+### Bug Fixes
+
+- Finish the open core-job items and load saved settings in workers
+  ([#1767](https://github.com/christianlouis/DocuElevate/pull/1767),
+  [`e58540e`](https://github.com/christianlouis/DocuElevate/commit/e58540e3daeff68a8def6c431a5e175b4a55e51f))
+
+
 ## v0.274.27 (2026-12-22)
 
 ### Features
