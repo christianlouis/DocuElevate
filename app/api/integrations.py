@@ -375,6 +375,31 @@ def _validate_folder_template(
         ) from exc
 
 
+def _checked_document_rule(direction: str, config: dict[str, Any] | None, locale: str | None) -> dict[str, Any] | None:
+    """Return *config* with a checked rule for document kinds (#1605); a rule that says nothing is dropped."""
+    from app.utils.destination_rules import RULE_KEY, DocumentRuleError, clean_rule
+
+    if not config or RULE_KEY not in config:
+        return config
+    result = dict(config)
+    raw = result.pop(RULE_KEY)
+    if raw is None:
+        return result
+    if direction != IntegrationDirection.DESTINATION:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.rule_destination_only", locale)
+        )
+    try:
+        rule = clean_rule(raw)
+    except DocumentRuleError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.rule_invalid", locale)
+        ) from exc
+    if rule:
+        result[RULE_KEY] = rule
+    return result
+
+
 def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
     """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
     from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
@@ -527,7 +552,7 @@ def create_integration(
 
     _check_quota(db, owner_id, body.direction, body.integration_type)
 
-    config = body.config
+    config = _checked_document_rule(body.direction, body.config, detect_language(request))
     if body.direction == IntegrationDirection.DESTINATION and body.integration_type in SIDECAR_TYPES:
         # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
         config = dict(config or {})
@@ -559,6 +584,14 @@ def create_integration(
         body.integration_type,
     )
     return _to_response(integration)
+
+
+@router.get("/document-kinds", summary="Kinds of documents a destination rule can name")
+def list_document_kinds(request: Request, db: DbSession, owner_id: CurrentOwner) -> dict[str, list[str]]:
+    """Return the fixed groups and the most frequent document types among the caller's own latest documents."""
+    from app.utils.destination_rules import GROUPS, frequent_types
+
+    return {"groups": list(GROUPS), "types": frequent_types(db, owner_id)}
 
 
 @router.get("/{integration_id}", summary="Get a single integration")
@@ -633,7 +666,9 @@ def update_integration(
         _validate_folder_template(
             integration.direction, integration.integration_type, body.config, detect_language(request)
         )
-        integration.config = json.dumps(body.config)
+        integration.config = json.dumps(
+            _checked_document_rule(str(integration.direction), body.config, detect_language(request))
+        )
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
     if body.is_active is not None:
