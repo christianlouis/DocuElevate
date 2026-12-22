@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% block title %}{{ _("projects.title") }} - DocuElevate{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded border border-gray-300 bg-white px-2 py-1 text-gray-900" %}
+<div class="mx-auto max-w-5xl px-4 py-6 sm:px-6" x-data="projectsPage({{ (current_locale | default('en')) | tojson | forceescape }})" x-init="load()">
+  {% call ui.page_header(_("projects.title"), subtitle=_("projects.intro"), icon="fas fa-house-chimney") %}
+    {{ ui.button(_("projects.search"), variant="secondary", icon="fas fa-magnifying-glass", attrs={"@click": "search()", ":disabled": "busy || searching"}) }}
+    {{ ui.button(_("projects.add"), icon="fas fa-plus", attrs={"@click": "startNew()", ":disabled": "busy"}) }}
+  {% endcall %}
+
+  <p class="mb-4 text-sm text-gray-700" role="status" x-show="searching" x-cloak>{{ _("projects.searching") }}</p>
+  <p class="mb-4 text-sm text-red-800" role="alert" x-show="error" x-text="error" x-cloak></p>
+
+  {% macro project_form(submit) %}
+  <form class="mt-4 grid gap-3 sm:grid-cols-2" @submit.prevent="{{ submit }}">
+    <label class="block text-sm"><span class="text-gray-700">{{ _("projects.name") }}</span>
+      <input type="text" maxlength="120" required class="{{ field }}" x-model="form.name"></label>
+    <label class="block text-sm"><span class="text-gray-700">{{ _("projects.kind") }}</span>
+      <select class="{{ field }}" x-model="form.kind">
+        {% for kind in ["other", "rental", "own_use"] %}<option value="{{ kind }}">{{ _("projects.kind_" ~ kind) }}</option>{% endfor %}
+      </select></label>
+    <label class="block text-sm sm:col-span-2"><span class="text-gray-700">{{ _("projects.address") }}</span>
+      <input type="text" maxlength="300" class="{{ field }}" x-model="form.address"></label>
+    <label class="block text-sm sm:col-span-2"><span class="text-gray-700">{{ _("projects.description") }}</span>
+      <textarea rows="2" maxlength="2000" class="{{ field }}" x-model="form.description"></textarea></label>
+    <div class="flex gap-2">
+      {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
+      {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "editing = null"}) }}
+    </div>
+  </form>
+  {% endmacro %}
+
+  <div class="mb-6 rounded-xl bg-white p-4 shadow dark:bg-gray-800" x-show="editing === 'new'" x-cloak>
+    <h2 class="font-semibold text-gray-900 dark:text-gray-100">{{ _("projects.add") }}</h2>
+    {{ project_form("create()") }}
+  </div>
+
+  <section class="mb-8" x-show="group('suggested').length" x-cloak>
+    <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">{{ _("projects.suggested_title") }}</h2>
+    <p class="mb-3 text-sm text-gray-600 dark:text-gray-300">{{ _("projects.suggested_intro") }}</p>
+    <ul class="space-y-3">
+      <template x-for="project in group('suggested')" :key="project.id">
+        <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow dark:bg-gray-800">
+          <div class="min-w-0">
+            <p class="font-semibold text-gray-900 dark:text-gray-100" x-text="project.name"></p>
+            <p class="text-sm text-gray-600 dark:text-gray-300" x-text="countText('confirmed', project.suggested_documents)"></p>
+            <p class="text-sm text-gray-500" x-text="senders(project)"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {{ ui.button(_("projects.confirm"), size="sm", icon="fas fa-check", attrs={"@click": "patch(project, {status: 'active'})", ":disabled": "busy"}) }}
+            {{ ui.button(_("projects.dismiss"), variant="secondary", size="sm", attrs={"@click": "patch(project, {status: 'dismissed'})", ":disabled": "busy"}) }}
+          </div>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  <div x-show="loaded && !projects.length" x-cloak>
+    {{ ui.empty_state(_("projects.empty_title"), _("projects.empty_hint"), icon="fas fa-house-chimney", image="empty") }}
+  </div>
+
+  <section x-show="group('active').length" x-cloak>
+    <h2 class="mb-3 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ _("projects.active_title") }}</h2>
+    <ul class="space-y-4">
+      <template x-for="project in group('active')" :key="project.id">
+        <li class="rounded-xl bg-white p-4 shadow dark:bg-gray-800" :id="'project-' + project.id">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-semibold text-gray-900 dark:text-gray-100" x-text="project.name"></h3>
+              <p class="text-sm text-gray-600 dark:text-gray-300" x-text="kinds[project.kind] + (project.address ? ' · ' + project.address : '')"></p>
+              <p class="mt-1 text-sm text-gray-600 dark:text-gray-300" x-show="project.description" x-text="project.description"></p>
+              <p class="mt-1 text-sm">
+                <span class="text-gray-700 dark:text-gray-200" x-text="countText('confirmed', project.documents)"></span>
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+                      x-show="project.suggested_documents" x-text="countText('suggested', project.suggested_documents)"></span>
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              {{ ui.button(_("projects.documents"), size="sm", icon="fas fa-folder-open", attrs={"@click": "toggle(project)", ":aria-expanded": "open === project.id"}) }}
+              {{ ui.button(_("projects.edit"), variant="secondary", size="sm", icon="fas fa-pen", attrs={"@click": "startEdit(project)", ":disabled": "busy"}) }}
+              {{ ui.button(_("projects.archive"), variant="secondary", size="sm", icon="fas fa-box-archive", attrs={"@click": "patch(project, {status: 'archived'})", ":disabled": "busy"}) }}
+            </div>
+          </div>
+
+          <template x-if="editing === project.id">
+            <div>
+              {{ project_form("saveEdit(project)") }}
+              <h4 class="mt-5 text-sm font-semibold text-gray-900 dark:text-gray-100">{{ _("projects.marks") }}</h4>
+              <p class="text-sm text-gray-600 dark:text-gray-300">{{ _("projects.marks_help") }}</p>
+              <ul class="mt-2 flex flex-wrap gap-2 text-sm">
+                <template x-for="mark in project.marks" :key="mark.id">
+                  <li class="rounded border border-gray-300 bg-white px-2 py-1 text-gray-900">
+                    <span class="text-gray-600" x-text="markKinds[mark.kind] + ':'"></span>
+                    <span x-text="mark.value"></span>
+                    <span class="text-green-800" x-show="mark.automatic">({{ _("projects.mark_automatic") }})</span>
+                    <button type="button" class="ml-1 px-1 text-gray-600 hover:text-red-800" :disabled="busy"
+                            :aria-label="removeLabel + ': ' + mark.value" @click="removeMark(project, mark)">×</button>
+                  </li>
+                </template>
+              </ul>
+              <form class="mt-2 flex flex-wrap items-end gap-2" @submit.prevent="addMark(project)">
+                <label class="text-sm"><span class="text-gray-700">{{ _("projects.mark_kind") }}</span>
+                  <select class="{{ field }}" x-model="mark.kind">
+                    {% for kind in ["address", "name", "person", "sender", "number"] %}<option value="{{ kind }}">{{ _("projects.mark_" ~ kind) }}</option>{% endfor %}
+                  </select></label>
+                <label class="text-sm"><span class="text-gray-700">{{ _("projects.mark_value") }}</span>
+                  <input type="text" required maxlength="200" class="{{ field }}" x-model="mark.value"></label>
+                {{ ui.button(_("projects.mark_add"), type="submit", variant="secondary", size="sm", attrs={":disabled": "busy"}) }}
+              </form>
+            </div>
+          </template>
+
+          <template x-if="open === project.id">
+            <div class="mt-4 border-t border-gray-200 pt-4">
+              <template x-for="list in ['suggested', 'confirmed']" :key="list">
+                <div class="mb-4" x-show="list === 'confirmed' || docs[list].total">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-semibold text-gray-900 dark:text-gray-100"
+                        x-text="listTitles[list] + ' (' + docs[list].total + ')'"></h4>
+                    <template x-if="list === 'suggested'">
+                      {{ ui.button(_("projects.all_belong"), variant="secondary", size="sm", icon="fas fa-check-double", attrs={"@click": "decide(project, {all_suggested: true, belongs: true})", ":disabled": "busy"}) }}
+                    </template>
+                  </div>
+                  <p class="text-sm text-gray-600" x-show="!docs[list].total">{{ _("projects.no_documents") }}</p>
+                  <ul class="divide-y divide-gray-200 text-sm">
+                    <template x-for="doc in docs[list].items" :key="doc.id">
+                      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <div class="min-w-0">
+                          <a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + doc.id" x-text="doc.title"></a>
+                          <span class="text-gray-600 dark:text-gray-300" x-show="doc.date" x-text="' · ' + date(doc.date)"></span>
+                          <p class="text-gray-600 dark:text-gray-300" x-show="list === 'suggested'" x-text="because(doc)"></p>
+                        </div>
+                        <div class="flex gap-2">
+                          <template x-if="list === 'suggested'">
+                            {{ ui.button(_("projects.belongs"), size="sm", attrs={"@click": "decide(project, {file_ids: [doc.id], belongs: true})", ":disabled": "busy"}) }}
+                          </template>
+                          {{ ui.button(_("projects.belongs_not"), variant="secondary", size="sm", attrs={"@click": "decide(project, {file_ids: [doc.id], belongs: false})", ":disabled": "busy"}) }}
+                        </div>
+                      </li>
+                    </template>
+                  </ul>
+                  <template x-if="docs[list].items.length < docs[list].total">
+                    {{ ui.button(_("projects.more"), variant="secondary", size="sm", attrs={"@click": "more(project, list)", ":disabled": "busy"}) }}
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+        </li>
+      </template>
+    </ul>
+  </section>
+
+  <div class="mt-8" x-show="loaded" x-cloak>
+    <button type="button" class="text-sm text-blue-600 hover:underline dark:text-blue-400" x-show="!archived"
+            @click="archived = true; load()">{{ _("projects.show_archived") }}</button>
+    <section x-show="group('archived').length">
+      <h2 class="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ _("projects.archived_title") }}</h2>
+      <ul class="space-y-2">
+        <template x-for="project in group('archived')" :key="project.id">
+          <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 text-sm shadow dark:bg-gray-800">
+            <span class="text-gray-900 dark:text-gray-100" x-text="project.name"></span>
+            {{ ui.button(_("projects.restore"), variant="secondary", size="sm", attrs={"@click": "patch(project, {status: 'active'})", ":disabled": "busy"}) }}
+          </li>
+        </template>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+function projectsPage(locale) {
+  const i18n = {{ {
+    "kinds": {"rental": _("projects.kind_rental"), "own_use": _("projects.kind_own_use"), "other": _("projects.kind_other")},
+    "marks": {"address": _("projects.mark_address"), "name": _("projects.mark_name"), "person": _("projects.mark_person"), "sender": _("projects.mark_sender"), "number": _("projects.mark_number"), "filing": _("projects.mark_filing")},
+    "lists": {"suggested": _("projects.to_check"), "confirmed": _("projects.belonging")},
+    "confirmed": _("projects.count_confirmed"), "suggested": _("projects.count_suggested"),
+    "because": _("projects.because"), "remove": _("projects.mark_remove"), "error": _("projects.error"),
+  } | tojson }};
+  const empty = () => ({ suggested: { total: 0, page: 1, items: [] }, confirmed: { total: 0, page: 1, items: [] } });
+  return {
+    locale, projects: [], loaded: false, error: '', busy: false, searching: false, archived: false,
+    editing: null, open: null, form: {}, mark: { kind: 'address', value: '' }, docs: empty(),
+    kinds: i18n.kinds, markKinds: i18n.marks, listTitles: i18n.lists, removeLabel: i18n.remove,
+
+    group(status) { return this.projects.filter((p) => p.status === status); },
+    countText(key, count) { return String(i18n[key]).replace('{count}', Number(count).toLocaleString(this.locale || undefined)); },
+    date(value) {
+      const p = value.split('-').map(Number);
+      return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(this.locale || undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    },
+    senders(project) { return project.marks.filter((m) => m.kind === 'sender').map((m) => m.value).join(', '); },
+    because(doc) { return i18n.because + ' ' + doc.reasons.map((r) => (this.markKinds[r.kind] || r.kind) + ': ' + r.value).join(', '); },
+
+    async request(url, method = 'GET', body = null) {
+      const options = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body !== null) options.body = JSON.stringify(body);
+      this.busy = true;
+      this.error = '';
+      try {
+        const response = await fetch(url, options);
+        const data = await response.json();
+        if (response.ok) return data;
+        this.error = typeof data.detail === 'string' ? data.detail : i18n.error;
+      } catch { this.error = i18n.error; } finally { this.busy = false; }
+      return null;
+    },
+    url(project, rest = '') { return '/api/projects/' + encodeURIComponent(project.id) + rest; },
+    put(changed) { this.projects = this.projects.map((p) => (p.id === changed.id ? changed : p)); },
+
+    async load() {
+      const data = await this.request('/api/projects?status=' + (this.archived ? 'all' : 'open'));
+      if (data) this.projects = data.projects;
+      this.loaded = true;
+      const linked = this.projects.find((p) => '#project-' + p.id === window.location.hash && p.status === 'active');
+      if (linked && this.open === null) await this.toggle(linked);
+    },
+    async search() { if (await this.request('/api/projects/search', 'POST', {})) this.searching = true; },
+
+    startNew() { this.editing = 'new'; this.form = { name: '', kind: 'other', address: '', description: '' }; },
+    startEdit(p) {
+      this.editing = p.id;
+      this.form = { name: p.name, kind: p.kind, address: p.address, description: p.description };
+      this.mark = { kind: 'address', value: '' };
+    },
+    async create() { if (await this.request('/api/projects', 'POST', this.form)) { this.editing = null; await this.load(); } },
+    async saveEdit(p) { const data = await this.request(this.url(p), 'PATCH', this.form); if (data) { this.editing = null; this.put(data); } },
+    async patch(p, body) { if (await this.request(this.url(p), 'PATCH', body)) { this.editing = null; await this.load(); } },
+    async addMark(p) {
+      const data = await this.request(this.url(p, '/marks'), 'POST', this.mark);
+      if (data) { this.mark.value = ''; this.put(data); }
+    },
+    async removeMark(p, mark) {
+      const data = await this.request(this.url(p, '/marks/' + encodeURIComponent(mark.id)), 'DELETE');
+      if (data) this.put(data);
+    },
+
+    async toggle(p) {
+      if (this.open === p.id) { this.open = null; return; }
+      this.docs = empty();
+      this.open = p.id;
+      await this.refresh(p);
+    },
+    async refresh(p) { for (const list of ['suggested', 'confirmed']) await this.fetchPage(p, list, 1); },
+    async more(p, list) { await this.fetchPage(p, list, this.docs[list].page + 1); },
+    async fetchPage(p, list, page) {
+      const data = await this.request(this.url(p, '/documents?status=' + list + '&page=' + page));
+      if (!data || this.open !== p.id) return;
+      const items = page === 1 ? data.documents : this.docs[list].items.concat(data.documents);
+      this.docs[list] = { total: data.total, page, items };
+    },
+    async decide(p, body) {
+      const data = await this.request(this.url(p, '/documents'), 'POST', body);
+      if (!data) return;
+      this.put(data);
+      await this.refresh(p);
+    },
+  };
+}
+</script>
+{% endblock %}

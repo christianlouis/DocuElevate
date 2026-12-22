@@ -103,6 +103,7 @@ SETUP_NAV: tuple[SetupGroup, ...] = (
             NavItem("pipelines", "/pipelines", "fas fa-project-diagram", enabled=feature_switch("user_pipelines")),
             NavItem("privacy_rules", "/account/privacy", "fas fa-user-shield"),
             NavItem("duplicates", "/duplicates", "fas fa-clone"),
+            NavItem("projects", "/projects", "fas fa-house-chimney"),
             NavItem("archive_sort", "/files/archive-sort", "fas fa-folder-tree"),
         ),
     ),

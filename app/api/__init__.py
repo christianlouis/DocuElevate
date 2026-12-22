@@ -61,6 +61,7 @@ from app.api.plans import router as plans_router
 from app.api.privacy_rules import router as privacy_rules_router
 from app.api.process import router as process_router
 from app.api.profile import router as profile_router
+from app.api.projects import router as projects_router
 from app.api.properties import router as properties_router  # Property year file (#1621)
 from app.api.protection_backfill import router as protection_backfill_router
 from app.api.qr_auth import router as qr_auth_router
@@ -169,6 +170,7 @@ router.include_router(summary_backfill_router)
 router.include_router(document_splits_router)
 router.include_router(document_merges_router)
 router.include_router(contracts_router)
+router.include_router(projects_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)
 router.include_router(mobile_router)

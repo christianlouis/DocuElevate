@@ -4564,6 +4564,8 @@
   "assistants.expired_link": "Zu DocuElevate",
   "start.task.questions": "Fragen beantworten",
   "start.task.questions_desc": "Dein KI-Assistent möchte etwas von dir wissen.",
+  "setup_hub.nav.projects": "Projekte",
+  "setup_hub.desc.projects": "Sammle die Dokumente zu einem Haus, einer Renovierung oder einem anderen Vorhaben.",
   "invite.page_title": "Einladung",
   "invite.title": "Du bist eingeladen",
   "invite.text": "{inviter} lädt dich in den Tribe „{tribe}“ ein.",

@@ -9,6 +9,7 @@
   <script src="/static/js/facts.js"></script>
   <script src="/static/js/tax-items.js"></script>
   <script src="/static/js/protection-level.js"></script>
+  <script src="/static/js/file-projects.js"></script>
   {% if can_edit %}
   <script src="/static/js/metadata-form.js"></script>
   {% if password_failure and not unlocked %}
@@ -223,6 +224,12 @@
       <h2 id="protection-title" class="mr-1 inline font-semibold">{{ _("protection.label") }}:</h2>
       {% include "components/protection_level.html" %}
     </section>
+    {% if current_user_role == "owner" and file.owner_id %}
+    <section class="mb-6 text-sm text-gray-800" aria-labelledby="projects-title">
+      <h2 id="projects-title" class="mb-1 font-semibold">{{ _("projects.title") }}</h2>
+      {% include "components/file_projects.html" %}
+    </section>
+    {% endif %}
 
     <nav class="mb-6 grid gap-4 md:grid-cols-3" aria-label="{{ _('file_summary.sections') }}">
       {{ ui.link_card("/files/" ~ file.id ~ "/detail", _("file_summary.detail"), icon="fas fa-file-alt") }}

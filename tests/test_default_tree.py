@@ -330,10 +330,11 @@ def test_own_choice_wins_over_tribe_default(db_session) -> None:
 
 def test_config_reads_business_and_properties(db_session) -> None:
     from app.models import UserContextProfile
+    from app.utils.projects import create_project
 
     db_session.add(UserProfile(user_id="tine", filing_structure="recommended"))
-    objects = [{"name": "Atelier", "address": "Hof 1", "kind": "own_use"}]
-    db_session.add(UserContextProfile(owner_id="tine", has_business=True, objects=json.dumps(objects)))
+    db_session.add(UserContextProfile(owner_id="tine", has_business=True))
+    create_project(db_session, "tine", "Atelier", kind="own_use", address="Hof 1")
     db_session.commit()
     config = dt.config_for_file(db_session, SimpleNamespace(owner_id="tine", tribe_id=None))
     assert config.enabled and config.has_business and config.property_names() == ["Atelier"]

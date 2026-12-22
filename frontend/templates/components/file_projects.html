@@ -1,0 +1,16 @@
+{# Projects of a document (#1564), owner only. Needs file and /static/js/file-projects.js. #}
+<div id="file-projects" class="text-sm text-gray-800"
+     data-file-id="{{ file.id }}" data-none="{{ _("projects.file_none") }}"
+     data-suggested="{{ _("projects.file_suggested") }}" data-belongs="{{ _("projects.belongs") }}"
+     data-belongs-not="{{ _("projects.belongs_not") }}">
+  <ul id="file-projects-list" class="space-y-1"></ul>
+  <div id="file-projects-add" class="mt-1 flex flex-wrap gap-2" hidden>
+    <select id="file-projects-select" aria-label="{{ _("projects.file_add") }}"
+            class="max-w-full rounded border border-gray-300 bg-white px-2 py-1 text-gray-900">
+      <option value="">{{ _("projects.file_choose") }}</option>
+    </select>
+    <button type="button" id="file-projects-save"
+            class="rounded border border-gray-300 bg-white px-3 py-1 font-semibold text-gray-900">{{ _("projects.mark_add") }}</button>
+  </div>
+  <p id="file-projects-error" role="alert" class="mt-1 text-red-800" hidden>{{ _("projects.error") }}</p>
+</div>
