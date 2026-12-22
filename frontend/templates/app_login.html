@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}">
+<head>
+    <script>
+      (function () {
+        var t = localStorage.getItem('uiTheme');
+        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>DocuElevate - {{ _("app_login.title") }}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+          integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+          crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+{% set button = "flex w-full items-center justify-center rounded-md px-4 py-3 text-base font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" %}
+{% set primary = button ~ " bg-blue-600 text-white hover:bg-blue-700" %}
+{% set secondary = button ~ " border border-gray-300 bg-white text-gray-800 hover:bg-gray-50" %}
+<body class="bg-gray-100 flex min-h-screen flex-col items-center justify-center px-4 py-8">
+    <main class="w-full max-w-md overflow-hidden rounded-lg bg-white p-8 shadow-lg">
+        <img src="/static/images/logo_writing.svg" alt="{{ _('auth.logo_alt') }}" class="mx-auto mb-6 h-12">
+
+        {% if state == "form" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("app_login.title") }}</h1>
+        {% if wrong_code %}
+        <p class="mb-4 rounded-md bg-red-100 p-4 text-red-700" role="alert">{{ _("app_login.wrong_code") }}</p>
+        {% elif code_requested %}
+        <p class="mb-4 rounded-md bg-blue-50 p-4 text-blue-900" role="status">{{ _("app_login.code_requested") }}</p>
+        {% endif %}
+        <form method="post" action="/app-login">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token | default('', true) }}">
+          <label for="code" class="block text-gray-700">{{ _("app_login.code") }}</label>
+          <input id="code" name="code" type="text" required maxlength="12" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX"
+                 class="mb-4 mt-2 block w-full rounded-md border border-gray-300 px-3 py-3 text-center text-2xl tracking-widest focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+          <button type="submit" class="{{ primary }}">{{ _("auth.sign_in") }}</button>
+        </form>
+        <details class="mt-6"{% if wrong_code %} open{% endif %}>
+          <summary class="cursor-pointer py-2 text-blue-700">{{ _("app_login.no_code") }}</summary>
+          <form method="post" action="/app-login/code" class="mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token | default('', true) }}">
+            <label for="email" class="block text-gray-700">{{ _("app_login.address") }}</label>
+            <input id="email" name="email" type="email" required autocomplete="email"
+                   class="mb-3 mt-2 block w-full rounded-md border border-gray-300 px-3 py-2 focus:border-blue-500 focus:ring-2 focus:ring-blue-500">
+            <button type="submit" class="{{ secondary }}">{{ _("app_login.send_code") }}</button>
+          </form>
+        </details>
+        <a href="/login" class="mt-4 inline-block py-2 text-sm text-blue-700">{{ _("app_login.other_way") }}</a>
+
+        {% elif state == "open_app" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("app_login.open_app_title") }}</h1>
+        <p class="text-gray-700">{{ _("app_login.open_app_text") }}</p>
+
+        {% elif state == "disconnect" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("app_login.disconnect_title") }}</h1>
+        <p class="mb-6 text-gray-700">{{ _("app_login.disconnect_text") }}</p>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token | default('', true) }}">
+          <button type="submit" class="{{ primary }}">{{ _("app_login.disconnect_button") }}</button>
+        </form>
+
+        {% elif state == "disconnected" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("app_login.disconnected_title") }}</h1>
+        <p class="text-gray-700" role="status">{{ _("app_login.disconnected_text") }}</p>
+
+        {% else %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("app_login.invalid_title") }}</h1>
+        <p class="text-gray-700">{{ _("app_login.invalid_text") }}</p>
+        {% endif %}
+    </main>
+</body>
+</html>

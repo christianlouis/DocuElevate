@@ -632,6 +632,14 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 
 **The app for members without a sign-in.** A Tribe admin can connect the iPhone app for such a member: **Manage Tribe → Connect app → Show QR code**. On the member's phone, open the app, choose "Sign in with QR code" and scan it. The code works once, for two minutes. The app then shows that member's documents, answers questions about them and adds new ones. It cannot change settings, create tokens, manage the Tribe or delete the account, and it does not show documents of protection level E. The member gets a mail about it. The admin sees the phones connected this way on the same page and can disconnect them. Whoever can sign in connects their phone themselves under **Account → Devices**.
 
+**What an invited member gets by mail.** A member whose profile exists already gets a mail in their own language: who invites them, how many documents are waiting (only the number, no titles or senders) and one button. Replies go to the inviter. If the server knows where the app is (`MOBILE_APP_URL`), three more steps follow:
+
+1. The mail also links to the app.
+2. A few minutes after the first tap on that link, a second mail brings a code. In the app, tap "Sign in", then "I have a code from an email", and enter it. The code works once, for 30 minutes; a new one can be requested in the same place. It gives the same limited rights as the QR code above and does not sign in a browser.
+3. A last mail says that a phone was connected, with a button to disconnect it.
+
+Whoever does not use the code gets one new code after three days, then no more mails. Codes stop working when the invitation is withdrawn or expired, or once the member has a sign-in of their own.
+
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 
 Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.

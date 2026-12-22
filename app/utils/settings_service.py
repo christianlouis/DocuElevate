@@ -175,6 +175,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "mobile_app_url": {
+        "category": "Core",
+        "description": (
+            "Public link to the mobile app (App Store or public TestFlight link). When set, invitation mails to "
+            "members without a login offer the app and bring them in with a one-time code."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     "deployment_label": {
         "category": "Core",
         "description": "Optional deployment suffix shown during onboarding, such as Preprod or Canary",

@@ -635,6 +635,13 @@ def _first_password_file() -> str | None:
     return path
 
 
+def _app_code_login(request: Request) -> bool:
+    """Return whether the sign-in page was opened by the app and this instance sends app codes."""
+    from app.services.app_welcome import is_offered
+
+    return bool(request.session.get("mobile_redirect_uri")) and is_offered()
+
+
 async def login(request: Request):
     """Show login page with appropriate authentication options."""
     # Persist the mobile deep-link redirect URI in the session so it survives
@@ -679,8 +686,9 @@ async def login(request: Request):
         message = _translate("auth.logout_success", current_locale)
     show_oauth = OAUTH_CONFIGURED
 
-    # SSO Auto Login: redirect directly to SSO provider if configured
-    if show_oauth and settings.sso_auto_login is True and not error and not message:
+    # SSO Auto Login: redirect directly to SSO provider if configured. Invited members need the page for their code.
+    app_code_login = _app_code_login(request)
+    if not app_code_login and show_oauth and settings.sso_auto_login is True and not error and not message:
         return RedirectResponse(url="/oauth-login", status_code=status.HTTP_302_FOUND)
 
     return templates.TemplateResponse(
@@ -698,6 +706,8 @@ async def login(request: Request):
             "_": lambda key, **kwargs: _translate(key, current_locale, **kwargs),
             # "Create account" link is only shown when multi-user mode AND local signup are both enabled
             "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
+            # Invited members sign the app in with a code from their mail (#1595)
+            "app_code_login": app_code_login,
             "home_mode": home_mode(),
             "legal_pages": legal_pages_enabled(),
             "first_password_file": _first_password_file(),

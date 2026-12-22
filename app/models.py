@@ -128,6 +128,24 @@ class TribeInvitation(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class AppWelcome(Base):
+    """How far an invited member without a login has come on the way into the app (#1595)."""
+
+    __tablename__ = "app_welcomes"
+
+    id = Column(Integer, primary_key=True)
+    invitation_id = Column(Integer, ForeignKey("tribe_invitations.id", ondelete="CASCADE"), nullable=False, unique=True)
+    link_hash = Column(String(64), nullable=False, unique=True)
+    locale = Column(String(10), nullable=False)
+    clicked_at = Column(DateTime(timezone=True), nullable=True)
+    code_hash = Column(String(64), nullable=True, unique=True)
+    code_expires_at = Column(DateTime(timezone=True), nullable=True)
+    code_sent_at = Column(DateTime(timezone=True), nullable=True)
+    reminded_at = Column(DateTime(timezone=True), nullable=True)
+    claimed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class TribeSettings(Base):
     """AI settings a Tribe admin sets for the whole Tribe (#1431).
 

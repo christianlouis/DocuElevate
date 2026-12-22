@@ -620,6 +620,7 @@ Public self-registration requires `MULTI_USER_ENABLED=true`, `ALLOW_LOCAL_SIGNUP
 | `SESSION_LIFETIME_DAYS` | Number of days before a server-side session expires. Default: `30`. |
 | `SESSION_LIFETIME_CUSTOM_DAYS` | Override for `SESSION_LIFETIME_DAYS` when set.        |
 | `QR_LOGIN_CHALLENGE_TTL_SECONDS` | How long a QR login challenge is valid (seconds). Default: `120`. |
+| `MOBILE_APP_URL` | Public link to the mobile app (App Store or a public TestFlight link). When set, invitation mails to members without a login offer the app and bring them in with a one-time code. Needs `SESSION_SECRET`, QR login and working mail. Default: empty (off). |
 | `UNOWNED_DOCS_VISIBLE_TO_ALL` | Include unclaimed documents in discovery within the user's Tribes. Default: `false`. |
 | `ADMIN_USERNAME`        | Username for basic authentication (when not using OIDC).     |
 | `ADMIN_PASSWORD`        | Password for basic authentication (when not using OIDC).     |

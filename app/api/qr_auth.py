@@ -256,7 +256,13 @@ async def claim_challenge(
         from app.utils.i18n import detect_language
 
         background.add_task(
-            notify_member, result["owner_id"], admin_id, tribe_id, body.device_name, detect_language(request)
+            notify_member,
+            result["owner_id"],
+            admin_id,
+            tribe_id,
+            body.device_name,
+            detect_language(request),
+            token_id=result["token_id"],
         )
 
     try:

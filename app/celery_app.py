@@ -115,6 +115,7 @@ celery.conf.task_routes = {
     "app.tasks.demo_cleanup.expire_demo_accounts": {"queue": "upload_maintenance"},
     "app.tasks.demo_cleanup.wipe_demo": {"queue": "upload_maintenance"},
     "app.tasks.bootstrap_admin.move_late_arrivals": {"queue": "upload_maintenance"},
+    "app.tasks.app_welcome.send_due_app_codes": {"queue": "upload_maintenance"},
     "app.tasks.trash_purge.purge_trash": {"queue": "upload_maintenance"},
     "app.tasks.sftp_intake.ingest_sftp_uploads": {"queue": "upload_maintenance"},
     "app.tasks.paperless_import.run_paperless_import": {"queue": "upload_maintenance"},

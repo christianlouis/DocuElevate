@@ -23,7 +23,7 @@
   "login": {
     "server_url": "URL del Servidor",
     "server_url_placeholder": "https://tu-servidor-docuelevate.com",
-    "sign_in_sso": "Iniciar sesión con SSO",
+    "sign_in_sso": "Iniciar sesión",
     "scan_qr": "Iniciar sesión con código QR",
     "hint": "Inicia sesión mediante SSO o escanea un código QR desde la app web.",
     "back": "← Atrás",
