@@ -769,6 +769,44 @@ def mislabelled_files_command(
         click.echo(f"{translate('cli.mislabelled_queued')}: {', '.join(map(str, queued))}")
 
 
+@cli.command("relink-files", help=translate("cli.relink_help"))
+@click.option("--owner", required=True, help=translate("cli.relink_owner"))
+@click.option("--limit", type=click.IntRange(min=1), default=50, show_default=True, help=translate("cli.relink_limit"))
+@click.option("--json-output", is_flag=True, help=translate("cli.relink_json"))
+@click.option("--apply", "apply_", is_flag=True, allow_from_autoenv=False, help=translate("cli.relink_apply"))
+@click.option("--process", is_flag=True, allow_from_autoenv=False, help=translate("cli.relink_process"))
+@click.pass_context
+def relink_files_command(
+    ctx: click.Context, owner: str, limit: int, json_output: bool, apply_: bool, process: bool
+) -> None:
+    """Relink old records to originals that are still in the work directory (#1780)."""
+    if process and not apply_:
+        raise click.UsageError(translate("cli.relink_require_apply"))
+
+    from app.utils.relink_files import relink
+
+    json_output = json_output or ctx.obj["fmt"] == "json"
+    if not json_output and (process or not apply_):
+        click.echo(translate("cli.relink_warning") if process else translate("cli.relink_dry_run"))
+    report = relink(owner, limit=limit if apply_ else 0, process=process)
+    if json_output:
+        _output(
+            {"dry_run": not apply_, "counts": {key: len(ids) for key, ids in report.items()}, "file_ids": report},
+            "json",
+        )
+        return
+    _print_table(
+        [
+            {
+                translate("cli.relink_result"): key,
+                translate("cli.mislabelled_count"): len(ids),
+                translate("cli.mislabelled_ids"): ", ".join(map(str, ids)),
+            }
+            for key, ids in report.items()
+        ]
+    )
+
+
 @cli.command("repair-text")
 @click.option("--owner", required=True, help="Account whose own files should be checked.")
 @click.option("--limit", type=click.IntRange(min=1))

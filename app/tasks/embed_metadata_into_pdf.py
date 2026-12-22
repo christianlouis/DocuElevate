@@ -449,14 +449,17 @@ def embed_metadata_into_pdf(
                         from app.utils.attention_items import produce_pending_review, safe_produce
 
                         safe_produce("review", produce_pending_review, db, file_record)
-                    if new_review_item:
+                    # A relinked old record (#1780) waits in the review list without a push or a webhook.
+                    relinked = getattr(file_record, "delivery_suppressed", False) is True
+                    if new_review_item and not relinked:
                         from app.utils.attention_push import notify_attention
                         from app.utils.user_notification import EVENT_NEEDS_REVIEW
 
                         notify_attention(owner_id, EVENT_NEEDS_REVIEW, file_id)
                     logger.info(f"[{task_id}] Updated database with processed_file_path and search fields")
 
-                    _dispatch_metadata_updated_webhook(file_record, metadata, task_id)
+                    if not relinked:
+                        _dispatch_metadata_updated_webhook(file_record, metadata, task_id)
 
                     # Privacy must be decided after searchable content has been
                     # persisted but before the first search-index write.

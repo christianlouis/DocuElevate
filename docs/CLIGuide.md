@@ -286,7 +286,7 @@ It prefers the original and falls back to the local copy if the original is miss
 | `other_xml` | Supply a supported XML e-invoice or a PDF. |
 | `html`, `mime_wrapped` | Obtain the actual PDF from the sender or extract it from the message. |
 | `zip` | Unpack the archive yourself and upload the individual documents. |
-| `missing_file` | Check storage paths and read permissions. |
+| `missing_file` | Check storage paths and read permissions. For old records, try [`relink-files`](#relink-files-give-old-records-their-original-file-back). |
 
 **Reprocessing uses AI and may incur costs.** Only `--apply` queues work. It requires `--owner` and queues
 only that account's idle `base64_pdf` and `einvoice_xml` records after verifying ownership and the owner role.
@@ -294,6 +294,30 @@ The limit (default 50) caps queued tasks, while the report still covers the full
 Start with a small limit and review the results.
 Originals stay unchanged, so a later scan can report the same IDs and another apply can queue them again.
 Use `--json-output` or the global `--format json` for `counts`, `file_ids`, `queued`, `dry_run` and `warning`.
+
+### `relink-files` — Give old records their original file back
+
+Early versions did not archive the uploaded file. Their records can point to a temporary copy that no longer exists,
+although the upload is still in the work directory. Run this operator command on the application host to find them.
+
+```bash
+docuelevate relink-files --owner alice --json-output
+docuelevate relink-files --owner alice --apply --limit 50
+docuelevate relink-files --owner alice --apply --process --limit 50
+```
+
+Without `--apply` nothing changes. The command looks at records of the account that have no archived original and no
+file at their stored path. It compares files directly in the work directory and in its `tmp` folder, first by original
+name, then by size. A record counts as `matched` only when the SHA-256 of the file equals the one stored at upload.
+`not_found` lists the rest. A dry run hashes every match, so it can take a while on network storage.
+
+`--apply` copies up to `--limit` matches (default 50) into the archive of originals and links the records. The files in
+the work directory stay where they are. `--process` also queues the relinked records that have no text for OCR and
+metadata. **This uses AI and may incur costs.** Start with a small limit and review the results. If queueing fails, the
+record is listed under `not_queued` and stays linked. Reprocess it from the file page.
+
+Relinked documents were delivered when they were uploaded, so automatic processing does not deliver them again and
+sends no completion message, no review push and no webhook. This also applies when you reprocess them later.
 
 ### `metadata-pilot` — Capped pilot for documents without metadata
 

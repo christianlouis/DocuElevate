@@ -27,6 +27,13 @@ def _patch_celery_background_tasks(mocker):
     mocker.patch("app.tasks.page_completeness.check_page_completeness")
 
 
+@pytest.fixture(autouse=True)
+def _delivery_is_not_suppressed():
+    """These tests mock the finalize session only, so the relink check (#1780) has no table to read."""
+    with patch("app.tasks.send_to_all.delivery_suppressed", return_value=False):
+        yield
+
+
 @pytest.mark.unit
 class TestFinalizeDocumentStorage:
     """Tests for finalize_document_storage Celery task."""
