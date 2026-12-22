@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.33 (2026-12-22)
+
+### Features
+
+- **mobile**: Keep phone folder uploads running in the background
+  ([#1773](https://github.com/christianlouis/DocuElevate/pull/1773),
+  [`0c7a0c5`](https://github.com/christianlouis/DocuElevate/commit/0c7a0c5cdccb89e46cf5711f28c17e44e2812c00))
+
+
 ## v0.274.32 (2026-12-22)
 
 ### Continuous Integration
