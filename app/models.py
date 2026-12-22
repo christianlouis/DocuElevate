@@ -1111,7 +1111,8 @@ class AttentionItem(Base):
     same permission check. ``question`` never holds document text beyond the title. ``options`` is a JSON
     list of ``{key, label}``; ``answerable_by`` is ``"owner"``, ``"tribe_admin"`` or a JSON list of owner
     ids; ``context`` holds what the action needs (review item id, fact id, failed steps, candidates).
-    ``state`` is ``open``, ``answered``, ``expired`` or ``obsolete``.
+    ``state`` is ``open``, ``answered``, ``expired``, ``obsolete`` or ``dismissed``.  Questions of assistants
+    (#1563) also carry who asked (``agent_name``), the asker's key and the user's own words (``answer_text``).
     """
 
     __tablename__ = "attention_items"
@@ -1133,10 +1134,16 @@ class AttentionItem(Base):
     answered_by = Column(String(255), nullable=True)
     answered_via = Column(String(10), nullable=True)
     answered_at = Column(DateTime(timezone=True), nullable=True)
+    agent_name = Column(String(100), nullable=True)
+    agent_key = Column(String(200), nullable=True)
+    answer_text = Column(String(1000), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
-    __table_args__ = (Index("ix_attention_items_owner_state", "owner_id", "state"),)
+    __table_args__ = (
+        Index("ix_attention_items_owner_state", "owner_id", "state"),
+        Index("uq_attention_items_owner_agent_key", "owner_id", "agent_key", unique=True),
+    )
 
 
 class DocumentFact(Base):

@@ -24,7 +24,7 @@ def _card(ctx: StartContext, key: str) -> dict:
 @pytest.mark.unit
 def test_registry_order_and_unique_keys() -> None:
     keys = [task.key for task in START_TASKS]
-    assert keys == ["scan", "review", "upload", "find", "tribe", "tax", "deadlines", "setup", "admin"]
+    assert keys == ["scan", "review", "questions", "upload", "find", "tribe", "tax", "deadlines", "setup", "admin"]
     assert len(set(keys)) == len(keys)
 
 
@@ -38,6 +38,7 @@ def test_every_card_visible_when_every_rule_holds() -> None:
     ctx = StartContext(
         is_admin=True,
         failed=1,
+        questions=1,
         upcoming=2,
         tax_year=2026,
         tax_enabled=True,

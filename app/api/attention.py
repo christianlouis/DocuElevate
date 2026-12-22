@@ -44,13 +44,16 @@ def _page(items: list[Any], page: int, page_size: int) -> list[Any]:
 @router.get("/summary")
 @require_login
 def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
-    """Counts of failed, undelivered and pending-review documents for the signed-in owner."""
+    """Counts of failed, undelivered and pending-review documents and of open questions for the signed-in owner."""
+    from app.utils.agent_questions import open_question_count
+
     owner_id = get_current_owner_id(request)
     counts = attention_counts(db, request, owner_id)
     return {
         "failed": counts["failed"],
         "delivery": counts["delivery_incomplete"],
         "review": pending_review_count(db, request, owner_id),
+        "questions": open_question_count(db, owner_id),
     }
 
 
@@ -138,9 +141,10 @@ def attention_delivery(
 
 
 class AnswerBody(BaseModel):
-    """One of the item's fixed answers."""
+    """One of the item's fixed answers; questions of assistants also take the user's own words."""
 
     answer_key: str = Field(min_length=1, max_length=100)
+    text: str | None = Field(default=None, max_length=1000)
 
 
 @router.get("/items")
@@ -169,7 +173,7 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
 
     channel = "web" if request_token_scopes(request) is None else "api"
     try:
-        item, result = answer_question(db, item_id, body.answer_key, get_current_owner_id(request), channel)
+        item, result = answer_question(db, item_id, body.answer_key, get_current_owner_id(request), channel, body.text)
     except (NotFound, NotAllowed):
         # Same answer for "missing" and "not yours": do not disclose other people's items.
         raise HTTPException(status_code=404, detail="Question not found") from None

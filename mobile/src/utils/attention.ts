@@ -10,6 +10,8 @@ export interface AttentionSummary {
   failed: number;
   delivery: number;
   review: number;
+  /** Questions of AI assistants, answered on the web page (#1563). */
+  questions: number;
 }
 
 export type AttentionKind = "failed" | "delivery" | "review";
@@ -77,13 +79,18 @@ function toCount(value: unknown): number {
 }
 
 /** Clamp the server's counts to non-negative integers. */
-export function mapSummary(raw: Partial<Record<AttentionKind, unknown>> | null | undefined): AttentionSummary {
-  return { failed: toCount(raw?.failed), delivery: toCount(raw?.delivery), review: toCount(raw?.review) };
+export function mapSummary(raw: Partial<Record<keyof AttentionSummary, unknown>> | null | undefined): AttentionSummary {
+  return {
+    failed: toCount(raw?.failed),
+    delivery: toCount(raw?.delivery),
+    review: toCount(raw?.review),
+    questions: toCount(raw?.questions),
+  };
 }
 
 /** Sum shown as the tab badge. */
 export function badgeTotal(summary: AttentionSummary | null): number {
-  return summary ? summary.failed + summary.delivery + summary.review : 0;
+  return summary ? summary.failed + summary.delivery + summary.review + summary.questions : 0;
 }
 
 function mapFile(raw: RawFile): AttentionFile | null {

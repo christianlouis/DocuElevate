@@ -103,8 +103,20 @@
             </label>
             {% endif %}
           </fieldset>
+          {% if offered_extras %}
+          <fieldset>
+            <legend>{{ _("assistants.extras") }}</legend>
+            {% for key in offered_extras %}
+            <label class="choice">
+              <input type="checkbox" name="extra" value="{{ key }}">
+              <b>{{ _("assistants.extra_" ~ key) }}</b>
+              <span>{{ _("assistants.extra_" ~ key ~ "_text") }}</span>
+            </label>
+            {% endfor %}
+          </fieldset>
+          {% endif %}
           <ul>
-            <li>{{ _("assistants.read_only") }}</li>
+            <li>{{ _("assistants.no_delete") }}</li>
             {% if offers_tax %}<li>{{ _("assistants.includes_tax") }}</li>{% endif %}
             <li>{{ _("assistants.sees_what_you_see") }}</li>
             <li>{{ _("assistants.revoke_any_time") }}</li>

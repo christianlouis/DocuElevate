@@ -11,6 +11,7 @@ from app.api.account_context import router as account_context_router  # Context 
 from app.api.admin_overview import router as admin_overview_router
 from app.api.admin_tribes import router as admin_tribes_router
 from app.api.admin_users import router as admin_users_router
+from app.api.agent_questions import router as agent_questions_router
 from app.api.api_tokens import router as api_tokens_router
 from app.api.archive_sort import router as archive_sort_router  # Sort an archive as copies (#1610)
 from app.api.attention import router as attention_router
@@ -126,6 +127,7 @@ router.include_router(search_router)
 router.include_router(queue_router)
 router.include_router(admin_overview_router)
 router.include_router(review_queue_router)
+router.include_router(agent_questions_router)
 router.include_router(attention_router)
 router.include_router(saved_searches_router, dependencies=[Depends(require_feature("saved_searches"))])
 router.include_router(similarity_router)

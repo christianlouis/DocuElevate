@@ -4,8 +4,9 @@ Every tool runs as the user who allowed the connection and sees what that user s
 (``apply_owner_filter``).  What they may know about a document comes from ``agent_view`` (#1577): without the
 ``read_fulltext`` permission given on the consent page they get header data only, with it also summary, snippet and
 text up to level D1.  Level D2 and documents not classified yet need ``read_sensitive`` as well (connections from
-before protection levels keep reading the unclassified ones), and level E never appears.  Documents whose owner objected to AI never leave as text either, and such
-documents of other people are left out completely.
+before protection levels keep reading the unclassified ones), and level E never appears.  Documents whose owner
+objected to AI never leave as text either, and such documents of other people are left out completely.
+Tools that ask, answer and suggest are in :mod:`app.services.mcp_actions`.
 """
 
 from __future__ import annotations
@@ -120,7 +121,7 @@ def _scan_slot() -> Iterator[None]:
 
 
 @contextmanager
-def _caller(tool: str):
+def open_caller(tool: str):
     """Resolve the token of the current call into a :class:`Caller` with its own database session."""
     token = get_access_token()
     if token is None or not token.subject:
@@ -172,6 +173,27 @@ def _strings(value: Any) -> list[str]:
     return [text for text in (_clean(item) for item in value) if text]
 
 
+def _number(value: Any) -> float | None:
+    """Read an amount such as "1.234,56 EUR", "1,234.56" or 47; None when there is no number in it."""
+    match = re.search(r"-?\d[\d.,' ]*", str(value))
+    if match is None:
+        return None
+    digits = re.sub(r"[' ]", "", match[0]).rstrip(".,")
+    cut = max(digits.rfind("."), digits.rfind(","))
+    # The last separator is a decimal one unless exactly three digits follow it, as in 1.234.
+    if cut >= 0 and len(digits) - cut - 1 != 3:
+        digits = re.sub(r"[.,]", "", digits[:cut]) + "." + digits[cut + 1 :]
+    else:
+        digits = re.sub(r"[.,]", "", digits)
+    return float(digits)
+
+
+def _in_range(amounts: list[float], low: float | None, high: float | None) -> bool:
+    if low is None and high is None:
+        return True
+    return any((low is None or amount >= low) and (high is None or amount <= high) for amount in amounts)
+
+
 class Document:
     """Header data of one document row."""
 
@@ -195,6 +217,13 @@ class Document:
         self.dated: date | None = document_date(row)
         self.received: date | None = row.created_at.date() if row.created_at else None
         self.day: date | None = self.dated or self.received
+
+    @property
+    def amounts(self) -> list[float]:
+        """The amounts of the header data as numbers."""
+        values = self.meta.get("monetary_amounts")
+        found = [_number(value) for value in values] if isinstance(values, list) else []
+        return [value for value in found if value is not None]
 
     @property
     def content_allowed(self) -> bool:
@@ -264,7 +293,7 @@ def _visible(caller: Caller, ids: list[int] | None = None, *, metadata: bool = T
             yield Document(row, row.id in ai_ids, caller.limit_for(row))
 
 
-def _documents(caller: Caller, ids: list[int]) -> dict[int, Document]:
+def visible_documents(caller: Caller, ids: list[int]) -> dict[int, Document]:
     """Return those of *ids* the user may see."""
     return {document.row.id: document for document in _visible(caller, ids)}
 
@@ -284,6 +313,26 @@ def query_variants(query: str) -> list[str]:
     before, stem, after = query[: match.start()], match[1], query[match.end() :]
     spellings = [f"{stem}{glue}{word}" for glue in (("", " ") if stem else ("",)) for word in ("str", "straße")]
     return list(dict.fromkeys(f"{before}{spelling}{after}" for spelling in spellings))
+
+
+def _tax_documents(caller: Caller, year: int | None, category: str | None, purpose: str | None) -> set[int] | None:
+    """Return the user's own documents with such a tax entry, or None when nothing was asked."""
+    if year is None and not category and not purpose:
+        return None
+    if SCOPE_TAX not in caller.scopes:
+        raise ToolError("The user did not allow reading tax entries")
+    query = own_files(
+        caller.db.query(TaxItem.file_id).join(FileRecord, TaxItem.file_id == FileRecord.id),
+        caller.request,
+        caller.owner_id,
+    ).filter(TaxItem.status != "rejected")
+    if year is not None:
+        query = query.filter(TaxItem.tax_year == year)
+    if category:
+        query = query.filter(TaxItem.category == category)
+    if purpose:
+        query = query.filter(TaxItem.purpose == purpose)
+    return {row.file_id for row in query}
 
 
 def find_documents(
@@ -323,13 +372,22 @@ def find_documents(
         str | None, Field(max_length=100, description="Part of the document type, see list_values")
     ] = None,
     tag: Annotated[str | None, Field(max_length=100, description="Part of a tag")] = None,
+    min_amount: Annotated[float | None, Field(description="Smallest amount named in the header data")] = None,
+    max_amount: Annotated[float | None, Field(description="Largest amount named in the header data")] = None,
+    tax_year: Annotated[
+        int | None, Field(ge=1990, le=2100, description="Only own documents with a tax entry for this year")
+    ] = None,
+    tax_category: Annotated[str | None, Field(max_length=60, description="Exact category of the tax entry")] = None,
+    tax_purpose: Annotated[
+        Literal["private", "employee", "business", "rental"] | None, Field(description="Purpose of the tax entry")
+    ] = None,
     sort: Annotated[
         Literal["relevance", "newest", "oldest"], Field(description="Relevance needs a query, otherwise newest first")
     ] = "relevance",
     limit: Annotated[int, Field(ge=1, le=MAX_PAGE)] = 25,
     offset: Annotated[int, Field(ge=0, description="Use next_offset of the previous answer")] = 0,
 ) -> dict[str, Any]:
-    """Find documents by words and filters (period, sender, recipient, type, tag).
+    """Find documents by words and filters (period, sender, recipient, type, tag, amount, tax entry).
 
     Returns a short entry per document and the total, page by page. The date is the date printed on the document,
     or the day it arrived when it has none; it is not the period a document is about. Use find_in_documents to
@@ -337,9 +395,11 @@ def find_documents(
     """
     queries = [text.strip() for text in [query or "", *(or_queries or [])] if text.strip()]
 
-    def wanted(doc: Document) -> bool:
+    def wanted(doc: Document, in_tax: set[int] | None) -> bool:
         return (
-            _in_period(doc.day if date_basis == "document" else doc.received, date_from, date_to)
+            (in_tax is None or doc.row.id in in_tax)
+            and _in_range(doc.amounts, min_amount, max_amount)
+            and _in_period(doc.day if date_basis == "document" else doc.received, date_from, date_to)
             and _contains(sender, doc.senders)
             and _contains(recipient, [doc.recipient] if doc.recipient else [])
             and _contains(document_type, doc.types)
@@ -348,13 +408,18 @@ def find_documents(
 
     def search() -> SearchResult:
         metadata = (
-            not queries or sort != "relevance" or any((date_from, date_to, sender, recipient, document_type, tag))
+            not queries
+            or sort != "relevance"
+            or any((date_from, date_to, sender, recipient, document_type, tag))
+            or min_amount is not None
+            or max_amount is not None
         )
         with _scan_slot():
+            in_tax = _tax_documents(caller, tax_year, tax_category, tax_purpose)
             days: dict[int, date] = {}
             withheld: set[int] = set()
             for doc in _visible(caller, metadata=metadata):
-                if wanted(doc):
+                if wanted(doc, in_tax):
                     days[doc.row.id] = doc.day or date.min
                     if not doc.content_allowed:
                         withheld.add(doc.row.id)
@@ -364,11 +429,12 @@ def find_documents(
             found.sort(key=lambda i: (days[i], i), reverse=sort != "oldest")
         return SearchResult(found, hits, extra)
 
-    with _caller("find_documents") as caller:
-        filters = [match, date_from, date_to, date_basis, sender, recipient, document_type, tag, sort]
+    with open_caller("find_documents") as caller:
+        filters: list[Any] = [match, date_from, date_to, date_basis, sender, recipient, document_type, tag, sort]
+        filters += [min_amount, max_amount, tax_year, tax_category, tax_purpose]
         result = _kept_result(caller, [queries, *filters], search, first_page=offset == 0)
         ids = result.ids[offset : offset + limit]
-        documents = _documents(caller, ids)
+        documents = visible_documents(caller, ids)
         readable = [i for i in ids if i in documents and documents[i].content_allowed]
         snippets = _snippets(caller, result.hits, readable)
         page = []
@@ -553,12 +619,12 @@ def find_in_documents(
     Use it to check many documents at once, e.g. which house number, period or customer number they carry, before
     reading single ones. Only whole words match, without typos; "12" does not match "123". counts has every term.
     """
-    with _caller("find_in_documents") as caller:
+    with open_caller("find_in_documents") as caller:
         if not caller.full_text:
             raise ToolError("The user allowed the overview only, not reading contents")
         patterns = {term: term_pattern(term) for term in dict.fromkeys(terms)}
         wanted = list(dict.fromkeys(document_ids))
-        documents = {key: doc for key, doc in _documents(caller, wanted).items() if doc.content_allowed}
+        documents = {key: doc for key, doc in visible_documents(caller, wanted).items() if doc.content_allowed}
         found: dict[int, dict[str, Any]] = {}
         rows = caller.db.query(FileRecord.id, FileRecord.ocr_text).filter(FileRecord.id.in_(documents))
         for file_id, raw in rows.yield_per(10):
@@ -592,14 +658,16 @@ def get_document(
 
     The text is only included when the user allowed reading contents; text_withheld says why it is missing.
     """
-    with _caller("get_document") as caller:
-        document = _documents(caller, [document_id]).get(document_id)
+    with open_caller("get_document") as caller:
+        document = visible_documents(caller, [document_id]).get(document_id)
         if document is None:
             raise ToolError("Document not found")
         result = document.header(details=caller.full_text)
         if SCOPE_TAX in caller.scopes:
             items = caller.db.query(TaxItem).filter(TaxItem.file_id == document_id, TaxItem.status != "rejected")
-            result["tax_items"] = [_tax_entry(item, document.content_allowed) for item in items.order_by(TaxItem.id)]
+            result["tax_items"] = [
+                tax_entry(item, content_allowed=document.content_allowed) for item in items.order_by(TaxItem.id)
+            ]
         withheld = document.withheld_reason()
         if withheld:
             result["text_withheld"] = withheld
@@ -634,12 +702,12 @@ def search_passages(
     """
     from app.api.knowledge import KnowledgeSearchRequest, _search_knowledge
 
-    with _caller("search_passages") as caller:
+    with open_caller("search_passages") as caller:
         if not caller.full_text:
             raise ToolError("The user allowed the overview only, not reading contents")
         body = KnowledgeSearchRequest(query=question, limit=limit, score_threshold=min_score)
         found = _search_knowledge(caller.request, body, caller.db)
-        documents = _documents(caller, [hit["document_id"] for hit in found["results"]])
+        documents = visible_documents(caller, [hit["document_id"] for hit in found["results"]])
         passages = [
             {
                 **documents[hit["document_id"]].header(details=False),
@@ -650,6 +718,39 @@ def search_passages(
             if hit["document_id"] in documents and documents[hit["document_id"]].content_allowed
         ]
         return {"text_notice": _TEXT_NOTICE, "passages": passages}
+
+
+def similar_documents(
+    document_id: Annotated[int, Field(ge=1)],
+    limit: Annotated[int, Field(ge=1, le=20)] = 5,
+    min_similarity: Annotated[float, Field(ge=0, le=1)] = 0.3,
+) -> dict[str, Any]:
+    """Find documents whose text is close to that of one document, e.g. the other bills of the same kind.
+
+    Compares contents, so it needs the permission to read them, for this document and for the ones it finds.
+    """
+    from app.utils.similarity import find_similar_documents
+
+    with open_caller("similar_documents") as caller:
+        source = visible_documents(caller, [document_id]).get(document_id)
+        if source is None:
+            raise ToolError("Document not found")
+        withheld = source.withheld_reason()
+        if withheld:
+            raise ToolError(withheld)
+        with _scan_slot():
+            readable = [doc.row.id for doc in _visible(caller, metadata=False) if doc.content_allowed]
+            found = find_similar_documents(
+                caller.db, document_id, limit=limit, threshold=min_similarity, accessible_file_ids=readable
+            )
+        documents = visible_documents(caller, [hit["file_id"] for hit in found])
+        return {
+            "documents": [
+                {**documents[hit["file_id"]].header(details=True), "similarity": hit["similarity_score"]}
+                for hit in found
+                if hit["file_id"] in documents
+            ]
+        }
 
 
 def list_values(
@@ -667,7 +768,7 @@ def list_values(
 
     With a query it answers e.g. who writes about one contract or address.
     """
-    with _caller("list_values") as caller:
+    with open_caller("list_values") as caller:
         with _scan_slot():
             values: dict[int, set[str]] = {}
             withheld: set[int] = set()
@@ -692,13 +793,25 @@ def list_values(
         }
 
 
-def _tax_entry(item: TaxItem, content_allowed: bool) -> dict[str, Any]:
-    """The entry; its note can repeat the document's text and is left out when that is withheld (#1577)."""
-    data = item_to_dict(item)
-    if not content_allowed:
-        data["note"] = None
-    keep = ("tax_year", "category", "amount_cents", "status", "purpose", "project_label", "share_percent", "note")
-    return {key: data[key] for key in keep}
+def tax_entry(item: TaxItem | dict[str, Any], *, content_allowed: bool) -> dict[str, Any]:
+    """The fields of a tax entry an assistant works with; *item* is a row or its API form.
+
+    The note can repeat the document's text and is left out when that is withheld (#1577).
+    """
+    data = item if isinstance(item, dict) else item_to_dict(item)
+    keep = (
+        "tax_year",
+        "category",
+        "amount_cents",
+        "status",
+        "purpose",
+        "project_label",
+        "share_percent",
+        "travel_kind",
+        "note",
+    )
+    entry = {"tax_item_id": data["id"], **{key: data[key] for key in keep}}
+    return entry if content_allowed else entry | {"note": None}
 
 
 def list_tax_items(
@@ -714,7 +827,7 @@ def list_tax_items(
 
     Entries with status "suggested" come from the AI and were not checked by the user yet.
     """
-    with _caller("list_tax_items") as caller:
+    with open_caller("list_tax_items") as caller:
         if SCOPE_TAX not in caller.scopes:
             raise ToolError("The user did not allow reading tax entries")
         query = own_files(
@@ -730,10 +843,10 @@ def list_tax_items(
             query = query.filter(TaxItem.project_label.icontains(project, autoescape=True))
         total = query.count()
         items = query.order_by(TaxItem.tax_year.desc(), TaxItem.id).offset(offset).limit(limit).all()
-        documents = _documents(caller, [item.file_id for item in items])
+        documents = visible_documents(caller, [item.file_id for item in items])
         entries = [
             {
-                **_tax_entry(item, documents[item.file_id].content_allowed),
+                **tax_entry(item, content_allowed=documents[item.file_id].content_allowed),
                 "document": documents[item.file_id].header(details=False),
             }
             for item in items
@@ -748,6 +861,7 @@ TOOLS: tuple[Callable[..., dict[str, Any]], ...] = (
     find_in_documents,
     get_document,
     search_passages,
+    similar_documents,
     list_values,
     list_tax_items,
 )

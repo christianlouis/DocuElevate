@@ -1,6 +1,6 @@
 # DocuElevate over MCP
 
-There are two ways to give an AI assistant read access to your documents:
+There are two ways to give an AI assistant access to your documents:
 
 - the **remote server** at `https://<your address>/mcp`, which Claude and ChatGPT add as a connector and which
   you allow by signing in (OAuth);
@@ -27,6 +27,15 @@ There are two ways to give an AI assistant read access to your documents:
       [protection level](howto/ProtectionLevels.md) D1.
     - **Everything, including especially sensitive documents:** also the contents of level D2 and of documents
       without a level.
+4. Tick what else it may do, if you want. Nothing is ticked by itself:
+    - **Ask me and suggest tax entries:** its questions wait on your start page, and you confirm every tax entry.
+    - **Do tasks for me:** confirm checks and split proposals, give documents to people in your Tribe, start failed
+      deliveries again and mark deadlines as done. This takes effect at once.
+    - **Read and fill in my context profile:** what you noted for assistants under **Account → Context for
+      agents**. Your calendar address stays hidden.
+
+A connection keeps exactly what you allowed. To allow more, disconnect the assistant and connect it again. If the
+boxes are missing on the page, remove the connector in the assistant and add it anew.
 
 The same page lists the connected assistants. **Disconnect** ends a connection at once. A connection also ends
 after 90 days without use and after one year at the latest.
@@ -35,12 +44,20 @@ after 90 days without use and after one year at the latest.
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `find_documents` | Finds documents by words, period, sender, recipient, type and tag, page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 10 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read` |
+| `find_documents` | Finds documents by words, period, sender, recipient, type, tag, amount and tax entry (year, category, purpose), page by page with the total. Exact phrases in quotes, exclusions with a minus, up to 10 queries at once, strict or loose matching, match score. Street names match with and without abbreviation. | `read`; tax filters need `tax:read` |
 | `find_in_documents` | Looks for exact words in up to 100 documents and shows the text around them | `read_fulltext` |
 | `get_document` | Header data, deadlines and payments, tax entries and the text of one document | `read`; text needs `read_fulltext` (level D2 and unclassified: also `read_sensitive`), tax entries need `tax:read` |
 | `search_passages` | Finds text passages by meaning with their similarity; the least similarity can be set (needs the knowledge index) | `read_fulltext` |
+| `similar_documents` | Finds documents with a text close to that of one document | `read_fulltext` |
 | `list_values` | Lists senders, recipients, types or tags with counts, for all documents or those of one query | `read` |
 | `list_tax_items` | Tax entries by year, category and project | `tax:read` |
+| `list_tasks` | What waits for you: checks, split proposals, assignments, failed deliveries, dates | `read` |
+| `list_upcoming` | Open deadlines and payments, soonest first | `read` |
+| `ask_user`, `list_answers` | Asks you a question and reads the answer later, see below | `questions:write` |
+| `suggest_tax_entry` | Suggests a tax entry or changes its own suggestion; you confirm it | `tax:write` |
+| `answer_task`, `mark_deadline_done` | Does one of your tasks | `tasks:write` |
+| `get_context_profile` | Reads your context profile without the calendar address | `profile:read` |
+| `update_context_profile` | Fills in your context profile | `profile:write` |
 
 The tools are general building blocks. The assistant plans the search, combines the tools and judges the results;
 DocuElevate does not decide what belongs together. Word search runs on Meilisearch, which tolerates typos and ranks
@@ -50,9 +67,33 @@ Example: "Collect everything for the 2025 service charge statements of Example S
 on its own. Check house number and billing period in the text, and search for customer and meter numbers too. List
 supplier, period and amount, and tell me what is missing or unclear."
 
+### Questions from the assistant
+
+With `ask_user` an assistant asks what it cannot find out, for example whether a receipt exists or whether a trip
+was for work. The question appears on your start page under **Answer questions**, with two to four answers, the
+documents it is about and, if it matters, amount, date and person. You pick an answer, write your own words or
+choose **Do not answer**.
+
+- The assistant gives each question a key. The same key never asks twice, also after a new connection; it returns
+  your answer instead.
+- A question can be about a tax entry. Each answer then says what it does, for example "Confirms the tax entry.
+  Purpose: Business. Share in %: 50." Such questions can only be answered on the web page while you are signed in,
+  so an assistant cannot confirm its own suggestion.
+- DocuElevate stores the question, the answer and the references, no bank transactions and no calendar entries.
+- At most 50 questions wait at a time.
+- Every assistant you allow to ask can read the answers you gave to the others.
+
+Scripts use the same through [the REST API](API.md#questions-from-assistants).
+
+### Ready-made skills
+
+The [assistant plugin](https://github.com/christianlouis/DocuElevate/tree/main/integrations/agent-plugin) for Claude
+Code and Cowork adds two skills: one fills in your context profile, the other sorts the receipts of a month for the
+German tax return and suggests entries. It only uses the tools above and is not tax advice.
+
 ### Limits that always hold
 
-- The server has no tool that changes, sends or deletes anything.
+- The server has no tool that deletes documents, changes settings or sends anything to a new recipient.
 - An assistant sees what the user who allowed it sees in the app, nothing more. Private documents of other
   people stay invisible, also for administrators.
 - Where the assistant may not read the text, the search only looks at title, sender, tags and the like.

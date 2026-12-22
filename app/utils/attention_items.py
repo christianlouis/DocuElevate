@@ -43,13 +43,18 @@ STATE_OPEN = "open"
 STATE_ANSWERED = "answered"
 STATE_EXPIRED = "expired"
 STATE_OBSOLETE = "obsolete"
-STATES = (STATE_OPEN, STATE_ANSWERED, STATE_EXPIRED, STATE_OBSOLETE)
+STATE_DISMISSED = "dismissed"
+STATES = (STATE_OPEN, STATE_ANSWERED, STATE_EXPIRED, STATE_OBSOLETE, STATE_DISMISSED)
 
 CHANNELS = ("web", "app", "link", "mail", "chat", "mcp", "api")
 BY_OWNER = "owner"
 BY_TRIBE_ADMIN = "tribe_admin"
 
 OPEN_WEB = "open_web"
+#: Answers every agent question takes besides its own options (#1563).
+OWN_WORDS = "own_words"
+DISMISS = "dismiss"
+MAX_ANSWER_TEXT = 1000
 MAX_QUESTION = 300
 MAX_CANDIDATES = 3
 FACT_DUE_DAYS = 7
@@ -122,6 +127,8 @@ def web_url(item: AttentionItem) -> str:
     """Where a person fixes the item in DocuElevate."""
     if item.kind == KIND_ASSIGN and item.tribe_id:
         return f"/tribe/{item.tribe_id}/inbox"
+    if item.kind == KIND_AGENT_QUESTION:
+        return "/attention/questions"
     if item.kind == KIND_SPLIT:
         return "/files/splits"
     if item.file_id:
@@ -144,6 +151,8 @@ def item_to_dict(item: AttentionItem) -> dict[str, Any]:
         "answer_key": item.answer_key,
         "answered_via": item.answered_via,
         "url": web_url(item),
+        "agent_name": item.agent_name,
+        "answer_text": item.answer_text,
     }
 
 
@@ -511,14 +520,15 @@ def _aware(value: dt.datetime) -> dt.datetime:
 
 
 def answer_question(
-    db: Session, item_id: int, answer_key: str, actor_owner_id: str | None, channel: str
+    db: Session, item_id: int, answer_key: str, actor_owner_id: str | None, channel: str, text: str | None = None
 ) -> tuple[AttentionItem, dict[str, Any]]:
     """Answer one item and run its action; return the item and what the action reports (e.g. a URL).
 
     Checks, in order: the item exists and the actor may answer it (else :class:`NotFound` or
     :class:`NotAllowed`), it is open (:class:`AlreadyAnswered`), *answer_key* is one of its options
     (:class:`InvalidOption`) and, for ``channel == "mcp"``, that agents may answer it (:class:`NotAllowed`).
-    Commits.
+    A question of an assistant (#1563) also takes the user's own words as *text*, alone (:data:`OWN_WORDS`) or
+    with an option, and can be dismissed (:data:`DISMISS`). Commits.
     """
     if channel not in CHANNELS:
         raise ValueError(f"Unknown channel {channel!r}")
@@ -529,7 +539,10 @@ def answer_question(
         raise NotAllowed("not allowed to answer this item")
     if item.state != STATE_OPEN:
         raise AlreadyAnswered(item.state)
-    if answer_key not in {o["key"] for o in options_of(item)}:
+    text = (text or "").strip()[:MAX_ANSWER_TEXT] or None
+    from_agent = item.kind == KIND_AGENT_QUESTION
+    extra = {DISMISS} | ({OWN_WORDS} if text else set()) if from_agent else set()
+    if answer_key not in {o["key"] for o in options_of(item)} | extra or (text and not from_agent):
         raise InvalidOption(answer_key)
     if channel == "mcp" and not item.agent_may_answer:
         raise NotAllowed("agents may not answer this item")
@@ -537,14 +550,18 @@ def answer_question(
     if answer_key == OPEN_WEB:
         return item, {"url": web_url(item)}  # never changes anything
 
+    item.answer_text = text
     result = _ACTIONS[item.kind](db, item, answer_key, actor_owner_id, channel)
+    after_commit = result.pop("after_commit", None)
     if not result.get("keep_open"):
-        item.state = STATE_ANSWERED
+        item.state = STATE_DISMISSED if from_agent and answer_key == DISMISS else STATE_ANSWERED
     item.answer_key = answer_key
     item.answered_by = actor_owner_id
     item.answered_via = channel
     item.answered_at = _now()
     db.commit()
+    if after_commit is not None:
+        after_commit()
     result.pop("keep_open", None)
     logger.info("Attention item %s (%s) answered via %s", item.id, item.kind, channel)
     return item, result
@@ -642,9 +659,19 @@ def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, cha
     return {}
 
 
-def _act_none(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
-    """Agent questions (#1563) only record the answer."""
-    return {}
+def _act_agent(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """Record the answer; one with a decision about a tax entry is stored there as well (#1563).
+
+    Such a question is only answered on the web page, which shows what the answer does. An API token could belong
+    to the assistant that asked, and only the user confirms a tax entry (#1581).
+    """
+    from app.utils.agent_questions import store_tax_decision
+
+    if key == DISMISS or not context_of(item).get("tax_item_id"):
+        return {}
+    if channel != "web":
+        raise NotAllowed("only the user can decide on a tax entry")
+    return {"after_commit": store_tax_decision(db, item, key, item.answer_text, actor)}
 
 
 _ACTIONS = {
@@ -653,5 +680,5 @@ _ACTIONS = {
     KIND_ASSIGN: _act_assign,
     KIND_DELIVERY: _act_delivery,
     KIND_FACT_DUE: _act_fact,
-    KIND_AGENT_QUESTION: _act_none,
+    KIND_AGENT_QUESTION: _act_agent,
 }

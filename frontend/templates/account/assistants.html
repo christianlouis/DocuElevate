@@ -4,7 +4,7 @@
 {% block account_content %}
 {% import "components/ui.html" as ui %}
 <div class="max-w-3xl">
-  {{ ui.page_header(_("account.nav.assistants"), subtitle=_("assistants.intro"), icon="fas fa-plug") }}
+  {{ ui.page_header(_("account.nav.assistants"), subtitle=_("assistants.intro_tools"), icon="fas fa-plug") }}
   {% call ui.card(_("assistants.connect")) %}
     <label class="block text-sm font-medium text-gray-700" for="connector-url">{{ _("assistants.address") }}</label>
     <div class="mt-1 flex flex-wrap gap-2" x-data="{ copied: false }">
@@ -31,6 +31,7 @@
             <p class="break-words font-medium text-gray-900">{{ grant.name }}</p>
             <p class="break-words text-sm text-gray-600">
               {{ grant.host }} · {{ _("assistants.sensitive") if grant.sensitive else _("assistants.full") if grant.full_text else _("assistants.overview") }}
+              {%- for key in grant.extras %} · {{ _("assistants.extra_" ~ key) }}{% endfor %}
             </p>
             <p class="text-sm text-gray-600">
               {{ _("assistants.since", date=format_date_l10n(grant.created_at)) }}{% if grant.last_used_at %} ·

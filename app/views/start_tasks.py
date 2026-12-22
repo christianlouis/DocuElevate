@@ -37,6 +37,7 @@ class StartContext:
         failed: Own documents whose processing failed.
         undelivered: Own documents that were not filed in every destination.
         review: Own documents waiting for review.
+        questions: Open questions of connected assistants (#1563).
         paused: Own destinations that are paused.
         upcoming: Open dates and payments that are overdue or due soon.
         tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
@@ -50,6 +51,7 @@ class StartContext:
     failed: int = 0
     undelivered: int = 0
     review: int = 0
+    questions: int = 0
     paused: int = 0
     upcoming: int = 0
     tax_year: int | None = None
@@ -138,6 +140,13 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.attention_total > 0,
         _review_path,
         count=lambda ctx: ctx.attention_total,
+    ),
+    StartTask(
+        "questions",
+        "fas fa-comment-dots",
+        lambda ctx: ctx.questions > 0,
+        lambda _ctx: "/attention/questions",
+        count=lambda ctx: ctx.questions,
     ),
     StartTask("upload", "fas fa-upload", _always, lambda _ctx: UPLOAD_PATH),
     StartTask(

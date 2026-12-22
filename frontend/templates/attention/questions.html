@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ _("agent_questions.title") }} - DocuElevate{% endblock %}
+{% block head_extra %}<script src="/static/js/agent-questions.js" defer></script>{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6" id="agent-questions" data-failed="{{ _('agent_questions.failed') }}"
+     data-missing="{{ _('agent_questions.missing') }}">
+  {% call ui.page_header(_("agent_questions.title"), subtitle=_("agent_questions.intro"), icon="fas fa-comment-dots") %}
+    {{ ui.button(_("attention.back_to_start"), href="/", variant="secondary", icon="fas fa-arrow-left") }}
+  {% endcall %}
+
+  <div id="agent-questions-empty" {% if questions %}hidden{% endif %}>
+    {{ ui.empty_state(_("agent_questions.empty_title"), _("agent_questions.empty_hint"), icon="fas fa-comment-dots", image="done") }}
+  </div>
+
+  {% for item in questions %}
+  {% set field = "question-" ~ item.id %}
+  <form class="agent-question mb-6 rounded-lg bg-white p-6 shadow" data-item-id="{{ item.id }}" novalidate>
+    <p class="text-sm text-gray-600">
+      {{ _("agent_questions.from", name=item.agent) if item.agent else _("agent_questions.from_unnamed") }}
+    </p>
+    <fieldset class="mt-1">
+      <legend class="break-words text-lg font-semibold text-gray-900">{{ item.question }}</legend>
+      {% if item.amount_cents is not none or item.date or item.person %}
+      <p class="mt-2 text-sm text-gray-700">
+        {%- if item.amount_cents is not none %}<span class="mr-4">{{ format_number_l10n(item.amount_cents / 100) }} {{ item.currency }}</span>{% endif %}
+        {%- if item.date %}<span class="mr-4">{{ format_date_l10n(item.date) }}</span>{% endif %}
+        {%- if item.person %}<span>{{ item.person }}</span>{% endif %}
+      </p>
+      {% endif %}
+      {% if item.documents %}
+      <ul class="mt-2 space-y-1 text-sm">
+        {% for doc in item.documents %}
+        <li><a class="break-words font-medium text-blue-600 hover:underline" href="/files/{{ doc.id }}">{{ doc.title }}</a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if item.tax_item %}
+      <p class="mt-2 text-sm text-gray-700">
+        {{ _("agent_questions.tax_entry", year=item.tax_item.tax_year, category=_("tax.category." ~ item.tax_item.category)) }}
+      </p>
+      {% endif %}
+      <div class="mt-4 space-y-2">
+        {% for option in item.options %}
+        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-300 px-4 py-3 hover:bg-gray-50"
+               for="{{ field }}-{{ option.key }}">
+          <input type="radio" id="{{ field }}-{{ option.key }}" name="answer" value="{{ option.key }}" class="mt-1 h-4 w-4">
+          <span class="min-w-0">
+            <span class="block break-words font-medium text-gray-900">{{ option.label }}</span>
+            {% if option.tax %}
+            <span class="block text-sm text-gray-600">
+              {%- if not option.tax.counts %}{{ _("agent_questions.tax_not_relevant") }}
+              {%- else %}{{ _("agent_questions.tax_confirms") }}
+                {%- if option.tax.purpose %} {{ _("tax.field_purpose") }}: {{ _("tax.purpose." ~ option.tax.purpose) }}.{% endif %}
+                {%- if option.tax.share_percent is not none %} {{ _("tax.field_share") }}: {{ option.tax.share_percent }}.{% endif %}
+              {%- endif -%}
+            </span>
+            {% endif %}
+          </span>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <label class="mt-4 block text-sm font-medium text-gray-700" for="{{ field }}-text">{{ _("agent_questions.own_words") }}</label>
+    <textarea id="{{ field }}-text" name="text" rows="2" maxlength="1000"
+              class="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"></textarea>
+    <p class="mt-3 text-sm text-red-700" role="alert" hidden></p>
+    <div class="mt-4 flex flex-wrap gap-2">
+      {{ ui.button(_("agent_questions.send"), type="submit", icon="fas fa-check") }}
+      {{ ui.button(_("agent_questions.dismiss"), variant="secondary", attrs={"data-dismiss": "1"}) }}
+    </div>
+  </form>
+  {% endfor %}
+  {% if questions %}<p class="text-sm text-gray-600">{{ _("agent_questions.no_secrets") }}</p>{% endif %}
+</div>
+{% endblock %}
