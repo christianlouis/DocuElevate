@@ -88,6 +88,13 @@ def test_a_symlink_is_not_an_original(db_session: Session, tmp_path: Path) -> No
     assert relink("alice")["not_found"] == [1]
 
 
+def test_empty_records_are_left_out(db_session: Session, tmp_path: Path) -> None:
+    (tmp_path / "database.db").touch()
+    _record(db_session, 1, "database.db", b"")
+
+    assert not any(relink("alice", limit=1).values())
+
+
 def test_apply_copies_links_and_respects_the_limit(db_session: Session, tmp_path: Path) -> None:
     for file_id in (1, 2, 3):
         (tmp_path / f"{file_id}.pdf").write_bytes(b"%d" % file_id)

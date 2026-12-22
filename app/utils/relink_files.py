@@ -41,6 +41,8 @@ def _candidates(db: Session, owner: str) -> Query:
         FileRecord.deleted_at.is_(None),
         FileRecord.superseded_by_id.is_(None),
         func.coalesce(FileRecord.original_file_path, "") == "",
+        # Every empty file has the same hash, and there is nothing to read in it.
+        FileRecord.file_size > 0,
     )
 
 
