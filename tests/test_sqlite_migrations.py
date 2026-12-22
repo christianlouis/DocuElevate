@@ -61,7 +61,7 @@ def _database(path: Path, sql: str, revision: str | None = None) -> sa.Engine:
 
 
 def _load_migration():
-    path = ROOT / "migrations" / "versions" / "141_restore_time_defaults.py"
+    path = ROOT / "migrations" / "versions" / "143_restore_time_defaults.py"
     spec = importlib.util.spec_from_file_location("restore_time_defaults", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)

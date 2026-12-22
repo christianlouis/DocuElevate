@@ -6,7 +6,7 @@ Rows that already lack a time keep it empty: the real time is unknown and must n
 import sqlalchemy as sa
 from alembic import op
 
-revision = "141_restore_time_defaults"
+revision = "143_restore_time_defaults"
 down_revision = "140_ai_training_allowed"
 branch_labels = None
 depends_on = None
