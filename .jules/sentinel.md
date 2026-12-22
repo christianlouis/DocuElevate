@@ -1,12 +1,17 @@
-## 2026-12-21 - Hide exception text on the error page and escape names in account mails
-**Vulnerability:** The 500 page showed the exception text to every visitor, which can hold paths, hosts or SQL. The sign-up, password and username mails put the user name into HTML without escaping.
-**Learning:** Error pages and mails are templates too, but they are written once and skipped when pages get reviewed.
-**Prevention:** Show exception text only when `DEBUG` is on. Build account mails with `_mail_html()` in `app/utils/local_auth.py` and escape every user-supplied value.
+## 2026-12-21 - Keep the parts of a private scan private
+**Vulnerability:** Splitting a stack scan placed each part in the owner's Tribe with the default visibility. Parts of a scan marked private became readable for the whole Tribe, and the AI lock of a deleted source was lost.
+**Learning:** A document made from another document is a copy of its content and needs the same protection, even though it is a new row.
+**Prevention:** `_with_parent_privacy` in `process_document` passes `is_private` and `ai_source_locked` on to parts. New code that derives documents must do the same. Test in `test_split_edit.py`.
 
 ## 2026-12-21 - Reset link could run a script (password_reset_form.html)
 **Vulnerability:** The reset page put the `token` query parameter into an Alpine `x-data` attribute as `'{{ token }}'`. HTML escaping turns `'` into `&#39;`, the browser turns it back before Alpine evaluates the attribute, so a prepared link could run a script on the page (reflected XSS).
 **Learning:** HTML escaping does not protect a value inside JavaScript in an attribute.
 **Prevention:** Write values into `x-data`, `x-init` and `@click` with `| tojson | forceescape`, or read them from a `data-` attribute.
+
+## 2026-12-21 - Hide exception text on the error page and escape names in account mails
+**Vulnerability:** The 500 page showed the exception text to every visitor, which can hold paths, hosts or SQL. The sign-up, password and username mails put the user name into HTML without escaping.
+**Learning:** Error pages and mails are templates too, but they are written once and skipped when pages get reviewed.
+**Prevention:** Show exception text only when `DEBUG` is on. Build account mails with `_mail_html()` in `app/utils/local_auth.py` and escape every user-supplied value.
 
 ## 2026-12-21 - Escape error text on the document page
 **Vulnerability:** `file_detail.html` put `data.detail` and `error.message` into `innerHTML` when a reprocess or retry failed.
@@ -371,3 +376,10 @@ rights: it could delete documents, confirm tax items, change settings or mint fu
 request against `app/utils/token_scopes.py` (`ROUTE_SCOPES`); routes not listed are denied for limited tokens
 (default deny), unreadable stored scopes fail closed. Limited tokens need an expiry of at most 365 days,
 cannot use the token API and only propose tax items. Tests in `test_token_scopes.py`.
+
+## 2026-12-22 - Embedded PDF mistaken for the uploaded document (#1703)
+**Vulnerability:** PDF recovery tools could pick a PDF embedded in a mislabelled ZIP archive or XML file
+and process that document on its own.
+**Learning:** A PDF header near the start of an upload can belong to a nested file.
+**Prevention:** Identify the outer format before page counting, repair, fallback extraction and forced OCR.
+Reject archives without unpacking them. Test with an uncompressed PDF inside a ZIP and XML containing a PDF header.

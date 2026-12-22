@@ -60,6 +60,21 @@ Pages are numbered from 1. Every page must be in exactly one document or in sepa
 {pages}"""
 
 
+#: What a person can say about a division they want recalculated.
+FEEDBACK_HINTS = {
+    "fewer": "It cut the scan into too many documents. Look for pages that belong together.",
+    "more": "It kept pages together that are separate documents. Look for boundaries it missed.",
+}
+
+
+def feedback_text(rejected: list[tuple[int, int]], hint: str | None) -> str:
+    """Tell the model that a person did not accept an earlier division."""
+    ranges = ", ".join(f"{a + 1}-{b + 1}" for a, b in rejected) or "none"
+    text = f"A person looked at an earlier division of this scan ({ranges}) and asked for a new one."
+    extra = FEEDBACK_HINTS.get(hint or "", "Decide again from scratch.")
+    return f"{text} {extra}"
+
+
 @dataclass
 class AISplitResult:
     """The AI model's decision for one scan. Pages are 0-based here."""
@@ -160,11 +175,15 @@ def _excerpt(text: str) -> str:
     return clean[:PAGE_HEAD_CHARS] + "\n[…]\n" + clean[-PAGE_TAIL_CHARS:]
 
 
-def build_messages(page_texts: list[str], rule_parts: list[tuple[int, int]]) -> list[dict[str, str]]:
-    """Build the chat messages for the boundary decision."""
+def build_messages(
+    page_texts: list[str], rule_parts: list[tuple[int, int]], feedback: str | None = None
+) -> list[dict[str, str]]:
+    """Build the chat messages for the boundary decision. *feedback* is our own text, never user input."""
     pages = "\n\n".join(f"=== PAGE {i + 1} ===\n{_excerpt(text) or '(no text)'}" for i, text in enumerate(page_texts))
     rule_text = ", ".join(f"{a + 1}-{b + 1}" for a, b in rule_parts) or "none"
     user = USER_PROMPT.format(page_count=len(page_texts), rule_parts=rule_text, pages=pages)
+    if feedback:
+        user = f"{user}\n\n{feedback}"
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
@@ -203,7 +222,12 @@ def split_model() -> str:
     return getattr(settings, "split_ai_model", None) or settings.ai_model or settings.openai_model or DEFAULT_AI_MODEL
 
 
-def ai_split(page_texts: list[str], rule_parts: list[tuple[int, int]], model: str | None = None) -> AISplitResult:
+def ai_split(
+    page_texts: list[str],
+    rule_parts: list[tuple[int, int]],
+    model: str | None = None,
+    feedback: str | None = None,
+) -> AISplitResult:
     """Ask the AI model for the document boundaries of one scan.
 
     Raises ``ValueError`` when the answer cannot be used; the caller keeps the
@@ -213,7 +237,7 @@ def ai_split(page_texts: list[str], rule_parts: list[tuple[int, int]], model: st
 
     model = model or split_model()
     response = get_ai_provider().chat_completion(
-        messages=build_messages(page_texts, rule_parts), model=model, temperature=0
+        messages=build_messages(page_texts, rule_parts, feedback), model=model, temperature=0
     )
     result = parse_response(response, len(page_texts))
     result.model = model

@@ -122,6 +122,7 @@ celery.conf.task_routes = {
     "app.tasks.backup_tasks.verify_backup_restore": {"queue": settings.celery_backup_queue},
     # Split dry run (#1355): light PDF text reads, kept with document work.
     "scan_split_candidates": {"queue": "document_processor"},
+    "recalculate_split_proposal": {"queue": "document_processor"},
     "carveout_dry_run": {"queue": "document_processor"},
     "carveout_deliver": {"queue": "document_processor"},
     "split_incoming_document": {"queue": "document_processor"},

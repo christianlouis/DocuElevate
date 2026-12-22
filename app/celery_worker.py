@@ -47,7 +47,7 @@ from app.tasks.dispatch_uploads import (  # noqa: F401
 )
 from app.tasks.document_bridge import deliver_document_bridge  # noqa: F401
 from app.tasks.document_merge import apply_document_merge  # noqa: F401
-from app.tasks.document_split import scan_split_candidates  # noqa: F401
+from app.tasks.document_split import recalculate_split_proposal, scan_split_candidates  # noqa: F401
 from app.tasks.dropbox_corpus_import import run_dropbox_corpus_import  # noqa: F401
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf  # noqa: F401
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt  # noqa: F401
@@ -102,9 +102,12 @@ from app.tasks.watch_folder_tasks import scan_all_watch_folders  # noqa: F401
 from app.tasks.webhook_tasks import deliver_webhook_task  # noqa: F401
 
 # Register the settings reload signal handler so workers pick up config changes
-from app.utils.settings_sync import register_settings_reload_signal
+from app.utils.settings_sync import load_startup_settings, register_settings_reload_signal
 
 logger = logging.getLogger(__name__)
+
+# Settings saved in the admin area win over the environment, also for the beat schedule built below.
+load_startup_settings()
 
 register_settings_reload_signal()
 
@@ -145,16 +148,13 @@ celery.conf.beat_schedule = {
         if settings.uptime_kuma_url
         else None
     ),
-    # Split on ingest (#1355): resume scans stuck in the split check, remove used part files
-    "resume-stalled-splits": (
-        {
-            "task": "resume_stalled_splits",
-            "schedule": crontab(minute="*/15"),
-            "options": {"expires": 840},
-        }
-        if settings.split_on_ingest_enabled
-        else None
-    ),
+    # Splits (#1355): resume scans stuck in the split check or in a split a person asked for, remove used part files.
+    # Runs without SPLIT_ON_INGEST_ENABLED too, because people can split a scan by hand at any time.
+    "resume-stalled-splits": {
+        "task": "resume_stalled_splits",
+        "schedule": crontab(minute="*/15"),
+        "options": {"expires": 840},
+    },
     # Destination health (#1346): retry one waiting delivery per paused destination
     "probe-paused-destinations": {
         "task": "app.tasks.upload_to_user_integration.probe_paused_destinations",

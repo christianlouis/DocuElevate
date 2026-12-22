@@ -34,9 +34,17 @@ from app.tasks.clean_scan_pages import clean_scan_pages
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
 from app.tasks.process_with_ocr import process_with_ocr
 from app.tasks.retry_config import BaseTaskWithRetry, mark_bulk_processing, mark_bulk_terminal_failure
-from app.utils import get_unique_filepath_with_counter, hash_file, log_task_progress, remove_nul_bytes
+from app.utils import (
+    get_unique_filepath_with_counter,
+    hash_file,
+    log_task_progress,
+    remove_nul_bytes,
+    sanitize_filename,
+)
 from app.utils.ai_quality import quality_kwargs
-from app.utils.pdf_repair import repair_pdf
+from app.utils.allowed_types import ALLOWED_EXTENSIONS
+from app.utils.i18n import translate
+from app.utils.pdf_repair import decode_base64_pdf, repair_pdf
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_ERROR_CODE,
     ENCRYPTED_PDF_MESSAGE,
@@ -44,8 +52,13 @@ from app.utils.pdf_security import (
     INVALID_PDF_MESSAGE,
     PDF_PARSER_LIMIT_ERROR_CODE,
     PDF_PARSER_LIMIT_MESSAGE,
+    XML_PDF_ERROR_CODE,
+    XML_PDF_MESSAGE,
+    ZIP_PDF_ERROR_CODE,
+    ZIP_PDF_MESSAGE,
     EncryptedPdfPasswordRequiredError,
     classify_pdf_input,
+    mislabelled_pdf_kind,
     open_pdf_reader,
     protection_summary,
 )
@@ -573,6 +586,15 @@ def _split_check_started(file_id: int | None) -> bool:
         return db.query(DocumentSplitProposal.id).filter(DocumentSplitProposal.file_id == file_id).first() is not None
 
 
+def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
+    """Keep a part of a split scan as private, and as locked for AI, as the scan it was cut from."""
+    parent = db.get(FileRecord, split_parent_id) if split_parent_id is not None else None
+    if parent is None:
+        return scope
+    inherited = {name: True for name in ("is_private", "ai_source_locked") if getattr(parent, name)}
+    return {**scope, **inherited}
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def process_document(
     self,
@@ -741,7 +763,7 @@ def process_document(
                 logger.info(f"[{task_id}] Duplicate file detected (hash={filehash[:10]}...) Skipping processing.")
                 from app.utils.tribe_inbox import document_scope
 
-                scope = document_scope(db, owner_id, source_integration_id)
+                scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
                 duplicate_record = FileRecord(
                     filehash=filehash,
                     original_filename=original_filename,
@@ -803,7 +825,7 @@ def process_document(
             log_task_progress(task_id, "create_file_record", "in_progress", "Creating file record")
             from app.utils.tribe_inbox import document_scope
 
-            scope = document_scope(db, owner_id, source_integration_id)
+            scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
             new_record = FileRecord(
                 filehash=filehash,
                 original_filename=original_filename,
@@ -895,6 +917,17 @@ def process_document(
         # 3. Copy to /workdir/tmp for processing
         tmp_dir = os.path.join(settings.workdir, "tmp")
         os.makedirs(tmp_dir, exist_ok=True)
+        # A sender's Content-Type or filename is only a fallback for opaque
+        # staging paths. Some hosts lack a MIME mapping even for supported DOCX files.
+        is_pdf = mime_type == "application/pdf" or file_ext.lower() == ".pdf"
+        if mime_type == "application/octet-stream" and file_ext.lower() not in ALLOWED_EXTENSIONS:
+            is_pdf = (
+                new_record.mime_type == "application/pdf"
+                or original_filename.lower().endswith(".pdf")
+                or (new_record.original_filename or "").lower().endswith(".pdf")
+            )
+        if is_pdf and file_ext.lower() != ".pdf":
+            new_filename = f"{file_uuid}.pdf"
         new_local_path = os.path.join(tmp_dir, new_filename)
 
         logger.info(f"[{task_id}] Copying file to processing area: {new_local_path}")
@@ -907,6 +940,23 @@ def process_document(
         )
         # Copy the file instead of moving it
         shutil.copy(original_local_file, new_local_path)
+        pdf_kind = None
+        decoded = False
+        if is_pdf:
+            with open(new_local_path, "rb") as source:
+                pdf_kind = mislabelled_pdf_kind(source)
+            if pdf_kind == "base64_pdf":
+                decoded = decode_base64_pdf(new_local_path)
+            elif pdf_kind == "einvoice_xml":
+                # Only the working copy and the converter's input name change.
+                # The converter returns a real PDF under the same file_id.
+                new_filename = f"{file_uuid}.xml"
+                xml_path = os.path.join(tmp_dir, new_filename)
+                os.replace(new_local_path, xml_path)
+                new_local_path = xml_path
+                stem = os.path.splitext(new_record.original_filename or original_filename)[0]
+                original_filename = sanitize_filename(stem) + ".xml"
+                is_pdf = False
         log_task_progress(
             task_id,
             "copy_file",
@@ -958,7 +1008,23 @@ def process_document(
         file_id = new_record.id
         document_owner = new_record.owner_id
 
-    is_pdf = mime_type == "application/pdf" or os.path.splitext(new_local_path)[1].lower() == ".pdf"
+    # Record the outcome after the working path and processing steps are committed,
+    # before page counting, OCR or recovery tools can find a nested PDF.
+    if pdf_kind == "zip":
+        return _mark_invalid_pdf(task_id, file_id, error_code=ZIP_PDF_ERROR_CODE, message=ZIP_PDF_MESSAGE)
+    if pdf_kind == "other_xml":
+        return _mark_invalid_pdf(task_id, file_id, error_code=XML_PDF_ERROR_CODE, message=XML_PDF_MESSAGE)
+    if pdf_kind == "base64_pdf":
+        if not decoded:
+            return _mark_invalid_pdf(task_id, file_id, diagnostic="base64_encoded_pdf")
+        log_task_progress(
+            task_id,
+            "repair_pdf",
+            "success",
+            translate("pdf.repaired_base64"),
+            file_id=file_id,
+            detail="repaired_base64",
+        )
 
     quality = quality_kwargs(self, quality_level)
 
@@ -998,7 +1064,7 @@ def process_document(
 
     # 2. Check for embedded text (outside the DB session to avoid long open transactions)
     # Skip local text extraction if force_cloud_ocr is True
-    if force_cloud_ocr:
+    if force_cloud_ocr and pdf_kind != "einvoice_xml":
         if is_pdf:
             try:
                 _read_document_pdf(new_local_path, document_owner, "validate")
@@ -1089,10 +1155,16 @@ def process_document(
             "Queued for PDF conversion",
             file_id=file_id,
         )
+        conversion_options = {"force_cloud_ocr": True} if force_cloud_ocr else {}
         celery.send_task(
             "app.tasks.convert_to_pdf.convert_to_pdf",
             args=[new_local_path, original_filename],
-            kwargs={"owner_id": document_owner if not is_new_file else owner_id, "file_id": file_id, **quality},
+            kwargs={
+                "owner_id": document_owner if not is_new_file else owner_id,
+                "file_id": file_id,
+                **quality,
+                **conversion_options,
+            },
         )
         return {"file": new_local_path, "status": "Queued for PDF conversion", "file_id": file_id}
 

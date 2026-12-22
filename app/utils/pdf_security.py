@@ -1,10 +1,13 @@
 """Safe handling and input classification for PDF inputs."""
 
+import re
 from typing import BinaryIO
 
 import pypdf
 from pypdf import PasswordType
 from pypdf.errors import FileNotDecryptedError, PdfReadError
+
+from app.utils.i18n import translate
 
 ENCRYPTED_PDF_ERROR_CODE = "encrypted_pdf_password_required"
 ENCRYPTED_PDF_MESSAGE = "This PDF is password-protected. Enter the password to unlock it."
@@ -14,14 +17,33 @@ INVALID_PDF_MESSAGE = (
     "This PDF is incomplete or malformed and could not be read. "
     "The original file was retained. Upload a complete PDF, then start processing again."
 )
+ZIP_PDF_ERROR_CODE = "zip_instead_of_pdf"
+ZIP_PDF_MESSAGE = translate("pdf.zip_instead_of_pdf")
+XML_PDF_ERROR_CODE = "xml_instead_of_pdf"
+XML_PDF_MESSAGE = translate("pdf.xml_instead_of_pdf")
 PDF_PARSER_LIMIT_ERROR_CODE = "pdf_parser_limit"
 PDF_PARSER_LIMIT_MESSAGE = (
     "This PDF exceeded the parser safety limit and could not be processed. "
     "The original file was retained. Simplify the PDF, then start processing again."
 )
 
-_HTML_OR_XML_PREFIXES = (b"<!doctype html", b"<html", b"<?xml", b"<svg")
+PERMANENT_PDF_ERRORS = {
+    INVALID_PDF_ERROR_CODE: INVALID_PDF_MESSAGE,
+    PDF_PARSER_LIMIT_ERROR_CODE: PDF_PARSER_LIMIT_MESSAGE,
+    XML_PDF_ERROR_CODE: XML_PDF_MESSAGE,
+    ZIP_PDF_ERROR_CODE: ZIP_PDF_MESSAGE,
+}
+
+_PROBE_BYTES = 8192
+_HTML_PREFIXES = (b"<!doctype html", b"<html")
 _MIME_HEADER_PREFIXES = (b"mime-version:", b"content-type:", b"content-transfer-encoding:")
+_DIAGNOSTICS = {
+    "zip": "zip_payload",
+    "html": "html_or_xml_payload",
+    "xml": "html_or_xml_payload",
+    "mime_wrapped": "mime_wrapped_payload",
+    "base64_pdf": "base64_encoded_pdf",
+}
 
 
 class EncryptedPdfPasswordRequiredError(Exception):
@@ -85,35 +107,70 @@ class PdfInputClassificationError(PdfReadError):
         self.reason = reason
 
 
-def classify_pdf_input(file_obj: BinaryIO) -> str | None:
-    """Return a diagnostic for definite mislabelled or wrapped PDF input.
-
-    The probe is intentionally conservative and restores the stream position.
-    It does not repair or rewrite bytes; the normal pypdf parser remains the
-    authority for valid PDFs and malformed PDF streams.
-    """
-    position = file_obj.tell()
-    try:
-        file_obj.seek(0)
-        prefix = file_obj.read(8192)
-    finally:
-        file_obj.seek(position)
-
-    normalized = prefix.lstrip(b" \t\r\n\xef\xbb\xbf").lower()
-    if normalized.startswith(_HTML_OR_XML_PREFIXES):
-        return "html_or_xml_payload"
+def _prefix_kind(prefix: bytes) -> str | None:
+    """Keep the parser's tolerance for short prefixes, except for known non-PDF formats."""
+    if prefix.startswith(b"PK\x03\x04"):
+        return "zip"
+    stripped = prefix.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip()
+    normalized = stripped.lower()
+    if normalized.startswith((*_HTML_PREFIXES, b"<svg")):
+        return "html"
+    if normalized.startswith(b"<?xml"):
+        root = normalized.partition(b"?>")[2].lstrip()
+        return "html" if root.startswith(_HTML_PREFIXES) else "xml"
     if b"%pdf-" in normalized[:1024]:
         return None
 
     header = prefix[:4096].lstrip(b" \t\r\n")
     has_mime_header = header.lower().startswith(_MIME_HEADER_PREFIXES)
     if has_mime_header and (b"\r\n\r\n" in header or b"\n\n" in header):
-        return "mime_wrapped_payload"
+        return "mime_wrapped"
 
     compact = b"".join(prefix.split())
     if compact.startswith(b"JVBERi0"):  # Base64 prefix for %PDF-
-        return "base64_encoded_pdf"
+        return "base64_pdf"
+
+    # A bare tag is not a parser diagnostic. Only a potential invoice root
+    # warrants reading more for syntax_of() during intake or inventory.
+    if match := re.match(rb"<(?:[\w.-]+:)?([\w.-]+)(?=[\s/>])", stripped):
+        from app.utils.einvoice import ROOTS
+
+        if match[1].decode("ascii") in ROOTS:
+            return "possible_invoice"
     return None
+
+
+def classify_pdf_input(file_obj: BinaryIO) -> str | None:
+    """Return the parser diagnostic from a bounded probe and restore the stream position."""
+    position = file_obj.tell()
+    try:
+        file_obj.seek(0)
+        kind = _prefix_kind(file_obj.read(_PROBE_BYTES))
+        return _DIAGNOSTICS.get(kind) if kind else None
+    finally:
+        file_obj.seek(position)
+
+
+def mislabelled_pdf_kind(file_obj: BinaryIO) -> str | None:
+    """Classify a stored PDF for intake or the CLI. Only invoice detection reads beyond 8 KiB."""
+    position = file_obj.tell()
+    try:
+        file_obj.seek(0)
+        prefix = file_obj.read(_PROBE_BYTES)
+        kind = _prefix_kind(prefix)
+        if kind not in ("xml", "possible_invoice"):
+            return kind
+
+        from app.utils.einvoice import MAX_XML_BYTES, syntax_of
+
+        fallback = "other_xml" if kind == "xml" else None
+        if len(prefix) > MAX_XML_BYTES:
+            return fallback
+        if len(prefix) == _PROBE_BYTES:
+            prefix += file_obj.read(MAX_XML_BYTES + 1 - len(prefix))
+        return "einvoice_xml" if syntax_of(prefix) else fallback
+    finally:
+        file_obj.seek(position)
 
 
 def open_pdf_reader(file_obj: BinaryIO) -> pypdf.PdfReader:

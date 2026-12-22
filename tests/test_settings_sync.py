@@ -284,3 +284,67 @@ def test_notify_marks_own_version_as_seen(mock_time, mock_ocr, mock_reload, mock
     mock_redis.return_value.get.return_value = b"777.0"
     assert reload_api_settings_if_stale() is False
     mock_reload.assert_not_called()
+
+
+@pytest.mark.unit
+class TestStartupSettings:
+    """Workers and beat load the saved settings when they start."""
+
+    @pytest.fixture(autouse=True)
+    def _version(self, reset_last_seen_version):
+        yield
+
+    def test_loads_database_and_remembers_version(self):
+        with (
+            patch("app.utils.settings_sync.redis.from_url") as from_url,
+            patch("app.utils.config_loader.reload_settings_from_db", return_value=True) as reload_db,
+        ):
+            from_url.return_value.get.return_value = b"7.0"
+            assert app.utils.settings_sync.load_startup_settings() is True
+        reload_db.assert_called_once()
+        assert app.utils.settings_sync._last_seen_version == "7.0"
+
+    def test_loads_database_when_redis_is_empty_or_down(self):
+        for redis_get in ({"return_value": None}, {"side_effect": ConnectionError("down")}):
+            with (
+                patch("app.utils.settings_sync.redis.from_url") as from_url,
+                patch("app.utils.config_loader.reload_settings_from_db", return_value=True) as reload_db,
+            ):
+                from_url.return_value.get.configure_mock(**redis_get)
+                assert app.utils.settings_sync.load_startup_settings() is True
+            reload_db.assert_called_once()
+            assert app.utils.settings_sync._last_seen_version == ""
+
+    def test_failed_load_is_retried_before_the_next_task(self):
+        with (
+            patch("app.utils.settings_sync.redis.from_url") as from_url,
+            patch("app.utils.config_loader.reload_settings_from_db", return_value=False),
+        ):
+            from_url.return_value.get.return_value = b"7.0"
+            assert app.utils.settings_sync.load_startup_settings() is False
+        assert app.utils.settings_sync._last_seen_version == ""
+
+
+@pytest.mark.unit
+def test_beat_schedule_uses_the_saved_uptime_kuma_url(monkeypatch):
+    """A URL that exists only in the database is enough to schedule the ping."""
+    import importlib
+
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "uptime_kuma_url", None)
+
+    def from_database(target) -> bool:
+        target.uptime_kuma_url = "https://kuma.example.com/api/push/test"
+        return True
+
+    with (
+        patch("app.tasks.check_credentials.check_credentials.apply_async"),
+        patch("app.utils.config_loader.reload_settings_from_db", side_effect=from_database),
+        patch("app.utils.settings_sync.redis.from_url") as from_url,
+    ):
+        from_url.return_value.get.return_value = None
+        import app.celery_worker as worker
+
+        importlib.reload(worker)
+        assert "ping-uptime-kuma" in worker.celery.conf.beat_schedule

@@ -280,6 +280,7 @@ def convert_to_pdf(
     source_integration_id: Optional[int] = None,
     raise_on_error: bool = False,
     quality_level: str | None = None,
+    force_cloud_ocr: bool = False,
 ) -> Optional[str]:
     """
     Converts a file to PDF using Gotenberg, or Pillow for images when Gotenberg is off.
@@ -291,6 +292,7 @@ def convert_to_pdf(
         owner_id: Optional user identifier forwarded to process_document for multi-user mode.
         file_id: Existing file record to continue after conversion.  Reusing it
             keeps one user-visible document and preserves its immutable source.
+        force_cloud_ocr: Apply requested OCR to the rendered PDF, never to the invoice XML.
     """
     original_filename = _decode_original_filename(original_filename)
     task_id = self.request.id
@@ -316,6 +318,8 @@ def convert_to_pdf(
             kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
         if source_integration_id is not None:
             kwargs["source_integration_id"] = source_integration_id
+        if force_cloud_ocr:
+            kwargs["force_cloud_ocr"] = True
         process_document.delay(path, file_id=file_id, owner_id=owner_id, **kwargs)
         return path
 

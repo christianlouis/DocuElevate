@@ -587,6 +587,19 @@ These values win over what the AI reads; the AI only adds title and tags.
 
 Only invoices you pay by transfer appear under **Deadlines**; invoices paid by direct debit or card do not.
 
+### Check, change and split a stack scan
+
+When a scan looks like several documents, DocuElevate proposes where to split it. Open `/files/splits` (linked from the Documents page while proposals are open).
+
+1. Click a page to see it large. Browse with the arrow buttons or the arrow keys; you move through the whole scan, from one part into the next. The numbers below the page show the parts as colored groups.
+2. Correct the parts. The scissors between two pages start a new document there. The link symbol on a part joins it with the part before it. Both also work in the large view, and **Undo** takes a change back.
+3. If the proposal is far off, click **Recalculate** and say whether you want fewer or more parts.
+4. Click **Split into … documents** and confirm. Each part becomes a new document that is processed, filed and delivered like any new one. The whole scan stays; delete it yourself once the parts look right.
+
+**Don't split** keeps the scan in one piece, **Later** puts it aside. Pages marked "Left out" are separator sheets or blank pages; open one and click **Keep this page** if it belongs to a document. Split scans and their documents are listed under **Split**.
+
+Only the owner of a scan or someone with edit rights can split it. A Tribe admin can correct the proposal of a shared scan.
+
 ### Merge single-page scans
 
 Older scans sometimes hold one letter as several files, one page each. Open `/files/merges` (linked from the split proposals page, and from the Documents page while proposals are open):

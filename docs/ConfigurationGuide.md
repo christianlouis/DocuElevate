@@ -4,7 +4,7 @@ DocuElevate is designed to be highly configurable through environment variables.
 
 ### Settings changed in the UI
 
-Settings saved through the web UI are stored in the database and take effect without a restart. The process that handles the save reloads them right away. Every other process notices the change through the Redis key `docuelevate:settings_version`. Celery workers reload before their next task, and other API replicas check every 5 seconds. With several API replicas, a change can therefore take up to about 5 seconds to reach all of them.
+Settings saved through the web UI are stored in the database and take effect without a restart. The process that handles the save reloads them right away. Every other process notices the change through the Redis key `docuelevate:settings_version`. Celery workers reload before their next task, and other API replicas check every 5 seconds. API, workers and beat also load the saved settings from the database when they start. The beat schedule is built only at that point: restart beat after you change an interval (for example `UPTIME_KUMA_PING_INTERVAL` or `WATCH_FOLDER_POLL_INTERVAL`), switch automatic backups on or off, or set the first `UPTIME_KUMA_URL`. With several API replicas, a change can therefore take up to about 5 seconds to reach all of them.
 
 ## Environment Variables
 

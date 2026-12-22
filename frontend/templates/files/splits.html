@@ -2,6 +2,8 @@
 {% block title %}{{ _("splits.page_title") }}{% endblock %}
 {% block content %}
 {% import "components/ui.html" as ui %}
+{% set secondary = "rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200" %}
+{% set nav_button = "flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-30 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200" %}
 <div class="mx-auto w-full max-w-6xl px-4 py-6" x-data="splitReview()" x-init="load(true)">
   {% call ui.page_header(_("splits.heading"), subtitle=_("splits.intro"), icon="fas fa-scissors") %}
     {{ ui.button(_("splits.to_merges"), variant="secondary", href="/files/merges", icon="fas fa-object-group", size="sm") }}
@@ -47,32 +49,42 @@
             <a :href="'/files/' + item.file_id" class="block truncate font-semibold text-indigo-700 hover:underline dark:text-indigo-300"
                x-text="item.filename || ('#' + item.file_id)"></a>
             <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-              <span x-text="statusLabel(item.status)"
+              <span x-show="!item.edited || item.status === 'applied'" x-text="statusLabel(item.status)"
                     :class="item.status === 'needs_review' ? 'font-semibold text-amber-700' : 'font-semibold text-emerald-700'"></span>
               <span x-text="fmt(i18n.pages, item.page_count)"></span>
               <span x-text="fmt(i18n.parts, item.part_count)"></span>
-              <span x-show="item.confidence !== null" x-text="fmt(i18n.confidence, Math.round((item.confidence || 0) * 100))"></span>
+              <span x-show="item.edited">{{ _("splits.edited") }}</span>
+              <span x-show="item.confidence !== null && !item.edited" x-text="fmt(i18n.confidence, Math.round((item.confidence || 0) * 100))"></span>
               <span x-show="item.created_at" x-text="fmtDate(item.created_at)"></span>
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <template x-if="item.review">
+            <template x-if="item.review && !['applying', 'applied'].includes(item.status)">
               <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-100"
                     x-text="reviewLabel(item.review)"></span>
             </template>
-            <template x-if="item.can_review">
+            <template x-if="canEdit(item)">
               <div class="flex flex-wrap gap-2">
-                <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                        :disabled="busy === item.file_id" @click="judge(item, 'correct')">
+                <button type="button" x-show="item.can_apply && item.parts.length > 1"
+                        class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        :disabled="isBusy(item)" :aria-expanded="item.panel === 'apply'" @click="togglePanel(item, 'apply')">
+                  <i class="fas fa-scissors" aria-hidden="true"></i> <span x-text="fmt(i18n.apply, item.parts.length)"></span></button>
+                <button type="button" x-show="!item.can_apply && item.review !== 'correct'"
+                        class="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                        :disabled="isBusy(item)" @click="judge(item, 'correct')">
                   <i class="fas fa-check" aria-hidden="true"></i> {{ _("splits.btn_correct") }}</button>
-                <button type="button" class="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-                        :disabled="busy === item.file_id" @click="judge(item, 'wrong')">
-                  <i class="fas fa-xmark" aria-hidden="true"></i> {{ _("splits.btn_wrong") }}</button>
-                <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
-                        :disabled="busy === item.file_id" @click="judge(item, 'later')">
-                  {{ _("splits.btn_later") }}</button>
+                <button type="button" x-show="item.review !== 'wrong'" class="{{ secondary }}"
+                        :disabled="isBusy(item)" @click="judge(item, 'wrong')">{{ _("splits.btn_wrong") }}</button>
+                <button type="button" x-show="item.review !== 'later'" class="{{ secondary }}"
+                        :disabled="isBusy(item)" @click="judge(item, 'later')">{{ _("splits.btn_later") }}</button>
+                <button type="button" class="{{ secondary }}"
+                        :disabled="isBusy(item)" :aria-expanded="item.panel === 'recalc'" @click="togglePanel(item, 'recalc')">
+                  <i class="fas fa-rotate" aria-hidden="true"></i> {{ _("splits.btn_recalc") }}</button>
+                <button type="button" x-show="item.history.length" class="{{ secondary }}"
+                        :disabled="isBusy(item)" @click="undo(item)">
+                  <i class="fas fa-rotate-left" aria-hidden="true"></i> {{ _("splits.btn_undo") }}</button>
                 <button type="button" x-show="item.review" class="px-2 py-1.5 text-sm text-gray-500 hover:underline"
-                        :disabled="busy === item.file_id" @click="judge(item, null)">{{ _("splits.btn_reset") }}</button>
+                        :disabled="isBusy(item)" @click="judge(item, null)">{{ _("splits.btn_reset") }}</button>
               </div>
             </template>
             <template x-if="!item.can_review">
@@ -81,23 +93,64 @@
           </div>
         </div>
 
+        <template x-if="item.panel === 'apply'">
+          <div class="mt-4 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">
+            <p x-text="fmt(i18n.applyConfirm, item.parts.length)"></p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                      :disabled="isBusy(item)" @click="apply(item)">{{ _("splits.apply_yes") }}</button>
+              <button type="button" class="{{ secondary }}" @click="item.panel = ''">{{ _("splits.cancel") }}</button>
+            </div>
+          </div>
+        </template>
+        <template x-if="item.panel === 'recalc'">
+          <div class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200">
+            <p>{{ _("splits.recalc_question") }}</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <button type="button" class="{{ secondary }}" :disabled="isBusy(item)" @click="recalculate(item, 'fewer')">{{ _("splits.recalc_fewer") }}</button>
+              <button type="button" class="{{ secondary }}" :disabled="isBusy(item)" @click="recalculate(item, 'more')">{{ _("splits.recalc_more") }}</button>
+              <button type="button" class="{{ secondary }}" :disabled="isBusy(item)" @click="recalculate(item, null)">{{ _("splits.recalc_plain") }}</button>
+            </div>
+          </div>
+        </template>
+        <p class="mt-3 text-sm" role="status" x-show="note(item)" x-text="note(item)"
+           :class="item.apply_failed || item.recalc_outcome === 'failed' ? 'text-red-700' : 'text-gray-600 dark:text-gray-300'"></p>
+        <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" x-show="item.children.length">
+          <template x-for="child in item.children" :key="child.id">
+            <li><a :href="'/files/' + child.id" class="text-indigo-700 hover:underline dark:text-indigo-300"
+                   x-text="child.filename || ('#' + child.id)"></a></li>
+          </template>
+        </ul>
+
         <div class="mt-4 flex flex-wrap gap-4">
-          <template x-for="(part, index) in item.parts" :key="index">
-            <div class="rounded-lg border-2 p-2" :class="partColor(index)">
-              <p class="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200"
-                 x-text="part.start === part.end ? fmt2(i18n.partLabelOne, index + 1, part.start) : fmt2(i18n.partLabel, index + 1, part.start + '–' + part.end)"></p>
-              <div class="flex flex-wrap gap-2">
-                <template x-for="page in pagesOf(item, part)" :key="page">
-                  <a :href="thumb(item.file_id, page, 1000)" target="_blank" rel="noopener"
-                     class="block overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-600"
-                     :title="fmt(i18n.pageTitle, page)">
-                    <img alt="" x-init="queueThumb($el, thumb(item.file_id, page, 160))" width="96" height="136"
-                         class="h-36 w-24 object-contain" :alt="fmt(i18n.pageTitle, page)">
-                  </a>
+          <template x-for="segment in segments(item)" :key="segment.key">
+            <div class="rounded-lg border-2 p-2" :class="segment.gap ? 'border-dashed border-gray-300 opacity-60' : partColor(segment.index)">
+              <div class="mb-2 flex min-h-6 items-center justify-between gap-2">
+                <p class="text-xs font-semibold text-gray-700 dark:text-gray-200" x-text="segmentLabel(segment)"></p>
+                <button type="button" x-show="canEdit(item) && !segment.gap && segment.index > 0"
+                        class="rounded px-1.5 py-1 text-xs text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                        :disabled="isBusy(item)" :title="fmt(i18n.join, segment.index)" :aria-label="fmt(i18n.join, segment.index)"
+                        @click="join(item, segment.index)"><i class="fas fa-link" aria-hidden="true"></i></button>
+              </div>
+              <div class="flex flex-wrap gap-y-2">
+                <template x-for="page in pagesOf(item, segment)" :key="page">
+                  <div class="flex">
+                    <template x-if="page > segment.start">
+                      <button type="button" class="group flex w-5 items-center justify-center rounded text-gray-400 hover:bg-gray-100 hover:text-rose-600 focus-visible:text-rose-600 disabled:opacity-30 dark:hover:bg-gray-700"
+                              :class="!canEdit(item) || segment.gap ? 'invisible' : ''"
+                              :disabled="isBusy(item)" :title="fmt(i18n.cut, page)" :aria-label="fmt(i18n.cut, page)"
+                              @click="cut(item, page)"><i class="fas fa-scissors text-xs" aria-hidden="true"></i></button>
+                    </template>
+                    <button type="button" class="block overflow-hidden rounded border border-gray-200 bg-gray-50 dark:border-gray-600"
+                            :title="fmt(i18n.pageTitle, page)" @click="openViewer(item, page)">
+                      <img alt="" x-init="queueThumb($el, thumb(item.file_id, page, 160))" width="96" height="136"
+                           class="h-36 w-24 object-contain" :alt="fmt(i18n.pageTitle, page)">
+                    </button>
+                  </div>
                 </template>
-                <template x-if="hiddenPages(item, part) > 0">
-                  <button type="button" class="flex h-36 w-24 items-center justify-center rounded border border-dashed border-gray-300 text-xs text-gray-500 hover:bg-gray-50"
-                          @click="item.expanded = true" x-text="fmt(i18n.morePages, hiddenPages(item, part))"></button>
+                <template x-if="hiddenPages(item, segment) > 0">
+                  <button type="button" class="ml-2 flex h-36 w-24 items-center justify-center rounded border border-dashed border-gray-300 text-xs text-gray-500 hover:bg-gray-50"
+                          @click="item.expanded = true" x-text="fmt(i18n.morePages, hiddenPages(item, segment))"></button>
                 </template>
               </div>
             </div>
@@ -111,6 +164,63 @@
     {{ ui.button(_("splits.load_more"), variant="secondary", attrs={"@click": "load(false)", ":disabled": "loading"}) }}
   </div>
   <p class="mt-4 text-center text-sm text-gray-400" x-show="loading">{{ _("splits.loading") }}</p>
+
+  <dialog x-ref="viewer" aria-label="{{ _('splits.viewer_title') }}" @close="viewer = null"
+          @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)"
+          @keydown.home.prevent="goTo(1)" @keydown.end.prevent="viewer && goTo(viewer.item.page_count)"
+          class="m-auto h-[96dvh] max-h-none w-[min(64rem,96vw)] max-w-none rounded-xl bg-white p-0 text-gray-900 shadow-xl backdrop:bg-black/60 dark:bg-gray-800 dark:text-gray-100">
+    <template x-if="viewer">
+      <div class="flex h-full flex-col gap-3 p-3 sm:p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0" aria-live="polite">
+            <p class="font-semibold" x-text="fmt2(i18n.viewerPage, viewer.page, viewer.item.page_count)"></p>
+            <p class="text-sm text-gray-600 dark:text-gray-300" x-text="segmentLabel(viewerSegment())"></p>
+          </div>
+          <button type="button" class="{{ nav_button }}" aria-label="{{ _('splits.viewer_close') }}" @click="$refs.viewer.close()">
+            <i class="fas fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="flex min-h-0 flex-1 items-center gap-2 sm:gap-4">
+          <button type="button" class="{{ nav_button }}" aria-label="{{ _('splits.viewer_prev') }}"
+                  :disabled="viewer.page <= 1" @click="step(-1)"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+          <div class="flex h-full min-w-0 flex-1 items-center justify-center rounded-lg border-4 bg-gray-50 dark:bg-gray-900"
+               :class="viewerSegment().gap ? 'border-dashed border-gray-300' : partColor(viewerSegment().index)">
+            <img alt="" x-ref="page" :src="largePage(viewer.page)" :alt="fmt(i18n.pageTitle, viewer.page)"
+                 class="max-h-full max-w-full object-contain transition-opacity" :class="viewer.loaded ? '' : 'opacity-40'"
+                 @load="pageLoaded()" @error="viewer.loaded = true">
+          </div>
+          <button type="button" class="{{ nav_button }}" aria-label="{{ _('splits.viewer_next') }}"
+                  :disabled="viewer.page >= viewer.item.page_count" @click="step(1)"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <div class="flex flex-shrink-0 overflow-x-auto py-1" x-ref="strip">
+          <template x-for="segment in segments(viewer.item)" :key="segment.key">
+            <div class="mr-2 flex flex-shrink-0 rounded border-2" :class="segment.gap ? 'border-dashed border-gray-300' : partColor(segment.index)">
+              <template x-for="page in rangeOf(segment)" :key="page">
+                <button type="button" class="h-8 min-w-8 px-1 text-xs" :data-page="page" x-text="page"
+                        :class="page === viewer.page ? 'bg-indigo-600 font-bold text-white' : 'hover:bg-gray-100 dark:hover:bg-gray-700'"
+                        :aria-label="fmt(i18n.pageTitle, page)" :aria-current="page === viewer.page ? 'page' : null" @click="goTo(page)"></button>
+              </template>
+            </div>
+          </template>
+        </div>
+        <div class="flex min-h-10 flex-wrap items-center justify-center gap-2" x-show="canEdit(viewer.item)">
+          <button type="button" class="{{ secondary }}" :disabled="isBusy(viewer.item)"
+                  x-show="viewerSegment().gap" @click="cut(viewer.item, viewer.page)">
+            <i class="fas fa-plus" aria-hidden="true"></i> {{ _("splits.keep_page") }}</button>
+          <button type="button" class="{{ secondary }}" :disabled="isBusy(viewer.item)"
+                  x-show="!viewerSegment().gap && viewer.page > viewerSegment().start" @click="cut(viewer.item, viewer.page)">
+            <i class="fas fa-scissors" aria-hidden="true"></i> <span x-text="fmt(i18n.cut, viewer.page)"></span></button>
+          <button type="button" class="{{ secondary }}" :disabled="isBusy(viewer.item)"
+                  x-show="!viewerSegment().gap && viewer.page === viewerSegment().start && viewerSegment().index > 0"
+                  @click="join(viewer.item, viewerSegment().index)">
+            <i class="fas fa-link" aria-hidden="true"></i> <span x-text="fmt(i18n.join, viewerSegment().index)"></span></button>
+          <button type="button" class="{{ secondary }}" :disabled="isBusy(viewer.item)"
+                  x-show="viewer.item.history.length" @click="undo(viewer.item)">
+            <i class="fas fa-rotate-left" aria-hidden="true"></i> {{ _("splits.btn_undo") }}</button>
+        </div>
+        <p class="text-center text-sm text-red-700" role="alert" x-show="error" x-text="error"></p>
+      </div>
+    </template>
+  </dialog>
 </div>
 
 <script>
@@ -130,6 +240,22 @@ function splitReview() {
     "wrong": _("splits.review_wrong"),
     "later": _("splits.review_later"),
     "open": _("splits.tab_open"),
+    "split": _("splits.tab_split"),
+    "single": _("splits.status_single"),
+    "applying": _("splits.status_applying"),
+    "applied": _("splits.status_applied"),
+    "apply": _("splits.btn_apply"),
+    "applyConfirm": _("splits.apply_confirm"),
+    "applyFailed": _("splits.apply_failed"),
+    "cut": _("splits.cut_before"),
+    "join": _("splits.join_with"),
+    "gapLabel": _("splits.gap_label"),
+    "viewerPage": _("splits.viewer_page"),
+    "recalcRunning": _("splits.recalc_running"),
+    "recalc_changed": _("splits.recalc_changed"),
+    "recalc_same": _("splits.recalc_same"),
+    "recalc_no_ai": _("splits.recalc_no_ai"),
+    "recalc_failed": _("splits.recalc_failed"),
   } | tojson }};
   const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
   const PAGE_SIZE = 10;
@@ -176,27 +302,181 @@ function splitReview() {
       { key: 'correct', label: i18n.correct },
       { key: 'wrong', label: i18n.wrong },
       { key: 'later', label: i18n.later },
+      { key: 'split', label: i18n.split },
     ],
     review: 'open', statusFilter: 'all',
-    items: [], total: 0, counts: {}, loading: false, error: '', busy: null,
+    items: [], total: 0, counts: {}, loading: false, error: '', busy: null, viewer: null,
 
     fmt(text, n) { return String(text).replace('{n}', n); },
     fmt2(text, n, pages) { return String(text).replace('{n}', n).replace('{pages}', pages); },
     fmtDate(value) { try { return new Date(value).toLocaleDateString(); } catch (e) { return ''; } },
-    statusLabel(value) { return i18n[value] || value; },
+    statusLabel(value) { return value === 'applying' || value === 'applied' ? i18n.split : i18n[value] || value; },
     reviewLabel(value) { return i18n[value] || value; },
     partColor(index) { return COLORS[index % COLORS.length]; },
     thumb(fileId, page, width) {
       return '/api/files/' + encodeURIComponent(fileId) + '/pages/' + encodeURIComponent(page) + '/thumbnail?width=' + width;
     },
-    pagesOf(item, part) {
-      const last = item.expanded ? part.end : Math.min(part.end, part.start + PAGES_PER_PART - 1);
-      const pages = [];
-      for (let p = part.start; p <= last; p += 1) pages.push(p);
-      return pages;
+    // A scan is a row of segments: the parts, and between them pages that are left out of every part.
+    segments(item) {
+      const result = [];
+      let next = 1;
+      const gap = (end) => { if (end >= next) result.push({ key: 'g' + next, gap: true, index: -1, start: next, end }); };
+      item.parts.forEach((part, index) => {
+        gap(part.start - 1);
+        result.push({ key: 'p' + part.start, gap: false, index, start: part.start, end: part.end });
+        next = part.end + 1;
+      });
+      gap(item.page_count || 0);
+      return result;
     },
-    hiddenPages(item, part) {
-      return item.expanded ? 0 : Math.max(0, part.end - part.start + 1 - PAGES_PER_PART);
+    segmentLabel(segment) {
+      const pages = segment.start === segment.end ? String(segment.start) : segment.start + '–' + segment.end;
+      if (segment.gap) return this.fmt2(i18n.gapLabel, '', pages);
+      return this.fmt2(segment.start === segment.end ? i18n.partLabelOne : i18n.partLabel, segment.index + 1, pages);
+    },
+    rangeOf(segment, last = segment.end) {
+      return Array.from({ length: last - segment.start + 1 }, (_, offset) => segment.start + offset);
+    },
+    pagesOf(item, segment) {
+      return this.rangeOf(segment, item.expanded ? segment.end : Math.min(segment.end, segment.start + PAGES_PER_PART - 1));
+    },
+    hiddenPages(item, segment) {
+      return item.expanded ? 0 : Math.max(0, segment.end - segment.start + 1 - PAGES_PER_PART);
+    },
+
+    canEdit(item) { return item.can_review && !['checking', 'applying', 'applied'].includes(item.status); },
+    isBusy(item) { return this.busy === item.file_id || item.recalculating; },
+    togglePanel(item, name) { item.panel = item.panel === name ? '' : name; },
+    note(item) {
+      if (item.status === 'applying') return i18n.applying;
+      if (item.status === 'applied') return i18n.applied;
+      if (item.recalculating) return i18n.recalcRunning;
+      if (item.apply_failed) return i18n.applyFailed;
+      return item.recalc_outcome ? (i18n['recalc_' + item.recalc_outcome] || '') : '';
+    },
+
+    // ── Cutting and joining ────────────────────────────────────────────
+    cut(item, page) {
+      const index = item.parts.findIndex((part) => part.start < page && page <= part.end);
+      const parts = item.parts.map((part) => ({ ...part }));
+      if (index >= 0) {
+        parts.splice(index, 1, { start: parts[index].start, end: page - 1 }, { start: page, end: parts[index].end });
+      } else if (!parts.some((part) => part.start === page)) {
+        parts.push({ start: page, end: page });
+        parts.sort((a, b) => a.start - b.start);
+      }
+      return this.saveParts(item, parts);
+    },
+    join(item, index) {
+      const parts = item.parts.map((part) => ({ ...part }));
+      parts.splice(index - 1, 2, { start: parts[index - 1].start, end: parts[index].end });
+      return this.saveParts(item, parts);
+    },
+    async undo(item) {
+      const previous = item.history[item.history.length - 1];
+      if (!previous) return;
+      if (await this.saveParts(item, previous, false)) item.history.pop();
+    },
+    async saveParts(item, parts, remember = true) {
+      if (this.isBusy(item)) return false;
+      const before = item.parts;
+      item.parts = parts; // show the change at once, take it back when it cannot be stored
+      item.panel = '';
+      const data = await this.send(item, 'PUT', '/parts', { parts });
+      if (!data) { item.parts = before; return false; }
+      if (remember) item.history.push(before);
+      return true;
+    },
+
+    // ── Talking to the server ──────────────────────────────────────────
+    async send(item, method, path, body) {
+      this.busy = item.file_id;
+      this.error = '';
+      try {
+        const response = await fetch('/api/document-splits/' + encodeURIComponent(item.file_id) + path, {
+          method,
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        const data = await response.json();
+        Object.assign(item, data);
+        return data;
+      } catch (err) {
+        this.error = i18n.failed;
+        return null;
+      } finally {
+        this.busy = null;
+      }
+    },
+    move(before, after) {
+      if (before === after) return;
+      this.counts[before] = Math.max(0, (this.counts[before] || 0) - 1);
+      this.counts[after] = (this.counts[after] || 0) + 1;
+    },
+    async apply(item) {
+      const before = item.review || 'open';
+      if (!await this.send(item, 'POST', '/apply', { parts: item.parts })) return;
+      item.panel = '';
+      item.history = [];
+      this.move(before, 'split');
+      this.poll(item);
+    },
+    async recalculate(item, hint) {
+      const parts = item.parts;
+      const before = item.review || 'open';
+      item.panel = '';
+      if (!await this.send(item, 'POST', '/recalculate', { hint })) return;
+      await this.poll(item);
+      if (['changed', 'no_ai'].includes(item.recalc_outcome)) {
+        item.history.push(parts);
+        this.move(before, item.review || 'open');
+      }
+    },
+    // Ask for the state of one scan until its worker is done, more slowly over time.
+    async poll(item) {
+      for (let wait = 2000, spent = 0; spent < 15 * 60 * 1000; spent += wait, wait = Math.min(wait * 1.3, 15000)) {
+        if (!item.recalculating && item.status !== 'applying') return;
+        await new Promise((resolve) => { setTimeout(resolve, wait); });
+        try {
+          const response = await fetch('/api/document-splits/' + encodeURIComponent(item.file_id), { credentials: 'same-origin' });
+          if (response.status === 404 || response.status === 403) return;
+          if (response.ok) Object.assign(item, await response.json());
+        } catch (err) { /* offline for a moment: ask again */ }
+      }
+    },
+
+    // ── Large view: every page of the scan, across the parts ───────────
+    openViewer(item, page) {
+      this.error = '';
+      this.viewer = { item, page, loaded: false };
+      this.$refs.viewer.showModal();
+      this.$nextTick(() => this.showChip());
+    },
+    // The large view shows one page at a time and fetches only the next one ahead.
+    largePage(page) { return this.thumb(this.viewer.item.file_id, page, 1000); },
+    viewerSegment() {
+      const { item, page } = this.viewer;
+      return this.segments(item).find((segment) => segment.start <= page && page <= segment.end)
+        || { key: '', gap: true, index: -1, start: page, end: page };
+    },
+    step(delta) { if (this.viewer) this.goTo(this.viewer.page + delta); },
+    goTo(page) {
+      if (!this.viewer || page < 1 || page > this.viewer.item.page_count || page === this.viewer.page) return;
+      this.viewer.loaded = false;
+      this.viewer.page = page;
+      this.$nextTick(() => this.showChip());
+    },
+    showChip() {
+      this.$refs.strip?.querySelector('[data-page="' + this.viewer?.page + '"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    },
+    pageLoaded() {
+      if (!this.viewer) return;
+      this.viewer.loaded = true;
+      if (this.viewer.page < this.viewer.item.page_count) {
+        new Image().src = this.largePage(this.viewer.page + 1);
+      }
     },
 
     setReview(key) { this.review = key; this.load(true); },
@@ -210,10 +490,11 @@ function splitReview() {
         const response = await fetch('/api/document-splits?' + params.toString(), { credentials: 'same-origin' });
         if (!response.ok) throw new Error(String(response.status));
         const data = await response.json();
-        const fresh = data.items.map((item) => Object.assign({ expanded: false }, item));
+        const fresh = data.items.map((item) => Object.assign({ expanded: false, panel: '', history: [] }, item));
         this.items = reset ? fresh : this.items.concat(fresh);
         this.total = data.total;
         this.counts = data.counts;
+        this.items.filter((item) => item.recalculating || item.status === 'applying').forEach((item) => this.poll(item));
       } catch (err) {
         this.error = i18n.failed;
       } finally {
@@ -222,29 +503,13 @@ function splitReview() {
     },
 
     async judge(item, verdict) {
-      this.busy = item.file_id;
-      this.error = '';
-      try {
-        const response = await fetch('/api/document-splits/' + encodeURIComponent(item.file_id) + '/review', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() },
-          body: JSON.stringify({ review: verdict }),
-        });
-        if (!response.ok) throw new Error(String(response.status));
-        const before = item.review || 'open';
-        const after = verdict || 'open';
-        this.counts[before] = Math.max(0, (this.counts[before] || 0) - 1);
-        this.counts[after] = (this.counts[after] || 0) + 1;
-        item.review = verdict;
-        if (this.review !== 'all' && this.review !== after) {
-          this.items = this.items.filter((other) => other.file_id !== item.file_id);
-          this.total = Math.max(0, this.total - 1);
-        }
-      } catch (err) {
-        this.error = i18n.failed;
-      } finally {
-        this.busy = null;
+      const before = item.review || 'open';
+      const after = verdict || 'open';
+      if (!await this.send(item, 'POST', '/review', { review: verdict })) return;
+      this.move(before, after);
+      if (this.review !== after) {
+        this.items = this.items.filter((other) => other.file_id !== item.file_id);
+        this.total = Math.max(0, this.total - 1);
       }
     },
   };

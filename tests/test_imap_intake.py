@@ -11,7 +11,14 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models import DocumentIntake, FileRecord
 from app.tasks import imap_intake
-from app.utils.pdf_security import INVALID_PDF_ERROR_CODE, INVALID_PDF_MESSAGE
+from app.utils.pdf_security import (
+    INVALID_PDF_ERROR_CODE,
+    INVALID_PDF_MESSAGE,
+    XML_PDF_ERROR_CODE,
+    XML_PDF_MESSAGE,
+    ZIP_PDF_ERROR_CODE,
+    ZIP_PDF_MESSAGE,
+)
 
 
 @pytest.fixture
@@ -28,13 +35,13 @@ def intake_env(db_session, tmp_path):
         yield factory, publish
 
 
-def _prepare(key="message-1"):
+def _prepare(key: str = "message-1", payload: bytes = b"%PDF test") -> int:
     return imap_intake.prepare_imap_attachment(
         owner_id="owner-a",
         source_integration_id=None,
         idempotency_key=key,
         filename="scan.pdf",
-        payload=b"%PDF test",
+        payload=payload,
         mime_type="application/pdf",
         is_pdf=True,
     )
@@ -428,10 +435,21 @@ def test_permanent_conversion_failure_preserves_stage_but_stops_automatic_retry(
 
 
 @pytest.mark.unit
-def test_invalid_pdf_preserves_stage_but_stops_automatic_retry(intake_env):
+@pytest.mark.parametrize(
+    ("payload", "error_code", "message"),
+    [
+        (b"%PDF test", INVALID_PDF_ERROR_CODE, INVALID_PDF_MESSAGE),
+        (b"PK\x03\x04test", ZIP_PDF_ERROR_CODE, ZIP_PDF_MESSAGE),
+        (b'<?xml version="1.0"?><report/>', XML_PDF_ERROR_CODE, XML_PDF_MESSAGE),
+    ],
+)
+def test_invalid_pdf_preserves_stage_but_stops_automatic_retry(
+    intake_env: tuple[sessionmaker, MagicMock], payload: bytes, error_code: str, message: str
+) -> None:
+    """Keep the original attachment and suppress redelivery after a permanent PDF failure."""
     factory, publish = intake_env
-    intake_id = _prepare()
-    invalid_pdf = {"error": INVALID_PDF_MESSAGE, "error_code": INVALID_PDF_ERROR_CODE}
+    intake_id = _prepare(payload=payload)
+    invalid_pdf = {"error": message, "error_code": error_code}
 
     with patch.object(imap_intake.process_document, "apply", return_value=MagicMock(result=invalid_pdf)):
         result = imap_intake.process_imap_intake.run(intake_id)
@@ -440,11 +458,11 @@ def test_invalid_pdf_preserves_stage_but_stops_automatic_retry(intake_env):
     with factory() as db:
         row = db.query(DocumentIntake).filter_by(id=intake_id).one()
         assert row.state == "failed"
-        assert row.error == INVALID_PDF_MESSAGE
+        assert row.error == message
         metadata = json.loads(row.metadata_json)
         assert metadata["suppress_automatic_retry"] is True
         assert "next_retry_at" not in metadata
-        assert Path(row.local_path).read_bytes() == b"%PDF test"
+        assert Path(row.local_path).read_bytes() == payload
 
     publish.reset_mock()
     assert imap_intake.reconcile_imap_intakes() == 0
