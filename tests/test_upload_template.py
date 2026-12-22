@@ -94,7 +94,9 @@ def test_first_document_pipeline_has_live_elapsed_terminal_journey_copy():
     ]
     assert "window.location.reload()" not in onboarding_status
     assert 'page.getElementById("first-document-status")' in template
-    assert 'id="processing-history"' in template
+    for section in ("processing-summary", "processing-steps", "processing-history"):
+        assert template.count(f'id="{section}"') == 1
+        assert f'"{section}"' in onboarding_status
     assert "{% set onboarding_failed = step_summary.main.failure > 0 %}" in template
     assert "onboarding_failed = step_summary.main.failure > 0 or step_summary.uploads.failure" not in template
     translations = json.loads(Path("frontend/translations/en.json").read_text(encoding="utf-8"))

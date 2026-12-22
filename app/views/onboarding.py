@@ -1,6 +1,8 @@
 """View route for the user onboarding wizard."""
 
+import json
 import logging
+from typing import Any
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
@@ -8,9 +10,12 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.config import settings as _settings
 from app.models import UserIntegration, UserProfile
+from app.services.bootstrap_admin import needs_own_admin_account
+from app.utils.ai_provider import is_ai_provider_configured
 from app.utils.config_validator.providers import get_provider_status
-from app.utils.features import home_mode
+from app.utils.features import feature_availability, home_mode
 from app.utils.subscription import TIER_DEFAULTS, get_all_tiers
+from app.utils.user_ai import BYOK_PROVIDERS, model_choices
 from app.views.base import APIRouter, get_db, require_login, templates
 
 logger = logging.getLogger(__name__)
@@ -71,6 +76,49 @@ def _get_configured_destinations(cfg: Settings) -> list[dict]:
     return [meta for meta in _DESTINATION_META if checks.get(meta["id"], False)]
 
 
+def _completed_topics(profile: UserProfile | None) -> set[str]:
+    """Return the wizard topics the account has completed."""
+    try:
+        journey = json.loads(str(profile.onboarding_journey_state or "{}")) if profile else {}
+    except ValueError:
+        return set()
+    completed = journey.get("completed") if isinstance(journey, dict) else None
+    return {str(topic) for topic in completed} if isinstance(completed, list) else set()
+
+
+def _home_context(request: Request, user: dict, profile: UserProfile | None, needs_account: bool) -> dict[str, Any]:
+    """Build the short wizard at home: own admin account, AI, scanner or folder, first document (#1723).
+
+    Only an administrator sets up AI for everyone. The account step stays visible as done after the
+    start password was replaced, so the count does not change on the way.
+    """
+    steps = ["intake", "document"]
+    if user.get("is_admin"):
+        steps.insert(0, "ai")
+    account_done = "account" in _completed_topics(profile)
+    if needs_account or account_done:
+        steps.insert(0, "account")
+    if needs_account:
+        start = 1
+    else:
+        saved = int(profile.onboarding_current_step or 1) if profile else 1
+        start = max(2 if account_done else 1, min(len(steps), saved))
+    choices = model_choices()
+    return {
+        "request": request,
+        "user": user,
+        "steps": steps,
+        "start_step": start,
+        "first_step": 2 if account_done and not needs_account else 1,
+        "ai_configured": is_ai_provider_configured(),
+        "ai_providers": [
+            {"id": provider, "label": BYOK_PROVIDERS[provider], "models": models}
+            for provider, models in choices.items()
+        ],
+        "office_conversion": feature_availability().office_conversion,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Route
 # ---------------------------------------------------------------------------
@@ -84,15 +132,19 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
     Redirects to ``/upload`` when the user has already completed onboarding.
     """
     user = request.session.get("user") or {}
+    needs_account = needs_own_admin_account(db, user)
     user_id = user.get("sub") or user.get("preferred_username") or user.get("email") or user.get("id")
     profile = None
 
     if user_id:
         profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
-        if profile and profile.onboarding_completed:
+        if profile and profile.onboarding_completed and not needs_account:
             from starlette.responses import RedirectResponse
 
             return RedirectResponse(url="/upload", status_code=302)
+
+    if home_mode():
+        return templates.TemplateResponse("onboarding_home.html", _home_context(request, user, profile, needs_account))
 
     user_integrations: list[UserIntegration] = []
     if user_id:
@@ -137,8 +189,8 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
             "instance_label": instance_label,
             "suggested_storage_path": _settings.default_storage_path,
             "tiers": tiers,
-            "is_complimentary": home_mode() or bool(profile and profile.is_complimentary),
-            "skip_plan": home_mode(),
+            "is_complimentary": bool(profile and profile.is_complimentary),
+            "is_admin": bool(user.get("is_admin")),
             "ai_configured": ai_configured,
         },
     )

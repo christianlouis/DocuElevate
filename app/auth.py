@@ -1509,8 +1509,10 @@ async def auth(request: Request, db: Session = Depends(get_db)):
                 logger.info("[MOBILE] admin auth: returning mobile redirect response")
                 return mobile_resp
 
+            from app.services.bootstrap_admin import needs_own_admin_account
+
             profile = db.query(_UserProfile).filter(_UserProfile.user_id == username).first()
-            if profile and not profile.onboarding_completed:
+            if needs_own_admin_account(db, admin_user_data) or (profile and not profile.onboarding_completed):
                 post_onboarding = request.session.pop("redirect_after_login", "/upload")
                 request.session["post_onboarding_redirect"] = post_onboarding
                 return RedirectResponse(url="/onboarding", status_code=302)

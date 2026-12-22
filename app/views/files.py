@@ -547,18 +547,26 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
         return templates.TemplateResponse("file_view.html", {"request": request, "file": None, "error": str(e)})
 
 
-def _settle_finished_summary(step_summary: dict | None, processed_file_exists: bool) -> None:
+def _settle_finished_summary(
+    step_summary: dict | None, processed_file_exists: bool, *, dispatched: bool = False
+) -> None:
     """Treat steps that were never recorded as done once the document is finished.
 
-    Documents that were imported or migrated have a processed file and delivered uploads, but no status rows for the
-    early steps (record, conversion, duplicate check). Those would keep the page on "pending" forever.
+    A plain PDF never records the early steps (record, conversion, duplicate check), and imported or migrated
+    documents have no status rows for them. Those would keep the page on "pending" forever.
+
+    Args:
+        step_summary: Step counts of the document; changed in place.
+        processed_file_exists: Whether the finished file is on disk.
+        dispatched: Whether the last mandatory step succeeded. Without destinations there are no uploads that
+            could show that the document is finished.
     """
     if not step_summary or not processed_file_exists:
         return
     main, uploads = step_summary["main"], step_summary["uploads"]
     if main["failure"] or main["in_progress"] or uploads["failure"] or uploads["in_progress"] or uploads["queued"]:
         return
-    if not uploads["success"]:
+    if not uploads["success"] and not dispatched:
         return
     main["success"] += main["queued"]
     main["queued"] = 0
@@ -575,7 +583,8 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
         import json
         import os
 
-        from app.models import FileRecord, ProcessingLog
+        from app.models import FileProcessingStep, FileRecord, ProcessingLog
+        from app.utils.delivery_status import TERMINAL_STEP
 
         # Find the file record
         file_record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
@@ -663,7 +672,17 @@ def file_detail_page(request: Request, file_id: int, db: Session = Depends(get_d
             # Fallback to log-based computation if status table not available
             step_summary = _compute_step_summary(logs, pipeline_steps=pipeline_info["steps"] if pipeline_info else None)
 
-        _settle_finished_summary(step_summary, processed_file_exists)
+        dispatched = (
+            db.query(FileProcessingStep.id)
+            .filter(
+                FileProcessingStep.file_id == file_id,
+                FileProcessingStep.step_name == TERMINAL_STEP,
+                FileProcessingStep.status == "success",
+            )
+            .first()
+            is not None
+        )
+        _settle_finished_summary(step_summary, processed_file_exists, dispatched=dispatched)
 
         return templates.TemplateResponse(
             "file_detail.html",
