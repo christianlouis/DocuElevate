@@ -49,6 +49,7 @@ from app.api.logs import router as logs_router
 from app.api.mobile import router as mobile_router
 from app.api.notifications import router as notifications_router
 from app.api.onboarding import router as onboarding_router
+from app.api.onboarding_home import router as onboarding_home_router
 from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
 from app.api.paperless_imports import router as paperless_imports_router
@@ -135,6 +136,7 @@ router.include_router(database_router)
 router.include_router(subscriptions_router)
 router.include_router(plans_router)
 router.include_router(onboarding_router)
+router.include_router(onboarding_home_router)
 router.include_router(billing_router)
 router.include_router(pipelines_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))])
 router.include_router(user_ai_router)

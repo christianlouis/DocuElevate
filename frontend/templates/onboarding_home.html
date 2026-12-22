@@ -1,0 +1,249 @@
+{# First run of an installation at home (#1723): own admin account, AI, scanner or folder, first document. #}
+{% extends "base.html" %}
+{% import "components/ui.html" as ui %}
+{% block title %}{{ _("onboarding.home_title") }}{% endblock %}
+{% set input_class = "mt-1 w-full rounded-lg border border-gray-300 px-3 py-2.5 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500" %}
+{% set label_class = "block text-sm font-medium text-gray-700" %}
+
+{% macro choice(model, value, title, description) %}
+<label class="flex cursor-pointer items-start gap-3 rounded-lg border p-4 focus-within:ring-2 focus-within:ring-blue-500"
+       :class="{{ model }} === '{{ value }}' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'">
+  <input type="radio" name="{{ model }}" value="{{ value }}" x-model="{{ model }}" class="mt-1">
+  <span>
+    <span class="block font-semibold text-gray-900">{{ title }}</span>
+    <span class="block text-sm text-gray-600">{{ description }}</span>
+  </span>
+</label>
+{% endmacro %}
+
+{% macro busy_label(label) %}
+<span x-show="!loading">{{ label }}</span>
+<span x-show="loading" x-cloak><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>{{ _("onboarding.home_checking") }}</span>
+{% endmacro %}
+
+{% set primary_class = "inline-flex min-h-[44px] items-center justify-center rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50" %}
+{% set secondary_class = "inline-flex min-h-[44px] items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 font-semibold text-gray-700 transition hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" %}
+
+{% block content %}
+<div class="container mx-auto max-w-2xl px-4 py-8" x-data="homeOnboarding()">
+  {{ ui.page_header(_("onboarding.home_title"), subtitle=_("onboarding.home_intro"), icon="fas fa-house") }}
+
+  <ol class="mb-6 flex gap-2" aria-label="{{ _('onboarding.steps_aria') }}">
+    {% for name in steps %}
+    <li class="flex-1 border-t-4 pt-2 text-xs sm:text-sm"
+        :class="step >= {{ loop.index }} ? 'border-blue-600 text-gray-900' : 'border-gray-200 text-gray-500'"
+        :aria-current="step === {{ loop.index }} ? 'step' : undefined">
+      <span class="font-semibold">{{ loop.index }}.</span> {{ _("onboarding.home_step_" ~ name) }}
+      <span x-show="step > {{ loop.index }}" x-cloak>
+        <i class="fas fa-check text-green-600" aria-hidden="true"></i><span class="sr-only">{{ _("onboarding.completed_aria") }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div x-show="error" x-cloak class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" x-text="error"></div>
+
+  {% for name in steps %}
+  <div x-show="step === {{ loop.index }}"{% if loop.index != start_step %} x-cloak{% endif %} data-step="{{ name }}">
+    {% call ui.card(_("onboarding.home_" ~ name ~ "_heading")) %}
+
+    {% if name == "account" %}
+    <p class="mb-5 text-sm text-gray-600">{{ _("onboarding.home_account_text") }}</p>
+    <form class="space-y-4" @submit.prevent="createAccount()">
+      <div>
+        <label for="ownName" class="{{ label_class }}">{{ _("onboarding.display_name") }}</label>
+        <input id="ownName" type="text" x-model="account.display_name" maxlength="255" autocomplete="name" required class="{{ input_class }}">
+      </div>
+      <div>
+        <label for="ownEmail" class="{{ label_class }}">{{ _("onboarding.home_email") }}</label>
+        <input id="ownEmail" type="email" x-model="account.email" maxlength="255" autocomplete="username" required
+               aria-describedby="ownEmailHint" class="{{ input_class }}">
+        <p id="ownEmailHint" class="mt-1 text-xs text-gray-500">{{ _("onboarding.home_email_hint") }}</p>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="ownPassword" class="{{ label_class }}">{{ _("onboarding.home_password") }}</label>
+          <input id="ownPassword" type="password" x-model="account.password" minlength="8" maxlength="128" autocomplete="new-password" required
+                 aria-describedby="ownPasswordHint" class="{{ input_class }}">
+          <p id="ownPasswordHint" class="mt-1 text-xs text-gray-500">{{ _("onboarding.home_password_hint") }}</p>
+        </div>
+        <div>
+          <label for="ownPasswordConfirm" class="{{ label_class }}">{{ _("onboarding.home_password_confirm") }}</label>
+          <input id="ownPasswordConfirm" type="password" x-model="account.password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required class="{{ input_class }}">
+        </div>
+      </div>
+      <button type="submit" :disabled="loading" class="{{ primary_class }}">{{ busy_label(_("onboarding.home_account_submit")) }}</button>
+    </form>
+
+    {% elif name == "ai" %}
+    <p class="mb-4 text-sm text-gray-600">{{ _("onboarding.home_ai_text") }}</p>
+    {% if ai_configured %}
+    <p class="mb-5 rounded-lg bg-green-50 p-4 text-sm text-green-800"><i class="fas fa-check mr-2" aria-hidden="true"></i>{{ _("onboarding.home_ai_ready") }}
+      <a href="/admin/settings/ai" class="font-semibold underline">{{ _("onboarding.home_ai_change") }}</a></p>
+    <button type="button" @click="next('ai')" :disabled="loading" class="{{ primary_class }}">{{ _("onboarding.continue") }}</button>
+    {% else %}
+    <form class="space-y-4" @submit.prevent="saveAI()">
+      <div class="space-y-3" role="radiogroup" aria-label="{{ _('onboarding.home_ai_heading') }}">
+        {% if ai_providers %}{{ choice("aiKind", "key", _("onboarding.home_ai_key_title"), _("onboarding.home_ai_key_text")) }}{% endif %}
+        {{ choice("aiKind", "local", _("onboarding.home_ai_local_title"), _("onboarding.home_ai_local_text")) }}
+        {{ choice("aiKind", "none", _("onboarding.home_ai_none_title"), _("onboarding.home_ai_none_text")) }}
+      </div>
+      <div x-show="aiKind === 'key'" x-cloak class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="aiProvider" class="{{ label_class }}">{{ _("onboarding.home_ai_provider") }}</label>
+          <select id="aiProvider" x-model="ai.provider" @change="ai.model = models()[0]" class="{{ input_class }}">
+            {% for provider in ai_providers %}<option value="{{ provider.id }}">{{ provider.label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="aiModel" class="{{ label_class }}">{{ _("onboarding.home_ai_model") }}</label>
+          <select id="aiModel" x-model="ai.model" class="{{ input_class }}">
+            <template x-for="name in models()" :key="name"><option :value="name" x-text="name" :selected="name === ai.model"></option></template>
+          </select>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="aiKey" class="{{ label_class }}">{{ _("onboarding.home_ai_key") }}</label>
+          <input id="aiKey" type="password" x-model="ai.api_key" maxlength="512" autocomplete="off" aria-describedby="aiKeyHint" class="{{ input_class }}">
+          <p id="aiKeyHint" class="mt-1 text-xs text-gray-500">{{ _("onboarding.home_ai_key_hint") }}</p>
+        </div>
+      </div>
+      <div x-show="aiKind === 'local'" x-cloak class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="aiUrl" class="{{ label_class }}">{{ _("onboarding.home_ai_url") }}</label>
+          <input id="aiUrl" type="url" x-model="local.base_url" maxlength="500" placeholder="http://192.168.1.20:11434" aria-describedby="aiUrlHint" class="{{ input_class }}">
+          <p id="aiUrlHint" class="mt-1 text-xs text-gray-500">{{ _("onboarding.home_ai_url_hint") }}</p>
+        </div>
+        <div>
+          <label for="aiLocalModel" class="{{ label_class }}">{{ _("onboarding.home_ai_model") }}</label>
+          <input id="aiLocalModel" type="text" x-model="local.model" maxlength="100" placeholder="qwen2.5:7b" class="{{ input_class }}">
+        </div>
+      </div>
+      <p class="text-sm text-gray-600">{{ _("onboarding.home_ai_other") }}
+        <a href="/admin/settings/ai" class="text-blue-700 underline">{{ _("onboarding.processing_ai_setup_link") }}</a></p>
+      <button type="submit" :disabled="loading" class="{{ primary_class }}">{{ busy_label(_("onboarding.continue")) }}</button>
+    </form>
+    {% endif %}
+
+    {% elif name == "intake" %}
+    <p class="mb-4 text-sm text-gray-600">{{ _("onboarding.home_intake_text") }}</p>
+    <p x-show="sources > 0" x-cloak class="mb-4 rounded-lg bg-green-50 p-4 text-sm text-green-800"><i class="fas fa-check mr-2" aria-hidden="true"></i>{{ _("onboarding.home_intake_ready") }}</p>
+    <div class="mb-5 grid gap-3 sm:grid-cols-2">
+      {{ ui.link_card("/setup/scanner?onboarding=source", _("onboarding.home_intake_scanner"), _("onboarding.home_intake_scanner_text"), icon="fas fa-print") }}
+      {{ ui.link_card("/integrations?onboarding=source&type=WATCH_FOLDER", _("onboarding.home_intake_folder"), _("onboarding.home_intake_folder_text"), icon="fas fa-folder-open") }}
+    </div>
+    <div class="flex flex-wrap gap-3">
+      {% if loop.index > first_step %}<button type="button" @click="back()" class="{{ secondary_class }}">{{ _("onboarding.back") }}</button>{% endif %}
+      <button type="button" @click="next('intake')" :disabled="loading" class="{{ primary_class }}">
+        <span x-show="sources > 0">{{ _("onboarding.continue") }}</span>
+        <span x-show="sources === 0">{{ _("onboarding.skip_for_now") }}</span>
+      </button>
+    </div>
+
+    {% else %}
+    <p class="mb-3 text-sm text-gray-600">{{ _("onboarding.home_document_text") }}</p>
+    <p class="mb-5 text-sm text-gray-600">{{ _("onboarding.home_document_formats_office") if office_conversion else _("onboarding.home_document_formats") }}</p>
+    <div class="flex flex-wrap gap-3">
+      <button type="button" @click="back()" class="{{ secondary_class }}">{{ _("onboarding.back") }}</button>
+      <button type="button" @click="finish()" :disabled="loading" class="{{ primary_class }}">
+        <i class="fas fa-upload mr-2" aria-hidden="true"></i>{{ _("onboarding.start_uploading") }}</button>
+    </div>
+    {% endif %}
+
+    {% endcall %}
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+function homeOnboarding() {
+  // The server answers with a code; an unknown answer gets the general text.
+  const errors = {
+    email_taken: {{ _("onboarding.home_error_email_taken") | tojson }},
+    documents_processing: {{ _("onboarding.home_error_processing") | tojson }},
+    password_mismatch: {{ _("onboarding.home_error_password_mismatch") | tojson }},
+    key_missing: {{ _("onboarding.home_error_key_missing") | tojson }},
+    key_rejected: {{ _("onboarding.home_error_key_rejected") | tojson }},
+    local_address: {{ _("onboarding.home_error_local_address") | tojson }},
+    local_unreachable: {{ _("onboarding.home_error_local_unreachable") | tojson }},
+    local_model_missing: {{ _("onboarding.home_error_local_model") | tojson }}
+  };
+  const generalError = {{ _("onboarding.home_error_general") | tojson }};
+  const networkError = {{ _("onboarding.error_network") | tojson }};
+  const providers = {{ ai_providers | tojson }};
+  return {
+    step: {{ start_step }},
+    loading: false,
+    error: '',
+    sources: 0,
+    account: { display_name: '', email: '', password: '', password_confirm: '' },
+    aiKind: providers.length ? 'key' : 'local',
+    ai: { provider: providers[0]?.id || '', model: providers[0]?.models[0] || '', api_key: '' },
+    local: { base_url: '', model: '' },
+
+    models() { return providers.find(p => p.id === this.ai.provider)?.models || []; },
+
+    async init() {
+      try {
+        const response = await fetch('/api/onboarding/status');
+        if (response.ok) this.sources = (await response.json()).integrations?.sources || 0;
+      } catch (_) { /* The step also works without the number. */ }
+    },
+
+    async post(path, body) {
+      this.loading = true;
+      this.error = '';
+      try {
+        const response = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) return data;
+        this.error = (typeof data.detail === 'string' && Object.hasOwn(errors, data.detail)) ? errors[data.detail] : generalError;
+      } catch (_) {
+        this.error = networkError;
+      } finally {
+        this.loading = false;
+      }
+      return null;
+    },
+
+    async createAccount() {
+      if (this.account.password !== this.account.password_confirm) {
+        this.error = errors.password_mismatch;
+        return;
+      }
+      const data = await this.post('/api/onboarding/admin-account', this.account);
+      if (data) window.location.href = data.redirect_url;
+    },
+
+    async saveAI() {
+      if (this.aiKind === 'none') return this.next(null, 'ai');
+      const body = this.aiKind === 'key' ? { kind: 'key', ...this.ai } : { kind: 'local', ...this.local };
+      if (!body.model.trim()) { this.error = errors.local_model_missing; return; }
+      if (await this.post('/api/onboarding/ai', body)) {
+        await this.next('ai');
+        if (!this.error) window.location.reload();
+      }
+    },
+
+    async next(completed, skipped = null) {
+      if (completed === 'intake' && this.sources === 0) { completed = null; skipped = 'intake'; }
+      const target = this.step + 1;
+      if (await this.post('/api/onboarding/progress', { current_step: target, completed_topic: completed, skipped_topic: skipped })) this.step = target;
+    },
+
+    async back() {
+      const target = Math.max({{ first_step }}, this.step - 1);
+      if (await this.post('/api/onboarding/progress', { current_step: target })) this.step = target;
+    },
+
+    async finish() {
+      const data = await this.post('/api/onboarding/complete', { accept_terms: false, accept_privacy: false, terms_version: '', privacy_version: '' });
+      if (data) window.location.href = data.redirect_url || '/upload';
+    }
+  };
+}
+</script>
+{% endblock %}

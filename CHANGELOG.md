@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.25 (2026-12-22)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`3a3d849`](https://github.com/christianlouis/DocuElevate/commit/3a3d8491f981a8c492a724862b465f141301c1f3))
+
+- **roadmap**: Add the Paperless comparison issues and refresh the tables
+  ([#1745](https://github.com/christianlouis/DocuElevate/pull/1745),
+  [`447db4c`](https://github.com/christianlouis/DocuElevate/commit/447db4cb1a81dc8864ca18312d87699612d1d138))
+
+### Features
+
+- **onboarding**: Lead a home install from first sign-in to first document in four steps
+  ([#1732](https://github.com/christianlouis/DocuElevate/pull/1732),
+  [`43b866f`](https://github.com/christianlouis/DocuElevate/commit/43b866f90d169d02fa34ffc5bd92e3f2badfa569))
+
+
 ## Unreleased
 
 ### Documentation
