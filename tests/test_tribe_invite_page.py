@@ -9,6 +9,7 @@ import pytest
 from starlette.requests import Request
 
 from app.config import settings
+from app.database import Base
 from app.models import (
     AuditLog,
     FileRecord,
@@ -196,6 +197,20 @@ class TestFirstLoginOfAProfile:
         session.clear()
         _google_sign_in(db_session, session, "google-123", "private@example.net")
         assert session["user"]["sub"] == JULIA
+
+    def test_mails_keep_going_to_the_profile_address(self, client, session, tribe, julia, db_session):
+        """The Google address is only for signing in: DocuElevate neither stores it nor writes to it."""
+        _link, mail = _invite(client, session, tribe)
+        client.get(mail)
+        client.get("/invite/with/google", follow_redirects=False)
+        _google_sign_in(db_session, session, "google-123", "private@example.net")
+
+        assert session["user"]["email"] == JULIA
+        account = client.get("/api/profile").json()
+        assert account["user_id"] == JULIA and account["contact_email"] is None
+        for table in Base.metadata.sorted_tables:
+            for row in db_session.execute(table.select()):
+                assert "private@example.net" not in str(tuple(row)), table.name
 
     def test_link_copied_by_the_admin_cannot_open_the_profile(self, client, session, tribe, julia, db_session):
         link, _mail = _invite(client, session, tribe)
