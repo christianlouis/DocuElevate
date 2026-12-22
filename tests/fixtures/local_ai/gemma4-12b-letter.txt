@@ -1,0 +1,52 @@
+```json
+{
+  "filename": "2026-11-03_Stromrechnung_Max_Beispiel.pdf",
+  "empfaenger": "Max Beispiel",
+  "absender": "Stadtwerke Musterstadt GmbH",
+  "correspondent": "Stadtwerke Musterstadt",
+  "kommunikationsart": "Rechnung",
+  "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+  "document_type": "Invoice",
+  "tags": [
+    "Strom",
+    "Energie",
+    "Rechnung",
+    "Stadtwerke"
+  ],
+  "language": "de",
+  "title": "Stromrechnung November 2026",
+  "confidence_score": 100,
+  "reference_number": "SW-2026-104577",
+  "monetary_amounts": [
+    94.21,
+    79.17,
+    15.04,
+    12.40,
+    66.77
+  ],
+  "facts": [
+    {
+      "kind": "payment_due",
+      "due_date": "2026-11-17",
+      "amount_cents": 9421,
+      "currency": "EUR",
+      "payee": "Stadtwerke Musterstadt GmbH",
+      "iban": null,
+      "payment_reference": "SW-2026-104577",
+      "label": "Zahlungsfrist",
+      "evidence": "Bitte überweisen Sie den Betrag bis zum 17.11.2026 auf das unten genannte Konto.",
+      "confidence": 100
+    }
+  ],
+  "tax": {
+    "relevant": true,
+    "year": 2026,
+    "category": "household_services",
+    "amount_cents": 9421,
+    "note": "Stromkosten",
+    "confidence": 100
+  },
+  "summary": "Dies ist eine Stromrechnung der Stadtwerke Musterstadt GmbH für den Abrechnungszeitraum Oktober 2026. Die Rechnung weist einen Gesamtbetrag von 94,21 EUR aus, der bis zum 17.11.2026 zu begleichen ist.",
+  "protection_level": "B"
+}
+```

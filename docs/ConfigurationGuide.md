@@ -1196,25 +1196,23 @@ GEMINI_API_KEY=AIza...
 AI_MODEL=gemini-1.5-pro
 ```
 
-#### Ollama (local LLMs – CPU-friendly)
+#### Ollama (your own models)
 
-Run models locally using [Ollama](https://ollama.com). Recommended for CPU-only deployments:
+Run models on your own hardware with [Ollama](https://ollama.com). [Use DocuElevate with your own AI](howto/LocalAI.md) says
+which model fits which machine, with measurements.
 
 | **Variable**       | **Description**                         | **Default**               |
 |--------------------|-----------------------------------------|---------------------------|
-| `OLLAMA_BASE_URL`  | Ollama server URL.                      | `http://localhost:11434`  |
+| `OLLAMA_BASE_URL`  | Ollama server URL, without `/v1`.       | `http://localhost:11434`  |
 
 ```bash
 AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://ollama:11434   # Docker service name
-AI_MODEL=llama3.2                     # or qwen2.5, phi3, etc.
+OLLAMA_BASE_URL=http://192.168.1.20:11434
+AI_MODEL=gemma4:12b                   # gemma4:e4b for graphics cards with 8 GB
 ```
 
-Recommended models for document processing on CPU:
-
-- **`llama3.2`** (3B) – good balance of speed and JSON output quality
-- **`qwen2.5`** (3B/7B) – excellent at structured extraction
-- **`phi3`** (3.8B) – strong reasoning, very fast on CPU
+DocuElevate sets the context window for every request and switches "thinking" off. Without a graphics card a letter takes
+minutes.
 
 #### OpenRouter
 

@@ -87,7 +87,7 @@ def compute_document_embedding(self, file_id: int) -> dict:
         now = datetime.now(timezone.utc)
         update_step_status(db, file_id, "compute_embedding", "in_progress", started_at=now)
 
-        from app.utils.similarity import local_embeddings_active, signature_is_current
+        from app.utils.similarity import embeddings_would_leave_network, local_embeddings_active, signature_is_current
 
         local = local_embeddings_active()
 
@@ -138,6 +138,13 @@ def compute_document_embedding(self, file_id: int) -> dict:
                 message,
                 file_id=file_id,
             )
+            update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
+            return {"status": "skipped", "detail": message}
+
+        if not local and embeddings_would_leave_network():
+            # A choice of the operator, not a fault: the document itself is complete.
+            message = "Similar documents are off: the AI is local and no local embeddings are set up"
+            log_task_progress(task_id, "compute_embedding", "skipped", message, file_id=file_id)
             update_step_status(db, file_id, "compute_embedding", "skipped", completed_at=now)
             return {"status": "skipped", "detail": message}
 
@@ -219,9 +226,12 @@ def backfill_missing_embeddings(self) -> dict:
     task_id = self.request.id
     logger.info("[%s] Backfill: scanning for files missing embeddings (batch_size=%d)", task_id, batch_size)
 
-    from app.utils.similarity import local_embeddings_active, signature_stale_condition
+    from app.utils.similarity import embeddings_would_leave_network, local_embeddings_active, signature_stale_condition
 
     local = local_embeddings_active()
+    if not local and embeddings_would_leave_network():
+        logger.info("[%s] Backfill skipped: the AI is local and no local embeddings are set up", task_id)
+        return {"queued": 0, "status": "skipped", "detail": "No local embeddings are set up"}
     if not local and not is_ai_provider_configured():
         provider = (settings.ai_provider or "openai").lower()
         logger.info("[%s] Backfill skipped: AI provider '%s' is not configured", task_id, provider)
