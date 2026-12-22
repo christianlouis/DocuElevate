@@ -255,6 +255,36 @@ def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invit
     _smtp_send(t("subject"), html_body, plain_body, email, art="invite")
 
 
+def send_app_connected_email(email: str, admin: str, tribe_name: str, device_name: str, locale: str) -> None:
+    """Tell a member that a Tribe admin connected a phone for them (#1626).
+
+    Args:
+        email: Address from the member's profile.
+        admin: Name of the Tribe admin.
+        tribe_name: Display name of the Tribe.
+        device_name: Name the phone gave itself; it is untrusted text.
+        locale: Language of the mail.
+    """
+    from app.utils.i18n import translate
+
+    values = {"admin": admin, "tribe": tribe_name, "device": device_name}
+    escaped = {key: html.escape(value) for key, value in values.items()}
+
+    def t(key: str, params: dict[str, str]) -> str:
+        return translate(f"app_connected_mail.{key}", locale, **params)
+
+    html_body = _mail_html(
+        art="invite",
+        lang=locale,
+        heading=t("heading", escaped),
+        content="".join(
+            f'<p style="color:#33425c;margin:0 0 12px;">{t(key, escaped)}</p>' for key in ("body", "rights", "wrong")
+        ),
+    )
+    plain_body = "\n\n".join(t(key, values) for key in ("body", "rights", "wrong"))
+    _smtp_send(t("subject", values), html_body, plain_body, email, art="invite")
+
+
 def send_forgot_username_email(email: str, username: str) -> None:
     """Send an email reminding the user of their username.
 

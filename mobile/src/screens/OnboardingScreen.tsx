@@ -35,6 +35,8 @@ export default function OnboardingScreen() {
   const [destination, setDestination] = useState<string | null>(null);
   const [localOnly, setLocalOnly] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  /** Name of the Tribe that invited this person; then only the consent is asked (#1597). */
+  const [invitedTo, setInvitedTo] = useState<string | null>(null);
   const [capabilities, setCapabilities] = useState<AuthCapabilities | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +47,7 @@ export default function OnboardingScreen() {
       .then(([value, status]) => {
         if (active) {
           setCapabilities(value);
+          setInvitedTo(status.invited_to || null);
           setCurrentPlan(status.profile?.subscription_tier || "free");
           setDestination(status.profile?.preferred_destination || null);
         }
@@ -62,14 +65,16 @@ export default function OnboardingScreen() {
     setSaving(true);
     setError("");
     try {
-      await api.saveOnboardingProfile({
-        display_name: name || undefined,
-        contact_email: email || undefined,
-        space_mode: spaceMode,
-        tribe_name: spaceMode === "shared" ? spaceName.trim() : undefined,
-      });
-      if (currentPlan === "free") await api.saveOnboardingPlan();
-      if (localOnly) await api.saveOnboardingStorage();
+      if (!invitedTo) {
+        await api.saveOnboardingProfile({
+          display_name: name || undefined,
+          contact_email: email || undefined,
+          space_mode: spaceMode,
+          tribe_name: spaceMode === "shared" ? spaceName.trim() : undefined,
+        });
+        if (currentPlan === "free") await api.saveOnboardingPlan();
+        if (localOnly) await api.saveOnboardingStorage();
+      }
       await api.completeOnboarding({
         accept_terms: true,
         accept_privacy: true,
@@ -92,50 +97,56 @@ export default function OnboardingScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.title}>{t("onboarding.title")}</Text>
-          <Text style={styles.text}>{t("onboarding.intro")}</Text>
+          <Text style={styles.text}>
+            {invitedTo ? t("onboarding.invited_intro", { tribe: invitedTo }) : t("onboarding.intro")}
+          </Text>
 
-          <View style={styles.card}>
-            <LabeledInput label={t("onboarding.name")} value={name} onChangeText={setName} textContentType="name" />
-            <LabeledInput
-              label={t("onboarding.email")}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              textContentType="emailAddress"
-            />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>{t("onboarding.space")}</Text>
-            <View accessibilityRole="radiogroup">
-              {(["personal", "shared"] as const).map((mode) => (
-                <ChoiceRow
-                  key={mode}
-                  kind="radio"
-                  label={t(`onboarding.${mode}`)}
-                  checked={spaceMode === mode}
-                  onPress={() => setSpaceMode(mode)}
+          {!invitedTo && (
+            <>
+              <View style={styles.card}>
+                <LabeledInput label={t("onboarding.name")} value={name} onChangeText={setName} textContentType="name" />
+                <LabeledInput
+                  label={t("onboarding.email")}
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  textContentType="emailAddress"
                 />
-              ))}
-            </View>
-            {spaceMode === "shared" && (
-              <LabeledInput label={t("onboarding.space_name")} value={spaceName} onChangeText={setSpaceName} />
-            )}
-          </View>
+              </View>
 
-          <View style={styles.card}>
-            <Text style={styles.note}>{t("onboarding.current_plan", { plan: readable(currentPlan) })}</Text>
-            <Text style={styles.note}>
-              {destination && !localOnly
-                ? t("onboarding.current_destination", { destination: readable(destination) })
-                : t("onboarding.cloud_optional")}
-            </Text>
-            {destination && (
-              <ChoiceRow label={t("onboarding.local_only")} checked={localOnly} onPress={() => setLocalOnly(!localOnly)} />
-            )}
-            <LinkButton title={t("onboarding.configure_cloud")} onPress={() => openOnServer("/integrations")} />
-          </View>
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>{t("onboarding.space")}</Text>
+                <View accessibilityRole="radiogroup">
+                  {(["personal", "shared"] as const).map((mode) => (
+                    <ChoiceRow
+                      key={mode}
+                      kind="radio"
+                      label={t(`onboarding.${mode}`)}
+                      checked={spaceMode === mode}
+                      onPress={() => setSpaceMode(mode)}
+                    />
+                  ))}
+                </View>
+                {spaceMode === "shared" && (
+                  <LabeledInput label={t("onboarding.space_name")} value={spaceName} onChangeText={setSpaceName} />
+                )}
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.note}>{t("onboarding.current_plan", { plan: readable(currentPlan) })}</Text>
+                <Text style={styles.note}>
+                  {destination && !localOnly
+                    ? t("onboarding.current_destination", { destination: readable(destination) })
+                    : t("onboarding.cloud_optional")}
+                </Text>
+                {destination && (
+                  <ChoiceRow label={t("onboarding.local_only")} checked={localOnly} onPress={() => setLocalOnly(!localOnly)} />
+                )}
+                <LinkButton title={t("onboarding.configure_cloud")} onPress={() => openOnServer("/integrations")} />
+              </View>
+            </>
+          )}
 
           <ChoiceRow label={t("signup.consent")} checked={accepted} onPress={() => setAccepted(!accepted)} />
           {capabilities && (

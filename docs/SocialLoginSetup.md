@@ -217,6 +217,7 @@ docker compose restart api worker
 
 ### Apple-Specific Notes
 
+- **All four values are needed**: DocuElevate signs a fresh client secret with the private key for every sign-in. Without client ID, team ID, key ID and private key the Apple button does not show
 - **Email relay**: Apple offers a "Hide My Email" feature that provides a relay email address (e.g., `abc123@privaterelay.appleid.com`). DocuElevate accepts these addresses
 - **First login only**: Apple sends the user's name only on the very first authorization. If the user revokes and re-authorizes, their name may not be sent again
 - **Developer account required**: You need an Apple Developer account ($99/year) to use Sign In with Apple

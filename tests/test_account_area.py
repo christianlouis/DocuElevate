@@ -57,6 +57,7 @@ def test_account_nav_lists_the_sections_in_order():
         "privacy",
         "pdf_passwords",
         "separator_sheets",
+        "places",
         "topic_folders",
         "context",
         "financial_accounts",

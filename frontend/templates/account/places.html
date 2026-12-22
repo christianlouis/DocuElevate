@@ -1,0 +1,14 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.places") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% from "components/document_places.html" import place_list with context %}
+<div class="max-w-3xl">
+  {{ ui.page_header(_("account.nav.places"), subtitle=_("places.intro"), icon="fas fa-location-dot") }}
+  {% call ui.card() %}
+  {{ place_list(places) }}
+  {% if not places %}<p class="mt-3 text-sm text-gray-600">{{ _("places.none") }}</p>{% endif %}
+  {% endcall %}
+</div>
+{% endblock %}

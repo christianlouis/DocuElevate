@@ -1,0 +1,110 @@
+"""Connect the app for a Tribe member who has no login of their own (#1626).
+
+A Tribe admin shows a one-time QR code; the phone that scans it is signed in as the member, with the limited scope
+``app``. Christian decided this on 2026-12-20: allowed for members without a login only, with limited rights, an
+audit entry and a notice mail to the member.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.models import ApiToken, MobileDevice, QRLoginChallenge, TribeMembership, UserProfile
+from app.services.tribe_invitations import has_no_login, tribe_name
+from app.utils.token_scopes import APP, READ_SENSITIVE
+
+logger = logging.getLogger(__name__)
+
+#: What the phone may do. The member reads their own documents, so sensitive contents are included; documents of
+#: level E stay hidden, as for every limited token.
+MEMBER_APP_SCOPES = [APP, READ_SENSITIVE]
+
+
+def may_connect(db: Session, admin_id: str, tribe_id: str, member_id: str) -> bool:
+    """Return whether *admin_id* may sign a phone in as *member_id*.
+
+    The admin must administer the Tribe, the member must belong to it and must not have a login of their own.
+    """
+    if admin_id == member_id:
+        return False
+    roles = {
+        row.user_id: row.role
+        for row in db.query(TribeMembership)
+        .filter(TribeMembership.tribe_id == tribe_id, TribeMembership.user_id.in_((admin_id, member_id)))
+        .all()
+    }
+    return roles.get(admin_id) == "admin" and member_id in roles and has_no_login(db, member_id)
+
+
+def connected_devices(db: Session, tribe_id: str, member_id: str) -> list[dict[str, Any]]:
+    """Return the phones that admins of this Tribe connected for the member and that are still signed in."""
+    rows = (
+        db.query(ApiToken, QRLoginChallenge.device_name)
+        .join(QRLoginChallenge, QRLoginChallenge.issued_token_id == ApiToken.id)
+        .filter(
+            QRLoginChallenge.tribe_id == tribe_id,
+            QRLoginChallenge.user_id == member_id,
+            QRLoginChallenge.created_by.isnot(None),
+            ApiToken.owner_id == member_id,
+            ApiToken.is_active.is_(True),
+        )
+        .order_by(ApiToken.id.desc())
+        .all()
+    )
+    return [
+        {
+            "token_id": token.id,
+            "device_name": device_name,
+            "connected_at": token.created_at.isoformat() if token.created_at else None,
+        }
+        for token, device_name in rows
+    ]
+
+
+def disconnect(db: Session, tribe_id: str, member_id: str, token_id: int) -> bool:
+    """Sign a phone out that an admin of this Tribe connected; returns ``False`` when there is no such phone."""
+    if token_id not in {device["token_id"] for device in connected_devices(db, tribe_id, member_id)}:
+        return False
+    now = datetime.now(timezone.utc)
+    db.query(ApiToken).filter(ApiToken.id == token_id).update({"is_active": False, "revoked_at": now})
+    others = (
+        db.query(ApiToken.id)
+        .filter(ApiToken.owner_id == member_id, ApiToken.is_active.is_(True), ApiToken.name.startswith("Mobile App"))
+        .first()
+    )
+    if others is None:
+        # Pushes name documents. Push registrations do not know their token, so they stop with the last phone.
+        db.query(MobileDevice).filter(MobileDevice.owner_id == member_id).update({"is_active": False})
+    db.commit()
+    return True
+
+
+def notify_member(member_id: str, admin_id: str, tribe_id: str, device_name: str, fallback_locale: str) -> None:
+    """Mail the member that a phone was connected for them. Runs after the response and never raises."""
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.utils.local_auth import send_app_connected_email
+
+    if not settings.email_host:
+        return
+    try:
+        with SessionLocal() as db:
+            profiles = {
+                row.user_id: row
+                for row in db.query(UserProfile).filter(UserProfile.user_id.in_((member_id, admin_id))).all()
+            }
+            member, admin = profiles.get(member_id), profiles.get(admin_id)
+            # Never the address of a Google or Apple sign-in: only what the profile says.
+            address = str((member.contact_email if member else None) or member_id)
+            if "@" not in address:
+                return
+            admin_name = str((admin.display_name if admin else None) or admin_id)
+            locale = str((member.preferred_language if member else None) or fallback_locale)
+            tribe = tribe_name(db, tribe_id)
+        send_app_connected_email(address, admin_name, tribe, device_name, locale)
+    except Exception:  # noqa: BLE001 - the phone is connected already
+        logger.warning("Could not send the notice about a connected phone", exc_info=True)

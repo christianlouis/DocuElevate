@@ -8,6 +8,7 @@ the "log off everywhere" feature and per-session revocation.
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -289,13 +290,22 @@ def cleanup_expired_sessions(db: Session) -> int:
 # ---------------------------------------------------------------------------
 
 
-def create_qr_challenge(db: Session, user_id: str, ip_address: str | None = None) -> QRLoginChallenge:
+def create_qr_challenge(
+    db: Session,
+    user_id: str,
+    ip_address: str | None = None,
+    *,
+    created_by: str | None = None,
+    tribe_id: str | None = None,
+) -> QRLoginChallenge:
     """Create a new QR login challenge.
 
     Args:
         db: Database session.
-        user_id: The authenticated web user creating the challenge.
+        user_id: Who the app will be signed in as; normally the web user creating the challenge.
         ip_address: IP address of the web client.
+        created_by: The Tribe admin who creates the challenge for a member (#1626). The caller checked the right.
+        tribe_id: The Tribe that gives the admin this right.
 
     Returns:
         The newly created ``QRLoginChallenge``.
@@ -309,6 +319,8 @@ def create_qr_challenge(db: Session, user_id: str, ip_address: str | None = None
         challenge_token=token,
         user_id=user_id,
         created_by_ip=ip_address,
+        created_by=created_by,
+        tribe_id=tribe_id,
         created_at=now,
         expires_at=expires_at,
     )
@@ -370,6 +382,7 @@ def claim_qr_challenge(
     Returns:
         Dict with ``token`` (plaintext), ``token_id``, ``name``, ``owner_id``
         and ``created_at`` on success, or ``None`` if the challenge is invalid.
+        ``connected_by`` and ``tribe_id`` are set when a Tribe admin created it.
     """
     from app.api.api_tokens import generate_api_token, hash_token
 
@@ -378,13 +391,31 @@ def claim_qr_challenge(
         logger.warning("[QR_AUTH] Invalid or expired challenge token attempted")
         return None
 
+    scopes: list[str] | None = None
+    if challenge.created_by:
+        from app.services.member_app_login import MEMBER_APP_SCOPES, may_connect
+
+        # The admin or the member may have changed in the meantime.
+        if not may_connect(db, str(challenge.created_by), str(challenge.tribe_id), str(challenge.user_id)):
+            logger.warning("[QR_AUTH] Challenge id=%s for a member is no longer allowed", challenge.id)
+            return None
+        scopes = MEMBER_APP_SCOPES
+
     now = datetime.now(timezone.utc)
 
-    # Mark as claimed first to prevent race conditions
-    challenge.is_claimed = True
-    challenge.claimed_at = now
-    challenge.claimed_by_ip = ip_address
-    challenge.device_name = device_name
+    # Mark as claimed first, in one statement: of two phones that scan at the same moment only one wins.
+    claimed = (
+        db.query(QRLoginChallenge)
+        .filter(QRLoginChallenge.id == challenge.id, QRLoginChallenge.is_claimed.is_(False))
+        .update(
+            {"is_claimed": True, "claimed_at": now, "claimed_by_ip": ip_address, "device_name": device_name},
+            synchronize_session="fetch",
+        )
+    )
+    if claimed != 1:
+        db.rollback()
+        logger.warning("[QR_AUTH] Challenge id=%s was claimed twice at the same moment", challenge.id)
+        return None
 
     # Generate API token for the mobile app
     token_name = f"Mobile App (QR) – {device_name}"
@@ -397,6 +428,7 @@ def claim_qr_challenge(
         name=token_name,
         token_hash=token_hash_value,
         token_prefix=prefix,
+        **({"scopes": json.dumps(scopes)} if scopes else {}),
     )
 
     try:
@@ -424,6 +456,8 @@ def claim_qr_challenge(
         "name": token_name,
         "owner_id": challenge.user_id,
         "created_at": db_token.created_at,
+        "connected_by": challenge.created_by,
+        "tribe_id": challenge.tribe_id,
     }
 
 
@@ -435,7 +469,8 @@ def get_challenge_status(db: Session, challenge_id: int, user_id: str) -> dict |
         and metadata, or ``None`` if the challenge doesn't belong to the user.
     """
     challenge = db.get(QRLoginChallenge, challenge_id)
-    if not challenge or challenge.user_id != user_id:
+    # Whoever created it may watch it: the person, or the Tribe admin who created it for a member.
+    if not challenge or (challenge.created_by or challenge.user_id) != user_id:
         return None
 
     now = datetime.now(timezone.utc)
