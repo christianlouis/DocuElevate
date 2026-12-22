@@ -90,3 +90,20 @@ def tax_download(token: str, request: Request, db: Session = Depends(get_db)) ->
         filename=download_name(export),
         headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"},
     )
+
+
+@router.get("/payments", include_in_schema=False)
+@require_login
+def payments_home(request: Request) -> RedirectResponse:
+    """Open the payments of this year, in January of the last one (#1606)."""
+    today = dt.date.today()
+    return RedirectResponse(url=f"/payments/{today.year - (today.month == 1)}", status_code=302)
+
+
+@router.get("/payments/{year}", include_in_schema=False)
+@require_login
+def payments_page(request: Request, year: int) -> HTMLResponse:
+    """Payments and their receipts (#1606, #1618); data comes from ``/api/payments``, limited to the caller."""
+    if not 1990 <= year <= 2100:
+        return HTMLResponse(status_code=404)
+    return templates.TemplateResponse("payments.html", {"request": request, "year": year})

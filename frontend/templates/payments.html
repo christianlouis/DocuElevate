@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ _("payments.title") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  <script src="/static/js/payments.js"></script>
+{% endblock %}
+
+{% block content %}
+{% import "components/ui.html" as ui %}
+{% macro payment_row() %}
+              <div class="flex flex-wrap items-baseline gap-x-3">
+                <span class="w-24 text-gray-600" x-text="date(p.date)"></span>
+                <span class="min-w-0 flex-1 truncate font-medium text-gray-900" x-text="p.counterparty || p.reference || '–'"></span>
+                <span class="text-gray-900" x-text="money(p.amount_cents, p.currency)"></span>
+              </div>
+              <p class="truncate text-xs text-gray-500" x-text="[p.account, p.counterparty ? p.reference : ''].filter(Boolean).join(' · ')"></p>
+{% endmacro %}
+{% macro document_rows() %}
+              <template x-for="d in p.documents" :key="d.file_id">
+                <p class="mt-1 flex flex-wrap items-center gap-x-3">
+                  <span aria-hidden="true">↳</span>
+                  <a class="min-w-0 flex-1 truncate text-blue-600 hover:underline" :href="'/files/' + d.file_id" x-text="docText(d)"></a>
+                  <span class="text-gray-700" x-text="money(d.amount_cents, 'EUR')"></span>
+                </p>
+              </template>
+{% endmacro %}
+{% set labels = {
+  "rule_reference": _("payments.rule.reference"), "rule_iban": _("payments.rule.iban"),
+  "rule_similar": _("payments.rule.similar"), "rule_sum": _("payments.rule.sum"), "rule_user": _("payments.rule.user"),
+  "matching": _("payments.matching"), "error": _("payments.error"), "nothing": _("payments.nothing_to_export"),
+  "accounts": _("payments.package_accounts"), "no_accounts": _("payments.package_no_accounts")
+} %}
+<div class="mx-auto max-w-5xl px-4 py-6" x-data="payments({{ year }}, {{ (current_locale | default('en')) | tojson | forceescape }}, {{ labels | tojson | forceescape }})">
+  {{ ui.page_header(_("payments.title"), subtitle=_("payments.intro"), icon="fas fa-link") }}
+
+  <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+    <a class="text-blue-600 hover:underline" href="/payments/{{ year - 1 }}">← {{ year - 1 }}</a>
+    <span class="font-semibold text-gray-900">{{ year }}</span>
+    <a class="text-blue-600 hover:underline" href="/payments/{{ year + 1 }}">{{ year + 1 }} →</a>
+    <label class="text-gray-700">{{ _("payments.month") }}
+      <select class="ml-2 rounded border border-gray-300 px-2 py-1" x-model="month" @change="load()">
+        <option value="">{{ _("payments.whole_year") }}</option>
+        <template x-for="m in 12" :key="m"><option :value="m" x-text="String(m).padStart(2, '0')"></option></template>
+      </select>
+    </label>
+    {{ ui.button(_("payments.match_again"), variant="secondary", size="sm", icon="fas fa-rotate", attrs={"@click": "matchAgain()", ":disabled": "busy"}) }}
+  </div>
+  <p role="alert" class="mb-4 text-sm text-red-700" x-show="error" x-text="error" x-cloak></p>
+  <p role="status" class="mb-4 text-sm text-gray-700" x-show="note" x-text="note" x-cloak></p>
+  <p class="text-sm text-gray-500" x-show="!data && !error">{{ _("common.loading") }}</p>
+
+  <template x-if="data">
+    <div class="space-y-6">
+      <p class="text-sm text-gray-700" x-show="!data.has_lines">{{ _("payments.no_lines") }}
+        <a class="text-blue-600 hover:underline" href="/account/financial-accounts">{{ _("payments.accounts_link") }}</a></p>
+
+      <section x-show="data.suggested.length">
+        <h2 class="text-lg font-semibold text-gray-900">{{ _("payments.suggested") }} <span x-text="'(' + data.summary.suggested + ')'"></span></h2>
+        <p class="mt-1 text-sm text-gray-600">{{ _("payments.suggested_help") }}</p>
+        <ul class="mt-2 divide-y divide-gray-100 rounded border border-gray-200">
+          <template x-for="p in data.suggested" :key="p.line_id">
+            <li class="px-3 py-2 text-sm">
+              {{ payment_row() }}
+              {{ document_rows() }}
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                {{ ui.button(_("payments.yes"), size="sm", icon="fas fa-check", attrs={"@click": "act(p, 'accept')", ":disabled": "busy"}) }}
+                {{ ui.button(_("payments.no"), variant="secondary", size="sm", icon="fas fa-xmark", attrs={"@click": "act(p, 'undo')", ":disabled": "busy"}) }}
+                <span class="text-xs text-gray-500" x-text="labels['rule_' + p.rule]"></span>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <section x-show="data.business_accounts.length">
+        <h2 class="text-lg font-semibold text-gray-900">{{ _("payments.missing") }} <span x-text="'(' + data.summary.missing + ')'"></span></h2>
+        <p class="mt-1 text-sm text-gray-600">{{ _("payments.missing_help") }}</p>
+        <p class="mt-2 text-sm text-gray-700" x-show="!data.missing.length">{{ _("payments.missing_none") }}</p>
+        <ul class="mt-2 divide-y divide-gray-100 rounded border border-gray-200" x-show="data.missing.length">
+          <template x-for="p in data.missing" :key="p.line_id">
+            <li class="px-3 py-2 text-sm">
+              {{ payment_row() }}
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                {{ ui.button(_("payments.choose"), variant="secondary", size="sm", icon="fas fa-magnifying-glass", attrs={"@click": "choose(p)", ":disabled": "busy"}) }}
+                {{ ui.button(_("payments.no_receipt"), variant="secondary", size="sm", attrs={"@click": "noReceipt(p, true)", ":disabled": "busy"}) }}
+              </div>
+              <div class="mt-2" x-show="open === p.line_id">
+                <p class="text-gray-600" x-show="!choices.length">{{ _("payments.no_candidates") }}</p>
+                <ul class="space-y-1">
+                  <template x-for="d in choices" :key="d.file_id">
+                    <li class="flex flex-wrap items-center gap-2">
+                      {{ ui.button(_("payments.this_one"), size="sm", attrs={"@click": "link(p, d)", ":disabled": "busy"}) }}
+                      <a class="min-w-0 flex-1 truncate text-blue-600 hover:underline" :href="'/files/' + d.file_id" x-text="docText(d)"></a>
+                      <span x-text="money(d.amount_cents, 'EUR')"></span>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <section x-show="data.unpaid.length">
+        <h2 class="text-lg font-semibold text-gray-900">{{ _("payments.unpaid") }} <span x-text="'(' + data.summary.unpaid + ')'"></span></h2>
+        <p class="mt-1 text-sm text-gray-600">{{ _("payments.unpaid_help") }}</p>
+        <ul class="mt-2 divide-y divide-gray-100 rounded border border-gray-200">
+          <template x-for="d in data.unpaid" :key="d.file_id">
+            <li class="flex flex-wrap items-center gap-x-3 px-3 py-2 text-sm">
+              <a class="min-w-0 flex-1 truncate text-blue-600 hover:underline" :href="'/files/' + d.file_id" x-text="docText(d)"></a>
+              <span class="text-xs text-gray-500" x-show="!d.confirmed">{{ _("payments.not_confirmed") }}</span>
+              <span x-text="money(d.amount_cents, 'EUR')"></span>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <details class="rounded border border-gray-200 p-3" x-show="data.matched.length">
+        <summary class="cursor-pointer font-semibold text-gray-900">{{ _("payments.matched") }} <span x-text="'(' + data.summary.matched + ')'"></span></summary>
+        <ul class="mt-2 divide-y divide-gray-100">
+          <template x-for="p in data.matched" :key="p.line_id">
+            <li class="py-2 text-sm">
+              {{ payment_row() }}
+              {{ document_rows() }}
+              <div class="mt-1 flex flex-wrap items-center gap-3 text-xs text-gray-500">
+                <span x-text="labels['rule_' + p.rule]"></span>
+                <button type="button" class="text-blue-600 hover:underline" :disabled="busy" @click="act(p, 'undo')">{{ _("payments.undo") }}</button>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </details>
+
+      <details class="rounded border border-gray-200 p-3" x-show="data.not_needed.length">
+        <summary class="cursor-pointer font-semibold text-gray-900">{{ _("payments.not_needed") }} <span x-text="'(' + data.summary.not_needed + ')'"></span></summary>
+        <ul class="mt-2 divide-y divide-gray-100">
+          <template x-for="p in data.not_needed" :key="p.line_id">
+            <li class="py-2 text-sm">
+              {{ payment_row() }}
+              <button type="button" class="mt-1 text-xs text-blue-600 hover:underline" :disabled="busy" @click="noReceipt(p, false)">{{ _("payments.undo") }}</button>
+            </li>
+          </template>
+        </ul>
+      </details>
+
+      <section class="rounded border border-gray-200 p-4">
+        <h2 class="text-lg font-semibold text-gray-900">{{ _("payments.package") }}</h2>
+        <p class="mt-1 text-sm text-gray-600">{{ _("payments.package_help") }}</p>
+        <p class="mt-1 text-sm text-gray-700" x-text="data.business_accounts.length ? labels.accounts + ' ' + data.business_accounts.join(', ') : labels.no_accounts"></p>
+        <div class="mt-3">
+          {{ ui.button(_("payments.package_make"), icon="fas fa-file-zipper", attrs={"@click": "makePackage()", ":disabled": "busy || (exportState && exportState.status === 'pending')"}) }}
+        </div>
+        <template x-if="exportState">
+          <div class="mt-3 space-y-3 text-sm">
+            <p x-show="exportState.status === 'pending'" role="status">{{ _("tax_folder.building") }}</p>
+            <p x-show="exportState.status === 'failed'" role="alert" class="text-red-700">{{ _("tax_folder.failed") }}</p>
+            <div x-show="exportState.status === 'ready'" class="space-y-3">
+              <a class="inline-block rounded bg-blue-600 px-3 py-1.5 text-white" :href="'/api/tax-folder/exports/' + exportState.id + '/download'">{{ _("tax_folder.download") }}</a>
+              {{ ui.button(_("payments.make_link"), variant="secondary", size="sm", icon="fas fa-link", attrs={"@click": "share()", ":disabled": "busy"}) }}
+              <label class="block" x-show="shareUrl">{{ _("tax_folder.link_once") }}
+                <input type="text" readonly :value="shareUrl" class="mt-1 block w-full rounded border border-gray-300 px-2 py-1 text-sm">
+              </label>
+            </div>
+          </div>
+        </template>
+      </section>
+    </div>
+  </template>
+</div>
+{% endblock %}

@@ -30,8 +30,8 @@ The market labels below describe the intended review scope, not a completed exte
 DocuElevate is designed with privacy-by-design and data-minimization principles as core tenets:
 
 1. **No advertising or tracking infrastructure.** The application loads no analytics scripts, tracking pixels,
-   advertising networks, or third-party data-collection tools. CDN-hosted assets (Alpine.js, Tailwind CSS,
-   Font Awesome) are loaded from `cdn.jsdelivr.net` and `cdnjs.cloudflare.com` for functionality only.
+   advertising networks, or third-party data-collection tools. Scripts, styles, fonts and icons come from
+   the installation itself, not from a CDN.
 
 2. **Essential cookies only.** A single server-side session cookie is set. This cookie is strictly necessary
    for authentication and is exempt from prior-consent requirements under GDPR Art. 5(3) ePrivacy Directive

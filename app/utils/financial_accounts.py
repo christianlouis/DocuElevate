@@ -286,13 +286,14 @@ def _known_account(db: Session, owner_id: str, proposal: Proposal) -> Any:
 def link_statement(db: Session, record: Any) -> Any:
     """Link a processed document to the account and month it is the statement of; the caller commits.
 
-    A file the person chose in the monthly checklist goes to the account and month they chose it for.  Otherwise the
+    A file the person chose in the monthly checklist goes to the account and month they chose it for, one that was
+    fetched from the bank (#1781) to the account it was fetched for.  Otherwise the
     document has to be a statement whose number belongs to an account that is already known: this never adds one.
 
     Returns:
         The ``FinancialAccountDocument``, or None when the document is no statement of a known account.
     """
-    from app.models import FinancialAccount, FinancialAccountDocument, FinancialAccountMonth
+    from app.models import FetchedStatement, FinancialAccount, FinancialAccountDocument, FinancialAccountMonth
 
     if not record.owner_id:
         return None
@@ -314,10 +315,18 @@ def link_statement(db: Session, record: Any) -> Any:
         return link
     else:
         found = detect([record])
+        fetched = (
+            db.query(FetchedStatement)
+            .filter(FetchedStatement.owner_id == record.owner_id, FetchedStatement.sha256 == record.filehash)
+            .first()
+        )
         account = _known_account(db, record.owner_id, found[0]) if found else None
-        if account is None:
+        if fetched is not None:  # the bank said which account it belongs to
+            account_id, month = fetched.account_id, (found[0].files[0][1] if found else None) or fetched.month
+        elif account is not None:
+            account_id, month = account.id, found[0].files[0][1]
+        else:
             return None
-        account_id, month = account.id, found[0].files[0][1]
     if link is None:
         link = FinancialAccountDocument(file_id=record.id, owner_id=record.owner_id)
         db.add(link)

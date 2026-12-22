@@ -17,6 +17,8 @@ with one click, or automatically for the sites you choose.
   serves a new document is sent again, and a reload of the same document is not. With "Also send PDFs I download", PDFs a site only offers as a download are
   sent too (the extension asks once for the `downloads` permission and fetches the file again from
   its address; downloads a page builds itself, `blob:`/`data:`, cannot be fetched).
+- **Fetch statements**: shows which bank statements of a month are missing and leads you from account to
+  account, see [below](#fetch-statements).
 - **History**: the popup lists the last 50 sends (file name, web address, time, result). It stays
   in the browser and can be cleared.
 - **Send whole page as PDF** from the popup (on pages that are not a PDF) or right-click →
@@ -38,7 +40,31 @@ Install "DocuElevate – Send PDFs" from the Chrome Web Store (link from your ad
 1. In DocuElevate, open **API tokens** (`/api-tokens`) and create a token.
 2. Click the extension icon, enter the DocuElevate address and the token, and click **Save and test**. Chrome asks to allow access to that server.
 
-The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list, and for `downloads` if downloaded PDFs should be sent too.
+The extension has no access to any site at install time. A click on its icon, `Alt+Shift+D` or the context menu gives it access to the current tab (`activeTab`). Automatic sending asks for access to the sites you list, and for `downloads` if downloaded PDFs should be sent too. **Fetch statements** asks for `downloads` and for each bank when you open its page.
+
+## Fetch statements
+
+The popup's card **Fetch statements** uses the same checklist as the [monthly receipts session](howto/ReceiptsSession.md):
+one line per confirmed account that gets a statement for the month.
+
+1. Click the extension icon, choose the month (the previous one is preset) and click **Show**.
+2. The first missing account appears with a short note where to find the statement. Click **Open page**. The first time,
+   Chrome asks for access to this one bank and for noticing downloads.
+3. Sign in at the bank and download the PDF yourself.
+4. The extension notices the download, uploads it for exactly this account and month, and shows a notification. Click the
+   icon again: the next account is shown.
+
+Good to know:
+
+- The extension opens the page and waits for a PDF from this bank. It does not read or change the page, fills in no
+  sign-in and never clicks for you.
+- It waits for 30 minutes after **Open page** and takes one PDF per account. Other downloads are left alone.
+- Some banks hand out a PDF only once or build it inside the page. Then the extension cannot fetch it again and says so:
+  choose the saved file under **Or choose the downloaded PDF**. This also works without the permissions. If the bank shows
+  the PDF in a tab, open the popup there and click **The PDF in this tab is the statement**.
+- Wrong file sent? Open the receipts page of the month, upload the right one there, and delete the wrong document.
+- No page is offered? Enter the web address of the account in [your accounts list](howto/AccountsList.md).
+- An API token with limited scopes needs `profile:read` and `upload`.
 
 ## How it talks to DocuElevate
 
@@ -47,6 +73,8 @@ The extension has no access to any site at install time. A click on its icon, `A
 | Test connection | `GET /api/mobile/whoami` | `Authorization: Bearer de_…` |
 | Send PDF | `POST /api/ui-upload` (multipart `file`) | `Authorization: Bearer de_…` |
 | Send URL | `POST /api/process-url` | `Authorization: Bearer de_…` |
+| Missing statements | `GET /api/receipt-months/{month}/statements` | `Authorization: Bearer de_…` |
+| Statement of an account | `PUT /api/receipt-months/{month}/accounts/{id}` with the file's SHA-256 | `Authorization: Bearer de_…` |
 
 Bearer-authenticated requests are exempt from CSRF, and uploads count against the normal
 upload rate limit and quotas. The API token is stored in `chrome.storage.local` and never synced.

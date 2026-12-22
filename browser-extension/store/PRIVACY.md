@@ -1,6 +1,6 @@
 # Privacy policy – DocuElevate browser extension
 
-*Last updated: 20 December 2026*
+*Last updated: 22 December 2026*
 
 ## English
 
@@ -13,7 +13,8 @@ The DocuElevate browser extension sends PDF files from your browser to **a DocuE
 - **The web address of PDFs you sent and a SHA-256 fingerprint of their content** (last 500), stored locally so the same PDF is not sent twice.
 - **A history of the last 50 sends** (time, file name, web address, result), stored locally and shown only in the extension's popup. "Clear history" deletes it.
 - **Whether the current tab shows a PDF** (from its URL, a HEAD request, or its first 8 bytes), kept in memory for the browser session.
-- **Finished downloads** (only if you turn on "Also send PDFs I download"): their address, the page they came from, type and file name are checked to decide whether to send them. Nothing about other downloads is stored.
+- **Missing bank statements** (only when you use "Fetch statements"): the names and last four digits of your accounts and the link to each bank come from your DocuElevate server. The account you are working on is kept until you close the browser. The bank's page is opened, but never read or changed.
+- **Finished downloads** (only if you turn on "Also send PDFs I download" or open a bank page under "Fetch statements"): their address, the page they came from, type and file name are checked to decide whether to send them. Nothing about other downloads is stored.
 
 **What it does not do**
 - It does not send data to the extension's developer or to any third party. There is no analytics, tracking or advertising.
@@ -37,7 +38,8 @@ Die DocuElevate-Browser-Erweiterung sendet PDF-Dateien aus deinem Browser an **e
 - **Die Adresse gesendeter PDFs und ein SHA-256-Fingerabdruck ihres Inhalts** (die letzten 500), lokal gespeichert, damit dasselbe PDF nicht doppelt gesendet wird.
 - **Ein Verlauf der letzten 50 Sendungen** (Zeit, Dateiname, Adresse, Ergebnis), lokal gespeichert und nur im Popup der Erweiterung angezeigt. „Verlauf löschen“ entfernt ihn.
 - **Ob der aktuelle Tab ein PDF zeigt** (aus der Adresse, einer HEAD-Anfrage oder den ersten 8 Bytes), nur für die laufende Browser-Sitzung.
-- **Abgeschlossene Downloads** (nur wenn du „Auch heruntergeladene PDFs senden“ einschaltest): Adresse, Herkunftsseite, Typ und Dateiname werden geprüft, um zu entscheiden, ob gesendet wird. Über andere Downloads wird nichts gespeichert.
+- **Fehlende Kontoauszüge** (nur wenn du „Kontoauszüge holen“ benutzt): Namen und letzte vier Ziffern deiner Konten und der Link zur Bank kommen von deinem DocuElevate-Server. Das Konto, an dem du gerade arbeitest, bleibt gespeichert, bis du den Browser schließt. Die Seite der Bank wird geöffnet, aber nie gelesen oder verändert.
+- **Abgeschlossene Downloads** (nur wenn du „Auch heruntergeladene PDFs senden“ einschaltest oder unter „Kontoauszüge holen“ die Seite einer Bank öffnest): Adresse, Herkunftsseite, Typ und Dateiname werden geprüft, um zu entscheiden, ob gesendet wird. Über andere Downloads wird nichts gespeichert.
 
 **Was sie nicht tut**
 - Sie sendet keine Daten an den Entwickler oder an Dritte. Keine Analyse, kein Tracking, keine Werbung.

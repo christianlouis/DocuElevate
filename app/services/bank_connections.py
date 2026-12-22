@@ -1,7 +1,8 @@
 """Bank connections of a person (#1633): connect, fetch lines, wait for the bank's approval, store the lines.
 
 Every step runs while the person is on the page: they type the PIN, the browser keeps it until the step is done and
-sends it with each request, and nothing on the server stores it.  A bank step is therefore a short request in the API
+sends it with each request.  The server keeps it only if the person asks for that and the operator allows it, and then
+encrypted.  A bank step is therefore a short request in the API
 and not a Celery task; a task argument would put the PIN into Redis.
 
 A step ends in one of these ways (``status`` in the answer): ``choose_method`` or ``choose_medium`` (several TAN
@@ -12,9 +13,12 @@ from __future__ import annotations
 
 import base64
 import csv
+import hashlib
 import json
 import logging
+import os
 import re
+import uuid
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -28,12 +32,14 @@ from sqlalchemy import or_, update
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import BankConnection, FinancialAccount
+from app.models import BankConnection, FetchedStatement, FileRecord, FinancialAccount
 from app.services import fints_client as bank
 from app.services.bank_lines import store_lines
 from app.services.fints_client import BankError
+from app.tasks.payment_matching import match_payments
 from app.utils.encryption import decrypt_value, encrypt_value
-from app.utils.financial_accounts import mask, number_key
+from app.utils.filename_utils import sanitize_filename
+from app.utils.financial_accounts import link_statement, mask, number_key
 from app.utils.learned_identifiers import digest
 
 logger = logging.getLogger(__name__)
@@ -43,6 +49,8 @@ BUILT_IN_BANKS = Path(__file__).resolve().parent.parent / "data" / "fints_banks.
 FIRST_DAYS = 89
 #: Lines can be booked late, so each fetch looks back a little; the hash drops what is already there.
 OVERLAP_DAYS = 10
+#: Older statements stay at the bank: they are often there already, as downloads.
+STATEMENT_DAYS = 366
 APPROVAL_MINUTES = 10
 BUSY_SECONDS = 90
 #: Errors that end the whole step because the bank refused the person or the product, not one account.
@@ -93,7 +101,8 @@ def bank_code_of(value: str) -> str | None:
 # --- Encrypted state -------------------------------------------------------------------------------------------
 
 
-def _seal(data: dict[str, Any]) -> str:
+def seal(data: dict[str, Any]) -> str:
+    """Encrypt what is stored for a connection, or refuse: it is never written as plain text."""
     sealed = encrypt_value(json.dumps(data))
     # encrypt_value falls back to plain text when no key is available; a bank sign-in must not.
     if not sealed or not sealed.startswith("enc:"):
@@ -101,7 +110,8 @@ def _seal(data: dict[str, Any]) -> str:
     return sealed
 
 
-def _unseal(value: str | None) -> dict[str, Any]:
+def unseal(value: str | None) -> dict[str, Any]:
+    """Decrypt what :func:`seal` wrote."""
     if not value:
         return {}
     if not value.startswith("enc:"):
@@ -128,7 +138,12 @@ def _kind(fints_type: Any, name: str = "") -> str:
     for low, high, kind in ((10, 19, "savings"), (30, 39, "depot"), (40, 49, "loan"), (50, 59, "credit_card")):
         if low <= number <= high:
             return kind
-    return "savings" if _SAVINGS_NAME.search(name) else "current"
+    return kind_by_name("current", name)
+
+
+def kind_by_name(kind: str, name: str) -> str:
+    """Return ``savings`` for a current account whose name says so, else *kind*."""
+    return "savings" if kind == "current" and _SAVINGS_NAME.search(name) else kind
 
 
 def _sepa_accounts(client: bank.ReadOnlyClient) -> Any:
@@ -206,7 +221,13 @@ def _plan(
         if account.lines_fetched_until:
             start = account.lines_fetched_until - timedelta(days=OVERLAP_DAYS)
         queue.append(
-            {"account_id": account.id, "sepa": list(sepa), "start": start.isoformat(), "end": today.isoformat()}
+            {
+                "account_id": account.id,
+                "sepa": list(sepa),
+                "start": start.isoformat(),
+                "end": today.isoformat(),
+                "statements": bool(account.fetch_statements),
+            }
         )
     db.commit()
     return queue
@@ -215,7 +236,37 @@ def _plan(
 # --- Steps -----------------------------------------------------------------------------------------------------
 
 
-def _claim(db: Session, conn: BankConnection) -> None:
+def pin_storage_allowed() -> bool:
+    """Return whether people may have their PIN kept (operator setting)."""
+    return bool(settings.bank_pin_storage_allowed)
+
+
+def stored_pin(db: Session, conn: BankConnection) -> str | None:
+    """Return the kept PIN. When the operator does not allow keeping PINs any more, delete it instead."""
+    if conn.pin_encrypted and not pin_storage_allowed():
+        forget_pin(db, conn)
+    return unseal(conn.pin_encrypted).get("pin") if conn.pin_encrypted else None
+
+
+def forget_pin(db: Session, conn: BankConnection) -> None:
+    """Delete the kept PIN."""
+    conn.pin_encrypted = None
+    db.commit()
+
+
+def _keep_pin(conn: BankConnection, pin: str, result: dict[str, Any], keep: bool) -> None:
+    """Keep the PIN once the bank accepted it, and drop a kept one that the bank refused.
+
+    A wrong PIN must not be sent again by itself: most banks lock the access after three attempts.
+    """
+    if result["status"] == "error" and result["code"] in ("pin_rejected", "locked"):
+        conn.pin_encrypted = None
+    elif keep and pin_storage_allowed() and result["status"] in ("done", "approve"):
+        conn.pin_encrypted = seal({"pin": pin})
+
+
+def claim(db: Session, conn: BankConnection, seconds: int = BUSY_SECONDS) -> None:
+    """Reserve the connection for one request at a time; raise ``busy`` when it is taken."""
     now = datetime.now(timezone.utc)
     claimed = db.execute(
         update(BankConnection)
@@ -223,7 +274,7 @@ def _claim(db: Session, conn: BankConnection) -> None:
             BankConnection.id == conn.id,
             or_(BankConnection.busy_until.is_(None), BankConnection.busy_until < now),
         )
-        .values(busy_until=now + timedelta(seconds=BUSY_SECONDS))
+        .values(busy_until=now + timedelta(seconds=seconds))
         .execution_options(synchronize_session=False)
     )
     db.commit()
@@ -232,7 +283,7 @@ def _claim(db: Session, conn: BankConnection) -> None:
 
 
 def _client(conn: BankConnection, state: dict[str, Any], pin: str) -> bank.ReadOnlyClient:
-    login = _unseal(conn.login_encrypted)
+    login = unseal(conn.login_encrypted)
     saved = state.get("client")
     return bank.ReadOnlyClient(
         bank_code=conn.bank_code,
@@ -312,6 +363,136 @@ def _approval(client: bank.ReadOnlyClient, need: NeedTANResponse, state: dict[st
     return {"status": "approve", "waiting": False, **challenge}
 
 
+def _fetch_lines(
+    db: Session, client: bank.ReadOnlyClient, item: dict[str, Any], report: dict[str, Any], answer: Any, mark: int
+) -> Any:
+    """Fetch and store the lines of one account, or return the TAN request."""
+    if answer is None:
+        answer = client.get_transactions(
+            SEPAAccount(*item["sepa"]), date.fromisoformat(item["start"]), date.fromisoformat(item["end"])
+        )
+    if isinstance(answer, NeedTANResponse):
+        return answer
+    # The library returns an empty list when the bank refuses an order. That must not look like "no lines".
+    if client.error_codes(mark):
+        raise bank.classify(client)
+    lines = bank.read_lines(answer)
+    account = db.get(FinancialAccount, item["account_id"])
+    if account is not None:
+        report["new"] += store_lines(db, account, lines.items)
+        report["unreadable"] += lines.unreadable
+        account.lines_fetched_until = date.fromisoformat(item["end"])
+        db.commit()
+        report["fetched"].append(item["account_id"])
+    return None
+
+
+def _list_statements(
+    db: Session, client: bank.ReadOnlyClient, item: dict[str, Any], report: dict[str, Any], answer: Any, mark: int
+) -> Any:
+    """Note in *item* which statements of one account are missing here, or return the TAN request."""
+    if answer is None:
+        if client.statement_order() is None:
+            raise FinTSUnsupportedOperation("no PDF statements")
+        if not client.lists_statements():
+            item["wanted"] = [[None, None]]  # the bank then sends what was not collected yet
+            return None
+        answer = client.get_statements(SEPAAccount(*item["sepa"]))
+    if isinstance(answer, NeedTANResponse):
+        return answer
+    if client.error_codes(mark):
+        raise bank.classify(client)
+    known = {
+        row[0] for row in db.query(FetchedStatement.number).filter(FetchedStatement.account_id == item["account_id"])
+    }
+    since = date.today() - timedelta(days=STATEMENT_DAYS)
+    item["wanted"] = [
+        [number, year]
+        for number, year in bank.listed_statements(answer, since)
+        if f"{year:04d}-{number:02d}" not in known
+    ]
+    return None
+
+
+def _fetch_statement(
+    db: Session, client: bank.ReadOnlyClient, item: dict[str, Any], report: dict[str, Any], answer: Any, mark: int
+) -> Any:
+    """Fetch the next missing statement of one account and hand it to the intake, or return the TAN request."""
+    number, year = item["wanted"][0]
+    if answer is None:
+        if not client.time_for_a_statement():
+            report["statements_left"] += len(item["wanted"])
+            item["wanted"] = []
+            return None
+        answer = client.statement_files(SEPAAccount(*item["sepa"]), number, year)
+    if isinstance(answer, NeedTANResponse):
+        return answer
+    if client.error_codes(mark):
+        raise bank.classify(client)
+    files, other = bank.read_statement_files(answer)
+    account = db.get(FinancialAccount, item["account_id"])
+    for file in files:
+        file.number = file.number or (f"{year:04d}-{number:02d}" if number else None)
+        if account is not None and take_in(db, account, file):
+            report["statements"] += 1
+    report["statements_unreadable"] += other
+    item["wanted"].pop(0)
+    return None
+
+
+def take_in(db: Session, account: FinancialAccount, file: bank.StatementFile) -> bool:
+    """Hand a statement to the normal intake as a document of the account's owner; return False if it is known."""
+    from app.tasks.process_document import process_document
+
+    sha = hashlib.sha256(file.data).hexdigest()
+    seen = db.query(FetchedStatement.id).filter(FetchedStatement.account_id == account.id)
+    if seen.filter(FetchedStatement.sha256 == sha).first() is not None:
+        return False
+    db.add(
+        FetchedStatement(
+            account_id=account.id, owner_id=account.owner_id, number=file.number, month=file.month, sha256=sha
+        )
+    )
+    db.flush()
+    present = (
+        db.query(FileRecord)
+        .filter(FileRecord.owner_id == account.owner_id, FileRecord.filehash == sha, FileRecord.is_duplicate.is_(False))
+        .first()
+    )
+    if present is not None:  # the person had already downloaded and uploaded it
+        link_statement(db, present)
+        db.commit()
+        return False
+    parts = ["Kontoauszug", account.institution or "", account.number_last4 or "", file.number or file.month or ""]
+    name = sanitize_filename(" ".join(part for part in parts if part) + ".pdf")
+    path = os.path.join(settings.workdir, f"statement_{uuid.uuid4().hex}.pdf")
+    with open(path, "wb") as handle:
+        handle.write(file.data)
+    try:
+        process_document.delay(path, original_filename=name, owner_id=account.owner_id)
+    except Exception:
+        db.rollback()  # not remembered, so the next fetch tries again
+        os.remove(path)
+        raise
+    db.commit()
+    return True
+
+
+_PHASES = {"lines": _fetch_lines, "statement_list": _list_statements, "statement": _fetch_statement}
+
+
+def _advance(queue: list[dict[str, Any]], failed: bool) -> None:
+    """Move the first account of the queue to its next phase, or drop it when it has none left."""
+    item = queue[0]
+    phase = item["phase"]
+    if phase == "lines" and item.get("statements"):
+        item["phase"] = "statement_list"  # also after refused lines: the two orders are independent
+    elif phase != "lines" and not failed and item.get("wanted"):
+        item["phase"] = "statement"
+    else:
+        queue.pop(0)
+
+
 def _fetch(
     db: Session,
     client: bank.ReadOnlyClient,
@@ -323,38 +504,33 @@ def _fetch(
     """Fetch the queued accounts one after the other. *answer* is the result of the first one after its approval."""
     while queue:
         item = queue[0]
+        phase = item.setdefault("phase", "lines")
         mark = len(client.replies)
+        failed = False
         try:
-            if answer is None:
-                answer = client.get_transactions(
-                    SEPAAccount(*item["sepa"]), date.fromisoformat(item["start"]), date.fromisoformat(item["end"])
-                )
-            if isinstance(answer, NeedTANResponse):
-                if client.in_later_part():
+            need = _PHASES[phase](db, client, item, report, answer, mark)
+            if need is not None:
+                if phase != "statement" and client.in_later_part():
                     raise BankError("bank_error")  # the first part would be lost; the next fetch starts again
-                return _approval(client, answer, state, "lines", queue=queue, report=report)
-            # The library returns an empty list when the bank refuses an order. That must not look like "no lines".
-            if client.error_codes(mark):
-                raise bank.classify(client)
-            lines = bank.read_lines(answer)
+                return _approval(client, need, state, phase, queue=queue, report=report)
         except Exception as exc:
+            db.rollback()
+            failed = True
             error = bank.classify(client, None if client.error_codes(mark) else exc)
             if error.code in _FATAL:
                 raise error from None
-            key = "unsupported" if isinstance(exc, FinTSUnsupportedOperation) else "failed"
-            report[key].append(item["account_id"])
-            report["replies"] = list(dict.fromkeys(report["replies"] + error.replies))[:5]
-        else:
-            account = db.get(FinancialAccount, item["account_id"])
-            if account is not None:
-                report["new"] += store_lines(db, account, lines.items)
-                report["unreadable"] += lines.unreadable
-                account.lines_fetched_until = date.fromisoformat(item["end"])
-                db.commit()
-                report["fetched"].append(item["account_id"])
-        queue.pop(0)
+            if phase != "lines":
+                key = "statements_failed"
+            else:
+                key = "unsupported" if isinstance(exc, FinTSUnsupportedOperation) else "failed"
+            if phase == "lines" or not isinstance(exc, FinTSUnsupportedOperation):
+                report[key].append(item["account_id"])
+                report["replies"] = list(dict.fromkeys(report["replies"] + error.replies))[:5]
+        _advance(queue, failed)
         answer = None
     bank.close(client)
+    if report["new"] and (read := db.get(FinancialAccount, report["fetched"][0])) is not None:
+        match_payments.delay(str(read.owner_id))
     return {"status": "done", **report}
 
 
@@ -388,8 +564,20 @@ def _after_sign_in(
     if isinstance(accounts, NeedTANResponse):
         return _approval(client, accounts, state, "accounts")
     conn.bank_name = conn.bank_name or client.bank_name()
+    conn.offers_statements = client.statement_order() is not None
     queue = _plan(db, conn, client, accounts)
-    report = {"new": 0, "unreadable": 0, "fetched": [], "failed": [], "unsupported": [], "replies": []}
+    report = {
+        "new": 0,
+        "unreadable": 0,
+        "fetched": [],
+        "failed": [],
+        "unsupported": [],
+        "statements": 0,
+        "statements_left": 0,
+        "statements_unreadable": 0,
+        "statements_failed": [],
+        "replies": [],
+    }
     return _fetch(db, client, state, queue, report)
 
 
@@ -410,6 +598,8 @@ def _continue(
         client.prime_lines(
             SEPAAccount(*first["sepa"]), date.fromisoformat(first["start"]), date.fromisoformat(first["end"])
         )
+    elif pending["stage"] == "statement_list":
+        client.prime_statement_list(SEPAAccount(*pending["queue"][0]["sepa"]))
     mark = len(client.replies)
     answer = client.send_tan(need, tan or "")
     if client.error_codes(mark):
@@ -434,14 +624,16 @@ def _expired(pending: dict[str, Any]) -> bool:
     return datetime.fromisoformat(pending["expires"]) < datetime.now(timezone.utc)
 
 
-def _run(db: Session, conn: BankConnection, pin: str, step: Callable[[bank.ReadOnlyClient, dict], dict]) -> dict:
+def _run(
+    db: Session, conn: BankConnection, pin: str, step: Callable[[bank.ReadOnlyClient, dict], dict], keep_pin: bool
+) -> dict:
     """Run one step under the connection's lock, then store the new state and the outcome."""
-    _claim(db, conn)
+    claim(db, conn)
     client: bank.ReadOnlyClient | None = None
     state: dict[str, Any] = {}
     before: dict[str, Any] = {}
     try:
-        state = _unseal(conn.state_encrypted)
+        state = unseal(conn.state_encrypted)
         before = {key: value for key, value in state.items() if key != "pending"}
         client = _client(conn, state, pin)
         db.commit()  # no open transaction while the bank answers
@@ -453,7 +645,8 @@ def _run(db: Session, conn: BankConnection, pin: str, step: Callable[[bank.ReadO
         result = {"status": "error", "code": error.code, "replies": error.replies}
         state = before
     try:
-        conn.state_encrypted = _seal(state)
+        conn.state_encrypted = seal(state)
+        _keep_pin(conn, pin, result, keep_pin)
         if result["status"] == "done":
             conn.status, conn.last_error = "active", None
             conn.last_fetch_at = datetime.now(timezone.utc)
@@ -468,7 +661,15 @@ def _run(db: Session, conn: BankConnection, pin: str, step: Callable[[bank.ReadO
 
 
 def connect(
-    db: Session, owner: str, *, code: str, server_url: str | None, login: str, customer_id: str | None, pin: str
+    db: Session,
+    owner: str,
+    *,
+    code: str,
+    server_url: str | None,
+    login: str,
+    customer_id: str | None,
+    pin: str,
+    keep_pin: bool = False,
 ) -> tuple[BankConnection | None, dict[str, Any]]:
     """Add a bank sign-in (or reuse the same one) and start the first fetch.
 
@@ -497,9 +698,9 @@ def connect(
         conn = BankConnection(owner_id=owner, bank_code=code, bank_name=name, login_hash=login_hash)
         db.add(conn)
     conn.server_url = url
-    conn.login_encrypted = _seal({"login": login, "customer_id": customer_id or None})
+    conn.login_encrypted = seal({"login": login, "customer_id": customer_id or None})
     db.commit()
-    result = fetch(db, conn, pin)
+    result = fetch(db, conn, pin, keep_pin=keep_pin)
     if created and result["status"] == "error" and result["code"] != "product_not_registered":
         remove(db, conn)
         return None, result
@@ -507,7 +708,13 @@ def connect(
 
 
 def fetch(
-    db: Session, conn: BankConnection, pin: str, *, method: str | None = None, medium: str | None = None
+    db: Session,
+    conn: BankConnection,
+    pin: str,
+    *,
+    method: str | None = None,
+    medium: str | None = None,
+    keep_pin: bool = False,
 ) -> dict[str, Any]:
     """Sign in and fetch new lines of all accounts of this connection. An open approval is dropped."""
 
@@ -515,10 +722,12 @@ def fetch(
         state.pop("pending", None)
         return _begin(db, conn, client, state, method, medium)
 
-    return _run(db, conn, pin, step)
+    return _run(db, conn, pin, step, keep_pin)
 
 
-def approve(db: Session, conn: BankConnection, pin: str, tan: str | None = None) -> dict[str, Any]:
+def approve(
+    db: Session, conn: BankConnection, pin: str, tan: str | None = None, *, keep_pin: bool = False
+) -> dict[str, Any]:
     """Continue after the person approved in the banking app or typed a TAN."""
 
     def step(client: bank.ReadOnlyClient, state: dict[str, Any]) -> dict[str, Any]:
@@ -527,7 +736,7 @@ def approve(db: Session, conn: BankConnection, pin: str, tan: str | None = None)
             raise BankError("approval_expired")
         return _continue(db, conn, client, state, pending, tan)
 
-    return _run(db, conn, pin, step)
+    return _run(db, conn, pin, step, keep_pin)
 
 
 def remove(db: Session, conn: BankConnection) -> None:
@@ -552,10 +761,14 @@ def view(db: Session, conn: BankConnection) -> dict[str, Any]:
     )
     return {
         "id": conn.id,
+        "provider": conn.provider,
+        "consent_until": conn.consent_until.isoformat() if conn.consent_until else None,
         "bank_code": conn.bank_code,
         "bank_name": conn.bank_name,
         "status": conn.status,
         "last_error": conn.last_error,
+        "pin_kept": bool(conn.pin_encrypted) and pin_storage_allowed(),
+        "offers_statements": conn.offers_statements,
         "last_fetch_at": conn.last_fetch_at.isoformat() if conn.last_fetch_at else None,
         "accounts": [
             {
@@ -563,6 +776,7 @@ def view(db: Session, conn: BankConnection) -> dict[str, Any]:
                 "name": account.label or account.institution,
                 "number_masked": mask(account.number_last4),
                 "ignored": account.status == "ignored",
+                "fetch_statements": bool(account.fetch_statements),
                 "lines_fetched_until": (
                     account.lines_fetched_until.isoformat() if account.lines_fetched_until else None
                 ),

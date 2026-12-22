@@ -127,6 +127,7 @@
           <li x-text="'{{ _('receipts.sum_to_confirm') }}: ' + data.summary.to_confirm"></li>
           <li x-text="'{{ _('receipts.sum_unclear') }}: ' + data.summary.unclear"></li>
           <li x-text="'{{ _('receipts.sum_statements') }}: ' + data.summary.missing_statements.length"></li>
+          <li x-show="data.summary.payments"><a class="text-blue-600 hover:underline" :href="'/payments/' + month.slice(0, 4)" x-text="'{{ _('receipts.sum_payments') }}: ' + (data.summary.payments?.missing || 0) + ', {{ _('receipts.sum_payments_check') }}: ' + (data.summary.payments?.suggested || 0)"></a></li>
         </ul>
         <div class="mt-3 flex gap-2">
           <button type="button" class="rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50" x-show="data.state === 'open'" :disabled="busy" @click="post('close')">{{ _("receipts.close") }}</button>

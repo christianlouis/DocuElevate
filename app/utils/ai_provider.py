@@ -11,6 +11,7 @@ See the Configuration Guide for full details on each provider's settings.
 """
 
 import logging
+import os
 import re
 from abc import ABC, abstractmethod
 from functools import wraps
@@ -26,6 +27,9 @@ from app.utils.provider_limits import (
 )
 
 logger = logging.getLogger(__name__)
+
+# LiteLLM otherwise downloads its price list from GitHub on import. The package brings its own copy.
+os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
 
 def _sdk_retry_options() -> dict[str, int]:

@@ -30,6 +30,7 @@ from app.models import (
     ReceiptReminder,
     TaxItem,
 )
+from app.services.payment_matching import overview
 from app.utils.financial_accounts import statement_source
 from app.utils.paperless_fields import document_date
 from app.utils.upcoming import _correspondent
@@ -237,6 +238,7 @@ def session(db: Session, owner_query: Query, owner_id: str, month: str) -> dict[
     accounts = statements(db, owner_id, month)
     state = month_state(db, owner_id, month)
     open_items = sum(1 for row in groups["tax"] if not row["confirmed"])
+    payments = overview(db, owner_id, int(month[:4]), month)
     return {
         "month": month,
         "state": state.state if state else "open",
@@ -250,6 +252,10 @@ def session(db: Session, owner_query: Query, owner_id: str, month: str) -> dict[
             "tax": len(groups["tax"]),
             "to_confirm": open_items,
             "unclear": len(groups["unclear"]),
+            # Payments and receipts (#1606); None while there are no bank lines at all.
+            "payments": {k: payments["summary"][k] for k in ("suggested", "missing")}
+            if payments["has_lines"]
+            else None,
             "missing_statements": [a for a in accounts if a["state"] in ("missing", "uploaded")],
         },
     }

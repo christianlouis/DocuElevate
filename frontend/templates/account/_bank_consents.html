@@ -1,0 +1,183 @@
+{# Bank accounts through Enable Banking (#1633). Needs the macro file "ui"; shown only while the operator allows it. #}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="mb-6" x-data="bankConsents()" x-init="load()">
+  {% call ui.card(_("consent.title")) %}
+    <p class="text-sm text-gray-600">{{ _("consent.intro") }} <a class="text-blue-700 underline" href="/data-processors">{{ _("consent.processors") }}</a></p>
+    <p role="alert" x-show="error" x-cloak class="mt-3 break-words text-sm text-red-700" x-text="error"></p>
+    <div role="status" class="mt-3 text-sm text-gray-700">
+      <p x-show="busy" x-cloak><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> {{ _("consent.working") }}</p>
+      <p x-show="note" x-cloak x-text="note"></p>
+    </div>
+
+    <template x-for="conn in connections" :key="conn.id">
+      <div class="mt-4 rounded-lg border border-gray-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold text-gray-900" x-text="conn.bank_name"></p>
+            <p class="text-xs text-gray-600" x-text="conn.last_fetch_at ? labels.last_fetch + ' ' + day(conn.last_fetch_at) : labels.never"></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {{ ui.button(_("consent.fetch"), size="sm", icon="fas fa-rotate", attrs={"@click": "fetchNow(conn)", ":disabled": "busy", "x-show": "conn.status === 'active'"}) }}
+            {{ ui.button(_("consent.renew"), size="sm", variant="secondary", attrs={"@click": "renew(conn)", ":disabled": "busy"}) }}
+            {{ ui.button(_("bank.remove"), size="sm", variant="secondary", attrs={"@click": "removing = conn.id", ":disabled": "busy"}) }}
+          </div>
+        </div>
+        <p class="mt-2 text-sm text-amber-800" x-show="conn.status === 'new'">{{ _("consent.unfinished") }}</p>
+        <p class="mt-2 text-sm text-red-700" x-show="conn.last_error" x-text="text(conn.last_error)"></p>
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm" x-show="removing === conn.id" x-cloak>
+          <span>{{ _("consent.remove_confirm") }}</span>
+          {{ ui.button(_("bank.remove_yes"), size="sm", attrs={"@click": "remove(conn)", ":disabled": "busy"}) }}
+          {{ ui.button(_("bank.cancel"), size="sm", variant="secondary", attrs={"@click": "removing = null"}) }}
+        </div>
+        <template x-for="acc in conn.accounts" :key="acc.id">
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-sm">
+            <div>
+              <p class="text-gray-900" x-text="(acc.name || '') + (acc.number_masked ? ' · ' + acc.number_masked : '')"></p>
+              <p class="text-xs" :class="soon(conn) ? 'text-amber-800' : 'text-gray-600'" x-show="conn.consent_until" x-text="labels.valid_until + ' ' + day(conn.consent_until)"></p>
+            </div>
+            <a class="text-blue-700 underline" :href="'/account/financial-accounts/' + acc.id">{{ _("bank.lines") }}</a>
+          </div>
+        </template>
+      </div>
+    </template>
+
+    <form class="mt-4 rounded-lg border border-gray-300 bg-gray-50 p-4" x-show="form === 'key'" x-cloak @submit.prevent="saveKey()" autocomplete="off">
+      <ol class="list-decimal space-y-1 pl-5 text-sm text-gray-700">
+        <li>{{ _("consent.step_account") }} <a class="text-blue-700 underline" href="https://enablebanking.com/cp/applications" target="_blank" rel="noopener noreferrer">enablebanking.com</a></li>
+        <li>{{ _("consent.step_app") }}</li>
+        <li>{{ _("consent.step_redirect") }} <code class="break-all" x-text="redirect || labels.no_address"></code></li>
+        <li>{{ _("consent.step_link") }}</li>
+        <li>{{ _("consent.step_paste") }}</li>
+      </ol>
+      <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("consent.application") }}
+        <input type="text" x-model="application" maxlength="80" autocomplete="off" class="{{ field }}">
+      </label>
+      <label class="mt-3 block text-sm font-medium text-gray-700">{{ _("consent.private_key") }}
+        <textarea x-model="privateKey" rows="4" maxlength="10000" autocomplete="off" spellcheck="false" class="{{ field }}"></textarea>
+      </label>
+      <p class="mt-1 text-xs text-gray-600">{{ _("consent.key_note") }}</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {{ ui.button(_("consent.key_save"), type="submit", attrs={":disabled": "busy || !application.trim() || !privateKey.trim()"}) }}
+        {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "close()", ":disabled": "busy"}) }}
+      </div>
+    </form>
+
+    <form class="mt-4 rounded-lg border border-gray-300 bg-gray-50 p-4" x-show="form === 'bank'" x-cloak @submit.prevent="connect(bank, 'DE', kind)">
+      <label class="block text-sm font-medium text-gray-700">{{ _("consent.bank") }}
+        <input type="search" x-model="bank" list="consent-banks" autocomplete="off" class="{{ field }}">
+      </label>
+      <datalist id="consent-banks"><template x-for="row in banks" :key="row.name"><option :value="row.name"></option></template></datalist>
+      <label class="mt-3 block text-sm font-medium text-gray-700" x-show="kinds().length > 1">{{ _("consent.kind") }}
+        <select x-model="kind" class="{{ field }}">
+          <option value="personal">{{ _("consent.personal") }}</option>
+          <option value="business">{{ _("consent.business") }}</option>
+        </select>
+      </label>
+      <p class="mt-2 text-sm text-gray-600">{{ _("consent.leaves") }}</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {{ ui.button(_("consent.go"), type="submit", attrs={":disabled": "busy || !kinds().length"}) }}
+        {{ ui.button(_("bank.cancel"), variant="secondary", attrs={"@click": "close()", ":disabled": "busy"}) }}
+      </div>
+    </form>
+
+    <div class="mt-4 flex flex-wrap items-center gap-2" x-show="!form && loaded">
+      {{ ui.button(_("bank.connect"), icon="fas fa-plus", attrs={"@click": "choose()", ":disabled": "busy", "x-show": "key"}) }}
+      {{ ui.button(_("consent.key_add"), variant="secondary", attrs={"@click": "clear(); form = 'key'", ":disabled": "busy", "x-show": "key !== 'own'"}) }}
+      {{ ui.button(_("consent.key_delete"), variant="secondary", attrs={"@click": "deleteKey()", ":disabled": "busy", "x-show": "key === 'own'"}) }}
+    </div>
+  {% endcall %}
+</div>
+<script>
+function bankConsents() {
+  const labels = {{ {
+    "last_fetch": _("bank.last_fetch"), "never": _("bank.never"), "valid_until": _("consent.valid_until"),
+    "no_address": _("consent.no_address"), "key_saved": _("consent.key_saved"), "key_inactive": _("consent.key_inactive"),
+    "key_redirect": _("consent.key_redirect"), "fetching": _("consent.fetching"), "declined": _("consent.declined"),
+  } | tojson }};
+  const errors = {{ {
+    "busy": _("bank.error.busy"), "encryption_missing": _("bank.error.encryption_missing"),
+    "no_accounts": _("bank.error.no_accounts"), "key_invalid": _("consent.error.key_invalid"),
+    "key_missing": _("consent.error.key_missing"), "key_refused": _("consent.error.key_refused"),
+    "bank_unknown": _("consent.error.bank_unknown"), "consent_unknown": _("consent.error.consent_unknown"),
+    "consent_expired": _("consent.error.consent_expired"), "public_address_missing": _("consent.no_address"),
+    "redirect_not_allowed": _("consent.key_redirect"), "service_limit": _("consent.error.service_limit"),
+    "service_unreachable": _("consent.error.service_unreachable"), "service_error": _("consent.error.service_error"),
+    "other": _("bank.error.other"),
+  } | tojson }};
+  const locale = document.documentElement.lang || undefined;
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  return {
+    labels, connections: [], key: null, redirect: '', loaded: false, busy: false, error: '', note: '', form: '',
+    removing: null, application: '', privateKey: '', banks: [], bank: '', kind: 'personal',
+    text(code) { return errors[code] || errors.other; },
+    clear() { this.error = ''; this.note = ''; },
+    close() { this.form = ''; this.application = ''; this.privateKey = ''; this.bank = ''; },
+    async call(method, path, body) {
+      const opts = { method, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } };
+      if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const response = await fetch('/api/bank-consents' + path, opts);
+      if (response.status === 204) return null;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'other');
+      return data;
+    },
+    async run(work) {
+      if (this.busy) return;
+      this.clear(); this.busy = true;
+      try { await work(); } catch (e) { this.error = this.text(e.message); } finally { this.busy = false; }
+    },
+    async refresh() {
+      const data = await this.call('GET', '');
+      this.connections = data.connections; this.key = data.key; this.redirect = data.redirect_url; this.loaded = true;
+    },
+    load() {
+      return this.run(async () => {
+        // The bank sends the person back here with a code that works once; it does not stay in the address.
+        const query = new URLSearchParams(location.search);
+        const code = query.get('code'), state = query.get('state'), refused = query.get('error');
+        if (state && (code || refused)) {
+          history.replaceState(null, '', location.pathname);
+          if (code) {
+            await this.call('POST', '/finish', { code, state });
+            this.note = labels.fetching;
+            this.$dispatch('bank-accounts-changed');
+          } else { this.error = labels.declined; }
+        }
+        await this.refresh();
+      }).then(() => { if (!this.loaded) return this.refresh().catch(() => {}); });
+    },
+    saveKey() {
+      return this.run(async () => {
+        const answer = await this.call('PUT', '/key', { application_id: this.application, private_key: this.privateKey });
+        this.close();
+        this.note = !answer.active ? labels.key_inactive : !answer.redirect_known ? labels.key_redirect : labels.key_saved;
+        await this.refresh();
+      });
+    },
+    deleteKey() { return this.run(async () => { await this.call('DELETE', '/key'); await this.refresh(); }); },
+    choose() {
+      return this.run(async () => { this.banks = (await this.call('GET', '/banks')).banks; this.form = 'bank'; });
+    },
+    kinds() {
+      const row = this.banks.find(b => b.name === this.bank);
+      if (row && !row.psu_types.includes(this.kind)) this.kind = row.psu_types[0];
+      return row ? row.psu_types : [];
+    },
+    connect(bank, country, kind) {
+      return this.run(async () => {
+        const url = new URL((await this.call('POST', '', { bank, country, psu_type: kind })).url);
+        if (url.protocol === 'https:') location.assign(url.href);
+      });
+    },
+    renew(conn) { return this.connect(conn.bank_name, conn.bank_code, conn.psu_type || 'personal'); },
+    fetchNow(conn) {
+      return this.run(async () => { await this.call('POST', '/' + conn.id + '/fetch'); this.note = labels.fetching; });
+    },
+    remove(conn) {
+      return this.run(async () => { await this.call('DELETE', '/' + conn.id); this.removing = null; await this.refresh(); });
+    },
+    soon(conn) { return new Date(conn.consent_until) - Date.now() < 14 * 86400000; },
+    day(iso) { return new Date(iso).toLocaleDateString(locale, { dateStyle: 'medium' }); },
+  };
+}
+</script>

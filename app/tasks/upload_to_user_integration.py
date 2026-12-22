@@ -738,6 +738,14 @@ def _upload_paperless(
     return result
 
 
+def _own_address() -> str | None:
+    """Return the address of this installation, or None while nobody has set one."""
+    if settings.public_base_url:
+        return settings.public_base_url.rstrip("/")
+    host = settings.external_hostname
+    return None if host.partition(":")[0] == "localhost" else f"https://{host}"
+
+
 def _upload_email(
     file_path: str,
     cfg: dict[str, Any],
@@ -814,8 +822,8 @@ def _upload_email(
             if file_id is None:
                 raise ValueError("Email link fallback requires a file ID")
             body += f"\n\nView it in DocuElevate: {base}/files/{file_id}"
-        elif file_id is not None and not receipt_mail:
-            body += f"\n\nView it in DocuElevate: https://app.docuelevate.org/files/{file_id}"
+        elif file_id is not None and not receipt_mail and (address := _own_address()):
+            body += f"\n\nView it in DocuElevate: {address}/files/{file_id}"
         msg.attach(MIMEText(body, "plain"))
         if attach:
             if attachment_bytes is None:

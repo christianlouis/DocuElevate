@@ -1349,7 +1349,8 @@ class TaxExport(Base):
     tax_year = Column(Integer, nullable=False)
     person_owner_id = Column(String, nullable=True)
     include_unchecked = Column(Boolean, nullable=False, default=False, server_default=sa_false())
-    # "folder" = folders by category with overview (#1530); "datev" = DATEV XML interface online (#1622).
+    # "folder" = folders by category with overview (#1530); "datev" = DATEV XML interface online (#1622);
+    # "package" = business payments with their receipts (#1618).
     export_format = Column(String(12), nullable=False, default="folder", server_default="folder")
     month = Column(Integer, nullable=True)  # only for "datev": one month instead of the year
     status = Column(String(10), nullable=False, default="pending")  # pending, ready, failed
@@ -2902,6 +2903,8 @@ class FinancialAccount(Base):
         index=True,
     )
     lines_fetched_until = Column(Date, nullable=True)
+    #: Also take in the bank's PDF statements (#1781). Off until the person switches it on.
+    fetch_statements = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     #: Where the person downloads the statement and what to click there (#1630); empty = the built-in default.
     statement_url = Column(String(500), nullable=True)
     statement_hint = Column(String(500), nullable=True)
@@ -2912,10 +2915,11 @@ class FinancialAccount(Base):
 
 
 class BankConnection(Base):
-    """One online banking sign-in of a person, read over FinTS (#1633).  The PIN is never stored.
+    """One access to a bank (#1633): a FinTS sign-in, or a consent given through Enable Banking (``provider``).
 
-    ``login_encrypted`` holds the sign-in name, ``state_encrypted`` what the bank expects to see again (system id,
-    TAN method, an open approval).  ``busy_until`` keeps two requests from talking in the same dialog.
+    ``login_encrypted`` holds the sign-in name or the consent's session, ``state_encrypted`` what the other side
+    expects to see again (system id, TAN method, an open approval).  ``pin_encrypted`` is empty unless the person
+    asked to keep the PIN and the operator allows it.  ``busy_until`` keeps two requests out of the same dialog.
     """
 
     __tablename__ = "bank_connections"
@@ -2923,12 +2927,20 @@ class BankConnection(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     owner_id = Column(String, nullable=False, index=True)
+    #: fints or enable_banking
+    provider = Column(String(16), nullable=False, default="fints", server_default="fints")
+    #: Bank code (FinTS) or the country of the bank (Enable Banking).
     bank_code = Column(String(8), nullable=False)
     bank_name = Column(String(200), nullable=True)
     server_url = Column(String(300), nullable=False)
     login_hash = Column(String(64), nullable=False)
     login_encrypted = Column(Text, nullable=False)
     state_encrypted = Column(Text, nullable=True)
+    pin_encrypted = Column(Text, nullable=True)
+    #: Whether the bank offers PDF statements over FinTS; empty until the first sign-in.
+    offers_statements = Column(Boolean, nullable=True)
+    #: Until when a consent given through Enable Banking is valid.
+    consent_until = Column(DateTime(timezone=True), nullable=True)
     #: new, active, waiting_bank (the bank does not know the product registration yet)
     status = Column(String(16), nullable=False, default="new", server_default="new")
     last_error = Column(String(40), nullable=True)
@@ -2961,11 +2973,64 @@ class BankLine(Base):
     reference = Column(Text, nullable=True)
     #: Keyed hash of the other side's IBAN, to find the document that names the same IBAN. Never shown.
     counterparty_key = Column(String(64), nullable=True)
-    #: fints, csv, camt, mt940 or pdf (#1632); ``file_id`` is the statement document the line was read from.
+    #: fints, eb (Enable Banking), csv, camt, mt940 or pdf (#1632); ``file_id`` is the statement document the line was read from.
     source = Column(String(10), nullable=False, default="fints", server_default="fints")
     file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
     line_hash = Column(String(64), nullable=False)
+    #: The person said that this payment needs no receipt (#1606).
+    no_receipt_needed = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class FetchedStatement(Base):
+    """A PDF statement the bank delivered over FinTS (#1781), so that it is taken in only once.
+
+    ``sha256`` finds the document again when it is processed: it is linked to this account and month then.
+    """
+
+    __tablename__ = "fetched_statements"
+    __table_args__ = (UniqueConstraint("account_id", "sha256", name="uq_fetched_statement"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(Integer, ForeignKey("financial_accounts.id", ondelete="CASCADE"), nullable=False)
+    owner_id = Column(String, nullable=False, index=True)
+    #: Year and number at the bank (``2026-03``), if it numbers its statements.
+    number = Column(String(12), nullable=True)
+    month = Column(String(7), nullable=True)
+    sha256 = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class BankServiceKey(Base):
+    """A person's own access to Enable Banking (#1633): application id and private key, both encrypted."""
+
+    __tablename__ = "bank_service_keys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    application_encrypted = Column(Text, nullable=False)
+    private_key_encrypted = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaymentLink(Base):
+    """A booked line and the receipt that belongs to it (#1606).
+
+    ``status`` is ``linked``, ``suggested`` or ``rejected`` (undone or refused by the person, never proposed again).
+    ``rule`` says why: ``reference``, ``iban``, ``similar``, ``sum`` or ``user``.  Several receipts can share a line.
+    """
+
+    __tablename__ = "payment_links"
+    __table_args__ = (UniqueConstraint("line_id", "file_id", name="uq_payment_link"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    line_id = Column(Integer, ForeignKey("bank_lines.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(10), nullable=False)
+    rule = Column(String(10), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class FinancialAccountDocument(Base):

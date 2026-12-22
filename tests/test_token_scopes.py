@@ -34,6 +34,8 @@ SCOPE_ENDPOINTS = [
     ("profile:read", "GET", "/api/account/context"),
     ("profile:write", "PUT", "/api/account/context"),
     ("upload", "POST", "/api/ui-upload"),
+    ("upload", "PUT", "/api/receipt-months/2026-11/accounts/7"),
+    ("profile:read", "GET", "/api/receipt-months/2026-11/statements"),
 ]
 
 

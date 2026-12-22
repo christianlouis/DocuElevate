@@ -1,0 +1,460 @@
+"""Payments and their receipts (#1606): run the rules on a person's own data, link, undo, and list what is missing.
+
+Lines belong to the owner of the account alone, so only this person's own documents are matched with them; documents
+that others share with the person stay out.  The lists are a preparation for the tax adviser, no bookkeeping.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+from collections import defaultdict
+from collections.abc import Iterable
+from typing import Any, cast
+
+from sqlalchemy.orm import Query, Session, load_only
+
+from app.models import (
+    BankLine,
+    DocumentFact,
+    FileRecord,
+    FinancialAccount,
+    FinancialAccountDocument,
+    PaymentLink,
+    TaxItem,
+)
+from app.utils.document_facts import valid_iban
+from app.utils.encryption import decrypt_value
+from app.utils.financial_accounts import mask
+from app.utils.learned_identifiers import digest
+from app.utils.paperless_fields import document_date
+from app.utils.payment_rules import Payment, Receipt, match, similar, words
+
+logger = logging.getLogger(__name__)
+
+LINKED = "linked"
+SUGGESTED = "suggested"
+REJECTED = "rejected"
+BUSINESS = "business"
+MAX_ROWS = 2000
+MAX_CANDIDATES = 10
+CANDIDATE_DAYS = 90
+_CHUNK = 500
+
+
+class PaymentError(ValueError):
+    """The request does not fit the data; ``code`` names the reason."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _metadata(record: FileRecord) -> dict[str, Any]:
+    try:
+        data = json.loads(cast(str, record.ai_metadata) or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _day(value: str | None) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
+def own_receipts(db: Session, owner: str) -> Query:
+    """The person's own documents that can be a receipt: everything but bank statements."""
+    statements = db.query(FinancialAccountDocument.file_id).filter(FinancialAccountDocument.owner_id == owner)
+    return own_documents(db, owner).filter(FileRecord.id.notin_(statements))
+
+
+def own_documents(db: Session, owner: str) -> Query:
+    """The person's own documents without copies, and without the (large) text columns."""
+    return (
+        db.query(FileRecord)
+        .options(
+            load_only(
+                FileRecord.id,
+                FileRecord.owner_id,
+                FileRecord.ai_metadata,
+                FileRecord.document_title,
+                FileRecord.original_filename,
+                FileRecord.original_file_path,
+                FileRecord.processed_file_path,
+            )
+        )
+        .filter(
+            FileRecord.owner_id == owner,
+            FileRecord.is_duplicate.is_(False),
+            FileRecord.superseded_by_id.is_(None),
+        )
+    )
+
+
+def _chunks(ids: Iterable[int]) -> Iterable[list[int]]:
+    ordered = sorted(set(ids))
+    return (ordered[i : i + _CHUNK] for i in range(0, len(ordered), _CHUNK))
+
+
+def _receipts(db: Session, owner: str, only: set[int] | None = None, amounts: set[int] | None = None) -> list[Receipt]:
+    """Every own document with an amount, optionally limited to documents or to amounts in cents."""
+    facts: dict[int, list[DocumentFact]] = defaultdict(list)
+    items: dict[int, list[TaxItem]] = defaultdict(list)
+    fact_query = db.query(DocumentFact).filter(
+        DocumentFact.owner_id == owner,
+        DocumentFact.kind == "payment_due",
+        DocumentFact.status != "dismissed",
+        DocumentFact.amount_cents > 0,
+    )
+    item_query = db.query(TaxItem).filter(
+        TaxItem.owner_id == owner, TaxItem.status != "rejected", TaxItem.amount_cents > 0
+    )
+    if only is not None:
+        fact_query = fact_query.filter(DocumentFact.file_id.in_(only))
+        item_query = item_query.filter(TaxItem.file_id.in_(only))
+    if amounts is not None:
+        fact_query = fact_query.filter(DocumentFact.amount_cents.in_(amounts))
+        item_query = item_query.filter(TaxItem.amount_cents.in_(amounts))
+    for fact in fact_query:
+        facts[int(fact.file_id)].append(fact)
+    for item in item_query:
+        items[int(item.file_id)].append(item)
+    found = []
+    for ids in _chunks([*facts, *items]):
+        for record in own_receipts(db, owner).filter(FileRecord.id.in_(ids)):
+            file_id = int(record.id)
+            metadata = _metadata(record)
+            keys = set()
+            for fact in facts[file_id]:
+                iban = valid_iban(decrypt_value(str(fact.iban))) if fact.iban else None
+                if iban:
+                    keys.add(digest("account", iban))
+            names = [metadata.get("correspondent"), metadata.get("absender"), *(f.payee for f in facts[file_id])]
+            numbers = [metadata.get("reference_number"), *(f.payment_reference for f in facts[file_id])]
+            dues = [cast(dt.date, f.due_date) for f in facts[file_id] if f.due_date]
+            found.append(
+                Receipt(
+                    id=file_id,
+                    amounts=frozenset(
+                        [(str(f.currency or "EUR"), int(f.amount_cents)) for f in facts[file_id]]
+                        + [("EUR", int(i.amount_cents)) for i in items[file_id]]
+                    ),
+                    day=_day(document_date(metadata)),
+                    due=min(dues) if dues else None,
+                    names=tuple(str(n) for n in names if n and str(n).lower() != "unknown"),
+                    numbers=tuple(str(n) for n in numbers if n),
+                    iban_keys=frozenset(keys),
+                )
+            )
+    return found
+
+
+def own_number_hashes(db: Session, owner: str) -> set[str]:
+    rows = db.query(FinancialAccount.number_hash).filter(
+        FinancialAccount.owner_id == owner, FinancialAccount.number_hash.isnot(None)
+    )
+    return {str(row[0]) for row in rows}
+
+
+def is_transfer(line: BankLine, own: set[str]) -> bool:
+    """Money moved between the person's own accounts."""
+    return bool(line.counterparty_key) and str(line.counterparty_key) in own
+
+
+def _live_links(db: Session, owner: str) -> Query:
+    """Links that still hold: the document must belong to the same person."""
+    return (
+        db.query(PaymentLink)
+        .join(FileRecord, FileRecord.id == PaymentLink.file_id)
+        .filter(PaymentLink.owner_id == owner, FileRecord.owner_id == owner)
+    )
+
+
+def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
+    """Match what has no receipt yet; the caller commits.  Can run as often as you like.
+
+    Args:
+        db: Database session.
+        owner: Whose lines and documents.
+        file_id: Only look at the payments with an amount of this new document.
+
+    Returns:
+        How many links were made (``linked``) and how many are ``suggested``.
+    """
+    counts = {LINKED: 0, SUGGESTED: 0}
+    amounts: set[int] | None = None
+    if file_id is not None:
+        amounts = {cents for r in _receipts(db, owner, only={file_id}) for _, cents in r.amounts}
+        if not amounts:
+            return counts
+    lines = db.query(BankLine).filter(BankLine.owner_id == owner, BankLine.no_receipt_needed.is_(False))
+    if amounts is not None:
+        lines = lines.filter(BankLine.amount_cents.in_(amounts | {-cents for cents in amounts}))
+    rows = lines.all()
+    if not rows:
+        return counts
+    links = db.query(PaymentLink).filter(PaymentLink.owner_id == owner).all()
+    done_lines = {int(x.line_id) for x in links if x.status == LINKED}
+    done_files = {int(x.file_id) for x in links if x.status == LINKED}
+    refused = {(int(x.line_id), int(x.file_id)) for x in links if x.status == REJECTED}
+    own = own_number_hashes(db, owner)
+    payments = [
+        Payment(
+            id=int(line.id),
+            day=cast(dt.date, line.booking_date),
+            cents=int(line.amount_cents),
+            currency=str(line.currency),
+            name=cast("str | None", line.counterparty),
+            text=cast("str | None", line.reference),
+            iban_key=cast("str | None", line.counterparty_key),
+        )
+        for line in rows
+        if line.id not in done_lines and not is_transfer(line, own)
+    ]
+    receipts = [r for r in _receipts(db, owner, amounts=amounts) if r.id not in done_files]
+    wanted = {(m.payment_id, m.receipt_id): m for m in match(payments, receipts, refused)}
+    # Suggestions are worked out anew; one that no longer fits goes away.
+    seen = {p.id for p in payments}
+    for link in links:
+        if link.status != SUGGESTED:
+            continue
+        again = wanted.pop((int(link.line_id), int(link.file_id)), None)
+        if again is not None:
+            link.status, link.rule = (LINKED if again.certain else SUGGESTED), again.rule
+            counts[str(link.status)] += 1
+        elif amounts is None or (int(link.line_id) in seen and link.rule != "sum"):
+            db.delete(link)
+    for found in wanted.values():
+        status = LINKED if found.certain else SUGGESTED
+        db.add(
+            PaymentLink(
+                owner_id=owner,
+                line_id=found.payment_id,
+                file_id=found.receipt_id,
+                status=status,
+                rule=found.rule,
+            )
+        )
+        counts[status] += 1
+    db.flush()
+    return counts
+
+
+# --- What the person decides ---------------------------------------------------------------------------------------
+
+
+def owned_line(db: Session, owner: str, line_id: int) -> BankLine | None:
+    """The person's own line, or None."""
+    return db.query(BankLine).filter(BankLine.id == line_id, BankLine.owner_id == owner).first()
+
+
+def link(db: Session, line: BankLine, file_ids: list[int]) -> None:
+    """Link own documents with a line by hand.  Other suggestions for the line or the documents go away.
+
+    Raises:
+        PaymentError: ``document_not_found`` when a document is not a receipt of this person.
+    """
+    owner, wanted = str(line.owner_id), set(file_ids)
+    if own_receipts(db, owner).filter(FileRecord.id.in_(wanted)).count() != len(wanted):
+        raise PaymentError("document_not_found")
+    db.query(PaymentLink).filter(
+        PaymentLink.owner_id == owner,
+        PaymentLink.status == SUGGESTED,
+        (PaymentLink.line_id == line.id) | PaymentLink.file_id.in_(wanted),
+    ).delete(synchronize_session=False)
+    existing = {
+        int(x.file_id): x
+        for x in db.query(PaymentLink).filter(PaymentLink.line_id == line.id, PaymentLink.file_id.in_(wanted))
+    }
+    for file_id in sorted(wanted):
+        row = existing.get(file_id) or PaymentLink(owner_id=owner, line_id=line.id, file_id=file_id)
+        row.status, row.rule = LINKED, "user"
+        db.add(row)
+    line.no_receipt_needed = False
+    db.flush()
+
+
+def accept(db: Session, line: BankLine) -> int:
+    """Say yes to everything suggested for a line; returns how many documents that were."""
+    rows = _live_links(db, str(line.owner_id)).filter(PaymentLink.line_id == line.id, PaymentLink.status == SUGGESTED)
+    changed = 0
+    for row in rows.all():
+        row.status = LINKED
+        changed += 1
+    db.flush()
+    return changed
+
+
+def undo(db: Session, line: BankLine, file_id: int | None = None) -> int:
+    """Refuse the suggestions or undo the links of a line; these pairs are not proposed again."""
+    rows = db.query(PaymentLink).filter(PaymentLink.line_id == line.id, PaymentLink.status != REJECTED)
+    if file_id is not None:
+        rows = rows.filter(PaymentLink.file_id == file_id)
+    changed = 0
+    for row in rows.all():
+        row.status = REJECTED
+        changed += 1
+    db.flush()
+    return changed
+
+
+def candidates(db: Session, line: BankLine) -> list[dict[str, Any]]:
+    """Documents that could belong to a line, best first: equal amount, then a similar sender near the date."""
+    owner = str(line.owner_id)
+    taken = {
+        int(row[0])
+        for row in db.query(PaymentLink.file_id).filter(PaymentLink.owner_id == owner, PaymentLink.status == LINKED)
+    }
+    day, cents = cast(dt.date, line.booking_date), abs(int(line.amount_cents))
+    who = words(cast("str | None", line.counterparty), cast("str | None", line.reference))
+    ranked = []
+    for receipt in _receipts(db, owner):
+        distance = receipt.distance(day)
+        if receipt.id in taken or distance is None or distance > CANDIDATE_DAYS:
+            continue
+        same_amount = any(amount == cents for _, amount in receipt.amounts)
+        same_name = similar(who, receipt.words)
+        if same_amount or same_name:
+            ranked.append((not (same_amount and same_name), not same_amount, distance, receipt.id))
+    ids = [file_id for *_, file_id in sorted(ranked)[:MAX_CANDIDATES]]
+    views = document_views(db, owner, ids)
+    return [views[file_id] for file_id in ids if file_id in views]
+
+
+# --- Lists -----------------------------------------------------------------------------------------------------------
+
+
+def document_views(db: Session, owner: str, ids: Iterable[int]) -> dict[int, dict[str, Any]]:
+    wanted = set(ids)
+    amounts = {r.id: max(cents for _, cents in r.amounts) for r in _receipts(db, owner, only=wanted)} if wanted else {}
+    views = {}
+    for chunk in _chunks(wanted):
+        for record in own_receipts(db, owner).filter(FileRecord.id.in_(chunk)):
+            metadata = _metadata(record)
+            sender = metadata.get("correspondent")
+            views[int(record.id)] = {
+                "file_id": int(record.id),
+                "date": document_date(metadata),
+                "sender": sender if isinstance(sender, str) and sender.strip().lower() != "unknown" else "",
+                "title": record.document_title or metadata.get("title") or record.original_filename or f"#{record.id}",
+                "amount_cents": amounts.get(int(record.id)),
+            }
+    return views
+
+
+def account_name(account: FinancialAccount) -> str:
+    """How a list names an account: its label or institution, and the last four characters."""
+    parts = [str(account.label or account.institution or ""), mask(cast("str | None", account.number_last4)) or ""]
+    return " ".join(part for part in parts if part) or f"#{account.id}"
+
+
+def business_items(db: Session, owner: str, year: int) -> dict[int, list[TaxItem]]:
+    """The person's business tax entries of a year by document, without rejected ones."""
+    found: dict[int, list[TaxItem]] = defaultdict(list)
+    query = db.query(TaxItem).filter(
+        TaxItem.owner_id == owner,
+        TaxItem.tax_year == year,
+        TaxItem.purpose == BUSINESS,
+        TaxItem.status != "rejected",
+        TaxItem.person_owner_id.is_(None) | (TaxItem.person_owner_id == owner),
+    )
+    for item in query.order_by(TaxItem.id):
+        found[int(item.file_id)].append(item)
+    receipts: set[int] = set()  # copies, replaced scans, statements and documents given away do not count
+    for ids in _chunks(found):
+        receipts |= {
+            int(r[0]) for r in own_receipts(db, owner).filter(FileRecord.id.in_(ids)).with_entities(FileRecord.id)
+        }
+    return {file_id: rows for file_id, rows in found.items() if file_id in receipts}
+
+
+def overview(db: Session, owner: str, year: int, month: str | None = None) -> dict[str, Any]:
+    """The lists of a year (or one ``YYYY-MM`` of it).
+
+    ``suggested`` and ``matched`` cover all accounts.  ``missing`` holds money that left a business account without a
+    receipt, without transfers between own accounts.  ``unpaid`` holds business receipts without a payment.
+    """
+    first, end = dt.date(year, 1, 1), dt.date(year + 1, 1, 1)
+    if month:
+        first = dt.date(year, int(month[5:7]), 1)
+        end = dt.date(first.year + first.month // 12, first.month % 12 + 1, 1)
+    accounts = {
+        int(a.id): a
+        for a in db.query(FinancialAccount).filter(
+            FinancialAccount.owner_id == owner, FinancialAccount.status != "ignored"
+        )
+    }
+    lines = (
+        db.query(BankLine)
+        .filter(
+            BankLine.owner_id == owner,
+            BankLine.booking_date >= first,
+            BankLine.booking_date < end,
+            BankLine.account_id.in_(accounts),
+        )
+        .order_by(BankLine.booking_date.desc(), BankLine.id.desc())
+        .all()
+    )
+    links: dict[int, list[PaymentLink]] = defaultdict(list)
+    spoken_for: set[int] = set()  # linked, or waiting for a yes under "suggested"
+    for row in _live_links(db, owner).filter(PaymentLink.status != REJECTED):
+        links[int(row.line_id)].append(row)
+        spoken_for.add(int(row.file_id))
+    business = business_items(db, owner, year)
+    in_lines = [int(row.file_id) for line in lines for row in links.get(int(line.id), [])]
+    unpaid_ids = [file_id for file_id in business if file_id not in spoken_for]
+    documents = document_views(db, owner, [*in_lines, *unpaid_ids])
+    own = own_number_hashes(db, owner)
+    matched, suggested, missing, not_needed = [], [], [], []
+    for line in lines:
+        account = accounts[int(line.account_id)]
+        rows = [row for row in links.get(int(line.id), []) if int(row.file_id) in documents]
+        view = {
+            "line_id": int(line.id),
+            "account": account_name(account),
+            "account_id": int(account.id),
+            "business": account.purpose == BUSINESS,
+            "date": line.booking_date.isoformat(),
+            "amount_cents": int(line.amount_cents),
+            "currency": line.currency,
+            "counterparty": line.counterparty,
+            "reference": line.reference,
+        }
+        done = [row for row in rows if row.status == LINKED]
+        if rows:
+            shown = done or rows
+            view["rule"] = shown[0].rule
+            view["documents"] = [documents[int(row.file_id)] for row in shown]
+            (matched if done else suggested).append(view)
+        elif line.no_receipt_needed:
+            not_needed.append(view)
+        elif account.purpose == BUSINESS and int(line.amount_cents) < 0 and not is_transfer(line, own):
+            missing.append(view)
+    unpaid = [
+        {**documents[file_id], "confirmed": any(i.status == "confirmed" for i in business[file_id])}
+        for file_id in unpaid_ids
+        if file_id in documents and (not month or (documents[file_id]["date"] or "")[:7] == month)
+    ]
+    unpaid.sort(key=lambda d: (d["date"] or "", d["file_id"]), reverse=True)
+    lists = {
+        "suggested": suggested,
+        "missing": missing,
+        "unpaid": unpaid,
+        "matched": matched,
+        "not_needed": not_needed,
+    }
+    return {
+        "year": year,
+        "month": month,
+        "has_lines": bool(lines) or db.query(BankLine.id).filter(BankLine.owner_id == owner).first() is not None,
+        "business_accounts": [account_name(a) for a in accounts.values() if a.purpose == BUSINESS],
+        "summary": {
+            **{name: len(rows) for name, rows in lists.items()},
+            "missing_cents": sum(row["amount_cents"] for row in missing),
+        },
+        **{name: rows[:MAX_ROWS] for name, rows in lists.items()},
+    }

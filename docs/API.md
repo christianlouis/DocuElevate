@@ -2059,6 +2059,7 @@ The ZIP has one folder per category (German names), the files as they are filed,
 The monthly round through the documents of one intake month (#1620, see [Monthly Receipts Session](howto/ReceiptsSession.md)). `month` is `YYYY-MM`.
 
 - `GET /api/receipt-months/{month}` returns `state` (`open`, `closed`, `closed_gaps`), `statements` (one row per confirmed account that gets a statement, with `state` `filed`, `uploaded`, `not_needed` or `missing`, `file_id` and `source` with `url` and `hint`), `tax` (groups by purpose with their documents and entries), `unclear`, `not_relevant` and a `summary`.
+- `GET /api/receipt-months/{month}/statements` returns only `month` and `statements`, without documents or amounts, and with `source.hint` as text in the caller's language. The browser extension uses it.
 - `PUT /api/receipt-months/{month}/accounts/{account_id}` with `{"not_needed": true}` takes an account off this month's list; with `{"upload_hash": "<sha256>"}` it announces the statement file you upload through `/api/ui-upload`, so that the document counts for this account and month.
 - `POST /api/receipt-months/{month}/confirm` with `{"purpose": "business"}` confirms the suggested entries of that purpose in the month (only documents you may edit; 422 for an unknown purpose).
 - `POST /api/receipt-months/{month}/close` closes the month (`closed_gaps` when a statement is missing or something is unclear or unconfirmed); `POST /api/receipt-months/{month}/reopen` opens it again.
@@ -3221,11 +3222,11 @@ Session logins are not affected.
 | `read_sensitive` | opens no route of its own: releases text, files and descriptions of [protection level](howto/ProtectionLevels.md) D2 and of documents without a level. Without it these answer `403` or leave the contents out, and `/api/search`, `/api/knowledge/search` and similar documents skip them, because a match would already tell what the text says. Level E answers `404` to every limited token |
 | `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
 | `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
-| `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |
+| `profile:read` | `GET /api/account/context`, `/api/financial-accounts`, `/api/receipt-months/{month}/statements` (account checklist, no documents) |
 | `profile:write` | `PUT /api/account/context` |
 | `questions:write` | `GET`, `POST /api/agent-questions` |
 | `profile:read_secrets` | reserved; opens no route yet |
-| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload` |
+| `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload`, `PUT /api/receipt-months/{month}/accounts/{id}` (say which account an uploaded statement is for) |
 | `*` | everything |
 
 A token with limited scopes needs `expires_in_days` between 1 and 365. The
@@ -4321,13 +4322,33 @@ connection or account. The PIN is part of each request that talks to the bank an
   unknown banks; https, public host) signs in and fetches the last 90 days.
 - `POST /api/bank-connections/{id}/fetch` with `pin` and optional `method` or `medium` fetches new transactions.
 - `POST /api/bank-connections/{id}/approve` with `pin` and optional `tan` continues after an approval.
+- `keep_pin: true` in these three keeps the PIN encrypted once the bank accepted it, if the operator allows it. Then
+  `pin` can be left out of `fetch` and `approve`; without a kept PIN they answer `422` (`pin_needed`).
+- `DELETE /api/bank-connections/{id}/pin` deletes the kept PIN.
+- `PATCH /api/bank-connections/{id}/accounts/{account_id}` with `fetch_statements` switches PDF statements on or off.
 - `DELETE /api/bank-connections/{id}` deletes the sign-in; fetched transactions stay.
 
 The three `POST` routes return `connection` and `step`. `step.status` is `choose_method` or `choose_medium` (with
 `options`; answer with `fetch`), `approve` (`text`, `image`, `decoupled`, `waiting`, `wait_first`, `wait_next`,
-`auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `replies`) or
+`auto_poll`; answer with `approve`), `done` (`new`, `unreadable`, `fetched`, `failed`, `unsupported`, `statements`,
+`statements_left`, `statements_failed`, `statements_unreadable`, `replies`) or
 `error` (`code`, `replies`). `409` (`busy`) means that another request is talking to this bank.
 See [howto/BankConnections.md](howto/BankConnections.md).
+
+### Bank accounts through Enable Banking (#1633)
+
+`404` while `ENABLE_BANKING_ENABLED` is off. Only the caller's own key and consents.
+
+- `GET /api/bank-consents` returns `key` (`own`, `operator` or null), `redirect_url` and `connections` (with
+  `consent_until`, `status` `new`, `active` or `expired`, and `last_error`).
+- `PUT /api/bank-consents/key` with `application_id` and `private_key` checks and stores the caller's own access;
+  the answer is `active` and `redirect_known`. `DELETE` on the same path removes it.
+- `GET /api/bank-consents/banks?country=DE` lists the banks.
+- `POST /api/bank-consents` with `bank`, `country` and `psu_type` begins or renews a consent and returns the `url` to open.
+- `POST /api/bank-consents/finish` with `code` and `state` from the return address takes the consent over.
+- `POST /api/bank-consents/{id}/fetch` queues a fetch; `DELETE /api/bank-consents/{id}` ends the consent.
+
+See [howto/EnableBanking.md](howto/EnableBanking.md).
 
 ### Transactions of an account (#1632)
 
@@ -4345,3 +4366,20 @@ Only the account's owner; everybody else gets `404`.
   `queued`).
 
 See [howto/BankLines.md](howto/BankLines.md).
+
+### Payments and receipts (#1606)
+
+Only the caller's own bank lines and own documents; everything else is `404`.
+
+- `GET /api/payments/{year}?month=1-12` returns `suggested`, `missing` (business accounts), `unpaid`, `matched`,
+  `not_needed` and a `summary` with the counts. A matched or suggested payment has `documents` and a `rule`
+  (`reference`, `iban`, `similar`, `sum`, `user`).
+- `POST /api/payments/match` compares again (`202`).
+- `GET /api/payments/lines/{id}/candidates` lists up to 10 documents that could belong to a payment.
+- `POST /api/payments/lines/{id}/links` with `{"file_ids": [1]}` (up to 5) links by hand; `/accept` says yes to the
+  suggestion; `/undo` refuses or undoes, and the pair is not proposed again.
+- `PUT /api/payments/lines/{id}` with `{"no_receipt_needed": true}` takes a payment off the list.
+- `POST /api/payments/{year}/package` queues the ZIP for the tax adviser (`202` with `id`; `409` when there is nothing).
+  Status, download and link: `/api/tax-folder/exports/{id}`.
+
+See [howto/PaymentsAndReceipts.md](howto/PaymentsAndReceipts.md).
