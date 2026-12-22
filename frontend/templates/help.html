@@ -471,9 +471,7 @@
 {% block scripts %}
 {% if zammad_url and zammad_form_enabled %}
 <!-- Zammad Feedback Form -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"
-        integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK"
-        crossorigin="anonymous"></script>
+<script src="/static/vendor/jquery/3.6.0/jquery.min.js"></script>
 <script id="zammad_form_script" src="{{ zammad_url }}/assets/form/form.js"></script>
 <script>
 $(function() {
