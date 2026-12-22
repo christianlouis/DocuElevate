@@ -394,7 +394,8 @@ edits still win, and switching this on leaves previously filed documents alone.
 
 DocuElevate looks at the 2,000 most recent other documents you own in the same Tribe. It sends the AI up to
 20 common document types, 30 tags and 15 correspondents mentioned in the new text. It sends no text from
-other documents. Unowned files contribute no names. These suggestions add input tokens, which may affect cost.
+other documents. Unowned files and documents with protection level D2 or E contribute
+no names. These suggestions add input tokens, which may affect cost.
 Operators can [compare results and token use](ExtractionEvaluation.md#prefer-existing-names) before enabling it.
 
 If delivery goes to Paperless-ngx, the suggestions can also include names visible to that destination's API

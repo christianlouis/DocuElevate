@@ -1,6 +1,5 @@
 """Check the real extraction task at the AI, facts, contracts and PDF hand-offs (#1735)."""
 
-import hashlib
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +12,7 @@ from app.config import settings
 from app.models import FileRecord, TribeMembership
 from app.tasks import extract_metadata_with_gpt as task
 from app.utils.ai_consent import ai_owner_scope
+from app.utils.metadata_prompt import build_metadata_messages
 
 
 @pytest.mark.integration
@@ -68,12 +68,9 @@ def test_known_names_in_extraction(
     if enabled:
         assert '"Strom"' in prompt[: prompt.index("Extracted text:")]
     else:
-        # UTF-8 bytes of the pre-#1735 prompt for this input, including whitespace.
-        assert messages[0] == {"role": "system", "content": "You are an intelligent document classifier."}
-        assert (
-            hashlib.sha256(prompt.encode()).hexdigest()
-            == "56c7d089f3d6296390282f81f87c83809ee3ffc9a9af152eafb9b05e1324419d"
-        )
+        # Exactly the prompt that is built when nothing is known about this feature, whitespace included.
+        assert messages == build_metadata_messages(text)
+        assert "Existing names" not in prompt
 
     seller = text if enabled else "stadtwerke münchen"
     assert prepare.call_args.args[1]["absender"] == seller

@@ -117,6 +117,15 @@ def test_only_the_owner_in_the_same_tribe(db_session: Session, monkeypatch: pyte
     lookup.assert_not_called()
 
 
+def test_names_of_highly_sensitive_documents_stay_out(db_session: Session, lookup: Mock) -> None:
+    doc = _file(db_session)
+    for level in (None, "A", "C", "D1", "D2", "E"):
+        _file(db_session, tags=[f"Level {level}"]).protection_level = level
+    db_session.commit()
+    options = _options(_names(doc.id).prompt_section(""))
+    assert set(options["tags"]) == {"Level None", "Level A", "Level C", "Level D1"}
+
+
 def test_unowned_file_gets_no_history(db_session: Session, lookup: Mock) -> None:
     doc = _file(db_session, None)
     _file(db_session, None, tags=["Other unowned"])

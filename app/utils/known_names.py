@@ -12,6 +12,7 @@ from collections import Counter
 from time import monotonic
 from typing import Any
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, load_only
 
 from app.config import settings
@@ -26,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 _LIMITS = {"document_type": 20, "tags": 30, "correspondent": 15}
 _HISTORY_LIMIT = 2_000
+# A type or tag of a highly sensitive document would reveal it in the prompt of an unrelated one.
+_WITHHELD_LEVELS = ("D2", "E")
 _PLACEHOLDERS = {
     "",
     "unknown",
@@ -161,6 +164,7 @@ def _history(db: Session, record: FileRecord, names: KnownNames) -> None:
             FileRecord.tenant_id == record.tenant_id,
             FileRecord.tribe_id == record.tribe_id,
             FileRecord.id != record.id,
+            or_(FileRecord.protection_level.is_(None), FileRecord.protection_level.notin_(_WITHHELD_LEVELS)),
         )
         .order_by(FileRecord.created_at.desc(), FileRecord.id.desc())
         .limit(_HISTORY_LIMIT)
