@@ -6,6 +6,8 @@ deletion); the list of sections is in :mod:`app.views.account_nav`.
 """
 
 from collections.abc import Awaitable, Callable
+from datetime import date
+from typing import Any
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -77,16 +79,16 @@ async def places_page(request: Request) -> HTMLResponse:
     from starlette.concurrency import run_in_threadpool
 
     from app.database import SessionLocal
-    from app.services.document_places import DocumentPlace, places_for
+    from app.services.document_places import places_for
+    from app.services.folder_structure import fixed_years
     from app.utils.user_scope import get_current_owner_id
 
-    def _places() -> list[DocumentPlace]:
+    def _context() -> dict[str, Any]:
         with SessionLocal() as db:
-            return places_for(db, get_current_owner_id(request))
+            owner_id = get_current_owner_id(request)
+            return {"places": places_for(db, owner_id), "fixed_years": fixed_years(db, owner_id, date.today())}
 
-    return templates.TemplateResponse(
-        "account/places.html", {"request": request, "places": await run_in_threadpool(_places)}
-    )
+    return templates.TemplateResponse("account/places.html", {"request": request, **await run_in_threadpool(_context)})
 
 
 def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:

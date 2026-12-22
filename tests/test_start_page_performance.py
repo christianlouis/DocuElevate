@@ -122,7 +122,8 @@ def test_start_page_sql_budget(client: TestClient, db_session: Session, redis_ca
         _home(client, db_session, "bob")
     # 13 before the task cards (#1623); the Tribe card adds one query, the removed
     # recent list, review preview and number tiles save three (measured: 11 cold, 9 warm).
-    assert len(cold) <= 11
+    # The card about fixed years (#1601) adds one small query on the own destinations.
+    assert len(cold) <= 12
     assert len(warm) < len(cold)
     assert sorted(call.args[1] for call in redis_cache.setex.call_args_list) == [30, 30, 30, 30, 60]
     providers.assert_called_once()

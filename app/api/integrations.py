@@ -1320,6 +1320,75 @@ def test_saved_integration(
     return result
 
 
+def _own_folder_destination(db: Session, integration_id: int, owner_id: str) -> UserIntegration:
+    """Return an own destination that has a folder, or raise 404/400."""
+    from app.utils.folder_template import FOLDER_KEYS
+
+    row = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == owner_id)
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    if row.direction != IntegrationDirection.DESTINATION or row.integration_type not in FOLDER_KEYS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This integration has no folder")
+    return row
+
+
+@router.post("/{integration_id}/folder-structure", summary="Look at the folders and suggest a template")
+def suggest_folder_template(
+    integration_id: int, request: Request, db: DbSession, owner_id: CurrentOwner
+) -> dict[str, Any]:
+    """Read folder names (never file names) of an own destination and suggest a template (#1600)."""
+    from app.services.folder_structure import StructureUnavailable, check
+
+    row = _own_folder_destination(db, integration_id, owner_id)
+    locale = detect_language(request)
+    try:
+        found = check(db, row)
+    except StructureUnavailable as exc:
+        return {"kind": "unavailable", "template": None, "message": translate(f"folder_check.{exc.key}", locale)}
+    key = found.kind
+    if key == "year" and found.since:
+        key = "year_since"
+    elif key == "topic" and not found.template:
+        key = "topic_setup"
+    return {
+        "kind": found.kind,
+        "template": found.template,
+        "message": translate(f"folder_check.{key}", locale, example=found.example, since=str(found.since or "")),
+    }
+
+
+class FolderTemplateBody(BaseModel):
+    """A new folder for a destination, or the wish to keep the fixed year."""
+
+    folder: str | None = Field(default=None, min_length=1, max_length=500)
+    keep: bool = False
+
+
+@router.put("/{integration_id}/folder-template", summary="Set the folder of a destination")
+def set_folder_template(
+    integration_id: int, body: FolderTemplateBody, request: Request, db: DbSession, owner_id: CurrentOwner
+) -> dict[str, Any]:
+    """Change only the folder of an own destination (#1600), or keep its fixed year without further notice (#1601)."""
+    from app.services import folder_structure
+    from app.utils.folder_template import FOLDER_KEYS
+
+    row = _own_folder_destination(db, integration_id, owner_id)
+    if body.keep:
+        folder_structure.keep_year(db, row)
+    elif body.folder:
+        config = {FOLDER_KEYS[str(row.integration_type)]: body.folder}
+        _validate_folder_template(str(row.direction), str(row.integration_type), config, detect_language(request))
+        folder_structure.set_folder(db, row, body.folder)
+    else:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Give a folder or keep")
+    db.refresh(row)
+    return _to_response(row)
+
+
 # ---------------------------------------------------------------------------
 # Test & quota endpoints
 # ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
+from typing import Any
 
 import bcrypt
 
@@ -113,7 +114,14 @@ def _attach_art(related: MIMEMultipart, art: str) -> None:
     related.attach(image)
 
 
-def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str, art: str | None = None) -> None:
+def _smtp_send(
+    subject: str,
+    html_body: str,
+    plain_body: str,
+    recipient: str,
+    art: str | None = None,
+    reply_to: str | None = None,
+) -> None:
     """Send an HTML email via the configured SMTP server.
 
     Args:
@@ -122,6 +130,7 @@ def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str, ar
         plain_body: Plain-text version of the email body.
         recipient: Recipient email address.
         art: Name of the header picture that *html_body* shows as ``cid:art``.
+        reply_to: Address for answers, when it is not the sender.
 
     Raises:
         RuntimeError: When SMTP is not configured or sending fails.
@@ -135,6 +144,8 @@ def _smtp_send(subject: str, html_body: str, plain_body: str, recipient: str, ar
     msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = recipient
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.attach(MIMEText(plain_body, "plain", "utf-8"))
     if art:
         related = MIMEMultipart("related")
@@ -220,7 +231,27 @@ def send_password_reset_email(email: str, username: str, token: str, base_url: s
     _smtp_send(subject, html_body, plain_body, email, art="space")
 
 
-def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invite_url: str, locale: str) -> None:
+def _paragraph(text: str) -> str:
+    """Return a paragraph of a mail. *text* is HTML-escaped by the caller."""
+    return f'<p style="color:#33425c;margin:0 0 12px;">{text}</p>'
+
+
+def _small(text: str) -> str:
+    """Return a small paragraph of a mail. *text* is HTML-escaped by the caller."""
+    return f'<p style="color:#46566f;font-size:14px;margin:0 0 8px;">{text}</p>'
+
+
+def send_tribe_invitation_email(
+    email: str,
+    tribe_name: str,
+    inviter: str,
+    invite_url: str,
+    locale: str,
+    *,
+    member: dict[str, Any] | None = None,
+    app_url: str | None = None,
+    reply_to: str | None = None,
+) -> None:
     """Send a Tribe invitation with its one-time link to *email*.
 
     Args:
@@ -229,34 +260,107 @@ def send_tribe_invitation_email(email: str, tribe_name: str, inviter: str, invit
         inviter: Who sent the invitation (shown in the text).
         invite_url: The one-time invitation link.
         locale: Language of the mail.
+        member: Set when the person has a profile without a login: ``waiting`` (number of documents) and
+            ``providers`` (names of the sign-ins that can be connected). They get a text of their own.
+        app_url: Link to the app, when it is offered.
+        reply_to: Address of the inviter, so that questions reach a person.
     """
     from app.utils.i18n import translate
 
-    def t(key: str) -> str:
-        return translate(f"tribe_invite_mail.{key}", locale, tribe=tribe_name, inviter=inviter)
+    waiting = int((member or {}).get("waiting") or 0)
+    providers = (member or {}).get("providers") or []
+    either = translate("tribe_invite_mail.or", locale)
+    values = {
+        "tribe": tribe_name,
+        "inviter": inviter,
+        "count": str(waiting),
+        "providers": f" {either} ".join(providers),
+    }
+    escaped = {key: html.escape(value) for key, value in values.items()}
+    if member:
+        prefix = "member_"
+        text = ["member_body"]
+        if waiting:
+            text.append("member_waiting_one" if waiting == 1 else "member_waiting")
+        text.append("member_easy" if providers else "member_easy_no_provider")
+        small = ["member_footer"]
+    else:
+        prefix = ""
+        text = ["body", "what"]
+        small = ["footer_signup" if settings.multi_user_enabled and settings.allow_local_signup else "footer"]
+    if reply_to:
+        small.append("reply")
 
-    def h(key: str) -> str:
-        return translate(
-            f"tribe_invite_mail.{key}", locale, tribe=html.escape(tribe_name), inviter=html.escape(inviter)
-        )
+    def t(key: str, params: dict[str, str] = values) -> str:
+        return translate(f"tribe_invite_mail.{key}", locale, **params)
 
+    app_html, app_plain = "", []
+    if app_url:
+        link = f'<a href="{html.escape(app_url, quote=True)}" style="color:#1e40af;">{t("app_link")}</a>'
+        app_html = _paragraph(f"{t('app')} {link}")
+        app_plain = [f"{t('app')} {t('app_link')}: {app_url}"]
     html_body = _mail_html(
         art="invite",
         lang=locale,
-        heading=h("heading"),
-        content=(
-            f'<p style="color:#33425c;margin:0 0 12px;">{h("body")}</p>'
-            f'<p style="color:#33425c;margin:0 0 12px;">{h("what")}</p>'
-            + _mail_button(html.escape(invite_url, quote=True), h("button"))
-            + f'<p style="color:#46566f;font-size:14px;margin:0;">{h("footer")}</p>'
-        ),
+        heading=t(f"{prefix}heading", escaped),
+        content="".join(_paragraph(t(key, escaped)) for key in text)
+        + _mail_button(html.escape(invite_url, quote=True), t(f"{prefix}button", escaped))
+        + app_html
+        + "".join(_small(t(key, escaped)) for key in small),
     )
-    plain_body = f"{t('body')}\n\n{t('what')}\n\n{invite_url}\n\n{t('footer')}"
+    plain_body = "\n\n".join(
+        [*(t(key) for key in text), f"{t(f'{prefix}button')}: {invite_url}", *app_plain, *(t(key) for key in small)]
+    )
+    _smtp_send(t(f"{prefix}subject"), html_body, plain_body, email, art="invite", reply_to=reply_to)
+
+
+def send_app_code_email(email: str, code: str, app_url: str, server: str | None, locale: str) -> None:
+    """Send the one-time code that signs the app in (#1595).
+
+    Args:
+        email: The invited address.
+        code: The code as the member types it.
+        app_url: Where to get the app.
+        server: Address to type into the app, or ``None`` when it is the app's default.
+        locale: Language of the mail.
+    """
+    from app.utils.i18n import translate
+
+    def t(key: str, **params: str) -> str:
+        return translate(f"app_code_mail.{key}", locale, **params)
+
+    steps = ["step_open", *(["step_server"] if server else []), "step_sign_in", "step_code"]
+    link = f'<a href="{html.escape(app_url, quote=True)}" style="color:#1e40af;">{t("get_app")}</a>'
+    html_body = _mail_html(
+        art="invite",
+        lang=locale,
+        heading=t("heading"),
+        content=_paragraph(t("body"))
+        + '<p style="background:#eaf4fe;border-radius:6px;color:#10213f;font-size:32px;font-weight:700;'
+        f'letter-spacing:3px;margin:20px 0;padding:16px;text-align:center;">{html.escape(code)}</p>'
+        + '<ol style="color:#33425c;margin:0 0 16px;padding-left:22px;">'
+        + "".join(f"<li>{t(step, server=html.escape(server or ''))}</li>" for step in steps)
+        + "</ol>"
+        + _paragraph(f"{t('no_app')} {link}")
+        + _small(t("valid"))
+        + _small(t("ignore")),
+    )
+    numbered = "\n".join(f"{number}. {t(step, server=server or '')}" for number, step in enumerate(steps, 1))
+    plain_body = "\n\n".join([t("body"), code, numbered, f"{t('no_app')} {app_url}", t("valid"), t("ignore")])
     _smtp_send(t("subject"), html_body, plain_body, email, art="invite")
 
 
-def send_app_connected_email(email: str, admin: str, tribe_name: str, device_name: str, locale: str) -> None:
-    """Tell a member that a Tribe admin connected a phone for them (#1626).
+def send_app_connected_email(
+    email: str,
+    admin: str,
+    tribe_name: str,
+    device_name: str,
+    locale: str,
+    *,
+    stop_url: str | None = None,
+    by_code: bool = False,
+) -> None:
+    """Tell a member that a phone was connected to their documents (#1626, #1595).
 
     Args:
         email: Address from the member's profile.
@@ -264,24 +368,26 @@ def send_app_connected_email(email: str, admin: str, tribe_name: str, device_nam
         tribe_name: Display name of the Tribe.
         device_name: Name the phone gave itself; it is untrusted text.
         locale: Language of the mail.
+        stop_url: Link that disconnects the phone.
+        by_code: The phone was connected with the code from the mail, not by the admin.
     """
     from app.utils.i18n import translate
 
     values = {"admin": admin, "tribe": tribe_name, "device": device_name}
     escaped = {key: html.escape(value) for key, value in values.items()}
+    lines = ["body_code" if by_code else "body", "rights", "wrong_link" if stop_url else "wrong"]
 
     def t(key: str, params: dict[str, str]) -> str:
         return translate(f"app_connected_mail.{key}", locale, **params)
 
+    button = _mail_button(html.escape(stop_url, quote=True), t("stop", escaped)) if stop_url else ""
     html_body = _mail_html(
         art="invite",
         lang=locale,
         heading=t("heading", escaped),
-        content="".join(
-            f'<p style="color:#33425c;margin:0 0 12px;">{t(key, escaped)}</p>' for key in ("body", "rights", "wrong")
-        ),
+        content="".join(_paragraph(t(key, escaped)) for key in lines) + button,
     )
-    plain_body = "\n\n".join(t(key, values) for key in ("body", "rights", "wrong"))
+    plain_body = "\n\n".join([*(t(key, values) for key in lines), *([stop_url] if stop_url else [])])
     _smtp_send(t("subject", values), html_body, plain_body, email, art="invite")
 
 

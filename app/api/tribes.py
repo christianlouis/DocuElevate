@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
-from app.services import member_app_login, tribe_invitations
+from app.services import app_welcome, member_app_login, tribe_invitations
 from app.utils.i18n import detect_language
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
@@ -251,6 +251,12 @@ def create_invitation(
     return payload
 
 
+def _mail_address(db: Session, user_id: str) -> str | None:
+    """Return the address from a profile, or the user id when it is one."""
+    contact = db.query(UserProfile.contact_email).filter(UserProfile.user_id == user_id).scalar()
+    return next((str(value) for value in (contact, user_id) if value and _looks_like_email(str(value))), None)
+
+
 def _looks_like_email(value: str) -> bool:
     local, _, domain = value.partition("@")
     return bool(local) and "." in domain and " " not in value and len(value) <= 320
@@ -288,12 +294,18 @@ def _send_invitation_mail(
         from app.utils.local_auth import send_tribe_invitation_email
 
         tribe_name = tribe_invitations.tribe_name(db, invitation.tribe_id)
+        locale = app_welcome.preferred_locale(db, str(invitation.invitee_id), detect_language(request))
+        app_token = app_welcome.start(db, invitation, locale)
+        base = invitation_url(request, "").removesuffix(f"{tribe_invitations.INVITE_PATH}/")
         send_tribe_invitation_email(
             invitation.invitee_id,
             tribe_name,
             _display_name(request, actor_id),
             f"{invitation_url(request, token)}?m={tribe_invitations.mail_proof(token) or ''}",
-            detect_language(request),
+            locale,
+            member=app_welcome.mail_details(db, invitation),
+            app_url=f"{base}/go/app/{app_token}" if app_token else None,
+            reply_to=_mail_address(db, actor_id),
         )
         return True
     except Exception:  # noqa: BLE001 - the admin still gets the link to send by hand

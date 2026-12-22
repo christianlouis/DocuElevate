@@ -361,6 +361,13 @@ class Settings(BaseSettings):
             "not forward X-Forwarded-Proto headers correctly."
         ),
     )
+    mobile_app_url: Optional[str] = Field(
+        default=None,
+        description=(
+            "Public link to the mobile app (App Store or a public TestFlight link). When set, invitation mails to "
+            "members without a login offer the app and bring them in with a one-time code."
+        ),
+    )
     deployment_label: str = Field(
         default="",
         description=(

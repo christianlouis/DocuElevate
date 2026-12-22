@@ -140,6 +140,14 @@
 
   <!-- ── Alert banner ─────────────────────────────────────────────────────── -->
   <div aria-live="polite" aria-atomic="true">
+    <div x-show="folderCheck" x-cloak id="folder-check" tabindex="-1" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-blue-900" role="status">
+      <p class="font-semibold" x-text="folderCheck?.name"></p>
+      <p class="mt-1 break-words" x-text="folderCheck?.message"></p>
+      <div class="mt-3 flex flex-wrap gap-3" x-show="folderCheck?.template">
+        <button type="button" @click="useFolderTemplate()" :disabled="folderCheckingId !== null" class="break-all rounded-md bg-blue-600 px-4 py-2 text-left font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" x-text="integrationI18n.folderYes.replace('__template__', () => folderCheck?.template || '')"></button>
+        <button type="button" @click="folderCheck = null" class="rounded-md border border-gray-300 bg-white px-4 py-2 font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ _("folder_check.no") }}</button>
+      </div>
+    </div>
     <div x-show="alert.show && alert.type !== 'error'" x-transition class="mb-4" role="status">
       <div class="bg-green-50 border-green-400 text-green-800 border-l-4 p-4 rounded dark:bg-opacity-10">
         <p class="font-semibold" x-text="alert.title"></p>
@@ -380,6 +388,18 @@
                   </template>
                   {{ _("common.test") }}
                 </button>
+                <template x-if="FOLDER_CHECK_TYPES.includes(intg.integration_type)">
+                <button
+                  type="button"
+                  @click="checkFolders(intg)"
+                  :disabled="folderCheckingId === intg.id"
+                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                  style="min-height:36px;"
+                  :aria-label="`${integrationI18n.folderCheck} ${intg.name}`"
+                >
+                  <i class="fas mr-1" :class="folderCheckingId === intg.id ? 'fa-spinner fa-spin' : 'fa-folder-tree'" aria-hidden="true"></i>{{ _("folder_check.button") }}
+                </button>
+                </template>
                 <button
                   type="button"
                   @click="openEditModal(intg)"
@@ -1438,7 +1458,11 @@ print(response.json())</code></pre>
 </div>
 
 <script>
+const FOLDER_CHECK_TYPES = ['DROPBOX', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'S3', 'SFTP'];
 const integrationI18n = {
+  folderCheck: {{ _("folder_check.button") | tojson }},
+  folderYes: {{ _("folder_check.yes", template="__template__") | tojson }},
+  folderDone: {{ _("folder_check.done", template="__template__") | tojson }},
   ruleBlock: {{ _("integrations.rule_badge_block") | tojson }},
   ruleLevel: {{ _("integrations.rule_badge_level", level="__level__") | tojson }},
   ruleAllow: {{ _("integrations.rule_badge_allow") | tojson }},
@@ -1584,6 +1608,8 @@ function integrationsDashboard() {
 
     // Test saved
     testingId: null,
+    folderCheckingId: null,
+    folderCheck: null,
 
     get sources() {
       return this.integrations.filter(i => i.direction === 'SOURCE');
@@ -2121,6 +2147,9 @@ function integrationsDashboard() {
           return;
         }
         this.showAlert('success', integrationI18n.saved, wasEditing ? integrationI18n.updated : integrationI18n.added);
+        if (!wasEditing && data.direction === 'DESTINATION' && FOLDER_CHECK_TYPES.includes(data.integration_type)) {
+          this.checkFolders(data, true);
+        }
       } catch (err) {
         this.formError = `Network error: ${err.message || 'Unknown error'}. Please try again.`;
       } finally {
@@ -2169,6 +2198,49 @@ function integrationsDashboard() {
         this.testResult = { success: false, message: `Network error: ${err.message || 'Unknown error'}` };
       } finally {
         this.testing = false;
+      }
+    },
+
+    // Look at the folder names of a destination and offer a template (#1600). Quiet: only show a real suggestion.
+    async checkFolders(intg, quiet = false) {
+      this.folderCheckingId = intg.id;
+      this.folderCheck = null;
+      try {
+        const resp = await fetch(`/api/integrations/${intg.id}/folder-structure`, {
+          method: 'POST',
+          headers: authHeaders(false),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(resp.statusText);
+        if (quiet && !data.template) return;
+        this.folderCheck = { id: intg.id, name: intg.name, message: data.message, template: data.template };
+        this.$nextTick(() => document.getElementById('folder-check')?.focus());
+      } catch (err) {
+        if (!quiet) this.showAlert('error', intg.name, integrationI18n.networkError);
+      } finally {
+        this.folderCheckingId = null;
+      }
+    },
+
+    async useFolderTemplate() {
+      const { id, name, template } = this.folderCheck;
+      this.folderCheckingId = id;
+      try {
+        const resp = await fetch(`/api/integrations/${id}/folder-template`, {
+          method: 'PUT',
+          headers: authHeaders(true),
+          body: JSON.stringify({ folder: template }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(resp.statusText);
+        const idx = this.integrations.findIndex(i => i.id === id);
+        if (idx !== -1) this.integrations.splice(idx, 1, data);
+        this.folderCheck = null;
+        this.showAlert('success', name, integrationI18n.folderDone.replace('__template__', () => template));
+      } catch (err) {
+        this.showAlert('error', name, integrationI18n.networkError);
+      } finally {
+        this.folderCheckingId = null;
       }
     },
 

@@ -120,6 +120,10 @@ As an alternative to SSO, users can log in by scanning a QR code displayed in th
 
 > **Note:** QR login requires an HTTPS server and an explicitly selected server origin; custom URL schemes are not accepted for challenge claims.
 
+### Code from a mail
+
+Invited members without a sign-in of their own can use a one-time code from a mail ([User Guide](UserGuide.md)). The code is typed on the server's sign-in page (`/app-login`), which the app opens in its own browser window, so the token comes back the same way as with SSO. There is deliberately no `docuelevate://` link in the mail: another app could register that scheme and catch it. The server offers this only when `MOBILE_APP_URL` is set.
+
 ### Auto-generated Mobile Token
 
 When the mobile app completes login it automatically creates a named API token (`"Mobile App – <device name>"`) via `POST /api/mobile/generate-token`.  This token:

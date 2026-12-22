@@ -9,6 +9,7 @@ from app.views.admin import router as admin_router
 from app.views.admin_tribes import router as admin_tribes_router
 from app.views.admin_users import router as admin_users_router
 from app.views.api_tokens import router as api_tokens_router
+from app.views.app_login import router as app_login_router  # App sign-in with a mailed code (#1595)
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
@@ -97,6 +98,7 @@ router.include_router(privacy_rules_router)  # Owner-controlled document privacy
 router.include_router(tribes_router)  # Tenant-safe family/team spaces
 router.include_router(qr_login_router)  # QR code mobile login page
 router.include_router(imap_accounts_router)  # Per-user IMAP ingestion accounts
+router.include_router(app_login_router)  # App sign-in with a mailed code (#1595)
 router.include_router(invite_router)  # Tribe invitation page (#1594)
 router.include_router(trash_router)  # Trash for deleted documents (#1706)
 router.include_router(paperless_import_router)  # Paperless-ngx archive import (#1708)

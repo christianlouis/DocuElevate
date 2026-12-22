@@ -81,6 +81,7 @@ when it has something for you:
 | **Check documents** | when documents failed, wait for review or were not filed everywhere, or a destination is paused | the work list with the most documents (`/attention/review`, `/attention/failed` or `/attention/delivery`) |
 | **Upload** | always | the upload page |
 | **Find a document** | when full text search is set up | a search field that opens the search page |
+| **New year, new folder?** | from 1 December, when a destination files under a fixed year | the page where you let the folder follow the year or keep it (`/account/places`), see [Folder templates](FolderTemplates.md) |
 | **Where are my documents?** | always | the list of folders your documents are filed in (`/account/places`) |
 | **Manage Tribe** | when you are an admin of a Tribe | your Tribe's inbox when documents wait for an assignment, else its management page; with several Tribes the list of them |
 | **Prepare taxes** | January to July, when tax and deadlines are switched on | last year's tax folder |
@@ -632,6 +633,14 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 **Members without a sign-in.** Someone can be a member with documents and destinations before they ever sign in. The member list then says "no sign-in yet". **Give access** sends that person an invitation mail. They open the link and continue with Google or Apple; from then on that sign-in opens the existing profile. Their Google or Apple address may differ from the invited address. It is used only for signing in: DocuElevate does not store it and keeps sending mails to the address of the profile. Only the link in the mail can do this, not the link a Tribe admin copies, so nobody else can take over the profile. It needs Google or Apple sign-in on this instance ([setup](SocialLoginSetup.md)) and working mail.
 
 **The app for members without a sign-in.** A Tribe admin can connect the iPhone app for such a member: **Manage Tribe → Connect app → Show QR code**. On the member's phone, open the app, choose "Sign in with QR code" and scan it. The code works once, for two minutes. The app then shows that member's documents, answers questions about them and adds new ones. It cannot change settings, create tokens, manage the Tribe or delete the account, and it does not show documents of protection level E. The member gets a mail about it. The admin sees the phones connected this way on the same page and can disconnect them. Whoever can sign in connects their phone themselves under **Account → Devices**.
+
+**What an invited member gets by mail.** A member whose profile exists already gets a mail in their own language: who invites them, how many documents are waiting (only the number, no titles or senders) and one button. Replies go to the inviter. If the server knows where the app is (`MOBILE_APP_URL`), three more steps follow:
+
+1. The mail also links to the app.
+2. A few minutes after the first tap on that link, a second mail brings a code. In the app, tap "Sign in", then "I have a code from an email", and enter it. The code works once, for 30 minutes; a new one can be requested in the same place. It gives the same limited rights as the QR code above and does not sign in a browser.
+3. A last mail says that a phone was connected, with a button to disconnect it.
+
+Whoever does not use the code gets one new code after three days, then no more mails. Codes stop working when the invitation is withdrawn or expired, or once the member has a sign-in of their own.
 
 **Colours for people.** In a Tribe every person has their own colour. You see it next to the name on the Tribe page and as a band on separator sheets printed for that person, so in a paper stack you see at once whose post comes next. A Tribe admin changes colours on the Tribe page under **Members**. A black-and-white printer works as well: the name is always printed on the sheet.
 

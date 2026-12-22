@@ -18,6 +18,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
     deliver_context_file,
     withdraw_agent_sidecars,
 )
+from app.tasks.app_welcome import send_due_app_codes  # noqa: F401
 from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
@@ -233,6 +234,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.sftp_intake.ingest_sftp_uploads",
         "schedule": 30.0,
         "options": {"expires": 25},
+    },
+    # App codes for invited members (#1595); does nothing while MOBILE_APP_URL is empty
+    "send-due-app-codes": {
+        "task": "app.tasks.app_welcome.send_due_app_codes",
+        "schedule": crontab(minute="*/1"),
+        "options": {"expires": 50},
     },
     "purge-trash-daily": {
         "task": "app.tasks.trash_purge.purge_trash",
