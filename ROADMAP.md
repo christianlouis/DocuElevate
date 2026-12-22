@@ -92,7 +92,6 @@ the next one in the maintainer's order.
 | 2 | #1604 Clean up the backlog (in progress) | A quarter of the documents lack metadata or an embedding |
 | 3 | #1147 Privacy matrix inside a Tribe (in progress) | Proof before a second person logs in |
 | 4 | #1735 Prefer existing correspondents, document types and tags in AI extraction | Ready; keeps one spelling per sender and type instead of near-duplicates |
-| 5 | #1632 Bank lines from statement PDFs and CSV, #1630 Monthly fetch checklist per account | Ready since the accounts list (#1629) is done; the base for the tax adviser groundwork |
 | 6 | #1577 Protection levels | Ready; the limit for agents. #1578 (companion file) and #1560 (MCP server) are built except for the parts that need it |
 | 7 | #1605 Destinations per document type | Ready; rules decide what goes where |
 | 8 | #1557 Own mail address through inbound webhooks | Ready; Postmark first, because the scanner already uses it |
@@ -106,9 +105,7 @@ the next one in the maintainer's order.
 | Issue | Note |
 |---|---|
 | #1578 Companion file, #1560 MCP server: the remaining parts | After #1577 |
-| #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design and #1632; #1618 builds on it |
-| #1631 Browser extension guides the monthly download, #1633 Direct bank connection | #1631 needs a design. #1633 after #1632: an account data service with your own key first (Enable Banking), FinTS second, once the product registration is back |
-| #1622 DATEV file export for the tax adviser | Built (#1696); waits for a real import into Unternehmen online and the check against the official schema |
+| #1624 Belege und Steuer: use it once for real | Everything is built (#1796, #1809). The epic stays open until the maintainer has closed one month in the receipts session and made one tax adviser package |
 | #1587 Daily mail with open questions, #1588 The app as a chat (push with answer buttons) | #1587 after #1586, #1588 after #1626 |
 | #1498 App crash reporting | Built (#1658); waits for the release configuration and a check on a device |
 
@@ -130,13 +127,12 @@ is.
 | #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
 | #1513 | Restore drill: bring production back from backup once, and time it | Kernjob | high |
-| #1593 | Give a login to a Tribe member who exists only as a profile | Mitglieder an Bord | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
-| #1615 | Run the lite image smoke test in CI | Selbstbetrieb | medium |
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
 | #1791 | Privacy rules in plain language, judged by AI | Später | low |
+| #1805 | Let connected assistants read which payments lack a receipt | Später | low |
 <!-- /generated:waiting -->
 
 ## What is deliberately not built
@@ -198,74 +194,55 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 7 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1538. Open: 3 in progress, 1 ready, 1 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1540 | Paperless-ngx companion: preset and guide for DocuElevate in front of Paperless | ready | high |
-| #1613 | Make database migrations work on SQLite for lite upgrades | ready | high |
-| #1747 | Restore missing creation times in the audit log and 27 other tables | ready | high |
-| #1541 | Local AI: test Ollama models on the evaluation sets and document what works | ready | medium |
-| #1729 | Keep the Dropbox app secret on the server during sign-in | ready | medium |
-| #1736 | Deliver a complete rescan to Paperless-ngx 3 as a new version of the old document | ready | medium |
-| #1777 | Home install: plain words after the first upload, real folder check, no Gravatar | ready | medium |
+| #1663 | Verify a common recovery point for PostgreSQL and document storage | in progress | high |
+| #1747 | Restore missing creation times in the audit log and 27 other tables | in progress | high |
+| #1541 | Local AI: test Ollama models on the evaluation sets and document what works | in progress | medium |
+| #1800 | Read phone photos at home: RapidOCR as a local OCR engine | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
-| #1615 | Run the lite image smoke test in CI | needs decision | medium |
-| #1663 | Verify a common recovery point for PostgreSQL and document storage | needs concept | high |
 | #1664 | Define a volume-only restore into an isolated test namespace | needs concept | high |
-| #1134 | Make a fresh Docker install complete, guided, and multi-user safe | needs concept | medium |
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 1 in progress, 1 ready, 1 blocked, 2 needs concept.
+Epic: #1583. Open: 3 in progress, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | in progress | high |
-| #1605 | Destinations per document type: keep a class of documents out of a destination | ready | high |
+| #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | in progress | medium |
+| #1775 | Second Brain: action notes and one condensed note per contract and project | in progress | low |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
-| #1564 | Projects as a third axis: assignment, learning, extra project destinations, guests through shared storage | needs concept | medium |
-| #1775 | Second Brain: action notes and one condensed note per contract and project | needs concept | low |
 
 ### Belege und Steuer
 
-Epic: #1624. Open: 4 ready, 2 blocked, 2 needs concept.
+Epic: #1624. Open: .
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1630 | Monthly fetch checklist: per account, where to go and what to download | ready | high |
-| #1632 | Read bank lines from statement PDFs and CSV exports | ready | medium |
-| #1633 | Connect a bank account directly: an account data service with your own key first, FinTS second | ready | medium |
-| #1781 | Fetch PDF statements from the bank over FinTS | ready | medium |
-| #1618 | Give solo self-employed users a tax adviser package with receipts matched to bank statements and a list of missing receipts | blocked | medium |
-| #1622 | DATEV file export: hand a year's business receipts with their structure to the tax adviser | blocked | medium |
-| #1606 | Shoebox to tax adviser: bank statements as a source and matching receipts to payments | needs concept | medium |
-| #1631 | Browser extension: guide the monthly statement download and upload the file automatically | needs concept | medium |
 
 ### Mitglieder an Bord
 
-Epic: #1603. Open: 6 ready, 1 needs decision, 2 needs concept.
+Epic: #1603. Open: 4 in progress, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1594 | Keep the Tribe invitation through sign-in with a public invitation page | ready | high |
-| #1597 | Show invited members a three-card welcome instead of the eight-step setup wizard | ready | high |
-| #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | ready | medium |
-| #1598 | Tell every user in plain words where their documents are stored | ready | medium |
-| #1600 | Check the folder structure when a destination is created and suggest a template | ready | medium |
-| #1601 | Warn in December when a destination still writes into a fixed year folder | ready | low |
-| #1593 | Give a login to a Tribe member who exists only as a profile | needs decision | high |
+| #1593 | Give a login to a Tribe member who exists only as a profile | in progress | high |
+| #1595 | Welcome mails for invited members: explain DocuElevate, get the app, sign in with one tap | in progress | medium |
+| #1600 | Check the folder structure when a destination is created and suggest a template | in progress | medium |
+| #1601 | Warn in December when a destination still writes into a fixed year folder | in progress | low |
 | #1607 | Ask new users where their documents are and how they want to file, then set things up from the answers | needs concept | medium |
 | #1611 | Run the onboarding interview as a voice conversation through the user's own assistant | needs concept | low |
 
 ### Ohne Login
 
-Epic: #1591. Open: 2 ready, 4 blocked.
+Epic: #1591. Open: 1 ready, 4 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1586 | Answer a single open question from a link without signing in | ready | high |
-| #1626 | Let a Tribe admin connect the app for a member without a password | ready | medium |
 | #1587 | Send one daily mail with all open questions and answer links | blocked | high |
 | #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 | #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
@@ -283,13 +260,14 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 3 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
 | #1535 | Publish one measured quality figure on an open test set | ready | medium |
 | #1722 | Fix the narrow documents table and the German-only upload queue | ready | medium |
+| #1801 | Upload queue panel shows German texts in every language | ready | medium |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
@@ -316,9 +294,9 @@ Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 ### Später
 
-Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 1 needs decision, 11 needs concept, 27 parked.
+Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 needs concept, 27 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761, #1791
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761, #1791, #1804, #1805, #1806
 <!-- /generated:milestones -->
 
 ## Already done
