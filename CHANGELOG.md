@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.41 (2026-12-22)
+
+### Bug Fixes
+
+- **ui**: Keep local times while the first document is processed
+  ([#1785](https://github.com/christianlouis/DocuElevate/pull/1785),
+  [`8efbb1d`](https://github.com/christianlouis/DocuElevate/commit/8efbb1d66a3bdce9f9a3d42d0dc1c8002deea8d0))
+
+
 ## v0.274.40 (2026-12-22)
 
 ### Bug Fixes
