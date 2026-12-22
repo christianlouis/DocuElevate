@@ -62,6 +62,7 @@
   "image_description.setting_max_pages": "Maximum pages sent as images for one picture description (default 4).",
   "image_description.setting_model": "Vision model for picture descriptions. Empty uses the model of the document's AI quality level.",
   "image_description.described": "No readable text found. An AI model described the pictures instead.",
+  "image_description.no_vision": "No readable text found, and the configured AI model {model} cannot read pictures. Choose a vision model for picture descriptions in the settings.",
   "image_description.no_answer": "No readable text found, and the picture description gave no usable answer.",
   "image_description.failed": "No readable text found, and the picture description failed.",
   "text_repair.label": "Repair unreadable text",

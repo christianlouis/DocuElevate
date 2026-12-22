@@ -27,6 +27,7 @@
   "image_description.setting_max_pages": "Höchstzahl der Seiten, die für eine Bildbeschreibung als Bilder gesendet werden (Standard 4).",
   "image_description.setting_model": "Bildmodell für Bildbeschreibungen. Leer heißt: das Modell der KI-Qualitätsstufe des Dokuments.",
   "image_description.described": "Kein lesbarer Text gefunden. Ein KI-Modell hat stattdessen die Bilder beschrieben.",
+  "image_description.no_vision": "Kein lesbarer Text gefunden, und das eingestellte KI-Modell {model} kann keine Bilder lesen. Wähle in den Einstellungen ein Bildmodell für Bildbeschreibungen.",
   "image_description.no_answer": "Kein lesbarer Text gefunden, und die Bildbeschreibung lieferte keine brauchbare Antwort.",
   "image_description.failed": "Kein lesbarer Text gefunden, und die Bildbeschreibung ist fehlgeschlagen.",
   "text_repair.label": "Unlesbaren Text reparieren",

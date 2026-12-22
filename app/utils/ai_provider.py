@@ -374,6 +374,15 @@ class OllamaProvider(AIProvider):
         self._api_key = "ollama"  # Ollama has no key; the shared limiter needs a label.
         self._url = f"{base_url.strip().rstrip('/').removesuffix('/v1')}/api/chat"
 
+    def sees_images(self, model: str) -> bool:
+        """Return whether the model accepts pictures. True when Ollama does not say (older versions)."""
+        import httpx
+
+        response = httpx.post(self._url.removesuffix("chat") + "show", json={"model": model}, timeout=10.0)
+        response.raise_for_status()
+        capabilities = response.json().get("capabilities")
+        return "vision" in capabilities if isinstance(capabilities, list) else True
+
     def chat_completion(
         self,
         messages: List[Dict[str, str]],

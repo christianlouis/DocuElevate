@@ -9,6 +9,7 @@ Errors carry a code such as ``email_taken`` in ``detail``; the page holds the tr
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -115,7 +116,10 @@ def _check_local(base_url: str, model: str) -> dict[str, str]:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="local_unreachable") from exc
     if model not in names and f"{model}:latest" not in names:
         raise HTTPException(status_code=422, detail="local_model_missing")
-    return {"ollama_base_url": url, "ai_model": model, "ai_provider": "ollama"}
+    values = {"ollama_base_url": url, "ai_model": model}
+    if importlib.util.find_spec("onnxruntime") is not None:
+        values["embedding_provider"] = "local"  # Otherwise search by meaning would need a cloud service.
+    return {**values, "ai_provider": "ollama"}
 
 
 def _check_key(provider: str, model: str, api_key: str) -> dict[str, str]:

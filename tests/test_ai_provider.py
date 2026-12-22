@@ -490,6 +490,16 @@ class TestOllamaProvider:
         with patch("httpx.post", return_value=_ollama_response(content=None)), pytest.raises(ValueError):
             OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
 
+    @pytest.mark.parametrize(
+        ("body", "expected"),
+        [({"capabilities": ["completion", "vision"]}, True), ({"capabilities": ["completion"]}, False), ({}, True)],
+    )
+    def test_sees_images(self, body, expected):
+        answer = httpx.Response(200, json=body, request=httpx.Request("POST", "http://ollama:11434/api/show"))
+        with patch("httpx.post", return_value=answer) as post:
+            assert OllamaProvider("http://ollama:11434").sees_images("m") is expected
+        assert post.call_args.args[0] == "http://ollama:11434/api/show"
+
     def test_answer_cut_at_the_limit_is_logged(self, caplog):
         with patch("httpx.post", return_value=_ollama_response(done_reason="length")), caplog.at_level("WARNING"):
             OllamaProvider().chat_completion([{"role": "user", "content": "hi"}], "m")
