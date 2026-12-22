@@ -2850,6 +2850,31 @@ class ProjectDocument(Base):
     decided_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class AgentNote(Base):
+    """A Markdown note DocuElevate keeps up to date in one destination (#1775).
+
+    ``note_key`` is ``action:<file id>``, ``contract:<id>`` or ``project:<id>:<year>``. ``file_name`` never changes
+    once written, so the note is updated in place. ``content_hash`` is the hash of the text last delivered.
+    ``ai_text`` is the summary of the AI; ``ai_hash`` stands for the facts it was made from and ``ai_sources`` is a
+    JSON list of the documents it used, so the text is dropped when one of them may no longer be shown.
+    """
+
+    __tablename__ = "agent_notes"
+    __table_args__ = (UniqueConstraint("integration_id", "note_key", name="uq_agent_notes_integration_key"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="CASCADE"), nullable=False, index=True)
+    note_key = Column(String(80), nullable=False)
+    file_name = Column(String(255), nullable=False)
+    content_hash = Column(String(64), nullable=True)
+    ai_text = Column(Text, nullable=True)
+    ai_hash = Column(String(64), nullable=True)
+    ai_model = Column(String(120), nullable=True)
+    ai_sources = Column(Text, nullable=True)
+    ai_created_at = Column(DateTime(timezone=True), nullable=True)
+    written_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class UserContextProfile(Base):
     """What an agent needs to sort a person's documents (#1579): calendar, employer, business, objects.
 

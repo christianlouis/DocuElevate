@@ -4728,5 +4728,22 @@
   "places.year_keep": "Diesen Ordner behalten",
   "places.year_error": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
   "start.task.fixed_year": "Neues Jahr, neuer Ordner?",
-  "start.task.fixed_year_desc": "Ein Ziel legt noch unter einem festen Jahr ab."
+  "start.task.fixed_year_desc": "Ein Ziel legt noch unter einem festen Jahr ab.",
+  "integrations.notes_actions": "Eine Notiz zu jedem Dokument schreiben, bei dem du etwas tun musst",
+  "integrations.notes_actions_hint": "Zahlungen, Fristen und Kündigungstermine. Wenn du sie als erledigt markierst, steht das auch in der Notiz.",
+  "integrations.notes_summaries": "Eine Übersicht pro Vertrag und pro Projekt und Jahr schreiben",
+  "integrations.notes_folder": "Ordner für die Notizen",
+  "integrations.notes_folder_hint": "Leer: ein Ordner für Notizen im Ordner dieses Ziels.",
+  "integrations.notes_ai": "KI-Text in den Übersichten",
+  "integrations.notes_ai_off": "Kein KI-Text",
+  "integrations.notes_ai_sample": "Nur in den ersten 5 Übersichten, zum Ausprobieren",
+  "integrations.notes_ai_on": "In jeder Übersicht",
+  "integrations.notes_new_only": "Neue Dokumente nehmen ab heute teil. Für ältere erst speichern und dann hier zählen:",
+  "integrations.notes_days": "Dokumente der letzten Tage",
+  "integrations.notes_count": "Zählen",
+  "integrations.notes_start": "Diese Notizen schreiben",
+  "integrations.notes_plan": "__ACTIONS__ Notizen zu Dokumenten, __CONTRACTS__ Verträge, __PROJECTS__ Projektjahre. __NEW__ sind neu oder geändert, __AI__ bekommen einen KI-Text.",
+  "integrations.notes_queued": "Die Notizen werden geschrieben, höchstens 100 auf einmal und der Rest stündlich.",
+  "integrations.notes_invalid": "Bitte prüfe die Einstellungen für Notizen. Der Ordner ist ein einfacher Pfad ohne Platzhalter und Sonderzeichen.",
+  "integrations.notes_folder_only": "Notizen brauchen ein Ziel, das Dateien in Ordnern ablegt."
 }
