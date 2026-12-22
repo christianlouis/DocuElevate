@@ -376,19 +376,27 @@ def _validate_folder_template(
 
 
 def _checked_document_rule(direction: str, config: dict[str, Any] | None, locale: str | None) -> dict[str, Any] | None:
-    """Return *config* with a checked rule for document kinds (#1605); a rule that says nothing is dropped."""
-    from app.utils.destination_rules import RULE_KEY, DocumentRuleError, clean_rule
+    """Return *config* with checked limits for document kinds and levels (#1605); empty ones are dropped."""
+    from app.utils.destination_rules import LEVEL_KEY, LEVEL_LIMITS, RULE_KEY, DocumentRuleError, clean_rule
 
-    if not config or RULE_KEY not in config:
+    if not config or not {RULE_KEY, LEVEL_KEY} & set(config):
         return config
     result = dict(config)
-    raw = result.pop(RULE_KEY)
-    if raw is None:
+    raw, limit = result.pop(RULE_KEY, None), result.pop(LEVEL_KEY, None)
+    if raw is None and limit in (None, ""):
         return result
     if direction != IntegrationDirection.DESTINATION:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.rule_destination_only", locale)
         )
+    if limit not in (None, ""):
+        if limit not in LEVEL_LIMITS:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.rule_level_invalid", locale)
+            )
+        result[LEVEL_KEY] = limit
+    if raw is None:
+        return result
     try:
         rule = clean_rule(raw)
     except DocumentRuleError as exc:
