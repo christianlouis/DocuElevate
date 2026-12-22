@@ -21,6 +21,7 @@ from sqlalchemy.orm import Query, Session
 from app.models import DocumentFact, FactBackfillJob, FileRecord
 from app.utils.ai_consent import ai_enabled_file_condition, ai_enabled_for_file, ai_owner_scope
 from app.utils.ai_quality import levels, model_for
+from app.utils.ai_training import ai_file_scope
 from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_facts
 from app.utils.user_ai import build_user_provider, effective_ai_config
 
@@ -134,7 +135,7 @@ def facts_for(record: FileRecord) -> list[dict[str, Any]] | None:
         return None
     metadata = _metadata(record)
     own = effective_ai_config(record.owner_id, tribe_id=record.tribe_id)
-    with ai_owner_scope(record.owner_id):
+    with ai_owner_scope(record.owner_id), ai_file_scope(record.id):
         if own:
             provider, model = build_user_provider(own), own["model"]
         else:

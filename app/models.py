@@ -1560,6 +1560,9 @@ class UserProfile(Base):
     # Per-account AI switch (migration 079). NULL = instance default (AI_PROCESSING_DEFAULT_ENABLED).
     # False = no document text or page image of this account goes to an AI or cloud OCR provider.
     ai_processing_enabled = Column(Boolean, nullable=True)
+    # The account allows the instance key whose provider account shares data for training (#1555), for
+    # documents that are only its own. NULL/False = the key without training (OPENAI_NO_TRAINING_API_KEY).
+    ai_training_allowed = Column(Boolean, nullable=True)
     # Bring your own AI key (migration 080): provider ("openai" | "anthropic"), chosen model and the
     # API key encrypted with app.utils.encryption. All three set = the account's AI calls use them.
     ai_byok_provider = Column(String(20), nullable=True)

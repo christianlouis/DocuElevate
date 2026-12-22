@@ -17,6 +17,7 @@ from typing import Any, Iterable
 import requests
 
 from app.config import settings
+from app.utils.ai_training import ai_file_scope
 from app.utils.similarity import embedding_signature, generate_embeddings, local_embeddings_active
 
 logger = logging.getLogger(__name__)
@@ -357,7 +358,8 @@ class QdrantVectorIndex:
                 len(batch),
                 sum(max(1, chunk.token_end - chunk.token_start) for chunk in batch),
             )
-            vectors.extend(generate_embeddings([chunk.text for chunk in batch]))
+            with ai_file_scope(file_record.id):
+                vectors.extend(generate_embeddings([chunk.text for chunk in batch]))
         if len(vectors) != len(chunks):
             raise VectorIndexError("Embedding provider returned an unexpected number of vectors")
         self.ensure_collection(len(vectors[0]))

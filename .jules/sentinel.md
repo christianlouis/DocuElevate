@@ -413,3 +413,11 @@ with the banking PIN. Found by a test before release.
 **Learning:** `SecretStr` protects a value only after validation succeeded.
 **Prevention:** Routes that take a secret use a route class that drops `input` from validation errors
 (`_NoEchoRoute` in `app/api/bank_connections.py`).
+
+## 2026-12-22 - Research answers told admins how many private documents match (#1147)
+**Vulnerability:** For an instance admin the full-text part of a research question searched the whole index. The hits were
+filtered afterwards, but the reported number of matches also counted private documents of other people.
+**Learning:** A count is content too, and a branch on `session["user"]["is_admin"]` widens access without going through
+`apply_owner_filter`.
+**Prevention:** Pass the accessible ids to the search service for every account in multi-user mode.
+`tests/test_privacy_live_e2e.py` checks the search surfaces with real Meilisearch and Qdrant and an admin as the other person.

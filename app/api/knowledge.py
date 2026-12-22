@@ -623,9 +623,8 @@ def _keyword_research_results(
         from app.utils.meilisearch_client import search_documents
 
         keyword_query = _research_keyword_query(query)
-        user = request.session.get("user")
-        requires_owner_scope = settings.multi_user_enabled and not (isinstance(user, dict) and user.get("is_admin"))
-        if requires_owner_scope:
+        if settings.multi_user_enabled:
+            # Also for admins: the index-wide total would count other people's private documents.
             accessible_ids = [
                 row[0]
                 for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()

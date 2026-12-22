@@ -16,6 +16,7 @@ from app.auth import require_login
 from app.database import get_db
 from app.models import FileRecord
 from app.utils.agent_access import require_content, token_withholds_content
+from app.utils.ai_training import ai_file_scope
 from app.utils.similarity import embedding_signature, signature_matches_condition, signature_stale_condition
 from app.utils.user_scope import apply_owner_filter
 
@@ -223,7 +224,8 @@ def trigger_compute_embedding(
         file_record.embedding = None
         db.flush()
 
-        embedding = generate_embedding(file_record.ocr_text)
+        with ai_file_scope(file_record.id):
+            embedding = generate_embedding(file_record.ocr_text)
         file_record.embedding = json.dumps(embedding)
         file_record.embedding_model = embedding_signature()
         db.commit()

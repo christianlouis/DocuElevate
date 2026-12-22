@@ -1141,6 +1141,7 @@ An editor can repeat the last level or move up one step per explicit request. A 
 | **Variable**          | **Description**                                  | **Default**                      |
 |-----------------------|--------------------------------------------------|----------------------------------|
 | `OPENAI_API_KEY`      | OpenAI API key.                                  | *(required)*                     |
+| `OPENAI_NO_TRAINING_API_KEY` | Second key without data sharing for training, see [AI processing per account](#ai-processing-per-account). | *(empty)* |
 | `OPENAI_BASE_URL`     | API base URL. Change for compatible proxies.     | `https://api.openai.com/v1`      |
 
 ```bash
@@ -1603,6 +1604,19 @@ Every Celery task that receives a `file_id` or `owner_id` also checks the switch
 - `instance`: a separate key for the instance's own AI endpoint, with an optional model or alias (for example a LiteLLM key and alias that route one Tribe to another provider account or another data-sharing setting). Only instance admins can set or remove it.
 
 When an account belongs to several Tribes with a key, the file's Tribe wins, then the personal Tribe, then the Tribe joined first. The key is stored encrypted and only a short hint is returned. Embeddings keep using the instance model. `/data-processors` lists a Tribe's own provider account.
+
+**With or without training.** `OPENAI_API_KEY` can belong to a provider account that shares data for training (for example for free tokens). Set `OPENAI_NO_TRAINING_API_KEY` to a second key for the same endpoint without data sharing (with LiteLLM: a second virtual key whose aliases lead to a provider project without sharing). From then on every AI call and every embedding uses the second key. `OPENAI_API_KEY` is used only for a document that belongs to one account alone, and only if that account ticked *My documents may be used to train AI models* under **Account → Privacy and AI**:
+
+| Document | Key |
+| --- | --- |
+| Only for an account that allowed training | `OPENAI_API_KEY` |
+| Of any other account | `OPENAI_NO_TRAINING_API_KEY` |
+| Waiting in a Tribe inbox, open question in the recipient check, or no owner | `OPENAI_NO_TRAINING_API_KEY` |
+| For several people (recipients from a separator sheet, the Tribe inbox or the carve-out) | `OPENAI_NO_TRAINING_API_KEY` |
+| From a source marked *Several people use this source* (*Integrations → edit source → Advanced options*, `"ai_training": false`) | `OPENAI_NO_TRAINING_API_KEY` |
+| Search queries, document chat, research and everything else that is not about one document | `OPENAI_NO_TRAINING_API_KEY` |
+
+When this cannot be read, the key without training is used. If a document is given to someone else, later calls follow the new owner. An account's or Tribe's own key still comes first; for those the owner of the key decides about training with the provider. The second key applies to `AI_PROVIDER` `openai`, `azure` and `litellm` and to API embeddings, which are the places that use `OPENAI_API_KEY`. Other providers have only one key. While `OPENAI_NO_TRAINING_API_KEY` is empty, nothing changes.
 
 **Managing Tribes.** The instance admin creates a shared Tribe (for example a family) on `/admin/tribes` and names its first admin; there they can also add or remove accounts directly and set the `instance` key. API: `GET/POST /api/admin/tribes`, `POST /api/admin/tribes/{id}/members`, `DELETE /api/admin/tribes/{id}/members/{user_id}` (instance admins only, audited as `tribe.*`). Personal Tribes and the intake quarantine are not listed. Whoever administers a Tribe manages it on `/tribe` (members and roles, invitations, the AI default, the rule for shared sources and the Tribe's own provider key). When the invitee is an email address and SMTP (`EMAIL_HOST`) is configured, the invitation link is also sent by mail (in the inviter's language; `send_email: false` turns it off); the link is always shown once to the Tribe admin as well. `/tribe` opens the only managed Tribe directly; `/account/tribes` (formerly `/account/teams`, which redirects) links there for Tribe admins, and the start page shows Tribe admins a **Manage Tribe** card with the number of documents waiting in the Tribe inbox. The management page has a **Print separator sheets** button.
 

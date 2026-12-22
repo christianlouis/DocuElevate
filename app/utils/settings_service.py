@@ -754,6 +754,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "openai_no_training_api_key": {
+        "category": "AI Services",
+        "description": (
+            "Second key for the same endpoint as OPENAI_API_KEY, from a project without data sharing for training. "
+            "When set, every AI call and embedding uses it, except for documents that belong only to an account that "
+            "allowed training. Empty = OPENAI_API_KEY is used for everything."
+        ),
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
     "openai_base_url": {
         "category": "AI Services",
         "description": "API base URL – override for Azure endpoints, local proxies, or LiteLLM (default: https://api.openai.com/v1)",

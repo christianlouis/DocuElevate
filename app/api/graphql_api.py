@@ -180,6 +180,7 @@ def _user_from_profile(profile: UserProfile) -> UserType:
 _SENSITIVE_SETTING_KEYS: frozenset[str] = frozenset(
     {
         "openai_api_key",
+        "openai_no_training_api_key",
         "azure_ai_key",
         "session_secret",
         "database_url",

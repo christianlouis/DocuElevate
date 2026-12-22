@@ -35,6 +35,23 @@
     <p class="mt-2 text-xs text-amber-700 dark:text-amber-400" x-show="!form.ai_processing_enabled">
       {{ _("profile.ai_off_effects") }}
     </p>
+    <div x-show="trainingAvailable && form.ai_processing_enabled" x-cloak class="mt-3">
+      <label for="ai-training-toggle" class="flex items-start gap-3 cursor-pointer" style="min-height:44px;">
+        <input
+          id="ai-training-toggle"
+          type="checkbox"
+          x-model="form.ai_training_allowed"
+          @change="save('ai_training_allowed')"
+          :disabled="saving"
+          class="mt-1 h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+          aria-describedby="ai-training-hint"
+        />
+        <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ _("profile.ai_training_label") }}</span>
+      </label>
+      <p id="ai-training-hint" class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        {{ _("profile.ai_training_hint") }}
+      </p>
+    </div>
     <p class="mt-2 text-xs" role="status" :class="statusError ? 'text-red-600' : 'text-green-700 dark:text-green-400'"
        x-text="statusText"></p>
     <p class="mt-2 text-xs">
@@ -281,7 +298,8 @@
 <script>
 function aiProcessingSwitch() {
   return {
-    form: { ai_processing_enabled: true },
+    form: { ai_processing_enabled: true, ai_training_allowed: false },
+    trainingAvailable: false,
     saving: false,
     statusText: '',
     statusError: false,
@@ -293,31 +311,35 @@ function aiProcessingSwitch() {
       try {
         const res = await fetch('/api/profile');
         if (!res.ok) return;
-        const data = await res.json();
-        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
+        this._apply(await res.json());
       } catch (_e) { /* ignore */ }
     },
     _csrf() {
       return document.cookie.split('; ').find(r => r.startsWith('csrf_token='))?.split('=')[1];
     },
-    async save() {
+    _apply(data) {
+      this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
+      this.form.ai_training_allowed = data.ai_training_allowed === true;
+      this.trainingAvailable = data.ai_training_choice_available === true;
+    },
+    async save(field = 'ai_processing_enabled') {
       this.saving = true;
       this.statusText = '';
-      const wanted = this.form.ai_processing_enabled;
+      const wanted = this.form[field];
       try {
         const token = this._csrf();
         const res = await fetch('/api/profile', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', ...(token ? { 'X-CSRF-Token': token } : {}) },
-          body: JSON.stringify({ ai_processing_enabled: wanted }),
+          body: JSON.stringify({ [field]: wanted }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : this.msgs.failed);
-        this.form.ai_processing_enabled = data.ai_processing_enabled !== false;
+        this._apply(data);
         this.statusError = false;
         this.statusText = this.msgs.saved;
       } catch (e) {
-        this.form.ai_processing_enabled = !wanted;
+        this.form[field] = !wanted;
         this.statusError = true;
         this.statusText = e.message || this.msgs.failed;
       } finally {

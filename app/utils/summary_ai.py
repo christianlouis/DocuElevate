@@ -14,6 +14,7 @@ from typing import Any
 
 from app.utils.ai_consent import ai_enabled_for_file, ai_owner_scope
 from app.utils.ai_quality import levels, model_for
+from app.utils.ai_training import ai_file_scope
 from app.utils.user_ai import build_user_provider, effective_ai_config
 
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def ask_model(
 ) -> tuple[str, str]:
     """Send one small request about *record* and return ``(answer, model)``. The caller checks the AI switch."""
     own = effective_ai_config(record.owner_id, tribe_id=record.tribe_id)
-    with ai_owner_scope(record.owner_id):
+    with ai_owner_scope(record.owner_id), ai_file_scope(record.id):
         if own:
             provider, model = build_user_provider(own), own["model"]
         else:
