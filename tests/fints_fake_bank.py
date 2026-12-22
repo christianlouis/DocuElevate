@@ -48,6 +48,7 @@ class FakeBank:
         self.approved = False  # the person has confirmed in the app
         self.unknown_product = False
         self.locked = False
+        self.hangs_up = False  # like DKB: after the first answer every further message gets HTTP 400
         self.refuse_lines = False
         self.list_accounts = True
         self.accounts = [(GIRO, "0532013000", "Girokonto", 1)]
@@ -65,6 +66,10 @@ class FakeBank:
         assert url == SERVER
         assert kwargs["allow_redirects"] is False and kwargs["timeout"]
         response = requests.Response()
+        if self.hangs_up and self.raw:
+            response.status_code = 400
+            response.raw = io.BytesIO(b"")
+            return response
         response.status_code = 200
         response.raw = io.BytesIO(base64.b64encode(self._answer(base64.b64decode(data))))
         return response
