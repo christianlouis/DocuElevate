@@ -401,6 +401,18 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
     return {"status": "Completed", "onedrive_folder": folder_path, "filename": filename, "web_url": web_url}
 
 
+def _create_webdav_folders(base_url: str, folder: str, auth: tuple[str, str], verify_ssl: bool) -> None:
+    """Create *folder* below *base_url*, one level at a time. An existing level answers 405, which is fine."""
+    import requests as _requests
+
+    current = base_url.rstrip("/") + "/"
+    for part in folder.strip("/").split("/"):
+        if not part:
+            continue
+        current = f"{current}{part}/"
+        _requests.request("MKCOL", current, auth=auth, verify=verify_ssl, timeout=30)
+
+
 def _upload_webdav(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to a WebDAV server using per-user credentials."""
     import requests as _requests
@@ -421,8 +433,15 @@ def _upload_webdav(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], t
         target += "/"
     dest = urljoin(target, filename)
 
-    with open(file_path, "rb") as fh:
-        resp = _requests.put(dest, auth=(username, password), data=fh, verify=verify_ssl, timeout=120)
+    def _put() -> _requests.Response:
+        with open(file_path, "rb") as fh:
+            return _requests.put(dest, auth=(username, password), data=fh, verify=verify_ssl, timeout=120)
+
+    resp = _put()
+    if resp.status_code in (404, 409) and folder.strip("/"):
+        # The folder is missing: WebDAV answers 409, Nextcloud 404. Create it and try once more.
+        _create_webdav_folders(url, folder, (username, password), verify_ssl)
+        resp = _put()
 
     if resp.status_code not in (200, 201, 204):
         raise RuntimeError(f"WebDAV upload failed: {resp.status_code} {resp.text[:200]}")
@@ -486,6 +505,17 @@ def _upload_ftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task
     return {"status": "Completed", "ftp_host": host, "filename": filename}
 
 
+def _create_sftp_folders(sftp: Any, folder: str) -> None:
+    """Create *folder* on the server, one level at a time, where it is missing."""
+    current = "/" if folder.startswith("/") else ""
+    for part in folder.strip("/").split("/"):
+        current = f"{current}{part}/"
+        try:
+            sftp.stat(current)
+        except FileNotFoundError:
+            sftp.mkdir(current)
+
+
 def _upload_sftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to an SFTP server using per-user credentials."""
     import paramiko
@@ -537,7 +567,13 @@ def _upload_sftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], tas
     if folder and folder.startswith("/") and not remote_path.startswith("/"):
         remote_path = "/" + remote_path
 
-    sftp.put(file_path, remote_path)
+    try:
+        sftp.put(file_path, remote_path)
+    except FileNotFoundError:
+        if not folder.strip("/") or not os.path.exists(file_path):
+            raise
+        _create_sftp_folders(sftp, folder)
+        sftp.put(file_path, remote_path)
     sftp.close()
     ssh.close()
 

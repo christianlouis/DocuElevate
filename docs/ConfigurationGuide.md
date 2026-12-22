@@ -240,7 +240,7 @@ hard links. The encrypted original remains available until successful finalizati
 
 ### File Upload Size Limits
 
-**Security Feature**: Control file upload sizes to prevent resource exhaustion attacks. See [SECURITY_AUDIT.md](../SECURITY_AUDIT.md#5-file-upload-size-limits) for security details.
+**Security Feature**: Control file upload sizes to prevent resource exhaustion attacks. See [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md#5-file-upload-size-limits) for security details.
 
 | **Variable**              | **Description**                                                                                              | **Default**   |
 |---------------------------|--------------------------------------------------------------------------------------------------------------|---------------|
@@ -1107,7 +1107,7 @@ SECURITY_HEADER_CSP_VALUE="default-src 'self'; script-src 'self' https://trusted
 
 **See Also:**
 - [Deployment Guide - Security Headers](DeploymentGuide.md#security-headers) for Traefik/Nginx examples
-- [SECURITY_AUDIT.md](../SECURITY_AUDIT.md#infrastructure-security) for security rationale
+- [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md#infrastructure-security) for security rationale
 
 ### AI Provider & Model Selection
 
@@ -1789,6 +1789,7 @@ For detailed setup instructions, see the [Google Drive Setup Guide](GoogleDriveS
 | `SFTP_FOLDER`                | Destination folder on SFTP server.                     |
 | `SFTP_PRIVATE_KEY`           | Path to private key file for authentication (optional). |
 | `SFTP_PRIVATE_KEY_PASSPHRASE`| Passphrase for private key if required (optional).     |
+| `SFTP_KNOWN_HOSTS_FILE`      | File with the host keys of the servers DocuElevate may trust, as `ssh-keyscan <server>` prints them. Also used for destinations and watch folders people add themselves. Default: the system's `known_hosts`. An unknown server is refused. |
 
 ### Email (shared SMTP – password reset & verification)
 

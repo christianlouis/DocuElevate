@@ -216,7 +216,7 @@ helm install docuelevate ./helm/docuelevate \
 
 ### Values Reference
 
-The full list of configurable values is in [`helm/docuelevate/values.yaml`](../helm/docuelevate/values.yaml).  Key sections:
+The full list of configurable values is in [`helm/docuelevate/values.yaml`](https://github.com/christianlouis/DocuElevate/blob/main/helm/docuelevate/values.yaml).  Key sections:
 
 #### Container Image
 

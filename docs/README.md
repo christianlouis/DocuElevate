@@ -5,6 +5,7 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
 ## Available Documentation
 
 ### Getting Started
+- [Run DocuElevate yourself](SelfHosting.md) - Quick start, lite or full, connecting your storage, AI choices, privacy, comparison
 - [Setup Wizard Guide](SetupWizard.md) - First-run wizard walkthrough and initial configuration
 - [User Guide](UserGuide.md) - How to use DocuElevate's features and interface
 - [Browser Extension](BrowserExtension.md) - Send PDFs from your browser to DocuElevate, by click or automatically
@@ -40,8 +41,8 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
 
 - [OAuth provider submissions](OAuthProviderSubmissionGuide.md) - Evidence-based preparation for Apple, Google, Dropbox and Microsoft, including scopes, redirects, reviewer evidence and the iCloud limitation.
 
-- [Contributing Guide](../CONTRIBUTING.md) - How to contribute to DocuElevate development
-- [License Information](../LICENSE) - Apache License 2.0 details
+- [Contributing Guide](https://github.com/christianlouis/DocuElevate/blob/main/CONTRIBUTING.md) - How to contribute to DocuElevate development
+- [License Information](https://github.com/christianlouis/DocuElevate/blob/main/LICENSE) - Apache License 2.0 details
 
 ## Support
 

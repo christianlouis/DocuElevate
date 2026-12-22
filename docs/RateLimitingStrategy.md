@@ -289,4 +289,4 @@ class APIUser(HttpUser):
 - [SlowAPI Documentation](https://slowapi.readthedocs.io/)
 - [API.md](API.md) - API documentation with rate limiting examples
 - [ConfigurationGuide.md](ConfigurationGuide.md) - Rate limiting configuration
-- [SECURITY_AUDIT.md](../SECURITY_AUDIT.md) - Security best practices
+- [SECURITY_AUDIT.md](https://github.com/christianlouis/DocuElevate/blob/main/SECURITY_AUDIT.md) - Security best practices

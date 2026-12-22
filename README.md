@@ -95,6 +95,9 @@ Then connect an AI provider, a source and a destination.
 > `SPLIT_ON_INGEST_ENABLED=true`, and the tax folder and deadlines need `FEATURE_TAX_AND_DEADLINES=true`.
 > The [Configuration Guide](docs/ConfigurationGuide.md) lists every setting.
 
+**[Run DocuElevate yourself](docs/SelfHosting.md)** answers the next questions: lite or full, Nextcloud, NAS and S3,
+AI at home or none at all, what leaves your machine, and how it compares.
+
 ### Which setup?
 
 | Setup | Good for | Guide |

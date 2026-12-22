@@ -474,9 +474,9 @@ Runs on push to `main` branch.
 ## Related Documentation
 
 - [CI Workflow Guide](CIWorkflow.md) - Detailed workflow documentation
-- [Contributing Guide](../CONTRIBUTING.md) - Contribution guidelines including testing
-- [AGENTIC_CODING.md](../AGENTIC_CODING.md) - Development guide for AI agents
-- [pyproject.toml](../pyproject.toml) - Tool configurations
+- [Contributing Guide](https://github.com/christianlouis/DocuElevate/blob/main/CONTRIBUTING.md) - Contribution guidelines including testing
+- [AGENTIC_CODING.md](https://github.com/christianlouis/DocuElevate/blob/main/AGENTIC_CODING.md) - Development guide for AI agents
+- [pyproject.toml](https://github.com/christianlouis/DocuElevate/blob/main/pyproject.toml) - Tool configurations
 
 ## Summary
 

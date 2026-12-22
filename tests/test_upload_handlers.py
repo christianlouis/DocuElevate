@@ -407,6 +407,35 @@ class TestUploadWebdav:
             with pytest.raises(RuntimeError, match="WebDAV upload failed: 403"):
                 self._call(fp, {"url": "https://dav.example.com/"}, {})
 
+    @pytest.mark.parametrize("missing", [404, 409])
+    def test_creates_a_missing_folder_and_tries_again(self, tmp_path, missing):
+        """A fresh Nextcloud has no destination folder yet: 404 there, 409 on other WebDAV servers."""
+        fp = str(tmp_path / "doc.pdf")
+        _write_file(fp)
+        mock_requests = MagicMock()
+        mock_requests.put.side_effect = [MagicMock(status_code=missing), MagicMock(status_code=201)]
+
+        with patch.dict("sys.modules", {"requests": mock_requests}):
+            result = self._call(fp, {"url": "https://nc.example.com/dav/", "folder": "/Papers/2026"}, {})
+
+        assert result["status"] == "Completed"
+        assert [call.args for call in mock_requests.request.call_args_list] == [
+            ("MKCOL", "https://nc.example.com/dav/Papers/"),
+            ("MKCOL", "https://nc.example.com/dav/Papers/2026/"),
+        ]
+
+    def test_wrong_address_without_folder_creates_nothing(self, tmp_path):
+        fp = str(tmp_path / "doc.pdf")
+        _write_file(fp)
+        mock_requests = MagicMock()
+        mock_requests.put.return_value = MagicMock(status_code=404, text="Not Found")
+
+        with patch.dict("sys.modules", {"requests": mock_requests}):
+            with pytest.raises(RuntimeError, match="404"):
+                self._call(fp, {"url": "https://dav.example.com/"}, {})
+
+        mock_requests.request.assert_not_called()
+
     def test_nextcloud_delegates_to_webdav(self, tmp_path):
         """_upload_nextcloud is a thin wrapper over _upload_webdav."""
         from app.tasks.upload_to_user_integration import _upload_nextcloud
@@ -587,6 +616,23 @@ class TestUploadSftp:
 
         mock_paramiko.RSAKey.from_private_key.assert_called_once()
         assert result["status"] == "Completed"
+
+    def test_creates_missing_folders_and_tries_again(self, tmp_path):
+        fp = str(tmp_path / "doc.pdf")
+        _write_file(fp)
+        mock_sftp = MagicMock()
+        mock_sftp.put.side_effect = [FileNotFoundError(2, "No such file"), None]
+        mock_sftp.stat.side_effect = [None, FileNotFoundError(2, "No such file")]
+        mock_paramiko = MagicMock()
+        mock_paramiko.SSHClient.return_value.open_sftp.return_value = mock_sftp
+
+        with patch.dict("sys.modules", {"paramiko": mock_paramiko}):
+            result = self._call(
+                fp, {"host": "nas.example.com", "username": "u", "folder": "/scans/_index"}, {"password": "p"}
+            )
+
+        assert result["status"] == "Completed"
+        mock_sftp.mkdir.assert_called_once_with("/scans/_index/")
 
 
 # ---------------------------------------------------------------------------

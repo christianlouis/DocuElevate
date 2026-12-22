@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import tempfile
+import uuid
 from pathlib import Path
 
 import pypdf
@@ -230,6 +231,22 @@ def _remove_superseded_input(source: Path, repaired: Path, repair: dict, task_id
         logger.warning("[%s] Could not clean up superseded scan input", task_id)
 
 
+def _name_from_upload(name: str, file_id: int | None) -> str:
+    """Return the name the document arrived with when *name* is only the UUID of the working copy.
+
+    Without AI nobody suggests a name, and a destination full of UUIDs is useless to people.
+    """
+    try:
+        uuid.UUID(os.path.splitext(name)[0])
+    except ValueError:
+        return name
+    if not file_id:
+        return name
+    with SessionLocal() as db:
+        original = db.query(FileRecord.original_filename).filter(FileRecord.id == file_id).scalar()
+    return original if isinstance(original, str) and os.path.splitext(original)[0].strip() else name
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def embed_metadata_into_pdf(
     self,
@@ -354,8 +371,8 @@ def embed_metadata_into_pdf(
         # SECURITY: Sanitize filename to prevent path traversal vulnerabilities
         default_name = os.path.splitext(os.path.basename(local_file_path))[0]
         suggested_filename = metadata.get("filename", default_name)
-        if fallback_name and not metadata.get("filename"):
-            suggested_filename = os.path.basename(fallback_name)
+        if not metadata.get("filename"):
+            suggested_filename = _name_from_upload(os.path.basename(fallback_name or local_file_path), file_id)
         # Sanitize the filename to remove path separators and dangerous characters
         suggested_filename = sanitize_filename(suggested_filename)
         # Remove any extension and then add .pdf

@@ -126,7 +126,7 @@ Wait until all pods report `Running` and `1/1` (or `2/2` for multi-container pod
 
 ## Helm Values Reference
 
-The complete list of values is in [`helm/docuelevate/values.yaml`](../helm/docuelevate/values.yaml).  Key sections are summarized below.
+The complete list of values is in [`helm/docuelevate/values.yaml`](https://github.com/christianlouis/DocuElevate/blob/main/helm/docuelevate/values.yaml).  Key sections are summarized below.
 
 ### Container Image
 
