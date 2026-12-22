@@ -188,6 +188,16 @@ def test_everyone_raises_only_the_owner_lowers(client, db_session, tribes):
     assert put_level(client, doc, "F").status_code == 422
 
 
+def test_unclassified_document_preselects_d2(client, db_session, tribes):
+    """Saving without choosing must not open a document that agents treat like D2 so far."""
+    doc = add_file(db_session, level=None)
+    tribes("alice")
+    page = client.get(f"/files/{doc.id}").text
+    assert "Not set yet" in page
+    assert '<option value="D2" selected>' in page
+    assert '<option value="A" selected>' not in page
+
+
 @pytest.mark.security
 def test_member_cannot_lower_an_unclassified_document(client, db_session, tribes):
     doc = add_file(db_session, level=None)

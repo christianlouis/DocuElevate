@@ -16,7 +16,7 @@
             class="max-w-full rounded border border-gray-300 bg-white px-2 py-1 text-gray-900">
       {% for item in levels %}
       {% if may_lower or loop.index0 >= levels.index(level or "D2") %}
-      <option value="{{ item }}" {% if item == level %}selected{% endif %}>{{ _("protection." ~ (item | lower)) }}</option>
+      <option value="{{ item }}" {% if item == (level or "D2") %}selected{% endif %}>{{ _("protection." ~ (item | lower)) }}</option>
       {% endif %}
       {% endfor %}
     </select>
