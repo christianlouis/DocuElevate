@@ -170,7 +170,7 @@ def assign(
     """
     tribe_members = members(db, record.tribe_id)
     if audience == AUDIENCE_TRIBE:
-        record.is_private = False
+        record.is_private = record.protection_level == "E"  # never shared (#1577)
         record.privacy_manual_override = None
         targets = tribe_members
     else:

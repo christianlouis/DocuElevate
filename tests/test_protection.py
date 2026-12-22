@@ -1,0 +1,413 @@
+"""Protection levels (#1577): rules, agent view, rights, limited tokens, sharing, backfill. All data is invented."""
+
+import json
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from app.api.api_tokens import generate_api_token, hash_token
+from app.config import settings
+from app.models import ApiToken, DocumentFact, FileProcessingStep, FileRecord, SharedLink
+from app.tasks import extract_metadata_with_gpt as extract
+from app.tasks import protection_backfill as backfill
+from app.utils import protection_ai
+from app.utils.agent_sidecar import render_month_index, render_sidecar, withdrawn_sidecar
+from app.utils.metadata_prompt import build_metadata_prompt
+from app.utils.protection import (
+    LEVELS,
+    agent_view,
+    apply_automatic_level,
+    content_allowed,
+    derive_level,
+    parse_ai_level,
+    raise_from_metadata,
+)
+from app.utils.tribe_scope import ensure_tribe_membership
+
+SUMMARY = "SECRET-SUMMARY"
+TEXT = "SECRET-TEXT"
+
+
+def record(level=None, source=None, **extra):
+    meta = {"title": "Letter", "absender": "Sender", "summary": SUMMARY, "monetary_amounts": ["1,234.56 EUR"]}
+    values = {
+        "id": 7,
+        "protection_level": level,
+        "protection_level_source": source,
+        "ai_metadata": json.dumps(meta),
+        "original_filename": "a.pdf",
+        "is_private": False,
+        "ocr_text": TEXT,
+        "created_at": datetime(2026, 12, 1, tzinfo=timezone.utc),
+    }
+    return SimpleNamespace(**(values | extra))
+
+
+# -- what agents see ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("level", ["A", "B", "C", "D1"])
+def test_agent_view_has_summary_up_to_d1(level):
+    view = agent_view(record(level))
+    assert view["summary"] == SUMMARY
+    assert view["amounts"] == ["1,234.56 EUR"]
+
+
+@pytest.mark.parametrize("level", ["D2", None, "nonsense"])
+def test_agent_view_of_d2_and_unclassified_is_header_only(level):
+    view = agent_view(record(level))
+    assert view["title"] == "Letter"
+    assert SUMMARY not in str(view)
+    assert view["content_allowed"] is False
+    assert agent_view(record(level), "D2")["summary"] == SUMMARY
+
+
+@pytest.mark.parametrize("limit", LEVELS)
+def test_level_e_is_empty_for_every_limit(limit):
+    assert agent_view(record("E"), limit) == {}
+    assert content_allowed(record("E"), limit) is False
+
+
+def test_companion_files_follow_the_level():
+    assert SUMMARY in render_sidecar(record("D1"), base_url="")
+    for hidden in (record("D2"), record(None), record("C", is_private=True)):
+        text = render_sidecar(hidden, base_url="")
+        assert "Letter" in text and SUMMARY not in text
+    assert render_sidecar(record("E"), base_url="") is None
+    assert "Letter" not in withdrawn_sidecar(record("E"))
+    index = render_month_index(2026, 12, [(record("E", ai_metadata='{"title": "Hidden"}'), "x.pdf", None)])
+    assert "Hidden" not in index and "x.pdf" not in index
+
+
+# -- rules and AI -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("meta", "level"),
+    [
+        ({"document_type": "Invoice", "title": "Stromrechnung"}, "B"),
+        ({"kommunikationsart": "Werbung", "title": "Angebote der Apotheke"}, "B"),
+        ({"title": "Einkommensteuerbescheid 2025"}, "C"),
+        ({"title": "Gehaltsabrechnung Mai"}, "C"),
+        ({"title": "Kontoauszug 5/2026"}, "D1"),
+        ({"title": "Laborbefund"}, "D1"),
+        ({"title": "Rechnung", "absender": "Praxis für Psychotherapie"}, "D2"),
+        ({"filename": "2026-01-01_Mahnbescheid_Amtsgericht"}, "D2"),
+        ({"title": "Zahlungsaufforderung", "absender": "Muster Inkasso GmbH"}, "D2"),
+        ({"title": "Irgendwas"}, "C"),
+        ({}, None),
+    ],
+)
+def test_rules(meta, level):
+    assert derive_level(meta) == level
+
+
+def test_ai_only_raises_and_never_sets_e():
+    assert parse_ai_level("E") is None
+    assert parse_ai_level(" d1 ") == "D1"
+    doc = record()
+    assert apply_automatic_level(doc, {"title": "Stromrechnung", "document_type": "Invoice"}, "D1")
+    assert (doc.protection_level, doc.protection_level_source) == ("D1", "ai_raised")
+    assert not apply_automatic_level(doc, {"title": "Stromrechnung", "document_type": "Invoice"}, "A")
+    assert doc.protection_level == "D1"
+    doc = record()
+    apply_automatic_level(doc, {"title": "Kontoauszug"}, "A")
+    assert (doc.protection_level, doc.protection_level_source) == ("D1", "derived")
+
+
+def test_correction_raises_but_does_not_classify():
+    doc = record("B", "derived")
+    assert raise_from_metadata(doc, {"title": "Kontoauszug"})
+    assert doc.protection_level == "D1"
+    assert not raise_from_metadata(record(None), {"title": "Kontoauszug"})
+
+
+def test_prompt_asks_for_the_level_without_e():
+    prompt = build_metadata_prompt("text")
+    assert "**protection_level**" in prompt
+    assert '"E"' not in prompt
+
+
+# -- rights -------------------------------------------------------------------
+
+
+def add_file(db, owner="alice", tribe="home", level="C", **extra):
+    doc = FileRecord(
+        filehash=f"h{db.query(FileRecord).count()}",
+        original_filename="a.pdf",
+        document_title="Letter",
+        local_filename="a.pdf",
+        owner_id=owner,
+        tenant_id="default",
+        tribe_id=tribe,
+        file_size=1,
+        ocr_text=TEXT,
+        ai_metadata=json.dumps({"title": "Letter", "summary": SUMMARY}),
+        protection_level=level,
+        protection_level_source="derived" if level else None,
+        **extra,
+    )
+    db.add(doc)
+    db.commit()
+    return doc
+
+
+@pytest.fixture
+def tribes(db_session, monkeypatch):
+    """Alice and Bob share a Tribe, Mallory is in another one."""
+    for user, tribe in (("alice", "home"), ("bob", "home"), ("mallory", "away")):
+        ensure_tribe_membership(db_session, tenant_id="default", tribe_id=tribe, user_id=user, role="member")
+    db_session.commit()
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr("app.api.files.queue_sidecar_refresh", MagicMock())
+    monkeypatch.setattr("app.api.files.queue_privacy_reconciliation", MagicMock())
+
+    def login(user):
+        monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": user, "preferred_username": user})
+
+    return login
+
+
+def put_level(client, doc, level):
+    return client.put(f"/api/files/{doc.id}/protection-level", json={"level": level})
+
+
+@pytest.mark.security
+def test_everyone_raises_only_the_owner_lowers(client, db_session, tribes):
+    doc = add_file(db_session)
+    tribes("bob")
+    assert put_level(client, doc, "D2").status_code == 200
+    assert put_level(client, doc, "C").status_code == 403
+    db_session.refresh(doc)
+    assert (doc.protection_level, doc.protection_level_source) == ("D2", "manual")
+    tribes("alice")
+    assert put_level(client, doc, "B").status_code == 200
+    assert put_level(client, doc, "F").status_code == 422
+
+
+@pytest.mark.security
+def test_member_cannot_lower_an_unclassified_document(client, db_session, tribes):
+    doc = add_file(db_session, level=None)
+    tribes("bob")
+    assert put_level(client, doc, "A").status_code == 403
+    assert put_level(client, doc, "D2").status_code == 200
+
+
+@pytest.mark.security
+def test_other_tribe_cannot_see_or_change_the_level(client, db_session, tribes):
+    doc = add_file(db_session)
+    tribes("mallory")
+    assert put_level(client, doc, "E").status_code == 404
+    db_session.refresh(doc)
+    assert doc.protection_level == "C"
+
+
+def test_manual_level_survives_processing_again(client, db_session, tribes, monkeypatch):
+    doc = add_file(db_session)
+    tribes("alice")
+    put_level(client, doc, "A")
+    monkeypatch.setattr(extract, "SessionLocal", sessionmaker(bind=db_session.get_bind()))
+    extract._store_protection_level(doc.id, {"title": "Kontoauszug"}, "D2")
+    db_session.expire_all()
+    assert db_session.get(FileRecord, doc.id).protection_level == "A"
+
+
+@pytest.mark.security
+def test_level_e_ends_sharing_and_stays_private(client, db_session, tribes):
+    doc = add_file(db_session)
+    db_session.add(SharedLink(token="t" * 20, file_id=doc.id, owner_id="alice"))
+    db_session.commit()
+    tribes("alice")
+    assert put_level(client, doc, "E").json()["still_visible"] is True
+    db_session.expire_all()
+    assert db_session.get(FileRecord, doc.id).is_private is True
+    link = db_session.query(SharedLink).one()
+    assert link.is_active is False and link.revoked_at is not None
+    assert client.put(f"/api/files/{doc.id}/privacy", json={"is_private": False}).status_code == 409
+    assert client.post("/api/shared-links/", json={"file_id": doc.id}).status_code == 409
+    share = client.post(f"/api/files/{doc.id}/shares", json={"shared_with_user_id": "bob", "role": "viewer"})
+    assert share.status_code == 409
+    tribes("bob")
+    assert client.get(f"/api/files/{doc.id}").status_code == 404
+
+
+@pytest.mark.parametrize("path", ["", "/detail"])
+@pytest.mark.parametrize(("user", "choices"), [("alice", LEVELS), ("bob", ("D1", "D2", "E"))])
+def test_document_pages_show_the_level(client, db_session, tribes, path, user, choices):
+    doc = add_file(db_session, level="D1")
+    tribes(user)
+    page = client.get(f"/files/{doc.id}{path}")
+    assert page.status_code == 200
+    assert "D1: health and finances</span>" in page.text
+    assert "/static/js/protection-level.js" in page.text
+    form = page.text.split('id="protection-form"')[1].split("</select>")[0]
+    assert [level for level in LEVELS if f'<option value="{level}"' in form] == list(choices)
+
+
+# -- limited tokens -----------------------------------------------------------
+
+
+@pytest.fixture
+def token(db_session, monkeypatch):
+    ensure_tribe_membership(db_session, tenant_id="default", tribe_id="home", user_id="alice", role="member")
+    monkeypatch.setattr(settings, "multi_user_enabled", True)
+    monkeypatch.setattr("app.database.SessionLocal", sessionmaker(bind=db_session.get_bind()))
+
+    def make(*scopes):
+        plain = generate_api_token()
+        db_session.add(
+            ApiToken(
+                owner_id="alice",
+                name="t",
+                token_hash=hash_token(plain),
+                token_prefix=plain[:12],
+                scopes=json.dumps(scopes),
+                expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            )
+        )
+        db_session.commit()
+        return {"Authorization": f"Bearer {plain}"}
+
+    return make
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("level", ["D2", None])
+def test_limited_token_gets_header_data_only(client, db_session, token, level):
+    doc = add_file(db_session, level=level)
+    db_session.add(DocumentFact(file_id=doc.id, kind="payment", label="SECRET-LABEL", status="open"))
+    db_session.commit()
+    limited = token("read", "read_fulltext")
+    paths = [f"/api/files/{doc.id}", "/api/files", f"/api/files/{doc.id}/facts", "/api/facts"]
+    for path in paths:
+        answer = client.get(path, headers=limited)
+        assert answer.status_code == 200, path
+        assert "SECRET" not in answer.text, path
+    for path in ("preview?version=original", "download?version=original"):
+        assert client.get(f"/api/files/{doc.id}/{path}", headers=limited).status_code == 403
+    assert client.get(f"/api/knowledge/documents/{doc.id}", headers=limited).status_code == 403
+    released = token("read", "read_fulltext", "read_sensitive")
+    assert client.get(f"/api/knowledge/documents/{doc.id}", headers=released).status_code != 403
+
+
+@pytest.mark.security
+def test_level_e_is_invisible_to_limited_tokens_only(client, db_session, token):
+    doc = add_file(db_session, level="E")
+    limited = token("read", "read_fulltext", "read_sensitive")
+    assert client.get("/api/files", headers=limited).json()["files"] == []
+    for path in ("", "/facts", "/preview?version=original", "/download?version=original"):
+        assert client.get(f"/api/files/{doc.id}{path}", headers=limited).status_code == 404, path
+    assert client.get(f"/api/files/{doc.id}", headers=token("*")).status_code == 200
+
+
+# -- backfill -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("answer", "level"), [("D1", "D1"), ("**c**.", "C"), ("Level: D2", "D2"), ("B or C", None), ("E", None), ("", None)]
+)
+def test_parse_answer(answer, level):
+    assert protection_ai.parse_answer(answer) == level
+
+
+def test_question_sends_text_only_without_description():
+    assert TEXT not in str(protection_ai.build_messages(record()))
+    assert TEXT in str(protection_ai.build_messages(record(ai_metadata='{"title": "Letter"}')))
+    assert protection_ai.build_messages(record(ai_metadata=None, ocr_text="")) is None
+
+
+def test_no_question_when_ai_is_off(monkeypatch):
+    monkeypatch.setattr(protection_ai, "ai_enabled_for_file", lambda file_id: False)
+    ask = MagicMock()
+    monkeypatch.setattr(protection_ai, "ask_model", ask)
+    assert protection_ai.suggest_level(record(), "standard") is None
+    ask.assert_not_called()
+
+
+@pytest.fixture
+def run(db_session, monkeypatch):
+    monkeypatch.setattr(backfill, "SessionLocal", sessionmaker(bind=db_session.get_bind()))
+    monkeypatch.setattr(backfill, "queue_sidecar_refresh", MagicMock())
+    monkeypatch.setattr(backfill, "BATCH_SIZE", 2)
+
+    def start(suggest, **kwargs):
+        with (
+            patch.object(backfill, "suggest_level", side_effect=suggest),
+            patch.object(backfill.run_protection_backfill, "delay") as delay,
+        ):
+            result = backfill.run_protection_backfill.run(**kwargs)
+        db_session.expire_all()
+        return result, delay
+
+    return start
+
+
+def test_backfill_goes_in_batches_and_keeps_classified_documents(db_session, run):
+    docs = [add_file(db_session, level=level) for level in (None, None, None, "A")]
+    result, delay = run(lambda *a: ("D1", "m"), days=90, limit=3)
+    assert result["stored"] == 2
+    assert [doc.protection_level for doc in docs] == [None, "D1", "D1", "A"]
+    delay.assert_called_once_with(days=90, limit=1, level="standard", before_id=docs[1].id)
+    result, delay = run(lambda *a: ("D1", "m"), days=90, limit=1, before_id=docs[1].id)
+    assert result["stored"] == 1
+    delay.assert_not_called()
+
+
+def test_backfill_leaves_unusable_answers_unclassified_and_uses_rules_without_ai(db_session, run):
+    unclear, rules = add_file(db_session, level=None), add_file(db_session, level=None)
+    result, _ = run(lambda doc, level: (None, "m") if doc.id == unclear.id else None)
+    assert (result["unclear"], result["stored"]) == (1, 1)
+    assert unclear.protection_level is None
+    assert (rules.protection_level, rules.protection_level_source) == ("C", "derived")
+
+
+def test_backfill_stops_when_the_provider_is_down(db_session, run):
+    for _ in range(3):
+        add_file(db_session, level=None)
+    result, delay = run(RuntimeError("down"))
+    assert result["stopped"] is True and result["failed"] == 2
+    delay.assert_not_called()
+
+
+def test_admin_api_counts_first_and_compares_without_storing(client, db_session, monkeypatch):
+    monkeypatch.setattr("app.auth.require_admin", lambda request: {"is_admin": True})
+    todo, done = add_file(db_session, level=None), add_file(db_session, level="B")
+    add_file(db_session, level="E")
+    url = "/api/admin/protection-backfill"
+    with patch("app.api.protection_backfill.run_protection_backfill.delay") as delay:
+        delay.return_value.id = "t"
+        assert client.post(url, json={}).json()["documents"] == 1
+        delay.assert_not_called()
+        assert client.post(url, json={"apply": True}).json()["started"] is True
+        delay.assert_called_once_with(days=90, limit=500, level="standard")
+    assert client.get(f"{url}/progress").json()["all"] == {"none": 1, "B": 1, "E": 1}
+    with patch("app.api.protection_backfill.suggest_level", return_value=("D1", "big")):
+        items = client.post(f"{url}/compare", json={"model": "big"}).json()["items"]
+    assert items == [{"id": done.id, "stored": "B", "rules": "C", "compare": "D1", "model": "big"}]
+    db_session.expire_all()
+    assert (todo.protection_level, done.protection_level) == (None, "B")
+
+
+@pytest.mark.security
+def test_admin_api_is_closed_to_members(client, db_session, tribes):
+    tribes("bob")
+    url = "/api/admin/protection-backfill"
+    assert client.post(url, json={"apply": True}).status_code == 403
+    assert client.post(f"{url}/compare", json={}).status_code == 403
+    assert client.get(f"{url}/progress").status_code == 403
+
+
+# -- companion files already delivered ----------------------------------------
+
+
+def test_only_delivered_companion_files_are_taken_back(db_session):
+    from app.tasks.agent_sidecar import _was_written
+
+    doc = add_file(db_session, level="E")
+    assert not _was_written(db_session, doc.id, "agent_sidecar_1")
+    db_session.add(FileProcessingStep(file_id=doc.id, step_name="agent_sidecar_1", status="success"))
+    db_session.commit()
+    assert _was_written(db_session, doc.id, "agent_sidecar_1")

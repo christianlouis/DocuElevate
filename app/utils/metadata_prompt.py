@@ -14,6 +14,17 @@ from typing import Any
 
 METADATA_SYSTEM_PROMPT = "You are an intelligent document classifier."
 
+# Shared by the metadata prompt and the classification of existing documents (#1577).
+PROTECTION_LEVEL_RULE = (
+    'How sensitive the document is for the person it concerns. One of: "A" (published anyway), "B" (everyday: '
+    'advertising, tickets, ordinary invoices and contracts), "C" (income, taxes, official notices, health insurer '
+    'letters without a diagnosis), "D1" (usual medical letters, findings and prescriptions, bank and securities '
+    'statements, loans, credit reports, social benefits, criminal matters), "D2" (psychotherapy and psychiatry, '
+    "addiction, HIV and other stigmatised infections, genetics, sexual and reproductive health, debt collection, "
+    "seizure, insolvency, full card data with PIN or security code). Judge by what the document is about, not by "
+    "words in the small print."
+)
+
 # How often the AI provider is asked for metadata when its answer holds no
 # parseable JSON object. The second request repeats the conversation and asks
 # for the JSON object only.
@@ -84,7 +95,8 @@ def build_metadata_prompt(text: str, topics: list[str] | None = None, filing: An
         "and what it is about, for a reader who has not opened it. No addresses, account numbers or other "
         "personal identifiers.\n"
         f"{prompt_rule(topics or [])}"
-        f"{filing_rule(filing) if filing is not None else ''}\n"
+        f"{filing_rule(filing) if filing is not None else ''}"
+        f"19. **protection_level**: {PROTECTION_LEVEL_RULE}\n\n"
         "### Important Rules:\n"
         "- **OCR Correction**: Assume the text has been corrected for OCR errors.\n"
         "- **Tagging**: Max 4 tags, avoiding generic or overly specific terms.\n"

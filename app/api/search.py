@@ -18,8 +18,10 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.agent_access import token_withholds_content
 from app.utils.hybrid_search import hybrid_rank, semantic_candidates
 from app.utils.meilisearch_client import search_documents
+from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import apply_owner_filter
 
 logger = logging.getLogger(__name__)
@@ -113,7 +115,7 @@ def search_api(
     # Keeping this as an ID allowlist also includes explicitly shared files and
     # follows the same unowned-document policy as the rest of the application.
     accessible_file_ids: list[int] | None = None
-    if settings.multi_user_enabled:
+    if settings.multi_user_enabled or is_limited_token(request):
         accessible_file_ids = [
             row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()
         ]
@@ -134,6 +136,18 @@ def search_api(
         page=page,
         per_page=per_page,
     )
+
+    if is_limited_token(request):
+        # Snippets repeat the text; a limited token gets them only up to the level it may read (#1577).
+        ids = [int(item["file_id"]) for item in result["results"]]
+        withheld = {
+            row.id
+            for row in db.query(FileRecord.id, FileRecord.protection_level).filter(FileRecord.id.in_(ids))
+            if token_withholds_content(request, row)
+        }
+        for item in result["results"]:
+            if int(item["file_id"]) in withheld:
+                item.pop("_formatted", None)
 
     if mode == "keyword":
         return result

@@ -55,7 +55,7 @@ def documents(db_session):
         for user in users:
             db_session.add(TribeMembership(tenant_id="t1", tribe_id=tribe, user_id=user))
 
-    def add(file_id, owner, tribe, *, private=False, **meta):
+    def add(file_id, owner, tribe, *, private=False, level="C", **meta):
         fields = {"filename": "2026-02-01_Invoice", "absender": "Water Works", "document_type": "Invoice"} | meta
         db_session.add(
             FileRecord(
@@ -64,6 +64,7 @@ def documents(db_session):
                 tenant_id="t1",
                 tribe_id=tribe,
                 is_private=private,
+                protection_level=level,
                 filehash=f"h{file_id}",
                 local_filename=f"/tmp/{file_id}.pdf",
                 original_filename=f"{file_id}.pdf",
@@ -109,7 +110,7 @@ def start(client, client_id, **extra):
         "code_challenge": CHALLENGE,
         "code_challenge_method": "S256",
         "state": "st&te",
-        "scope": "read read_fulltext tax:read offline_access",
+        "scope": "read read_fulltext read_sensitive tax:read offline_access",
         "resource": f"{BASE}/mcp",
     } | extra
     response = client.get("/authorize", params=params, follow_redirects=False)
@@ -591,3 +592,68 @@ def test_tax_items_belong_to_the_owner(client, db_session, documents):
     assert [(item["category"], item["document"]["document_id"]) for item in result["items"]] == [("rental", 1)]
     _, tokens, _ = connect(client, db_session, MEMBER)
     assert call(client, tokens, "list_tax_items")["items"] == []
+
+
+# -- protection levels (#1577) ------------------------------------------------
+
+
+def set_level(db, file_id, level):
+    db.get(FileRecord, file_id).protection_level = level
+    db.commit()
+
+
+@pytest.mark.security
+@pytest.mark.parametrize("level", ["D2", None])
+def test_sensitive_contents_need_their_own_release(client, db_session, documents, monkeypatch, level):
+    """Level D2 and documents without a level: header data only, unless the user released these too."""
+    set_level(db_session, 1, level)
+    monkeypatch.setattr(mcp_tools, "search_document_ids", lambda q, i, **k: [(1, 1.0, "SECRET-TEXT-1")])
+    hits = {"results": [{"document_id": 1, "text": "SECRET-TEXT-1"}]}
+    monkeypatch.setattr("app.api.knowledge._search_knowledge", lambda *a: hits)
+    _, tokens, _ = connect(client, db_session, access="full")
+    results = [
+        call(client, tokens, "find_documents", query="water"),
+        call(client, tokens, "get_document", document_id=1),
+        call(client, tokens, "search_passages", question="water"),
+    ]
+    assert results[0]["documents"][0]["title"] == "Document 1"
+    assert results[1]["protection_level"] == level
+    assert "text_withheld" in results[1]
+    assert "SECRET-TEXT" not in str(results) and "SUMMARY" not in str(results)
+
+    _, tokens, _ = connect(client, db_session, access="sensitive")
+    assert "read_sensitive" in tokens["scope"].split()
+    assert "SECRET-TEXT-1" in call(client, tokens, "get_document", document_id=1)["document_text"]
+
+
+@pytest.mark.security
+def test_level_e_does_not_exist_for_assistants(client, db_session, documents):
+    set_level(db_session, 1, "E")
+    _, tokens, _ = connect(client, db_session, access="sensitive")
+    assert ids(call(client, tokens, "find_documents")) == {2, 3}
+    assert isinstance(call(client, tokens, "get_document", document_id=1), str)
+    assert call(client, tokens, "list_tax_items")["items"] == []
+
+
+@pytest.mark.security
+def test_connections_from_before_levels_read_unclassified_documents_only(client, db_session, documents):
+    """They keep documents without a level, also after a refresh, but get no document classified as D2."""
+    set_level(db_session, 1, None)
+    set_level(db_session, 2, "D2")
+    client_id, tokens, _ = connect(client, db_session)
+    db_session.query(McpOAuthGrant).update({McpOAuthGrant.reads_unclassified: True})
+    db_session.commit()
+    tokens = refresh(client, client_id, tokens["refresh_token"]).json()
+    assert "internal" not in tokens["scope"]
+    assert "document_text" in call(client, tokens, "get_document", document_id=1)
+    assert "text_withheld" in call(client, tokens, "get_document", document_id=2)
+
+
+@pytest.mark.security
+def test_internal_permission_cannot_be_requested(client, db_session, documents):
+    client_id = register(client).json()["client_id"]
+    sign_in(client, db_session, OWNER)
+    response = decide(client, consent_value(start(client, client_id, scope="read internal:read_unclassified")))
+    code = parse_qs(urlsplit(response.headers["location"]).query)["code"][0]
+    client.cookies.clear()
+    assert token_request(client, client_id, code).json()["scope"] == "read"

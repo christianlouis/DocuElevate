@@ -3147,6 +3147,7 @@ Session logins are not affected.
 |---|---|
 | `read` | `GET /api/files`, `/api/files/{id}` (download, preview, facts, similar …), `/api/search`, `POST /api/knowledge/search`, `GET /api/facts`, `/api/contracts` |
 | `read_fulltext` | `GET /api/knowledge/documents/{id}` (whole text) |
+| `read_sensitive` | opens no route of its own: releases text, files and descriptions of [protection level](howto/ProtectionLevels.md) D2 and of documents without a level. Without it these answer `403` or leave the contents out. Level E answers `404` to every limited token |
 | `tax:read` | `GET /api/tax-items`, `/api/files/{id}/tax-items`, `/api/tax-folder` |
 | `tax:write` | `POST /api/files/{id}/tax-items`, `PATCH /api/tax-items/{id}`: proposals only (#1581). Items from a token are created as `suggested`; setting `confirmed` answers `403`, changing an item the user decided answers `409` |
 | `profile:read` | `GET /api/account/context`, `/api/financial-accounts` |

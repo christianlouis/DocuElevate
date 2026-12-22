@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.celery_app import celery
@@ -30,11 +31,13 @@ from app.utils.agent_sidecar import (
     render_sidecar,
     sidecar_enabled,
     sidecar_name,
+    withdrawn_sidecar,
 )
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
+from app.utils.protection import LEVEL_E
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +63,16 @@ def _tax_summary(db: Session, file_id: int) -> TaxSummary | None:
         .first()
     )
     return TaxSummary(int(item.tax_year), str(item.category), str(item.status)) if item else None
+
+
+def _was_written(db: Session, file_id: int, step: str) -> bool:
+    """Return whether a companion file of this document already went to the destination."""
+    return (
+        db.query(FileProcessingStep.id)
+        .filter(FileProcessingStep.file_id == file_id, FileProcessingStep.step_name == step)
+        .first()
+        is not None
+    )
 
 
 def _load_destination(db: Session, integration_id: int) -> tuple[UserIntegration, dict[str, Any]] | None:
@@ -174,6 +187,8 @@ def deliver_agent_sidecar(
         creds = _credentials(integration)
         cfg = resolve_destination_config(itype, raw_cfg, record)
         text = render_sidecar(record, base_url=_base_url(), tax=_tax_summary(db, file_id))
+        if text is None and _was_written(db, file_id, step):
+            text = withdrawn_sidecar(record)  # level E (#1577): take back what an earlier delivery wrote
         file_name = sidecar_name(name or delivered_name(record))
         year, month = index_month(record)
         index_text = build_month_index(db, integration_id, year, month) if index else None
@@ -367,7 +382,8 @@ def write_property_index(self: Any, owner_id: str, name: str, year: int) -> dict
         if prop is None or not targets:
             return {"status": "Skipped"}
         locale = _owner_locale(owner_id)
-        query = db.query(FileRecord)
+        # Level E (#1577) never appears in a file for agents.
+        query = db.query(FileRecord).filter(func.coalesce(FileRecord.protection_level, "") != LEVEL_E)
         if settings.multi_user_enabled:
             query = query.filter(FileRecord.owner_id == owner_id)
         report = build_report(db, query, owner_id, prop, int(year), locale)

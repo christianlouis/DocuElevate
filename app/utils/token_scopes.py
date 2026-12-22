@@ -14,9 +14,12 @@ from typing import Any
 from fastapi import HTTPException, Request, status
 
 ALL = "*"
+#: Contents of especially sensitive documents (level D2) and of documents not classified yet (#1577).
+READ_SENSITIVE = "read_sensitive"
 SCOPES = (
     "read",
     "read_fulltext",
+    READ_SENSITIVE,
     "tax:read",
     "tax:write",
     "profile:read",
@@ -140,9 +143,23 @@ def check_request(scopes: list[str], request: Request) -> None:
         raise TokenScopeDenied(required_scope(request.method, request.url.path))
 
 
+def _has_bearer(request: Request) -> bool:
+    scope = getattr(request, "scope", None)
+    if not isinstance(scope, dict) or not scope.get("headers"):
+        return False  # built by a background job, not by a client
+    return request.headers.get("authorization", "").lower().startswith("bearer ")
+
+
 def request_token_scopes(request: Request) -> list[str] | None:
     """Return the scopes of the API token behind this request, or ``None`` for a session login."""
-    user = getattr(request.state, "api_token_user", None)
+    user = getattr(getattr(request, "state", None), "api_token_user", None)
+    if user is None and _has_bearer(request):
+        # Not every route resolves the token before it asks. Without this, such a route would treat an agent's
+        # limited token like a person.
+        from app.utils.user_scope import get_current_owner_id
+
+        get_current_owner_id(request)
+        user = getattr(getattr(request, "state", None), "api_token_user", None)
     if isinstance(user, dict) and "_api_token_scopes" in user:
         return list(user["_api_token_scopes"])
     return None

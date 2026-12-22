@@ -12,10 +12,12 @@ from app.config import settings
 from app.database import get_db
 from app.models import FILE_SHARE_ROLE_EDITOR, FILE_SHARE_ROLE_VIEWER, DocumentFact, FileRecord
 from app.tasks.fact_backfill import queue_fact_backfill
+from app.utils.agent_access import fact_for_token, require_content
 from app.utils.document_facts import KINDS, STATUSES, fact_to_dict, valid_iban
 from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.epc_qr import EpcPayloadError, epc_payload, qr_svg_data_uri
 from app.utils.fact_backfill import DEFAULT_DAYS, estimate, job_to_dict, latest_job, open_job, start_job
+from app.utils.token_scopes import is_limited_token
 from app.utils.upcoming import invalidate_upcoming_counts, upcoming_list
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
@@ -109,7 +111,13 @@ def list_open_facts(
     """List the caller's own facts by status, soonest first, grouped for the "what is coming up" page."""
     if status not in STATUSES:
         raise HTTPException(status_code=422, detail="Unknown status")
-    return upcoming_list(db, request, get_current_owner_id(request), status, until, limit, offset)
+    page = upcoming_list(db, request, get_current_owner_id(request), status, until, limit, offset)
+    if is_limited_token(request):
+        ids = {item["file_id"] for item in page["items"]}
+        records = {row.id: row for row in db.query(FileRecord).filter(FileRecord.id.in_(ids))}
+        for item in page["items"]:  # the groups hold the same objects
+            item.update(fact_for_token(request, records[item["file_id"]], item))
+    return page
 
 
 @router.get("/files/{file_id}/facts")
@@ -124,7 +132,7 @@ def list_facts(request: Request, file_id: int, db: DbSession) -> dict[str, Any]:
         .order_by(DocumentFact.due_date.is_(None), DocumentFact.due_date, DocumentFact.id)
         .all()
     )
-    return {"facts": [fact_to_dict(fact, owner_view=owner_view) for fact in facts]}
+    return {"facts": [fact_for_token(request, record, fact_to_dict(fact, owner_view=owner_view)) for fact in facts]}
 
 
 @router.post("/files/{file_id}/facts", status_code=201)
@@ -185,6 +193,7 @@ def payment_details(request: Request, fact_id: int, db: DbSession) -> dict[str, 
     record = _file(request, db, fact.file_id, FILE_SHARE_ROLE_VIEWER)
     if not _is_owner(request, record):
         raise HTTPException(status_code=404, detail="Fact not found")
+    require_content(request, record)
     iban = decrypt_value(fact.iban) if fact.iban else None
     amount = f"{fact.amount_cents / 100:.2f}" if fact.amount_cents is not None else None
     data: dict[str, Any] = {

@@ -95,6 +95,13 @@
               <span>{{ _("assistants.full_text") }}</span>
             </label>
             {% endif %}
+            {% if offers_sensitive %}
+            <label class="choice">
+              <input type="radio" name="access" value="sensitive" required>
+              <b>{{ _("assistants.sensitive") }}</b>
+              <span>{{ _("assistants.sensitive_text") }}</span>
+            </label>
+            {% endif %}
           </fieldset>
           <ul>
             <li>{{ _("assistants.read_only") }}</li>

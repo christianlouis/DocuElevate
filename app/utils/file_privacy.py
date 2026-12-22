@@ -33,6 +33,8 @@ def apply_privacy_decision(
     if not audit_owner_id:
         raise ValueError("Privacy decisions require an owned file")
 
+    if file_record.protection_level == "E":
+        is_private = True  # never shared (#1577); the owner lowers the level first
     revoked_links = 0
     if is_private and not file_record.is_private:
         revoked_links = (

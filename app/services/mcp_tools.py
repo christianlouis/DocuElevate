@@ -1,9 +1,10 @@
 """Read-only tools of the remote MCP server (#1560).
 
 Every tool runs as the user who allowed the connection and sees what that user sees in the app
-(``apply_owner_filter``).  Protection levels (#1577) are not built yet; until then every document counts as D2 for
-assistants: without the ``read_fulltext`` permission given on the consent page they get header data only, no
-summary, no snippet and no text.  Documents whose owner objected to AI never leave as text either, and such
+(``apply_owner_filter``).  What they may know about a document comes from ``agent_view`` (#1577): without the
+``read_fulltext`` permission given on the consent page they get header data only, with it also summary, snippet and
+text up to level D1.  Level D2 and documents not classified yet need ``read_sensitive`` as well (connections from
+before protection levels keep reading the unclassified ones), and level E never appears.  Documents whose owner objected to AI never leave as text either, and such
 documents of other people are left out completely.
 """
 
@@ -23,17 +24,25 @@ from fastapi import HTTPException
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from app import database
 from app.config import settings
 from app.models import DocumentFact, FileRecord, TaxItem
-from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_TAX
-from app.utils.agent_sidecar import document_date
+from app.services.mcp_oauth import SCOPE_FULLTEXT, SCOPE_SENSITIVE, SCOPE_TAX, SCOPE_UNCLASSIFIED
 from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.document_facts import fact_to_dict
 from app.utils.meilisearch_client import MAX_ID_HITS, search_document_ids
+from app.utils.protection import (
+    CONTENT_LIMIT,
+    LEVEL_E,
+    SENSITIVE_LIMIT,
+    agent_view,
+    content_allowed,
+    document_date,
+)
 from app.utils.start_page import own_files
 from app.utils.tax_items import item_to_dict
 from app.utils.user_scope import apply_owner_filter
@@ -54,6 +63,7 @@ _COLUMNS = (
     FileRecord.original_filename,
     FileRecord.created_at,
     FileRecord.is_private,
+    FileRecord.protection_level,
 )
 
 
@@ -69,6 +79,19 @@ class Caller:
     @property
     def full_text(self) -> bool:
         return SCOPE_FULLTEXT in self.scopes
+
+    @property
+    def level_limit(self) -> str | None:
+        """Highest protection level whose contents this assistant may read; None without that permission."""
+        if not self.full_text:
+            return None
+        return SENSITIVE_LIMIT if SCOPE_SENSITIVE in self.scopes else CONTENT_LIMIT
+
+    def limit_for(self, row: Any) -> str | None:
+        """The limit for one document: connections from before #1577 still read documents without a level."""
+        if self.full_text and row.protection_level is None and SCOPE_UNCLASSIFIED in self.scopes:
+            return SENSITIVE_LIMIT
+        return self.level_limit
 
 
 @contextmanager
@@ -127,9 +150,10 @@ def _strings(value: Any) -> list[str]:
 class Document:
     """Header data of one document row."""
 
-    def __init__(self, row: Any, ai_allowed: bool) -> None:
+    def __init__(self, row: Any, ai_allowed: bool, level_limit: str | None = None) -> None:
         self.row = row
         self.ai_allowed = ai_allowed
+        self.level_limit = level_limit
         try:
             data = json.loads(row.ai_metadata or "{}")
         except ValueError:
@@ -146,24 +170,40 @@ class Document:
         self.dated: date | None = document_date(row)
         self.day: date | None = self.dated or (row.created_at.date() if row.created_at else None)
 
+    @property
+    def content_allowed(self) -> bool:
+        """Whether summary, passages and text may be returned: consent, protection level and AI switch agree."""
+        return self.level_limit is not None and self.ai_allowed and content_allowed(self.row, self.level_limit)
+
+    def withheld_reason(self) -> str | None:
+        """Why the text is missing, in words the assistant can pass on; None when it may be read."""
+        if self.level_limit is None:
+            return "The user allowed the overview only. They can connect DocuElevate again and allow reading contents."
+        if not self.ai_allowed:
+            return "AI processing is switched off for this document"
+        if self.content_allowed:
+            return None
+        if self.row.protection_level is None:
+            return "This document has no protection level yet. The user can set one on the document's page."
+        return (
+            "This document is especially sensitive (level D2). The user can connect DocuElevate again and allow "
+            "especially sensitive documents."
+        )
+
     def header(self, *, details: bool) -> dict[str, Any]:
-        """Return the fields for an answer; *details* adds the summary (needs the full-text permission)."""
+        """Return the fields for an answer; *details* adds the summary where the contents may be read."""
+        view = agent_view(self.row, self.level_limit or CONTENT_LIMIT)
         result = {
             "document_id": self.row.id,
-            "title": _clean(self.row.document_title) or _clean(self.meta.get("title")) or self.row.original_filename,
-            "date": self.dated.isoformat() if self.dated else None,
-            "received": self.row.created_at.date().isoformat() if self.row.created_at else None,
-            "sender": self.senders[0] if self.senders else None,
-            "recipient": self.recipient,
-            "type": self.types[0] if self.types else None,
-            "amounts": _strings(self.meta.get("monetary_amounts"))[:10],
-            "reference": _clean(self.meta.get("reference_number")),
-            "tags": self.tags[:10],
+            "title": view["title"] or self.row.original_filename,
+            **{key: view[key] for key in ("date", "received", "sender", "recipient", "type", "amounts", "reference")},
+            "tags": view["tags"],
             "private": bool(self.row.is_private),
+            "protection_level": view["protection_level"],
             "link": _link(self.row.id),
         }
-        if details and self.ai_allowed:
-            result["summary"] = _clean(self.meta.get("summary"))
+        if details and self.content_allowed:
+            result["summary"] = view.get("summary")
         return result
 
 
@@ -176,7 +216,10 @@ def _link(file_id: int) -> str:
 def _documents(caller: Caller, ids: list[int] | None = None) -> dict[int, Document]:
     """Return the documents the user may see (optionally only *ids*), without duplicates and replaced scans."""
     query = caller.db.query(*_COLUMNS).filter(
-        FileRecord.is_duplicate.is_(False), FileRecord.superseded_at.is_(None), FileRecord.deleted_at.is_(None)
+        FileRecord.is_duplicate.is_(False),
+        FileRecord.superseded_at.is_(None),
+        FileRecord.deleted_at.is_(None),
+        func.coalesce(FileRecord.protection_level, "") != LEVEL_E,
     )
     allowed = caller.db.query(FileRecord.id).filter(ai_enabled_file_condition(caller.db))
     if ids is not None:
@@ -187,7 +230,7 @@ def _documents(caller: Caller, ids: list[int] | None = None) -> dict[int, Docume
     for row in apply_owner_filter(query, caller.request):
         own = not settings.multi_user_enabled or row.owner_id == caller.owner_id
         if own or row.id in ai_ids:
-            result[row.id] = Document(row, row.id in ai_ids)
+            result[row.id] = Document(row, row.id in ai_ids, caller.limit_for(row))
     return result
 
 
@@ -263,7 +306,7 @@ def find_documents(
         page = []
         for file_id in matching[offset : offset + limit]:
             entry = documents[file_id].header(details=caller.full_text)
-            if caller.full_text and documents[file_id].ai_allowed and snippets.get(file_id):
+            if documents[file_id].content_allowed and snippets.get(file_id):
                 entry["snippet"] = snippets[file_id]
             page.append(entry)
         end = offset + len(page)
@@ -316,13 +359,9 @@ def get_document(
         if SCOPE_TAX in caller.scopes:
             items = caller.db.query(TaxItem).filter(TaxItem.file_id == document_id, TaxItem.status != "rejected")
             result["tax_items"] = [_tax_entry(item) for item in items.order_by(TaxItem.id)]
-        if not caller.full_text:
-            result["text_withheld"] = (
-                "The user allowed the overview only. They can connect DocuElevate again and allow reading contents."
-            )
-            return result
-        if not document.ai_allowed:
-            result["text_withheld"] = "AI processing is switched off for this document"
+        withheld = document.withheld_reason()
+        if withheld:
+            result["text_withheld"] = withheld
             return result
         facts = (
             caller.db.query(DocumentFact)
@@ -358,7 +397,7 @@ def search_passages(
         passages = [
             {**documents[hit["document_id"]].header(details=False), "passage": hit["text"]}
             for hit in found["results"]
-            if hit["document_id"] in documents and documents[hit["document_id"]].ai_allowed
+            if hit["document_id"] in documents and documents[hit["document_id"]].content_allowed
         ]
         return {"text_notice": _TEXT_NOTICE, "passages": passages}
 
