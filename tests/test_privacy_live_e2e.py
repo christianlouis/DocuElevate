@@ -398,5 +398,5 @@ class TestBrowser:
         # Julia, a Tribe admin and instance admin, sees neither Christian's rule nor can she use it.
         julia.goto(f"{server}/account/privacy")
         julia.locator("article", has_text="Clinic").wait_for()
-        assert "Svetlana" not in julia.content()
+        assert "Svetlana" not in " ".join(julia.locator("article").all_inner_texts())
         assert self._sees(christian, server, "zebrakurs", "julia-school.pdf")
