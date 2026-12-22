@@ -68,6 +68,7 @@ from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorksp
 from app.utils import destination_health
 from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
 from app.utils.destination_links import build_destination_link, record_destination_link
+from app.utils.destination_rules import blocking_rule, skip_message
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import resolve_destination_config
@@ -1585,13 +1586,18 @@ def upload_to_user_integration(
         cfg.pop("_delivery_override", None)
         cfg.pop("_attachment_name", None)
         # Receipt inbox (#1649): only documents with a confirmed tax entry, under a telling name.
-        skipped_by_rule = False
+        skip_reason: str | None = None
         if itype == IntegrationType.EMAIL and is_receipt_inbox(cfg) and file_record is not None:
             receipt = confirmed_item(db, int(file_record.id))
             if receipt is None:
-                skipped_by_rule = True
+                skip_reason = SKIPPED_REASON
             else:
                 cfg["_attachment_name"] = attachment_name(file_record, receipt, cfg.get(PATTERN_KEY))
+        # Kinds of documents the user keeps out of this destination (#1605). Checked here, right before the upload,
+        # so that redelivery, copies for recipients and waiting deliveries cannot go around it.
+        rule_hit = blocking_rule(cfg, file_record)
+        if rule_hit is not None:
+            skip_reason = skip_message(rule_hit)
         if file_id is not None and itype in (IntegrationType.EMAIL, IntegrationType.NOTION):
             from app.models import FileProcessingStep
 
@@ -1610,9 +1616,9 @@ def upload_to_user_integration(
                 if copy.is_file() and copy.stat().st_mtime_ns >= os.stat(file_path).st_mtime_ns:
                     cfg["_prepared_copy"] = str(copy)
 
-    if skipped_by_rule:
+    if skip_reason is not None:
         log_task_progress(
-            task_id, f"upload_to_user_integration_{integration_id}", "skipped", SKIPPED_REASON, file_id=file_id
+            task_id, f"upload_to_user_integration_{integration_id}", "skipped", skip_reason, file_id=file_id
         )
         return {"status": "Skipped", "reason": "rule"}
 

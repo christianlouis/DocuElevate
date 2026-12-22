@@ -2102,6 +2102,14 @@ server-side and create no pages. See [Notion](Notion.md) for provider setup and 
 `EVERNOTE` is retired: creating one returns 400, and switching an existing
 (inactive) Evernote row back on returns 409.
 
+### Documents a destination takes
+
+`config.document_rule` of a destination keeps kinds of documents out (`"mode": "block"`) or lets only them in
+(`"mode": "allow"`): `{"mode": "block", "groups": ["health"], "types": ["Invitation"]}`. `null` or a rule without
+groups and types means every document. `GET /api/integrations/document-kinds` returns the known `groups` and the most
+frequent `types` of your own documents. An unknown mode or group answers 400. See
+[Choose What Goes to a Destination](howto/DestinationRules.md).
+
 ### Companion files for AI assistants
 
 Folder destinations (Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, S3, OneDrive, SharePoint) take

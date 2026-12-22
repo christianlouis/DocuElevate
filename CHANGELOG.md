@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.46 (2026-12-22)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`368ac9f`](https://github.com/christianlouis/DocuElevate/commit/368ac9fd74b1e149bf130642d38437354584f792))
+
+- **roadmap**: Refresh the issue tables
+  ([#1792](https://github.com/christianlouis/DocuElevate/pull/1792),
+  [`a3df9cb`](https://github.com/christianlouis/DocuElevate/commit/a3df9cb062edf5509744db3872fff6e9098fb42d))
+
+### Features
+
+- **integrations**: Choose which kinds of documents go to a destination
+  ([#1794](https://github.com/christianlouis/DocuElevate/pull/1794),
+  [`d2f30d0`](https://github.com/christianlouis/DocuElevate/commit/d2f30d016796f525fd0a4891813bd968b408cd04))
+
+
 ## Unreleased
 
 ### Documentation
