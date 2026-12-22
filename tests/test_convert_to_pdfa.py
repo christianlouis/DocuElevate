@@ -225,6 +225,7 @@ class TestComputePdfaFolderOverrides:
 
 
 @pytest.mark.unit
+@pytest.mark.usefixtures("delivery_not_suppressed")
 class TestConvertToPdfaTask:
     """Tests for the convert_to_pdfa Celery task."""
 

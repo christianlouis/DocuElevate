@@ -6,7 +6,7 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FileRecord, IntegrationDirection, UserIntegration
+from app.models import INCLUDE_TRASHED, FileRecord, IntegrationDirection, UserIntegration
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.tasks.upload_to_dropbox import upload_to_dropbox
 from app.tasks.upload_to_email import upload_to_email
@@ -33,6 +33,14 @@ class UserDestinationRoutingError(RuntimeError):
     """Raised when strict owner-aware routing cannot safely resolve a route."""
 
 
+def delivery_suppressed(file_id: int) -> bool:
+    """True for a relinked old record (#1780) that automatic processing must not deliver again."""
+    with SessionLocal() as db:
+        # A document in the trash keeps its flag, too.
+        query = db.query(FileRecord.delivery_suppressed).execution_options(**{INCLUDE_TRASHED: True})
+        return query.filter(FileRecord.id == file_id).scalar() is True
+
+
 def dispatch_document_destinations(
     file_path: str,
     owner_id: str | None = None,
@@ -50,7 +58,12 @@ def dispatch_document_destinations(
     always fail closed before any global task is queued; strict mode also
     fails closed when no personal destination exists, allowing the bound
     caller to retry.
+
+    Relinked old records (#1780) are never queued here, whichever step asks for it.
     """
+    if file_id and delivery_suppressed(file_id):
+        logger.info("Automatic delivery is suppressed for file_id=%s", file_id)
+        return None
     owner_id = owner_id if isinstance(owner_id, str) and owner_id else None
     user_task = user_task or send_to_user_destinations
     global_task = global_task or send_to_all_destinations

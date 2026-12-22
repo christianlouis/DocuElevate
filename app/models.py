@@ -377,6 +377,10 @@ class FileRecord(Base):
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
     deleted_by = Column(String, nullable=True)
 
+    # Set when an old record was relinked to its stored original (#1780). The document reached its destinations
+    # long ago, so processing it again adds text and metadata but sends nothing out.
+    delivery_suppressed = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+
     # When the facts backfill (#1528) last looked for dates in this older document; NULL = never.
     facts_checked_at = Column(DateTime(timezone=True), nullable=True)
 

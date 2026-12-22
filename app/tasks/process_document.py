@@ -1005,7 +1005,8 @@ def process_document(
                 file_id=new_record.id,
                 detail=new_record.pipeline_assignment_reason,
             )
-            _dispatch_routed_webhook(new_record, task_id)
+            if getattr(new_record, "delivery_suppressed", False) is not True:
+                _dispatch_routed_webhook(new_record, task_id)
         elif new_record.pipeline_assignment_source == "default":
             log_task_progress(
                 task_id,

@@ -152,6 +152,13 @@ def db_session():
         connection.close()
 
 
+@pytest.fixture
+def delivery_not_suppressed():
+    """For dispatch tests without a database: no document is a relinked old record (#1780)."""
+    with patch("app.tasks.send_to_all.delivery_suppressed", return_value=False):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _skip_app_init_db():
     """Skip ``init_db`` when a test starts the app through ``TestClient``.

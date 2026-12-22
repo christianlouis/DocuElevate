@@ -65,6 +65,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     privacy_changed_file_id = None
     unlocked = False
     superseded = False
+    relinked = False
     if file_id is None:
         with SessionLocal() as db:
             # Only as a last resort, try to find by exact match on local_filename
@@ -85,6 +86,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             if file_record:
                 owner_id = file_record.owner_id
                 superseded = isinstance(file_record.superseded_by_id, int)
+                relinked = getattr(file_record, "delivery_suppressed", False) is True
                 unlocked = str(file_record.original_file_path or "").endswith(UNLOCKED_SUFFIX)
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
@@ -110,11 +112,15 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
 
     # 4. Queue Uploads — prefer user-specific destinations when available
     log_task_progress(
-        task_id, "finalize_document_storage", "success", "Queuing uploads to destinations", file_id=file_id
+        task_id,
+        "finalize_document_storage",
+        "success",
+        "Stored without delivery" if relinked else "Queuing uploads to destinations",
+        file_id=file_id,
     )
 
     user_dest_count = 0
-    if owner_id:
+    if owner_id and not relinked:
         try:
             user_dest_count = get_user_destination_count(owner_id)
         except Exception as e:
@@ -124,6 +130,11 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     if superseded:
         # A file replaced by a complete rescan (#1399) is kept but not delivered again.
         logger.info("[%s] File %s is superseded by a rescan; skipping delivery", task_id, file_id)
+    elif relinked:
+        # An old record that got its file back (#1780): it was delivered long ago.
+        log_task_progress(
+            task_id, "send_to_all_destinations", "skipped", "Relinked document: not delivered again", file_id=file_id
+        )
     else:
         if owner_id and user_dest_count > 0:
             logger.info(
@@ -172,7 +183,7 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
     # 4c. Optionally mirror the completed document to a newer DocuElevate
     # intake. Queueing is deliberately non-blocking: the legacy document stays
     # complete even when bridge delivery later needs retries.
-    if file_id is not None and settings.document_bridge_enabled:
+    if file_id is not None and not relinked and settings.document_bridge_enabled:
         try:
             from app.tasks.document_bridge import deliver_document_bridge
 
@@ -182,18 +193,19 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
             logger.warning("[%s] Could not queue document bridge delivery: %s", task_id, e)
 
     # 5. Send Notification
-    try:
-        file_size = os.path.getsize(processed_file) if os.path.exists(processed_file) else 0
-        filename = os.path.basename(processed_file)
+    if not relinked:
+        try:
+            file_size = os.path.getsize(processed_file) if os.path.exists(processed_file) else 0
+            filename = os.path.basename(processed_file)
 
-        notify_file_processed(
-            filename=filename, file_size=file_size, metadata=metadata, destinations=configured_destinations
-        )
-    except Exception as e:
-        logger.warning(f"[WARNING] Failed to send file processed notification: {e}")
+            notify_file_processed(
+                filename=filename, file_size=file_size, metadata=metadata, destinations=configured_destinations
+            )
+        except Exception as e:
+            logger.warning(f"[WARNING] Failed to send file processed notification: {e}")
 
     # 6. Send per-user notification
-    if owner_id:
+    if owner_id and not relinked:
         try:
             notify_user_document_processed(
                 owner_id=owner_id,

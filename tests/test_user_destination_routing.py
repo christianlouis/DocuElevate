@@ -6,6 +6,8 @@ import pytest
 
 from app.tasks.send_to_all import UserDestinationRoutingError, dispatch_document_destinations
 
+pytestmark = pytest.mark.usefixtures("delivery_not_suppressed")
+
 
 def _task_mock():
     task = MagicMock()

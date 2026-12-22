@@ -52,6 +52,34 @@ class TestDecodeBase64Pdf:
         assert path.read_bytes() == payload
         assert list(tmp_path.iterdir()) == [path]
 
+    @pytest.mark.parametrize("ending", [b"====", b"\r\n====", b"\n\n--=_boundary.1--\n", b"====\n--b--"])
+    @pytest.mark.parametrize("extra", [0, 1, 2])
+    @pytest.mark.parametrize("chunk_size", [7, 4096])
+    def test_accepts_a_harmless_ending_of_a_complete_pdf(
+        self, tmp_path: Path, ending: bytes, extra: int, chunk_size: int
+    ) -> None:
+        """Mail programs left extra padding or the closing MIME boundary behind (#1703)."""
+        path = tmp_path / "working.pdf"
+        _write_valid_pdf(path)
+        pdf = path.read_bytes() + b"\n" * extra
+        path.write_bytes(base64.encodebytes(pdf) + ending)
+        with patch.object(pdf_repair, "_BASE64_CHUNK_SIZE", chunk_size):
+            assert decode_base64_pdf(str(path))
+        assert path.read_bytes() == pdf
+
+    @pytest.mark.parametrize(
+        "ending", [b"====", b"\n--b--", b"====AAAA", b"\n--b--\nJVBERi0xLjQ=", b"\n--" + b"b" * 200]
+    )
+    def test_rejects_a_cut_off_pdf_or_more_data(self, tmp_path: Path, ending: bytes) -> None:
+        path = tmp_path / "working.pdf"
+        _write_valid_pdf(path)
+        pdf = path.read_bytes()
+        whole = b"AAAA" in ending or b"JVBE" in ending or len(ending) > 100
+        payload = base64.encodebytes(pdf if whole else pdf[:-10]) + ending
+        path.write_bytes(payload)
+        assert not decode_base64_pdf(str(path))
+        assert path.read_bytes() == payload
+
     def test_replace_failure_cleans_up_temporary_file(self, tmp_path: Path) -> None:
         path = tmp_path / "working.pdf"
         payload = base64.b64encode(b"%PDF-1.4")

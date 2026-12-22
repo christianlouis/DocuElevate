@@ -10,6 +10,8 @@ from app.tasks.finalize_document_storage import finalize_document_storage
 # Shared helpers
 # ---------------------------------------------------------------------------
 
+pytestmark = pytest.mark.usefixtures("delivery_not_suppressed")
+
 
 def _make_file_record(file_id: int = 123, owner_id=None):
     """Return a lightweight MagicMock that mimics a FileRecord."""
