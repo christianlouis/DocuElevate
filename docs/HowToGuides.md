@@ -29,6 +29,7 @@ Choose the method that matches your hardware or workflow:
 | [Collect a House or Another Matter in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
 | [Choose What Goes to a Destination](howto/DestinationRules.md) | Keep kinds of documents, for example health letters, out of one destination |
 | [Companion Files for AI Assistants](howto/AgentCompanionFiles.md) | Put a Markdown file with each document's details next to every PDF, readable without DocuElevate |
+| [Notes for a Second Brain](howto/NotesForSecondBrain.md) | Let DocuElevate write a Markdown note for what needs action, and one page per contract and project |
 | [Send receipts to your tax software](howto/ReceiptInbox.md) | Mail confirmed tax receipts to WISO Steuer-Box, Lexware Office and similar inboxes |
 | [Import from Paperless-ngx](howto/PaperlessImport.md) | Bring an existing Paperless-ngx archive over with its titles, correspondents, types and tags, without AI costs |
 
