@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.39 (2026-12-22)
+
+### Documentation
+
+- **roadmap**: Refresh the work queue after the FinTS connection
+  ([#1783](https://github.com/christianlouis/DocuElevate/pull/1783),
+  [`7d6673a`](https://github.com/christianlouis/DocuElevate/commit/7d6673aeaf4dc778ce3ad7727abad0cb0e21546c))
+
+### Features
+
+- **cli**: Relink old records to originals still in the work directory
+  ([#1782](https://github.com/christianlouis/DocuElevate/pull/1782),
+  [`a884ab1`](https://github.com/christianlouis/DocuElevate/commit/a884ab11350462c9c02f79017576698954c6d108))
+
+
 ## v0.274.38 (2026-12-22)
 
 ### Features
