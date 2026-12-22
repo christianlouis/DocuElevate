@@ -8,8 +8,11 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
-import { totalBytes, type FolderEntry, type SyncProgress } from "../services/folderSource";
+import { displayName, totalBytes, type FolderEntry, type SyncProgress } from "../services/folderSource";
 import { t } from "../i18n";
+
+/** Rows shown at once in the first-scan list; thousands of rows would freeze the screen. */
+const ROWS_STEP = 100;
 
 function megabytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
@@ -21,8 +24,17 @@ function progressLabel(progress: SyncProgress): string {
 }
 
 /** What the running scan is doing: a line while reading the folder, then a bar with counts and the current file. */
-function FolderProgress({ progress, waiting }: { progress: SyncProgress | null; waiting: boolean }) {
-  if (!progress) return <Text style={styles.hint}>{t(waiting ? "folder.waiting" : "folder.reading")}</Text>;
+function FolderProgress({ folder: { progress, waiting, scanned } }: { folder: FolderView }) {
+  if (!progress) {
+    if (waiting) return <Text style={styles.hint}>{t("folder.waiting")}</Text>;
+    return (
+      <Text style={styles.hint}>
+        {scanned
+          ? t("folder.reading_count", { visited: String(scanned.visited), found: String(scanned.found) })
+          : t("folder.reading")}
+      </Text>
+    );
+  }
   const { done, total } = progress;
   return (
     <View style={styles.progress}>
@@ -49,6 +61,8 @@ function FolderSection({ folder }: { folder: FolderView }) {
   // Everything found is selected until the user unticks it.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
 
+  const [visibleRows, setVisibleRows] = useState(ROWS_STEP);
+
   const toggle = (entry: FolderEntry) => {
     setDeselected((current) => {
       const next = new Set(current);
@@ -67,16 +81,18 @@ function FolderSection({ folder }: { folder: FolderView }) {
 
   const isSelected = (entry: FolderEntry) => !deselected.has(entry.path);
   const chosen = (folder.pending ?? []).filter(isSelected);
+  const toggleAll = () =>
+    setDeselected(chosen.length > 0 ? new Set((folder.pending ?? []).map((entry) => entry.path)) : new Set());
 
   return (
     <View style={styles.section}>
       <View style={styles.header}>
         <Text style={styles.folderName} numberOfLines={1}>
-          {folder.name}
+          {displayName(folder.name)}
         </Text>
         {folder.busy ? <ActivityIndicator size="small" color="#1e40af" /> : null}
       </View>
-      {folder.busy ? <FolderProgress progress={folder.progress} waiting={folder.waiting} /> : null}
+      {folder.busy ? <FolderProgress folder={folder} /> : null}
       {folder.pending ? (
         folder.pending.length === 0 ? (
           <Text style={styles.hint}>{t("folder.nothing_found")}</Text>
@@ -89,7 +105,7 @@ function FolderSection({ folder }: { folder: FolderView }) {
               })}
             </Text>
             <ScrollView style={styles.list} nestedScrollEnabled>
-              {folder.pending.map((entry) => (
+              {folder.pending.slice(0, visibleRows).map((entry) => (
                 <Pressable
                   key={entry.path}
                   style={styles.row}
@@ -107,7 +123,21 @@ function FolderSection({ folder }: { folder: FolderView }) {
                   </Text>
                 </Pressable>
               ))}
+              {folder.pending.length > visibleRows ? (
+                <Pressable
+                  style={styles.row}
+                  onPress={() => setVisibleRows((rows) => rows + ROWS_STEP)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.link}>
+                    {t("folder.show_more", { count: String(folder.pending.length - visibleRows) })}
+                  </Text>
+                </Pressable>
+              ) : null}
             </ScrollView>
+            <Pressable onPress={toggleAll} accessibilityRole="button">
+              <Text style={styles.link}>{t(chosen.length > 0 ? "folder.select_none" : "folder.select_all")}</Text>
+            </Pressable>
           </>
         )
       ) : null}
@@ -130,11 +160,11 @@ function FolderSection({ folder }: { folder: FolderView }) {
           })}
         </Text>
       ) : null}
-      <View style={[styles.links, folder.busy && styles.buttonDisabled]}>
+      <View style={styles.links}>
         <Pressable onPress={() => void source.scanNow(folder.id)} disabled={folder.busy} accessibilityRole="button">
-          <Text style={styles.link}>{t("folder.scan_now")}</Text>
+          <Text style={[styles.link, folder.busy && styles.buttonDisabled]}>{t("folder.scan_now")}</Text>
         </Pressable>
-        <Pressable onPress={remove} disabled={folder.busy} accessibilityRole="button">
+        <Pressable onPress={remove} accessibilityRole="button">
           <Text style={styles.link}>{t("folder.forget")}</Text>
         </Pressable>
       </View>

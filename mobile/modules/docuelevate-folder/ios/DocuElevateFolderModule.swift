@@ -12,14 +12,23 @@ private let allowedExtensions: Set<String> = [
 /// Upper bound for one scan, so a huge folder cannot stall the app.
 private let maxEntries = 5000
 private let copyPrefix = "folder-source-"
+/// Expo runs async functions of all modules on one serial queue. Reading a big or iCloud folder there blocks
+/// everything else in the app, uploads included, so file work gets its own concurrent queue.
+private let fileQueue = DispatchQueue(
+  label: "org.docuelevate.folder-source", qos: .userInitiated, attributes: .concurrent
+)
+/// Seconds between two progress reports of a scan.
+private let reportInterval: TimeInterval = 0.5
 
-/// One folder per account (#1520). The app keeps access through a security-scoped bookmark and only reads:
+/// Phone folders as sources (#1520). The app keeps access through one security-scoped bookmark per folder and only reads:
 /// files in the folder are never moved, changed or deleted.
 public class DocuElevateFolderModule: Module {
   private var pickerDelegate: FolderPickerDelegate?
 
   public func definition() -> ModuleDefinition {
     Name("DocuElevateFolder")
+
+    Events("scanProgress")
 
     AsyncFunction("pickFolder") { (key: String, promise: Promise) in
       guard let presenter = self.appContext?.utilities?.currentViewController() else {
@@ -54,15 +63,23 @@ public class DocuElevateFolderModule: Module {
       FolderStore.clear(key: key)
     }
 
-    AsyncFunction("scanFolder") { (key: String) throws -> [[String: Any]] in
+    // `otherKeys` are the account's other folders: where one lies inside this one, it is left to its own scan.
+    AsyncFunction("scanFolder") { (key: String, otherKeys: [String]) throws -> [[String: Any]] in
       guard let root = try FolderStore.resolve(key: key) else { throw FolderError.noFolder }
-      return try FolderStore.withAccess(root) { try scan(root: root) }
-    }
+      let others = otherKeys.compactMap { other in (try? FolderStore.resolve(key: other))?.standardizedFileURL.path }
+      return try FolderStore.withAccess(root) {
+        try scan(root: root, excluding: Set(others)) { visited, found in
+          // The folder was removed while it was being read.
+          guard FolderStore.exists(key: key) else { throw FolderError.noFolder }
+          self.sendEvent("scanProgress", ["key": key, "visited": visited, "found": found])
+        }
+      }
+    }.runOnQueue(fileQueue)
 
     AsyncFunction("hashFile") { (key: String, relativePath: String) throws -> String in
       guard let root = try FolderStore.resolve(key: key) else { throw FolderError.noFolder }
       return try FolderStore.withAccess(root) { try sha256(of: try inside(root: root, relativePath: relativePath)) }
-    }
+    }.runOnQueue(fileQueue)
 
     AsyncFunction("copyFile") { (key: String, relativePath: String) throws -> String in
       guard let root = try FolderStore.resolve(key: key) else { throw FolderError.noFolder }
@@ -75,7 +92,7 @@ public class DocuElevateFolderModule: Module {
         try FileManager.default.copyItem(at: source, to: target)
         return target.absoluteString
       }
-    }
+    }.runOnQueue(fileQueue)
 
     AsyncFunction("discardCopy") { (uri: String) in
       guard let url = URL(string: uri), url.isFileURL else { return }
@@ -109,6 +126,10 @@ private enum FolderStore {
     return url
   }
 
+  static func exists(key: String) -> Bool {
+    UserDefaults.standard.data(forKey: defaultsKey(key)) != nil
+  }
+
   static func clear(key: String) {
     UserDefaults.standard.removeObject(forKey: defaultsKey(key))
   }
@@ -128,7 +149,9 @@ private func inside(root: URL, relativePath: String) throws -> URL {
   return url
 }
 
-private func scan(root: URL) throws -> [[String: Any]] {
+private func scan(
+  root: URL, excluding others: Set<String>, report: (_ visited: Int, _ found: Int) throws -> Void
+) throws -> [[String: Any]] {
   let keys: [URLResourceKey] = [
     .isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .ubiquitousItemDownloadingStatusKey,
   ]
@@ -137,8 +160,19 @@ private func scan(root: URL) throws -> [[String: Any]] {
   ) else { return [] }
   let base = root.standardizedFileURL.path
   var entries: [[String: Any]] = []
+  var visited = 0
+  var lastReport = Date()
   for case let url as URL in enumerator {
     if entries.count >= maxEntries { break }
+    visited += 1
+    if Date().timeIntervalSince(lastReport) >= reportInterval {
+      lastReport = Date()
+      try report(visited, entries.count)
+    }
+    if !others.isEmpty, others.contains(url.standardizedFileURL.path) {
+      enumerator.skipDescendants()
+      continue
+    }
     guard allowedExtensions.contains(url.pathExtension.lowercased()) else { continue }
     guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
     let path = url.standardizedFileURL.path
