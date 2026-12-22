@@ -16,6 +16,7 @@ from app.models import FileProcessingStep, FileRecord, ProcessingLog
 from app.tasks.process_document import process_document
 from app.tasks.upload_to_user_integration import upload_to_user_integration
 from app.utils.attention import build_failed_list
+from app.utils.pdf_security import XML_PDF_MESSAGE, ZIP_PDF_MESSAGE
 from app.utils.tribe_scope import ensure_document_scope, ensure_tribe_membership
 from app.utils.upload_concurrency import UploadDestinationCapacityError, WorkListCapacityError
 from app.utils.upload_priority import inherit_upload_priority
@@ -88,12 +89,17 @@ def test_page_and_start_link(client: TestClient, db_session: Session, monkeypatc
     """The failed tile opens a list of owned documents with visible, escaped errors."""
     monkeypatch.setattr(settings, "allow_file_delete", True)
     _failure(db_session, "locked.pdf", "password required <script>bad()</script>", digest="hidden-hash")
+    _failure(db_session, "archive.pdf", ZIP_PDF_MESSAGE)
+    _failure(db_session, "report.pdf", XML_PDF_MESSAGE)
     _failure(db_session, "retry.pdf", "Transient error")
     _failure(db_session, "private.pdf", "Invalid", owner="bob")
     _failure(db_session, "delivery.pdf", "Failed", step="upload_to_dropbox")
     page = client.get("/attention/failed")
     assert page.status_code == 200
     assert "Password-protected PDFs" in page.text and "Other processing errors" in page.text
+    assert page.text.count("Files incorrectly labelled as PDFs") == 1
+    assert "Unpack ZIP archives" in page.text
+    assert ZIP_PDF_MESSAGE in page.text and XML_PDF_MESSAGE in page.text
     assert "password required &lt;script&gt;bad()&lt;/script&gt;" in page.text
     assert "private.pdf" not in page.text and "delivery.pdf" not in page.text and "hidden-hash" not in page.text
     assert page.text.count("Try all again") == 1

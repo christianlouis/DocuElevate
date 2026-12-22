@@ -1,5 +1,7 @@
 """Tests for the one-shot repair of unreadable PDFs (#1349)."""
 
+import base64
+from pathlib import Path
 from unittest.mock import patch
 
 import pikepdf
@@ -7,13 +9,58 @@ import pytest
 
 from app.tasks.process_document import process_document
 from app.utils import pdf_repair
-from app.utils.pdf_repair import is_readable_pdf, repair_pdf
+from app.utils.pdf_repair import decode_base64_pdf, is_readable_pdf, repair_pdf
 
 
 def _write_valid_pdf(path) -> None:
     pdf = pikepdf.new()
     pdf.add_blank_page()
     pdf.save(str(path))
+
+
+@pytest.mark.unit
+class TestDecodeBase64Pdf:
+    def test_decodes_wrapped_text_across_chunks(self, tmp_path: Path) -> None:
+        path = tmp_path / "working.pdf"
+        _write_valid_pdf(path)
+        pdf = path.read_bytes()
+        path.write_bytes(b" \t" + base64.encodebytes(pdf).replace(b"\n", b"\r\n") + b"\v\f")
+        with patch.object(pdf_repair, "_BASE64_CHUNK_SIZE", 7):
+            assert decode_base64_pdf(str(path))
+        assert path.read_bytes() == pdf
+        assert list(tmp_path.iterdir()) == [path]
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            b"",
+            b"%PDF-1.4",
+            base64.b64encode(b"prefix%PDF-1.4"),
+            b"JVBERi0xLjQ=" + b"AAAA",  # padding at a chunk boundary followed by more data
+            b"JVBERi0xLjQ=\n \tAAAA",
+            b"JVBERi0xLjQ",
+            b"JVBERi0xLjQ=\xff",
+            b"JVBERi0x!!!!",
+            b"JVBERi0x====",
+        ],
+    )
+    def test_invalid_input_is_untouched(self, tmp_path: Path, payload: bytes) -> None:
+        path = tmp_path / "working.pdf"
+        path.write_bytes(payload)
+        with patch.object(pdf_repair, "_BASE64_CHUNK_SIZE", 12):
+            assert not decode_base64_pdf(str(path))
+        assert path.read_bytes() == payload
+        assert list(tmp_path.iterdir()) == [path]
+
+    def test_replace_failure_cleans_up_temporary_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "working.pdf"
+        payload = base64.b64encode(b"%PDF-1.4")
+        path.write_bytes(payload)
+        with patch.object(pdf_repair.os, "replace", side_effect=OSError) as replace:
+            assert not decode_base64_pdf(str(path))
+        assert Path(replace.call_args.args[0]).parent == path.parent
+        assert path.read_bytes() == payload
+        assert list(tmp_path.iterdir()) == [path]
 
 
 @pytest.mark.unit

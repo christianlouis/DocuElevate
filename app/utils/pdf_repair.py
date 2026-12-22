@@ -16,6 +16,8 @@ page. Nothing here calls an AI provider.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
 import os
 import subprocess
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 REPAIR_TIMEOUT_SECONDS = 120
 RASTERIZE_DPI = 200
 RASTERIZE_MAX_PAGES = 200
+_BASE64_CHUNK_SIZE = 64 * 1024
 
 _PIKEPDF_REPAIR_SCRIPT = (
     "import pikepdf, sys; "
@@ -44,6 +47,44 @@ _IMAGES_TO_PDF_SCRIPT = (
     "imgs = [Image.open(p).convert('RGB') for p in paths]; "
     "imgs[0].save(sys.argv[1], save_all=True, append_images=imgs[1:], resolution=float(%d))" % RASTERIZE_DPI
 )
+
+
+def decode_base64_pdf(path: str) -> bool:
+    """Atomically replace a base64 working copy only after strict decoding and a PDF header check."""
+    candidate: str | None = None
+    try:
+        with (
+            open(path, "rb") as source,
+            tempfile.NamedTemporaryFile(dir=os.path.dirname(os.path.abspath(path)), delete=False) as decoded,
+        ):
+            candidate = decoded.name
+            tail = b""
+            while chunk := source.read(_BASE64_CHUNK_SIZE):
+                tail += chunk.translate(None, b" \t\r\n\v\f")
+                if len(tail) <= 4:
+                    continue
+                # Keep the last (possibly partial) quartet until we know it is final.
+                # Otherwise padding at a chunk boundary could hide a second payload.
+                split = (len(tail) - 1) // 4 * 4
+                block, tail = tail[:split], tail[split:]
+                if b"=" in block:
+                    return False
+                decoded.write(base64.b64decode(block, validate=True))
+            decoded.write(base64.b64decode(tail, validate=True))
+            decoded.seek(0)
+            if decoded.read(5) != b"%PDF-":
+                return False
+        os.replace(candidate, path)
+        candidate = None
+        return True
+    except (binascii.Error, OSError):
+        return False
+    finally:
+        if candidate:
+            try:
+                os.unlink(candidate)
+            except OSError as exc:
+                logger.warning("Could not remove temporary base64 repair file (%s)", type(exc).__name__)
 
 
 def run_pdf_tool(

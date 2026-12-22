@@ -31,6 +31,22 @@ python -m app.utils.extraction_evaluation dataset.json --output report.json
 `--fail-under 0.8` makes the command exit with status 1 when any model's overall field accuracy is below 80 %.
 Use it once a baseline exists and the check should block.
 
+## Learning from corrections
+
+With `--model` and the default dataset, the harness also runs the 12 synthetic German and English documents in
+`app/evaluation/learning_cases.json` twice, first without examples and then with each sender's earlier corrections
+in the production prompt. Four cases switch document kind to check whether the model copies an unsuitable answer.
+The comparison uses no database records and leaves `METADATA_LEARN_FROM_CORRECTIONS` unchanged. It adds **24 calls
+per distinct model specification** before retries. Each `model?key=value` variant keeps its parameters in both
+passes. `--runs` repeats only the main evaluation. Use `--no-learning` to skip the comparison. It also skips
+automatically with `--cases`, a custom dataset or offline scoring.
+
+The **Learning from corrections** table shows accuracy across all expected fields and separately for
+`document_type` and `title_keywords`. Each field counts only where the case specifies it. The difference is
+accuracy with corrections minus accuracy without them, in percentage points (pp). In JSON, `learning` is keyed by
+model specification. Its `field_exact_match` and each entry in `field_accuracy` contain `without`, `with` and
+`difference` as fractions. The main `models` reports, `--save-results` and `--fail-under` use only the main dataset.
+
 ## Comparing models on a private case set
 
 To compare models on real documents, keep the case file **outside the repository** (for example in the

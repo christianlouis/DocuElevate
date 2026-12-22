@@ -371,3 +371,10 @@ cannot use the token API and only propose tax items. Tests in `test_token_scopes
 **Vulnerability:** A limited API token, an MCP connection or a companion file treated a therapy bill like an electricity bill. Whoever allowed "contents" released every document.
 **Learning:** A scope says what an agent may do, not which documents are too sensitive for it. Each way out (REST, MCP, files in the cloud) had its own idea of what is harmless.
 **Prevention:** `files.protection_level` with one view for agents, `app.utils.protection.agent_view`. D2 and unclassified documents give header data only unless `read_sensitive` was granted, level E gives nothing. REST routes that return contents call `require_content`; `apply_owner_filter` hides level E from limited tokens. AI and rules only raise a level, only the owner lowers it. Tests in `test_protection.py`.
+
+## 2026-12-22 - Embedded PDF mistaken for the uploaded document (#1703)
+**Vulnerability:** PDF recovery tools could pick a PDF embedded in a mislabelled ZIP archive or XML file
+and process that document on its own.
+**Learning:** A PDF header near the start of an upload can belong to a nested file.
+**Prevention:** Identify the outer format before page counting, repair, fallback extraction and forced OCR.
+Reject archives without unpacking them. Test with an uncompressed PDF inside a ZIP and XML containing a PDF header.
