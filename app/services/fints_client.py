@@ -371,6 +371,7 @@ class Line:
     currency: str
     counterparty: str | None = None
     reference: str | None = None
+    counterparty_iban: str | None = None
 
 
 @dataclass
@@ -405,6 +406,16 @@ def _counterparty(value: Any) -> str | None:
     return text.strip()[:300] or None
 
 
+def _counterparty_iban(data: dict[str, Any]) -> str | None:
+    """Return the other side's IBAN: its own field, or the number the MT940 parser puts in front of the name."""
+    for value in (data.get("applicant_iban"), data.get("applicant_name")):
+        text = "".join(str(value or "").split()).upper()
+        found = text[: _IBAN_LENGTHS.get(text[:2], 0)]
+        if len(found) == _IBAN_LENGTHS.get(text[:2]) and re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]+", found):
+            return found
+    return None
+
+
 def _as_date(value: Any) -> date | None:
     return date(value.year, value.month, value.day) if isinstance(value, date) else None
 
@@ -434,6 +445,7 @@ def read_lines(result: Any) -> Lines:
                 reference=_clean(data.get("purpose"), 2000)
                 or _clean(data.get("transaction_details"), 2000)
                 or _clean(data.get("posting_text"), 2000),
+                counterparty_iban=_counterparty_iban(data),
             )
         )
     return lines

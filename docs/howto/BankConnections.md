@@ -28,7 +28,7 @@ DocuElevate then adds the accounts to your [accounts list](AccountsList.md) and 
 ## Fetch again
 
 Click **Fetch new transactions** and enter your PIN. Only new transactions are added, nothing is imported twice.
-**Show transactions** lists them by month.
+**Show transactions** opens the [page of the account](BankLines.md), month by month.
 
 ## Messages you may see
 

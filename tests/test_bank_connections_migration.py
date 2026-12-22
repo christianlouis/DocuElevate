@@ -12,6 +12,7 @@ from alembic.operations import Operations
 from app.models import BankConnection, BankLine
 
 NEW_COLUMNS = {"bank_connection_id", "lines_fetched_until"}
+LATER_COLUMNS = {"counterparty_key"}  # migration 141
 
 
 def _load_migration():
@@ -39,7 +40,7 @@ def test_upgrade_and_downgrade(tmp_path):
         inspector = sa.inspect(connection)
         for model in (BankConnection, BankLine):
             columns = {c["name"]: c["nullable"] for c in inspector.get_columns(model.__tablename__)}
-            assert columns == {c.name: c.nullable for c in model.__table__.columns}
+            assert columns == {c.name: c.nullable for c in model.__table__.columns if c.name not in LATER_COLUMNS}
             indexes = {i["name"] for i in inspector.get_indexes(model.__tablename__) if i["name"]}
             assert {i.name for i in model.__table__.indexes} <= indexes
         assert NEW_COLUMNS <= {c["name"] for c in inspector.get_columns("financial_accounts")}

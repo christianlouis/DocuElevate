@@ -259,6 +259,7 @@ class TestExtractMetadataWithGpt:
         with (
             patch("app.tasks.extract_metadata_with_gpt._store_facts"),
             patch("app.tasks.extract_metadata_with_gpt._store_tax"),
+            patch("app.tasks.extract_metadata_with_gpt._link_statement"),
             patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
         ):
             with patch("app.tasks.extract_metadata_with_gpt.settings.workdir", "/tmp"):
@@ -404,6 +405,7 @@ class TestExtractMetadataWithGpt:
         with (
             patch("app.tasks.extract_metadata_with_gpt._store_facts"),
             patch("app.tasks.extract_metadata_with_gpt._store_tax"),
+            patch("app.tasks.extract_metadata_with_gpt._link_statement"),
             patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
         ):
             with patch("app.tasks.extract_metadata_with_gpt.os.path.isabs", return_value=False):
@@ -441,6 +443,7 @@ class TestExtractMetadataWithGpt:
         with (
             patch("app.tasks.extract_metadata_with_gpt._store_facts"),
             patch("app.tasks.extract_metadata_with_gpt._store_tax"),
+            patch("app.tasks.extract_metadata_with_gpt._link_statement"),
             patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
         ):
             extract_metadata_with_gpt.request.id = "test-task-id"
@@ -501,6 +504,7 @@ class TestExtractMetadataWithGpt:
         with (
             patch("app.tasks.extract_metadata_with_gpt._store_facts"),
             patch("app.tasks.extract_metadata_with_gpt._store_tax"),
+            patch("app.tasks.extract_metadata_with_gpt._link_statement"),
             patch("app.tasks.extract_metadata_with_gpt.os.path.exists", return_value=True),
         ):
             with patch("app.tasks.extract_metadata_with_gpt.settings.workdir", "/tmp"):

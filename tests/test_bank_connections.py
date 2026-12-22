@@ -45,6 +45,7 @@ def _login(monkeypatch, user: str) -> None:
     monkeypatch.setattr(settings, "multi_user_enabled", True)
     monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": user, "preferred_username": user})
     monkeypatch.setattr("app.api.bank_connections.get_current_owner_id", lambda request: user)
+    monkeypatch.setattr("app.api.financial_accounts.get_current_owner_id", lambda request: user)
 
 
 def _connect(client: TestClient, **changes) -> dict:
@@ -76,7 +77,7 @@ class TestFetch:
         account = db_session.query(FinancialAccount).one()
         assert (account.owner_id, account.status, account.number_last4) == ("alice", "confirmed", GIRO[-4:])
         assert account.lines_fetched_until == date.today()
-        listed = client.get(f"{API}/accounts/{account.id}/lines").json()
+        listed = client.get(f"/api/financial-accounts/{account.id}/lines").json()
         assert listed["month"] == f"{DAY:%Y-%m}"
         amounts = sorted(line["amount_cents"] for line in listed["lines"])
         assert amounts == [-1250, -300, -300, 100000]
@@ -353,7 +354,7 @@ class TestScoping:
         # bob is in the same Tribe or in another one: lines belong to the person, a Tribe opens nothing.
         _login(monkeypatch, "bob")
         assert client.get(API).json() == {"connections": []}
-        assert client.get(f"{API}/accounts/{account_id}/lines").status_code == 404
+        assert client.get(f"/api/financial-accounts/{account_id}/lines").status_code == 404
         assert client.post(f"{API}/{connection['id']}/fetch", json={"pin": PIN}).status_code == 404
         assert client.post(f"{API}/{connection['id']}/approve", json={"pin": PIN}).status_code == 404
         assert client.delete(f"{API}/{connection['id']}").status_code == 404

@@ -7,7 +7,6 @@ hand the work to a thread themselves.
 """
 
 import logging
-import re
 from collections.abc import Callable
 from typing import Annotated, Any
 
@@ -20,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_login
 from app.database import get_db
-from app.models import BankConnection, FinancialAccount
+from app.models import BankConnection
 from app.services import bank_connections as service
 from app.services.fints_client import BankError
 from app.utils.user_scope import get_current_owner_id
@@ -185,26 +184,3 @@ async def approve(request: Request, connection_id: int, body: ApproveBody, db: D
 def remove(request: Request, connection_id: int, db: DbSession) -> None:
     """Delete the sign-in. Accounts and lines already fetched stay."""
     service.remove(db, _connection(db, _owner(request), connection_id))
-
-
-@router.get("/accounts/{account_id}/lines")
-@require_login
-def list_lines(
-    request: Request, account_id: int, db: DbSession, month: Annotated[str | None, Query(max_length=7)] = None
-) -> dict[str, Any]:
-    """Return the lines of one month (default: the newest month with lines) and the months that have lines."""
-    owner = _owner(request)
-    account = (
-        db.query(FinancialAccount).filter(FinancialAccount.id == account_id, FinancialAccount.owner_id == owner).first()
-    )
-    if account is None:
-        raise HTTPException(status_code=404, detail="Account not found")
-    if month is not None and not re.fullmatch(r"(19|20|21)\d\d-(0[1-9]|1[0-2])", month):
-        raise HTTPException(status_code=422, detail="Month must be YYYY-MM")
-    months = service.months_with_lines(db, account)
-    chosen = month or (months[0] if months else None)
-    return {
-        "months": months,
-        "month": chosen,
-        "lines": service.lines_of_month(db, account, chosen) if chosen else [],
-    }

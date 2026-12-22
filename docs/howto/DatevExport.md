@@ -4,6 +4,10 @@ If your tax adviser works with DATEV, DocuElevate can hand over your business re
 have to type in date, amount, invoice number and supplier again. DocuElevate books nothing: accounts are left empty
 and assigned by the adviser.
 
+> **Not yet tested with DATEV.** The ZIP follows DATEV's published format, but nobody has imported one into DATEV
+> Unternehmen online so far. Try it with one month first and check the result together with your adviser. If something
+> does not fit, please open an issue.
+
 ## Two ways into DATEV
 
 | Way | What arrives | You need |
@@ -42,5 +46,3 @@ The layout is DATEV's "XML interface online", version 6.0:
   text 60, supplier 50 characters).
 - The amount is the gross amount of the tax entry. The VAT rate is filled in only when an e-invoice states net and
   tax amounts that give 0, 7 or 19 percent.
-
-Not yet confirmed by a real import at a tax office: if your adviser reports a problem, please open an issue.
