@@ -195,7 +195,7 @@ class PaperlessLookup:
             url = f"{host}/api/{endpoint}/?page_size={_PAGE_SIZE}"
             for _ in range(_MAX_PAGES):
                 _remaining(deadline)
-                if not trusted and network.is_private_ip(origin.hostname):
+                if not trusted and network.is_blocked_integration_host(origin.hostname):
                     raise ValueError
                 try:
                     body = self._read_name_page(url, deadline)

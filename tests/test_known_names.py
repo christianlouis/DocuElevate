@@ -206,6 +206,20 @@ def test_frequency_and_merged_limits_do_not_limit_mapping(db_session: Session, l
     assert answer == {"correspondent": "Absent", "document_type": "Archive", "tags": ["Remote", "Tag 0"]}
 
 
+def test_paperless_names_in_the_text_are_not_crowded_out() -> None:
+    names = KnownNames()
+    for i in range(40):
+        for _ in range(2):
+            names.add("tags", f"Local {i}")
+    for i in range(12):
+        names.add("tags", f"Remote {i:02}", from_destination=True)
+    names.add("tags", "Absent", from_destination=True)
+    options = _options(names.prompt_section(" ".join(f"Remote {i:02}" for i in range(12))))["tags"]
+    assert len(options) == 30
+    assert [name for name in options if name.startswith("Remote")] == [f"Remote {i:02}" for i in range(10)]
+    assert "Absent" not in options
+
+
 def test_spelling_only_most_used_and_ordered_tag_deduplication() -> None:
     names = KnownNames()
     for spelling in ["Stadtwerke Munchen", "Stadtwerke München", "Stadtwerke München"]:

@@ -398,10 +398,12 @@ other documents. Unowned files contribute no names. These suggestions add input 
 Operators can [compare results and token use](ExtractionEvaluation.md#prefer-existing-names) before enabling it.
 
 If delivery goes to Paperless-ngx, the suggestions can also include names visible to that destination's API
-token. This includes the operator's Paperless server only when global delivery applies. Workers cache names
-per owner and destination for about an hour. If a list fails or the three-second lookup limit expires,
-extraction uses local names and any Paperless lists it read completely. Workers cache this partial result for
-about five minutes. Suggestions do not change which names DocuElevate may create in Paperless.
+token. This includes the operator's Paperless server only when global delivery applies. A Paperless on a private
+address needs the same operator permission as delivery (`INTEGRATION_ALLOWED_PRIVATE_HOSTS`). Up to a third of the
+type and tag lists is kept for Paperless names that the new text mentions, so frequent local names do not crowd
+them out. Workers cache names per owner and destination for about an hour. If a list fails or the three-second
+lookup limit expires, extraction uses local names and any Paperless lists it read completely. Workers cache this
+partial result for about five minutes. Suggestions do not change which names DocuElevate may create in Paperless.
 
 ### Import an existing Paperless-ngx archive
 

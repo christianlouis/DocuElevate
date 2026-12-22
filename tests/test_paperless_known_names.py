@@ -60,13 +60,21 @@ def test_original_spelling_across_kinds_and_pages(send: Mock) -> None:
         assert 0 < call.kwargs["timeout"] <= 3
 
 
-def test_private_host_blocked_even_if_allowlisted_for_other_operations(send: Mock) -> None:
+@pytest.mark.parametrize("allowed", [None, "10.0.0.0/8,paperless.home.lan"])
+def test_private_host_is_blocked_unless_the_operator_allows_it(send: Mock, allowed: str | None) -> None:
     with (
-        patch.object(fields.settings, "integration_allowed_private_hosts", "127.0.0.1"),
+        patch.object(fields.settings, "integration_allowed_private_hosts", allowed),
         pytest.raises(ValueError),
     ):
         PaperlessLookup.original_names("http://127.0.0.1:8123", "test")
     send.assert_not_called()
+
+
+def test_private_host_allowed_by_the_operator_is_read_like_in_delivery(send: Mock) -> None:
+    send.side_effect = [_page("Sender"), _page("Type"), _page("Tag")]
+    with patch.object(fields.settings, "integration_allowed_private_hosts", "127.0.0.1"):
+        names = PaperlessLookup.original_names("http://127.0.0.1:8123", "test")
+    assert names == {"correspondent": ["Sender"], "document_type": ["Type"], "tags": ["Tag"]}
 
 
 def test_unresolved_host_is_blocked_without_logging_destination(send: Mock, caplog: pytest.LogCaptureFixture) -> None:

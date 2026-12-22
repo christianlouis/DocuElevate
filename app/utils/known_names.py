@@ -75,11 +75,14 @@ class KnownNames:
 
     def __init__(self) -> None:
         self._counts: dict[str, Counter[str]] = {field: Counter() for field in _LIMITS}
+        self._destination: dict[str, set[str]] = {field: set() for field in _LIMITS}
 
-    def add(self, field: str, name: object) -> None:
+    def add(self, field: str, name: object, from_destination: bool = False) -> None:
         """Count an existing spelling, ignoring placeholders and malformed values."""
         if cleaned := _name(name):
             self._counts[field][cleaned] += 1
+            if from_destination:
+                self._destination[field].add(_key(cleaned))
 
     def _spellings(self, field: str) -> dict[str, str]:
         # In a tie, prefer the first spelling seen (newest document first).
@@ -94,14 +97,21 @@ class KnownNames:
             haystack = normalise(text)
             options: dict[str, list[str]] = {}
             for field, limit in _LIMITS.items():
-                for name in self._spellings(field).values():
-                    if field == "correspondent":
-                        key = normalise(name)
-                        if len(key) < 3 or key not in haystack:
-                            continue
-                    options.setdefault(field, []).append(name)
-                    if len(options[field]) == limit:
-                        break
+                spellings = self._spellings(field)
+                mentioned = {
+                    key for key, name in spellings.items() if len(plain := normalise(name)) >= 3 and plain in haystack
+                }
+                if field == "correspondent":
+                    chosen = [key for key in spellings if key in mentioned][:limit]
+                else:
+                    # Paperless names count once, so frequent local names would always crowd them out.
+                    # Keep up to a third of the list for those the text mentions.
+                    reserved = [key for key in spellings if key in mentioned and key in self._destination[field]]
+                    first = dict.fromkeys(reserved[: limit // 3])
+                    picked = set(list(first | dict.fromkeys(spellings))[:limit])
+                    chosen = [key for key in spellings if key in picked]
+                if chosen:
+                    options[field] = [spellings[key] for key in chosen]
             if not options:
                 return ""
             return (
@@ -266,7 +276,7 @@ def for_file_id(file_id: int | None) -> KnownNames | None:
         for integration_id, host, token in destinations:
             for field, values in _paperless_names(owner_id, integration_id, host, token, deadline).items():
                 for name in values:
-                    names.add(field, name)
+                    names.add(field, name, from_destination=True)
     except Exception as exc:  # noqa: BLE001 - keep any local names when Paperless is unavailable
         logger.warning("Could not collect existing names (%s)", type(exc).__name__)
     return names
