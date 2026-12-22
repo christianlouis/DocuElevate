@@ -362,6 +362,33 @@ All backends also enable `pool_pre_ping`, which sends a lightweight health-check
 before each connection is handed out.  This detects stale or dropped connections
 and transparently reconnects.
 
+### How many connections PostgreSQL must allow
+
+Not every process holds the same number of connections:
+
+| Process | Idle | Busy, at most |
+|---|---|---|
+| API process | up to `DB_POOL_SIZE`, plus 1 for account locks | `DB_POOL_SIZE` + `DB_MAX_OVERFLOW` + 1 |
+| Celery worker process (one per concurrency slot) | 0 | `DB_POOL_SIZE` + `DB_MAX_OVERFLOW` + 1; usually 2 or 3 |
+| Celery Beat and the parent process of a worker | 0 | 1 |
+
+A worker process closes its pooled connections after each task, and all requests of an API process share one
+connection for the locks that keep an account deletion from racing other work. Workers started with
+`--pool=threads` or `--pool=gevent` keep their pool between tasks.
+
+Set `max_connections` to at least:
+
+```text
+API processes x (DB_POOL_SIZE + DB_MAX_OVERFLOW + 1)
++ worker slots x 3
++ 10 for backups, migrations, monitoring and superuser_reserved_connections
+```
+
+Example: 2 API processes with a pool of 8 + 4 and 40 worker slots with a pool of 2 need
+2 x 13 + 40 x 3 + 10 = 156, so `max_connections = 200` leaves room. Count every worker deployment: document
+processing, uploads, mail, maintenance and backup each have their own slots. During a rolling update, old and
+new pods run side by side, so plan for the higher number.
+
 For **PgBouncer** (external connection pooling), point `DATABASE_URL` at your PgBouncer instance and use transaction-mode pooling:
 
 ```bash
@@ -561,7 +588,7 @@ Then retry `alembic upgrade head`.
 
 ### "too many connections" error
 
-Either increase `max_connections` in `postgresql.conf` or add PgBouncer in front of PostgreSQL.  The default PostgreSQL `max_connections` is `100`; reduce `DB_POOL_SIZE` per worker to stay within this limit.
+Either increase `max_connections` in `postgresql.conf` or add PgBouncer in front of PostgreSQL.  The default PostgreSQL `max_connections` is `100`; reduce `DB_POOL_SIZE` per worker to stay within this limit.  See [How many connections PostgreSQL must allow](#how-many-connections-postgresql-must-allow) for the calculation.
 
 ### "QueuePool limit reached" TimeoutError (SQLite)
 

@@ -2,13 +2,16 @@
 
 import logging
 import os
+from typing import Any
 
 from celery import Celery, bootsteps, current_task
 from celery.signals import (
     after_setup_logger,
     after_setup_task_logger,
+    beat_init,
     before_task_publish,
     task_failure,
+    task_postrun,
     worker_process_init,
     worker_ready,
 )
@@ -186,6 +189,24 @@ def reset_database_pool_after_fork(**kwargs):
     from app.database import engine
 
     engine.dispose(close=False)
+    # Connected here, so that tasks run eagerly inside the API leave its pool alone.
+    task_postrun.connect(release_database_connections, weak=False, dispatch_uid="docuelevate_release_connections")
+
+
+@worker_ready.connect
+@beat_init.connect
+def release_database_connections(**kwargs: Any) -> None:
+    """Give idle database connections back after start-up and after each task.
+
+    Worker processes spend most of their time waiting. With a filled pool in each
+    of them, a few pods use up PostgreSQL's connection limit without any work (#1787).
+    """
+    from app.database import release_idle_connections
+
+    try:
+        release_idle_connections()
+    except Exception:
+        logger.warning("Could not close idle database connections", exc_info=True)
 
 
 # Mapping of document pipeline task names to the positional index of ``file_id``

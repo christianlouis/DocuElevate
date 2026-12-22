@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 class UploadDestinationCapacityError(RuntimeError):
     """A destination cannot accept another upload yet."""
 
-    retry_after = 30.0
+    retry_after: float = 30.0
 
 
 class WorkListCapacityError(RuntimeError):
