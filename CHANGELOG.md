@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.4 (2026-12-22)
+
+### Bug Fixes
+
+- **destinations**: Make Nextcloud, NAS and S3 work at home, add self-hosting guide
+  ([#1813](https://github.com/christianlouis/DocuElevate/pull/1813),
+  [`c0016e3`](https://github.com/christianlouis/DocuElevate/commit/c0016e3e50010e04cbce14c0d2aa55835a60b906))
+
+
 ## v0.275.3 (2026-12-22)
 
 ### Features
