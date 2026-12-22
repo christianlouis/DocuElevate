@@ -92,7 +92,6 @@ the next one in the maintainer's order.
 | 2 | #1604 Clean up the backlog (in progress) | A quarter of the documents lack metadata or an embedding |
 | 3 | #1147 Privacy matrix inside a Tribe (in progress) | Proof before a second person logs in |
 | 4 | #1735 Prefer existing correspondents, document types and tags in AI extraction | Ready; keeps one spelling per sender and type instead of near-duplicates |
-| 5 | #1632 Bank lines from statement PDFs and CSV, #1630 Monthly fetch checklist per account | Ready since the accounts list (#1629) is done; the base for the tax adviser groundwork |
 | 6 | #1577 Protection levels | Ready; the limit for agents. #1578 (companion file) and #1560 (MCP server) are built except for the parts that need it |
 | 7 | #1605 Destinations per document type | Ready; rules decide what goes where |
 | 8 | #1557 Own mail address through inbound webhooks | Ready; Postmark first, because the scanner already uses it |
@@ -106,9 +105,7 @@ the next one in the maintainer's order.
 | Issue | Note |
 |---|---|
 | #1578 Companion file, #1560 MCP server: the remaining parts | After #1577 |
-| #1606 Receipts matched to payments, #1618 Tax adviser package | #1606 needs a design and #1632; #1618 builds on it |
-| #1631 Browser extension guides the monthly download, #1633 Direct bank connection | #1631 needs a design. #1633 after #1632: an account data service with your own key first (Enable Banking), FinTS second, once the product registration is back |
-| #1622 DATEV file export for the tax adviser | Built (#1696); waits for a real import into Unternehmen online and the check against the official schema |
+| #1624 Belege und Steuer: use it once for real | Everything is built (#1796, #1809). The epic stays open until the maintainer has closed one month in the receipts session and made one tax adviser package |
 | #1587 Daily mail with open questions, #1588 The app as a chat (push with answer buttons) | #1587 after #1586, #1588 after #1626 |
 | #1498 App crash reporting | Built (#1658); waits for the release configuration and a check on a device |
 
@@ -197,7 +194,7 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 3 in progress, 2 ready, 1 blocked, 1 needs concept.
+Epic: #1538. Open: 3 in progress, 1 ready, 1 blocked, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -205,7 +202,6 @@ Epic: #1538. Open: 3 in progress, 2 ready, 1 blocked, 1 needs concept.
 | #1747 | Restore missing creation times in the audit log and 27 other tables | in progress | high |
 | #1541 | Local AI: test Ollama models on the evaluation sets and document what works | in progress | medium |
 | #1800 | Read phone photos at home: RapidOCR as a local OCR engine | ready | medium |
-| #1812 | feat(destinations): test SFTP and FTP destinations and confirm the server's fingerprint in the app | ready | medium |
 | #1542 | Self-hosting page: quick start, what you get, how it compares | blocked | medium |
 | #1664 | Define a volume-only restore into an isolated test namespace | needs concept | high |
 
