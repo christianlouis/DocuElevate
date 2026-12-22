@@ -29,12 +29,12 @@
         </p>
         <a id="firstDocumentDelayedLink"
            href="/files"
-           class="hidden mt-2 inline-flex min-h-[44px] items-center font-semibold text-blue-800 underline">
+           class="hidden mt-2 min-h-[44px] items-center font-semibold text-blue-800 underline">
           <i class="fas fa-folder-open mr-2" aria-hidden="true"></i>{{ _("upload.first_document_open_files") }}
         </a>
         <a id="firstDocumentRetryLink"
            href="/upload?onboarding=first-document"
-           class="hidden mt-2 inline-flex min-h-[44px] items-center font-semibold text-red-800 underline">
+           class="hidden mt-2 min-h-[44px] items-center font-semibold text-red-800 underline">
           <i class="fas fa-rotate-right mr-2" aria-hidden="true"></i>{{ _("upload.first_document_retry") }}
         </a>
       </div>
@@ -223,6 +223,12 @@
     firstDocumentElapsed.textContent = ` · ${formatFirstDocumentElapsed(startedAt)}`;
   }
 
+  // "hidden" and "inline-flex" both set display, so a link carries only one of them at a time.
+  function showFirstDocumentLink(link) {
+    link?.classList.remove("hidden");
+    link?.classList.add("inline-flex");
+  }
+
   function startFirstDocumentTimer(startedAt) {
     if (firstDocumentTimer !== null) {
       window.clearInterval(firstDocumentTimer);
@@ -270,7 +276,7 @@
               window.clearInterval(firstDocumentTimer);
             }
             updateFirstDocumentTracker(uploadMessage("firstDocumentFailed"), startedAt);
-            firstDocumentRetryLink?.classList.remove("hidden");
+            showFirstDocumentLink(firstDocumentRetryLink);
             return false;
           }
         } else if (response.status !== 404) {
@@ -287,7 +293,7 @@
       window.clearInterval(firstDocumentTimer);
     }
     updateFirstDocumentTracker(uploadMessage("firstDocumentDelayed"), startedAt);
-    firstDocumentDelayedLink?.classList.remove("hidden");
+    showFirstDocumentLink(firstDocumentDelayedLink);
     followingFirstDocument = false;
     return false;
   }

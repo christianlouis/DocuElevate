@@ -1218,7 +1218,7 @@ print(response.json())</code></pre>
         <template x-if="testResult">
           <div
             class="border-l-4 p-3 rounded text-sm"
-            :class="testResult.success ? 'bg-green-50 border-green-400 text-green-800 dark:bg-opacity-10' : 'bg-red-50 border-red-400 text-red-800 dark:bg-opacity-10'"
+            :class="testResult.code === 'local_valid' ? 'bg-yellow-50 border-yellow-400 text-yellow-800 dark:bg-opacity-10' : testResult.success ? 'bg-green-50 border-green-400 text-green-800 dark:bg-opacity-10' : 'bg-red-50 border-red-400 text-red-800 dark:bg-opacity-10'"
             role="status"
           >
             <p class="font-medium"

@@ -34,7 +34,8 @@
         :class="step >= {{ loop.index }} ? 'border-blue-600 text-gray-900' : 'border-gray-200 text-gray-500'"
         :aria-current="step === {{ loop.index }} ? 'step' : undefined">
       <span class="font-semibold">{{ loop.index }}.</span> {{ _("onboarding.home_step_" ~ name) }}
-      <span x-show="step > {{ loop.index }}" x-cloak>
+      <span x-show="step > {{ loop.index }} && skipped.includes('{{ name }}')" x-cloak class="text-gray-500">{{ _("onboarding.home_step_skipped") }}</span>
+      <span x-show="step > {{ loop.index }} && !skipped.includes('{{ name }}')" x-cloak>
         <i class="fas fa-check text-green-600" aria-hidden="true"></i><span class="sr-only">{{ _("onboarding.completed_aria") }}</span>
       </span>
     </li>
@@ -175,6 +176,7 @@ function homeOnboarding() {
     loading: false,
     error: '',
     sources: 0,
+    skipped: {{ skipped_steps | tojson }},
     account: { display_name: '', email: '', password: '', password_confirm: '' },
     aiKind: providers.length ? 'key' : 'local',
     ai: { provider: providers[0]?.id || '', model: providers[0]?.models[0] || '', api_key: '' },
@@ -231,7 +233,11 @@ function homeOnboarding() {
     async next(completed, skipped = null) {
       if (completed === 'intake' && this.sources === 0) { completed = null; skipped = 'intake'; }
       const target = this.step + 1;
-      if (await this.post('/api/onboarding/progress', { current_step: target, completed_topic: completed, skipped_topic: skipped })) this.step = target;
+      if (await this.post('/api/onboarding/progress', { current_step: target, completed_topic: completed, skipped_topic: skipped })) {
+        this.skipped = this.skipped.filter((topic) => topic !== completed);
+        if (skipped) this.skipped.push(skipped);
+        this.step = target;
+      }
     },
 
     async back() {

@@ -71,7 +71,8 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     integration_counts = _integration_counts()
 
     from app.models import FileRecord, UserProfile
-    from app.utils.features import feature_availability, feature_enabled
+    from app.services.bootstrap_admin import needs_own_admin_account
+    from app.utils.features import feature_enabled
     from app.utils.start_page import build_start_page, empty_start_page, own_files
     from app.utils.tribe_inbox import pending_inbox_counts
     from app.views.start_tasks import StartContext, build_start_tasks
@@ -88,7 +89,9 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     # True when the start page data could not be read. The template then shows an
     # error with a retry link above the cards that need no data.
     start_page_error = False
+    setup_wizard_open = False
     try:
+        setup_wizard_open = home_mode() and needs_own_admin_account(db, get_current_user(request))
         # Everything a signed-in user sees covers only their own documents.
         # In single-user mode the owner filters are no-ops.
         document_count = own_files(db.query(func.count(FileRecord.id)), request, owner_id).scalar() or 0
@@ -124,9 +127,9 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             # Tax season (#1530): January to July, last year's folder.  No query, just the date.
             tax_year=today.year - 1 if today.month <= 7 else None,
             tax_enabled=feature_enabled("tax_and_deadlines"),
-            search_available=feature_availability().search,
             tribes=tribes,
             checklist=start_page["checklist"],
+            setup_wizard_open=setup_wizard_open,
         )
     )
 
@@ -137,6 +140,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             "greeting_name": _greeting_name(get_current_user(request)),
             "tasks": tasks,
             "checklist": start_page["checklist"],
+            "setup_wizard_open": setup_wizard_open,
             "start_page_error": start_page_error,
             "multi_user_enabled": settings.multi_user_enabled,
             "is_admin": is_admin,

@@ -576,6 +576,23 @@ def _apply_pre_processing_routing(
     )
 
 
+def _link_conversion_log(db: "Session", conversion_task_id: str | None, file_id: int) -> None:
+    """Attach the log of a preceding PDF conversion to the document it produced.
+
+    A photo or Office file is converted before its record exists, so the conversion logged no
+    ``file_id``. The upload operation only knows the id of that conversion task: with this link it
+    can lead to the finished document.
+    """
+    if not conversion_task_id:
+        return
+    db.query(ProcessingLog).filter(
+        ProcessingLog.task_id == conversion_task_id,
+        ProcessingLog.step_name == "convert_to_pdf",
+        ProcessingLog.file_id.is_(None),
+    ).update({ProcessingLog.file_id: file_id}, synchronize_session=False)
+    db.commit()
+
+
 def _split_check_started(file_id: int | None) -> bool:
     """True when *file_id* already went through (or is inside) the split check, e.g. on an intake retry."""
     if file_id is None:
@@ -782,6 +799,7 @@ def process_document(
                 db.add(duplicate_record)
                 db.commit()
                 db.refresh(duplicate_record)
+                _link_conversion_log(db, self.request.parent_id, duplicate_record.id)
                 if index_only:
                     _set_index_first_source_state(db, task_id, "duplicate")
                     db.commit()
@@ -846,6 +864,7 @@ def process_document(
             db.add(new_record)
             db.commit()
             db.refresh(new_record)
+            _link_conversion_log(db, self.request.parent_id, new_record.id)
             if recipient_sheet_id:
                 from app.utils.document_recipients import add_sheet_recipient
 

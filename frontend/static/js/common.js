@@ -240,3 +240,18 @@ function getStoredColorScheme() {
     // The initial stays in place when the picture cannot be loaded.
   }
 })();
+
+// ---------------------------------------------------------------------------
+// Times in the reader's time zone
+// ---------------------------------------------------------------------------
+// The server renders stored times as <time data-local-time> in UTC (local_time() in
+// app/views/base.py), because only the browser knows the reader's time zone.
+(function () {
+  const locale = document.documentElement.lang || undefined;
+  document.querySelectorAll('time[data-local-time]').forEach(function (element) {
+    const value = new Date(element.dateTime);
+    if (Number.isNaN(value.getTime())) return;
+    const timeStyle = element.dataset.localTime === 'seconds' ? 'medium' : 'short';
+    element.textContent = value.toLocaleString(locale, { dateStyle: 'medium', timeStyle });
+  });
+})();

@@ -1,6 +1,9 @@
 /* HTTP carries bytes; the websocket only advertises capacity and status.
  * IndexedDB stores metadata, never a second copy of the selected corpus. */
 (function () {
+  // Without HTTPS (a NAS opened by its IP address) browsers offer neither Service Workers nor
+  // crypto.randomUUID, which the resumable queue needs. upload.js then uploads directly.
+  if (window.isSecureContext === false) return;
   const useDedicatedController = typeof Worker !== 'undefined' && !window.uploadQueueTestMode;
   // The adapter is included by the base layout. Keep an accidental second tag
   // from starting a second controller (and a competing upload worker).

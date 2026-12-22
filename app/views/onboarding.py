@@ -78,12 +78,17 @@ def _get_configured_destinations(cfg: Settings) -> list[dict]:
 
 def _completed_topics(profile: UserProfile | None) -> set[str]:
     """Return the wizard topics the account has completed."""
+    return _journey_topics(profile, "completed")
+
+
+def _journey_topics(profile: UserProfile | None, state: str) -> set[str]:
+    """Return the wizard topics saved as ``completed`` or ``skipped``."""
     try:
         journey = json.loads(str(profile.onboarding_journey_state or "{}")) if profile else {}
     except ValueError:
         return set()
-    completed = journey.get("completed") if isinstance(journey, dict) else None
-    return {str(topic) for topic in completed} if isinstance(completed, list) else set()
+    topics = journey.get(state) if isinstance(journey, dict) else None
+    return {str(topic) for topic in topics} if isinstance(topics, list) else set()
 
 
 def _home_context(request: Request, user: dict, profile: UserProfile | None, needs_account: bool) -> dict[str, Any]:
@@ -109,6 +114,7 @@ def _home_context(request: Request, user: dict, profile: UserProfile | None, nee
         "user": user,
         "steps": steps,
         "start_step": start,
+        "skipped_steps": sorted(_journey_topics(profile, "skipped") & set(steps)),
         "first_step": 2 if account_done and not needs_account else 1,
         "ai_configured": is_ai_provider_configured(),
         "ai_providers": [

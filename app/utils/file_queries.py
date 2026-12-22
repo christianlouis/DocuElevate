@@ -7,10 +7,10 @@ based on their processing status using the FileProcessingStep table.
 
 import json
 import logging
-from typing import Optional
+from typing import Any, Optional
 
 from fastapi import Request
-from sqlalchemy import JSON, ColumnElement, Subquery, case, cast, func, or_
+from sqlalchemy import JSON, ColumnElement, Subquery, and_, case, cast, func, or_
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
@@ -74,12 +74,33 @@ def fulltext_match_ids(db: Session, request: Request, term: str) -> list[int]:
     return ids
 
 
+def _contains(column: Any, word: str) -> ColumnElement[bool]:
+    """Case-insensitive "contains" that treats ``%`` and ``_`` as text.
+
+    SQLite only folds ASCII letters, so words with umlauts are also tried in their usual spellings.
+    """
+    spellings = {word} if word.isascii() else {word, word.lower(), word.upper(), word.capitalize()}
+    return or_(*(column.icontains(spelling, autoescape=True) for spelling in sorted(spellings)))
+
+
+def database_text_match(term: str) -> ColumnElement[bool]:
+    """Match documents that contain every word of ``term`` in their name, title or recognised text.
+
+    Used when no full-text index is configured, for example in the one-container install. It reads
+    the text column row by row, which is fine for a home archive but has no ranking.
+    """
+    columns = (FileRecord.original_filename, FileRecord.document_title, FileRecord.ocr_text)
+    return and_(*(or_(*(_contains(column, word) for column in columns)) for word in term.split()))
+
+
 def apply_search_filter(query: Query, db: Session, request: Request, search: Optional[str]) -> Query:
     """Filter a FileRecord query by one search term: file name or full text.
 
     A document matches when its original file name contains the term, or when
     the full-text index (OCR text, title, tags, sender, ...) finds the term in
-    it. Without a usable full-text index only the file name is searched.
+    it. When full-text search is switched off, the database looks for the words
+    in name, title and recognised text. When the index is on but does not
+    answer, only the file name is searched.
 
     ``query`` must already be scoped with ``apply_owner_filter``. The full-text
     ids only widen the match inside that scope; they never add documents the
@@ -90,6 +111,8 @@ def apply_search_filter(query: Query, db: Session, request: Request, search: Opt
         return query
 
     name_match = FileRecord.original_filename.ilike(f"%{term}%")
+    if not settings.enable_search:
+        return query.filter(or_(name_match, database_text_match(term)))
     ids = fulltext_match_ids(db, request, term)
     if ids:
         return query.filter(or_(name_match, FileRecord.id.in_(ids)))

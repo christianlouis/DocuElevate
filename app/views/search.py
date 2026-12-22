@@ -33,7 +33,7 @@ def search_page(
     that results stream in without a full page reload.
     """
     if not feature_availability().search:
-        # Keep bookmarked queries usable through the document list's filename search.
+        # Keep bookmarked queries usable through the document list's own search.
         return RedirectResponse("/files?" + urlencode({"search": q}) if q else "/files")
     return templates.TemplateResponse(
         "search.html",
