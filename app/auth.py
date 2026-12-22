@@ -601,9 +601,15 @@ def require_login(func):
     return wrapper
 
 
-def get_gravatar_url(email):
-    """Generate a Gravatar URL for the given email"""
+# At home nothing about the people in the house goes to another server, not even a hash of their address.
+LOCAL_AVATAR = "/static/images/default-avatar.svg"
+
+
+def get_gravatar_url(email: str) -> str:
+    """Return the picture address for *email*: Gravatar, or a local picture at home."""
     email = email.lower().strip()
+    if home_mode():
+        return LOCAL_AVATAR
     # SHA256 is recommended by Gravatar
     email_hash = hashlib.sha256(email.encode("utf-8")).hexdigest()
     return f"https://www.gravatar.com/avatar/{email_hash}?d=identicon"

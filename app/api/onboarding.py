@@ -20,6 +20,7 @@ from app.database import get_db
 from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegration, UserProfile
 from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.features import legal_pages_enabled
+from app.utils.i18n import detect_language
 from app.utils.subscription import TIERS
 from app.utils.tribe_scope import (
     canonical_tribe_name,
@@ -27,6 +28,7 @@ from app.utils.tribe_scope import (
     ensure_tribe_membership,
     personal_tribe_id,
     shared_tribe_id,
+    tribe_display_name,
 )
 from app.utils.user_scope import get_current_owner_id
 
@@ -177,7 +179,7 @@ def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
     return profile
 
 
-def _spaces_for_user(db: Session, user_id: str) -> list[dict[str, Any]]:
+def _spaces_for_user(db: Session, user_id: str, locale: str) -> list[dict[str, Any]]:
     """Return only the Tribes the authenticated user belongs to."""
     rows = (
         db.query(TribeMembership, Tribe)
@@ -190,7 +192,7 @@ def _spaces_for_user(db: Session, user_id: str) -> list[dict[str, Any]]:
         {
             "tenant_id": tribe.tenant_id,
             "tribe_id": tribe.id,
-            "name": tribe.name,
+            "name": tribe_display_name(tribe, user_id, locale),
             "role": membership.role,
             "is_personal": tribe.id == personal_tribe_id(user_id, tribe.tenant_id),
         }
@@ -212,7 +214,7 @@ def get_onboarding_status(request: Request, db: DbSession) -> dict[str, Any]:
     """
     user_id = _get_current_user_id(request)
     profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
-    spaces = _spaces_for_user(db, user_id)
+    spaces = _spaces_for_user(db, user_id, detect_language(request))
 
     if profile is None:
         return {
@@ -395,7 +397,7 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
         raise
 
     logger.info("Onboarding: saved profile for user %s", user_id)
-    return {**_profile_to_dict(profile), "spaces": _spaces_for_user(db, user_id)}
+    return {**_profile_to_dict(profile), "spaces": _spaces_for_user(db, user_id, detect_language(request))}
 
 
 @router.post("/plan", summary="Save plan selection during onboarding")
