@@ -125,7 +125,8 @@ def main() -> int:
             if status.get("status") == "completed" and number in (detail.get("text_excerpt") or ""):
                 print(f"ok: file {item['id']} processed, text extracted")
                 return 0
-        time.sleep(5)
+        # Shorter than the 5 seconds after which uvicorn closes an idle connection, so no request meets a closing one.
+        time.sleep(2)
     print("FAIL: document was not processed in time")
     return 1
 
