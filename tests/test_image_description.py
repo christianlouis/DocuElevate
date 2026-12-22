@@ -5,6 +5,7 @@ import io
 import json
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from PIL import Image
 from sqlalchemy.orm import sessionmaker
@@ -12,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from app.config import settings
 from app.models import FileRecord, UserProfile
 from app.tasks.extract_metadata_with_gpt import extract_metadata_with_gpt
-from app.utils.ai_provider import IMAGE_TOKEN_ESTIMATE, estimate_message_tokens
+from app.utils.ai_provider import IMAGE_TOKEN_ESTIMATE, OllamaProvider, estimate_message_tokens
 from app.utils.image_description import (
     MAX_IMAGE_SIDE,
     ImageDescription,
@@ -293,6 +294,25 @@ class TestExtractMetadataWithPictures:
         extract_metadata_with_gpt.__wrapped__("photos.pdf", PHOTO_OCR_NOISE, 987654, allow_text_repair=False)
 
         provider.chat_completion.assert_called_once()
+
+    def test_local_model_without_vision_is_not_asked(
+        self, mock_get_provider, mock_log, mock_embed, workdir, monkeypatch
+    ):
+        """A text-only local model gets no pictures; the step says why and the document goes on."""
+        provider = OllamaProvider("http://ollama:11434")
+        shown = httpx.Response(
+            200, json={"capabilities": ["completion", "tools"]}, request=httpx.Request("POST", "x:/")
+        )
+        answer = httpx.Response(200, json={"message": {"content": METADATA_JSON}}, request=httpx.Request("POST", "x:/"))
+        with patch("httpx.post", side_effect=[shown, answer]) as post:
+            result = self._run(workdir, provider, mock_get_provider, monkeypatch)
+
+        assert [call.args[0].rsplit("/", 1)[1] for call in post.call_args_list] == ["show", "chat"]
+        assert not any(message.get("images") for message in post.call_args.kwargs["json"]["messages"])
+        assert "image_description" not in result["metadata"]
+        mock_embed.delay.assert_called_once()
+        note = next(c.args[3] for c in mock_log.call_args_list if c.args[1] == "describe_images")
+        assert "cannot read pictures" in note
 
     def test_vision_error_continues_without_description(
         self, mock_get_provider, mock_log, mock_embed, workdir, monkeypatch

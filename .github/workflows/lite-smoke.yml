@@ -1,0 +1,84 @@
+name: Lite Container Smoke Test
+
+# Builds the one-container image (docs/SingleContainer.md), starts it, signs in, processes a PDF,
+# restarts it and does the same again. Nothing is pushed.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - requirements*.txt
+      - app/**
+      - frontend/**
+      - migrations/**
+      - scripts/lite_smoke_test.py
+      - .github/workflows/lite-smoke.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - requirements*.txt
+      - app/**
+      - frontend/**
+      - migrations/**
+      - scripts/lite_smoke_test.py
+      - .github/workflows/lite-smoke.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lite-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lite-smoke:
+    name: Start, Sign In, Process, Restart
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build the lite image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: lite
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: docuelevate:lite-smoke
+          cache-from: type=gha,scope=lite-smoke
+          cache-to: type=gha,scope=lite-smoke,mode=max
+      - name: Install the test client
+        run: pip install requests reportlab
+      - name: Start the container
+        run: docker run -d --name delite -p 8000:8000 -v delite:/data docuelevate:lite-smoke
+      - name: Sign in and process a document
+        run: |
+          for _ in $(seq 60); do docker exec delite test -s /data/secrets/admin_password && break; sleep 2; done
+          python scripts/lite_smoke_test.py --password "$(docker exec delite cat /data/secrets/admin_password)"
+      - name: Restart and do it again with the same data
+        run: |
+          docker restart delite
+          python scripts/lite_smoke_test.py --expect-files 1 \
+            --password "$(docker exec delite cat /data/secrets/admin_password)"
+      - name: No crash in the container log
+        run: |
+          docker logs delite > lite.log 2>&1
+          if grep -nE 'Traceback|exited:' lite.log; then
+            echo "::error::The container log contains a crash"
+            exit 1
+          fi
+      - name: Image size, memory and log
+        if: always()
+        run: |
+          docker image ls docuelevate:lite-smoke
+          docker stats --no-stream delite || true
+          docker logs --tail 200 delite || true

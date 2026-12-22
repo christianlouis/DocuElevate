@@ -1260,7 +1260,7 @@
           {% elif step_summary.uploads.failure > 0 %}
             <i class="fas fa-truck" aria-hidden="true" style="color: #ea580c; margin-right: 0.5rem;"></i>{{ _("file_processing.delivery_incomplete") }}
             <div style="font-size: 0.875rem; font-weight: 400; color: #4b5563; margin-top: 0.25rem;">{{ _("file_processing.delivery_incomplete_hint") }}</div>
-          {% elif step_summary.total_main_steps > 0 and main_completed == step_summary.total_main_steps and step_summary.main.failure == 0 and any_skipped %}
+          {% elif step_summary.total_main_steps > 0 and main_completed == step_summary.total_main_steps and step_summary.main.failure == 0 and any_skipped and not only_ai_skipped %}
             <i class="fas fa-circle-exclamation" aria-hidden="true" style="color: #d97706; margin-right: 0.5rem;"></i>{{ _("file_processing.completed_with_limitations") }}
           {% elif step_summary.total_main_steps > 0 and main_completed == step_summary.total_main_steps and step_summary.main.failure == 0 %}
             <i class="fas fa-check-circle" aria-hidden="true" style="color: #059669; margin-right: 0.5rem;"></i>{{ _("file_processing.completed") }}
@@ -1304,6 +1304,14 @@
       to { transform: rotate(360deg); }
     }
   </style>
+  {% endif %}
+
+  {% if file and file.ocr_text and step_summary and not step_summary.main["in_progress"] %}
+  <div id="recognised-text" class="detail-card">
+    <h3>{{ _("file_processing.text_heading") }}</h3>
+    <p style="white-space: pre-line; color: #374151; margin: 0 0 1rem; overflow-wrap: anywhere;">{{ file.ocr_text.strip() | truncate(600) }}</p>
+    <a href="/files/{{ file.id }}" class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">{{ _("file_processing.open_document") }}</a>
+  </div>
   {% endif %}
 
   <!-- Process Flow Visualization Card -->

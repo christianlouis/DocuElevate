@@ -27,6 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.auth import get_admin_user
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.watch_folder_connection import check_watch_folder
@@ -885,9 +886,9 @@ def _test_webdav_connection(config: dict[str, Any] | None, credentials: dict[str
     # Block requests to private/internal IPs to prevent SSRF
     hostname = parsed.hostname or ""
     if hostname:
-        from app.utils.network import is_private_ip
+        from app.utils.network import is_blocked_integration_host
 
-        if is_private_ip(hostname):
+        if is_blocked_integration_host(hostname):
             return {"success": False, "message": "URLs pointing to internal or private networks are not allowed"}
 
     try:
@@ -902,6 +903,53 @@ def _test_webdav_connection(config: dict[str, Any] | None, credentials: dict[str
     except Exception as exc:  # noqa: BLE001
         logger.warning("WebDAV connection error for %s: %s", hostname, exc)
         return {"success": False, "message": "WebDAV connection failed — check URL and credentials"}
+
+
+def _test_paperless_connection(config: dict[str, Any] | None, credentials: dict[str, Any] | None) -> dict[str, Any]:
+    """Ask Paperless-ngx for one document with the stored token. Nothing is written."""
+    from urllib.parse import urlsplit
+
+    import httpx
+
+    from app.utils.network import find_blocked_integration_host
+
+    cfg = config or {}
+    url = str(cfg.get("host") or cfg.get("url") or "").strip().rstrip("/")
+    token = str((credentials or {}).get("api_token") or "")
+    if not url or not token:
+        return {"success": False, "message": "Enter the Paperless address and an API token"}
+    if urlsplit(url).scheme not in ("http", "https"):
+        return {"success": False, "message": "The address must start with http:// or https://"}
+    if find_blocked_integration_host(IntegrationType.PAPERLESS, cfg):
+        return {
+            "success": False,
+            "message": (
+                "This address is in a private network or cannot be found. "
+                "An administrator can permit it with INTEGRATION_ALLOWED_PRIVATE_HOSTS."
+            ),
+        }
+    try:
+        response = httpx.get(
+            f"{url}/api/documents/",
+            params={"page_size": 1},
+            headers={"Authorization": f"Token {token}"},
+            timeout=10.0,
+            follow_redirects=False,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Paperless connection test failed: %s", type(exc).__name__)
+        return {"success": False, "message": "Paperless did not answer. Check the address and the port"}
+    if response.status_code in (401, 403):
+        return {"success": False, "message": "Paperless refused the token or its user may not see documents"}
+    if response.is_redirect:
+        return {
+            "success": False,
+            "message": "Paperless redirects to another address. Enter that address, with https://",
+        }
+    version = response.headers.get("x-version", "")
+    if response.status_code != 200 or not version:
+        return {"success": False, "message": "There is no Paperless-ngx at this address"}
+    return {"success": True, "message": f"Connected to Paperless-ngx {version[:20]}"}
 
 
 def _test_google_drive_connection(config: dict[str, Any] | None, credentials: dict[str, Any] | None) -> dict[str, Any]:
@@ -1012,6 +1060,7 @@ _CONNECTION_TESTERS: dict[str, Any] = {
     IntegrationType.NEXTCLOUD: _test_webdav_connection,
     IntegrationType.VECTOR_DATABASE: _test_vector_database_connection,
     IntegrationType.NOTION: test_notion_connection,
+    IntegrationType.PAPERLESS: _test_paperless_connection,
 }
 
 
@@ -1133,7 +1182,12 @@ def test_saved_integration(
 
     config = json.loads(integration.config) if integration.config else None
     if integration.integration_type == IntegrationType.WATCH_FOLDER:
-        result = check_watch_folder(config, _decode_credentials(integration.credentials), detect_language(request))
+        result = check_watch_folder(
+            config,
+            _decode_credentials(integration.credentials),
+            detect_language(request),
+            is_admin=get_admin_user(request) is not None,
+        )
     else:
         tester = _CONNECTION_TESTERS.get(integration.integration_type)
         if tester is None:
@@ -1209,7 +1263,7 @@ def test_integration_connection(
                     stored[key] = config[key]
             config = stored
             credentials = _decode_credentials(saved.credentials)
-        return check_watch_folder(config, credentials, locale)
+        return check_watch_folder(config, credentials, locale, is_admin=get_admin_user(request) is not None)
 
     tester = _CONNECTION_TESTERS.get(body.integration_type)
     if tester is None:

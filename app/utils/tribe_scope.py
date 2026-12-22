@@ -14,6 +14,7 @@ from app.models import (
     Tribe,
     TribeMembership,
 )
+from app.utils.i18n import translate
 
 
 def personal_tribe_id(owner_id: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
@@ -31,6 +32,13 @@ def shared_tribe_id(name: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
     """Return a stable ID for a named shared Tribe inside one tenant."""
     normalized_name = canonical_tribe_name(name)
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"docuelevate:shared-tribe:{tenant_id}:{normalized_name}"))
+
+
+def tribe_display_name(tribe: Tribe, user_id: str, locale: str) -> str:
+    """Return the name *user_id* should read. The stored name of a personal Tribe contains the full email address."""
+    if tribe.id == personal_tribe_id(user_id, str(tribe.tenant_id)):
+        return translate("tribes.personal_space", locale)
+    return str(tribe.name)
 
 
 def ensure_personal_scope(

@@ -418,7 +418,10 @@ def test_own_key_is_checked_then_stored_encrypted(web, db_session):
 )
 def test_local_model_is_checked(web, db_session, base_url, model, detail):
     client, _ = _sign_in(web, "admin", START_PASSWORD)
-    with patch("app.api.onboarding_home.httpx.get") as get:
+    with (
+        patch("app.api.onboarding_home.httpx.get") as get,
+        patch("app.api.onboarding_home.importlib.util.find_spec", return_value=object()),
+    ):
         get.return_value.json.return_value = {"models": [{"name": "qwen2.5:latest"}]}
         response = client.post("/api/onboarding/ai", json={"kind": "local", "base_url": base_url, "model": model})
     assert response.json().get("detail") == detail
@@ -428,6 +431,7 @@ def test_local_model_is_checked(web, db_session, base_url, model, detail):
         assert _stored(db_session) == {
             "ollama_base_url": "http://nas:11434",
             "ai_model": "qwen2.5",
+            "embedding_provider": "local",
             "ai_provider": "ollama",
         }
 

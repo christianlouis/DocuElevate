@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_gravatar_url, require_login
 from app.database import get_db
 from app.models import FileRecord, UserProfile
+from app.utils.features import home_mode
 
 # Set up logging
 logger = logging.getLogger(__name__)
@@ -33,7 +34,8 @@ async def whoami_handler(request: Request, db: Session):
     if not email:
         raise HTTPException(status_code=400, detail="User has no email in session")
 
-    gravatar_url = get_gravatar_url(email)
+    # Without a picture of their own the page shows the first letter of the name, so nothing is loaded at home.
+    gravatar_url = "" if home_mode() else get_gravatar_url(email)
 
     # Add the gravatar URL to the user object instead of creating a new response
     user_response = user.copy()  # Create a copy to avoid modifying the session

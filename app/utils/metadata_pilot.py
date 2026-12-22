@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import FileProcessingStep, FileRecord
 
 logger = logging.getLogger(__name__)
@@ -212,6 +213,9 @@ def azure_ocr(record: PilotCandidate, budget: Budget, usd_per_1k_pages: float, m
 
 def count_tokens(text: str, model: str) -> int:
     """Tokens of *text*; a generous character estimate when no tokenizer is available."""
+    if settings.ai_provider == "ollama":
+        # tiktoken knows no local model and downloads its word list from the internet.
+        return math.ceil(len(text) / 2)
     try:
         import tiktoken
 

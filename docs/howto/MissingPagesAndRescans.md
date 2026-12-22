@@ -34,6 +34,19 @@ A replaced file is **never deleted**. It leaves the documents list, search and
 delivery. You find it with the status filter **Replaced by rescan**. Its page
 links to the new scan and has a **Restore** button that brings it back.
 
+### What happens in Paperless-ngx
+
+When the incomplete scan was already delivered to a Paperless-ngx 3.x destination, the complete scan becomes a new
+**version** of that document there, labelled "Rescan". Paperless keeps one document, shows the complete scan, and
+its title, date, correspondent, type and tags are updated. The old scan stays available in the document's version
+list. The delivery step says "added as a new version of the replaced scan".
+
+DocuElevate delivers a normal new document instead, and says so in the delivery step, when Paperless is still
+version 2.x, when the old document is gone, or when the API token's user may not change it.
+
+**Restore** brings the old file back in DocuElevate only. In Paperless, open the document, go to its versions and
+delete the version labelled "Rescan".
+
 ## Try it first: the dry run
 
 Before you switch on `RESCAN_SUPERSEDE_ENABLED`, see what it would do. On the
