@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.274.27 (2026-12-22)
+
+### Features
+
+- **mcp**: Give the assistant more control over the search
+  ([#1763](https://github.com/christianlouis/DocuElevate/pull/1763),
+  [`b664b97`](https://github.com/christianlouis/DocuElevate/commit/b664b976b77ee5e31fc47645d10c94c88e238c5a))
+
+
 ## v0.274.26 (2026-12-22)
 
 ### Documentation
