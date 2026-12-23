@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.22 (2026-12-23)
+
+### Bug Fixes
+
+- **ai**: Name letters from organisations with a real type instead of Sonstiges
+  ([#1876](https://github.com/christianlouis/DocuElevate/pull/1876),
+  [`7714dac`](https://github.com/christianlouis/DocuElevate/commit/7714dac887d8a03dd026bfb9af702b8563992d4a))
+
+
 ## v0.276.21 (2026-12-23)
 
 ### Bug Fixes
