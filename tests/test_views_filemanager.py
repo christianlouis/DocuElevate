@@ -472,6 +472,23 @@ class TestFilemanagerRoute:
         response = client.get("/admin/files?view=database", follow_redirects=False)
         assert response.status_code == 200
 
+    @pytest.mark.parametrize("view", ["database", "reconcile"])
+    def test_folder_that_disappears_during_the_walk(self, client, tmp_path, view):
+        """Workers remove temporary folders while the page counts the files."""
+        (tmp_path / "gone").mkdir()
+        (tmp_path / "stays.pdf").write_bytes(b"x")
+        scandir = os.scandir
+
+        def disappearing(path="."):
+            if str(path).endswith("gone"):
+                raise FileNotFoundError(path)
+            return scandir(path)
+
+        client.cookies.set("session", _make_admin_session_cookie())
+        with patch("app.views.filemanager.settings.workdir", str(tmp_path)), patch("os.scandir", disappearing):
+            response = client.get(f"/admin/files?view={view}", follow_redirects=False)
+        assert response.status_code == 200
+
     def test_database_view_hides_another_owners_private_file(self, client, db_session):
         """Admin file-manager listings must respect owner privacy."""
         record = FileRecord(

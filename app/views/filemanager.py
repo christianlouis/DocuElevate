@@ -9,9 +9,10 @@ Supports three views:
 
 import logging
 import mimetypes
+import os
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, Iterator, List, Set
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -157,6 +158,16 @@ def _scan_dir(
     return entries
 
 
+def _files_below(base: Path) -> Iterator[Path]:
+    """Yield everything below *base* that is not a folder.
+
+    Workers remove their temporary folders at any time. ``Path.rglob`` fails when that happens during the walk.
+    """
+    for folder, _, names in os.walk(base):
+        for name in names:
+            yield Path(folder, name)
+
+
 def _walk_all_files(
     base: Path,
     db_paths: Set[str],
@@ -168,7 +179,7 @@ def _walk_all_files(
     """
     entries = []
     hidden_paths = hidden_paths or set()
-    for item in sorted(base.rglob("*"), key=lambda p: str(p).lower()):
+    for item in sorted(_files_below(base), key=lambda p: str(p).lower()):
         if item.is_dir():
             continue
         if str(item.resolve()) in hidden_paths:
@@ -314,7 +325,7 @@ async def filemanager(request: Request, db: Session = Depends(get_db)):
     # Disk file count is only computed for non-filesystem views to avoid
     # the overhead of walking the full tree on every directory navigation.
     if view in ("database", "reconcile") and workdir_base.exists():
-        total_disk = sum(1 for p in workdir_base.rglob("*") if p.is_file())
+        total_disk = sum(1 for p in _files_below(workdir_base) if p.is_file())
     else:
         total_disk = None  # deferred; not shown on filesystem tab header
     total_db = apply_owner_filter(db.query(FileRecord), request).count()
