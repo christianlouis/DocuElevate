@@ -122,21 +122,26 @@ def inbox_fields(tribe: Tribe) -> dict[str, Any]:
     }
 
 
-def document_scope(db: Session, owner_id: str | None, source_integration_id: int | None) -> dict[str, Any]:
+def document_scope(
+    db: Session, owner_id: str | None, source_integration_id: int | None, filing_tribe_id: str | None = None
+) -> dict[str, Any]:
     """Return the FileRecord fields that place a new document in its Tribe.
 
     A document from a Tribe source lands in that Tribe's inbox; everything
     else keeps the owner's personal scope. ``billing_tribe_id`` only names the
-    Tribe whose package the document counts against (#1503).
+    Tribe whose package the document counts against (#1503). An upload to a chosen
+    Tribe (*filing_tribe_id*) also starts in the personal scope and moves after its
+    privacy checks, see ``app.utils.active_tribe``.
     """
     from app.utils.tribe_subscriptions import billing_tribe_id
 
-    counted_for = billing_tribe_id(db, owner_id, source_integration_id)
+    counted_for = billing_tribe_id(db, owner_id, source_integration_id, filing_tribe_id)
     tribe = tribe_of_source(db, source_integration_id, owner_id)
     if tribe is not None:
         return {**inbox_fields(tribe), "billing_tribe_id": counted_for}
     tenant_id, tribe_id = ensure_document_scope(db, owner_id)
-    return {"tenant_id": tenant_id, "tribe_id": tribe_id, "billing_tribe_id": counted_for}
+    scope = {"tenant_id": tenant_id, "tribe_id": tribe_id, "billing_tribe_id": counted_for}
+    return {**scope, "filing_tribe_id": filing_tribe_id} if filing_tribe_id else scope
 
 
 def add_recipient(db: Session, file_id: int, user_id: str, tribe_id: str, reason: str, sheet_id: str | None) -> None:

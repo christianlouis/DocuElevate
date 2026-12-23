@@ -9,6 +9,7 @@ from sqlalchemy import case, exists, func, literal
 from sqlalchemy.orm import Query, Session
 
 from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, FileShare
+from app.utils.active_tribe import apply_tribe_view
 from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
 
@@ -36,14 +37,14 @@ class Compartment:
 
 
 def letters(query: Query, request: Request) -> Query:
-    """Limit a ``FileRecord`` query to letters the user may see.
+    """Limit a ``FileRecord`` query to letters the user may see, in the Tribe they chose to work in.
 
     Left out: duplicates, replaced versions and scans that were split into letters.
     """
     was_split = exists().where(
         DocumentSplitProposal.file_id == FileRecord.id, DocumentSplitProposal.status.in_(("applying", "applied"))
     )
-    return apply_owner_filter(query, request).filter(
+    return apply_tribe_view(apply_owner_filter(query, request), request).filter(
         FileRecord.is_duplicate.is_(False),
         FileRecord.superseded_by_id.is_(None),
         ~was_split,

@@ -56,7 +56,7 @@ DocuElevate counts per Tribe and day what comes in and what it uses: documents, 
 
 | Method | Path | Who | Description |
 |--------|------|-----|-------------|
-| `GET` / `PUT` | `/api/tribes/active` | Members | The Tribe the person's own uploads count for |
+| `GET` / `PUT` | `/api/tribes/active` | Members | The Tribe the person works in: where their uploads on the web go and which plan counts them, and what lists and search show. `null` means all Tribes |
 | `GET` | `/api/tribes/{id}/plan` | Members | Plan, seats and documents |
 | `PUT` | `/api/tribes/{id}/plan` | Tribe admins | Choose another plan during the trial |
 | `PUT` | `/api/admin/tribes/{id}/package` | Operator | Set the plan and "free of charge" |

@@ -629,6 +629,7 @@ def process_document(
     quality_level: str | None = None,
     recipient_sheet_id: str | None = None,
     source_filehash: str | None = None,
+    filing_tribe_id: str | None = None,
 ):
     """
     Process a document file and trigger appropriate text extraction.
@@ -654,6 +655,8 @@ def process_document(
                     and gets a delivery copy (#1487).
         source_filehash: SHA-256 of the file the user sent, when *original_local_file* is a PDF
                     converted from it. Used to recognise the same file when it is sent again.
+        filing_tribe_id: Tribe the person uploaded the file to. The document moves there after its
+                    privacy checks (#1844).
 
     Steps:
       1. Check if we have a FileRecord entry (via SHA-256 hash). If found, skip re-processing.
@@ -848,7 +851,12 @@ def process_document(
             from app.services.document_merge import protect_new_file
             from app.utils.tribe_inbox import document_scope
 
-            scope = _with_parent_privacy(db, document_scope(db, owner_id, source_integration_id), split_parent_id)
+            if split_parent_id is not None:
+                from app.utils.active_tribe import tribe_for_part
+
+                filing_tribe_id = tribe_for_part(db.get(FileRecord, split_parent_id), owner_id)
+            scope = document_scope(db, owner_id, source_integration_id, filing_tribe_id)
+            scope = _with_parent_privacy(db, scope, split_parent_id)
             new_record = FileRecord(
                 filehash=filehash,
                 original_filename=original_filename,

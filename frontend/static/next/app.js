@@ -150,7 +150,7 @@
   document.addEventListener('change', async (event) => {
     if (!event.target.matches('[data-working-tribe]')) return;
     try {
-      await api('/api/tribes/active', { method: 'PUT', body: { tribe_id: event.target.value } });
+      await api('/api/tribes/active', { method: 'PUT', body: { tribe_id: event.target.value || null } });
       location.reload();
     } catch {
       event.target.value = event.target.querySelector('option[selected]')?.value ?? '';

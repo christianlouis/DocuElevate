@@ -5,6 +5,7 @@
 {% block content %}
 <div class="page slim find">
   <h1>{{ _("next.find.title") }}</h1>
+  {% with note_class = "" %}{% include "components/tribe_view_note.html" %}{% endwith %}
   <form id="find" action="/files" role="search">
     <div class="search">
       {{ ui.icon("find", 25) }}
