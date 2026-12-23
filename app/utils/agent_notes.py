@@ -32,7 +32,7 @@ from app.utils.contracts import contract_to_dict
 from app.utils.destination_rules import blocking_rule
 from app.utils.filename_utils import sanitize_filename
 from app.utils.folder_template import FOLDER_KEYS
-from app.utils.i18n import translate
+from app.utils.i18n import SUPPORTED_LANGUAGE_CODES, translate
 from app.utils.protection import agent_view
 
 logger = logging.getLogger(__name__)
@@ -66,6 +66,8 @@ class NotesConfig:
     folder: str
     ai_text: str
     since: dt.date
+    #: Language of the person who switched the notes on; their account language, when set, goes first.
+    language: str | None = None
 
 
 @dataclass
@@ -118,14 +120,18 @@ def clean_notes(raw: Any, today: dt.date | None = None) -> dict[str, Any] | None
         since = dt.date.fromisoformat(str(raw["since"])) if raw.get("since") else (today or dt.date.today())
     except ValueError as exc:
         raise NotesConfigError("since is a date") from exc
+    language = raw.get("language")
+    if language is not None and (not isinstance(language, str) or language not in SUPPORTED_LANGUAGE_CODES):
+        raise NotesConfigError("language is a language of the app")
     leading = "/" if folder.strip().startswith("/") else ""
-    return {
+    clean = {
         "actions": actions,
         "summaries": summaries,
         "folder": leading + "/".join(parts) if parts else "",
         "ai_text": ai_text,
         "since": since.isoformat(),
     }
+    return {**clean, "language": language} if language else clean
 
 
 def notes_config(cfg: dict[str, Any] | None) -> NotesConfig | None:

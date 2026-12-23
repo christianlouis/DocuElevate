@@ -107,7 +107,7 @@ def plan(db: Session, integration_id: int, since_days: int | None = None) -> dic
     if since_days is not None:
         notes.since = min(notes.since, (datetime.now(timezone.utc) - timedelta(days=since_days)).date())
     owner_id = str(integration.owner_id)
-    locale = _owner_locale(owner_id)
+    locale = _owner_locale(owner_id) or notes.language
     stored = _stored(db, integration_id)
     counts = {"actions": 0, "contracts": 0, "projects": 0, "new_or_changed": 0, "ai_texts": 0}
     names = {"action": "actions", "contract": "contracts", "project": "projects"}
@@ -178,7 +178,7 @@ def write_notes(self: Any, integration_id: int) -> dict[str, Any]:
             return {"status": "Skipped"}
         creds = _credentials(integration)
         owner_id = str(integration.owner_id)
-        locale = _owner_locale(owner_id)
+        locale = _owner_locale(owner_id) or notes.language
         stored = _stored(db, integration_id)
         wanted = {note.key: note for note in build_notes(db, owner_id, cfg, notes, set(stored), locale)}
         with_text = {key for key, row in stored.items() if row.ai_text}
