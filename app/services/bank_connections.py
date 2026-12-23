@@ -41,6 +41,7 @@ from app.utils.encryption import decrypt_value, encrypt_value
 from app.utils.filename_utils import sanitize_filename
 from app.utils.financial_accounts import link_statement, mask, number_key
 from app.utils.learned_identifiers import digest
+from app.utils.tribe_subscriptions import closed_reason
 
 logger = logging.getLogger(__name__)
 
@@ -462,6 +463,9 @@ def take_in(db: Session, account: FinancialAccount, file: bank.StatementFile) ->
     if present is not None:  # the person had already downloaded and uploaded it
         link_statement(db, present)
         db.commit()
+        return False
+    if closed_reason(account.owner_id, db=db):
+        db.rollback()  # the plan ended: not remembered, so a later fetch brings it (#1504)
         return False
     parts = ["Kontoauszug", account.institution or "", account.number_last4 or "", file.number or file.month or ""]
     name = sanitize_filename(" ".join(part for part in parts if part) + ".pdf")
