@@ -133,6 +133,7 @@ is.
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
 | #1826 | Leave database dumps and temporary files out of the file backup | Selbstbetrieb | medium |
 | #1844 | Decide whether the active Tribe also files uploads and filters the lists | SaaS | medium |
+| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | Neue Oberfläche | low |
 | #1791 | Privacy rules in plain language, judged by AI | Später | low |
 | #1805 | Let connected assistants read which payments lack a receipt | Später | low |
 <!-- /generated:waiting -->
@@ -232,12 +233,11 @@ Epic: #1603. Open: 2 in progress.
 
 ### Ohne Login
 
-Epic: #1591. Open: 2 in progress.
+Epic: #1591. Open: 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | in progress | high |
-| #1589 | Answer questions from webhooks, API tokens and the calendar feed | in progress | low |
+| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
 
 ### Mobile
 
@@ -251,7 +251,7 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -259,6 +259,7 @@ Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 | #1838 | Receive mail for documents through Cloudflare Email Workers | ready | medium |
 | #1839 | Receive mail for documents through SendGrid Inbound Parse | ready | low |
 | #1840 | Receive mail for documents through Mailgun Routes | ready | low |
+| #1855 | Give reminders and appointment letters a real type instead of Sonstiges | ready | low |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
@@ -291,20 +292,14 @@ Epic: #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 nee
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 9 in progress, 1 blocked.
+Epic: #1761. Open: 2 in progress, 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1750 | Build the base of the new interface: colours, type, header, navigation and person colours | in progress | medium |
-| #1751 | Build the new start page with one compartment per person | in progress | medium |
-| #1752 | Build the "stack arrives" page: see and correct how a scan was split | in progress | medium |
-| #1753 | Build the question page: one letter, one question, big answers | in progress | medium |
-| #1754 | Build the "Leg es auf den Tisch" page for new post | in progress | medium |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | in progress | medium |
-| #1757 | Build the letter page and the find page in the new interface | in progress | medium |
-| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | in progress | low |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | in progress | low |
 | #1760 | Roll out the new interface step by step and compare it with the classic one | blocked | medium |
+| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | needs decision | low |
 <!-- /generated:milestones -->
 
 ## Already done
