@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.8 (2026-12-23)
+
+### Bug Fixes
+
+- **files**: Show date and amount of a document in its summary
+  ([#1819](https://github.com/christianlouis/DocuElevate/pull/1819),
+  [`b756177`](https://github.com/christianlouis/DocuElevate/commit/b7561778b6e1732f6ea677108aa003c2555ed052))
+
+
 ## v0.275.7 (2026-12-23)
 
 ### Bug Fixes
