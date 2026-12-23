@@ -46,6 +46,7 @@ from app.api.google_drive import router as google_drive_router
 from app.api.i18n import router as i18n_router
 from app.api.imap_accounts import router as imap_accounts_router
 from app.api.imap_profiles import router as imap_profiles_router
+from app.api.inbound_mail import router as inbound_mail_router
 from app.api.intake import router as intake_router
 from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
@@ -157,6 +158,7 @@ router.include_router(profile_router)
 router.include_router(data_processors_router)
 router.include_router(pdf_passwords_router)
 router.include_router(sftp_intake_router)
+router.include_router(inbound_mail_router)
 router.include_router(paperless_imports_router)
 router.include_router(scanner_guide_router)
 router.include_router(separator_sheets_router)

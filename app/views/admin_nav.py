@@ -68,6 +68,12 @@ ADMIN_NAV: tuple[AdminNavGroup, ...] = (
                 "fas fa-layer-group",
                 enabled=lambda: bool(settings.multi_user_enabled) and not home_mode(),
             ),
+            AdminNavItem(
+                "usage",
+                "/admin/usage",
+                "fas fa-scale-balanced",
+                enabled=lambda: bool(settings.multi_user_enabled),
+            ),
         ),
     ),
     AdminNavGroup(

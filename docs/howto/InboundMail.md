@@ -1,0 +1,91 @@
+# Your own mail address for documents
+
+Every user and every Tribe can have a mail address in DocuElevate. Mail with attachments sent or forwarded there
+becomes documents. You need no mail server and no mailbox: a mail provider receives the mail and hands it over.
+
+## For users
+
+1. Open **Account → Mail address** (`/account/mail-address`). The entry only appears when the operator has set the
+   feature up.
+2. Choose a name. DocuElevate adds a random part, for example `alex.k7m2p9qx@inbox.example.com`. Keep it: sender
+   addresses can be forged, and a random part makes your address impossible to guess.
+3. Copy the address and send a test mail with a PDF or a photo.
+
+Good to know:
+
+- **Allowed senders** are processed at once. Your sign-in address is on the list from the start. Add single addresses
+  or whole domains (`@example.com`).
+- **Everyone else waits.** Mail from unknown senders shows up on the start page and under *Mail that arrived*. You take
+  it in once, always allow the sender, or turn it away. Mail that looks like spam or fails the sender check (SPF)
+  always waits, even from an allowed sender.
+- Only attachments become documents, with the same file types as [Email Ingestion](EmailIngestion.md). A mail without a
+  usable attachment is listed, but creates nothing.
+- The original mail stays with the document: **Original mail** on the document page downloads it. Only the person who
+  owns all documents of that mail can open it. It is deleted when one of its documents is deleted for good.
+- Mail that never became a document is deleted after 30 days.
+- **New random part** changes the address at once. **Give up address** removes it. Nobody else can take a former
+  address of yours.
+- The address of a **Tribe** is set up by a Tribe admin. Its mail goes to the Tribe's inbox.
+
+## For operators: Postmark
+
+You need a Postmark server with an inbound stream. Postmark accepts mails with up to 35 MB of attachments.
+
+1. **Create a secret** with at least 16 characters, for example with `openssl rand -hex 24`. Use letters and digits only,
+   because it becomes part of a URL.
+2. **Choose the form of the addresses.**
+   - With your own domain: add an MX record for a subdomain such as `inbox.example.com` that points to
+     `inbound.postmarkapp.com` (priority 10), and enter that subdomain as *Inbound domain* in the stream's settings. The
+     pattern is `{name}@inbox.example.com`.
+   - Without a domain: use the stream's own address and put the name behind a plus sign. The pattern is
+     `0123abcd…+{name}@inbound.postmarkapp.com`.
+3. **Configure DocuElevate** (API and workers):
+
+   ```bash
+   INBOUND_MAIL_ADDRESS_PATTERN={name}@inbox.example.com
+   INBOUND_MAIL_SECRET=<the secret>
+   ```
+
+4. **Set the webhook** in the inbound stream's settings to
+
+   ```text
+   https://postmark:<the secret>@docs.example.com/api/inbound/mail/postmark
+   ```
+
+   and switch on **Include raw email content in JSON payload**. Without it DocuElevate rebuilds the mail from the fields
+   Postmark sends, which is good enough for the documents but is not the exact original.
+5. **Raise the body limit** of your reverse proxy for `/api/inbound/mail/` to at least `INBOUND_MAIL_MAX_MB` (110 MB). A
+   mail with 35 MB of attachments arrives as roughly 100 MB of JSON.
+6. Set up an address in DocuElevate and send a test mail.
+
+Answers of the endpoint:
+
+| Status | Meaning |
+|--------|---------|
+| 200 | Taken in, already known, or no such address. Postmark stops sending it. |
+| 400 | The request holds no readable mail. |
+| 401 | Secret missing or wrong. Nothing is stored. |
+| 413 | Larger than `INBOUND_MAIL_MAX_MB`. |
+| 429 | More than 300 requests per minute. |
+| 503 | Not configured, disk nearly full, or 200 mails of unknown senders wait at that address. |
+
+Postmark tries again after every answer other than 200, up to ten times over about ten hours.
+
+## For operators: any other source
+
+`POST /api/inbound/mail/raw` takes a plain RFC 822 mail, for example from a mail server's pipe:
+
+```bash
+curl --data-binary @mail.eml -H "Content-Type: message/rfc822" -H "X-Inbound-Secret: <the secret>" \
+  "https://docs.example.com/api/inbound/mail/raw?recipient=alex.k7m2p9qx@inbox.example.com"
+```
+
+Without `recipient` DocuElevate uses the addresses in the mail's own headers. If you pass mail on from a server that checks
+SPF or spam, let it add `Received-SPF` and `X-Spam-Status` headers; DocuElevate respects them.
+
+## Notes
+
+- Originals are kept in `WORKDIR/inbound-mail`, which the API and the workers must share. Include it in your backup.
+- The provider sees the content of every mail. Postmark is a US company; mention it in your privacy notice
+  and list it with `DATA_PROCESSORS_EXTRA`, so it appears on the data processors page.
+- Settings: [Configuration Guide → Own mail addresses](../ConfigurationGuide.md#own-mail-addresses).

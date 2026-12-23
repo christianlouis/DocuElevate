@@ -23,6 +23,7 @@ from typing import Any
 from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
 
 SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
+MAIL_ADDRESS_PATH = "/account/mail-address"
 PLACES_PATH = "/account/places"
 SCANNER_GUIDE_PATH = "/setup/scanner"
 SEARCH_PATH = "/search"
@@ -40,6 +41,7 @@ class StartContext:
         undelivered: Own documents that were not filed in every destination.
         review: Own documents waiting for review.
         questions: Open questions of connected assistants (#1563).
+        mails: Mails from unknown senders that wait for a decision (#1557).
         paused: Own destinations that are paused.
         upcoming: Open dates and payments that are overdue or due soon.
         tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
@@ -55,6 +57,7 @@ class StartContext:
     undelivered: int = 0
     review: int = 0
     questions: int = 0
+    mails: int = 0
     paused: int = 0
     upcoming: int = 0
     tax_year: int | None = None
@@ -153,6 +156,13 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.questions > 0,
         lambda _ctx: "/attention/questions",
         count=lambda ctx: ctx.questions,
+    ),
+    StartTask(
+        "mails",
+        "fas fa-envelope-open-text",
+        lambda ctx: ctx.mails > 0,
+        lambda _ctx: MAIL_ADDRESS_PATH,
+        count=lambda ctx: ctx.mails,
     ),
     StartTask(
         "fixed_year",

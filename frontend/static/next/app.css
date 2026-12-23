@@ -117,6 +117,9 @@ button:active, .primary:active, .outline:active { transform: scale(.982); }
 .person .avatar { width: 28px; height: 28px; font-size: 13px; }
 .tag { padding: 2px 10px; border-radius: 20px; background: var(--c, var(--yellow)); color: var(--k, var(--on-yellow)); font-size: 14px; font-weight: 650; }
 .banner { padding: 10px var(--side); background: var(--yellow); color: var(--on-yellow); font-size: 15px; text-align: center; }
+.banner a { margin-left: 8px; color: inherit; font-weight: 650; }
+.working { display: grid; gap: 6px; margin-bottom: 14px; }
+.working span { color: var(--muted); font-size: 15px; }
 
 /* Pages, rows and fields */
 .page { max-width: 1140px; margin: auto; padding: 34px 42px 44px; }

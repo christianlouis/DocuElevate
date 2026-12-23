@@ -44,6 +44,16 @@ Trials only end when Stripe is configured, because otherwise nobody could pay. A
 
 A payment lifts the pause at once. The same read-only state applies when a paid subscription ends. A Tribe that is free of charge never gets there. Nobody is reminded about their Solo trial while another Tribe of theirs has a running package.
 
+### Usage and cost per Tribe
+
+DocuElevate counts per Tribe and day what comes in and what it uses: documents, pages, pages per OCR engine, AI calls and tokens. The numbers are in the table `tribe_usage_daily`; titles, texts and file ids are not. Counting starts with the update that brings the table; older documents are not added.
+
+- **Operators** see `/admin/usage`: this and last month per Tribe with documents, pages, estimated cost, revenue and margin. Enter your prices in `USAGE_AI_PRICES` and `USAGE_OCR_PRICES` first. Without a price, cost is shown as unknown.
+- **Tribe admins** see the documents of this month next to the number their plan is made for on `/tribe`, but no cost.
+- A document is counted once. Reprocessing adds the new AI calls, but not the document.
+- Calls with an account's or a Tribe's own provider account count as usage without cost. A separate *instance* key for a Tribe is still paid by the operator and has a cost.
+- Work that belongs to no Tribe is counted for its owner.
+
 | Method | Path | Who | Description |
 |--------|------|-----|-------------|
 | `GET` / `PUT` | `/api/tribes/active` | Members | The Tribe the person's own uploads count for |
