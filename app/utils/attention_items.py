@@ -31,6 +31,7 @@ from app.models import (
     UserProfile,
 )
 from app.utils.i18n import translate
+from app.utils.protection import derive_level, metadata_of, rank
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,12 @@ MAX_QUESTION = 300
 MAX_CANDIDATES = 3
 FACT_DUE_DAYS = 7
 SNOOZE_DAYS = 3
+#: "Remind me later" (#1635): every question takes these answers besides its own; they postpone and never close it.
+LATER_DAYS = {"later_1d": 1, "later_3d": 3, "later_7d": 7}
+#: Options that "remind me later" replaces wherever it is offered; they stay valid for older clients.
+_REPLACED_BY_LATER = frozenset({"later", "remind_3d"})
+#: Days until an unanswered question comes back for the first, the second and every further time.
+RESURFACE_DAYS = (3, 7, 14)
 
 
 class AttentionError(Exception):
@@ -101,8 +108,8 @@ def _load(raw: str | None, default: Any) -> Any:
         return default
 
 
-def _t(key: str, **kwargs: Any) -> str:
-    return translate(f"attention_items.{key}", None, **kwargs)
+def _t(key: str, locale: str | None = None, **kwargs: Any) -> str:
+    return translate(f"attention_items.{key}", locale, **kwargs)
 
 
 def _title(record: FileRecord) -> str:
@@ -121,10 +128,77 @@ def options_of(item: AttentionItem) -> list[dict[str, str]]:
     return [o for o in value if isinstance(o, dict) and isinstance(o.get("key"), str)]
 
 
+def later_options(locale: str | None = None) -> list[dict[str, str]]:
+    """The answers with which a person pushes a question back."""
+    return [{"key": key, "label": _t(f"option.{key}", locale)} for key in LATER_DAYS]
+
+
+def without_later(options: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Leave out the options that :func:`later_options` replaces."""
+    return [option for option in options if option["key"] not in _REPLACED_BY_LATER]
+
+
+def comes_back_at(item: AttentionItem) -> dt.datetime:
+    """When an unanswered question comes back."""
+    if item.resurface_at is not None:
+        return _aware(item.resurface_at)
+    return _aware(item.created_at) + dt.timedelta(days=RESURFACE_DAYS[0])
+
+
+def mark_resurfaced(item: AttentionItem, now: dt.datetime) -> None:
+    """Note that *item* came back and when it does so next. Touches nothing but the question; the caller commits."""
+    item.resurface_count = int(item.resurface_count or 0) + 1
+    item.resurface_at = now + dt.timedelta(days=RESURFACE_DAYS[min(item.resurface_count, len(RESURFACE_DAYS) - 1)])
+
+
 def context_of(item: AttentionItem) -> dict[str, Any]:
     """What the item's action needs (review item id, fact id, failed steps, candidates)."""
     value = _load(item.context, {})
     return value if isinstance(value, dict) else {}
+
+
+def is_sensitive(record: FileRecord | None) -> bool:
+    """Whether title and sender must stay out of a channel that shows them without sign-in (mail, link).
+
+    Private documents and those from protection level D1 on (#1577). A document without a level yet is judged by the
+    same rules that will classify it, so a new letter from a hospital is not named in the meantime.
+    """
+    if record is None:
+        return False
+    if record.is_private:
+        return True
+    level = record.protection_level
+    if level is None:
+        known = {"title": record.document_title or record.original_filename, "filename": record.original_filename}
+        level = derive_level({**known, **{k: v for k, v in metadata_of(record).items() if v}})
+    return level is not None and rank(level) >= rank("D1")
+
+
+def describe(
+    db: Session, item: AttentionItem, locale: str | None, *, hide_title: bool = False
+) -> tuple[str, list[dict[str, str]]]:
+    """Return question and answers in the reader's language; stored texts are in the instance's default language.
+
+    With *hide_title* the question names neither the document nor the date's label. The words of an assistant are
+    replaced as well, since they may name both.
+    """
+    options = []
+    for option in options_of(item):
+        key = f"attention_items.option.{option['key']}"
+        text = translate(key, locale)
+        options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
+    if hide_title:
+        return _t("question.hidden", locale), options
+    record = db.get(FileRecord, item.file_id) if item.file_id else None
+    if item.kind == KIND_AGENT_QUESTION or record is None:
+        return str(item.question), options
+    values = {"title": _title(record)}
+    if item.kind == KIND_FACT_DUE:
+        fact = db.get(DocumentFact, context_of(item).get("fact_id"))
+        if fact is None:
+            return str(item.question), options
+        values["label"] = str(fact.label or "")[:80]
+    return _t(f"question.{item.kind}", locale, **values), options
 
 
 def web_url(item: AttentionItem) -> str:
@@ -142,7 +216,7 @@ def web_url(item: AttentionItem) -> str:
     return "/"
 
 
-def item_to_dict(item: AttentionItem) -> dict[str, Any]:
+def item_to_dict(item: AttentionItem, locale: str | None = None) -> dict[str, Any]:
     """The item as channels see it; no document content."""
     return {
         "id": item.id,
@@ -153,6 +227,8 @@ def item_to_dict(item: AttentionItem) -> dict[str, Any]:
         "agent_may_answer": bool(item.agent_may_answer),
         "due_at": item.due_at.isoformat() if item.due_at else None,
         "snooze_until": item.snooze_until.isoformat() if item.snooze_until else None,
+        "later": later_options(locale),
+        "still_open_since": item.created_at.isoformat() if item.resurface_count and item.created_at else None,
         "state": item.state,
         "answer_key": item.answer_key,
         "answered_via": item.answered_via,
@@ -531,7 +607,10 @@ def can_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
 
 
 def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = None) -> list[AttentionItem]:
-    """Open items *actor* may answer, soonest due first; snoozed items stay hidden until their date."""
+    """Open items *actor* may answer; snoozed items stay hidden until their date.
+
+    Soonest due first, then those that came back unanswered (#1635), then the newest.
+    """
     now = now or _now()
     query = db.query(AttentionItem).filter(AttentionItem.state == STATE_OPEN)
     if settings.multi_user_enabled:
@@ -545,7 +624,10 @@ def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = N
         query = query.filter(own | AttentionItem.tribe_id.in_(admin_tribes)) if admin_tribes else query.filter(own)
     items = [i for i in query.order_by(AttentionItem.id.desc()).limit(500).all() if can_answer(db, i, actor)]
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
-    return sorted(items, key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, -int(i.id)))
+    return sorted(
+        items,
+        key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, not i.resurface_count, -int(i.id)),
+    )
 
 
 def waiting_mails_query(db: Session, owner_id: str | None) -> Query:
@@ -587,7 +669,10 @@ def answer_question(
     text = (text or "").strip()[:MAX_ANSWER_TEXT] or None
     from_agent = item.kind == KIND_AGENT_QUESTION
     extra = {DISMISS} | ({OWN_WORDS} if text else set()) if from_agent else set()
-    if answer_key not in {o["key"] for o in options_of(item)} | extra or (text and not from_agent):
+    postponed = answer_key in LATER_DAYS
+    if answer_key not in {o["key"] for o in options_of(item)} | extra | set(LATER_DAYS) or (
+        text and (postponed or not from_agent)
+    ):
         raise InvalidOption(answer_key)
     if channel == "mcp" and not item.agent_may_answer:
         raise NotAllowed("agents may not answer this item")
@@ -596,7 +681,10 @@ def answer_question(
         return item, {"url": web_url(item)}  # never changes anything
 
     item.answer_text = text
-    result = _ACTIONS[item.kind](db, item, answer_key, actor_owner_id, channel)
+    if postponed:
+        result = _postpone(item, LATER_DAYS[answer_key])
+    else:
+        result = _ACTIONS[item.kind](db, item, answer_key, actor_owner_id, channel)
     after_commit = result.pop("after_commit", None)
     if not result.get("keep_open"):
         item.state = STATE_DISMISSED if from_agent and answer_key == DISMISS else STATE_ANSWERED
@@ -610,6 +698,12 @@ def answer_question(
     result.pop("keep_open", None)
     logger.info("Attention item %s (%s) answered via %s", item.id, item.kind, channel)
     return item, result
+
+
+def _postpone(item: AttentionItem, days: int) -> dict[str, Any]:
+    """Hide the question for *days* and keep it open; it comes back marked as still open."""
+    item.snooze_until = item.resurface_at = _now() + dt.timedelta(days=days)
+    return {"keep_open": True, "snooze_until": item.snooze_until.isoformat()}
 
 
 def _file_of(db: Session, item: AttentionItem) -> FileRecord:
@@ -634,6 +728,7 @@ def _act_review(db: Session, item: AttentionItem, key: str, actor: str | None, c
         review.status = "resolved"
         review.resolved_by = actor
         review.resolved_at = now
+    item.context = json.dumps({**context_of(item), "resolved_reviews": [int(review.id) for review in pending]})
     invalidate_attention_counts(record.owner_id)
     return {"resolved": len(pending)}
 
@@ -692,8 +787,7 @@ def _act_fact(db: Session, item: AttentionItem, key: str, actor: str | None, cha
     from app.utils.upcoming import invalidate_upcoming_counts
 
     if key == "remind_3d":
-        item.snooze_until = _now() + dt.timedelta(days=SNOOZE_DAYS)
-        return {"keep_open": True, "snooze_until": item.snooze_until.isoformat()}
+        return _postpone(item, SNOOZE_DAYS)
     fact = db.get(DocumentFact, context_of(item).get("fact_id"))
     if fact is None or fact.file_id != item.file_id:
         raise NotFound(item.id)
@@ -741,3 +835,89 @@ _ACTIONS = {
     KIND_AGENT_QUESTION: _act_agent,
     KIND_MAIL: _act_mail,
 }
+
+
+# ---------------------------------------------------------------------------
+# Taking an answer back
+# ---------------------------------------------------------------------------
+
+
+def is_reversible(item: AttentionItem) -> bool:
+    """Whether the last answer can be taken back: only where nothing was sent, copied or read by an assistant."""
+    return item.answer_key is not None and (item.kind in _UNDO or item.answer_key in LATER_DAYS)
+
+
+def undo_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
+    """Take the last answer to *item* back and open it again. Returns whether that was possible; commits."""
+    if not is_reversible(item) or not can_answer(db, item, actor):
+        return False
+    if item.state != STATE_OPEN:
+        again = (
+            db.query(AttentionItem.id)
+            .filter(
+                AttentionItem.kind == item.kind,
+                AttentionItem.file_id == item.file_id,
+                AttentionItem.owner_id == item.owner_id,
+                AttentionItem.state == STATE_OPEN,
+            )
+            .first()
+        )
+        if item.state != STATE_ANSWERED or again is not None:
+            return False
+    if item.answer_key in _POSTPONING:
+        item.snooze_until = item.resurface_at = None
+    elif not _UNDO[item.kind](db, item):
+        return False
+    item.state = STATE_OPEN
+    item.answer_key = item.answered_by = item.answered_via = item.answered_at = None
+    db.commit()
+    logger.info("Attention item %s (%s) reopened", item.id, item.kind)
+    return True
+
+
+def _undo_review(db: Session, item: AttentionItem) -> bool:
+    """Put the reviews that this answer resolved back into the queue."""
+    from app.utils.start_page import invalidate_attention_counts
+
+    reviews = (
+        db.query(DocumentReviewItem)
+        .filter(
+            DocumentReviewItem.id.in_(context_of(item).get("resolved_reviews") or []),
+            DocumentReviewItem.file_id == item.file_id,
+            DocumentReviewItem.status == "resolved",
+        )
+        .all()
+    )
+    for review in reviews:
+        review.status = "pending"
+        review.resolved_by = review.resolved_at = None
+    invalidate_attention_counts(item.owner_id)
+    return bool(reviews)
+
+
+def _undo_split(db: Session, item: AttentionItem) -> bool:
+    """Clear the verdict unless the scan was split meanwhile."""
+    from app.utils.split_edit import LOCKED_STATUSES
+
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
+    if row is None or row.status in LOCKED_STATUSES or row.review != item.answer_key:
+        return False
+    row.review = row.reviewed_by = row.reviewed_at = None
+    return True
+
+
+def _undo_fact(db: Session, item: AttentionItem) -> bool:
+    """Open a date again that was marked done."""
+    from app.utils.upcoming import invalidate_upcoming_counts
+
+    fact = db.get(DocumentFact, context_of(item).get("fact_id"))
+    if fact is None or fact.file_id != item.file_id or fact.status != "done":
+        return False
+    fact.status = "open"
+    fact.resolved_at = None
+    invalidate_upcoming_counts(fact.owner_id)
+    return True
+
+
+_POSTPONING = frozenset({*LATER_DAYS, "remind_3d"})
+_UNDO = {KIND_REVIEW: _undo_review, KIND_SPLIT: _undo_split, KIND_FACT_DUE: _undo_fact}

@@ -510,6 +510,24 @@ class Settings(BaseSettings):
         ),
     )
 
+    tribe_billing_enabled: bool = Field(
+        default=False,
+        description=(
+            "Packages per Tribe: plan, seats and document limit belong to the Tribe instead of the single account, "
+            "and new accounts start with a trial. Tribes without a package and their members are not affected. "
+            "Needs multi-user mode; has no effect in home mode. Default: False."
+        ),
+    )
+    fair_use_months: int = Field(
+        default=3,
+        ge=3,
+        le=6,
+        description=(
+            "Months (3 to 6) over which the documents of a Tribe are averaged for the fair-use check, "
+            "so a single busy month never counts as overuse. Default: 3."
+        ),
+    )
+
     subscription_overage_percent: int = Field(
         default=20,
         ge=0,

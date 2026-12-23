@@ -135,6 +135,25 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
         db.close()
 
 
+def _remember_language(request: Request, session_user: object) -> None:
+    """Note once per session and language what the person reads, so that mails come in the same one (#1587)."""
+    from app.utils.notification_plan import remember_language
+    from app.utils.user_scope import get_current_owner_id
+
+    locale = detect_language(request)
+    if request.session.get("language_noted") == locale:
+        return
+    request.session["language_noted"] = locale
+    owner_id = get_current_owner_id(request)
+    if not owner_id:
+        return
+    try:
+        with SessionLocal() as db:
+            remember_language(db, owner_id, locale)
+    except Exception as exc:  # noqa: BLE001 - the page must not fail because of it
+        logger.debug("Could not note the language: %s", type(exc).__name__)
+
+
 def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
     """Load the account's design, colours, interface and diagnostics switch into the session (once per session).
 
@@ -179,6 +198,22 @@ def resolve_ui_theme(value: object) -> str:
     """
     name = str(value or "").strip().lower()
     return name if name in UI_THEMES else DEFAULT_UI_THEME
+
+
+def _working_tribes(request: Request, owner_id: str | None) -> list[dict]:
+    """Return the Tribes for the switch in the header; empty unless the person can choose between several (#1503)."""
+    from app.utils.i18n import detect_language
+    from app.utils.tribe_subscriptions import tribe_billing_enabled, working_tribes
+
+    if not owner_id or not tribe_billing_enabled():
+        return []
+    try:
+        with SessionLocal() as db:
+            tribes = working_tribes(db, owner_id, detect_language(request))
+    except Exception:  # noqa: BLE001 — a page must render without the switch when the DB is busy
+        logger.debug("Could not load the Tribes to work in")
+        return []
+    return tribes if len(tribes) > 1 else []
 
 
 def _inject_global_context(ctx: dict) -> None:
@@ -229,6 +264,7 @@ def _inject_global_context(ctx: dict) -> None:
             from app.utils.user_scope import get_current_owner_id
 
             owner_id = get_current_owner_id(req)
+            ctx.setdefault("working_tribes", _working_tribes(req, owner_id))
             if owner_id or not getattr(settings, "multi_user_enabled", False):
                 ctx.setdefault(
                     "upload_queue_owner",
@@ -266,6 +302,7 @@ def _inject_global_context(ctx: dict) -> None:
                 ctx["ui_account_design"] = account_design
             if account_scheme in ("light", "dark", "system"):
                 ctx["ui_account_color_scheme"] = account_scheme
+            _remember_language(req, session_user)
             ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
         ctx["ui_interface"] = resolve_interface(req)

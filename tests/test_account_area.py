@@ -63,6 +63,7 @@ def test_account_nav_lists_the_sections_in_order():
         "financial_accounts",
         "tribes",
         "calendar",
+        "notifications",
         "devices",
         "api_tokens",
         "shared_links",

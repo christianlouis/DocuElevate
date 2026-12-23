@@ -102,6 +102,27 @@ async def places_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse("account/places.html", {"request": request, **await run_in_threadpool(_context)})
 
 
+@router.get("/account/notifications", include_in_schema=False)
+@require_login
+def notifications_page(request: Request) -> HTMLResponse:
+    """Render when and how the person hears about open questions (#1587)."""
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.utils.notification_plan import mail_address, plan_of
+    from app.utils.user_scope import get_current_owner_id
+
+    owner_id = get_current_owner_id(request)
+    with SessionLocal() as db:
+        plan = plan_of(db, owner_id) if owner_id else None
+        context = {
+            "plan": plan,
+            "address": mail_address(db, owner_id) if owner_id else None,
+            "mail_ready": bool(settings.email_host),
+            "time_zone": settings.reminder_time_zone,
+        }
+        return templates.TemplateResponse("account/notifications.html", {"request": request, **context})
+
+
 def _moved_page_handler(new_path: str) -> Callable[[Request], Awaitable[RedirectResponse]]:
     """Return a route handler that redirects permanently to *new_path*."""
 

@@ -94,6 +94,7 @@ from app.api.tax_items import router as tax_items_router  # Tax relevance (#1529
 from app.api.topic_folders import router as topic_folders_router  # Own topic folders (#1609)
 from app.api.translation import router as translation_router
 from app.api.tribe_inbox import router as tribe_inbox_router
+from app.api.tribe_plan import router as tribe_plan_router
 from app.api.tribes import router as tribes_router
 from app.api.url_upload import router as url_upload_router
 
@@ -184,6 +185,7 @@ router.include_router(sessions_router)
 router.include_router(qr_auth_router)
 router.include_router(system_reset_router)
 router.include_router(translation_router)
+router.include_router(tribe_plan_router)
 router.include_router(tribes_router)
 router.include_router(
     classification_rules_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))]

@@ -183,3 +183,26 @@ async def require_auth_rate_limit(request: Request) -> None:
             detail="Too many attempts. Please wait and try again.",
             headers={"Retry-After": str(retry_after)},
         )
+
+
+#: Budget per client IP for the pages that answer a question from a link (#1586), pictures included.
+_ANSWER_LINK_LIMIT = parse("120/minute")
+
+
+async def require_answer_link_rate_limit(request: Request) -> None:
+    """FastAPI dependency: one budget per client IP over all answer links. Fails open without the limiter backend."""
+    if not settings.rate_limiting_enabled:
+        return
+    client_ip = get_remote_address(request) or "unknown"
+    try:
+        allowed = _get_auth_limiter().hit(_ANSWER_LINK_LIMIT, "answer-link", client_ip)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Answer link rate-limit check failed (allowing request): %s", type(exc).__name__)
+        return
+    if not allowed:
+        logger.warning("[SECURITY] Answer link rate limit exceeded: ip=%s", client_ip)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Please wait and try again.",
+            headers={"Retry-After": "60"},
+        )

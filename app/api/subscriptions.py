@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.admin_users import _require_admin
 from app.database import get_db
+from app.utils.i18n import detect_language, translate
 from app.utils.subscription import (
     TIER_ORDER,
     TIERS,
@@ -31,6 +32,7 @@ from app.utils.subscription import (
     get_user_usage,
     request_subscription_change,
 )
+from app.utils.tribe_subscriptions import billing_subscription, describe
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +61,9 @@ class SubscriptionChangeRequest(BaseModel):
 
 def _get_owner_id(request: Request) -> str:
     """Extract the authenticated user's owner_id from the session."""
-    user = request.session.get("user") or {}
-    return user.get("username") or user.get("email") or user.get("sub") or ""
+    from app.utils.user_scope import get_current_owner_id
+
+    return get_current_owner_id(request) or ""
 
 
 def _require_authenticated(request: Request) -> str:
@@ -108,7 +111,7 @@ def my_subscription(request: Request, db: DbSession) -> dict[str, Any]:
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
-    owner_id: str = user.get("username") or user.get("email") or user.get("sub") or ""
+    owner_id = _get_owner_id(request)
 
     # Apply any pending change that has become due
     apply_pending_subscription_changes(db, owner_id)
@@ -128,8 +131,11 @@ def my_subscription(request: Request, db: DbSession) -> dict[str, Any]:
         profile.subscription_period_start.isoformat() if profile and profile.subscription_period_start else None
     )
 
+    package = billing_subscription(db, owner_id)
     return {
         "multi_user_mode": True,
+        # The package of the Tribe the person works in, with the documents of all members (#1503)
+        "tribe": describe(db, package) if package is not None else None,
         "owner_id": owner_id,
         "tier": tier,
         "usage": usage,
@@ -168,6 +174,11 @@ def change_subscription(request: Request, body: SubscriptionChangeRequest, db: D
         )
 
     owner_id = _require_authenticated(request)
+    if billing_subscription(db, owner_id) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=translate("tribe_plan.error_belongs_to_tribe", detect_language(request)),
+        )
 
     try:
         result = request_subscription_change(db, owner_id, body.plan_id, body.billing_cycle)

@@ -8,6 +8,7 @@ from app.views.account import router as account_router  # Account area entry and
 from app.views.admin import router as admin_router
 from app.views.admin_tribes import router as admin_tribes_router
 from app.views.admin_users import router as admin_users_router
+from app.views.answer_link import router as answer_link_router
 from app.views.api_tokens import router as api_tokens_router
 from app.views.app_login import router as app_login_router  # App sign-in with a mailed code (#1595)
 from app.views.attention import router as attention_router
@@ -81,6 +82,7 @@ router.include_router(share_router)  # Public share landing pages (no auth)
 router.include_router(backup_router)  # Backup dashboard
 router.include_router(general_router)
 router.include_router(attention_router)
+router.include_router(answer_link_router)  # Answer one question from a link, without sign-in (#1586)
 router.include_router(status_router)
 router.include_router(onedrive_router)
 router.include_router(dropbox_router)

@@ -70,6 +70,12 @@
       {{ ui.button(_("agent_questions.send"), type="submit", icon="fas fa-check") }}
       {{ ui.button(_("agent_questions.dismiss"), variant="secondary", attrs={"data-dismiss": "1"}) }}
     </div>
+    <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+      <span class="text-gray-700">{{ _("answer_link.later") }}</span>
+      {% for option in later %}
+      {{ ui.button(option.label, size="sm", variant="secondary", attrs={"data-later": option.key}) }}
+      {% endfor %}
+    </div>
   </form>
   {% endfor %}
   {% if questions %}<p class="text-sm text-gray-600">{{ _("agent_questions.no_secrets") }}</p>{% endif %}

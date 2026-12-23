@@ -387,6 +387,12 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             .filter((SeparatorSheet.recipient_id == owner_id) | (SeparatorSheet.created_by == owner_id))
             .delete(synchronize_session=False)
         )
+        # The package belongs to the Tribe and stays; only the name of its billing contact goes (#1503).
+        from app.models import TribeSubscription
+
+        db.query(TribeSubscription).filter(TribeSubscription.contact_id == owner_id).update(
+            {TribeSubscription.contact_id: None}, synchronize_session=False
+        )
         # The mapped owner sweep includes PdfPassword in multi-user mode.
         # The single-account vault uses a fixed key even for a named login.
         if not settings.multi_user_enabled:
