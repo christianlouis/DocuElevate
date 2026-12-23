@@ -52,7 +52,6 @@ Run it once before the first drill.
 
 | Gap | Issue |
 | --- | --- |
-| A failed nightly file backup goes unnoticed, and one stuck node stops the whole run | #1825 |
 | Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
 | No admin login without single sign-on | #1827 |
 | Search by meaning (Qdrant) was not rebuilt | #1828 |
@@ -65,7 +64,7 @@ Run it once before the first drill.
 SRC=docuelevate-prod            # production namespace
 CLUSTER=docuelevate-prod-postgresql-ha
 kubectl -n velero get backups.velero.io --sort-by=.metadata.creationTimestamp | tail -5
-BACKUP=velero-cluster-daily-YYYYMMDDhhmmss
+BACKUP=docuelevate-files-YYYYMMDDhhmmss   # until 2026-12-23: velero-cluster-daily-…
 kubectl -n velero get podvolumebackups.velero.io -l velero.io/backup-name=$BACKUP --chunk-size=500 -o json |
   jq -r --arg ns "$SRC" '.items[] | select(.spec.pod.namespace==$ns and .spec.volume=="workdir")
     | [.status.phase, .status.snapshotID, .status.progress.totalBytes, .status.startTimestamp, .status.completionTimestamp] | @tsv'
@@ -73,6 +72,9 @@ kubectl -n "$SRC" get backups.postgresql.cnpg.io --sort-by=.metadata.creationTim
 ```
 
 - Use the full resource names. `restore` and `backup` alone can match other products in the cluster.
+- Production has its own file backup at 00:30 UTC, before the run for the rest of the cluster. Its database volumes
+  are left out, because the database has its own backups. A notice goes out when the last completed upload of the
+  `workdir` volume is older than 30 hours, implausibly small, or was followed by a failed one.
 - **Do not trust the phase of the nightly run.** Look at the line for the `workdir` volume. No line means that
   the files were not saved that night. Go back to the last night that has a `Completed` line.
 - Recover the database to the **start** of the file upload. The drill used the end, and five files that were
