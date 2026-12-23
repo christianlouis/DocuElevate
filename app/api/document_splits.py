@@ -51,6 +51,8 @@ from app.utils.split_edit import (
     recalc_pending,
     set_person_parts,
 )
+from app.utils.stack_letters import stack_letters
+from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
 
 logger = logging.getLogger(__name__)
@@ -423,6 +425,18 @@ def get_review_item(request: Request, file_id: int, db: DbSession) -> dict:
     row, record, user_id = _reviewable(db, request, file_id)
     children = _children(db, request, [file_id]) if row.status in SPLIT_STATUSES else {}
     return _review_item(row, record, True, _can_apply(db, record, user_id), children.get(file_id))
+
+
+@router.get("/document-splits/{file_id}/letters")
+@require_login
+def get_split_letters(request: Request, file_id: int, db: DbSession) -> dict:
+    """Return the letters one split scan became: title, people, missing pages.
+
+    ``title`` stays empty until a letter has been read, so poll until every letter has one. Only letters the user
+    may see are returned, and only names of people in the user's own Tribes.
+    """
+    row, _record, user_id = _reviewable(db, request, file_id)
+    return {"status": row.status, "letters": stack_letters(db, request, row, tribe_people(db, user_id))}
 
 
 @router.put("/document-splits/{file_id}/parts")

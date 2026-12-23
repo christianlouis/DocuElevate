@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FileDestinationLink, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.destination_links import safe_link
+from app.utils.money import parse_money
 from app.utils.paperless_fields import document_date
 
 logger = logging.getLogger(__name__)
@@ -139,6 +140,12 @@ def build_document_summary(file_record: FileRecord) -> dict[str, Any]:
     # The extraction asks for neither a "date" nor a "betrag" field; both are in other fields.
     summary["date"] = summary["date"] or document_date(metadata)
     summary["amount"] = summary["amount"] or _amount_from_metadata(metadata)
+    edited = metadata.get("edited_fields")
+    edited = edited if isinstance(edited, list) else []
+    if "absender" in edited:  # a person's correction wins over the correspondent the AI chose
+        summary["sender"] = _clean_scalar(metadata.get("absender")) or summary["sender"]
+    if "betrag" in edited and summary["amount"] and (money := parse_money(summary["amount"])):
+        summary["amount"] = _money(*money, language=_clean_scalar(metadata.get("language")))
 
     raw_tags = metadata.get("tags")
     if isinstance(raw_tags, str):

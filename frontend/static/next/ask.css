@@ -1,0 +1,59 @@
+/* Question page of the new interface (#1753). */
+.ask { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); min-height: calc(100dvh - var(--nav)); }
+.ask[hidden] { display: none; }
+.say { display: flex; flex-direction: column; min-width: 0; padding: 14px clamp(30px, 5vw, 72px) 40px max(var(--side), calc((100vw - 1344px) / 2 + var(--side))); }
+.sayhead { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--muted); font-weight: 600; }
+.saybody { margin: auto 0; padding: 10px 0 34px; }
+.saybody h1 { font-size: clamp(38px, 4.3vw, 62px); line-height: 1.06; }
+.saybody h1:focus { outline: none; }
+.saybody p { max-width: 29em; margin-top: 18px; font-size: 20px; overflow-wrap: anywhere; }
+.words { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(8px, 1.6vh, 18px); margin: clamp(22px, 4vh, 40px) 0 clamp(12px, 2.6vh, 26px); }
+.word { min-width: 44px; max-width: 100%; min-height: 44px; color: var(--k); font-size: clamp(76px, 9vw, 132px); font-weight: 800; line-height: 1; letter-spacing: -.055em; text-align: left; }
+.word span { padding: 0 .1em .05em; margin-left: -.1em; background: linear-gradient(var(--c), var(--c)) 0 100% / 100% 44% no-repeat; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background-size .2s; }
+.words.long .word, .words.many .word, .words.small .word { font-size: clamp(40px, 5.4vw, 78px); }
+.words.crowd { flex-flow: row wrap; gap: 10px 26px; }
+.words.crowd .word { font-size: clamp(30px, 3.4vw, 46px); letter-spacing: -.04em; }
+.mark { --c: var(--yellow); --k: var(--ink); }
+/* In the dark the light colour of a person is the readable one. */
+.dark .word { color: var(--c); }
+.dark .word span { background-image: linear-gradient(var(--k), var(--k)); }
+.dark .word.mark { color: var(--ink); }
+.dark .word.mark span { background-image: linear-gradient(#6b5200, #6b5200); }
+.inline { min-height: 44px; padding: 0 4px; color: var(--ink); font-weight: 650; text-decoration: underline var(--yellow) 3px; text-underline-offset: .24em; }
+
+.desk { display: grid; place-items: center; min-width: 0; padding: 40px clamp(24px, 3.4vw, 52px); overflow: hidden; background: var(--yellow); }
+.dark .desk { background: #57470f; }
+.bigpaper { position: relative; display: block; width: min(100%, calc((100dvh - var(--nav) - 90px) * .707)); transform: rotate(-1.6deg); cursor: zoom-in; }
+.spot { position: absolute; border-radius: 4px; background: #ffcc3999; box-shadow: 0 0 0 5px #ffcc3999; mix-blend-mode: multiply; }
+.fan { display: flex; align-items: center; justify-content: center; gap: 3.5%; width: 100%; }
+.fan > * { flex: none; width: 31%; min-width: 0; }
+.fan button:first-child { transform: rotate(-3deg); }
+.fan button:last-child { transform: rotate(3deg); }
+.absent { display: flex; flex-direction: column; align-items: center; justify-content: center; aspect-ratio: 420 / 594; border: 3px dashed #6b4a00; color: #4d3500; font-size: 18px; line-height: 1.3; text-align: center; }
+.dark .absent { border-color: #ffdc75; color: #ffdc75; }
+
+#others-list { max-height: 44dvh; overflow-y: auto; }
+#others-all { width: 100%; margin-top: 8px; }
+
+@media (hover: hover) {
+  .word:hover span { background-size: 100% 92%; }
+  .fan button:hover { translate: 0 -4px; }
+}
+
+@media (max-width: 760px) {
+  .ask { display: flex; flex-direction: column; min-height: calc(100dvh - var(--nav) - var(--bottom)); }
+  .desk { order: -1; flex: 1 1 200px; place-items: start center; height: clamp(200px, 34vh, 320px); padding: 20px 24px 0; }
+  .desk.gap { place-items: center; padding: 20px; }
+  .bigpaper { width: min(78%, 330px); }
+  .fan { max-width: 380px; }
+  .absent { font-size: 14px; }
+  .say { padding: 4px var(--side) 20px; }
+  #notice { top: calc(var(--nav) + 10px); bottom: auto; } /* never over an answer */
+  .saybody { margin: 0; padding: 4px 0 14px; }
+  .saybody h1 { font-size: 31px; }
+  .saybody p { margin-top: 10px; font-size: 17px; }
+  .words { margin: 14px 0 8px; }
+  .word { font-size: clamp(54px, 17vw, 76px); }
+  .words.long .word, .words.many .word, .words.small .word { font-size: clamp(34px, 11vw, 48px); }
+  .words.crowd .word { font-size: 29px; }
+}

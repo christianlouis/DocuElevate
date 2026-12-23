@@ -138,7 +138,7 @@ class TestQuestions:
         html = _home(client, "anna", given_name="Anna")
         assert "3 questions left, Anna." in html
         cards = re.findall(r'class="askcard" href="(.*?)"', html)
-        assert cards == ["/tribe/sonntag/inbox", "/attention/review"]
+        assert cards == ["/attention/ask", "/attention/review"]
         assert "Second · 1 more" in html
         # Ben is no admin: neither the question nor the title is his to see.
         other = _home(client, "ben", given_name="Ben")

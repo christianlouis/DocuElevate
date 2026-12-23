@@ -60,7 +60,11 @@ def record_corrections(
     sender = _sender(before)
     count = 0
     for field, new in changed.items():
-        if field not in LEARNED_FIELDS or field in already_edited or field not in before:
+        if field not in LEARNED_FIELDS or field not in before:
+            continue
+        if field in already_edited:
+            # Back to what the AI had said: the correction was taken back, so nothing may be learned from it.
+            db.query(MetadataCorrection).filter_by(file_id=record.id, field=field, ai_value=_value(new)).delete()
             continue
         old = before.get(field)
         if _value(old) == _value(new):

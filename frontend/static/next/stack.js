@@ -1,0 +1,345 @@
+// Stack page of the new interface (#1752): cut, join, undo, and split the scan. Same API as the classic page.
+(function () {
+  'use strict';
+
+  const source = JSON.parse(document.getElementById('stack-data').textContent);
+  const { text } = source;
+  let stack = source.stack;
+  const root = document.getElementById('stack');
+  const list = document.getElementById('letters');
+  const title = document.getElementById('stack-title');
+  const base = `/api/document-splits/${encodeURIComponent(stack.file_id)}`;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const sheets = new Map(); // page number -> its button, kept so that a picture is loaded once
+  const history = []; // earlier divisions, newest last
+  let busy = false;
+
+  const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
+  const count = (n, one, many) => (n === 1 ? one : fill(many, { count: n }));
+  const show = (id, visible) => { document.getElementById(id).hidden = !visible; };
+
+  function make(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+
+  // ── What the stack allows ──────────────────────────────────────────────
+  const isSplit = () => stack.status === 'applying' || stack.status === 'applied';
+  const isJudged = () => !isSplit() && (stack.review === 'correct' || stack.review === 'wrong');
+  const canEdit = () => !isSplit() && !isJudged() && !stack.recalculating;
+
+  /** Letters and left-out pages in page order. */
+  function segments() {
+    const result = [];
+    let next = 1;
+    const gap = (end) => { if (end >= next) result.push({ gap: true, start: next, end }); };
+    stack.parts.forEach((part, index) => {
+      gap(part.start - 1);
+      result.push({ index, start: part.start, end: part.end });
+      next = part.end + 1;
+    });
+    gap(stack.page_count || 0);
+    return result;
+  }
+
+  // ── Drawing ────────────────────────────────────────────────────────────
+  function sheet(page) {
+    if (!sheets.has(page)) {
+      const button = make('button', 'sheet');
+      button.type = 'button';
+      button.dataset.view = page;
+      button.setAttribute('aria-label', fill(text.view, { n: page }));
+      const paper = make('span', 'paper');
+      button.append(paper);
+      window.ui.picture(paper, `/api/files/${encodeURIComponent(stack.file_id)}/pages/${page}/thumbnail?width=240`);
+      sheets.set(page, button);
+    }
+    return sheets.get(page);
+  }
+
+  function tool(kind, key, page, label) {
+    const button = make('button', kind);
+    button.type = 'button';
+    button.dataset[key] = page;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.append(document.getElementById(kind === 'snip' ? 'icon-cut' : 'icon-join').content.cloneNode(true));
+    return button;
+  }
+
+  function tag(content, color) {
+    const element = make('span', 'tag', content);
+    if (color) element.dataset.color = color;
+    return element;
+  }
+
+  function range({ start, end }) {
+    return start === end ? fill(text.page, { n: start }) : fill(text.range, { first: start, last: end });
+  }
+
+  function caption(segment) {
+    const letter = stack.letters.find((one) => one.part === segment.index);
+    const box = make(letter ? 'a' : 'div', 'caption');
+    if (letter) box.href = letter.inbox ? `/tribe/${encodeURIComponent(letter.inbox)}/inbox` : `/files/${Number(letter.file_id)}`;
+    box.append(make('b', '', letter?.title || fill(text.letter, { n: segment.index + 1 })));
+    box.append(make('small', '', isSplit() && !letter?.title ? text.reading : range(segment)));
+    const tags = make('span', 'tags');
+    const people = letter ? letter.people : [stack.person].filter(Boolean);
+    people.forEach((person) => tags.append(tag(person.name, person.color)));
+    if (letter ? letter.waiting : stack.nobody) tags.append(tag(text.nobody));
+    if (letter?.missing_page) tags.append(tag(fill(text.missingPage, { n: letter.missing_page })));
+    else if (letter?.missing) tags.append(tag(count(letter.missing, text.missingOne, text.missingMany)));
+    if (tags.childElementCount) box.append(tags);
+    return { box, color: people[0]?.color, nobody: letter ? letter.waiting : stack.nobody };
+  }
+
+  function drawLetter(segment, editable) {
+    const item = make('li', editable ? 'letter' : 'letter locked');
+    if (editable && segment.index) item.append(tool('glue', 'join', segment.index, text.join));
+    const article = make('article');
+    const folder = make('div', 'folder');
+    const { box, color, nobody } = caption(segment);
+    if (nobody) folder.classList.add('nobody');
+    else folder.dataset.color = color || 'stone';
+    for (let page = segment.start; page <= segment.end; page += 1) {
+      if (editable && page > segment.start) folder.append(tool('snip', 'cut', page, fill(text.cut, { n: page })));
+      folder.append(sheet(page));
+    }
+    article.append(folder, box);
+    item.append(article);
+    return item;
+  }
+
+  function drawGap(segment, editable) {
+    const item = make('li', 'letter locked gone');
+    const article = make('article');
+    const folder = make('div', 'folder');
+    for (let page = segment.start; page <= segment.end; page += 1) {
+      const holder = make('div');
+      holder.append(sheet(page));
+      if (editable) {
+        const keep = make('button', 'textbtn', text.keep);
+        keep.type = 'button';
+        keep.dataset.keep = page;
+        keep.setAttribute('aria-label', fill(text.keepPage, { n: page }));
+        holder.append(keep);
+      }
+      folder.append(holder);
+    }
+    const box = make('div', 'caption');
+    box.append(make('b', '', text.dropped), make('small', '', range(segment)));
+    article.append(folder, box);
+    item.append(article);
+    return item;
+  }
+
+  function drawHead() {
+    const parts = stack.parts.length;
+    const heading = fill(text.heading, {
+      pages: count(stack.page_count || 0, text.pagesOne, text.pagesMany),
+      letters: count(parts, text.lettersOne, text.lettersMany),
+    });
+    let words = [heading, ''];
+    if (stack.status === 'applying') words = [text.applying, text.applyingText];
+    else if (stack.status === 'applied') words = [heading, text.appliedText];
+    else if (stack.recalculating) words = [heading, text.recalculating];
+    else if (stack.review === 'wrong') words = [text.staysOne, text.staysOneText];
+    else if (stack.review === 'correct') words = [text.noted, text.notedText];
+    else if (stack.apply_failed) words = [heading, text.applyFailed];
+    [title.textContent, document.getElementById('stack-text').textContent] = words;
+
+    const editable = canEdit();
+    show('stack-legend', editable && stack.page_count > 1);
+    show('stack-undo', isJudged() || (editable && history.length > 0));
+    show('stack-single', editable && parts > 1);
+    show('stack-done', editable);
+    show('stack-next', !editable && !stack.recalculating);
+    document.getElementById('stack-done').textContent = parts > 1 ? text.done : text.oneLetter;
+  }
+
+  function move(element, frames, options) {
+    if (!calm.matches) element.animate(frames, { easing: 'cubic-bezier(.2,.8,.25,1)', fill: 'backwards', ...options });
+  }
+
+  const visible = (box) => box.bottom > 0 && box.top < innerHeight;
+
+  /** Draw everything. With `slide`, the pages glide from where they were. */
+  function draw({ slide = false } = {}) {
+    const before = new Map();
+    if (slide && !calm.matches) sheets.forEach((element, page) => before.set(page, element.getBoundingClientRect()));
+    drawHead();
+    const editable = canEdit();
+    list.replaceChildren(...segments().map((one) => (one.gap ? drawGap(one, editable) : drawLetter(one, editable))));
+    // Read every place first and then animate, so that a large stack needs one layout.
+    const moved = [...before].map(([page, from]) => [sheets.get(page), from, sheets.get(page).getBoundingClientRect()]);
+    moved.forEach(([element, from, to]) => {
+      if ((from.left === to.left && from.top === to.top) || !(visible(from) || visible(to))) return;
+      move(element, [
+        { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' },
+      ], { duration: 300 });
+    });
+  }
+
+  /** Once per stack: the pages lie on one pile and find their letters. */
+  function unfold() {
+    const key = `stack-seen-${stack.file_id}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+    } catch { return; }
+    if (calm.matches || !canEdit()) return;
+    const board = list.parentElement.getBoundingClientRect();
+    const x = board.left + board.width / 2;
+    const y = Math.min(innerHeight * 0.58, board.top + board.height / 2);
+    const boxes = [...sheets.values()].map((element) => [element, element.getBoundingClientRect()])
+      .filter(([, box]) => visible(box)).slice(0, 40);
+    boxes.forEach(([element, box], i) => {
+      const pile = `translate(${x - box.left - box.width / 2 + i}px, ${y - box.top - box.height / 2 - i * 2}px) `
+        + `rotate(${((i % 3) - 1) * 3}deg) scale(1.25)`;
+      move(element, [{ transform: pile }, { transform: 'none' }], { duration: 560, delay: 250 + i * 35 });
+    });
+    list.querySelectorAll('.caption, .snip, .glue').forEach((element) => {
+      if (visible(element.getBoundingClientRect())) {
+        move(element, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 600 + boxes.length * 35 });
+      }
+    });
+  }
+
+  // ── Changing ───────────────────────────────────────────────────────────
+  /** Send one change. Resolves to true when it is stored; otherwise the page says so. */
+  async function send(method, path, body) {
+    if (busy) return false;
+    busy = true;
+    root.setAttribute('aria-busy', 'true');
+    try {
+      stack = { ...stack, ...await window.ui.api(base + path, { method, body }) };
+      return true;
+    } catch {
+      window.ui.notice(document.body.dataset.error);
+      return false;
+    } finally {
+      busy = false;
+      root.removeAttribute('aria-busy');
+    }
+  }
+
+  async function saveParts(parts, remember = true) {
+    if (busy) return false;
+    const before = stack.parts;
+    stack.parts = parts; // show it at once, take it back when it cannot be stored
+    draw({ slide: true });
+    const stored = await send('PUT', '/parts', { parts });
+    if (!stored) stack.parts = before;
+    else if (remember) history.push(before);
+    if (stored) drawHead();
+    else draw({ slide: true });
+    return stored;
+  }
+
+  const focus = (selector) => (list.querySelector(selector) || title).focus();
+  const copy = () => stack.parts.map((part) => ({ ...part }));
+
+  async function cut(page) {
+    const parts = copy();
+    const index = parts.findIndex((part) => part.start < page && page <= part.end);
+    if (index < 0) return;
+    parts.splice(index, 1, { start: parts[index].start, end: page - 1 }, { start: page, end: parts[index].end });
+    const saving = saveParts(parts);
+    focus(`[data-join="${index + 1}"]`);
+    if (await saving) window.ui.notice(text.wasCut);
+  }
+
+  async function join(index) {
+    const parts = copy();
+    const page = parts[index].start;
+    parts.splice(index - 1, 2, { start: parts[index - 1].start, end: parts[index].end });
+    const saving = saveParts(parts);
+    focus(`[data-cut="${page}"]`);
+    if (await saving) window.ui.notice(text.wasJoined);
+  }
+
+  async function keep(page) {
+    const parts = [...copy(), { start: page, end: page }].sort((a, b) => a.start - b.start);
+    const saving = saveParts(parts);
+    focus(`[data-view="${page}"]`);
+    if (await saving) window.ui.notice(text.wasKept);
+  }
+
+  async function undo() {
+    if (isJudged()) {
+      if (await send('POST', '/review', { review: null })) draw();
+      else return;
+    } else {
+      if (!history.length || !await saveParts(history[history.length - 1], false)) return;
+      history.pop();
+      drawHead();
+    }
+    window.ui.notice(document.body.dataset.undone);
+    if (document.getElementById('stack-undo').hidden) title.focus();
+  }
+
+  async function judge(review) {
+    if (!await send('POST', '/review', { review })) return;
+    draw();
+    title.focus();
+  }
+
+  function done() {
+    if (stack.parts.length < 2) judge('wrong');
+    else if (!stack.can_apply) judge('correct');
+    else {
+      document.getElementById('confirm-text').textContent = fill(text.confirm, { n: stack.parts.length });
+      window.ui.open('confirm');
+    }
+  }
+
+  async function apply() {
+    document.getElementById('confirm').close();
+    if (!await send('POST', '/apply', { parts: stack.parts })) return;
+    history.length = 0;
+    draw();
+    title.focus();
+    watch();
+  }
+
+  /** Ask again, ever more slowly, until the worker is done and every letter has been read. */
+  async function watch() {
+    const reading = () => stack.letters.length < stack.parts.length || stack.letters.some((letter) => !letter.title);
+    const waiting = () => stack.recalculating || stack.status === 'applying' || (stack.status === 'applied' && reading());
+    for (let wait = 2000, spent = 0; waiting() && spent < 15 * 60 * 1000; spent += wait, wait = Math.min(wait * 1.3, 15000)) {
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+      const before = JSON.stringify(stack);
+      try {
+        if (stack.status !== 'applied') stack = { ...stack, ...await window.ui.api(base) };
+        if (isSplit()) stack.letters = (await window.ui.api(`${base}/letters`)).letters;
+      } catch (error) {
+        if (error.status === 403 || error.status === 404) return;
+      }
+      if (JSON.stringify(stack) !== before) {
+        const focused = list.contains(document.activeElement);
+        draw();
+        if (focused) title.focus();
+      }
+    }
+  }
+
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.view) window.ui.view(stack.file_id, Number(button.dataset.view), stack.page_count);
+    else if (busy) return;
+    else if (button.dataset.cut) cut(Number(button.dataset.cut));
+    else if (button.dataset.join) join(Number(button.dataset.join));
+    else if (button.dataset.keep) keep(Number(button.dataset.keep));
+  });
+  document.getElementById('stack-undo').addEventListener('click', undo);
+  document.getElementById('stack-single').addEventListener('click', () => judge('wrong'));
+  document.getElementById('stack-done').addEventListener('click', done);
+  document.getElementById('confirm-yes').addEventListener('click', apply);
+
+  draw();
+  unfold();
+  watch();
+})();

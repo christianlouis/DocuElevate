@@ -229,3 +229,43 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
         "result": result,
         "confirmation": confirmation(db, item, body.answer_key, result, locale),
     }
+
+
+@router.post("/missing-page/{file_id}/keep", status_code=204)
+@require_login
+def keep_letter_without_page(request: Request, file_id: int, db: DbSession) -> None:
+    """Do not ask again about the missing page of one of the user's own letters (#1753)."""
+    from app.models import FileRecord
+    from app.utils.letter_questions import keep_incomplete
+    from app.utils.start_page import own_files
+
+    owner_id = get_current_owner_id(request)
+    record = own_files(db.query(FileRecord).filter(FileRecord.id == file_id), request, owner_id).first()
+    if record is None:
+        raise HTTPException(status_code=404, detail="File not found")
+    keep_incomplete(db, record, owner_id)
+
+
+@router.get("/letters/{file_id}/mark")
+@require_login
+def mark_reason_on_letter(request: Request, file_id: int, db: DbSession) -> dict[str, float]:
+    """Return where the first page names the person a waiting letter is probably for, in percent of the page.
+
+    Only for letters whose question the user may answer. ``404`` when nothing on the page can be marked.
+    """
+    from app.tasks.document_split import source_pdf_path
+    from app.utils.letter_questions import find_on_first_page, letters_without_person, likely_people
+    from app.utils.tribe_people import tribe_people
+
+    owner_id = get_current_owner_id(request)
+    record = next((letter for letter in letters_without_person(db, owner_id) if letter.id == file_id), None)
+    if record is None:
+        raise HTTPException(status_code=404, detail="File not found")
+    members = [person for person in tribe_people(db, owner_id) if record.tribe_id in person.tribe_ids]
+    values = [reason["value"] for reason in likely_people(db, record, members).reasons if reason["value"]]
+    path = source_pdf_path(record)
+    db.close()  # give the connection back before the slow part
+    for value in values if path else []:
+        if (place := find_on_first_page(str(path), value)) is not None:
+            return place
+    raise HTTPException(status_code=404, detail="Nothing to mark")

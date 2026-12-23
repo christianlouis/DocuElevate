@@ -7,14 +7,15 @@ editors and Tribe admins can judge them. The data comes from ``/api/document-spl
 
 import logging
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.document_splits import OPEN_STATUSES
 from app.models import DocumentSplitProposal, FileRecord
 from app.utils.user_scope import apply_owner_filter
-from app.views.base import APIRouter, require_login, settings, templates
+from app.views.base import APIRouter, get_db, require_login, settings, templates
+from app.views.next_stack import next_stack_page
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -24,8 +25,10 @@ SPLIT_REVIEW_PATH = "/files/splits"
 
 @router.get(SPLIT_REVIEW_PATH)
 @require_login
-async def split_review_page(request: Request):
-    """Render the page; the list itself is loaded by the browser."""
+def split_review_page(request: Request, db: Session = Depends(get_db)):
+    """Render the page; in the classic interface the browser loads the list itself."""
+    if (page := next_stack_page(request, db)) is not None:
+        return page
     return templates.TemplateResponse(
         "files/splits.html",
         {"request": request, "app_version": settings.version},

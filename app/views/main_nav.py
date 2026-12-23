@@ -72,6 +72,8 @@ NEXT_NAV: tuple[NavItem, ...] = (
     NavItem("add", UPLOAD_PATH, "plus"),
 )
 
+NEXT_POST_PATHS = ("/files/splits", "/attention")
+
 # Menu for visitors of a multi-user installation who are not signed in.
 PUBLIC_NAV: tuple[NavItem, ...] = (
     NavItem("pricing", "/pricing", "fas fa-tag", enabled=lambda: not home_mode()),
@@ -175,8 +177,15 @@ def build_main_nav(current_path: str = "", public: bool = False) -> list[dict]:
 
 def build_next_nav(current_path: str = "") -> list[dict]:
     """Return the main menu of the new interface as ``{"key", "path", "icon", "active"}``."""
+    # Pages that answer an open question belong to "Post", wherever their classic address lies.
+    in_post = any(_is_active(NavItem("", path, ""), current_path) for path in NEXT_POST_PATHS)
     return [
-        {"key": item.key, "path": item.path, "icon": item.icon, "active": _is_active(item, current_path)}
+        {
+            "key": item.key,
+            "path": item.path,
+            "icon": item.icon,
+            "active": item.key == "post" if in_post else _is_active(item, current_path),
+        }
         for item in _visible(NEXT_NAV)
     ]
 

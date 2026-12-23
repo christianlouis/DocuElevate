@@ -74,7 +74,7 @@ def fulltext_match_ids(db: Session, request: Request, term: str) -> list[int]:
     return ids
 
 
-def _contains(column: Any, word: str) -> ColumnElement[bool]:
+def contains_text(column: Any, word: str) -> ColumnElement[bool]:
     """Case-insensitive "contains" that treats ``%`` and ``_`` as text.
 
     SQLite only folds ASCII letters, so words with umlauts are also tried in their usual spellings.
@@ -90,7 +90,7 @@ def database_text_match(term: str) -> ColumnElement[bool]:
     the text column row by row, which is fine for a home archive but has no ranking.
     """
     columns = (FileRecord.original_filename, FileRecord.document_title, FileRecord.ocr_text)
-    return and_(*(or_(*(_contains(column, word) for column in columns)) for word in term.split()))
+    return and_(*(or_(*(contains_text(column, word) for column in columns)) for word in term.split()))
 
 
 def apply_search_filter(query: Query, db: Session, request: Request, search: Optional[str]) -> Query:
@@ -119,6 +119,20 @@ def apply_search_filter(query: Query, db: Session, request: Request, search: Opt
     return query.filter(name_match)
 
 
+def metadata_text(db: Session, key: str) -> Any | None:
+    """Return the value of *key* in the stored metadata as a text column, or ``None`` before PostgreSQL 16.
+
+    Older PostgreSQL cannot safely cast malformed legacy text to JSON.
+    """
+    raw = FileRecord.ai_metadata
+    dialect = db.get_bind().dialect
+    if dialect.name != "postgresql":
+        return func.json_extract(case((func.json_valid(raw), raw), else_="{}"), f"$.{key}")
+    if (dialect.server_version_info or ()) < (16,):
+        return None
+    return cast(case((func.pg_input_is_valid(raw, "json"), raw), else_="{}"), JSON)[key].as_string()
+
+
 def apply_tag_filter(query: Query, db: Session, tags: str | None) -> Query:
     """Search only the tags of owner-scoped files, never private OCR history."""
     terms = [term.strip() for term in (tags or "").split(",") if term.strip()]
@@ -126,8 +140,8 @@ def apply_tag_filter(query: Query, db: Session, tags: str | None) -> Query:
         return query
 
     raw = FileRecord.ai_metadata
-    dialect = db.get_bind().dialect
-    if dialect.name == "postgresql" and (dialect.server_version_info or ()) < (16,):
+    labels = metadata_text(db, "tags")
+    if labels is None:
         # Older PostgreSQL cannot safely cast malformed legacy text to JSON.
         ids = []
         rows = query.with_entities(FileRecord.id, raw).filter(raw.contains('"tags"')).yield_per(200)
@@ -141,12 +155,6 @@ def apply_tag_filter(query: Query, db: Session, tags: str | None) -> Query:
                 ids.append(file_id)
         return query.filter(FileRecord.id.in_(ids))
 
-    valid = func.pg_input_is_valid(raw, "json") if dialect.name == "postgresql" else func.json_valid(raw)
-    safe = case((valid, raw), else_="{}")
-    if dialect.name == "postgresql":
-        labels = cast(safe, JSON)["tags"].as_string()
-    else:
-        labels = func.json_extract(safe, "$.tags")
     for term in terms:
         query = query.filter(labels.icontains(term, autoescape=True))
     return query

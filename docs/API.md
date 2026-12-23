@@ -865,6 +865,11 @@ and cannot list the questions.
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
 
+**POST** `/api/attention/missing-page/{file_id}/keep` settles "a page is missing" for one of your own letters, so
+that nobody asks again. **GET** `/api/attention/letters/{file_id}/mark` returns where the words that point to a person
+stand on the first page (`left`, `top`, `width`, `height` in percent). Both serve the question page of the
+[new interface](NewInterface.md).
+
 #### Answer links
 
 A link `/a/<token>` lets one person answer one question without signing in (#1586). Mails, calendar entries and
@@ -1285,6 +1290,10 @@ Proposals with status `proposed` or `needs_review`, newest file first. `review` 
 **POST** `/api/document-splits/{file_id}/review`
 
 Store a verdict: `{"review": "correct" | "wrong" | "later" | null}` (`null` resets it). Returns `403` when the user may see but not judge the document.
+
+**GET** `/api/document-splits/{file_id}/letters`
+
+The letters a split scan became. Same rights as a verdict. Returns `status` and `letters`, each with `part` (its place in `parts`, from 0), `file_id`, `title` (empty until the letter has been read), `people` (`name` and `color`; only people in your own Tribes), `waiting` (still needs a person), `missing` (number of missing pages), `missing_page` (its number, when exactly one is known to be missing) and `path`. Letters you may not see are left out.
 
 **PUT** `/api/document-splits/{file_id}/parts`
 

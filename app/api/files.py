@@ -59,6 +59,7 @@ from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
+from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
 from app.utils.file_metadata import MetadataPatch, apply_metadata_patch, stored_metadata
@@ -70,6 +71,7 @@ from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import DEFAULT_LANGUAGE, detect_language, get_language_info, translate
 from app.utils.input_validation import validate_search_query, validate_sort_field, validate_sort_order
 from app.utils.metadata_learning import record_corrections
+from app.utils.money import parse_money
 from app.utils.pdf_delivery import discard_delivery_copies, stored_delivery_source
 from app.utils.pdf_unlock import (
     UNLOCKED_SUFFIX,
@@ -90,6 +92,8 @@ from app.utils.privacy_rules import SINGLE_USER_PRIVACY_OWNER, match_rule_to_fil
 from app.utils.processing_logs import delete_password_logs, visible_processing_logs
 from app.utils.protection import LEVEL_E, LevelNotAllowed, set_manual_level
 from app.utils.start_page import invalidate_attention_counts, own_files
+from app.utils.topic_folders import FALLBACK_TOPIC, topics_for_file
+from app.utils.upcoming import invalidate_upcoming_counts
 from app.utils.upload_priority import bulk_reprocess, redelivery_owner
 from app.utils.user_scope import (
     apply_owner_filter,
@@ -1714,10 +1718,18 @@ async def patch_file_metadata(request: Request, file_id: int, body: MetadataPatc
         .filter(FileProcessingStep.step_name.startswith("upload_to_", autoescape=True))
         .first()
     )
+    if body.bereich and body.bereich not in [*topics_for_file(db, record), FALLBACK_TOPIC]:
+        raise HTTPException(status_code=422, detail=translate("metadata.invalid", _metadata_locale(request)))
     before = await run_in_threadpool(property_memberships, db, file_id)
     previous = stored_metadata(record)
     metadata = await run_in_threadpool(apply_metadata_patch, record, body, now)
     record_corrections(db, record, previous, body.model_dump(exclude_unset=True), record.owner_id or reviewer)
+    if body.betrag is not None and (fact := only_payment(db, file_id)):
+        # The letter and "what is coming up" show the same amount.
+        money = parse_money(body.betrag)
+        fact.amount_cents, fact.currency = money if money else (None, None)
+        fact.source = "user"
+        invalidate_upcoming_counts(record.owner_id)
     db.commit()
     await run_in_threadpool(queue_sidecar_refresh, file_id, db)
     # A reassigned document leaves its old property year file (#1621); the new one is refreshed with it.

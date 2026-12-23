@@ -36,6 +36,8 @@ from app.utils.similarity import effective_near_duplicate_threshold, embedding_s
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, redirect_to_moved_page, require_login, templates
 from app.views.merge_review import count_open_merge_proposals
+from app.views.next_find import next_find_page
+from app.views.next_letter import next_letter_page
 from app.views.split_review import count_open_split_proposals
 
 router = APIRouter()
@@ -118,6 +120,10 @@ def files_page(
     Return the 'files.html' template with server-side pagination, sorting, and filtering
     """
     from app.config import settings
+
+    page_in_new_interface = next_find_page(request, db)
+    if page_in_new_interface is not None:
+        return page_in_new_interface
 
     try:
         # Import the model here to avoid circular imports
@@ -332,6 +338,10 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
     """
     Return the file summary page — a concise overview with links to detail, processing, and annotations views.
     """
+    page_in_new_interface = next_letter_page(request, file_id, db)
+    if page_in_new_interface is not None:
+        return page_in_new_interface
+
     try:
         import json
         import os

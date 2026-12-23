@@ -1,0 +1,105 @@
+{# New post in the new interface (#1754). The upload queue is the classic one (upload.js and upload-bulk.js): it finds
+   the elements named globalUploadQueue… and draws its state into them. See add.js for the rest. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.add.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/add.css?v={{ version | urlencode }}">{% endblock %}
+{% macro way(href, symbol, title) -%}
+<a class="way" href="{{ href }}">{{ ui.icon(symbol, 22) }}<b>{{ title }}</b></a>
+{%- endmacro %}
+{% block content %}
+<div class="table" id="table">
+  <div class="surface">
+    <button type="button" class="dropzone wide" data-pick="files">
+      <span class="lying" aria-hidden="true"><i class="paper"></i><i class="paper"></i><i class="paper"></i></span>
+      <span class="droptext">{{ ui.icon("page", 26) }}{{ _("next.add.drop") }}</span>
+    </button>
+    <button type="button" class="dropzone narrow" data-pick="photo">
+      <span class="lens">{{ ui.icon("camera", 38) }}</span>
+      <span class="droptext">{{ _("next.add.photo") }}</span>
+    </button>
+    <input type="file" id="files" multiple hidden accept="{{ (upload_allowed_extensions | default([])) | join(',') }}">
+    <input type="file" id="photo" hidden accept="image/*" capture="environment">
+  </div>
+  <div class="tableside">
+    <section class="calm">
+      <h1>{{ _("next.add.heading") }}</h1>
+      <p>{{ _("next.add.text") }}</p>
+      {% if addresses %}
+      <button type="button" class="primary" data-open="scan">{{ ui.icon("scan") }}{{ _("next.add.scan") }}</button>
+      {% else %}
+      <a class="primary" href="{{ scanner_path }}">{{ ui.icon("scan") }}{{ _("next.add.scan_setup") }}</a>
+      {% endif %}
+      <div class="ways">
+        <button type="button" class="way narrow" data-pick="files">{{ ui.icon("folder", 22) }}<b>{{ _("next.add.file") }}</b></button>
+        {% if addresses %}
+        <button type="button" class="way" data-open="mail">{{ ui.icon("mail", 22) }}<b>{{ _("next.add.mail") }}</b><small>{{ addresses[0] }}</small></button>
+        {% else %}
+        {{ way(mail_setup_path, "mail", _("next.add.own_address") if mail_setup_path == "/account/mail-address" else _("next.add.mail_setup")) }}
+        {% endif %}
+        {{ way(sheets_path, "print", _("next.add.sheets")) }}
+      </div>
+    </section>
+
+    <section class="busy hidden" id="globalUploadQueue" aria-labelledby="busy-title">
+      <h1 id="busy-title" aria-live="polite">{{ _("next.add.arriving") }}</h1>
+      <p id="busy-text">{{ _("next.add.arriving_text") }}</p>
+      <div class="onward">
+        <a class="primary" id="to-stack" href="/files/splits" hidden>{{ _("next.add.to_stack") }}</a>
+        <a class="outline" id="to-home" href="/" hidden>{{ _("next.add.home") }}</a>
+      </div>
+      <div id="queue">
+        <div class="bar"><div id="globalUploadQueueTransferProgress" role="progressbar" aria-label="{{ _('upload_queue.transfer_progress') }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+        <div class="barline"><span>{{ _("next.add.bar_sent") }}</span><span id="globalUploadQueueTransferLabel"></span></div>
+        <div class="bar"><div id="globalUploadQueueProcessingProgress" role="progressbar" aria-label="{{ _('upload_queue.processing_progress') }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+        <div class="barline"><span>{{ _("next.add.bar_read") }}</span><span id="globalUploadQueueProcessingLabel"></span></div>
+        <div id="globalUploadQueueSummary" class="sr-only"></div>
+        <div id="globalUploadQueueRows" class="files" tabindex="0" role="group" aria-label="{{ _('upload_queue.title') }}"></div>
+        <section id="globalUploadQueueSkipped" class="skipped hidden" aria-labelledby="globalUploadQueueSkippedTitle">
+          <h2 id="globalUploadQueueSkippedTitle">{{ _("upload_queue.skipped") }}</h2>
+          <p class="hint">{{ _("next.add.skipped") }}</p>
+          <div id="globalUploadQueueSkippedRows" class="files"></div>
+          <button type="button" class="textbtn" id="globalUploadQueueClearSkipped">{{ _("upload_queue.clear_list") }}</button>
+        </section>
+        <div id="globalUploadQueueActionFeedback" class="hint" aria-live="polite"></div>
+      </div>
+      <div id="plain-rows" class="files" hidden></div>
+      <details id="tidy">
+        <summary>{{ _("next.add.tidy") }}</summary>
+        <p class="hint">{{ _("upload_queue.local_only_hint") }}</p>
+        <div id="globalUploadQueueNotice" class="hint"></div>
+        <button type="button" class="textbtn" id="globalUploadQueueRetryFailed">{{ _("upload_queue.retry_failed") }}</button>
+        <button type="button" class="textbtn" id="globalUploadQueueDiscardUnsent">{{ _("upload_queue.discard_unsent") }}</button>
+        <button type="button" class="textbtn" id="globalUploadQueueArchiveCompleted">{{ _("upload_queue.archive_completed") }}</button>
+        <button type="button" class="textbtn" id="globalUploadQueueClear">{{ _("upload_queue.clear") }}</button>
+      </details>
+    </section>
+  </div>
+</div>
+<script type="application/json" id="add-data">{{ {
+  "arriving": [_("next.add.arriving"), _("next.add.arriving_text")],
+  "sent": [_("next.add.sent"), _("next.add.sent_text")],
+  "done": [_("next.add.done"), _("next.add.done_text")],
+  "empty": _("upload_queue.total", count=0) ~ _("upload_queue.list_empty"),
+} | tojson }}</script>
+{% endblock %}
+{% block dialogs %}
+{% if addresses %}
+{% call ui.dialog("scan", _("next.add.scan_title")) %}
+<p>{{ _("next.add.scan_text") }}</p>
+{% for address in addresses %}<p class="address">{{ address }}</p>{% endfor %}
+<p>{{ _("next.add.scan_arrives") }}</p>
+<a class="outline" href="{{ scanner_path }}">{{ _("next.add.scan_guide") }}</a>
+{% endcall %}
+{% call ui.dialog("mail", _("next.add.mail")) %}
+<p>{{ _("next.add.mail_text") }}</p>
+{% for address in addresses %}<p class="address">{{ address }}</p>{% endfor %}
+{% endcall %}
+{% endif %}
+{% endblock %}
+{% block js %}
+{% include "components/upload_config.html" %}
+{% include "components/upload_texts.html" %}
+<script src="/static/js/upload.js?v={{ version | urlencode }}" defer></script>
+<script src="/static/js/upload-bulk.js?v=upload-i18n-1" defer></script>
+<script src="/static/next/add.js?v={{ version | urlencode }}" defer></script>
+{% endblock %}
