@@ -15,6 +15,7 @@ from app.models import (
     FileProcessingStep,
     UserIntegration,
 )
+from app.utils.start_page import invalidate_attention_counts
 from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
 from tests.test_start_page_performance import _statements
@@ -157,7 +158,9 @@ class TestQuestions:
             )
         )
         db_session.commit()
+        invalidate_attention_counts("anna")  # the counts are cached for 30 seconds, in CI in a shared Redis
         html = _home(client, "anna")
+        invalidate_attention_counts("anna")
         assert "2 questions left." in html
         assert re.findall(r'class="askcard" href="(.*?)"', html) == ["/attention/failed", "/integrations"]
 
@@ -229,5 +232,8 @@ class TestLooks:
             assert page.locator(".cell").count() == people
             # The name is never cut off by its compartment, and the letters keep their drawn lines.
             hidden = "[...document.querySelectorAll('.lip b')].filter(e => e.scrollHeight > e.clientHeight + 1).length"
+            assert page.evaluate(hidden) == 0
+            # Also with a wider font, as on a device without the first choice.
+            page.add_style_tag(content=":root { --font: 'DejaVu Sans', Verdana, sans-serif }")
             assert page.evaluate(hidden) == 0
             page.context.close()
