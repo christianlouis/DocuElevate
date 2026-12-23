@@ -34,7 +34,7 @@ function AskScreen() {
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   const load = useCallback(async () => {
     await answers.flush();
-    return api.getQuestions(kind);
+    return api.getLetterQuestions(kind);
   }, [kind]);
   const { data, error, reload } = useScreenData(load);
   if (!data) return error ? <LoadError message={error} onRetry={() => void reload()} /> : <Loading />;

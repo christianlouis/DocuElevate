@@ -595,7 +595,7 @@ class DocuElevateAPI {
     return this.request("GET", "/api/mobile/start");
   }
 
-  async getQuestions(kind?: string): Promise<QuestionsData> {
+  async getLetterQuestions(kind?: string): Promise<QuestionsData> {
     return this.request("GET", `/api/mobile/questions${kind === "page" ? "?kind=page" : ""}`);
   }
 
