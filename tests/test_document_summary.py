@@ -25,6 +25,10 @@ def _record(**kwargs) -> FileRecord:
     return FileRecord(**defaults)
 
 
+def _due(cents, currency: str = "EUR") -> dict:
+    return {"kind": "payment_due", "amount_cents": cents, "currency": currency}
+
+
 @pytest.mark.unit
 class TestBuildDocumentSummary:
     def test_empty_metadata_falls_back_to_document_title(self):
@@ -48,6 +52,38 @@ class TestBuildDocumentSummary:
         summary = build_document_summary(_record(ai_metadata=json.dumps({"title": {"x": 1}, "date": ["2026"]})))
         assert summary["title"] is None
         assert summary["date"] is None
+
+    def test_date_comes_from_the_filename(self):
+        meta = {"filename": "2026-11-03_Stromrechnung"}
+        assert build_document_summary(_record(ai_metadata=json.dumps(meta)))["date"] == "2026-11-03"
+        meta["date"] = "2026-10-31"
+        assert build_document_summary(_record(ai_metadata=json.dumps(meta)))["date"] == "2026-10-31"
+        assert build_document_summary(_record(ai_metadata=json.dumps({"filename": "Brief"})))["date"] is None
+
+    @pytest.mark.parametrize(
+        ("meta", "expected"),
+        [
+            ({"facts": [_due(123421)], "monetary_amounts": ["1.234,21 EUR", "19 %"], "language": "de"}, "1.234,21 EUR"),
+            ({"facts": [_due(123421, "USD")], "language": "en"}, "1,234.21 USD"),
+            ({"facts": [_due(1000), _due(1000)]}, "10,00 EUR"),
+            ({"facts": [_due(1000), _due(2000)], "monetary_amounts": ["10 EUR"]}, None),
+            (
+                {"facts": [{"kind": "price_change", "amount_cents": 500}], "monetary_amounts": ["84,50 EUR"]},
+                "84,50 EUR",
+            ),
+            ({"monetary_amounts": ["10 EUR", "20 EUR"]}, None),
+            (
+                {"monetary_amounts": [{"label": "net", "amount_cents": 100}, {"label": "gross", "amount_cents": 119}]},
+                "1,19 EUR",
+            ),
+            ({"monetary_amounts": [{"label": "net", "amount_cents": 100}]}, None),
+            ({"betrag": "5 EUR", "facts": [_due(1000)]}, "5 EUR"),
+            ({"facts": "none", "monetary_amounts": "10 EUR"}, None),
+            ({"facts": [_due(None), _due("12")]}, None),
+        ],
+    )
+    def test_amount_only_when_there_is_no_doubt(self, meta, expected):
+        assert build_document_summary(_record(ai_metadata=json.dumps(meta)))["amount"] == expected
 
 
 @pytest.mark.unit
