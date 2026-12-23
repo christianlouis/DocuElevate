@@ -209,6 +209,8 @@ def build_user_provider(config: dict[str, str]) -> Any:
         raise ValueError(f"Unsupported provider: {provider_name}")
     provider._forced_model = config["model"]
     provider._byok = True
+    # The "instance" key above is a second key of the operator; only these are paid by somebody else.
+    provider._own_account = True
     return provider
 
 

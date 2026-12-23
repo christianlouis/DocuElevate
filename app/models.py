@@ -209,6 +209,36 @@ class TribeSubscription(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class TribeUsageDaily(Base):
+    """What a Tribe used on one day, one row per kind of service (#1506). Numbers only, see app/utils/tribe_usage.py.
+
+    ``service`` is ``documents``, ``ai:<model>`` or ``ocr:<provider>``. ``owner_id`` is only filled for work that
+    belongs to no Tribe. ``tribe_id`` is no foreign key: what a deleted Tribe has cost stays in the sums.
+    """
+
+    __tablename__ = "tribe_usage_daily"
+    __table_args__ = (
+        UniqueConstraint("day", "tribe_id", "owner_id", "service", "own_key", name="uq_tribe_usage_daily_row"),
+        Index("ix_tribe_usage_daily_tribe_day", "tribe_id", "day"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    day = Column(Date, nullable=False)
+    tribe_id = Column(String(64), nullable=False, default="", server_default="")
+    owner_id = Column(String(255), nullable=False, default="", server_default="")
+    service = Column(String(160), nullable=False)
+    # Paid by an account's or a Tribe's own provider account, so it costs the operator nothing.
+    own_key = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    documents = Column(Integer, nullable=False, default=0, server_default="0")
+    pages = Column(Integer, nullable=False, default=0, server_default="0")
+    calls = Column(Integer, nullable=False, default=0, server_default="0")
+    input_tokens = Column(BigInteger, nullable=False, default=0, server_default="0")
+    output_tokens = Column(BigInteger, nullable=False, default=0, server_default="0")
+    cost_cents = Column(Float, nullable=False, default=0.0, server_default="0")
+    # Calls whose cost is not known, because the price table or the provider's answer has a gap.
+    unpriced = Column(Integer, nullable=False, default=0, server_default="0")
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 
@@ -298,6 +328,8 @@ class FileRecord(Base):
     # The Tribe whose package this document counts against (#1503). It says nothing about who may see the
     # document. NULL = counted for the owner, as before packages per Tribe.
     billing_tribe_id = Column(String(64), nullable=True, index=True)
+    # Set when the document was counted in tribe_usage_daily (#1506), so reprocessing never counts it again.
+    usage_booked_at = Column(DateTime(timezone=True), nullable=True)
 
     # Hash of the file content (e.g. SHA-256)
     # Note: duplicates are allowed so filehash is not unique
