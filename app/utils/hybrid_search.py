@@ -7,6 +7,7 @@ from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.models import FileRecord
+from app.utils.active_tribe import apply_tribe_view
 from app.utils.similarity import cosine_similarity, generate_embedding, signature_matches_condition
 from app.utils.user_scope import apply_owner_filter
 
@@ -26,7 +27,7 @@ def semantic_candidates(
         FileRecord.embedding != "",
         signature_matches_condition(FileRecord.embedding_model),
     )
-    rows = apply_owner_filter(rows, request)
+    rows = apply_tribe_view(apply_owner_filter(rows, request), request)
     if mime_type:
         rows = rows.filter(FileRecord.mime_type == mime_type)
     ranked: list[dict[str, Any]] = []

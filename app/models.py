@@ -328,6 +328,9 @@ class FileRecord(Base):
     # The Tribe whose package this document counts against (#1503). It says nothing about who may see the
     # document. NULL = counted for the owner, as before packages per Tribe.
     billing_tribe_id = Column(String(64), nullable=True, index=True)
+    # The Tribe the owner uploaded this document to. It moves there after the privacy checks (#1844); until then it
+    # stays in the owner's personal space. NULL = nothing to move.
+    filing_tribe_id = Column(String(64), nullable=True)
     # Set when the document was counted in tribe_usage_daily (#1506), so reprocessing never counts it again.
     usage_booked_at = Column(DateTime(timezone=True), nullable=True)
 
@@ -1654,7 +1657,8 @@ class UserProfile(Base):
     # quota benefits but are never billed via Stripe.  Automatically set for admin users.
     is_complimentary = Column(Boolean, nullable=False, default=False, server_default="0")
 
-    # The Tribe this person is working in: their own uploads count against its package (#1503). NULL = not chosen.
+    # The Tribe this person is working in: their own uploads go there and count against its package, lists and search
+    # show only its documents (#1503, #1844). NULL = all Tribes.
     active_tribe_id = Column(String(64), nullable=True)
 
     # Onboarding tracking (added in migration 017)

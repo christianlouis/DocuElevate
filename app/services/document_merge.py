@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentMergeProposal, DocumentSplitProposal, FileRecord
+from app.utils.active_tribe import tribe_for_part
 from app.utils.filename_utils import sanitize_filename
 from app.utils.page_completeness import completeness_detail
 from app.utils.page_merge import MERGER_VERSION, MergeCandidate, MergeProposal, propose_merges
@@ -249,7 +250,12 @@ def protect_new_file(db: Session, record: FileRecord) -> None:
         owner.is_(None) if record.owner_id is None else owner == record.owner_id,
     )
     for row in rows.all():
-        inherit_protection(record, _sources(db, row))
+        sources = _sources(db, row)
+        inherit_protection(record, sources)
+        # Parts from different Tribes make a personal document; otherwise it goes where its parts are (#1844).
+        targets = {tribe_for_part(source, record.owner_id) for source in sources}
+        if len(targets) == 1:
+            record.filing_tribe_id = targets.pop()
 
 
 def link_merged_file(db: Session, row: DocumentMergeProposal) -> FileRecord | None:

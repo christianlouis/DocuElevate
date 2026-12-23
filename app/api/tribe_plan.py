@@ -11,15 +11,16 @@ from sqlalchemy.orm import Session
 
 from app.api.tribes import _current_user_id, _require_admin, _require_membership
 from app.database import get_db
-from app.models import TribeSubscription, UserProfile
+from app.models import TribeSubscription
+from app.utils.active_tribe import choose_tribe, working_tribes
 from app.utils.i18n import detect_language, translate
+from app.utils.tribe_scope import personal_tribe_id
 from app.utils.tribe_subscriptions import (
     PlanChangeError,
     change_plan,
     describe,
     get_subscription,
     tribe_billing_enabled,
-    working_tribes,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 class ActiveTribeUpdate(BaseModel):
     """Body for PUT /api/tribes/active."""
 
-    tribe_id: str = Field(min_length=1, max_length=64)
+    tribe_id: str | None = Field(min_length=1, max_length=64, description="null = all Tribes")
 
 
 class TribePlanUpdate(BaseModel):
@@ -56,25 +57,22 @@ def _package(db: Session, tribe_id: str) -> TribeSubscription:
 
 @router.get("/active", summary="Tribes to work in, the current one marked")
 def get_active_tribe(request: Request, db: DbSession) -> dict[str, Any]:
-    """Return the Tribes whose package can count the person's own uploads. Empty when packages are off."""
+    """Return the Tribes the person can work in. None is marked while they work in all of them."""
     user_id = _current_user_id(request)
     return {"tribes": working_tribes(db, user_id, detect_language(request))}
 
 
 @router.put("/active", summary="Choose the Tribe to work in")
 def set_active_tribe(request: Request, body: ActiveTribeUpdate, db: DbSession) -> dict[str, Any]:
-    """Remember the Tribe for the person's own uploads on all their devices.
+    """Remember the Tribe to work in; ``null`` for all.
 
-    It decides which package counts them. It does not change who can see a document.
+    New uploads on the web go to it and count for its package, and lists and search on the web show only its
+    documents. Existing documents do not move, and who may see them does not change.
     """
     user_id = _current_user_id(request)
-    _require_membership(db, body.tribe_id, user_id)
-    _package(db, body.tribe_id)
-    profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
-    if profile is None:
-        profile = UserProfile(user_id=user_id)
-        db.add(profile)
-    profile.active_tribe_id = body.tribe_id
+    if body.tribe_id not in (None, personal_tribe_id(user_id)):
+        _require_membership(db, body.tribe_id, user_id)
+    choose_tribe(db, user_id, body.tribe_id)
     db.commit()
     return {"tribes": working_tribes(db, user_id, detect_language(request))}
 

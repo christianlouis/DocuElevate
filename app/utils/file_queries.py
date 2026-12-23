@@ -15,6 +15,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import FileProcessingStep, FileRecord
+from app.utils.active_tribe import apply_tribe_view
 from app.utils.delivery_status import (
     PROCESSING_STATUS_STEPS,
     STATUS_DELIVERY_INCOMPLETE,
@@ -48,7 +49,10 @@ def fulltext_match_ids(db: Session, request: Request, term: str) -> list[int]:
     accessible_ids: list[int] | None = None
     if settings.multi_user_enabled:
         accessible_ids = [
-            row[0] for row in apply_owner_filter(db.query(FileRecord.id), request).order_by(FileRecord.id.asc()).all()
+            row[0]
+            for row in apply_tribe_view(apply_owner_filter(db.query(FileRecord.id), request), request)
+            .order_by(FileRecord.id.asc())
+            .all()
         ]
         if not accessible_ids:
             return []

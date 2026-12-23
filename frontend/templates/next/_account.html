@@ -8,7 +8,7 @@
   {% if working_tribes %}
   <label class="working"><span>{{ _("tribe_plan.switch_label") }}</span>
     <select data-working-tribe>
-      {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
+      <option value="">{{ _("tribe_plan.all_tribes") }}</option>{% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
     </select></label>
   {% endif %}
   {{ ui.row("/account", "user", _("nav.account"), nav_user.email if nav_user else "") }}

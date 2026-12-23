@@ -1,0 +1,4 @@
+{# Says that lists and search show only the Tribe chosen in the header (#1844). Nothing for "all Tribes". #}
+{% for tribe in working_tribes or [] if tribe.active %}
+<p class="{{ note_class | default('mb-4 text-sm text-gray-600') }}" data-tribe-view>{{ _("tribe_plan.view_note", tribe=tribe.name) }}</p>
+{% endfor %}

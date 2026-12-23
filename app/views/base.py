@@ -204,19 +204,18 @@ def resolve_ui_theme(value: object) -> str:
 
 
 def _working_tribes(request: Request, owner_id: str | None) -> list[dict]:
-    """Return the Tribes for the switch in the header; empty unless the person can choose between several (#1503)."""
+    """Return the Tribes for the switch in the header; empty for people who only have their personal space (#1844)."""
+    from app.utils.active_tribe import working_tribes
     from app.utils.i18n import detect_language
-    from app.utils.tribe_subscriptions import tribe_billing_enabled, working_tribes
 
-    if not owner_id or not tribe_billing_enabled():
+    if not owner_id or not settings.multi_user_enabled:
         return []
     try:
         with SessionLocal() as db:
-            tribes = working_tribes(db, owner_id, detect_language(request))
+            return working_tribes(db, owner_id, detect_language(request), request)
     except Exception:  # noqa: BLE001 — a page must render without the switch when the DB is busy
         logger.debug("Could not load the Tribes to work in")
         return []
-    return tribes if len(tribes) > 1 else []
 
 
 def _package_notice(owner_id: str | None) -> dict | None:

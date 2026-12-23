@@ -24,6 +24,7 @@
     <section class="calm">
       <h1>{{ _("next.add.heading") }}</h1>
       <p>{{ _("next.add.text") }}</p>
+      {% for tribe in working_tribes or [] if tribe.active %}<p class="hint">{{ _("tribe_plan.upload_label_personal") if tribe.personal else _("tribe_plan.upload_label", tribe=tribe.name) }}</p>{% endfor %}
       {% if addresses %}
       <button type="button" class="primary" data-open="scan">{{ ui.icon("scan") }}{{ _("next.add.scan") }}</button>
       {% else %}

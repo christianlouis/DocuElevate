@@ -80,12 +80,13 @@ def subscriptions_of(db: Session, owner_id: str) -> list[TribeSubscription]:
 
 
 def billing_subscription(
-    db: Session, owner_id: str | None, source_integration_id: int | None = None
+    db: Session, owner_id: str | None, source_integration_id: int | None = None, filing_tribe_id: str | None = None
 ) -> TribeSubscription | None:
     """Return the package that a document of *owner_id* counts against, or ``None`` for the account's own plan.
 
-    A document from a Tribe's shared source counts for that Tribe. For everything else the Tribe the person is
-    working in counts, and without a choice the larger package.
+    A document from a Tribe's shared source counts for that Tribe, an upload for the Tribe it goes to
+    (*filing_tribe_id*). For everything else the Tribe the person is working in counts, and without a choice the
+    larger package.
     """
     if not owner_id or not tribe_billing_enabled():
         return None
@@ -99,14 +100,16 @@ def billing_subscription(
     candidates = subscriptions_of(db, owner_id)
     if not candidates:
         return None
-    active = db.query(UserProfile.active_tribe_id).filter(UserProfile.user_id == owner_id).scalar()
+    active = filing_tribe_id or db.query(UserProfile.active_tribe_id).filter(UserProfile.user_id == owner_id).scalar()
     # An ended package of the chosen Tribe does not stop somebody who has a running one elsewhere.
     return next((row for row in candidates if row.tribe_id == active and row.status != ENDED), candidates[0])
 
 
-def billing_tribe_id(db: Session, owner_id: str | None, source_integration_id: int | None = None) -> str | None:
+def billing_tribe_id(
+    db: Session, owner_id: str | None, source_integration_id: int | None = None, filing_tribe_id: str | None = None
+) -> str | None:
     """Return the value for ``FileRecord.billing_tribe_id`` of a new document."""
-    subscription = billing_subscription(db, owner_id, source_integration_id)
+    subscription = billing_subscription(db, owner_id, source_integration_id, filing_tribe_id)
     return str(subscription.tribe_id) if subscription is not None else None
 
 
@@ -396,25 +399,6 @@ def describe(db: Session, subscription: TribeSubscription) -> dict[str, Any]:
             "paused": use.paused,
         },
     }
-
-
-def working_tribes(db: Session, owner_id: str | None, locale: str) -> list[dict[str, Any]]:
-    """Return the Tribes a person can work in, the current one marked. Only Tribes with a package are listed."""
-    if not owner_id or not tribe_billing_enabled():
-        return []
-    current = billing_tribe_id(db, owner_id)
-    rows = (
-        db.query(Tribe)
-        .join(TribeSubscription, TribeSubscription.tribe_id == Tribe.id)
-        .join(TribeMembership, TribeMembership.tribe_id == Tribe.id)
-        .filter(TribeMembership.user_id == owner_id)
-        .all()
-    )
-    tribes = [
-        {"tribe_id": row.id, "name": tribe_display_name(row, owner_id, locale), "active": row.id == current}
-        for row in rows
-    ]
-    return sorted(tribes, key=lambda tribe: str(tribe["name"]).casefold())
 
 
 def notify_admins(db: Session, tribe_id: str, key: str, *, mail: bool = False, **values: Any) -> None:
