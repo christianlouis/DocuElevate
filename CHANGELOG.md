@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.5 (2026-12-23)
+
+### Features
+
+- **billing**: Count usage and estimated AI cost per Tribe
+  ([#1847](https://github.com/christianlouis/DocuElevate/pull/1847),
+  [`863d5ef`](https://github.com/christianlouis/DocuElevate/commit/863d5efd71e34481dd9ae7a827cef129bb9f6263))
+
+
 ## v0.276.4 (2026-12-23)
 
 ### Features
