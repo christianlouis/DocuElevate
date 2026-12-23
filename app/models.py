@@ -1639,6 +1639,8 @@ class UserProfile(Base):
     preferred_theme = Column(String(10), nullable=True)
     # UI design (migration 085): "docuelevate" | "calm" | "paper" | "precision" | "classic" (NULL = instance default UI_THEME)
     preferred_design = Column(String(20), nullable=True)
+    # Web interface (migration 156): "classic" | "next" (NULL = follow the instance setting UI_INTERFACE_MODE)
+    preferred_interface = Column(String(10), nullable=True)
     # Show the "upload diagnostics" button on every page (migration 132). Off unless the user turns it on.
     show_upload_diagnostics = Column(Boolean, nullable=False, default=False, server_default="0")
 

@@ -2192,6 +2192,7 @@ Administrators can set the **site-wide default** colour scheme that is applied w
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `UI_DEFAULT_COLOR_SCHEME`  | Default colour scheme for all users. Options: `system` (follow OS preference), `light`, `dark`. Users can always override with the navbar toggle. | `system`    |
 | `UI_THEME`                 | Default look for all users. Options: `docuelevate` (the look of docuelevate.org: brand blue, white paper cards on light blue, paper-cut pictures), `calm` (petrol, quiet), `paper` (warm, serif headings), `precision` (cool, compact), `classic` (the look before themes). Users can pick another theme under Account > Profile. Unknown values fall back to `docuelevate`. | `docuelevate` |
+| `UI_INTERFACE_MODE`        | Which web interface accounts get: `off` (classic only), `optional` (classic by default, accounts may switch to the new one under Account > Profile), `default_new` (new by default, accounts may switch back). Unknown values count as `off`. `off` in the environment wins over a value saved in the settings. See [New interface](NewInterface.md). | `off` |
 
 **How it works:**
 

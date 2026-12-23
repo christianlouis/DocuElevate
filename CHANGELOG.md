@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.1 (2026-12-23)
+
+### Features
+
+- **ui**: Switch between the classic and a new interface, with ways back
+  ([#1833](https://github.com/christianlouis/DocuElevate/pull/1833),
+  [`02ac2fa`](https://github.com/christianlouis/DocuElevate/commit/02ac2faae30dcb78e8c463a847af03781092883a))
+
+
 ## v0.276.0 (2026-12-23)
 
 ### Documentation
