@@ -189,6 +189,38 @@ if (location.hash === '#ai-heading' || location.hash === '#ai-key') {
     </p>
   </section>
 
+  {% if ui_interface_mode in ("optional", "default_new") %}
+  <!-- ── Interface card: new or classic, only while the instance offers the new one ── -->
+  <section
+    id="interface"
+    class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"
+    aria-labelledby="interface-heading"
+    x-data="{
+      failed: false,
+      async pick(value) {
+        this.failed = false;
+        if (await saveUiPrefs({ preferred_interface: value })) { window.location.assign('/'); return; }
+        this.failed = true;
+      },
+    }"
+  >
+    <h2 id="interface-heading" class="text-base font-semibold text-gray-900 dark:text-white mb-1">
+      <i class="fas fa-table-columns text-gray-400 mr-2" aria-hidden="true"></i>{{ _("interface.heading") }}
+    </h2>
+    <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">{{ _("interface.hint") }}</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% for value in ("next", "classic") %}
+      <button type="button" @click="pick('{{ value }}')" aria-pressed="{{ 'true' if ui_interface == value else 'false' }}"
+              class="flex flex-col gap-1 rounded-lg border p-4 text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-blue-500 {{ 'border-blue-600 ring-2 ring-blue-600' if ui_interface == value else 'border-gray-200 dark:border-gray-600 hover:border-gray-300' }}">
+        <span class="font-medium text-gray-900 dark:text-white">{{ _("interface." ~ value) }}</span>
+        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("interface." ~ value ~ "_hint") }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <p x-show="failed" x-cloak class="mt-3 text-xs text-red-700 dark:text-red-400" role="alert">{{ _("profile.appearance_save_failed") }}</p>
+  </section>
+  {% endif %}
+
   <!-- ── General info card ──────────────────────────────────────────────── -->
   <section
     class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6"

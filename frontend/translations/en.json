@@ -5265,5 +5265,15 @@
   "setup_hub.nav.guided": "Guided setup",
   "setup_hub.desc.guided": "Four questions, then you know what to do next.",
   "guided_setup.year_folder": "[year]",
-  "guided_setup.tree_folders": "[folders as above]"
+  "guided_setup.tree_folders": "[folders as above]",
+  "interface.heading": "Interface",
+  "interface.hint": "The new interface shows your post in compartments. You can switch back at any time; your documents stay the same.",
+  "interface.next": "New interface",
+  "interface.next_hint": "Simple and friendly. Pages that are not ready yet open in the classic interface.",
+  "interface.classic": "Classic interface",
+  "interface.classic_hint": "Everything as you know it",
+  "interface.rescue_title": "Something is stuck here.",
+  "interface.rescue_text": "Your letters are safe. You can carry on right away in the classic interface.",
+  "interface.rescue_open_classic": "Open the classic interface",
+  "interface.rescue_retry": "Try again"
 }

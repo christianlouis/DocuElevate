@@ -16,6 +16,7 @@ numpy>=1.26  # Local embedding tests (onnxruntime brings it in production)
 minio>=7.2.20  # For MinIO/S3 integration tests
 redis>=8.1.0  # For Redis integration tests
 boto3>=1.43.60  # For S3 integration tests
+playwright>=1.55.0  # Browser tests of the new interface, with the Chrome that is already installed
 
 # Code quality
 ruff>=0.16.1

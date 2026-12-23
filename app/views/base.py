@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request  # noqa: F401
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from jinja2 import TemplateNotFound
 from markupsafe import Markup
 from sqlalchemy.orm import Session  # noqa: F401
 
@@ -28,6 +29,7 @@ from app.utils.i18n import (
     get_suggested_languages,
     translate,
 )
+from app.utils.ui_interface import NEXT, SESSION_KEY, interface_mode, resolve_interface
 from app.views.account_nav import build_account_area_nav
 from app.views.admin_nav import build_admin_nav
 from app.views.main_nav import build_nav_user, register_nav_globals
@@ -93,6 +95,7 @@ templates.env.globals["_"] = lambda key, **kwargs: translate(key, "en", **kwargs
 
 # Customize Jinja2Templates to include app_version in all templates
 original_template_response = templates.TemplateResponse
+_RESPONSE_PARAMS = ("request", "name", "context", "status_code", "headers", "media_type", "background")
 
 
 def _hydrate_language_from_db(request: Request, session_user: object) -> None:
@@ -131,7 +134,7 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
 
 
 def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
-    """Load the account's design, colour scheme and upload diagnostics switch into the session (once per session).
+    """Load the account's design, colours, interface and diagnostics switch into the session (once per session).
 
     Empty strings mean "follow the instance default", so the lookup is not repeated.
     """
@@ -153,6 +156,7 @@ def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
         profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
         request.session["ui_design"] = (profile.preferred_design if profile else None) or ""
         request.session["ui_color_scheme"] = (profile.preferred_theme if profile else None) or ""
+        request.session[SESSION_KEY] = (profile.preferred_interface if profile else None) or ""
         request.session["ui_upload_diagnostics"] = bool(profile and profile.show_upload_diagnostics)
     except Exception:  # noqa: BLE001 — DB may be temporarily unavailable; defaults still apply
         logger.debug("Could not hydrate UI preferences for user_id=%s", user_id)
@@ -182,6 +186,7 @@ def _inject_global_context(ctx: dict) -> None:
     ctx.setdefault("ui_default_color_scheme", getattr(settings, "ui_default_color_scheme", "system"))
     ctx.setdefault("ui_theme", resolve_ui_theme(getattr(settings, "ui_theme", DEFAULT_UI_THEME)))
     ctx.setdefault("ui_themes", UI_THEMES)
+    ctx.setdefault("ui_interface_mode", interface_mode())
     ctx.setdefault("multi_user_enabled", getattr(settings, "multi_user_enabled", False))
     ctx.setdefault("auth_enabled", getattr(settings, "auth_enabled", True))
     ctx.setdefault(
@@ -250,7 +255,7 @@ def _inject_global_context(ctx: dict) -> None:
 
         # --- Account design and colour scheme (once per session) ---
         if hasattr(req, "session") and session_user is not None:
-            if "ui_design" not in req.session or "ui_upload_diagnostics" not in req.session:
+            if any(key not in req.session for key in ("ui_design", "ui_upload_diagnostics", SESSION_KEY)):
                 _hydrate_ui_prefs_from_db(req, session_user)
             account_design = str(req.session.get("ui_design") or "")
             account_scheme = str(req.session.get("ui_color_scheme") or "")
@@ -261,6 +266,7 @@ def _inject_global_context(ctx: dict) -> None:
                 ctx["ui_account_color_scheme"] = account_scheme
             ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
+        ctx["ui_interface"] = resolve_interface(req)
 
         # --- i18n: detect language and register template helpers ---
         current_locale = detect_language(req)
@@ -293,6 +299,37 @@ def _inject_global_context(ctx: dict) -> None:
         ctx.setdefault("_", lambda key, **kw: translate(key, "en", **kw))
 
 
+def _render_next(request: Request, name: str, context: dict, **kwargs) -> Response | None:
+    """Render the new interface's version of a page, or return ``None`` so that the classic page is used.
+
+    ``None`` means that the page has no new version, or that rendering it failed. A failure is logged as one
+    error, which the logging integration also sends to Sentry; the visitor just sees the classic page.
+    """
+    next_name = f"next/{name}"
+    try:
+        templates.env.get_template(next_name)
+    except TemplateNotFound as exc:
+        if exc.name == next_name:
+            return None
+    except Exception:  # noqa: BLE001, S110 - a template that does not compile is reported below
+        pass
+    try:
+        # A copy, so that nothing the new page adds reaches the classic template after a failure.
+        return original_template_response(request, next_name, context={**context, "ui_interface": NEXT}, **kwargs)
+    except Exception:  # noqa: BLE001 - whatever breaks a new page, the classic one must appear
+        logger.exception("New interface failed to render %s; showing the classic page", next_name)
+        return None
+
+
+def _render(request: Request, name: str, context: dict, **kwargs) -> Response:
+    """Render *name* in the interface this request gets: ``next/<name>`` if it exists and works, else classic."""
+    if resolve_interface(request) == NEXT:
+        response = _render_next(request, name, context, **kwargs)
+        if response is not None:
+            return response
+    return original_template_response(request, name, context=context, **kwargs)
+
+
 def template_response_with_version(*args, **kwargs):
     """Wrapper for TemplateResponse to include version and CSRF token in all templates.
 
@@ -316,14 +353,15 @@ def template_response_with_version(*args, **kwargs):
             context["request"] = request_obj
         _inject_global_context(context)
         if request_obj is not None:
-            return original_template_response(request_obj, name, context=context, **kwargs)
+            return _render(request_obj, name, context, **kwargs)
         return original_template_response(name, context=context, **kwargs)
 
     # New-style call: (request, name, context=..., ...)
-    if "context" in kwargs and isinstance(kwargs["context"], dict):
-        _inject_global_context(kwargs["context"])
-    elif len(args) >= 3 and isinstance(args[2], dict):
-        _inject_global_context(args[2])
+    params = {**dict(zip(_RESPONSE_PARAMS, args, strict=False)), **kwargs}
+    if isinstance(params.get("context"), dict):
+        _inject_global_context(params["context"])
+        if "request" in params and "name" in params:
+            return _render(params.pop("request"), params.pop("name"), params.pop("context"), **params)
     return original_template_response(*args, **kwargs)
 
 

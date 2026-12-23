@@ -1,0 +1,46 @@
+{# Watchdog of the new interface (#1749). Goes first in <head>, with nothing loaded from elsewhere.
+   A page calls window.uiReady() when it has started. Until then, a failing own script or 8 seconds of
+   silence show the panel from next/_rescue_panel.html. A late ready signal hides it again. #}
+<style>
+  #ui-rescue { position: fixed; inset: 0; z-index: 2147483647; overflow: auto; padding: 24px; background: #dcf1ff; color: #102543; font: 18px/1.5 system-ui, sans-serif; text-align: center; }
+  #ui-rescue:not([hidden]) { display: flex; }
+  #ui-rescue > div { max-width: 34em; margin: auto; }
+  #ui-rescue h1 { margin: 0 0 12px; font-size: 32px; line-height: 1.15; }
+  #ui-rescue p { margin: 0 0 28px; }
+  #ui-rescue a { display: inline-block; box-sizing: border-box; min-height: 48px; margin: 4px; padding: 11px 22px; border-radius: 15px; color: #0d3cae; font-weight: 650; }
+  #ui-rescue a:first-of-type { background: #174ed7; color: #fff; text-decoration: none; }
+  #ui-rescue a:focus-visible { outline: 3px solid #102543; outline-offset: 3px; }
+</style>
+<noscript><style>#ui-rescue { display: flex !important; }</style></noscript>
+<script>
+  (function () {
+    var ready = false;
+    var wanted = false;
+    function toggle(show) {
+      var panel = document.getElementById('ui-rescue');
+      if (!panel) return;
+      panel.hidden = !show;
+      Array.prototype.forEach.call(document.body.children, function (element) {
+        if (element !== panel) element.inert = show;
+      });
+      if (show) panel.querySelector('a').focus();
+    }
+    function rescue() {
+      if (ready) return;
+      wanted = true;
+      toggle(true);
+    }
+    window.uiReady = function () {
+      ready = true;
+      if (wanted) toggle(false);
+    };
+    // Only this app's own scripts count: a blocked analytics script or a browser extension must not end up here.
+    window.addEventListener('error', function (event) {
+      var source = event.target && event.target.tagName === 'SCRIPT' ? event.target.src : event.filename;
+      if (source && source.indexOf(location.origin + '/') === 0) rescue();
+    }, true);
+    // A script can fail before the panel is parsed.
+    document.addEventListener('DOMContentLoaded', function () { if (wanted && !ready) toggle(true); });
+    setTimeout(rescue, 8000);
+  })();
+</script>
