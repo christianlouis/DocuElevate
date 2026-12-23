@@ -1,0 +1,78 @@
+# The restored application: empty Redis, empty Meilisearch, one API and one idle worker.
+# Replace RESTORE_NODE and APP_IMAGE. The drill-env secret holds only the few values the copy needs.
+apiVersion: v1
+kind: Service
+metadata: {name: drill-db, namespace: docuelevate-restore-test}
+spec: {selector: {app: drill-db}, ports: [{port: 5432}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis, namespace: docuelevate-restore-test}
+spec: {selector: {app: drill-redis}, ports: [{port: 6379}]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: meilisearch, namespace: docuelevate-restore-test}
+spec: {selector: {app: drill-meili}, ports: [{port: 7700}]}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-redis, namespace: docuelevate-restore-test, labels: {app: drill-redis}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  containers: [{name: r, image: "redis:8.10.3", resources: {limits: {cpu: 200m, memory: 256Mi}}}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-meili, namespace: docuelevate-restore-test, labels: {app: drill-meili}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  containers:
+  - name: m
+    image: getmeili/meilisearch:v1.36.0
+    env: [{name: MEILI_MASTER_KEY, valueFrom: {secretKeyRef: {name: drill-env, key: MEILISEARCH_API_KEY}}}, {name: MEILI_NO_ANALYTICS, value: "true"}, {name: MEILI_ENV, value: production}]
+    resources: {limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 10Gi}}
+    volumeMounts: [{name: d, mountPath: /meili_data}]
+  volumes: [{name: d, emptyDir: {sizeLimit: 8Gi}}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-api, namespace: docuelevate-restore-test, labels: {app: drill-api}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  imagePullSecrets: [{name: ghcr-pull-secret}]
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  containers:
+  -
+    name: api
+    image: APP_IMAGE
+    command: [sh, -c, "cd /app && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    envFrom: [{secretRef: {name: drill-env}}]
+    env: &env
+    - {name: REDIS_URL, value: "redis://redis:6379/0"}
+    - {name: MEILISEARCH_URL, value: "http://meilisearch:7700"}
+    - {name: MEILISEARCH_INDEX_NAME, value: documents}
+    - {name: ENABLE_SEARCH, value: "true"}
+    - {name: VECTOR_INDEX_ENABLED, value: "false"}
+    - {name: GOTENBERG_URL, value: "http://127.0.0.1:9"}
+    - {name: EXTERNAL_HOSTNAME, value: localhost}
+    - {name: TRUSTED_HOSTS, value: "localhost,127.0.0.1"}
+    - {name: SENTRY_ENVIRONMENT, value: restore-drill}
+    - {name: BACKUP_ENABLED, value: "false"}
+    - {name: FACTORY_RESET_ON_STARTUP, value: "false"}
+    - {name: WORKDIR, value: /workdir}
+    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 10Gi}}
+    volumeMounts: [{name: w, mountPath: /workdir}]
+  - name: worker
+    image: APP_IMAGE
+    command: [sh, -c, "cd /app && exec celery -A app.celery_worker worker -c 1 -Q drill_only --loglevel=info"]
+    envFrom: [{secretRef: {name: drill-env}}]
+    env: *env
+    resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "1", memory: 2Gi}}
+    volumeMounts: [{name: w, mountPath: /workdir}]
+  volumes: [{name: w, emptyDir: {sizeLimit: 8Gi}}]

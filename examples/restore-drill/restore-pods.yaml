@@ -1,0 +1,37 @@
+# One pod restores the database, one the files. Both use node-local disk (emptyDir).
+# Replace RESTORE_NODE and POSTGRES_BACKUP_SECRET. The drill-kopia secret is described in the runbook.
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-db, namespace: docuelevate-restore-test, labels: {app: drill-db, fetch: "yes"}}
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  securityContext: {runAsUser: 26, runAsGroup: 26, fsGroup: 26}
+  containers:
+  - name: pg
+    image: ghcr.io/cloudnative-pg/postgresql:17
+    command: [sleep, "36000"]
+    env:
+    - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: POSTGRES_BACKUP_SECRET, key: ACCESS_KEY_ID}}}
+    - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: POSTGRES_BACKUP_SECRET, key: SECRET_ACCESS_KEY}}}
+    - {name: AWS_DEFAULT_REGION, valueFrom: {secretKeyRef: {name: POSTGRES_BACKUP_SECRET, key: REGION}}}
+    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 3Gi, ephemeral-storage: 25Gi}}
+    volumeMounts: [{name: d, mountPath: /data}]
+  volumes: [{name: d, emptyDir: {sizeLimit: 22Gi}}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-files, namespace: docuelevate-restore-test, labels: {app: drill-files, fetch: "yes"}}
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  containers:
+  - name: kopia
+    image: kopia/kopia:0.21.1
+    command: [sleep, "36000"]
+    envFrom: [{secretRef: {name: drill-kopia}}]
+    resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "1", memory: 3Gi, ephemeral-storage: 25Gi}}
+    volumeMounts: [{name: d, mountPath: /data}]
+  volumes: [{name: d, emptyDir: {sizeLimit: 22Gi}}]
