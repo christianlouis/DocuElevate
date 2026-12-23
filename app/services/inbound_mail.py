@@ -368,13 +368,14 @@ def enqueue(mail_id: int) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _over_quota(db: Session, owner_id: str) -> bool:
+def _over_quota(db: Session, owner_id: str, source_id: int | None) -> bool:
+    """Return whether the plan takes no documents now; the source decides which Tribe pays (#1503)."""
     if not settings.multi_user_enabled:
         return False
     from app.utils.subscription import QuotaExceeded, check_upload_allowed, get_user_tier_id
 
     try:
-        check_upload_allowed(db, owner_id, get_user_tier_id(db, owner_id))
+        check_upload_allowed(db, owner_id, get_user_tier_id(db, owner_id), source_id)
     except QuotaExceeded:
         return True
     return False
@@ -397,7 +398,7 @@ def process(db: Session, mail_id: int) -> str:
     if not inbound_addresses.ensure_tribe_owner(db, address) or not intake_allowed():
         return QUEUED
     owner_id = str(address.owner_id)
-    if _over_quota(db, owner_id):
+    if _over_quota(db, owner_id, address.integration_id):
         # Kept, like mail during a paused plan, and taken in once the plan allows it.
         mail.error = "quota"
         db.commit()

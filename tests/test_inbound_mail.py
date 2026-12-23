@@ -26,10 +26,12 @@ from app.models import (
     Tenant,
     Tribe,
     TribeMembership,
+    TribeSubscription,
     UserIntegration,
 )
 from app.services import inbound_addresses as addresses
 from app.services import inbound_mail
+from app.utils.subscription import seed_default_plans
 from app.utils.tribe_scope import ensure_personal_scope
 
 pytestmark = pytest.mark.integration
@@ -353,6 +355,25 @@ def test_over_quota_mail_is_kept_for_later(client, db_session, enabled):
     mail = db_session.query(InboundMail).one()
     assert (mail.state, mail.error, mail.attempts) == ("queued", "quota", 0)
     assert _process(mail.id) == "done"
+
+
+def test_mail_waits_while_the_package_of_the_tribe_has_ended(client, db_session, enabled, monkeypatch):
+    """The Tribe of the address pays, not the sender's own plan (#1503)."""
+    monkeypatch.setattr(settings, "tribe_billing_enabled", True)
+    seed_default_plans(db_session)
+    _tribe(db_session, "krakau", alex="admin")
+    package = TribeSubscription(tribe_id="krakau", plan_id="family", status="ended")
+    db_session.add(package)
+    db_session.commit()
+    _address(db_session, name="krakau", tribe_id="krakau")
+    assert _send(client, _postmark(_mail(), to="krakau@inbox.example.org")).status_code == 200
+    db_session.expire_all()
+    mail = db_session.query(InboundMail).one()
+    assert (mail.state, mail.error) == ("queued", "quota")
+    package.status = "active"
+    db_session.commit()
+    assert _process(mail.id) == "done"
+    assert db_session.query(FileRecord).one().billing_tribe_id == "krakau"
 
 
 def test_sweep_restarts_stuck_mails_and_removes_old_originals(client, db_session, enabled):
