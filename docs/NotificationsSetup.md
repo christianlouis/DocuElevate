@@ -187,6 +187,29 @@ When one of your personal destinations is full, rejects its credentials or canno
 
 Errors that only affect one document (for example a rejected file name) do not pause a destination; they fail that document as before.
 
+## Questions by mail and push
+
+This part is for the people who use DocuElevate, not for the operator. Everyone sets it for themselves under
+**Account > Notifications** (`/account/notifications`).
+
+- **Daily mail:** once a day, at 07:00 unless chosen otherwise, DocuElevate mails the open questions. Every answer is a
+  button that works without signing in. The mail is on by default and only goes out when a question is new, an
+  unanswered one comes back, or a date is due. It lists up to ten questions and says how many more there are.
+- **Still open:** an unanswered question comes back after 3 days, then after 7 days, then every 14 days. It then stands
+  first, marked "Still open since", and one push per day says how many questions wait. **Remind me later** in the mail or
+  on the answer page pushes it back by a day, three days or a week. DocuElevate never decides on its own.
+- **Dates and payments** that are due appear in the same mail. The separate reminder mail is only sent to people who
+  switched the daily mail off or have no address.
+- **Private documents** and those from protection level D1 on are counted, never named, and need a sign-in.
+- **Quiet hours:** no push arrives in this time. Questions that came in meanwhile are part of the next daily push, and the
+  daily mail waits for the end of the quiet hours.
+- **Members without a sign-in** get their own questions. Every mail has a link that switches it off without signing in.
+
+The operator needs a mail server (`EMAIL_HOST` and the other `EMAIL_*` settings), `PUBLIC_BASE_URL` for the links and
+`REMINDER_TIME_ZONE` for the hours. The mail goes to the contact address of the profile, else to the address of the
+local account, else to the account name when it is an address. If the server cannot send at the chosen hour, it tries
+again for up to four hours.
+
 ## Service-Specific Setup Instructions
 
 ### Discord Notifications

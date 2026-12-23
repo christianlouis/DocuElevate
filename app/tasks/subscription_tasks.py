@@ -48,3 +48,15 @@ def apply_pending_subscription_changes_all() -> dict[str, int]:
 
     logger.info("apply_pending_subscription_changes_all: checked=%d applied=%d", checked, applied)
     return {"checked": checked, "applied": applied}
+
+
+@celery.task(name="app.tasks.subscription_tasks.send_tribe_fair_use_notes", soft_time_limit=240, time_limit=300)
+def send_tribe_fair_use_notes() -> int:
+    """Tell Tribe admins once when their Tribe is above its fair-use number (#1503). Returns the notes sent."""
+    from app.database import SessionLocal
+    from app.utils.tribe_subscriptions import send_fair_use_notes
+
+    with SessionLocal() as db:
+        sent = send_fair_use_notes(db)
+    logger.info("Fair-use notes: %d Tribe(s)", sent)
+    return sent

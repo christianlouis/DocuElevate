@@ -16,7 +16,7 @@ EU VAT: Configure Stripe Tax in the Stripe Dashboard for automatic VAT collectio
 
 import logging
 import pathlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import stripe
@@ -28,7 +28,8 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.config import settings
 from app.database import get_db
-from app.models import SubscriptionPlan, UserProfile
+from app.models import SubscriptionPlan, Tribe, TribeSubscription, UserProfile
+from app.utils import tribe_subscriptions
 from app.utils.i18n import translate as _translate
 from app.utils.user_scope import get_current_owner_id
 
@@ -83,17 +84,84 @@ def _get_or_create_stripe_customer(
     return customer.id
 
 
+def _get_or_create_tribe_customer(
+    client: stripe.StripeClient, db: Session, tribe_id: str, package: TribeSubscription | None, email: str | None
+) -> str:
+    """Return the Stripe customer of a Tribe, creating one if needed. A Tribe never shares a person's customer."""
+    if package is not None and package.stripe_customer_id:
+        return str(package.stripe_customer_id)
+    tribe = db.get(Tribe, tribe_id)
+    customer = client.customers.create(
+        params={
+            "email": email or "",
+            "name": str(tribe.name) if tribe is not None else "",
+            "metadata": {"docuelevate_tribe_id": tribe_id},
+        }
+    )
+    if package is not None:
+        package.stripe_customer_id = customer.id
+        db.commit()
+    return customer.id
+
+
+def _check_tribe_can_pay(request: Request, db: Session, tribe_id: str, plan_id: str) -> None:
+    """Raise 409 when a Tribe must not start a (second) payment or the plan has too few seats."""
+    from app.api.tribe_plan import plan_change_conflict
+
+    package = tribe_subscriptions.get_subscription(db, tribe_id)
+    try:
+        if package is not None and package.free_of_charge:
+            raise tribe_subscriptions.PlanChangeError("error_free_of_charge")
+        if package is not None and package.stripe_subscription_id and package.status == tribe_subscriptions.ACTIVE:
+            raise tribe_subscriptions.PlanChangeError("error_paid")
+        tribe_subscriptions.check_seats_fit(db, tribe_id, plan_id)
+    except tribe_subscriptions.PlanChangeError as exc:
+        raise plan_change_conflict(request, exc) from exc
+
+
+def _remaining_trial(package: TribeSubscription) -> int | None:
+    """Return the end of a running trial as a Unix time. Stripe needs it to be at least 48 hours ahead."""
+    ends = package.trial_ends_at
+    if package.status != tribe_subscriptions.TRIAL or ends is None:
+        return None
+    if ends.tzinfo is None:
+        ends = ends.replace(tzinfo=timezone.utc)
+    return int(ends.timestamp()) if ends > datetime.now(timezone.utc) + timedelta(hours=49) else None
+
+
 class CheckoutSessionBody(BaseModel):
     """Request body for creating a Stripe Checkout session."""
 
     plan_id: str
     billing_cycle: str = "monthly"  # "monthly" | "yearly"
+    tribe_id: str | None = None  # the Tribe that pays; default: the one the person works in (#1503)
 
 
 class PortalSessionBody(BaseModel):
     """Request body for creating a Stripe Customer Portal session."""
 
     return_url: str | None = None
+    tribe_id: str | None = None
+
+
+def _paying_tribe(request: Request, db: Session, tribe_id: str | None) -> str | None:
+    """Return the Tribe whose package is paid here, or ``None`` when the account pays for itself.
+
+    Raises 404 for a Tribe the person is not in and 403 for members who are not its admin.
+    """
+    from app.api.tribes import _current_user_id
+    from app.api.tribes import _require_admin as _require_admin_of
+
+    if not tribe_subscriptions.tribe_billing_enabled():
+        return None
+    owner_id = _current_user_id(request)
+    if tribe_id is None:
+        package = tribe_subscriptions.billing_subscription(db, owner_id)
+        if package is None:
+            return None
+        tribe_id = str(package.tribe_id)
+    _require_admin_of(db, tribe_id, owner_id)
+    return tribe_id
 
 
 @router.post("/create-checkout-session", summary="Create a Stripe Checkout session for a plan upgrade")
@@ -129,12 +197,20 @@ async def create_checkout_session(
             ),
         )
 
+    tribe_id = _paying_tribe(request, db, body.tribe_id)
+    if tribe_id is not None:
+        _check_tribe_can_pay(request, db, tribe_id, body.plan_id)
+
     user = request.session.get("user") or {}
     owner_id = get_current_owner_id(request) or user.get("email") or ""
     email = user.get("email")
     name = user.get("name")
 
-    customer_id = _get_or_create_stripe_customer(client, db, owner_id, email, name)
+    package = tribe_subscriptions.get_subscription(db, tribe_id)
+    if tribe_id is None:
+        customer_id = _get_or_create_stripe_customer(client, db, owner_id, email, name)
+    else:
+        customer_id = _get_or_create_tribe_customer(client, db, tribe_id, package, email)
 
     base = str(request.base_url).rstrip("/")
     success_url = settings.stripe_success_url or f"{base}/api/billing/success"
@@ -155,13 +231,25 @@ async def create_checkout_session(
                 "billing_cycle": body.billing_cycle,
             },
         },
-        "metadata": {"docuelevate_user_id": owner_id, "plan_id": body.plan_id},
+        "metadata": {
+            "docuelevate_user_id": owner_id,
+            "plan_id": body.plan_id,
+            "billing_cycle": body.billing_cycle,
+        },
         "allow_promotion_codes": True,
         "billing_address_collection": "auto",
         "tax_id_collection": {"enabled": True},
         "automatic_tax": {"enabled": True},
     }
-    if trial_days:
+    if tribe_id is not None:
+        session_params["metadata"]["docuelevate_tribe_id"] = tribe_id
+        session_params["subscription_data"]["metadata"]["docuelevate_tribe_id"] = tribe_id
+    if package is not None:
+        # The Tribe had its trial already: what is left of it stays free, but there is no second one.
+        trial_end = _remaining_trial(package)
+        if trial_end is not None:
+            session_params["subscription_data"]["trial_end"] = trial_end
+    elif trial_days:
         session_params["subscription_data"]["trial_period_days"] = trial_days
 
     checkout_session = client.checkout.sessions.create(params=session_params)
@@ -194,8 +282,13 @@ async def create_portal_session(
     user = request.session.get("user") or {}
     owner_id = get_current_owner_id(request) or user.get("email") or ""
 
-    profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
-    if not profile or not profile.stripe_customer_id:
+    tribe_id = _paying_tribe(request, db, body.tribe_id)
+    payer: TribeSubscription | UserProfile | None
+    if tribe_id is not None:
+        payer = tribe_subscriptions.get_subscription(db, tribe_id)
+    else:
+        payer = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+    if not payer or not payer.stripe_customer_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No billing account found. Please subscribe to a plan first.",
@@ -206,7 +299,7 @@ async def create_portal_session(
 
     portal = client.billing_portal.sessions.create(
         params={
-            "customer": profile.stripe_customer_id,
+            "customer": payer.stripe_customer_id,
             "return_url": return_url,
         }
     )
@@ -459,6 +552,100 @@ async def stripe_sync_plans(request: Request, db: Session = Depends(get_db)) -> 
     return {"results": results}
 
 
+_TRIBE_EVENTS = ("checkout.session.completed", "customer.subscription.updated", "customer.subscription.deleted")
+
+
+def _field(obj: Any, key: str) -> Any:
+    """Read a field of a Stripe object, which is a dict or an object depending on the library version."""
+    return obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)
+
+
+def _sync_tribe_package(db: Session, etype: str, data: Any) -> bool:
+    """Apply a Stripe event to the package of a Tribe (#1503).
+
+    Returns:
+        ``False`` when the event belongs to a person's own subscription and not to a Tribe.
+    """
+    is_checkout = etype == "checkout.session.completed"
+    subscription_id = _field(data, "subscription" if is_checkout else "id")
+    if subscription_id is not None and not isinstance(subscription_id, str):
+        subscription_id = _field(subscription_id, "id")
+    meta = _field(data, "metadata") or {}
+    # The Tribe founded with a Solo package takes the row along, so the subscription id wins over the metadata.
+    package = (
+        db.query(TribeSubscription).filter(TribeSubscription.stripe_subscription_id == subscription_id).first()
+        if subscription_id
+        else None
+    )
+    tribe_id = str(package.tribe_id) if package is not None else _field(meta, "docuelevate_tribe_id")
+    if not tribe_id:
+        return False
+    if db.get(Tribe, tribe_id) is None:
+        logger.warning("Stripe event %s for a Tribe that no longer exists", etype)
+        return True
+    package = package or tribe_subscriptions.get_subscription(db, tribe_id)
+    other_is_paid = (
+        package is not None
+        and package.stripe_subscription_id not in (None, subscription_id)
+        and package.status == tribe_subscriptions.ACTIVE
+    )
+    if other_is_paid and not is_checkout:
+        logger.info("Ignored %s of an older subscription of Tribe %s", etype, tribe_id)
+        return True
+
+    if is_checkout:
+        plan_id, billing_cycle = _field(meta, "plan_id"), _field(meta, "billing_cycle") or "monthly"
+        state: str | None = tribe_subscriptions.ACTIVE
+    else:
+        plan_id, billing_cycle = _plan_of_subscription(db, data)
+        state = tribe_subscriptions.ENDED if etype.endswith("deleted") else _state_of(_field(data, "status"))
+    if state is None:
+        return True  # the first payment is still open
+    if state == tribe_subscriptions.ENDED and (package is None or package.stripe_subscription_id != subscription_id):
+        logger.info("Ignored the end of a subscription that Tribe %s does not use", tribe_id)
+        return True  # for example an abandoned checkout during the trial
+    if package is None:
+        if not plan_id:
+            logger.warning("Stripe event %s without a known plan for Tribe %s", etype, tribe_id)
+            return True
+        package = TribeSubscription(tribe_id=tribe_id, plan_id=plan_id, contact_id=_field(meta, "docuelevate_user_id"))
+        db.add(package)
+    if plan_id and state == tribe_subscriptions.ACTIVE:
+        package.plan_id = plan_id
+        package.billing_cycle = billing_cycle
+    if state == tribe_subscriptions.ACTIVE and package.status != state:
+        package.period_start = datetime.now(timezone.utc)
+    package.status = state
+    # A finished subscription cannot be paid again, so the next checkout starts a new one.
+    finished = etype.endswith("deleted")
+    package.stripe_subscription_id = None if finished else subscription_id or package.stripe_subscription_id
+    package.stripe_customer_id = _field(data, "customer") or package.stripe_customer_id
+    db.commit()
+    logger.info("Package of Tribe %s is now %s/%s", tribe_id, package.plan_id, package.status)
+    return True
+
+
+def _state_of(stripe_status: str | None) -> str | None:
+    """Map the state of a Stripe subscription. While Stripe retries a payment (past_due), the package goes on."""
+    if stripe_status in ("canceled", "unpaid", "incomplete_expired", "paused"):
+        return tribe_subscriptions.ENDED
+    return None if stripe_status == "incomplete" else tribe_subscriptions.ACTIVE
+
+
+def _plan_of_subscription(db: Session, data: Any) -> tuple[str | None, str]:
+    """Return plan id and billing cycle of a Stripe subscription."""
+    items = _field(_field(data, "items") or {}, "data") or []
+    price = _field(items[0], "price") if items else None
+    price_id = _field(price, "id") if price else None
+    if not price_id:
+        return None, "monthly"
+    plan_id = _resolve_plan_id_from_price(db, price_id)
+    if plan_id is None:
+        logger.warning("Unknown Stripe price_id %s on a Tribe subscription", price_id)
+    interval = _field(_field(price, "recurring") or {}, "interval")
+    return plan_id, "yearly" if interval == "year" else "monthly"
+
+
 def _handle_stripe_event(db: Session, event: Any) -> None:
     """Dispatch Stripe event to the appropriate handler.
 
@@ -473,6 +660,8 @@ def _handle_stripe_event(db: Session, event: Any) -> None:
         else getattr(getattr(event, "data", None), "object", {})
     )
 
+    if etype in _TRIBE_EVENTS and _sync_tribe_package(db, etype, data_obj):
+        return
     if etype == "checkout.session.completed":
         _on_checkout_completed(db, data_obj)
     elif etype == "customer.subscription.updated":

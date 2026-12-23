@@ -221,6 +221,15 @@ When a subscription is cancelled, Stripe fires `customer.subscription.deleted` a
 
 ---
 
+### Packages per Tribe
+
+With `TRIBE_BILLING_ENABLED=true` the subscription belongs to a Tribe (see [Subscription Tiers](SubscriptionTiers.md#packages-per-tribe)):
+
+- `POST /api/billing/create-checkout-session` and `POST /api/billing/create-portal-session` accept a `tribe_id`. Without it the Tribe the person works in pays. Members who are not a Tribe admin get HTTP 403.
+- Every Tribe has its own Stripe customer. Checkout and subscription carry `docuelevate_tribe_id`, `plan_id` and `billing_cycle` as metadata, and the webhook updates the Tribe with them.
+- What is left of the trial stays free after the checkout (Stripe allows this only when it ends more than 48 hours later). There is no second trial.
+- While Stripe retries a failed payment (`past_due`), the package goes on. With `unpaid`, `paused` or `canceled` it ends.
+
 ## Compliance Notes
 
 | Topic | Details |

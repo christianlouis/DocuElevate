@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
 from app.services import app_welcome, member_app_login, tribe_invitations
-from app.utils.i18n import detect_language
+from app.utils.i18n import detect_language, translate
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id, tribe_display_name
+from app.utils.tribe_subscriptions import free_seat_missing
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -89,6 +90,16 @@ def _current_user_id(request: Request) -> str:
     if not user_id:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
     return user_id
+
+
+def require_free_seat(request: Request, db: Session, tribe_id: str, user_id: str) -> None:
+    """Raise 409 when the plan of the Tribe has no seat left for *user_id* (#1503)."""
+    seats = free_seat_missing(db, tribe_id, user_id)
+    if seats is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=translate("tribe_plan.no_free_seat", detect_language(request), seats=seats),
+        )
 
 
 def _membership(db: Session, tribe_id: str, user_id: str) -> TribeMembership | None:
@@ -215,6 +226,7 @@ def create_invitation(
     # A member who exists only as a profile can be invited: the invitation gives them their first login (#1593).
     if _membership(db, tribe_id, invitee_id) is not None and not tribe_invitations.has_no_login(db, invitee_id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This user is already a Tribe member")
+    require_free_seat(request, db, tribe_id, invitee_id)
 
     now = datetime.now(timezone.utc)
     active = (

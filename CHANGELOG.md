@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.3 (2026-12-23)
+
+### Features
+
+- **attention**: Daily mail with questions you answer in one click, no sign-in
+  ([#1834](https://github.com/christianlouis/DocuElevate/pull/1834),
+  [`c589d02`](https://github.com/christianlouis/DocuElevate/commit/c589d022b7f361b26688128b3df634b9f76e303d))
+
+- **billing**: Let the plan belong to the Tribe
+  ([#1836](https://github.com/christianlouis/DocuElevate/pull/1836),
+  [`705ee47`](https://github.com/christianlouis/DocuElevate/commit/705ee4781cd7a74623b64fc7a728ddb2469ad5b9))
+
+
 ## v0.276.2 (2026-12-23)
 
 ### Bug Fixes

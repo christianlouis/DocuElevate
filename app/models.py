@@ -180,6 +180,32 @@ class TribeSettings(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class TribeSubscription(Base):
+    """The package of one Tribe (#1503). A Tribe without a row has none, and its members keep their own plan.
+
+    ``status`` is ``trial``, ``active`` or ``ended``. A Tribe the operator marks as ``free_of_charge`` is never
+    billed and never ends.
+    """
+
+    __tablename__ = "tribe_subscriptions"
+
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), primary_key=True)
+    plan_id = Column(String(50), nullable=False)
+    status = Column(String(20), nullable=False)
+    billing_cycle = Column(String(10), nullable=False, default="monthly", server_default="monthly")
+    period_start = Column(DateTime(timezone=True), nullable=True)
+    trial_ends_at = Column(DateTime(timezone=True), nullable=True)
+    free_of_charge = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    stripe_customer_id = Column(String(64), nullable=True, index=True)
+    stripe_subscription_id = Column(String(64), nullable=True, index=True)
+    # Billing contact: the Tribe admin who started the package. Emptied when that account is deleted.
+    contact_id = Column(String, nullable=True)
+    # Set when the admins were told that the Tribe is above its fair-use number; emptied when it is below again.
+    fair_use_noticed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 
@@ -265,6 +291,10 @@ class FileRecord(Base):
         server_default=QUARANTINE_TRIBE_ID,
         index=True,
     )
+
+    # The Tribe whose package this document counts against (#1503). It says nothing about who may see the
+    # document. NULL = counted for the owner, as before packages per Tribe.
+    billing_tribe_id = Column(String(64), nullable=True, index=True)
 
     # Hash of the file content (e.g. SHA-256)
     # Note: duplicates are allowed so filehash is not unique
@@ -1171,6 +1201,9 @@ class AttentionItem(Base):
     context = Column(Text, nullable=True)
     due_at = Column(DateTime(timezone=True), nullable=True)
     snooze_until = Column(DateTime(timezone=True), nullable=True)
+    # When an unanswered question comes back (#1635); NULL = three days after it was asked.
+    resurface_at = Column(DateTime(timezone=True), nullable=True)
+    resurface_count = Column(Integer, nullable=False, default=0, server_default="0")
     state = Column(String(12), nullable=False, default="open", server_default="open")
     answer_key = Column(String(100), nullable=True)
     answered_by = Column(String(255), nullable=True)
@@ -1186,6 +1219,47 @@ class AttentionItem(Base):
         Index("ix_attention_items_owner_state", "owner_id", "state"),
         Index("uq_attention_items_owner_agent_key", "owner_id", "agent_key", unique=True),
     )
+
+
+class NotificationPlan(Base):
+    """When and how one person hears about open questions (#1587); no row means the defaults.
+
+    Hours are local hours of the instance time zone. ``quiet_from`` = ``quiet_to`` or NULL means no quiet hours.
+    ``last_round_at`` is the last daily round: it keeps mail and push to one a day and tells which questions are new.
+    ``seen_language`` is the language of the person's last visit, for people who never chose one.
+    """
+
+    __tablename__ = "notification_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    digest_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    digest_hour = Column(Integer, nullable=False, default=7, server_default="7")
+    quiet_from = Column(Integer, nullable=True)
+    quiet_to = Column(Integer, nullable=True)
+    push_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    seen_language = Column(String(10), nullable=True)
+    last_round_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class AttentionAnswerLink(Base):
+    """A link with which one person answers one question without signing in (#1586).
+
+    Only the SHA-256 hash of the secret is stored. ``owner_id`` is the person who answers with it, not necessarily the
+    owner of the document (a Tribe admin assigns intake documents); account deletion removes rows by this column.
+    """
+
+    __tablename__ = "attention_answer_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    item_id = Column(Integer, ForeignKey("attention_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
 class DocumentFact(Base):
@@ -1544,6 +1618,9 @@ class UserProfile(Base):
     # When True, the user is on a complimentary (uncharged) plan — they keep all tier
     # quota benefits but are never billed via Stripe.  Automatically set for admin users.
     is_complimentary = Column(Boolean, nullable=False, default=False, server_default="0")
+
+    # The Tribe this person is working in: their own uploads count against its package (#1503). NULL = not chosen.
+    active_tribe_id = Column(String(64), nullable=True)
 
     # Onboarding tracking (added in migration 017)
     onboarding_completed = Column(Boolean, nullable=False, default=False, server_default="0")
