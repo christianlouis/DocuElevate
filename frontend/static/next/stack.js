@@ -82,7 +82,7 @@
   function caption(segment) {
     const letter = stack.letters.find((one) => one.part === segment.index);
     const box = make(letter ? 'a' : 'div', 'caption');
-    if (letter) box.href = letter.path;
+    if (letter) box.href = `/${letter.path.replace(/^\/+/, '')}`; // always an address of this app
     box.append(make('b', '', letter?.title || fill(text.letter, { n: segment.index + 1 })));
     box.append(make('small', '', isSplit() && !letter?.title ? text.reading : range(segment)));
     const tags = make('span', 'tags');

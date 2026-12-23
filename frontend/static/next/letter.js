@@ -3,7 +3,10 @@
 (function () {
   'use strict';
 
-  const { file, pages, receivers, text } = JSON.parse(document.getElementById('letter-data').textContent);
+  const data = JSON.parse(document.getElementById('letter-data').textContent);
+  const { receivers, text } = data;
+  const file = Number(data.file);
+  const pages = Number(data.pages);
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
   const metadata = { title: 'title', sender: 'absender', amount: 'betrag', date: 'date', place: 'bereich' };
 
