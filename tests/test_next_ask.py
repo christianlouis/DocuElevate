@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ from tests.browser import launch_browser
 from tests.next_pages import make_letter, make_tribe, open_page, signed_in
 
 PATH = "/attention/ask"
+needs_poppler = pytest.mark.skipif(shutil.which("pdftotext") is None, reason="poppler-utils is not installed")
 
 
 @pytest.fixture
@@ -189,6 +191,7 @@ class TestMark:
         pdf.output(str(path))
         return str(path)
 
+    @needs_poppler
     def test_place_of_a_name(self, letter):
         place = find_on_first_page(letter, "anna sonntag")
         assert 18 < place["left"] < 26
@@ -200,6 +203,7 @@ class TestMark:
         assert find_on_first_page(letter, " , ") is None
         assert find_on_first_page(str(tmp_path / "none.pdf"), "Anna") is None
 
+    @needs_poppler
     def test_through_the_api(self, client, db_session, tribe, letter):
         file_id = ask_who(db_session, "letter", "Frau Anna Sonntag", processed_file_path=letter)
         with signed_in(client, "anna"):

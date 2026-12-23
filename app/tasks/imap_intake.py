@@ -30,6 +30,7 @@ from app.database import SessionLocal
 from app.models import DocumentIntake, FileRecord
 from app.services.account_deletion import assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
+from app.services.inbound_mail import link_file
 from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
 from app.utils.pdf_security import PERMANENT_PDF_ERRORS
@@ -256,7 +257,16 @@ def _owner_lifecycle_lock(db, owner):
 
 
 def prepare_imap_attachment(
-    *, owner_id, source_integration_id, idempotency_key, filename, payload, mime_type, is_pdf, background=False
+    *,
+    owner_id,
+    source_integration_id,
+    idempotency_key,
+    filename,
+    payload,
+    mime_type,
+    is_pdf,
+    background=False,
+    inbound_mail_id=None,
 ):
     """Persist an immutable staged attachment and enqueue its intake ID.
 
@@ -280,6 +290,8 @@ def prepare_imap_attachment(
         "is_pdf": bool(is_pdf),
         "background": bool(background),
     }
+    if inbound_mail_id is not None:
+        metadata["inbound_mail_id"] = inbound_mail_id
     with SessionLocal() as db, _owner_lifecycle_lock(db, owner):
         if owner:
             # Authorization must precede any durable or filesystem staging.
@@ -296,6 +308,7 @@ def prepare_imap_attachment(
                 )
             if existing:
                 metadata["file_id"] = existing.id
+                link_file(db, inbound_mail_id, existing.id)
             row = DocumentIntake(
                 principal_id=principal,
                 idempotency_key=key,
@@ -441,6 +454,7 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                     )
                 if existing:
                     metadata["file_id"] = existing.id
+                    link_file(db, metadata.get("inbound_mail_id"), existing.id)
                     row.metadata_json, row.state, row.error = json.dumps(metadata), "completed", None
                     db.commit()
                     return {"status": "existing", "file_id": existing.id}
@@ -464,6 +478,7 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                 db.flush()
                 file_id = record.id
                 metadata["file_id"] = file_id
+                link_file(db, metadata.get("inbound_mail_id"), file_id)
             metadata["claim_token"] = claim_token
             row.metadata_json = json.dumps(metadata)
             row.state, row.error, row.updated_at = "processing", None, _now()

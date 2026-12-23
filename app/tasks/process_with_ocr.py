@@ -37,6 +37,7 @@ from app.utils.ocr_provider import (
 )
 from app.utils.provider_limits import ProviderQuotaError, ProviderQuotaExceeded
 from app.utils.text_quality import TextSource, check_text_quality, compare_text_quality
+from app.utils.tribe_usage import book_ocr
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +233,8 @@ def process_with_ocr(
                 else:
                     result = provider.process(tmp_file_path)
                 results.append(result)
+                own_key = bool(getattr(provider, "_overrides", None))
+                book_ocr(provider.name, tmp_file_path, own_key=own_key, file_id=file_id)
                 logger.info(f"[{task_id}] {pname} extracted {len(result.text)} chars")
             except Exception as exc:
                 if archive and isinstance(provider, TesseractOCRProvider):

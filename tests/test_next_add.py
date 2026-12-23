@@ -1,12 +1,13 @@
 """Page for new post in the new interface (#1754), with the real upload queue against the real app."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 from app.config import settings
-from app.models import DocumentSplitProposal, FileRecord, UserImapAccount
+from app.models import DocumentSplitProposal, FileRecord, InboundAddress, UserImapAccount
 from tests.browser import launch_browser
 from tests.live_app import live_app
 from tests.next_pages import make_tribe, signed_in
@@ -93,6 +94,25 @@ class TestPage:
         assert "DocuElevate cannot start your scanner" in html
         assert html.count('<p class="address">post@sonntag.example</p>') == 2
         assert "Set up a scanner" not in html
+
+    def test_own_addresses_come_first_and_those_of_others_stay_out(self, client, db_session, tribe, monkeypatch):
+        monkeypatch.setattr(settings, "inbound_mail_address_pattern", "{name}@post.example")
+        monkeypatch.setattr("app.services.inbound_addresses.shared_secret", lambda: "s" * 40)
+        with signed_in(client, "anna"):
+            html = client.get(PATH).text
+        assert "Your own mail address" in html
+        assert 'href="/account/mail-address"' in html
+
+        mailbox(db_session, "post@sonntag.example")
+        for owner, name, tribe_id in (("anna", "anna", None), ("ben", "ben", None), ("ben", "sonntag", "sonntag")):
+            db_session.add(InboundAddress(owner_id=owner, name=name, local_part=name, tribe_id=tribe_id))
+        db_session.commit()
+        shown = {}
+        for user in ("anna", "ben"):
+            with signed_in(client, user):
+                shown[user] = re.findall(r'<p class="address">([^<]+)</p>', client.get(PATH).text)
+        assert shown["anna"] == ["anna@post.example", "sonntag@post.example", "post@sonntag.example"] * 2
+        assert shown["ben"] == ["ben@post.example"] * 2  # Ben is no admin of the Tribe
 
 
 class TestUpload:

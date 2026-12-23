@@ -309,6 +309,12 @@ def _validate_destination_size_config(
         raise HTTPException(status_code=400, detail="optimize_pdf must be boolean")
 
 
+def _refuse_mail_address(integration: UserIntegration) -> None:
+    """Own mail addresses (#1557) are changed and removed on their own page, which also handles the waiting mails."""
+    if integration.integration_type == IntegrationType.MAIL_ADDRESS:
+        raise HTTPException(status_code=409, detail="Change this mail address under /account/mail-address")
+
+
 def _validate_ai_processing_config(
     config: dict[str, Any] | None, db: Session | None = None, owner_id: str | None = None
 ) -> None:
@@ -711,6 +717,7 @@ def update_integration(
     )
     if not integration:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    _refuse_mail_address(integration)
 
     try:
         previous_config = json.loads(integration.config or "{}")
@@ -805,6 +812,7 @@ def delete_integration(
     )
     if not integration:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    _refuse_mail_address(integration)
 
     try:
         # Keep a source's AI block on its files: the delete nulls their source reference.

@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.models import UserImapAccount
+from app.services import inbound_addresses
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
@@ -17,6 +18,14 @@ from app.views.scanner_setup import SCANNER_GUIDE_PATH
 from app.views.start_tasks import SEPARATOR_SHEETS_PATH
 
 MAILBOXES_PATH = "/imap-accounts"
+ADDRESSES_PATH = "/account/mail-address"
+
+
+def own_addresses(db: Session, owner_id: str | None) -> list[str]:
+    """Return the DocuElevate addresses of this user and of the Tribes they administer (#1557)."""
+    if not owner_id or not inbound_addresses.available():
+        return []
+    return [inbound_addresses.full_address(str(one.local_part)) for one in inbound_addresses.manageable(db, owner_id)]
 
 
 def intake_addresses(db: Session, owner_id: str | None) -> list[str]:
@@ -34,11 +43,12 @@ def intake_addresses(db: Session, owner_id: str | None) -> list[str]:
 
 def _context(db: Session, request: Request) -> dict[str, Any]:
     owner_id = get_current_owner_id(request)
+    own = own_addresses(db, owner_id)
     return {
         "me": tribe_people(db, owner_id)[0],
-        "addresses": intake_addresses(db, owner_id),
+        "addresses": own + [address for address in intake_addresses(db, owner_id) if address not in own],
         "scanner_path": SCANNER_GUIDE_PATH,
-        "mailboxes_path": MAILBOXES_PATH,
+        "mail_setup_path": ADDRESSES_PATH if inbound_addresses.available() else MAILBOXES_PATH,
         "sheets_path": SEPARATOR_SHEETS_PATH,
     }
 
