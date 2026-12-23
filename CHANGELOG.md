@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.4 (2026-12-23)
+
+### Features
+
+- **billing**: End the trial of a Tribe with reminders and a read-only state
+  ([#1846](https://github.com/christianlouis/DocuElevate/pull/1846),
+  [`28f9b2c`](https://github.com/christianlouis/DocuElevate/commit/28f9b2cb132c408d1fc8c955aa3526011989a24e))
+
+
 ## v0.276.3 (2026-12-23)
 
 ### Features
