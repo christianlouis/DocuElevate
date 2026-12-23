@@ -165,6 +165,8 @@ def test_notes_are_off_until_switched_on() -> None:
         {"actions": True, "folder": "/a/{Eingangsjahr}"},
         {"actions": True, "ai_text": "always"},
         {"actions": True, "since": "soon"},
+        {"actions": True, "language": "xx"},
+        {"actions": True, "language": ["de"]},
     ],
 )
 def test_unusable_settings_are_refused(raw: object) -> None:
@@ -182,6 +184,28 @@ def test_folder_is_inside_the_destination_unless_chosen() -> None:
     notes.folder = "/Brain"
     assert an.upload_config("S3", {"bucket": "b"}, notes, "contract:1", "en")["folder_prefix"] == "Brain/Contracts"
     assert an.upload_config("EMAIL", {}, notes, "action:1", "en") is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("account", "folder"), [(None, "/Brain/Zu erledigen"), ("en", "/Brain/To do")])
+def test_language_is_the_account_or_the_one_of_the_switch(
+    db_session: Session, account: str | None, folder: str
+) -> None:
+    _fact(db_session, _doc(db_session))
+    destination = _destination(db_session, language="de")
+    with _worker(db_session) as (files, _), patch("app.utils.default_tree._owner_locale", return_value=account):
+        task.write_notes(destination.id)
+    assert [path for path, _name in files] == [folder]
+
+
+@pytest.mark.unit
+def test_api_keeps_the_language_in_which_notes_were_switched_on(as_owner, db_session: Session) -> None:
+    client = as_owner("alice")
+    url = f"/api/integrations/{_destination(db_session, actions=False, summaries=False).id}"
+    body = {"config": {"folder": "/A", "notes": {"actions": True}}}
+    for header in ("de", "fr"):
+        saved = client.put(url, json=body, headers={"Accept-Language": header}).json()["config"]["notes"]
+        assert saved["language"] == "de"
 
 
 # ---- action notes

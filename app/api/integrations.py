@@ -420,6 +420,7 @@ def _checked_notes(
     """Return *config* with checked settings for notes (#1775); switched-off notes are dropped.
 
     The day from which documents count is kept from *previous*, so that saving the form never widens it.
+    The language is the one of the page on which notes were switched on.
     """
     from app.utils.agent_notes import NOTES_KEY, NotesConfigError, clean_notes, notes_config
 
@@ -429,7 +430,11 @@ def _checked_notes(
     raw = result.pop(NOTES_KEY)
     before = notes_config(previous)
     if isinstance(raw, dict):
-        raw = {**raw, "since": before.since.isoformat() if before else None}
+        raw = {
+            **raw,
+            "since": before.since.isoformat() if before else None,
+            "language": (before.language if before else None) or locale,
+        }
     try:
         notes = clean_notes(raw)
     except NotesConfigError as exc:

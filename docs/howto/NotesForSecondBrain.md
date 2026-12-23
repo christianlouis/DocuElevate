@@ -24,7 +24,8 @@ DocuElevate checks once an hour what has changed and writes only that, at most 1
 | Contract | `Contracts/<provider> - 5.md` | Price, dates, earlier prices and all documents of the contract. |
 | Project and year | `Projects/<project> 2026 - 7.md` | What is still open and all documents you confirmed for the [project](Projects.md) in that year. |
 
-Folder and file names follow your language. A note keeps its file name, so links to it keep working and it is updated in
+The notes, folder and file names are in the language of your account. Without one, the language of the page on which you
+switched the notes on counts. A note keeps its file name, so links to it keep working and it is updated in
 place. DocuElevate never deletes a file at the destination: a note that no longer applies is replaced by one line that
 says so. Changes you make in these files are overwritten; put your own thoughts into notes that link to them.
 
