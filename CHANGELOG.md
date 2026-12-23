@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.2 (2026-12-23)
+
+### Bug Fixes
+
+- **ui**: Show the upload queue in the language of the page
+  ([#1832](https://github.com/christianlouis/DocuElevate/pull/1832),
+  [`d5a1d9b`](https://github.com/christianlouis/DocuElevate/commit/d5a1d9b4b09350263efdd71802e16a5d7663714c))
+
+
 ## v0.276.1 (2026-12-23)
 
 ### Features

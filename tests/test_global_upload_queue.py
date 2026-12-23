@@ -1,6 +1,7 @@
 """Focused contract tests for the global, owner-scoped upload queue shell."""
 
 import hashlib
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -53,7 +54,7 @@ def test_global_queue_template_keeps_diagnostics_and_reselection_action_in_base_
     assert "globalUploadQueueDiagnosticsPanel" in template
     assert "globalUploadQueueAddFiles" in template
     assert "globalUploadQueueFileInput" in template
-    assert "speichert nur Metadaten" in template
+    assert "upload_queue.diagnostics_hint" in template
     assert template.index("{% block scripts %}") < template.index("/static/js/upload-bulk.js")
 
 
@@ -74,3 +75,32 @@ def test_diagnostics_button_follows_the_account_switch(monkeypatch, enabled):
 
     assert ('id="globalUploadQueueDiagnosticsButton"' in html) is enabled
     assert 'id="globalUploadQueue"' in html
+
+
+@pytest.mark.unit
+def test_queue_panel_follows_the_language_of_the_page(monkeypatch):
+    """The panel and the texts handed to its scripts are English for English and German for German (#1801)."""
+    monkeypatch.setattr(base.settings, "auth_enabled", True)
+    monkeypatch.setattr(base.settings, "multi_user_enabled", True)
+    monkeypatch.setattr("app.utils.user_scope.get_current_owner_id", lambda request: request.session["user"]["sub"])
+
+    def render(language: str) -> tuple[str, dict]:
+        request = _request("alice@example.test")
+        request.url = SimpleNamespace(path="/")
+        request.session.update(
+            ui_design="", ui_color_scheme="", ui_upload_diagnostics=True, preferred_language=language
+        )
+        context = {"request": request}
+        base._inject_global_context(context)
+        html = base.templates.env.get_template("base.html").render(context)
+        panel = html[html.index('id="globalUploadQueue"') : html.index("<!-- upload queue end -->")]
+        return panel, context["translation_group"]("upload_queue.")
+
+    english, english_texts = render("en")
+    german, german_texts = render("de")
+
+    assert "Upload files" in english and "Clear local queue" in english
+    assert not re.search(r"[äöüßÄÖÜ]|Datei|nicht|Lokale|upload_queue\.", english)
+    assert "Dateien hochladen" in german and "Lokale Queue leeren" in german
+    assert english_texts["remove"] == "Remove"
+    assert german_texts["remove"] == "Entfernen"

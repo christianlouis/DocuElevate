@@ -144,7 +144,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .cell { position: relative; display: block; overflow: hidden; min-width: 0; height: clamp(214px, 30vh, 290px); border-radius: 18px; background: var(--in); color: var(--k); text-decoration: none; }
 .cell::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#0a2a4a24, #0a2a4a00 34%); box-shadow: inset 9px 0 14px -9px #0a2a4a59, inset -9px 0 14px -9px #0a2a4a40; }
 .lip { position: absolute; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 11px 16px 12px; background: var(--c); box-shadow: 0 -4px 9px #0a2a4a26; line-height: 1.25; text-align: left; }
-.lip b { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 19px; font-weight: 720; letter-spacing: -.02em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.lip b { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 19px; font-weight: 720; letter-spacing: -.02em; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .lip small { font-size: 14px; font-weight: 550; }
 .slip { position: absolute; bottom: 26px; left: calc(50% + (var(--at) - (var(--of) - 1) / 2) * min(21%, 62px)); width: min(50%, 150px); transform: translateX(-50%) translateY(calc((var(--of) - 1 - var(--at)) * -13px)) rotate(var(--turn)); }
 .slip:not(.new) { filter: brightness(.93); }
