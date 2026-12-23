@@ -812,7 +812,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`.
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates).
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
