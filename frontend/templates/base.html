@@ -502,10 +502,7 @@
       <div class="border-b border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800" role="status" data-package-notice="{{ package_notice.kind }}">
         <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <p>
-            {%- if package_notice.kind == "ended" %}{{ _("tribe_plan.upload_ended") }}
-            {%- elif package_notice.days == 0 %}{{ _("tribe_plan.banner_today") }}
-            {%- elif package_notice.days == 1 %}{{ _("tribe_plan.banner_tomorrow") }}
-            {%- else %}{{ _("tribe_plan.banner_days", days=package_notice.days) }}{% endif -%}
+            {%- include "components/package_notice_text.html" -%}
           </p>
           {% if package_notice.can_manage and current_path != "/account/plan" %}
           <a href="/account/plan" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">{{ _("tribe_plan.mail_button") }}</a>

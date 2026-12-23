@@ -5686,6 +5686,7 @@
   "next.add.mail": "Forward a mail",
   "next.add.mail_setup": "Connect a mailbox",
   "next.add.mail_text": "Forward the mail with its attachment to this address:",
+  "next.add.own_address": "Your own mail address",
   "next.add.sheets": "Print separator sheets",
   "next.add.arriving": "Your post is arriving.",
   "next.add.arriving_text": "Leave this page open until everything has been sent.",

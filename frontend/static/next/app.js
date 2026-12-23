@@ -147,6 +147,17 @@
     else openClassic();
   });
 
+  document.addEventListener('change', async (event) => {
+    if (!event.target.matches('[data-working-tribe]')) return;
+    try {
+      await api('/api/tribes/active', { method: 'PUT', body: { tribe_id: event.target.value } });
+      location.reload();
+    } catch {
+      event.target.value = event.target.querySelector('option[selected]')?.value ?? '';
+      notice(texts.error);
+    }
+  });
+
   // A page without a picture keeps its drawn lines.
   function markMissing(image) {
     if (image.tagName === 'IMG') image.closest('.paper')?.classList.add('missing');

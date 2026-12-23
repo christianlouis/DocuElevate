@@ -146,6 +146,31 @@ class TestComponentsPage:
         assert not dialog.is_visible()
         assert sent == [({"preferred_theme": "dark"}, True)]
 
+    def test_plan_notice_and_the_tribe_to_work_in(self, browser, components, monkeypatch):
+        tribes = [{"tribe_id": "a", "name": "Sonntag", "active": True}, {"tribe_id": "b", "name": "Club", "active": 0}]
+        monkeypatch.setattr("app.views.base._working_tribes", lambda *_: tribes)
+        monkeypatch.setattr(
+            "app.views.base._package_notice", lambda *_: {"kind": "trial", "days": 1, "can_manage": True}
+        )
+        sent = []
+
+        def answer(route):
+            if route.request.url.endswith("/api/tribes/active"):
+                sent.append((route.request.method, route.request.post_data_json))
+                route.fulfill(status=500, json={})
+                return True
+            return False
+
+        page = open_page(browser, components().text, answer)
+        banner = page.locator("[data-package-notice=trial]")
+        assert "ends tomorrow" in banner.inner_text()
+        assert banner.get_by_role("link").get_attribute("href") == "/account/plan"
+        page.get_by_role("button", name="Account menu for Anna").click()
+        choice = page.get_by_role("dialog", name="Anna").get_by_role("combobox")
+        choice.select_option("b")
+        page.wait_for_function("document.querySelector('[data-working-tribe]').value === 'a'")
+        assert sent == [("PUT", {"tribe_id": "b"})]
+
     def test_back_to_classic_works_without_the_api(self, browser, components):
         page = open_page(browser, components().text)
         page.get_by_role("button", name="Account menu for Anna").click()

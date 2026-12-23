@@ -34,7 +34,7 @@
         {% if addresses %}
         <button type="button" class="way" data-open="mail">{{ ui.icon("mail", 22) }}<b>{{ _("next.add.mail") }}</b><small>{{ addresses[0] }}</small></button>
         {% else %}
-        {{ way(mailboxes_path, "mail", _("next.add.mail_setup")) }}
+        {{ way(mail_setup_path, "mail", _("next.add.own_address") if mail_setup_path == "/account/mail-address" else _("next.add.mail_setup")) }}
         {% endif %}
         {{ way(sheets_path, "print", _("next.add.sheets")) }}
       </div>
