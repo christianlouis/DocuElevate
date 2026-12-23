@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.16 (2026-12-23)
+
+### Bug Fixes
+
+- **split**: Read scans with one Tesseract thread each
+  ([#1868](https://github.com/christianlouis/DocuElevate/pull/1868),
+  [`6635b3c`](https://github.com/christianlouis/DocuElevate/commit/6635b3ccbfcc9f475b77f64415db9403f81874fe))
+
+
 ## v0.276.15 (2026-12-23)
 
 ### Features
