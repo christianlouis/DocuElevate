@@ -24,9 +24,11 @@ Exempt paths (CSRF is not checked even for state-changing methods):
 - ``/api/qr-auth/claim`` – Called by the unauthenticated mobile app; the
   cryptographically-random, single-use challenge token provides equivalent
   protection.
+- ``/a/<token>`` – answer links without a session; the routes check their own token.
 """
 
 import logging
+import re
 import secrets
 from typing import Callable
 
@@ -58,6 +60,10 @@ CSRF_EXEMPT_PATHS = {
 
 
 APPLE_CALLBACK_PATH = "/social-callback/apple"
+
+#: Pages that answer one question from a link (#1586). They must not create a session, so they check a CSRF token of
+#: their own that is derived from the secret in the address (``app.views.answer_link``).
+ANSWER_LINK_PATH = re.compile(r"/a/[A-Za-z0-9_-]{1,128}(/undo|/page/\d+)?")
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):
@@ -119,6 +125,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # Apple's answer is a cross-site POST without our cookie. Writing a token here would replace the visitor's
         # session, so this path stays session-free; the callback it redirects to checks the OAuth state.
         if request.method == "POST" and request.url.path == APPLE_CALLBACK_PATH:
+            return await call_next(request)
+
+        if ANSWER_LINK_PATH.fullmatch(request.url.path):
             return await call_next(request)
 
         # Generate or retrieve the per-session CSRF token.

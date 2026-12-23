@@ -1188,6 +1188,24 @@ class AttentionItem(Base):
     )
 
 
+class AttentionAnswerLink(Base):
+    """A link with which one person answers one question without signing in (#1586).
+
+    Only the SHA-256 hash of the secret is stored. ``owner_id`` is the person who answers with it, not necessarily the
+    owner of the document (a Tribe admin assigns intake documents); account deletion removes rows by this column.
+    """
+
+    __tablename__ = "attention_answer_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    token_hash = Column(String(64), nullable=False, unique=True)
+    item_id = Column(Integer, ForeignKey("attention_items.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class DocumentFact(Base):
     """Something the reader must do or know by a date, taken from a document (#1523).
 

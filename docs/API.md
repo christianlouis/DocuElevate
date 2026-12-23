@@ -855,6 +855,19 @@ answered, `422` when the key is not one of its answers. Limited API tokens (#158
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
 
+#### Answer links
+
+A link `/a/<token>` lets one person answer one question without signing in (#1586). Mails, calendar entries and
+one-way notifiers use it; `app.utils.answer_links.issue_answer_link(db, item, recipient_owner_id)` creates one.
+
+- The link works once, for 14 days, for that person and that question. Only the hash of its secret is stored.
+- Opening it changes nothing, because mail programs open links on their own. `?o=<key>` highlights an answer.
+- Private documents and those from protection level D1 on are not named; the page offers the sign-in instead.
+  Page pictures of a split proposal appear up to level C only.
+- Answers to `review`, `split` and `fact_due` can be taken back on the confirmation page for 24 hours.
+- Unknown, expired, used and settled links all get the same page. The page creates no session.
+- `open_web` and questions about tax entries need a sign-in.
+
 ### Questions from assistants
 
 **POST** `/api/agent-questions` (scope `questions:write`) asks the user a question:

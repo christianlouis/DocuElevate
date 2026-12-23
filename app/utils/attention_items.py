@@ -28,6 +28,7 @@ from app.models import (
     UserProfile,
 )
 from app.utils.i18n import translate
+from app.utils.protection import derive_level, metadata_of, rank
 
 logger = logging.getLogger(__name__)
 
@@ -97,8 +98,8 @@ def _load(raw: str | None, default: Any) -> Any:
         return default
 
 
-def _t(key: str, **kwargs: Any) -> str:
-    return translate(f"attention_items.{key}", None, **kwargs)
+def _t(key: str, locale: str | None = None, **kwargs: Any) -> str:
+    return translate(f"attention_items.{key}", locale, **kwargs)
 
 
 def _title(record: FileRecord) -> str:
@@ -121,6 +122,50 @@ def context_of(item: AttentionItem) -> dict[str, Any]:
     """What the item's action needs (review item id, fact id, failed steps, candidates)."""
     value = _load(item.context, {})
     return value if isinstance(value, dict) else {}
+
+
+def is_sensitive(record: FileRecord | None) -> bool:
+    """Whether title and sender must stay out of a channel that shows them without sign-in (mail, link).
+
+    Private documents and those from protection level D1 on (#1577). A document without a level yet is judged by the
+    same rules that will classify it, so a new letter from a hospital is not named in the meantime.
+    """
+    if record is None:
+        return False
+    if record.is_private:
+        return True
+    level = record.protection_level
+    if level is None:
+        known = {"title": record.document_title or record.original_filename, "filename": record.original_filename}
+        level = derive_level({**known, **{k: v for k, v in metadata_of(record).items() if v}})
+    return level is not None and rank(level) >= rank("D1")
+
+
+def describe(
+    db: Session, item: AttentionItem, locale: str | None, *, hide_title: bool = False
+) -> tuple[str, list[dict[str, str]]]:
+    """Return question and answers in the reader's language; stored texts are in the instance's default language.
+
+    With *hide_title* the question names neither the document nor the date's label. The words of an assistant are
+    replaced as well, since they may name both.
+    """
+    options = []
+    for option in options_of(item):
+        key = f"attention_items.option.{option['key']}"
+        text = translate(key, locale)
+        options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
+    if hide_title:
+        return _t("question.hidden", locale), options
+    record = db.get(FileRecord, item.file_id) if item.file_id else None
+    if item.kind == KIND_AGENT_QUESTION or record is None:
+        return str(item.question), options
+    values = {"title": _title(record)}
+    if item.kind == KIND_FACT_DUE:
+        fact = db.get(DocumentFact, context_of(item).get("fact_id"))
+        if fact is None:
+            return str(item.question), options
+        values["label"] = str(fact.label or "")[:80]
+    return _t(f"question.{item.kind}", locale, **values), options
 
 
 def web_url(item: AttentionItem) -> str:
@@ -589,6 +634,7 @@ def _act_review(db: Session, item: AttentionItem, key: str, actor: str | None, c
         review.status = "resolved"
         review.resolved_by = actor
         review.resolved_at = now
+    item.context = json.dumps({**context_of(item), "resolved_reviews": [int(review.id) for review in pending]})
     invalidate_attention_counts(record.owner_id)
     return {"resolved": len(pending)}
 
@@ -682,3 +728,89 @@ _ACTIONS = {
     KIND_FACT_DUE: _act_fact,
     KIND_AGENT_QUESTION: _act_agent,
 }
+
+
+# ---------------------------------------------------------------------------
+# Taking an answer back
+# ---------------------------------------------------------------------------
+
+
+def is_reversible(item: AttentionItem) -> bool:
+    """Whether the last answer can be taken back: only where nothing was sent, copied or read by an assistant."""
+    return item.kind in _UNDO and item.answer_key is not None
+
+
+def undo_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
+    """Take the last answer to *item* back and open it again. Returns whether that was possible; commits."""
+    if not is_reversible(item) or not can_answer(db, item, actor):
+        return False
+    if item.state != STATE_OPEN:
+        again = (
+            db.query(AttentionItem.id)
+            .filter(
+                AttentionItem.kind == item.kind,
+                AttentionItem.file_id == item.file_id,
+                AttentionItem.owner_id == item.owner_id,
+                AttentionItem.state == STATE_OPEN,
+            )
+            .first()
+        )
+        if item.state != STATE_ANSWERED or again is not None:
+            return False
+    if not _UNDO[item.kind](db, item):
+        return False
+    item.state = STATE_OPEN
+    item.answer_key = item.answered_by = item.answered_via = item.answered_at = None
+    db.commit()
+    logger.info("Attention item %s (%s) reopened", item.id, item.kind)
+    return True
+
+
+def _undo_review(db: Session, item: AttentionItem) -> bool:
+    """Put the reviews that this answer resolved back into the queue."""
+    from app.utils.start_page import invalidate_attention_counts
+
+    reviews = (
+        db.query(DocumentReviewItem)
+        .filter(
+            DocumentReviewItem.id.in_(context_of(item).get("resolved_reviews") or []),
+            DocumentReviewItem.file_id == item.file_id,
+            DocumentReviewItem.status == "resolved",
+        )
+        .all()
+    )
+    for review in reviews:
+        review.status = "pending"
+        review.resolved_by = review.resolved_at = None
+    invalidate_attention_counts(item.owner_id)
+    return bool(reviews)
+
+
+def _undo_split(db: Session, item: AttentionItem) -> bool:
+    """Clear the verdict unless the scan was split meanwhile."""
+    from app.utils.split_edit import LOCKED_STATUSES
+
+    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
+    if row is None or row.status in LOCKED_STATUSES or row.review != item.answer_key:
+        return False
+    row.review = row.reviewed_by = row.reviewed_at = None
+    return True
+
+
+def _undo_fact(db: Session, item: AttentionItem) -> bool:
+    """Show a postponed date again, or open one that was marked done."""
+    from app.utils.upcoming import invalidate_upcoming_counts
+
+    if item.answer_key != "done":
+        item.snooze_until = None
+        return True
+    fact = db.get(DocumentFact, context_of(item).get("fact_id"))
+    if fact is None or fact.file_id != item.file_id or fact.status != "done":
+        return False
+    fact.status = "open"
+    fact.resolved_at = None
+    invalidate_upcoming_counts(fact.owner_id)
+    return True
+
+
+_UNDO = {KIND_REVIEW: _undo_review, KIND_SPLIT: _undo_split, KIND_FACT_DUE: _undo_fact}
