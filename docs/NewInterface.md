@@ -37,7 +37,8 @@ From the smallest to the largest:
   `<body>`, and calls `window.uiReady()` once its script has started.
 - New pages extend `next/_layout.html`, which brings the watchdog, header, menu, account dialog and the strip for undo.
   Shared pieces (icons, people, letter pictures, dialogs) are macros in `next/_ui.html`. The look is plain CSS in
-  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()` and `open()`.
+  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()`, `open()` and `picture()`, which loads
+  the picture of a page when it comes into view, three at a time.
 - A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
   returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
 - People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
@@ -48,3 +49,15 @@ From the smallest to the largest:
 One compartment per person holds the newest letters. A letter lies with its owner and with everyone it was also delivered
 to, and counts as new for seven days. You only see letters you may open, so private letters of others are neither shown
 nor counted. Below are the open questions, one card per kind.
+
+## Stack page
+
+`/files/splits` shows one scanned stack at a time, with every page inside its letter; `?scan=<id>` opens a certain one.
+Scissors cut between two pages, the link joins a letter with the one before, and every step can be taken back. *That's
+right* asks once more and then splits the scan, which itself is kept. *It is one letter* leaves the scan whole.
+
+Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
+scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
+admin can correct and approve a member's stack; only its owner or an editor can split it.
+
+Recalculating a proposal and the lists of earlier decisions exist only on the classic page (`?ui=classic`).

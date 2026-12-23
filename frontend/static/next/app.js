@@ -118,12 +118,51 @@
     if (image.complete && !image.naturalWidth && image.currentSrc) markMissing(image);
   });
 
+  // Pictures of pages drawn by a script. Every request holds a database connection on the server, so a large stack
+  // loads only what comes into view, and three at a time.
+  const queue = [];
+  let loading = 0;
+
+  function loadNext() {
+    while (loading < 3 && queue.length) {
+      const paper = queue.shift();
+      if (!paper.isConnected) {
+        nearby.observe(paper); // left the page meanwhile: try again when it is back in view
+        continue;
+      }
+      loading += 1;
+      const image = paper.querySelector('img');
+      const finished = () => { loading -= 1; loadNext(); };
+      image.addEventListener('load', finished, { once: true });
+      image.addEventListener('error', finished, { once: true });
+      image.src = paper.dataset.picture;
+    }
+  }
+
+  const nearby = new IntersectionObserver((entries) => {
+    entries.filter((entry) => entry.isIntersecting).forEach((entry) => {
+      nearby.unobserve(entry.target);
+      queue.push(entry.target);
+    });
+    loadNext();
+  }, { rootMargin: '300px' });
+
+  /** Put the picture at `url` into an empty `.paper` as soon as that comes near the visible part of the page. */
+  function picture(paper, url) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.decoding = 'async';
+    paper.append(image);
+    paper.dataset.picture = url;
+    nearby.observe(paper);
+  }
+
   const schemeButton = document.querySelector('[data-toggle-scheme]');
   if (schemeButton && document.documentElement.classList.contains('dark')) {
     schemeButton.querySelector('strong').textContent = schemeButton.dataset.light;
   }
 
-  window.ui = { api, notice, open };
+  window.ui = { api, notice, open, picture };
 
   // Ready means that this file and the page's own scripts ran without an error. Otherwise the watchdog in
   // next/_rescue.html keeps its panel. Deferred scripts have all run when DOMContentLoaded fires.

@@ -1,0 +1,61 @@
+/* Stack page of the new interface (#1752). */
+.stack { display: flex; flex-direction: column; min-height: calc(100dvh - var(--nav) - var(--bottom)); }
+.stackhead { display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; max-width: 1344px; margin: 0 auto; padding: clamp(20px, 3.6vh, 36px) var(--side) clamp(18px, 3vh, 28px); }
+.stackhead h1:focus { outline: none; }
+.stackhead p:not(:empty) { margin-top: 8px; font-size: 17px; }
+.stackhead [hidden] { display: none; }
+.legend, .legend span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.legend span { gap: 6px; }
+.legend svg { color: var(--link); }
+.stackdo { display: flex; flex: none; align-items: center; gap: 22px; }
+.board { flex: 1; padding: clamp(26px, 4.4vh, 44px) var(--side) 40px; background: var(--sky); }
+.letters { --pw: 92px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: clamp(20px, 3.4vh, 34px) 0; max-width: 1184px; margin: auto; padding: 0; list-style: none; }
+.letter { display: flex; align-items: flex-start; max-width: 100%; }
+.letter + .letter.locked { margin-left: 26px; }
+.letter article { min-width: 0; }
+.folder { display: flex; flex-wrap: wrap; align-items: center; row-gap: 10px; width: fit-content; padding: 13px; border-radius: 18px; background: var(--c); box-shadow: 0 1px 2px rgb(var(--shade) / .12), 0 12px 22px -12px rgb(var(--shade) / .35); }
+.locked .folder { column-gap: 14px; }
+.nobody { outline: 2.5px dashed #ad7d00; outline-offset: -2.5px; background: #fff; }
+.gone .folder { gap: 14px; background: none; box-shadow: none; outline: 2px dashed var(--edge); outline-offset: -2px; }
+.sheet { display: block; flex: none; width: var(--pw); }
+.gone .paper { opacity: .55; }
+.gone .textbtn { display: flex; width: var(--pw); }
+.paper img:not([src]) { display: none; }
+.snip, .glue { position: relative; z-index: 2; display: grid; flex: none; place-items: center; color: #174ed7; }
+.snip { align-self: stretch; width: 44px; min-height: 44px; margin: 0 -12px; }
+.glue { width: 52px; height: calc(var(--pw) * 1.414 + 26px); }
+.snip svg, .glue svg { width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0a2a4a3d; }
+.stack[aria-busy="true"] :is(.snip, .glue) { opacity: .6; }
+.caption { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 0; min-width: max(100%, 118px); min-height: 44px; padding: 9px 4px 0; line-height: 1.25; text-decoration: none; }
+.caption b { max-width: 100%; font-size: 16px; font-weight: 670; letter-spacing: -.01em; overflow-wrap: anywhere; hyphens: auto; }
+.caption small { color: var(--sky-text); font-size: 14px; }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag { max-width: 100%; overflow-wrap: anywhere; }
+
+.viewer { max-width: min(760px, calc(100% - 32px)); }
+.large { display: grid; place-items: center; height: min(68dvh, 900px); border-radius: 12px; background: var(--pale); }
+.large img { max-width: 100%; max-height: min(68dvh, 900px); background: #fff; box-shadow: 0 2px 12px rgb(var(--shade) / .25); }
+.turn { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.turn .round { background: var(--pale); }
+.turn .round:disabled { opacity: .35; }
+
+@media (hover: hover) {
+  .sheet:hover { transform: translateY(-3px); }
+  .snip:hover svg, .glue:hover svg { background: #174ed7; color: #fff; }
+  a.caption:hover b { text-decoration: underline; }
+}
+
+@media (max-width: 760px) {
+  .stackhead { flex-direction: column; align-items: stretch; gap: 0; padding: 18px var(--side) 14px; }
+  .stackhead h1 { font-size: 29px; }
+  .stackhead p:not(:empty) { font-size: 16px; }
+  .stackdo { position: fixed; z-index: 3; right: 0; bottom: var(--bottom); left: 0; gap: 8px; justify-content: flex-end; padding: 10px var(--side); background: var(--bg); box-shadow: 0 -4px 16px rgb(var(--shade) / .1); }
+  .stackdo .primary { flex: 1; padding: 8px 12px; }
+  .stackdo .textbtn { font-size: 15px; }
+  .board { padding: 22px 14px 110px; }
+  .letters { --pw: 74px; }
+  .folder { padding: 9px; border-radius: 14px; }
+  .glue { width: 44px; height: calc(var(--pw) * 1.414 + 18px); }
+  #notice { bottom: calc(var(--bottom) + 82px); }
+  .viewer { padding: 14px; }
+}
