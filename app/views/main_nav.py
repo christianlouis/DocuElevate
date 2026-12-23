@@ -63,6 +63,15 @@ MAIN_NAV: tuple[NavItem, ...] = (
     NavItem("setup", SETUP_HOME_PATH, "fas fa-sliders"),
 )
 
+# Main menu of the new interface (#1750). ``icon`` is a name in ``next/_ui.html``. "Add post" has its own button in
+# the header; the menu shows it on phones only.
+NEXT_NAV: tuple[NavItem, ...] = (
+    NavItem("post", "/", "post", exact=True),
+    NavItem("find", "/files", "find"),
+    NavItem("tribe", "/account/tribes", "people"),
+    NavItem("add", UPLOAD_PATH, "plus"),
+)
+
 # Menu for visitors of a multi-user installation who are not signed in.
 PUBLIC_NAV: tuple[NavItem, ...] = (
     NavItem("pricing", "/pricing", "fas fa-tag", enabled=lambda: not home_mode()),
@@ -164,6 +173,14 @@ def build_main_nav(current_path: str = "", public: bool = False) -> list[dict]:
     return entries
 
 
+def build_next_nav(current_path: str = "") -> list[dict]:
+    """Return the main menu of the new interface as ``{"key", "path", "icon", "active"}``."""
+    return [
+        {"key": item.key, "path": item.path, "icon": item.icon, "active": _is_active(item, current_path)}
+        for item in _visible(NEXT_NAV)
+    ]
+
+
 def build_account_nav() -> list[dict]:
     """Return the account menu entries as ``{"key", "path", "icon"}``."""
     return [{"key": item.key, "path": item.path, "icon": item.icon} for item in _visible(ACCOUNT_NAV)]
@@ -216,6 +233,7 @@ def register_nav_globals(env: Environment) -> None:
     env.globals["home_mode"] = home_mode
     env.globals["legal_pages_enabled"] = legal_pages_enabled
     env.globals["main_nav"] = build_main_nav
+    env.globals["next_nav"] = build_next_nav
     env.globals["account_nav"] = build_account_nav
     env.globals["setup_nav"] = build_setup_nav
     env.globals["setup_home_path"] = SETUP_HOME_PATH
