@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.utils.active_tribe import apply_tribe_view
 from app.utils.ai_quality import quality_info
 from app.utils.attention import CAUSE_PASSWORD, failure_details, failure_for_file
 from app.utils.cache import cache_get, cache_set
@@ -132,7 +133,7 @@ def files_page(
         from app.models import FileRecord
 
         # Start with base query
-        query = apply_owner_filter(db.query(FileRecord), request)
+        query = apply_tribe_view(apply_owner_filter(db.query(FileRecord), request), request)
 
         # One search field: file name, plus full text when the search index is available
         query = apply_search_filter(query, db, request, search)

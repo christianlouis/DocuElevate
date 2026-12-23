@@ -357,9 +357,12 @@ def test_working_tribe_is_remembered(client: TestClient, tribes: Session, monkey
     _second_package(tribes)
     _login(monkeypatch, "ben")
     listed = client.get("/api/tribes/active").json()["tribes"]
-    assert [(t["tribe_id"], t["active"]) for t in listed] == [("fam", False), ("other", True)]
+    # Nothing chosen: all Tribes, and the larger package counts (see above).
+    assert {t["tribe_id"] for t in listed} == {"fam", "other", personal_tribe_id("ben")}
+    assert not any(t["active"] for t in listed)
     chosen = client.put("/api/tribes/active", json={"tribe_id": "fam"}).json()["tribes"]
-    assert [t["active"] for t in chosen] == [True, False]
+    assert [t["tribe_id"] for t in chosen if t["active"]] == ["fam"]
+    assert packages.billing_tribe_id(tribes, "ben") == "fam"
     with patch("app.views.base.SessionLocal", sessionmaker(bind=tribes.get_bind())):
         page = client.get("/account/plan")
     assert page.status_code == 200
@@ -376,7 +379,6 @@ def test_plan_page(client: TestClient, tribes: Session, monkeypatch: pytest.Monk
     page = client.get("/account/plan")
     assert page.status_code == 200
     assert ('data-plan-action="pay"' in page.text) is buttons
-    assert "data-working-tribe" not in page.text  # one Tribe with a package needs no switch
 
 
 # ---------------------------------------------------------------------------

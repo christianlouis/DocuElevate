@@ -15,8 +15,10 @@ from pydantic import BaseModel, HttpUrl, field_validator
 
 from app.auth import require_login
 from app.config import settings
+from app.database import SessionLocal
 from app.middleware.upload_rate_limit import require_upload_rate_limit
 from app.tasks.process_document import process_document
+from app.utils.active_tribe import upload_target
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
 from app.utils.features import feature_availability
 from app.utils.filename_utils import sanitize_filename
@@ -162,6 +164,8 @@ async def process_url(
     url = str(url_request.url)
     if reason := closed_reason(upload_owner_id):
         raise HTTPException(status_code=402, detail=reason)
+    with SessionLocal() as db:
+        filing = upload_target(db, request, upload_owner_id)
     ensure_intake_capacity()
 
     # Validate URL safety (SSRF protection)
@@ -268,6 +272,7 @@ async def process_url(
             target_path,
             original_filename=safe_filename,
             owner_id=upload_owner_id,
+            **filing,
         )
 
         return {
