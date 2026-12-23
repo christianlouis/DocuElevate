@@ -155,6 +155,16 @@ function endRun(): void {
   void folderBridge()?.endBackgroundRun();
 }
 
+/** Let iOS give the app up to half a minute for one short request, unless a folder run has already asked for time. */
+export async function withShortBackgroundTime(work: () => Promise<void>): Promise<void> {
+  if (!runStarted) await folderBridge()?.beginBackgroundRun("", "", false).catch(() => undefined);
+  try {
+    await work();
+  } finally {
+    if (!runStarted) void folderBridge()?.endBackgroundRun().catch(() => undefined);
+  }
+}
+
 /** The app is on screen again: ask for background time anew, in case iOS ended it meanwhile. */
 export function renewRun(): void {
   if (runStarted && jobs.size > 0) startRun();

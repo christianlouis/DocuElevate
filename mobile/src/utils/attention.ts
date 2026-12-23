@@ -12,6 +12,10 @@ export interface AttentionSummary {
   review: number;
   /** Questions of AI assistants, answered on the web page (#1563). */
   questions: number;
+  /** Other questions of the conversation: splits, people, due dates (#1588). */
+  other: number;
+  /** Mail from unknown senders that waits for a decision (#1557). */
+  mails: number;
 }
 
 export type AttentionKind = "failed" | "delivery" | "review";
@@ -85,12 +89,15 @@ export function mapSummary(raw: Partial<Record<keyof AttentionSummary, unknown>>
     delivery: toCount(raw?.delivery),
     review: toCount(raw?.review),
     questions: toCount(raw?.questions),
+    other: toCount(raw?.other),
+    mails: toCount(raw?.mails),
   };
 }
 
 /** Sum shown as the tab badge. */
 export function badgeTotal(summary: AttentionSummary | null): number {
-  return summary ? summary.failed + summary.delivery + summary.review + summary.questions : 0;
+  if (!summary) return 0;
+  return summary.failed + summary.delivery + summary.review + summary.questions + summary.other + summary.mails;
 }
 
 function mapFile(raw: RawFile): AttentionFile | null {

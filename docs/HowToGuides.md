@@ -26,6 +26,7 @@ Choose the method that matches your hardware or workflow:
 | Guide | Description |
 |-------|-------------|
 | [Email Ingestion](howto/EmailIngestion.md) | Route documents sent as email attachments into DocuElevate automatically |
+| [Answer Questions from Your Own Channel](howto/AnswerFromYourOwnChannel.md) | Get open questions in n8n, Home Assistant or a script and send the answer back |
 | [Own Mail Address with Postmark](howto/InboundMail.md) | Give every user an address for their documents, without a mail server or a mailbox to poll |
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |
 | [Collect a House or Another Matter in a Project](howto/Projects.md) | Find all documents about one address, renovation or contract in one place |
