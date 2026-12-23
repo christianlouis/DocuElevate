@@ -6,7 +6,16 @@ six months. **Next date: 2027-06-23.**
 
 It describes an installation on Kubernetes with [CloudNativePG](https://cloudnative-pg.io/) for the
 database and [Velero](https://velero.io/) with Kopia for the files, both saved to S3-compatible storage.
-The scripts and manifests are in `examples/restore-drill/`.
+The scripts and manifests are in `examples/restore-drill/`. They answer three questions:
+
+| Script | Question | Needs |
+| --- | --- | --- |
+| `recovery_point.py` | Do this file backup and this database target belong together? | Python |
+| `check_manifests.py` | Do the manifests stay inside the test namespace, on new storage? | Python, PyYAML |
+| `docuelevate restore-check` | Do the restored records and files match? | The restored copy |
+
+`rehearse.sh` practises the file restore on any computer with Docker, with invented files and without a cluster.
+Run it once before the first drill.
 
 !!! warning
     Never restore into or over production, and never restore a whole volume without a bandwidth limit.
@@ -48,8 +57,7 @@ The scripts and manifests are in `examples/restore-drill/`.
 | No admin login without single sign-on | #1827 |
 | Search by meaning (Qdrant) was not rebuilt | #1828 |
 | Files can be up to a day old | #1829 |
-| Files and database do not come from exactly the same moment | #1663 |
-| The full volume was not restored, only the file list was checked completely | #1664 |
+| The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
 
 ## 1. Choose the recovery point
 
@@ -70,12 +78,20 @@ kubectl -n "$SRC" get backups.postgresql.cnpg.io --sort-by=.metadata.creationTim
 - Recover the database to the **start** of the file upload. The drill used the end, and five files that were
   renamed during the upload were missing under their new names.
 - Pick the last base backup before that time. Note its ID and the Kopia snapshot ID.
+- Files and database never come from exactly the same moment, because the file backup reads for minutes or hours.
+  `recovery_point.py` in step 4 decides whether the pair is usable, before any private content is copied.
 - Use a node with enough free local disk. The sample needs about 15 GB, everything about 120 GB. Local disk
   keeps the load away from the shared storage.
 
 ## 2. Create the isolated namespace
 
-Replace the placeholders in `isolation.yaml`, then:
+Replace the placeholders in the three manifests. Then let the check look at them. It refuses another namespace,
+existing volumes and claims, access to the node, and a Velero restore of more than secrets. Go on only after `ok`.
+If you add the restore from step 3 to a file, check that file as well.
+
+```bash
+python examples/restore-drill/check_manifests.py docuelevate-restore-test $SRC examples/restore-drill/*.yaml
+```
 
 ```bash
 T="kubectl -n docuelevate-restore-test"
@@ -127,6 +143,29 @@ $T wait --for=condition=Ready pod/drill-db pod/drill-files --timeout=90s
 $T exec -i drill-db -- sh -c 'cat > /data/fetch.py' < examples/restore-drill/fetch_base_backup.py
 $T exec -i drill-db -- sh -c 'cat > /data/start.sh' < examples/restore-drill/start_database.sh
 E="env BACKUP_BUCKET=... BACKUP_PREFIX=.../$CLUSTER BACKUP_ENDPOINT=https://..."
+$T exec drill-db -- $E python3 /data/fetch.py list > /tmp/drill-storage.txt
+```
+
+Connect Kopia and list the files as shown in step 5. Now all evidence is there. Check it before you copy anything:
+
+```bash
+kubectl -n velero get backups.velero.io $BACKUP -o json > /tmp/drill-backup.json
+kubectl -n velero get podvolumebackups.velero.io -l velero.io/backup-name=$BACKUP --chunk-size=500 -o json > /tmp/drill-volumes.json
+kubectl -n $SRC get backups.postgresql.cnpg.io -o json > /tmp/drill-base.json
+kubectl -n $SRC get clusters.postgresql.cnpg.io $CLUSTER -o json > /tmp/drill-cluster.json
+$T exec drill-files -- cat /data/all.txt > /tmp/drill-files.txt
+python examples/restore-drill/recovery_point.py --namespace $SRC --documents NUMBER_IN_PRODUCTION \
+  --backup /tmp/drill-backup.json --volume-backups /tmp/drill-volumes.json --file-list /tmp/drill-files.txt \
+  --base-backups /tmp/drill-base.json --cluster /tmp/drill-cluster.json --storage-list /tmp/drill-storage.txt
+```
+
+The answer names the snapshot, the base backup and the target. Without `--target` the target is the start of the
+file upload. `"usable": false` lists the reasons: a volume that was not saved, an expired backup, an empty file
+list, a base backup or a WAL file that is not in the storage. A finished job alone is never enough. A failed
+nightly run is fine as long as this volume is complete. Count `--documents` in production, with the query below.
+Keep the record and `/tmp/drill-*` private and delete them after the drill, because the file list contains names.
+
+```bash
 $T exec drill-db -- $E python3 /data/fetch.py base YYYYMMDDThhmmss
 $T exec drill-db -- $E python3 /data/fetch.py wal START_OF_BASE_BACKUP TEN_MINUTES_AFTER_TARGET
 $T exec drill-db -- env TARGET_TIME='YYYY-MM-DD hh:mm:ss+00' sh /data/start.sh
@@ -211,7 +250,33 @@ the document list, ten random documents (checksum of the original, last page of 
 sets a throwaway password for a local account in the copy, because single sign-on is not reachable there.
 A running installation fills the index by itself with the task `sync_search_index`.
 
+Then compare all records of the sample with the restored files. The times come from the record in step 4:
+
+```bash
+$T exec drill-api -c api -- docuelevate --format json restore-check --database-at TARGET \
+  --files-from FROM --files-until UNTIL --ids-from /tmp/sample_ids.txt
+```
+
+After a restore of everything, leave out `--ids-from` and add `--expected-documents`. Exit code 0 means match, 3 means
+that only documents from the time between the two backups differ, 1 means that something is missing or changed. See
+the [CLI guide](CLIGuide.md) for every line of the report. Originals that were already changed in production appear as
+`changed`. Look those up in production before you blame the backup.
+
 ## 8. Clean up
+
+What the drill creates, and where:
+
+| Object | Where | Permission | Removed by |
+| --- | --- | --- | --- |
+| Namespace with pods, services, network rules, secrets | Test namespace | Create and delete a namespace and everything in it | Deleting the namespace |
+| Restored files, database, search index | Local disk of one node (`emptyDir`) | None, comes with the pod | Deleting the namespace |
+| `restore-drill-secrets` (a Velero `Restore`) | `velero` | Create and delete `restores.velero.io` | `kubectl delete` below |
+| Logs and results of that restore | Backup storage | Velero writes them itself | Velero, after the restore is deleted |
+| Evidence and file list | `/tmp/drill-*` on your computer | Read backups, volume backups and the database cluster | `rm` below |
+
+The only object outside the test namespace is the Velero restore of the secrets, so ask the operator before you create
+it. Files never go through Velero: Kopia reads the backup with `--readonly`. A Velero restore of the volume would start
+pods of production and needs far more rights.
 
 Clean up after a failed drill too. The namespace holds copies of private documents and all production secrets.
 
@@ -220,6 +285,8 @@ kubectl -n velero delete restores.velero.io restore-drill-secrets
 kubectl delete namespace docuelevate-restore-test --timeout=5m
 kubectl get namespace docuelevate-restore-test --ignore-not-found      # must print nothing
 kubectl get pv | grep docuelevate-restore-test                         # must print nothing
+kubectl -n velero get restores.velero.io,podvolumerestores.velero.io | grep restore-drill   # must print nothing
+rm -f /tmp/drill-*
 ```
 
 After a cancelled Velero file restore, check that the next nightly backup starts uploads on every node. The

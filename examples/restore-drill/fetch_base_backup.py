@@ -94,7 +94,7 @@ def restore_wal(first: str, last: str) -> None:
 if __name__ == "__main__":
     command, arguments = sys.argv[1], sys.argv[2:]
     if command == "list":
-        for item in list_objects(f"{PREFIX}base/"):
+        for item in list_objects(f"{PREFIX}base/") + list_objects(f"{PREFIX}wals/"):
             print(item["Key"], item["Size"], item["LastModified"].isoformat())
     elif command == "base":
         restore_base(*arguments)
