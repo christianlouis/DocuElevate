@@ -1242,6 +1242,8 @@ def quality_set_command(
     if markdown:
         Path(markdown).write_text(text, encoding="utf-8")
     click.echo(text)
+    if report["failed_calls"]:
+        raise click.ClickException("Some AI calls failed, so the number does not count. The report names the errors.")
 
 
 def main() -> None:

@@ -118,6 +118,7 @@ class _Meter:
         self._clock = clock
         self.calls = 0
         self.failed_calls = 0
+        self.error_types: set[str] = set()
         self.seconds = 0.0
         self.cost: float | None = None
 
@@ -126,8 +127,9 @@ class _Meter:
         self.calls += 1
         try:
             answer = self._chat(messages, model)
-        except Exception:
+        except Exception as exc:
             self.failed_calls += 1
+            self.error_types.add(type(exc).__name__)
             raise
         finally:
             self.seconds += self._clock() - started
@@ -185,6 +187,7 @@ def _run_stack(
     found = {_content(part, ignored) for part in _applied_parts(values, len(texts))}
     letters = []
     failed, cost = split_meter.failed_calls, split_meter.cost
+    error_types = set(split_meter.error_types)
     for letter, pages in zip(stack["letters"], ranges, strict=True):
         meter = _Meter(chat, clock)
         text = "\n".join(texts[pages[0] : pages[1] + 1])
@@ -211,6 +214,7 @@ def _run_stack(
             }
         )
         failed += meter.failed_calls
+        error_types |= meter.error_types
         if meter.cost is not None:
             cost = (cost or 0.0) + meter.cost
     return {
@@ -219,6 +223,7 @@ def _run_stack(
         "split_detail": values.get("detail"),
         "letters": letters,
         "failed_calls": failed,
+        "error_types": error_types,
         "cost_usd": cost,
     }
 
@@ -263,6 +268,7 @@ def run_quality_set(
         "cost_usd": round(total_cost, 4) if total_cost is not None else None,
         "cost_usd_per_letter": round(total_cost / len(letters), 5) if total_cost is not None else None,
         "failed_calls": sum(result["failed_calls"] for result in results),
+        "error_types": sorted(set().union(*(result["error_types"] for result in results))),
         "stacks": [
             {key: result[key] for key in ("key", "split_status", "split_detail", "failed_calls")} for result in results
         ],
@@ -284,7 +290,10 @@ def render_markdown(report: dict[str, Any]) -> str:
     if report["cost_usd"] is not None:
         lines.append(f"- AI cost: {report['cost_usd']:.4f} USD ({report['cost_usd_per_letter']:.5f} USD per letter)")
     if report["failed_calls"]:
-        lines.append(f"- **{report['failed_calls']} AI calls failed.** The result is not a fair measurement.")
+        reasons = ", ".join(report["error_types"])
+        lines.append(
+            f"- **{report['failed_calls']} AI calls failed** ({reasons}). The result is not a fair measurement."
+        )
     lines += ["", "| Group | Letters | Correct | Split only | Naming only |", "|---|---|---|---|---|"]
     for name, share in [("all", overall), *report["groups"].items()]:
         lines.append(
