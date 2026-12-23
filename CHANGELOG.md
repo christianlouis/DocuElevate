@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.9 (2026-12-23)
+
+### Features
+
+- **destinations**: Test FTP and SFTP destinations and confirm the server in the app
+  ([#1820](https://github.com/christianlouis/DocuElevate/pull/1820),
+  [`4832e64`](https://github.com/christianlouis/DocuElevate/commit/4832e644b2436d68f56d738105965a2d1a82a3ac))
+
+
 ## v0.275.8 (2026-12-23)
 
 ### Bug Fixes
