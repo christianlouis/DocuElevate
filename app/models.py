@@ -180,6 +180,32 @@ class TribeSettings(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class TribeSubscription(Base):
+    """The package of one Tribe (#1503). A Tribe without a row has none, and its members keep their own plan.
+
+    ``status`` is ``trial``, ``active`` or ``ended``. A Tribe the operator marks as ``free_of_charge`` is never
+    billed and never ends.
+    """
+
+    __tablename__ = "tribe_subscriptions"
+
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), primary_key=True)
+    plan_id = Column(String(50), nullable=False)
+    status = Column(String(20), nullable=False)
+    billing_cycle = Column(String(10), nullable=False, default="monthly", server_default="monthly")
+    period_start = Column(DateTime(timezone=True), nullable=True)
+    trial_ends_at = Column(DateTime(timezone=True), nullable=True)
+    free_of_charge = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    stripe_customer_id = Column(String(64), nullable=True, index=True)
+    stripe_subscription_id = Column(String(64), nullable=True, index=True)
+    # Billing contact: the Tribe admin who started the package. Emptied when that account is deleted.
+    contact_id = Column(String, nullable=True)
+    # Set when the admins were told that the Tribe is above its fair-use number; emptied when it is below again.
+    fair_use_noticed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 
@@ -265,6 +291,10 @@ class FileRecord(Base):
         server_default=QUARANTINE_TRIBE_ID,
         index=True,
     )
+
+    # The Tribe whose package this document counts against (#1503). It says nothing about who may see the
+    # document. NULL = counted for the owner, as before packages per Tribe.
+    billing_tribe_id = Column(String(64), nullable=True, index=True)
 
     # Hash of the file content (e.g. SHA-256)
     # Note: duplicates are allowed so filehash is not unique
@@ -1588,6 +1618,9 @@ class UserProfile(Base):
     # When True, the user is on a complimentary (uncharged) plan — they keep all tier
     # quota benefits but are never billed via Stripe.  Automatically set for admin users.
     is_complimentary = Column(Boolean, nullable=False, default=False, server_default="0")
+
+    # The Tribe this person is working in: their own uploads count against its package (#1503). NULL = not chosen.
+    active_tribe_id = Column(String(64), nullable=True)
 
     # Onboarding tracking (added in migration 017)
     onboarding_completed = Column(Boolean, nullable=False, default=False, server_default="0")

@@ -126,13 +126,17 @@ def document_scope(db: Session, owner_id: str | None, source_integration_id: int
     """Return the FileRecord fields that place a new document in its Tribe.
 
     A document from a Tribe source lands in that Tribe's inbox; everything
-    else keeps the owner's personal scope.
+    else keeps the owner's personal scope. ``billing_tribe_id`` only names the
+    Tribe whose package the document counts against (#1503).
     """
+    from app.utils.tribe_subscriptions import billing_tribe_id
+
+    counted_for = billing_tribe_id(db, owner_id, source_integration_id)
     tribe = tribe_of_source(db, source_integration_id, owner_id)
     if tribe is not None:
-        return inbox_fields(tribe)
+        return {**inbox_fields(tribe), "billing_tribe_id": counted_for}
     tenant_id, tribe_id = ensure_document_scope(db, owner_id)
-    return {"tenant_id": tenant_id, "tribe_id": tribe_id}
+    return {"tenant_id": tenant_id, "tribe_id": tribe_id, "billing_tribe_id": counted_for}
 
 
 def add_recipient(db: Session, file_id: int, user_id: str, tribe_id: str, reason: str, sheet_id: str | None) -> None:

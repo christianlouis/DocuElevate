@@ -200,6 +200,22 @@ def resolve_ui_theme(value: object) -> str:
     return name if name in UI_THEMES else DEFAULT_UI_THEME
 
 
+def _working_tribes(request: Request, owner_id: str | None) -> list[dict]:
+    """Return the Tribes for the switch in the header; empty unless the person can choose between several (#1503)."""
+    from app.utils.i18n import detect_language
+    from app.utils.tribe_subscriptions import tribe_billing_enabled, working_tribes
+
+    if not owner_id or not tribe_billing_enabled():
+        return []
+    try:
+        with SessionLocal() as db:
+            tribes = working_tribes(db, owner_id, detect_language(request))
+    except Exception:  # noqa: BLE001 — a page must render without the switch when the DB is busy
+        logger.debug("Could not load the Tribes to work in")
+        return []
+    return tribes if len(tribes) > 1 else []
+
+
 def _inject_global_context(ctx: dict) -> None:
     """Inject shared global variables into every template context dict."""
     ctx.setdefault("version", settings.version)
@@ -248,6 +264,7 @@ def _inject_global_context(ctx: dict) -> None:
             from app.utils.user_scope import get_current_owner_id
 
             owner_id = get_current_owner_id(req)
+            ctx.setdefault("working_tribes", _working_tribes(req, owner_id))
             if owner_id or not getattr(settings, "multi_user_enabled", False):
                 ctx.setdefault(
                     "upload_queue_owner",

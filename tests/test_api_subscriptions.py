@@ -1,7 +1,7 @@
 """Tests for the subscription API endpoints (app/api/subscriptions.py).
 
 Covers:
-- _get_owner_id helper (username / email / sub extraction)
+- _get_owner_id helper (the same id that owns the documents)
 - _require_authenticated helper (raises 401 when unauthenticated)
 - GET  /api/subscriptions/tiers        — public endpoint, all tiers returned
 - GET  /api/subscriptions/my           — single-user mode, multi-user authenticated,
@@ -116,22 +116,22 @@ class TestGetOwnerId:
     """Unit tests for _get_owner_id."""
 
     @pytest.mark.unit
-    def test_returns_username_when_present(self):
-        """Should prefer 'username' over other fields."""
+    def test_prefers_sub_like_the_owner_of_documents(self):
+        """The plan belongs to the id that owns the documents, not to a display name."""
         request = MagicMock()
         request.session = {"user": {"username": "alice", "email": "alice@example.com", "sub": "sub123"}}
-        assert _get_owner_id(request) == "alice"
+        assert _get_owner_id(request) == "sub123"
 
     @pytest.mark.unit
-    def test_returns_email_when_no_username(self):
-        """Falls back to email when username is absent."""
+    def test_returns_email_without_sub(self):
+        """Falls back to email when there is no sub."""
         request = MagicMock()
-        request.session = {"user": {"email": "alice@example.com", "sub": "sub123"}}
+        request.session = {"user": {"email": "alice@example.com"}}
         assert _get_owner_id(request) == "alice@example.com"
 
     @pytest.mark.unit
-    def test_returns_sub_when_no_username_or_email(self):
-        """Falls back to sub when username and email are absent."""
+    def test_returns_sub_alone(self):
+        """A sub alone is enough."""
         request = MagicMock()
         request.session = {"user": {"sub": "sub123"}}
         assert _get_owner_id(request) == "sub123"

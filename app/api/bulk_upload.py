@@ -42,7 +42,7 @@ from app.utils.bulk_upload import (
     upload_root,
 )
 from app.utils.filename_utils import sanitize_filename
-from app.utils.tribe_scope import ensure_document_scope
+from app.utils.tribe_inbox import document_scope
 from app.utils.upload_health import DISPATCHER_KEY, RECONCILER_KEY, SCHEDULER_KEY, freshness
 
 router = APIRouter(prefix="/uploads", tags=["bulk-uploads"])
@@ -418,7 +418,7 @@ def upload_file(
             if settings.enable_deduplication
             else None
         )
-        tenant_id, tribe_id = ensure_document_scope(db, owner)
+        scope = document_scope(db, owner, None)
         item = UploadItem(
             batch_id=batch.id,
             client_id=client_id,
@@ -438,8 +438,7 @@ def upload_file(
             file_size=size,
             mime_type=mime,
             owner_id=owner,
-            tenant_id=tenant_id,
-            tribe_id=tribe_id,
+            **scope,
             is_duplicate=bool(duplicate),
             duplicate_of_id=duplicate.id if duplicate else None,
         )

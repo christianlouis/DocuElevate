@@ -765,6 +765,8 @@ default overage buffer applied across all plans.
 
 | **Variable**                     | **Description**                                                                                                                                                                                                     | **Default** |
 |----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
+| `TRIBE_BILLING_ENABLED` | Packages per Tribe: plan, seats and document limit belong to the Tribe instead of the single account, and new accounts start with a trial. Tribes without a package are not affected. Needs `MULTI_USER_ENABLED`. See [Subscription Tiers](SubscriptionTiers.md#packages-per-tribe). | `false` |
+| `FAIR_USE_MONTHS` | Months (3 to 6) over which the documents of a Tribe are averaged for the fair-use check, so a single busy month never counts as overuse. | `3` |
 | `SUBSCRIPTION_OVERAGE_PERCENT`   | Soft-limit overage buffer in percent (0–200). The announced monthly quota is multiplied by `(1 + percent/100)` for actual enforcement. E.g. `20` means a 150-doc/month plan enforces at 180 docs (150 × 1.20). Set `0` to enforce exactly at the announced limit. Per-plan `overage_percent` configured in the Plan Designer overrides this global default. | `20` |
 
 ### Security Headers
