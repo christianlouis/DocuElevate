@@ -1,6 +1,6 @@
 """JSON work lists (failed, delivery, review counts) for the mobile app."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -44,8 +44,13 @@ def _page(items: list[Any], page: int, page_size: int) -> list[Any]:
 @router.get("/summary")
 @require_login
 def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
-    """Counts of failed, undelivered and pending-review documents and of open questions for the signed-in owner."""
+    """Counts of failed, undelivered and pending-review documents and of open questions for the signed-in owner.
+
+    ``other`` counts the questions of the conversation that no other number contains (splits, people, due dates).
+    """
     from app.utils.agent_questions import open_question_count
+    from app.utils.attention_feed import UNCOUNTED_KINDS
+    from app.utils.attention_items import visible_items
 
     owner_id = get_current_owner_id(request)
     counts = attention_counts(db, request, owner_id)
@@ -54,6 +59,7 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
         "delivery": counts["delivery_incomplete"],
         "review": pending_review_count(db, request, owner_id),
         "questions": open_question_count(db, owner_id),
+        "other": sum(item.kind in UNCOUNTED_KINDS for item in visible_items(db, owner_id)),
     }
 
 
@@ -149,19 +155,40 @@ class AnswerBody(BaseModel):
 
 @router.get("/items")
 @require_login
-def list_attention_items(request: Request, db: DbSession) -> dict[str, Any]:
+def list_attention_items(
+    request: Request,
+    db: DbSession,
+    order: Literal["soonest", "oldest"] = "soonest",
+    first: Annotated[int | None, Query(description="Question to put before all others")] = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 500,
+) -> dict[str, Any]:
     """Open questions the signed-in person may answer: their own and those of Tribes they administer (#1585)."""
-    from app.utils.attention_items import item_to_dict, visible_items
+    from app.utils.attention_feed import feed_entry, in_order
+    from app.utils.attention_items import visible_items
 
-    items = visible_items(db, get_current_owner_id(request))
+    items = in_order(visible_items(db, get_current_owner_id(request)), oldest=order == "oldest", first=first)
     locale = detect_language(request)
-    return {"total": len(items), "items": [item_to_dict(item, locale) for item in items]}
+    return {"total": len(items), "items": [feed_entry(db, item, locale) for item in items[:limit]]}
+
+
+def _answer_channel(request: Request) -> str:
+    """Where the answer comes from: a browser session, the app or another holder of an API token.
+
+    Only for the record: the app says so itself, and ``app`` allows nothing that ``api`` does not.
+    """
+    from app.utils.token_scopes import APP, request_token_scopes
+
+    scopes = request_token_scopes(request)
+    if scopes is None:
+        return "web"
+    return "app" if APP in scopes or request.headers.get("x-docuelevate-client") == "app" else "api"
 
 
 @router.post("/items/{item_id}/answer")
 @require_login
 def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: DbSession) -> dict[str, Any]:
     """Answer one question with one of its fixed answers; the same check applies to every channel (#1585)."""
+    from app.utils.attention_feed import confirmation
     from app.utils.attention_items import (
         AlreadyAnswered,
         InvalidOption,
@@ -170,11 +197,10 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
         answer_question,
         item_to_dict,
     )
-    from app.utils.token_scopes import request_token_scopes
 
-    channel = "web" if request_token_scopes(request) is None else "api"
+    owner_id, channel = get_current_owner_id(request), _answer_channel(request)
     try:
-        item, result = answer_question(db, item_id, body.answer_key, get_current_owner_id(request), channel, body.text)
+        item, result = answer_question(db, item_id, body.answer_key, owner_id, channel, body.text)
     except (NotFound, NotAllowed):
         # Same answer for "missing" and "not yours": do not disclose other people's items.
         raise HTTPException(status_code=404, detail="Question not found") from None
@@ -182,4 +208,9 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
         raise HTTPException(status_code=409, detail="This question was already answered") from None
     except InvalidOption:
         raise HTTPException(status_code=422, detail="Not one of the answers") from None
-    return {"item": item_to_dict(item, detect_language(request)), "result": result}
+    locale = detect_language(request)
+    return {
+        "item": item_to_dict(item, locale),
+        "result": result,
+        "confirmation": confirmation(db, item, body.answer_key, result, locale),
+    }

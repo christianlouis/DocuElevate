@@ -848,14 +848,18 @@ Items that were open before this existed are created by the Celery task
 **GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
 person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
-`still_open_since` (set once an unanswered question came back).
+`still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
+`thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
+level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date,
+`first=<id>` puts one question before all others, `limit` shortens the list; `total` always counts all of them.
+Questions about documents in the trash are left out.
 
 Every question also takes `later_1d`, `later_3d` and `later_7d`: they hide it for that long and keep it open. An
 unanswered question comes back after 3 days, then after 7 days, then every 14 days (#1635). Coming back never
 changes the document: nothing is retried, split, assigned or handed to someone else.
 
-**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
-`result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
+**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item,
+`result` (for example `url` for `open_web`) and `confirmation`, one sentence about what happened. `404` when the item is not yours, `409` when it was already
 answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes.
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).

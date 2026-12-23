@@ -2,9 +2,12 @@
 
 At most one push per owner and event type every 15 minutes, so a stack scan that
 creates 30 review items sends one push. The text holds counts only, never a
-filename, sender or any document content. Without Redis nothing is sent.
+filename, sender or any document content. The payload names the question, so that
+the app opens it; if it is the only new one, the notification offers its answers
+(#1588). Without Redis nothing is sent.
 """
 
+import datetime as dt
 import logging
 
 import redis
@@ -14,6 +17,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentReviewItem, FileProcessingStep, FileRecord, UserNotificationPreference, UserProfile
+from app.utils.attention_feed import is_only_new_item, open_item_for, push_category, push_data
+from app.utils.attention_items import KIND_DELIVERY, KIND_REVIEW
 from app.utils.i18n import translate
 from app.utils.notification_plan import may_push
 from app.utils.user_notification import EVENT_DELIVERY_FAILED, EVENT_NEEDS_REVIEW
@@ -23,6 +28,7 @@ logger = logging.getLogger(__name__)
 PUSH_CHANNEL = "push"
 WINDOW_SECONDS = 15 * 60
 _LISTS = {EVENT_NEEDS_REVIEW: "review", EVENT_DELIVERY_FAILED: "delivery"}
+_KINDS = {EVENT_NEEDS_REVIEW: KIND_REVIEW, EVENT_DELIVERY_FAILED: KIND_DELIVERY}
 
 _client: redis.Redis | None = None
 
@@ -96,6 +102,13 @@ def notify_attention(owner_id: str | None, event_type: str, file_id: int | None)
             if not _claim_window(owner_id, event_type):
                 return False
             count = max(_count(db, owner_id, event_type), 1)
+            item = open_item_for(db, owner_id, _KINDS[event_type], file_id)
+            data = {"event_type": event_type, "file_id": file_id, "list": _LISTS[event_type]}
+            category = None
+            if item is not None:
+                data |= push_data(item)
+                if is_only_new_item(db, item, dt.timedelta(seconds=WINDOW_SECONDS)):
+                    category = push_category(item)
             profile = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).first()
         locale = profile[0] if profile else None
         kind = event_type.removeprefix("document.")
@@ -106,7 +119,8 @@ def notify_attention(owner_id: str | None, event_type: str, file_id: int | None)
             owner_id=owner_id,
             title=translate(f"push.{kind}_title", locale),
             body=translate(f"push.{kind}_{suffix}", locale, count=count),
-            data={"event_type": event_type, "file_id": file_id, "list": _LISTS[event_type]},
+            data=data,
+            category_id=category,
         )
         return True
     except Exception:

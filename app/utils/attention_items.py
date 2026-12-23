@@ -574,7 +574,7 @@ def can_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
 
 
 def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = None) -> list[AttentionItem]:
-    """Open items *actor* may answer; snoozed items stay hidden until their date.
+    """Open items *actor* may answer; snoozed items stay hidden until their date, items of trashed documents too.
 
     Soonest due first, then those that came back unanswered (#1635), then the newest.
     """
@@ -591,6 +591,11 @@ def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = N
         query = query.filter(own | AttentionItem.tribe_id.in_(admin_tribes)) if admin_tribes else query.filter(own)
     items = [i for i in query.order_by(AttentionItem.id.desc()).limit(500).all() if can_answer(db, i, actor)]
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
+    # Loads the documents into the session, for the callers that name them; those in the trash are not among them.
+    wanted = {i.file_id for i in items if i.file_id}
+    records = db.query(FileRecord).filter(FileRecord.id.in_(wanted)).all() if wanted else []
+    there = {record.id for record in records}
+    items = [i for i in items if not i.file_id or i.file_id in there]
     return sorted(
         items,
         key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, not i.resurface_count, -int(i.id)),
