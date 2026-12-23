@@ -518,6 +518,29 @@ class Settings(BaseSettings):
             "Needs multi-user mode; has no effect in home mode. Default: False."
         ),
     )
+    usage_ai_prices: str | None = Field(
+        default=None,
+        description=(
+            "Price table for the cost estimate per Tribe: JSON object with EUR per million tokens per model, e.g. "
+            '{"gpt-6-luna": {"input": 0.1, "output": 0.4}}. Use the model names as they are configured here. '
+            "A model without an entry counts as unknown, not as free."
+        ),
+    )
+    usage_ocr_prices: str | None = Field(
+        default=None,
+        description=(
+            "Price table for cloud OCR in the cost estimate per Tribe: JSON object with EUR per 1,000 pages per "
+            'provider, e.g. {"azure": 1.4}. A provider without an entry counts as unknown. Local engines cost nothing.'
+        ),
+    )
+    usage_vat_percent: float = Field(
+        default=19.0,
+        ge=0,
+        description=(
+            "VAT in percent that the plan prices contain. The usage page subtracts it before it compares revenue "
+            "and cost. 0 when the prices contain none. Default: 19."
+        ),
+    )
     fair_use_months: int = Field(
         default=3,
         ge=3,

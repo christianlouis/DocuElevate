@@ -4508,6 +4508,39 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "usage_ai_prices": {
+        "category": "Subscriptions",
+        "description": (
+            "EUR per million tokens per model for the cost estimate per Tribe, as a JSON object, e.g. "
+            '{"gpt-6-luna": {"input": 0.1, "output": 0.4}}. A model without an entry counts as unknown, not as free.'
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "usage_ocr_prices": {
+        "category": "Subscriptions",
+        "description": (
+            "EUR per 1,000 pages per cloud OCR provider for the cost estimate per Tribe, as a JSON object, e.g. "
+            '{"azure": 1.4}. A provider without an entry counts as unknown. Local engines cost nothing.'
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "usage_vat_percent": {
+        "category": "Subscriptions",
+        "description": (
+            "VAT in percent that the plan prices contain. The usage page subtracts it before it compares revenue "
+            "and cost. 0 when the prices contain none. Default: 19."
+        ),
+        "type": "float",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "fair_use_months": {
         "category": "Subscriptions",
         "description": (

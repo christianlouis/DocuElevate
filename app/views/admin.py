@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_admin_user
 from app.utils.document_statistics import document_statistics
+from app.utils.tribe_usage import SORT_KEYS, monthly_overview
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
@@ -50,5 +51,30 @@ async def admin_statistics(
     return templates.TemplateResponse(
         "admin/statistics.html",
         {"request": request, "stats": stats},
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.get("/admin/usage", include_in_schema=False)
+@require_login
+async def admin_usage(
+    request: Request,
+    admin: Annotated[dict | None, Depends(get_admin_user)],
+    db: Annotated[Session, Depends(get_db)],
+    month: str = "this",
+    sort: str = "cost",
+    order: str = "desc",
+) -> Response:
+    """Show usage, estimated cost and revenue per Tribe for this or last month (#1506)."""
+    if admin is None:
+        return RedirectResponse(url="/", status_code=status.HTTP_302_FOUND)
+
+    month = "last" if month == "last" else "this"
+    order = "asc" if order == "asc" else "desc"
+    sort = sort if sort in SORT_KEYS else "cost"
+    rows = await run_in_threadpool(monthly_overview, db, int(month == "last"), sort, order == "desc")
+    return templates.TemplateResponse(
+        "admin/usage.html",
+        {"request": request, "rows": rows, "month": month, "sort": sort, "order": order, "columns": SORT_KEYS},
         headers={"Cache-Control": "private, no-store"},
     )

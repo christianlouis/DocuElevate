@@ -30,6 +30,11 @@
     <p class="mt-1">{{ _("tribe_manage.what_body") }}</p>
   </aside>
 
+  <p class="mb-6 text-sm text-gray-700 dark:text-gray-300" data-tribe-usage>
+    {% if document_limit %}{{ _("tribe_manage.documents_of", count=format_number_l10n(documents_this_month), limit=format_number_l10n(document_limit)) }}
+    {% else %}{{ _("tribe_manage.documents", count=format_number_l10n(documents_this_month)) }}{% endif %}
+  </p>
+
   <div x-show="notice" x-cloak class="mb-4 rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"
        :class="noticeError ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-800'">
     <span x-text="notice"></span>

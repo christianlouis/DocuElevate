@@ -67,6 +67,7 @@ from app.utils.routing_engine import evaluate_pre_processing_routing_rules
 from app.utils.step_manager import initialize_file_steps
 from app.utils.text_quality import check_text_quality, detect_pdf_text_source
 from app.utils.text_repair import completed_repair_source
+from app.utils.tribe_usage import book_document
 from app.utils.workflow_plan import snapshot_workflow_plan, workflow_stage_keys
 
 if TYPE_CHECKING:
@@ -1050,6 +1051,9 @@ def process_document(
             file_id=file_id,
             detail="repaired_base64",
         )
+
+    if is_pdf:  # everything else comes back here as a PDF
+        book_document(file_id, _pdf_page_count(new_local_path))
 
     quality = quality_kwargs(self, quality_level)
 
