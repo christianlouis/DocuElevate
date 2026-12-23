@@ -12,6 +12,8 @@ from fastapi.responses import RedirectResponse
 
 from app.utils.config_validator import get_provider_status
 from app.utils.owner_mode import owner_mode_warning
+from app.utils.ui_fallbacks import recent_fallbacks
+from app.utils.ui_interface import MODE_OFF, interface_mode
 from app.utils.workdir_capacity import workdir_capacity
 from app.views.base import APIRouter, redirect_to_moved_page, require_login, settings, templates
 
@@ -99,6 +101,8 @@ async def status_dashboard(request: Request):
     # Get release codename if available
     release_name = getattr(settings, "release_name", None)
 
+    interface_on = interface_mode() != MODE_OFF
+
     return templates.TemplateResponse(
         "status_dashboard.html",
         {
@@ -111,6 +115,8 @@ async def status_dashboard(request: Request):
             "debug_enabled": getattr(settings, "debug", False),
             "last_check": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "container_info": container_info,
+            "interface_on": interface_on,
+            "interface_fallbacks": await run_in_threadpool(recent_fallbacks) if interface_on else None,
             "workdir_capacity": workdir_capacity().as_dict(),
             "settings": {"notification_urls": notification_urls},
         },

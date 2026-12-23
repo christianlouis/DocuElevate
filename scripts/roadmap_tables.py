@@ -47,6 +47,7 @@ MILESTONE_ORDER = [
     "Mobile",
     "Einstieg",
     "Oberfläche",
+    "Neue Oberfläche",
     "SaaS",
     "Später",
 ]

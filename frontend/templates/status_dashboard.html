@@ -36,6 +36,18 @@
         {% if workdir_capacity.status != 'ok' %}<span class="text-red-700 font-semibold">({{ _("status.intake_paused") }})</span>{% endif %}
       </p>
       {% endif %}
+      {% if interface_on %}
+      <p><strong>{{ _("status.interface_fallbacks") }}:</strong>{% if interface_fallbacks is none %} ?{% endif %}</p>
+      <ul class="list-disc pl-6">
+        {% for release in interface_fallbacks or [] %}
+        <li>
+          {{ release.version }}:
+          {{ _("status.interface_failed_pages", count=release.pages.values() | sum) }}{% if release.pages %} ({% for page, count in release.pages | dictsort %}{{ page }} {{ count }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %},
+          {{ _("status.interface_rescues", count=release.rescues) }}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </div>
     {% if owner_mode_warning == "multiple_identities" %}
       {{ ui.alert(_("status.owner_mode_warning"), tone="warning") }}

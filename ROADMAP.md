@@ -131,6 +131,7 @@ is.
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
+| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | Neue Oberfläche | medium |
 | #1826 | Leave database dumps and temporary files out of the file backup | Selbstbetrieb | medium |
 | #1844 | Decide whether the active Tribe also files uploads and filters the lists | SaaS | medium |
 | #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | Neue Oberfläche | low |
@@ -266,6 +267,17 @@ Epic: #1532. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
 | #1625 | Give self-employed people their own landing page and story | needs concept | medium |
 
+### Neue Oberfläche
+
+Epic: #1761. Open: 1 in progress, 1 blocked, 2 needs decision.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
+| #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
+| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | needs decision | medium |
+| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | needs decision | low |
+
 ### SaaS
 
 Epic: #1501. Open: 2 ready, 3 blocked, 3 needs decision, 3 needs concept.
@@ -289,17 +301,6 @@ Epic: #1501. Open: 2 ready, 3 blocked, 3 needs decision, 3 needs concept.
 Epic: #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 needs concept, 15 parked.
 
 #199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1791, #1804, #1805, #1806
-
-### Neue Oberfläche
-
-Epic: #1761. Open: 2 in progress, 1 blocked, 1 needs decision.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | in progress | medium |
-| #1759 | Bring the new design to the iPhone app, switchable like on the web | in progress | low |
-| #1760 | Roll out the new interface step by step and compare it with the classic one | blocked | medium |
-| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | needs decision | low |
 <!-- /generated:milestones -->
 
 ## Already done

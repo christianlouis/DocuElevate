@@ -19,8 +19,8 @@ def browser():
         yield instance
 
 
-def _open(browser, body: str, scripts: dict[str, str | None] | None = None, **options):
-    """Open a page of the new interface; a script given as ``None`` is blocked."""
+def _open(browser, body: str, scripts: dict[str, str | None] | None = None, reports: list | None = None, **options):
+    """Open a page of the new interface; a script given as ``None`` is blocked. *reports* collects what it sends."""
     request = Request({"type": "http", "method": "GET", "path": "/", "query_string": b"", "headers": [], "session": {}})
     html = base.templates.env.from_string(PAGE + body).render(request=request)
     page = browser.new_context(**options).new_page()
@@ -31,6 +31,10 @@ def _open(browser, body: str, scripts: dict[str, str | None] | None = None, **op
         path = route.request.url.split("app.test", 1)[-1]
         if path == "/":
             route.fulfill(body=html, content_type="text/html")
+        elif path == "/interface/rescued":
+            if reports is not None:
+                reports.append((route.request.method, route.request.post_data))
+            route.fulfill(status=204)
         elif (scripts or {}).get(path) is not None:
             route.fulfill(body=scripts[path], content_type="text/javascript")
         else:
@@ -59,11 +63,15 @@ class TestRescuePage:
         assert page.evaluate("document.activeElement.textContent") == "Try again"
 
     def test_silence_shows_it_after_eight_seconds_and_a_late_start_hides_it(self, browser):
-        page = _open(browser, "")
+        reports: list = []
+        page = _open(browser, "", reports=reports)
         page.clock.run_for(7900)
         assert not page.locator("#ui-rescue").is_visible()
-        page.clock.run_for(200)
+        assert reports == []
+        with page.expect_response("**/interface/rescued"):
+            page.clock.run_for(200)
         assert page.locator("#ui-rescue").is_visible()
+        assert reports == [("POST", None)]  # counted once, with nothing about the visitor
         page.evaluate("window.uiReady()")
         assert not page.locator("#ui-rescue").is_visible()
         assert page.evaluate("document.querySelector('main').inert") is False

@@ -1,0 +1,48 @@
+# The new interface: your post in compartments
+
+The new interface shows your post the way it lies on a table: a compartment for everyone in your Tribe, one stack, one
+question at a time. It works with the same documents as the classic one, so you can change back at any time and nothing
+is lost.
+
+## Switch it on
+
+1. Open **Account → Profile → Interface** and choose **New interface**. If the choice is not there, your administrator
+   has not offered it yet.
+2. To go back, choose **Classic interface** in the same place.
+
+If a page does not open properly, go to `/classic`. It always works and keeps this browser in the classic interface for
+30 days.
+
+## Start
+
+Every person has a compartment with the newest letters. Below it are the open questions.
+
+![Start page with one compartment per person and one open question](../images/new-interface-start.webp)
+
+## Put it on the table
+
+Choose **New post** and drop files anywhere on the page, or take a photo on the phone. When a scan holds several letters,
+you see how they were separated. The scissors cut, the link joins, and **That's right** separates them. The scan itself
+is kept.
+
+![A scan of five pages that was separated into three letters](../images/new-interface-stack.webp)
+
+## Answer a question
+
+Tap the name. If you were too quick, tap **Undo** within ten seconds.
+
+![The question who a letter is for, with the names of the Tribe](../images/new-interface-question.webp)
+
+## Find a letter and pass it on
+
+Under **Find**, type a title, a sender or an amount, or tap a person. In the letter, every line with a pencil can be
+corrected. **Pass on** puts the letter into somebody else's compartment as well; you keep it, and you can take it back.
+
+![One letter with sender, person, amount and date](../images/new-interface-letter.webp)
+
+## What is still classic
+
+Settings, tax, deadlines, projects and the administration open in the classic interface. The link **All details and
+functions** in a letter leads to everything the classic page can do.
+
+What each page does in detail, and how an administrator switches the interface on: [New interface](../NewInterface.md).

@@ -13,6 +13,8 @@ the same addresses, the same API and the same data. A page that has no new versi
 | `optional` | Classic by default. Every account can switch under **Account > Profile > Interface**. |
 | `default_new` | New by default. Every account can switch back in the same place. |
 
+A guide with pictures for the people who use it: [The new interface](howto/NewInterface.md).
+
 ## Ways back
 
 From the smallest to the largest:
@@ -28,6 +30,21 @@ From the smallest to the largest:
 5. **The whole instance:** set `UI_INTERFACE_MODE=off`. In the environment this value always wins over the one saved in
    the settings, so it also works when the settings page cannot be reached. Restart the API after changing the
    environment.
+
+## Rolling it out
+
+1. Set `UI_INTERFACE_MODE=optional`. Nobody sees a difference until they choose the new interface in their profile.
+2. Let one account use it for a week, then its Tribe, then tell everybody.
+3. `default_new` is a decision of its own. The classic interface stays either way.
+
+**Admin > Status** shows, for this release and the four newest others, how often the classic page had to appear instead
+of a new one (with the page's name) and how often a browser showed "Something is stuck here". Only these numbers are
+kept, for up to 180 days after the last one: no account, address or document. A browser without JavaScript or without a
+connection to the server cannot be counted.
+
+`tests/test_core_path.py` walks through the core path in both interfaces in a real browser (add post, separate a stack,
+say who a letter is for, find it, open it, give it to somebody) and tries every way back on every new page. It runs
+with the other tests in CI.
 
 ## For developers
 

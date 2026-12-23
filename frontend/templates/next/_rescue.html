@@ -25,8 +25,19 @@
       });
       if (show) panel.querySelector('a').focus();
     }
+    // Counted per release, without anything about the visitor or the page.
+    function report() {
+      try {
+        fetch('/interface/rescued', {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'X-CSRF-Token': {{ csrf_token | default("", true) | tojson }} },
+        }).catch(function () {});
+      } catch (error) { /* the way back matters more than the number */ }
+    }
     function rescue() {
       if (ready) return;
+      if (!wanted) report();
       wanted = true;
       toggle(true);
     }

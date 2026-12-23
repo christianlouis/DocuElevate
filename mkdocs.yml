@@ -38,6 +38,7 @@ nav:
   - How-To Guides:
       - Overview: HowToGuides.md
       - Guided Setup: howto/GuidedSetup.md
+      - The New Interface: howto/NewInterface.md
       - Your Own AI (Ollama): howto/LocalAI.md
       - Which Scanner?: howto/ScannerRecommendations.md
       - HP Enterprise Printer: howto/HPPrinterSetup.md
