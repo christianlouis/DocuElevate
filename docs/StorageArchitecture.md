@@ -64,6 +64,7 @@ When a file name collision occurs in the `processed` directory, DocuElevate auto
 
 ### Features
 - **Zero-padded**: Always uses 4-digit format (`-0001`, not `-1`)
+- **Case-insensitive**: `Invoice.pdf` and `INVOICE.pdf` count as the same name, because Dropbox, OneDrive and Windows shares treat them as one file
 - **Automatic**: No user intervention required
 - **Deterministic**: Same base name always gets next available number
 - **Scalable**: Supports up to 10,000 variations of the same filename

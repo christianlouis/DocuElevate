@@ -317,6 +317,32 @@ class TestUniqueFilepathWithCounter:
         result = get_unique_filepath_with_counter(str(tmp_path), "document")
         assert result == str(tmp_path / "document-0001.pdf")
 
+    def test_get_unique_filepath_with_counter_ignores_case(self, tmp_path):
+        """A name that differs only in case is taken: Dropbox would replace the first file (#1823)."""
+        from app.utils.filename_utils import get_unique_filepath_with_counter
+
+        (tmp_path / "2022-07-25_Urkunde.pdf").touch()
+        (tmp_path / "2022-07-25_URKUNDE-0001.pdf").touch()
+
+        result = get_unique_filepath_with_counter(str(tmp_path), "2022-07-25_urkunde")
+        assert result == str(tmp_path / "2022-07-25_urkunde-0002.pdf")
+
+    def test_get_unique_filepath_with_counter_ignores_unicode_form(self, tmp_path):
+        """A composed and a decomposed umlaut are the same name."""
+        from app.utils.filename_utils import get_unique_filepath_with_counter
+
+        (tmp_path / "Verla\u0308ngerung.pdf").touch()
+
+        result = get_unique_filepath_with_counter(str(tmp_path), "Verl\u00e4ngerung")
+        assert result == str(tmp_path / "Verl\u00e4ngerung-0001.pdf")
+
+    def test_get_unique_filepath_with_counter_missing_directory(self, tmp_path):
+        """A directory that does not exist yet holds no names."""
+        from app.utils.filename_utils import get_unique_filepath_with_counter
+
+        result = get_unique_filepath_with_counter(str(tmp_path / "new"), "document")
+        assert result == str(tmp_path / "new" / "document.pdf")
+
     def test_get_unique_filepath_with_counter_multiple_collisions(self, tmp_path):
         """Test that counter increments correctly for multiple collisions"""
         from app.utils.filename_utils import get_unique_filepath_with_counter
