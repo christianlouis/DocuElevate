@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "lint": "eslint src",
     "type-check": "tsc --noEmit",
-    "test:mobile-auth": "node --test scripts/mobile-auth.test.mjs",
+    "test:mobile-auth": "node --test scripts/mobile-auth.test.mjs scripts/interface.test.mjs scripts/pending-answer.test.mjs",
     "test:share-extension": "node --test scripts/share-extension.test.mjs",
     "test:native-intent": "node --test scripts/native-intent.test.mjs",
     "test:document-scanner": "node --test scripts/document-scanner.test.mjs",
@@ -26,7 +26,9 @@
     "submit:ios": "eas submit --platform ios",
     "submit:android": "eas submit --platform android",
     "test:metadata": "node --test scripts/metadata.test.mjs",
-    "test:web-links": "node --test scripts/web-links.test.mjs"
+    "test:web-links": "node --test scripts/web-links.test.mjs",
+    "test:interface": "node --test scripts/interface.test.mjs",
+    "test:pending-answer": "node --test scripts/pending-answer.test.mjs"
   },
   "overrides": {
     "postcss": "8.5.23",

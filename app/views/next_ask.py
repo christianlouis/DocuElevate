@@ -43,7 +43,8 @@ def _who_question(db: Session, record: FileRecord, people: list[Person]) -> dict
     }
 
 
-def _context(db: Session, request: Request) -> dict[str, Any]:
+def ask_context(db: Session, request: Request) -> dict[str, Any]:
+    """Return the open questions. The iPhone app gets the same through ``/api/mobile/questions``."""
     owner_id = get_current_owner_id(request)
     people = tribe_people(db, owner_id)
     waiting, incomplete = letters_without_person(db, owner_id), incomplete_letters(db, request, owner_id)
@@ -67,4 +68,4 @@ def _context(db: Session, request: Request) -> dict[str, Any]:
 
 def next_ask_page(request: Request, db: Session) -> Response | None:
     """Return the question page, or ``None`` when this request gets the classic interface."""
-    return render_next_page(request, "ask.html", lambda: _context(db, request), db)
+    return render_next_page(request, "ask.html", lambda: ask_context(db, request), db)

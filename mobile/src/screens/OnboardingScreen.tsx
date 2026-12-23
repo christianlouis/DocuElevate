@@ -13,6 +13,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } fr
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ChoiceRow, ErrorBox, LabeledInput, LinkButton, PrimaryButton, colors } from "../components/FormControls";
 import { useAuth } from "../context/AuthContext";
+import { useInterface } from "../context/InterfaceContext";
 import { t, useLocale } from "../i18n";
 import api, { AuthCapabilities } from "../services/api";
 import { userMessage } from "../utils/errors";
@@ -27,6 +28,7 @@ export default function OnboardingScreen() {
   useLocale();
   const router = useRouter();
   const { user } = useAuth();
+  const { home } = useInterface();
   const [name, setName] = useState(user?.display_name || "");
   const [email, setEmail] = useState(user?.email || "");
   const [spaceMode, setSpaceMode] = useState<"personal" | "shared">("personal");
@@ -81,7 +83,7 @@ export default function OnboardingScreen() {
         terms_version: capabilities.terms_version,
         privacy_version: capabilities.privacy_version,
       });
-      router.replace("/(tabs)/");
+      router.replace(home);
     } catch (e) {
       setError(userMessage(e, "onboarding.failed"));
     } finally {

@@ -388,6 +388,26 @@ When a user selects a language on mobile the choice is:
 3. Import the new file in `mobile/src/i18n/index.ts`
 4. Add it to the `translations` object and `getSupportedLanguages()` array
 
+## New Interface
+
+The app has the start page, the question page and the Tribe compartments of the [new interface](NewInterface.md) beside
+its previous screens. It follows the same switch as the web: `UI_INTERFACE_MODE` for the instance, and
+**Profile > New interface** for the account, which also changes the web. Switching needs no new sign-in.
+
+**Ways back**
+
+1. **Account:** switch off *New interface* in the profile.
+2. **After a crash:** every new screen leaves a mark on the phone while it opens (`src/utils/interfaceGuard.ts`). If a
+   screen cannot be drawn, or the mark is still there on the next start, the app shows the previous screens and offers
+   *Try again*. A new app version gets a new chance by itself. Going to the background within the first five seconds
+   does not count as a crash.
+3. **Remotely:** `UI_INTERFACE_MODE=off` brings every app back to the previous screens the next time it is opened. No
+   app release is needed.
+
+An answer on the question screen is sent after ten seconds, with the next answer, or when you leave the screen or the
+app, so it can be undone until then (`src/utils/pendingAnswer.ts`). Search, upload, profile and the details of a letter
+are the previous screens. Inviting people and changing storages opens the web page.
+
 ## User Settings
 
 The **Profile** tab includes a **Settings** section where users can:
@@ -462,7 +482,9 @@ Returns the current user's profile, including the server-stored language prefere
   "email": "john@example.com",
   "avatar_url": "https://www.gravatar.com/avatar/...",
   "is_admin": false,
-  "preferred_language": "de"
+  "preferred_language": "de",
+  "interface": "classic",
+  "interface_switchable": false
 }
 ```
 

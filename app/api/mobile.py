@@ -32,6 +32,7 @@ from app.api.api_tokens import generate_api_token, hash_token
 from app.auth import require_login
 from app.database import get_db
 from app.models import ApiToken, MobileDevice
+from app.utils.ui_interface import MODE_OFF, account_interface, interface_mode
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,8 @@ class WhoAmIResponse(BaseModel):
     avatar_url: str | None
     is_admin: bool
     preferred_language: str | None
+    interface: str = Field(description="'classic' or 'next': the screens the app shows")
+    interface_switchable: bool = Field(description="Whether the account may choose its interface")
 
 
 # ---------------------------------------------------------------------------
@@ -363,4 +366,6 @@ async def whoami(
         "avatar_url": avatar_url,
         "is_admin": is_admin,
         "preferred_language": profile.preferred_language if profile else None,
+        "interface": account_interface(str(profile.preferred_interface or "") if profile else None),
+        "interface_switchable": interface_mode() != MODE_OFF,
     }

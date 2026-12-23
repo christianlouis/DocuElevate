@@ -16,11 +16,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
+import { useInterface } from "../context/InterfaceContext";
 import { useLocale, getSupportedLanguages, t } from "../i18n";
 import api from "../services/api";
 import { sendTestError } from "../services/crashReporting";
@@ -32,6 +34,8 @@ const DEFAULT_SERVER_URL = "https://app.docuelevate.org";
 export default function ProfileScreen() {
   const { user, signOut, baseUrl } = useAuth();
   const { lang, setLang } = useLocale();
+  const { name: interfaceName, switchable, choose } = useInterface();
+  const [switching, setSwitching] = useState(false);
 
   const effectiveBaseUrl = baseUrl || DEFAULT_SERVER_URL;
   const appVersion = Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "1.0.0";
@@ -51,6 +55,17 @@ export default function ProfileScreen() {
     api.setServerLanguage(code).catch(() => {
       // Network errors are non-critical – the local change is already applied.
     });
+  }
+
+  async function handleInterface(isNew: boolean) {
+    setSwitching(true);
+    try {
+      await choose(isNew ? "next" : "classic");
+    } catch (err: unknown) {
+      Alert.alert(t("common.error"), userMessage(err));
+    } finally {
+      setSwitching(false);
+    }
   }
 
   function handleSignOut() {
@@ -207,6 +222,21 @@ export default function ProfileScreen() {
             </Pressable>
           ))}
         </View>
+        {switchable && (
+          <View style={styles.interfaceRow}>
+            <View style={styles.interfaceText}>
+              <Text style={styles.rowLabel}>{t("next.interface")}</Text>
+              <Text style={styles.settingHint}>{t("next.interface_text")}</Text>
+            </View>
+            <Switch
+              value={interfaceName === "next"}
+              onValueChange={(value) => void handleInterface(value)}
+              disabled={switching}
+              trackColor={{ true: "#1e40af" }}
+              accessibilityLabel={t("next.interface")}
+            />
+          </View>
+        )}
       </View>
 
       {/* Legal & Privacy */}
@@ -297,6 +327,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#f9fafb",
   },
+  interfaceRow: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 60, marginTop: 16 },
+  interfaceText: { flex: 1 },
+  settingHint: { color: "#4b5563", fontSize: 14, lineHeight: 19, marginTop: 2 },
   emptyText: { color: "#6b7280", fontSize: 16 },
   profileCard: {
     alignItems: "center",

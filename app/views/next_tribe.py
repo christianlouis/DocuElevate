@@ -57,7 +57,8 @@ def _colors(cells: list[dict[str, Any]], chosen: dict[str, Any]) -> list[dict[st
     ]
 
 
-def _context(db: Session, request: Request) -> dict[str, Any]:
+def tribe_context(db: Session, request: Request) -> dict[str, Any]:
+    """Return the compartments. The iPhone app gets the same through ``/api/mobile/tribe``."""
     owner_id = str(get_current_owner_id(request))
     people = {str(one.user_id): one for one in tribe_people(db, owner_id)}
     tribes = _shared_tribes(db, owner_id)
@@ -121,4 +122,4 @@ def next_tribe_page(request: Request, db: Session) -> Response | None:
     """Return the page, or ``None`` for the classic interface and for an installation without accounts."""
     if get_current_owner_id(request) is None or set(request.query_params) - OWN_PARAMETERS:
         return None
-    return render_next_page(request, "tribe.html", lambda: _context(db, request), db)
+    return render_next_page(request, "tribe.html", lambda: tribe_context(db, request), db)

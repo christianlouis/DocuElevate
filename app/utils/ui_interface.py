@@ -43,6 +43,19 @@ def interface_mode() -> str:
     return mode if mode in INTERFACE_MODES else MODE_OFF
 
 
+def account_interface(choice: str | None) -> str:
+    """Return the interface of an account with *choice* saved in its profile, without a browser or session.
+
+    For the iPhone app, which has neither the ``/classic`` cookie nor ``?ui=classic``.
+    """
+    mode = interface_mode()
+    if mode == MODE_OFF:
+        return CLASSIC
+    if choice:
+        return NEXT if choice == NEXT else CLASSIC
+    return NEXT if mode == MODE_DEFAULT_NEW else CLASSIC
+
+
 def resolve_interface(request: Request) -> str:
     """Return ``"next"`` or ``"classic"`` for *request*.
 
