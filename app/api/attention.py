@@ -184,6 +184,19 @@ def _answer_channel(request: Request) -> str:
     return "app" if APP in scopes or request.headers.get("x-docuelevate-client") == "app" else "api"
 
 
+def _refuse_own_question(request: Request, db: Session, item_id: int) -> None:
+    """Refuse a limited token that may also ask questions: an assistant must not answer its own (#1563)."""
+    from app.models import AttentionItem
+    from app.utils.token_scopes import ALL, QUESTIONS_WRITE, request_token_scopes
+
+    scopes = request_token_scopes(request)
+    if scopes is None or ALL in scopes or QUESTIONS_WRITE not in scopes:
+        return
+    item = db.get(AttentionItem, item_id)
+    if item is not None and not item.agent_may_answer:
+        raise HTTPException(status_code=403, detail="A token that asks questions cannot answer them")
+
+
 @router.post("/items/{item_id}/answer")
 @require_login
 def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: DbSession) -> dict[str, Any]:
@@ -199,6 +212,7 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
     )
 
     owner_id, channel = get_current_owner_id(request), _answer_channel(request)
+    _refuse_own_question(request, db, item_id)
     try:
         item, result = answer_question(db, item_id, body.answer_key, owner_id, channel, body.text)
     except (NotFound, NotAllowed):
