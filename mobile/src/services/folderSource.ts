@@ -264,6 +264,8 @@ export async function uploadEntries(
         result.uploaded += 1;
         await deps.save(state);
       } catch (err) {
+        // The plan takes in nothing right now: the other files would be refused as well.
+        if ((err as { status?: unknown } | null)?.status === 402) throw err;
         result.failed += 1;
         const reason = rejectReason(err);
         if (reason) {

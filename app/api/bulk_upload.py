@@ -43,6 +43,7 @@ from app.utils.bulk_upload import (
     upload_root,
 )
 from app.utils.filename_utils import sanitize_filename
+from app.utils.i18n import detect_language
 from app.utils.tribe_inbox import document_scope
 from app.utils.upload_health import DISPATCHER_KEY, RECONCILER_KEY, SCHEDULER_KEY, freshness
 
@@ -333,7 +334,7 @@ def upload_file(
         from app.utils.subscription import QuotaExceeded, check_upload_allowed, get_user_tier_id
 
         try:
-            check_upload_allowed(db, owner, get_user_tier_id(db, owner))
+            check_upload_allowed(db, owner, get_user_tier_id(db, owner), locale=detect_language(request))
         except QuotaExceeded as exc:
             raise HTTPException(402, str(exc)) from exc
     filename = sanitize_filename(file.filename or "document") or "document"

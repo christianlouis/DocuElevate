@@ -21,6 +21,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { TribeSelector } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
 import { useInterface } from "../context/InterfaceContext";
 import { useLocale, getSupportedLanguages, t } from "../i18n";
@@ -222,6 +223,7 @@ export default function ProfileScreen() {
             </Pressable>
           ))}
         </View>
+        <TribeSelector />
         {switchable && (
           <View style={styles.interfaceRow}>
             <View style={styles.interfaceText}>

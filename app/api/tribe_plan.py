@@ -67,7 +67,7 @@ def set_active_tribe(request: Request, body: ActiveTribeUpdate, db: DbSession) -
     """Remember the Tribe to work in; ``null`` for all.
 
     New uploads on the web go to it and count for its package, and lists and search on the web show only its
-    documents. Existing documents do not move, and who may see them does not change.
+    documents. The app does the same by naming the Tribe it shows in the header ``X-DocuElevate-Tribe``. Existing documents do not move, and who may see them does not change.
     """
     user_id = _current_user_id(request)
     if body.tribe_id not in (None, personal_tribe_id(user_id)):

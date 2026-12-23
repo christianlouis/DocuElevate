@@ -566,14 +566,14 @@ class QuotaExceeded(Exception):
         self.current_value = current_value
 
 
-def _check_tribe_upload(db: Session, owner_id: str, subscription: TribeSubscription) -> None:
+def _check_tribe_upload(db: Session, owner_id: str, subscription: TribeSubscription, locale: str | None = None) -> None:
     """Raise :class:`QuotaExceeded` when the package of a Tribe takes no new documents right now (#1503)."""
     from app.models import UserProfile
     from app.utils.i18n import translate
     from app.utils.tribe_subscriptions import ENDED, fair_use
 
     profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
-    locale = profile.preferred_language if profile else None
+    locale = (profile.preferred_language if profile else None) or locale
     if subscription.status == ENDED and not subscription.free_of_charge:
         raise QuotaExceeded(
             translate("tribe_plan.upload_ended", locale), limit_type="tribe_ended", limit_value=0, current_value=0
@@ -591,11 +591,16 @@ def _check_tribe_upload(db: Session, owner_id: str, subscription: TribeSubscript
 
 
 def check_upload_allowed(
-    db: Session, owner_id: str | None, tier_id: str | None, source_integration_id: int | None = None
+    db: Session,
+    owner_id: str | None,
+    tier_id: str | None,
+    source_integration_id: int | None = None,
+    locale: str | None = None,
 ) -> None:
     """Raise :class:`QuotaExceeded` if this user is not allowed to upload another file.
 
-    Skipped entirely when *owner_id* or *tier_id* is ``None`` (single-user mode).
+    Skipped entirely when *owner_id* or *tier_id* is ``None`` (single-user mode). The message is in the language of
+    the profile, or in *locale* when none is chosen there.
 
     Enforcement model
     -----------------
@@ -624,7 +629,7 @@ def check_upload_allowed(
 
     subscription = billing_subscription(db, owner_id, source_integration_id)
     if subscription is not None:
-        _check_tribe_upload(db, owner_id, subscription)
+        _check_tribe_upload(db, owner_id, subscription, locale)
         return
 
     tier = get_tier(tier_id, db)
@@ -634,8 +639,10 @@ def check_upload_allowed(
     overage_factor: float = 1.0 + overage_percent / 100.0
 
     from app.models import UserProfile
+    from app.utils.i18n import translate
 
     profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+    locale = (profile.preferred_language if profile else None) or locale
     allow_overage: bool = bool(profile.allow_overage) if profile else False
     billing_cycle: str = (profile.subscription_billing_cycle if profile else None) or "monthly"
     period_start: datetime | None = profile.subscription_period_start if profile else None
@@ -647,8 +654,7 @@ def check_upload_allowed(
         count = get_lifetime_file_count(db, owner_id)
         if count >= enforcement_limit:
             raise QuotaExceeded(
-                f"Lifetime file limit of {lifetime_limit} reached for the {tier['name']} plan. "
-                "Please upgrade to continue processing documents.",
+                translate("subscription.lifetime_limit_reached", locale, limit=lifetime_limit, plan=tier["name"]),
                 limit_type="lifetime",
                 limit_value=lifetime_limit,
                 current_value=count,
@@ -667,9 +673,7 @@ def check_upload_allowed(
             cumulative_used = get_year_file_count(db, owner_id, period_start)
             if cumulative_used >= cumulative_budget:
                 raise QuotaExceeded(
-                    f"Annual document quota for the {tier['name']} plan has been reached. "
-                    "Unused monthly quota carries forward — your limit resets on your annual "
-                    "renewal date, or you can upgrade your plan.",
+                    translate("subscription.annual_limit_reached", locale, plan=tier["name"]),
                     limit_type="monthly",
                     limit_value=monthly_limit,
                     current_value=cumulative_used,
@@ -679,8 +683,7 @@ def check_upload_allowed(
             enforcement_limit = int(monthly_limit * overage_factor)
             if count >= enforcement_limit:
                 raise QuotaExceeded(
-                    f"Monthly file limit of {monthly_limit} reached for the {tier['name']} plan. "
-                    "Please upgrade your plan for more documents this month.",
+                    translate("subscription.monthly_limit_reached", locale, limit=monthly_limit, plan=tier["name"]),
                     limit_type="monthly",
                     limit_value=monthly_limit,
                     current_value=count,

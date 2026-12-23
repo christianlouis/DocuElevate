@@ -14,6 +14,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useTribes } from "../context/TribeContext";
 import { useAuth } from "../context/AuthContext";
 import { interfaceGuard, useInterface } from "../context/InterfaceContext";
 import { t } from "../i18n";
@@ -114,6 +115,8 @@ export function guarded(name: string, Screen: React.ComponentType) {
  */
 export function useScreenData<Data>(load: () => Promise<Data>) {
   const { refreshUser } = useAuth();
+  // The answer depends on the chosen Tribe, so another choice loads again.
+  const tribeId = useTribes().chosen?.id;
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,7 +133,8 @@ export function useScreenData<Data>(load: () => Promise<Data>) {
         if (err instanceof ApiError && err.status === 404) void refreshUser().catch(() => undefined);
       }
     },
-    [load, refreshUser]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [load, refreshUser, tribeId]
   );
 
   useFocusEffect(

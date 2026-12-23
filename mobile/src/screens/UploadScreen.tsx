@@ -25,13 +25,14 @@ import {
   View,
 } from "react-native";
 import { FolderSourceCard } from "../components/FolderSourceCard";
+import { TribeNote } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
 import { captureDocument, ensureLocalUri, pickFiles, pickPhotos } from "../services/documentInput";
 import { errorDetail, userMessage } from "../utils/errors";
 import { normalizeFileUri } from "../utils/normalizeUri";
 import api from "../services/api";
-import { useLocale, t } from "../i18n";
+import { getLanguage, useLocale, t } from "../i18n";
 
 /** Statuses that indicate processing has finished (no further polling needed). */
 const TERMINAL_STATUSES = new Set(["completed", "failed", "duplicate"]);
@@ -96,7 +97,7 @@ export default function UploadScreen() {
 
     try {
       const localUri = await ensureLocalUri(uri, filename);
-      const resp = await api.uploadFile(localUri, filename, mimeType);
+      const resp = await api.uploadFile(localUri, filename, mimeType, getLanguage());
       if (resp.status === "duplicate" && resp.duplicate_of) {
         // Server rejected the file as a known duplicate — mark as done and
         // set the server-side status to "duplicate" so it appears as a
@@ -149,7 +150,7 @@ export default function UploadScreen() {
 
     try {
       const localUri = await ensureLocalUri(item.uri, item.filename);
-      const resp = await api.uploadFile(localUri, item.filename, item.mimeType);
+      const resp = await api.uploadFile(localUri, item.filename, item.mimeType, getLanguage());
       if (resp.status === "duplicate" && resp.duplicate_of) {
         setUploads((prev) =>
           prev.map((u) =>
@@ -205,8 +206,7 @@ export default function UploadScreen() {
           } else if (item.originalFilename) {
             // Search for the file by name; it may not exist yet if the worker
             // hasn't started.
-            const files = await api.listFiles(1, 5, item.originalFilename);
-            const found = files.find((f) => f.original_filename === item.originalFilename);
+            const found = await api.findUpload(item.originalFilename);
             if (found) {
               setUploads((prev) =>
                 prev.map((u) =>
@@ -304,6 +304,8 @@ export default function UploadScreen() {
           <Text style={styles.actionLabel}>{t("upload.files")}</Text>
         </Pressable>
       </View>
+
+      <TribeNote about="upload" />
 
       {/* Phone folders and upload list */}
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>

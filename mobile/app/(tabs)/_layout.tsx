@@ -16,17 +16,21 @@ import { useAuth } from "../../src/context/AuthContext";
 import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
 import { FolderSourceProvider } from "../../src/context/FolderSourceContext";
 import { useInterface } from "../../src/context/InterfaceContext";
+import { TribeProvider } from "../../src/context/TribeContext";
 import { useShare } from "../../src/context/ShareContext";
 import { useLocale, t } from "../../src/i18n";
 import { BackButton, palette, ProfileButton } from "../../src/next/ui";
 
 export default function TabLayout() {
   const { isAuthenticated, user } = useAuth();
+  const ownerId = isAuthenticated ? user?.owner_id ?? null : null;
   return (
     <AttentionProvider enabled={isAuthenticated}>
-      <FolderSourceProvider ownerId={isAuthenticated ? user?.owner_id ?? null : null}>
-        <TabsWithAttention isAuthenticated={isAuthenticated} />
-      </FolderSourceProvider>
+      <TribeProvider ownerId={ownerId}>
+        <FolderSourceProvider ownerId={ownerId}>
+          <TabsWithAttention isAuthenticated={isAuthenticated} />
+        </FolderSourceProvider>
+      </TribeProvider>
     </AttentionProvider>
   );
 }

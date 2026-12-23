@@ -266,6 +266,16 @@
     "save_failed": "Saving did not work. Please try again.",
     "more_on_web": "More options on the web"
   },
+  "tribe": {
+    "choose": "Tribe en el que trabajas",
+    "choose_text": "También se aplica en la web. Lo que subas irá allí, y las listas y la búsqueda solo mostrarán sus documentos. Con «Todos los Tribes» lo ves todo y lo que subes se queda contigo.",
+    "all": "Todos los Tribes",
+    "upload_note": "Va a {tribe}. Una vez procesado, los miembros pueden verlo, salvo que sea privado.",
+    "upload_personal": "Se queda contigo: solo tú puedes verlo.",
+    "list_note": "Solo se muestran documentos de {tribe}.",
+    "change": "Abre tu perfil, donde puedes elegir otro Tribe",
+    "folders_personal": "Los documentos de las carpetas del teléfono se quedan contigo y no van al Tribe elegido."
+  },
   "next": {
     "load_failed": "No se pudo cargar.",
     "tab_post": "Correo",

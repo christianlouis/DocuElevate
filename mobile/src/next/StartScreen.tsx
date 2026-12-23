@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { TribeNote } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
 import { useAttention } from "../context/AttentionContext";
 import { t, useLocale } from "../i18n";
@@ -72,6 +73,7 @@ function StartScreen() {
               : t("next.week_none")}
         </Text>
         {!data.letters && <Button title={t("next.add_long")} onPress={() => router.navigate("/(tabs)/")} />}
+        <TribeNote about="list" onSky />
         <View style={styles.shelf}>
           {data.compartments.map(({ person, letters, total, new: fresh }) => {
             const { paper, ink, inside } = personColor(person.color);

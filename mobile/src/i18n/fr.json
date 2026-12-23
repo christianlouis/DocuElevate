@@ -266,6 +266,16 @@
     "save_failed": "Saving did not work. Please try again.",
     "more_on_web": "More options on the web"
   },
+  "tribe": {
+    "choose": "Tribe dans lequel vous travaillez",
+    "choose_text": "S’applique aussi sur le web. Les nouveaux envois y vont, et les listes et la recherche n’affichent que ses documents. Avec « Tous les Tribes », vous voyez tout et vos envois restent chez vous.",
+    "all": "Tous les Tribes",
+    "upload_note": "Va dans {tribe}. Une fois traité, les membres peuvent le voir, sauf s’il est privé.",
+    "upload_personal": "Reste chez vous : vous seul pouvez le voir.",
+    "list_note": "Seuls les documents de {tribe} sont affichés.",
+    "change": "Ouvre votre profil, où vous pouvez choisir un autre Tribe",
+    "folders_personal": "Les documents des dossiers du téléphone restent chez vous et ne vont pas dans le Tribe choisi."
+  },
   "next": {
     "load_failed": "Impossible de charger.",
     "tab_post": "Courrier",

@@ -326,6 +326,16 @@
     "rejected_too_large": "Datei ist zu groß",
     "rejected_more": "und {count} weitere"
   },
+  "tribe": {
+    "choose": "Tribe, in dem du arbeitest",
+    "choose_text": "Gilt auch im Web. Neue Uploads kommen dorthin, und Listen und Suche zeigen nur Dokumente von dort. Mit „Alle Tribes“ siehst du alles, und Uploads bleiben bei dir.",
+    "all": "Alle Tribes",
+    "upload_note": "Kommt zu {tribe}. Nach der Verarbeitung können es die Mitglieder sehen, außer es ist privat.",
+    "upload_personal": "Bleibt bei dir: Nur du kannst es sehen.",
+    "list_note": "Du siehst nur Dokumente aus {tribe}.",
+    "change": "Öffnet dein Profil, dort kannst du einen anderen Tribe wählen",
+    "folders_personal": "Dokumente aus Handy-Ordnern bleiben bei dir und kommen nicht in den gewählten Tribe."
+  },
   "next": {
     "load_failed": "Das konnte nicht geladen werden.",
     "tab_post": "Post",

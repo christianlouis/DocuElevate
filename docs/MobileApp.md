@@ -95,7 +95,7 @@ When developing with **Expo Go** the app does not have the `docuelevate://` cust
 
 The standalone iOS build includes a native DocuElevate share target (`org.docuelevate.mobile.share`). From Files, Mail, Safari, or Photos, share a PDF, attachment, selected text, or URL and choose DocuElevate. Mail text and selected text are rendered into uniquely named, wrapped and paginated PDFs; PDF attachments remain PDFs. The extension stages at most 10 items (50 MB per item, 100 MB total), preserves share-sheet order, and starts uploading to the direct HTTPS `/api/ui-upload` endpoint as soon as the items are staged (sharing to DocuElevate is the confirmation; there is no extra Upload button). Raw `.eml`/`message/rfc822` files are intentionally rejected before upload; share the mail text, share a PDF attachment, or print the mail as PDF and retry. The extension is offered for any shared data (files, PDFs shared as data, photos, text, links); selecting more than 10 items opens it with a message to pick at most 10. A share completes only after a queued response with a task ID or a duplicate receipt; redirects are refused.
 
-The extension shows the DocuElevate mark, the signed-in server and a list of the staged files with their sizes, with upload progress below. On success it briefly confirms the upload and closes; **Cancel** stops the upload, and failed items can be retried. Texts follow the device language (German or English; other languages fall back to English), because the extension cannot read the language chosen inside the app.
+The extension shows the DocuElevate mark, the signed-in server and a list of the staged files with their sizes, with upload progress below. If a Tribe is chosen, a line says where the upload goes. The extension asks the server for it while it prepares the files and waits at most five seconds; without an answer it shows no line and the upload stays in your personal space. On success it briefly confirms the upload and closes; **Cancel** stops the upload, and failed items can be retried. Texts follow the device language (German or English; other languages fall back to English), because the extension cannot read the language chosen inside the app.
 
 The same upload screen is also available as an action (`org.docuelevate.mobile.action`): in the share sheet's list of actions, below the app row, choose **In DocuElevate hochladen** / **Upload to DocuElevate** (shown with the DocuElevate folder glyph). It accepts files and attachments only (up to 10). If it is missing, scroll to **Edit Actions…** at the bottom of the share sheet and enable it there.
 
@@ -180,6 +180,27 @@ The **Files** tab shows each document's AI title, sender and document type (from
 `document_title`, `sender`, `document_type`) instead of the raw file name. The search box first queries the
 full-text index (`GET /api/search`, Meilisearch). If the index is not configured or finds nothing, it falls
 back to the file name and title search of `GET /api/files?search=`. The list reloads whenever the tab is opened.
+
+## The Tribe You Work In
+
+If you belong to a Tribe, **Profile → Settings** has the same selector as the menu on the web: **All Tribes**, your
+personal space and each of your Tribes. The choice is stored for your account, so changing it here changes it on the web
+and the other way round. The app asks for it whenever it is opened and when you open the profile. Without a Tribe the
+app shows nothing about it.
+
+- **Uploads** go to the chosen Tribe. A line on the upload screen and in the share extension says so. There is no extra
+  step. Phone folders send by themselves, so they do not follow the choice and stay in your personal space.
+- **Lists and search** show only documents of the chosen Tribe, with a line that says so. The questions under
+  *Needs you* still cover everything.
+- Members connected by a Tribe admin (without their own sign-in) have no selector.
+
+Every request names the Tribe the app shows, in the header `X-DocuElevate-Tribe`. The server checks the membership and
+uses that Tribe instead of the stored choice, so an upload goes where the label says even if the choice was changed on the
+web a moment ago. Requests with an API token but without the header, such as those of older app versions, are not
+limited, and their uploads stay in the personal space. The server ignores the header for tokens with limited scopes.
+
+If the server refuses an upload with HTTP 402, for example because the plan has ended, the app, the share extension and
+the phone-folder card show the reason the server gives.
 
 ## Uploading Documents
 
@@ -413,6 +434,7 @@ are the previous screens. Inviting people and changing storages opens the web pa
 The **Profile** tab includes a **Settings** section where users can:
 
 - **Change language**: Select from the supported languages (English, German, Spanish, French, Italian)
+- **Choose the Tribe to work in**, see [The Tribe You Work In](#the-tribe-you-work-in)
 - View server connection details
 - Access legal documents (Privacy Policy, Terms of Service, Imprint)
 - Sign out or delete their account
@@ -429,6 +451,7 @@ The backend exposes a dedicated `/api/mobile/` namespace:
 | `DELETE` | `/api/mobile/devices/{id}` | Bearer | Deactivate a device |
 | `GET` | `/api/mobile/whoami` | Bearer | Get current user profile (includes `preferred_language`) |
 | `POST` | `/api/i18n/language` | Bearer | Sync language preference to server |
+| `GET`, `PUT` | `/api/tribes/active` | Bearer | Read and choose the Tribe to work in |
 
 All other API endpoints (file upload, file listing, etc.) work with Bearer token authentication.
 

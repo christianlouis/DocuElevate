@@ -16,8 +16,11 @@ from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.api_tokens import hash_token
 from app.config import settings
 from app.models import (
+    QUARANTINE_TRIBE_ID,
+    ApiToken,
     DocumentMergeProposal,
     FileRecord,
     PrivacyRuleModel,
@@ -329,6 +332,86 @@ def test_upload_page_says_who_will_see_it(client: TestClient, tribes: Session, m
         assert ("Goes to Fam" in page) is (path == "/upload")
         _choose(tribes, "anna", personal_tribe_id("anna"))
         assert ("only you can see it" in client.get(path).text) is (path == "/upload")
+
+
+# ---------------------------------------------------------------------------
+# Apps with a token name the Tribe they show (#1843)
+# ---------------------------------------------------------------------------
+
+TRIBE_HEADER = "X-DocuElevate-Tribe"
+
+
+def _token(db: Session, user: str, scopes: str = '["*"]') -> dict[str, str]:
+    plain = f"de_test-{user}-{scopes}"
+    db.add(ApiToken(owner_id=user, name="app", token_hash=hash_token(plain), token_prefix=plain[:12], scopes=scopes))
+    db.commit()
+    return {"Authorization": f"Bearer {plain}"}
+
+
+def _upload(client: TestClient, headers: dict[str, str]) -> str | None:
+    with patch("app.api.files.process_document.delay", return_value=SimpleNamespace(id="t")) as delay:
+        answer = client.post(
+            "/api/ui-upload", headers=headers, files={"file": ("a.pdf", BytesIO(PDF), "application/pdf")}
+        )
+    assert answer.status_code == 200
+    return delay.call_args.kwargs.get("filing_tribe_id")
+
+
+def test_app_works_in_the_tribe_it_shows(client: TestClient, tribes: Session, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    _file(tribes, "mine")
+    _file(tribes, "family", tribe_id="fam")
+    _file(tribes, "bens", owner="ben", tribe_id="fam")
+    _file(tribes, "sports", tribe_id="club")
+    app = _token(tribes, "anna")
+    _choose(tribes, "anna", "club")  # changed on the web a moment ago; the app still shows "fam"
+    assert _titles(client, **app, **{TRIBE_HEADER: "fam"}) == {"family", "bens"}
+    assert _upload(client, {**app, TRIBE_HEADER: "fam"}) == "fam"
+    own = personal_tribe_id("anna")
+    assert _titles(client, **app, **{TRIBE_HEADER: own}) == {"mine"}
+    assert _upload(client, {**app, TRIBE_HEADER: own}) is None
+    # Older versions of the app do not name a Tribe and stay left out.
+    assert _titles(client, **app) == {"mine", "family", "bens", "sports"}
+    assert _upload(client, app) is None
+
+
+def test_header_does_not_open_other_tribes(client: TestClient, tribes: Session, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    _file(tribes, "sports", tribe_id="club")
+    _file(tribes, "bens", owner="ben")
+    ben = _token(tribes, "ben")
+    for foreign in ("club", personal_tribe_id("anna"), "unknown", QUARANTINE_TRIBE_ID):
+        assert _titles(client, **ben, **{TRIBE_HEADER: foreign}) == {"bens"}
+        assert _upload(client, {**ben, TRIBE_HEADER: foreign}) is None
+
+
+def test_limited_token_cannot_share_with_a_tribe(client: TestClient, tribes: Session, monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    assert _upload(client, {**_token(tribes, "anna", '["upload"]'), TRIBE_HEADER: "fam"}) is None
+
+
+def test_choice_of_the_app_and_the_web_is_the_same(client: TestClient, tribes: Session, monkeypatch):
+    app = _token(tribes, "anna")
+    assert client.put("/api/tribes/active", headers=app, json={"tribe_id": "fam"}).status_code == 200
+    _login(monkeypatch, "anna")
+    assert [t["tribe_id"] for t in client.get("/api/tribes/active").json()["tribes"] if t["active"]] == ["fam"]
+    client.put("/api/tribes/active", json={"tribe_id": "club"})
+    seen = client.get("/api/tribes/active", headers=app).json()["tribes"]
+    assert [t["tribe_id"] for t in seen if t["active"]] == ["club"]
+
+
+@pytest.mark.parametrize(("preferred", "expected"), [(None, "de"), ("en", "en")])
+def test_refused_upload_says_why_in_the_language_of_the_person(
+    client: TestClient, tribes: Session, monkeypatch, tmp_path, preferred: str | None, expected: str
+):
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    monkeypatch.setattr("app.utils.subscription.get_lifetime_file_count", lambda db, owner: 10**9)
+    monkeypatch.setattr("app.utils.i18n.translate", lambda key, locale=None, **kw: f"{locale}:{key}")
+    tribes.query(UserProfile).filter_by(user_id="anna").update({"preferred_language": preferred})
+    headers = {**_token(tribes, "anna"), "Accept-Language": "de"}
+    answer = client.post("/api/ui-upload", headers=headers, files={"file": ("a.pdf", BytesIO(PDF), "application/pdf")})
+    assert answer.status_code == 402
+    assert answer.json()["detail"] == f"{expected}:subscription.lifetime_limit_reached"
 
 
 # ---------------------------------------------------------------------------

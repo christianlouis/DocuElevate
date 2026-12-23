@@ -7,6 +7,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useTribes } from "../context/TribeContext";
 import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
 import { displayName, totalBytes, type FolderEntry, type RejectedFile, type SyncProgress } from "../services/folderSource";
 import { t } from "../i18n";
@@ -198,13 +199,14 @@ function FolderSection({ folder }: { folder: FolderView }) {
           <Text style={styles.link}>{t("folder.forget")}</Text>
         </Pressable>
       </View>
-      {folder.error ? <Text style={styles.error}>{t("folder.error", { detail: folder.error })}</Text> : null}
+      {folder.error ? <Text style={styles.error}>{folder.error}</Text> : null}
     </View>
   );
 }
 
 export function FolderSourceCard() {
   const { available, folders, add } = useFolderSource();
+  const { chosen } = useTribes();
   if (!available) return null;
 
   const pick = () => {
@@ -227,6 +229,7 @@ export function FolderSourceCard() {
       ) : (
         <>
           <Text style={styles.hint}>{t("folder.automatic")}</Text>
+          {chosen && !chosen.personal ? <Text style={styles.hint}>{t("tribe.folders_personal")}</Text> : null}
           {folders.map((folder) => (
             <FolderSection key={folder.id} folder={folder} />
           ))}

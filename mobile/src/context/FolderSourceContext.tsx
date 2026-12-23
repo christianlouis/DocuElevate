@@ -9,6 +9,8 @@ import { folderBridge } from "@docuelevate/folder-source";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { setBackgroundSync } from "../backgroundSync";
+import { t } from "../i18n";
+import { ApiError, userMessage } from "../utils/errors";
 import {
   bridgeKey,
   isRunning,
@@ -120,7 +122,13 @@ export function FolderSourceProvider({ ownerId, children }: { ownerId: string | 
           outcome = await job(deps);
           outcome.rejected = rejectedFiles(await deps.load());
         } catch (err) {
-          outcome = { error: err instanceof Error ? err.message : String(err) };
+          // 402 is an answer for the user, for example that the plan has ended. Everything else is about the folder.
+          outcome = {
+            error:
+              err instanceof ApiError && err.status === 402
+                ? userMessage(err)
+                : t("folder.error", { detail: err instanceof Error ? err.message : String(err) }),
+          };
         }
       });
       patch(owner, id, { ...outcome, busy: false, progress: null, waiting: false, scanned: null });
