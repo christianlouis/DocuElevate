@@ -33,7 +33,7 @@ If you started with an older version and still sign in as `admin`, you get the s
 | Workers and scheduler | six containers | one Celery worker for all queues, scheduler embedded |
 | Queue, locks, cache | Redis container | Redis inside the container, bound to `127.0.0.1`, never published |
 | Database | PostgreSQL | SQLite in `/data/db` (WAL mode, automatic backups in `/data/workdir/backups`) |
-| OCR | Tesseract | Tesseract (same) |
+| OCR | Tesseract | Tesseract, and phone photos a second time with [RapidOCR](ConfigurationGuide.md#rapidocr-self-hosted) |
 | AI | any provider | any provider; no language model is bundled, see [Local AI](#local-ai) |
 | Full-text search | Meilisearch | Built-in: **Documents** finds words in the name, the title and the recognised text. No ranking, typo tolerance or `/search` page. |
 | Similar documents, knowledge search | Qdrant | **off**. Exact duplicates are still available. |

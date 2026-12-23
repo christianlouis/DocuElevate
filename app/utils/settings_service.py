@@ -1155,6 +1155,25 @@ SETTING_METADATA = {
         "restart_required": False,
         "options": KNOWN_OCR_PROVIDERS,
     },
+    "ocr_photo_fallback": {
+        "category": "OCR Engines",
+        "description": (
+            "Read pages again with the local rapidocr engine when they are phone photos or Tesseract's text is "
+            "unusable. Needs onnxruntime (included in the lite image). Downloads 13 MB of models once."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "local_ocr_dir": {
+        "category": "OCR Engines",
+        "description": "Directory for the model files of the rapidocr engine. Default: <workdir>/models/ocr.",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     "scan_cleanup_enabled": {
         "category": "OCR Engines",
         "description": "Straighten, orient and trim scanner borders on image-only pages before OCR.",
@@ -4022,7 +4041,7 @@ SETTING_METADATA = {
     },
     "local_embedding_threads": {
         "category": "AI Services",
-        "description": "CPU threads for local embeddings; 0 lets onnxruntime decide. Default: 0.",
+        "description": "CPU threads for local embeddings and the rapidocr engine; 0 lets onnxruntime decide. Default: 0.",
         "type": "integer",
         "sensitive": False,
         "required": False,

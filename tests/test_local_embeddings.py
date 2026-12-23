@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import FileRecord
-from app.utils import local_embeddings, similarity
+from app.utils import local_embeddings, pinned_models, similarity
 
 WORDS = ["rechnung", "strom", "stadtwerke", "kuendigung", "vertrag", "versicherung", "passage", "query"]
 
@@ -121,7 +121,7 @@ def test_model_is_downloaded_once_from_the_pinned_revision_and_verified(fake_mod
         name = url.rsplit("/", 1)[-1]
         return _Response(fake_model[name])
 
-    with patch.object(local_embeddings.requests, "get", side_effect=fake_get):
+    with patch.object(pinned_models.requests, "get", side_effect=fake_get):
         directory = local_embeddings.ensure_model_files()
         local_embeddings.ensure_model_files()  # second call: files verified, nothing fetched
 
@@ -136,7 +136,7 @@ def test_tampered_download_is_rejected_and_not_kept(fake_model):
         data = fake_model[name]
         return _Response(data[:-1] + b"X")
 
-    with patch.object(local_embeddings.requests, "get", side_effect=fake_get):
+    with patch.object(pinned_models.requests, "get", side_effect=fake_get):
         with pytest.raises(local_embeddings.LocalEmbeddingError, match="Checksum"):
             local_embeddings.ensure_model_files()
     directory = local_embeddings.model_dir()
@@ -146,7 +146,7 @@ def test_tampered_download_is_rejected_and_not_kept(fake_model):
 def test_a_corrupted_file_on_disk_is_fetched_again(fake_model):
     directory = _place(fake_model)
     (directory / "tokenizer.json").write_bytes(b"broken")
-    with patch.object(local_embeddings.requests, "get", return_value=_Response(fake_model["tokenizer.json"])) as get:
+    with patch.object(pinned_models.requests, "get", return_value=_Response(fake_model["tokenizer.json"])) as get:
         local_embeddings.ensure_model_files()
     get.assert_called_once()
     assert (directory / "tokenizer.json").read_bytes() == fake_model["tokenizer.json"]
@@ -160,7 +160,7 @@ def test_local_embeddings_make_no_network_call(fake_model):
 
     with (
         patch.object(socket.socket, "connect", no_network),
-        patch.object(local_embeddings.requests, "get", no_network),
+        patch.object(pinned_models.requests, "get", no_network),
         patch.object(similarity, "_get_embedding_client", no_network),
         patch("app.utils.ai_consent.ensure_ai_allowed", no_network),
     ):

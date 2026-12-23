@@ -83,6 +83,8 @@ export UNOWNED_DOCS_VISIBLE_TO_ALL="${UNOWNED_DOCS_VISIBLE_TO_ALL:-false}"
 export EXTERNAL_HOSTNAME="${EXTERNAL_HOSTNAME:-localhost:8000}"
 export PUBLIC_BASE_URL="${PUBLIC_BASE_URL:-http://$EXTERNAL_HOSTNAME}"
 export CELERY_UPLOAD_QUEUE="${CELERY_UPLOAD_QUEUE:-upload_delivery}"
+# Phone photos: read them with the small local models that need onnxruntime, which this image has.
+export OCR_PHOTO_FALLBACK="${OCR_PHOTO_FALLBACK:-true}"
 export HOME_MODE="${HOME_MODE:-true}"
 export DOCUELEVATE_EDITION=lite
 export LITE_WORKER_CONCURRENCY="${LITE_WORKER_CONCURRENCY:-2}"

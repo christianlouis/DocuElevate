@@ -261,11 +261,13 @@ def process_with_ocr(
         if errors:
             logger.warning(f"[{task_id}] Some OCR providers failed: {'; '.join(errors)}")
 
+        photo_pages = sum(int(result.metadata.get("photo_pages", 0)) for result in results)
+        photo_note = f"; {photo_pages} page(s) read with the photo engine" if photo_pages else ""
         log_task_progress(
             task_id,
             "run_ocr_providers",
             "success",
-            f"{len(results)} of {len(providers)} OCR provider(s) succeeded",
+            f"{len(results)} of {len(providers)} OCR provider(s) succeeded{photo_note}",
             file_id=file_id,
         )
 

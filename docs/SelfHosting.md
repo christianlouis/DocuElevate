@@ -154,6 +154,7 @@ Everything it can contact, and when:
 | You installed and chose EasyOCR, first use | EasyOCR's download server | nothing, it downloads its models once |
 | You added a source or destination | that server | sign-in data and the documents for it |
 | Sign-in with Google, Microsoft, Apple, Dropbox or your own identity provider is set up | that provider | the sign-in |
+| First phone photo (one-container image, or `OCR_PHOTO_FALLBACK=true`) | `huggingface.co` | nothing, it downloads two models once (13 MB) |
 | `EMBEDDING_PROVIDER=local`, first use | `huggingface.co` | nothing, it downloads the model once |
 | Somebody uses the iPhone app with notifications | `exp.host` (Expo), then Apple | device token, title and text of the notification |
 | The Google Drive settings page is open | `apis.google.com` | your browser loads Google's file picker |

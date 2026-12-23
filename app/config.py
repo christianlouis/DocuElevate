@@ -317,6 +317,21 @@ class Settings(BaseSettings):
     # Azure or combine providers explicitly.
     # Example: OCR_PROVIDERS=azure,tesseract
     ocr_providers: str = "tesseract"
+    ocr_photo_fallback: bool = Field(
+        default=False,
+        description=(
+            "Read a page again with the local 'rapidocr' engine when it is a phone photo or the text from Tesseract "
+            "is unusable. Needs onnxruntime (requirements-local-ai.txt, included in the lite image, "
+            "where this is on). Default: false."
+        ),
+    )
+    local_ocr_dir: str | None = Field(
+        default=None,
+        description=(
+            "Directory for the downloaded models of the 'rapidocr' engine (13 MB). Defaults to <workdir>/models/ocr. "
+            "Put the files there yourself to run without internet access."
+        ),
+    )
     scan_cleanup_enabled: bool = True
     scan_cleanup_max_pages: int = 40
 
@@ -1807,7 +1822,7 @@ class Settings(BaseSettings):
         default=0,
         ge=0,
         le=64,
-        description="CPU threads for local embeddings. 0 lets onnxruntime decide. Default: 0.",
+        description="CPU threads for local embeddings and the rapidocr engine. 0 lets onnxruntime decide. Default: 0.",
     )
     local_near_duplicate_threshold: float = Field(
         default=0.95,

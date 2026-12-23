@@ -13,8 +13,6 @@ is already installed with LiteLLM.
 
 from __future__ import annotations
 
-import fcntl
-import hashlib
 import logging
 import os
 import threading
@@ -22,30 +20,18 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-import requests
-
 from app.config import settings
+from app.utils.pinned_models import ModelFile, PinnedModelError, fetch_pinned_files
 
 logger = logging.getLogger(__name__)
 
 Purpose = Literal["document", "query"]
 
-_DOWNLOAD_TIMEOUT = (10, 120)
-_CHUNK = 1024 * 1024
 # Inputs are cut by characters first so a huge OCR text is never tokenised in
 # full; 512 tokens of European text are well below this many characters.
 _MAX_INPUT_CHARS = 6000
 # Small batches keep the activation memory low on 4 GB machines (about +100 MB at 4 x 450 tokens).
 _BATCH = 4
-
-
-@dataclass(frozen=True)
-class ModelFile:
-    """One file of a pinned model with its expected checksum."""
-
-    path: str
-    sha256: str
-    size: int
 
 
 @dataclass(frozen=True)
@@ -124,44 +110,8 @@ def model_dir(spec: LocalModelSpec | None = None) -> Path:
     return Path(base) / spec.name / spec.revision[:12]
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(_CHUNK), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_ok(path: Path, expected: ModelFile) -> bool:
-    return path.is_file() and path.stat().st_size == expected.size and _sha256(path) == expected.sha256
-
-
-def _download(spec: LocalModelSpec, item: ModelFile, target: Path) -> None:
-    url = f"https://huggingface.co/{spec.repo}/resolve/{spec.revision}/{item.path}"
-    partial = target.with_name(target.name + ".part")
-    digest = hashlib.sha256()
-    written = 0
-    logger.info("Downloading local embedding model file %s (%d bytes)", item.path, item.size)
-    with requests.get(url, stream=True, timeout=_DOWNLOAD_TIMEOUT) as response:
-        if response.status_code != 200:
-            raise LocalEmbeddingError(f"Model download of {item.path} returned HTTP {response.status_code}")
-        with partial.open("wb") as handle:
-            for block in response.iter_content(_CHUNK):
-                written += len(block)
-                if written > item.size:
-                    break
-                digest.update(block)
-                handle.write(block)
-    if written != item.size or digest.hexdigest() != item.sha256:
-        partial.unlink(missing_ok=True)
-        raise LocalEmbeddingError(f"Checksum mismatch for downloaded model file {item.path}")
-    os.replace(partial, target)
-
-
 def ensure_model_files(spec: LocalModelSpec | None = None) -> Path:
     """Make sure every file of ``spec`` is present and verified; download what is missing.
-
-    A file lock keeps parallel workers from downloading the same file twice.
 
     Returns:
         The model directory.
@@ -170,22 +120,10 @@ def ensure_model_files(spec: LocalModelSpec | None = None) -> Path:
         LocalEmbeddingError: When a file cannot be downloaded or fails its checksum.
     """
     spec = spec or current_spec()
-    directory = model_dir(spec)
-    directory.mkdir(parents=True, exist_ok=True)
-    with (directory / ".lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            for item in spec.files:
-                target = directory / Path(item.path).name
-                if _file_ok(target, item):
-                    continue
-                if target.exists():
-                    logger.warning("Local embedding model file %s failed verification; fetching again", target.name)
-                    target.unlink()
-                _download(spec, item, target)
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
-    return directory
+    try:
+        return fetch_pinned_files(spec.repo, spec.revision, spec.files, model_dir(spec))
+    except PinnedModelError as exc:
+        raise LocalEmbeddingError(str(exc)) from exc
 
 
 class LocalEmbedder:
