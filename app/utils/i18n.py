@@ -205,6 +205,12 @@ def translate(key: str, locale: str | None = None, **kwargs: Any) -> str:
     return value
 
 
+def translation_group(prefix: str, locale: str | None = None) -> dict[str, str]:
+    """Return every translation below *prefix* (without the prefix), for scripts that render text themselves."""
+    keys = [key for key in _load_translations(DEFAULT_LANGUAGE) if key.startswith(prefix)]
+    return {key.removeprefix(prefix): translate(key, locale) for key in keys}
+
+
 # ---------------------------------------------------------------------------
 # Language detection
 # ---------------------------------------------------------------------------

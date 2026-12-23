@@ -4,6 +4,11 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
 
+// The texts come from the translation file, as in the page; German is checked here.
+const texts = locale => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(require('node:path').join(__dirname, `../../translations/${locale}.json`), 'utf8')))
+  .filter(([key]) => key.startsWith('upload_queue.')).map(([key, value]) => [key.slice('upload_queue.'.length), value]));
+const GERMAN = texts('de');
+
 function helpers(overrides = {}) {
   const context = { window: { addEventListener() {}, uploadQueueTestMode: true }, navigator: {}, document: { getElementById() { return null; } }, console, crypto: { randomUUID: () => 'test-uuid', subtle: crypto.webcrypto.subtle }, WebSocket: class {}, location: { protocol: 'http:', host: 'localhost' }, setTimeout, clearTimeout, setInterval, clearInterval, ...overrides };
   vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, 'upload-bulk.js'), 'utf8'), context);
@@ -33,6 +38,7 @@ function controller(overrides = {}) {
     ...contextOverrides
   };
   vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, 'upload-controller-worker.js'), 'utf8'), context);
+  context.GERMAN = GERMAN; vm.runInContext('config = { messages: GERMAN }', context);
   return { api: context.self.__uploadControllerTest, messages, worker: context.self };
 }
 
@@ -134,7 +140,7 @@ function modernAdapter(onServiceWorkerMessage) {
     );
   } };
   const context = {
-    window: { uploadConfig: { concurrency: 3 }, confirm: () => true, addEventListener(type, listener) { listeners[type] = listener; } },
+    window: { uploadConfig: { concurrency: 3, messages: GERMAN }, confirm: () => true, addEventListener(type, listener) { listeners[type] = listener; } },
     document: { getElementById(id) { return elements[id] || null; }, createElement() { return new Element(); } },
     navigator: { serviceWorker: { controller: serviceWorkerController, async register() { return { active: { state: 'activated' } }; }, ready: Promise.resolve() }, storage: { async persist() { return true; }, async persisted() { return true; }, async estimate() { return { usage: 1024, quota: 4096 }; } } },
     Worker: FakeWorker, crypto: { randomUUID: (() => { let id = 0; return () => `adapter-${++id}`; })() }, console, setTimeout, clearTimeout, MessageChannel: require('node:worker_threads').MessageChannel,
@@ -151,20 +157,20 @@ test('modern adapter keeps an empty restored queue hidden, honors minimize, and 
   adapter.listeners.DOMContentLoaded();
   for (let i = 0; i < 5; i++) await flush();
   const worker = adapter.workers[0];
-  assert.equal(worker.url, '/static/js/upload-controller-worker.js?v=queue-actions-3');
+  assert.equal(worker.url, '/static/js/upload-controller-worker.js?v=upload-i18n-1');
   assert.ok(worker.messages.some(message => message.type === 'init'));
-  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', queue: [], total: 0, complete: 0 });
+  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', restored: true, queue: [], total: 0, complete: 0 });
   assert.equal(adapter.elements.globalUploadQueue.classList.contains('hidden'), true);
-  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 1, needsFiles: 1, complete: 0 });
+  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', restored: true, queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 1, needsFiles: 1, complete: 0 });
   assert.equal(adapter.elements.globalUploadQueue.classList.contains('hidden'), false);
   assert.match(adapter.elements.globalUploadQueueSummary.textContent, /1 insgesamt/);
   assert.match(adapter.elements.globalUploadQueueRows.children[0].textContent, /Originaldatei erneut auswählen/);
   adapter.elements.globalUploadQueueMinimize.dispatch('click');
   worker.emit({ type: 'status', message: 'Upload-Queue aktualisiert.', queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 1, needsFiles: 1, complete: 0 });
   assert.equal(adapter.elements.globalUploadQueue.classList.contains('hidden'), true);
-  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 1, needsFiles: 1, complete: 0 });
+  worker.emit({ type: 'status', message: 'Queue wiederhergestellt.', restored: true, queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 1, needsFiles: 1, complete: 0 });
   assert.equal(adapter.elements.globalUploadQueue.classList.contains('hidden'), true);
-  worker.emit({ type: 'status', message: '1 Datei zur Upload-Queue hinzugefügt.', queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 2, needsFiles: 1, complete: 0 });
+  worker.emit({ type: 'status', message: '1 Datei zur Upload-Queue hinzugefügt.', added: true, queue: [{ name: 'scan.pdf', state: 'needs_files' }], total: 2, needsFiles: 1, complete: 0 });
   assert.equal(adapter.elements.globalUploadQueue.classList.contains('hidden'), false);
   const reselected = { name: 'scan.pdf', type: 'application/pdf', size: 2, lastModified: 1 };
   adapter.elements.globalUploadQueueFileInput.files = [reselected];
@@ -202,7 +208,7 @@ test('modern adapter starts one controller even if the base script is accidental
 
 test('adapter precheck skips unsupported files before worker add and forwards explicit override', async () => {
   const adapter = modernAdapter();
-  adapter.window.uploadConfig = {
+  adapter.window.uploadConfig = { messages: GERMAN,
     allowedExtensions: ['.pdf', '.jpg', '.png', '.gif'],
     allowedMimeTypes: ['application/pdf', 'image/jpeg', 'image/png', 'image/gif'],
     maxFileSize: 10,
@@ -235,7 +241,7 @@ test('adapter precheck skips unsupported files before worker add and forwards ex
 test('a disabled converter skips Office files without offering or accepting an override', async () => {
   const adapter = modernAdapter();
   const reason = 'translated conversion error';
-  adapter.window.uploadConfig = {
+  adapter.window.uploadConfig = { messages: GERMAN,
     allowedExtensions: ['.pdf', '.jpg'],
     allowedMimeTypes: ['application/pdf', 'image/jpeg'],
     conversionExtensions: ['.docx'],
@@ -336,7 +342,7 @@ test('controller reports a valid 6000-file drop before delayed restore or batch 
     if (message.op === 'listBatches') { holdRestore = respond; return; }
     respond(true);
   } });
-  worker.onmessage({ data: { type: 'init', config: { maxFileSize: 1024 }, owner: 'test-owner' } });
+  worker.onmessage({ data: { type: 'init', config: { messages: GERMAN, maxFileSize: 1024 }, owner: 'test-owner' } });
   worker.onmessage({ data: { type: 'add', files: Array.from({ length: 6000 }, (_, index) => ({ name: `${index}.pdf`, type: 'application/pdf', size: 1, lastModified: index })) } });
   const immediate = messages.find(message => message.type === 'status' && /hinzugefügt/.test(message.message));
   assert.equal(immediate.total, 6000);
@@ -386,7 +392,7 @@ test('controller ignores hostile or unknown action names', () => {
 test('controller exposes disjoint queue counters and archives only terminal local rows', async () => {
   const operations = [];
   const { api, worker } = controller({ swResults: { listBatches: [] }, onSW(message, respond) { operations.push(message); respond(message.op === 'listBatches' ? [] : ['done', 'duplicate']); } });
-  worker.onmessage({ data: { type: 'init', config: {}, owner: 'test-owner' } });
+  worker.onmessage({ data: { type: 'init', config: { messages: GERMAN }, owner: 'test-owner' } });
   await new Promise(resolve => setImmediate(resolve));
   api.state().queue.push(
     { key: 'waiting', state: 'accepted', fileId: 1 },
@@ -406,7 +412,7 @@ test('controller exposes disjoint queue counters and archives only terminal loca
 test('completed archive kind survives the controller, adapter, and service-worker handoff', async () => {
   const operations = [];
   const { api, worker: controllerWorker } = controller({ onSW(message, respond) { operations.push(message); respond(message.op === 'listBatches' ? [] : ['done']); } });
-  controllerWorker.onmessage({ data: { type: 'init', config: {}, owner: 'test-owner' } });
+  controllerWorker.onmessage({ data: { type: 'init', config: { messages: GERMAN }, owner: 'test-owner' } });
   await flush();
   api.state().queue.push({ key: 'done', state: 'complete', fileId: 9 });
   await api.archiveEligible();
@@ -424,7 +430,7 @@ test('completed archive kind survives the controller, adapter, and service-worke
 
 test('retry keeps server-accepted failures untouched and reselects local failures', async () => {
   const { api, worker } = controller({ swResults: { listBatches: [], putMany: true } });
-  worker.onmessage({ data: { type: 'init', config: {}, owner: 'test-owner' } });
+  worker.onmessage({ data: { type: 'init', config: { messages: GERMAN }, owner: 'test-owner' } });
   await new Promise(resolve => setImmediate(resolve));
   api.state().queue.push(
     { key: 'server-failed', batchId: 'b1', state: 'failed', fileId: 44, error: 'OCR failed' },
@@ -629,7 +635,7 @@ test('controller accepts a second drop while the first batch upload is pending',
     assert.fail(`controller did not reach expected state: ${messages.map(message => message.message).filter(Boolean).join('; ')}`);
   }
   try {
-    worker.onmessage({ data: { type: 'init', config: { concurrency: 2 }, owner: 'test-owner' } });
+    worker.onmessage({ data: { type: 'init', config: { messages: GERMAN, concurrency: 2 }, owner: 'test-owner' } });
     await new Promise(resolve => setImmediate(resolve));
     worker.onmessage({ data: { type: 'add', files: [file('first.pdf')] } });
     await waitFor(() => releaseFirst);
