@@ -613,9 +613,7 @@ def _sync_tribe_package(db: Session, etype: str, data: Any) -> bool:
     if plan_id and state == tribe_subscriptions.ACTIVE:
         package.plan_id = plan_id
         package.billing_cycle = billing_cycle
-    if state == tribe_subscriptions.ACTIVE and package.status != state:
-        package.period_start = datetime.now(timezone.utc)
-    package.status = state
+    tribe_subscriptions.set_status(package, state)
     # A finished subscription cannot be paid again, so the next checkout starts a new one.
     finished = etype.endswith("deleted")
     package.stripe_subscription_id = None if finished else subscription_id or package.stripe_subscription_id
