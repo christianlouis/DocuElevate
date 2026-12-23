@@ -211,7 +211,7 @@ def _working_tribes(request: Request, owner_id: str | None) -> list[dict]:
         return []
     try:
         with SessionLocal() as db:
-            return working_tribes(db, owner_id, detect_language(request))
+            return working_tribes(db, owner_id, detect_language(request), request)
     except Exception:  # noqa: BLE001 — a page must render without the switch when the DB is busy
         logger.debug("Could not load the Tribes to work in")
         return []

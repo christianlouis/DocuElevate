@@ -37,8 +37,17 @@ def chosen_tribe_id(db: Session, owner_id: str | None) -> str | None:
     """Return the Tribe *owner_id* works in, or ``None`` for "all Tribes". A Tribe they left no longer counts."""
     if not settings.multi_user_enabled or not owner_id:
         return None
-    chosen = db.query(UserProfile.active_tribe_id).filter(UserProfile.user_id == owner_id).scalar()
-    return str(chosen) if is_member(db, chosen, owner_id) else None
+    # One query, because every list and the start page ask for it.
+    membership = and_(
+        TribeMembership.tribe_id == UserProfile.active_tribe_id, TribeMembership.user_id == UserProfile.user_id
+    )
+    chosen = (
+        db.query(UserProfile.active_tribe_id)
+        .join(TribeMembership, membership)
+        .filter(UserProfile.user_id == owner_id, UserProfile.active_tribe_id != QUARANTINE_TRIBE_ID)
+        .first()
+    )
+    return str(chosen[0]) if chosen else None
 
 
 def _has_token(request: Request) -> bool:
@@ -55,7 +64,17 @@ def tribe_in_view(db: Session, request: Request) -> str | None:
     """Return the Tribe that lists, search and uploads of this request are limited to, or ``None`` for all."""
     if not settings.multi_user_enabled or _has_token(request):
         return None
-    return chosen_tribe_id(db, get_current_owner_id(request))
+    return choice_of_request(db, request, get_current_owner_id(request))
+
+
+def choice_of_request(db: Session, request: Request, owner_id: str | None) -> str | None:
+    """Return :func:`chosen_tribe_id`, asked once per request: a page needs it for its list and for the menu."""
+    known = getattr(request.state, "chosen_tribe", None)
+    if isinstance(known, tuple) and known[0] == owner_id:
+        return known[1]
+    chosen = chosen_tribe_id(db, owner_id)
+    request.state.chosen_tribe = (owner_id, chosen)
+    return chosen
 
 
 def apply_tribe_view(query: Query, request: Request) -> Query:
@@ -117,10 +136,12 @@ def choose_tribe(db: Session, owner_id: str, tribe_id: str | None) -> None:
     profile.active_tribe_id = tribe_id
 
 
-def working_tribes(db: Session, owner_id: str | None, locale: str) -> list[dict[str, Any]]:
+def working_tribes(
+    db: Session, owner_id: str | None, locale: str, request: Request | None = None
+) -> list[dict[str, Any]]:
     """Return the Tribes a person can work in, the chosen one marked. No mark means all Tribes.
 
-    Empty for somebody who only has their personal space.
+    Empty for somebody who only has their personal space. Pass *request* to reuse the choice it already looked up.
     """
     if not settings.multi_user_enabled or not owner_id:
         return []
@@ -136,7 +157,7 @@ def working_tribes(db: Session, owner_id: str | None, locale: str) -> list[dict[
         return []
     # Invited people get their personal space with the first document; it can be chosen before.
     names.setdefault(own, translate("tribes.personal_space", locale))
-    chosen = chosen_tribe_id(db, owner_id)
+    chosen = choice_of_request(db, request, owner_id) if request is not None else chosen_tribe_id(db, owner_id)
     tribes = [
         {"tribe_id": key, "name": name, "active": key == chosen, "personal": key == own} for key, name in names.items()
     ]
