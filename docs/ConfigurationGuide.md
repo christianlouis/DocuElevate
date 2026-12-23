@@ -473,6 +473,17 @@ under `/account/sftp`; every finished upload becomes that user's document. How-t
 | `SFTP_INTAKE_HOST_KEY_PATH` | Private host key; created (RSA 3072) on first start. Keep it. | `WORKDIR/sftp-intake-host-key` |
 | `SFTP_INTAKE_MAX_FILE_MB` | Largest single upload in MB; bigger uploads are cut off and discarded. | `500` |
 
+### Own mail addresses
+
+Users choose an address under `/account/mail-address`; a mail provider receives the mail and delivers it to
+`POST /api/inbound/mail/{provider}`. How-to: [Own mail address with Postmark](howto/InboundMail.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `INBOUND_MAIL_ADDRESS_PATTERN` | Form of all addresses, with `{name}` for the user's part, e.g. `{name}@inbox.example.com` or `0123abcd+{name}@inbound.postmarkapp.com`. | *(empty: feature off)* |
+| `INBOUND_MAIL_SECRET` | Shared secret the provider sends with every mail, at least 16 characters. If it is missing or shorter, the endpoint answers 503. | *(empty)* |
+| `INBOUND_MAIL_MAX_MB` | Largest request a provider may send, in MB. Also raise the body limit of your reverse proxy for `/api/inbound/mail/`. | `110` |
+
 ### Bank accounts over FinTS
 
 Users connect their own bank and fetch transactions, read-only. How-to: [Connect your bank](howto/BankConnections.md).

@@ -1382,6 +1382,7 @@ def fetch_attachments_and_enqueue(
     effective_extensions: frozenset[str] | None = None,
     ingestion_prefix: str | None = None,
     background: bool = False,
+    inbound_mail_id: int | None = None,
 ):
     """
     Extracts attachments from the email and processes only allowed file types.
@@ -1404,6 +1405,7 @@ def fetch_attachments_and_enqueue(
                   ``convert_to_pdf`` for multi-tenant attribution.
         effective_mime_types: Pre-computed frozenset of allowed MIME type strings.
         effective_extensions: Pre-computed frozenset of allowed file extension strings.
+        inbound_mail_id: The stored mail the documents belong to (#1557), for mails that came over HTTP.
 
     Returns True if at least one allowed attachment was processed.
     """
@@ -1505,6 +1507,8 @@ def fetch_attachments_and_enqueue(
                 mime_type=mime_type,
                 is_pdf=is_pdf,
             )
+            if inbound_mail_id is not None:
+                prepare_kwargs["inbound_mail_id"] = inbound_mail_id
             prepare_imap_attachment(**prepare_kwargs, background=background)
         else:
             # Direct callers also need collision-free paths; scheduled imports

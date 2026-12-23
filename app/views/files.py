@@ -431,6 +431,7 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "scan_archive_available": scan_archive_available,
+                "mail_available": _mail_available(db, request, file_id),
                 "failure": failure,
                 "pdf_protection": pdf_protection,
                 "status": status,
@@ -450,6 +451,14 @@ def file_summary_page(request: Request, file_id: int, db: Session = Depends(get_
         return templates.TemplateResponse(
             "file_summary.html", {"request": request, "file": None, "error": True}, status_code=500
         )
+
+
+def _mail_available(db: Session, request: Request, file_id: int) -> bool:
+    """Whether the current user can download the mail the document arrived with (#1557)."""
+    from app.services.inbound_mail import mail_of_document
+    from app.utils.user_scope import get_current_owner_id
+
+    return mail_of_document(db, file_id, get_current_owner_id(request)) is not None
 
 
 @router.get("/files/{file_id}/detail")
@@ -539,6 +548,7 @@ def file_view_page(request: Request, file_id: int, db: Session = Depends(get_db)
                 "original_file_exists": original_file_exists,
                 "processed_file_exists": processed_file_exists,
                 "step_summary": step_summary,
+                "mail_available": _mail_available(db, request, file_id),
                 "pipeline_info": pipeline_info,
                 **owner_ctx,
             },

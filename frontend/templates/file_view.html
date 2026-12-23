@@ -331,6 +331,11 @@
             <i class="fas fa-download" aria-hidden="true"></i> Download (original)
           </a>
           {% endif %}
+          {% if mail_available %}
+          <a href="/api/files/{{ file.id }}/mail" class="action-btn btn-secondary">
+            <i class="fas fa-envelope" aria-hidden="true"></i> {{ _("mail_address.download_mail") }}
+          </a>
+          {% endif %}
           {% if processed_file_exists %}
           <a href="/api/files/{{ file.id }}/preview?version=processed" target="_blank" class="action-btn btn-secondary">
             <i class="fas fa-external-link-alt" aria-hidden="true"></i> Open processed

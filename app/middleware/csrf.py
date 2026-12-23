@@ -24,6 +24,7 @@ Exempt paths (CSRF is not checked even for state-changing methods):
 - ``/api/qr-auth/claim`` – Called by the unauthenticated mobile app; the
   cryptographically-random, single-use challenge token provides equivalent
   protection.
+- ``/api/inbound/mail/…`` – Called by mail providers; protected by the shared secret.
 - ``/a/<token>`` – answer links without a session; the routes check their own token.
 """
 
@@ -58,6 +59,10 @@ CSRF_EXEMPT_PATHS = {
     "/revoke",
 }
 
+
+# Incoming mail (#1557): called by mail providers without a browser session. The routes never look at the session;
+# they accept only the shared secret.
+CSRF_EXEMPT_PREFIX = "/api/inbound/mail/"
 
 APPLE_CALLBACK_PATH = "/social-callback/apple"
 
@@ -125,6 +130,9 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         # Apple's answer is a cross-site POST without our cookie. Writing a token here would replace the visitor's
         # session, so this path stays session-free; the callback it redirects to checks the OAuth state.
         if request.method == "POST" and request.url.path == APPLE_CALLBACK_PATH:
+            return await call_next(request)
+
+        if request.url.path.startswith(CSRF_EXEMPT_PREFIX):
             return await call_next(request)
 
         if ANSWER_LINK_PATH.fullmatch(request.url.path):

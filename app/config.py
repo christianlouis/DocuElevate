@@ -1166,6 +1166,26 @@ class Settings(BaseSettings):
     sftp_intake_max_file_mb: int = Field(
         default=500, ge=1, description="Largest file one SFTP upload may write, in MB. Bigger uploads are cut off."
     )
+    inbound_mail_address_pattern: str | None = Field(
+        default=None,
+        description=(
+            "Form of the mail addresses users can choose for their documents (#1557), with {name} for their part, "
+            "for example {name}@inbox.example.com or 0123abcd+{name}@inbound.postmarkapp.com."
+        ),
+    )
+    inbound_mail_secret: str | None = Field(
+        default=None,
+        description=(
+            "Shared secret (at least 16 characters) the mail provider sends with every incoming mail. Without it "
+            "/api/inbound/mail answers 503."
+        ),
+    )
+    inbound_mail_max_mb: int = Field(
+        default=110,
+        ge=1,
+        le=500,
+        description="Largest request a mail provider may send, in MB. Attachments grow by a third in transit.",
+    )
     trash_retention_days: int = Field(
         default=30,
         ge=1,
