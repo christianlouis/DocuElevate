@@ -13,7 +13,7 @@ from tests.browser import launch_browser
 from tests.next_pages import make_tribe, open_page, signed_in
 
 ROOT = Path(__file__).resolve().parent.parent
-CSS = (ROOT / "frontend" / "static" / "next" / "app.css").read_text(encoding="utf-8")
+CSS = (ROOT / "frontend" / "static" / "next" / "frame.css").read_text(encoding="utf-8")
 
 
 def _tokens(selector: str) -> dict[str, str]:
@@ -192,7 +192,10 @@ class TestComponentsPage:
         page = browser.new_context().new_page()
         page.route("**/*", lambda route: route.abort())
         page.route("https://app.test/", lambda route: route.fulfill(body=html, content_type="text/html"))
-        source = (ROOT / "frontend/static/next/app.js").read_bytes()
-        page.route("**/app.js*", lambda route: route.fulfill(body=source, content_type="text/javascript"))
+        for name in ("frame.js", "app.js"):
+            source = (ROOT / "frontend/static/next" / name).read_text(encoding="utf-8")
+            page.route(
+                f"**/{name}*", lambda route, _, body=source: route.fulfill(body=body, content_type="text/javascript")
+            )
         page.goto("https://app.test/")
         assert page.locator("#ui-rescue").is_visible()

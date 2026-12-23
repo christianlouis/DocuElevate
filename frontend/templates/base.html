@@ -1,7 +1,10 @@
+{# ``ui_frame`` (app/views/base.py): show this page with the header, menu and colours of the new interface (#1858).
+   A page that keeps the classic frame there as well sets ``classic_frame``. #}
+{% set new_frame = ui_frame and not classic_frame %}
 <!DOCTYPE html>
 <html lang="{{ current_locale | default('en') }}"
       data-color-scheme-default="{{ ui_default_color_scheme | default('system') }}"
-      data-theme="{{ ui_theme | default('docuelevate') }}"
+      data-theme="{{ 'next' if new_frame else ui_theme | default('docuelevate') }}"
       data-theme-default="{{ ui_theme | default('docuelevate') }}"
       data-theme-account="{{ ui_account_design | default('') }}"
       data-color-scheme-account="{{ ui_account_color_scheme | default('') }}"
@@ -9,7 +12,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>{% block title %}DocuElevate{% endblock %}</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0{% if new_frame %}, viewport-fit=cover{% endif %}" />
     <!-- Anti-flash dark mode script: runs before CSS/JS to prevent white flash -->
     <script>
       // Anti-flash: apply design and colour scheme before the first paint.
@@ -30,13 +33,14 @@
         if (scheme === 'dark' || (scheme === 'system' && prefersDark)) {
           root.classList.add('dark');
         }
-        if (!signedIn && storedTheme && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
+        if (!signedIn && {% if new_frame %}false && {% endif %}storedTheme && /^(docuelevate|calm|paper|precision|classic)$/.test(storedTheme)) {
           root.setAttribute('data-theme', storedTheme);
         }
       })();
     </script>
     <!-- Tailwind CSS or other global CSS references -->
     <link rel="stylesheet" href="/static/styles.css" />
+    {% if new_frame %}{% include "next/_frame_head.html" %}{% endif %}
     <!-- Alpine.js moved to head for earlier loading -->
     <script src="/static/vendor/alpinejs/3.17.6/alpine.min.js" defer></script>
     {% block head_css %}
@@ -53,7 +57,8 @@
 
   <body class="bg-gray-50 min-h-screen flex flex-col"
         data-multi-user="{{ 'true' if multi_user_enabled else 'false' }}"
-        data-allow-signup="{{ 'true' if allow_signup else 'false' }}">
+        data-allow-signup="{{ 'true' if allow_signup else 'false' }}"
+        {% if new_frame %}{% include "next/_body_data.html" %}{% endif %}>
     <!-- Skip to main content link for keyboard/screen reader users -->
     <a href="#main-content" class="skip-link">{{ _("nav.skip_to_content") }}</a>
     {% if demo_instance is defined and demo_instance() %}
@@ -122,6 +127,11 @@
     <!-- upload queue end -->
     {% endif %}
 
+    {% if new_frame %}
+    {% set current_path = request.url.path %}
+    <noscript><p class="bg-white p-4 text-center"><a href="/classic" class="text-blue-600 underline">{{ _("next.to_classic") }}</a></p></noscript>
+    {% include "next/_header.html" %}
+    {% else %}
     <!-- Global Nav -->
     {# The entries come from app/views/main_nav.py. The desktop and the mobile menu render the same lists,
        so a new entry is added there once and never in this template. #}
@@ -494,6 +504,7 @@
         </div>
       </div>
     </nav>
+    {% endif %}
 
     <!-- Main Content -->
     <main id="main-content" class="flex-grow">
@@ -512,6 +523,8 @@
       {% endif %}
       {% block content %}{% endblock %}
     </main>
+
+    {% if new_frame %}{% include "next/_account.html" %}{% endif %}
 
     <!-- Footer: copyright, legal links, support and version only -->
     <footer class="bg-white shadow" role="contentinfo">
@@ -640,7 +653,7 @@
       }
     </script>
 
-    {% if working_tribes %}
+    {% if working_tribes and not new_frame %}
     <!-- Tribe the person works in -->
     <script>
       document.querySelectorAll('[data-working-tribe]').forEach(function(select) {

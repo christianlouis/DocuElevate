@@ -1,0 +1,105 @@
+/* Classic pages in the frame of the new interface (#1858). Loaded after styles.css and frame.css, only for them.
+   The first two blocks are a theme like those in frontend/themes.css: Tailwind reads its colours, corners and fonts
+   from these variables, so every classic component takes the new look without a change to its template. */
+
+html[data-theme="next"] {
+  --color-blue-50: #edf5ff;
+  --color-blue-100: #dcebff;
+  --color-blue-200: #bcd8ff;
+  --color-blue-300: #8fbcff;
+  --color-blue-400: #5a93f7;
+  --color-blue-500: #2c68e8;
+  --color-blue-600: #174ed7;
+  --color-blue-700: #0d3cae;
+  --color-blue-800: #0c338f;
+  --color-blue-900: #0b2a70;
+  --color-blue-950: #081b47;
+  --color-indigo-50: var(--color-blue-50);
+  --color-indigo-100: var(--color-blue-100);
+  --color-indigo-200: var(--color-blue-200);
+  --color-indigo-300: var(--color-blue-300);
+  --color-indigo-400: var(--color-blue-400);
+  --color-indigo-500: var(--color-blue-500);
+  --color-indigo-600: var(--color-blue-600);
+  --color-indigo-700: var(--color-blue-700);
+  --color-indigo-800: var(--color-blue-800);
+  --color-indigo-900: var(--color-blue-900);
+  --color-indigo-950: var(--color-blue-950);
+  --color-gray-50: #f4f8fd;
+  --color-gray-100: #edf3fa;
+  --color-gray-200: #dce5ef;
+  --color-gray-300: #b7c5d6;
+  --color-gray-400: #687c98;
+  --color-gray-500: #4a5e78;
+  --color-gray-600: #40536d;
+  --color-gray-700: #2a3f5e;
+  --color-gray-800: #18304f;
+  --color-gray-900: #102543;
+  --color-gray-950: #081427;
+  --font-sans: var(--font);
+  --font-display: var(--font);
+  --radius-md: .625rem;
+  --radius-lg: .875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.375rem;
+  --dk-bg: #0e1a2b;
+  --dk-surface: #182a42;
+  --dk-surface-2: #20344f;
+  --dk-surface-3: #2d4564;
+  --dk-text-strong: #edf3fb;
+  --dk-text: #dfe8f4;
+  --dk-text-soft: #c6d3e4;
+  --dk-muted: #aebdd0;
+  --dk-muted-2: #7189a8;
+  --dk-accent: #9dc0ff;
+  --dk-primary-tint: #1d3a6b;
+  --dk-primary-text: #bcd5ff;
+}
+
+html[data-theme="next"] body { background: var(--bg); color: var(--ink); }
+html[data-theme="next"]:not(.dark) :is(.shadow, .shadow-sm, .shadow-md) { --tw-shadow: 0 0 0 1px var(--line), 0 6px 18px -10px rgb(var(--shade) / .3); }
+html[data-theme="next"] :is(h1, h2) { letter-spacing: -.025em; }
+html[data-theme="next"] main h1 { font-size: clamp(28px, 2.6vw, 34px); font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
+
+/* The header stays above whatever a page pins to its top, and below its dialogs. */
+html[data-theme="next"] #header { z-index: 40; }
+html[data-theme="next"] #notice { z-index: 1101; }
+html[data-theme="next"] .skip-link { z-index: 60; }
+
+/* The footer ends above the menu at the bottom of a phone; so does everything pinned there. */
+html[data-theme="next"] body > footer { margin-bottom: var(--bottom); box-shadow: none; border-top: 1px solid var(--line); background: none; }
+html[data-theme="next"] #cookieNotice { bottom: var(--bottom); }
+html[data-theme="next"] :is(#globalUploadQueue, #globalUploadQueueReopen, #globalUploadQueueDiagnosticsButton) { bottom: calc(1rem + var(--bottom)); }
+html[data-theme="next"] #globalUploadQueue { max-height: calc(100dvh - 2rem - var(--bottom)); }
+
+/* Long addresses must not push a page wider than a phone. */
+html[data-theme="next"] main a { overflow-wrap: anywhere; }
+
+/* The new interface writes titles without a symbol in front. */
+html[data-theme="next"] main h1 > i { display: none; }
+
+/* Everything to tap is at least 44 px high, as on the pages of the new interface. */
+html[data-theme="next"] main :is(button, select, summary, a[class*="inline-flex"], input):not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [role="switch"], .sr-only) { min-height: 44px; }
+html[data-theme="next"] main button:not([role="switch"], .sr-only) { min-width: 44px !important; min-height: 44px !important; } /* some set a smaller size in place */
+html[data-theme="next"] main summary { align-content: center; }
+html[data-theme="next"] :is(#accountSidebarNav a, main > * > aside > button) { min-height: 44px; }
+
+/* Links in the footer stand apart enough to hit the right one. */
+html[data-theme="next"] body > footer a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; justify-content: center; }
+
+/* The two pages of a letter have no space at their sides of their own. */
+@media (max-width: 1280px) {
+  html[data-theme="next"] main :is(.detail-container, .doc-container) { padding-inline: 16px; }
+}
+
+/* The two pages of a letter bring light colours of their own; these are their dark ones. */
+html[data-theme="next"].dark main :is(.doc-card, .detail-card) { background: var(--dk-surface); }
+html[data-theme="next"].dark main :is(.doc-title, .doc-card-title, .detail-card h3, .detail-value, .summary-title, .info-val) { color: var(--dk-text-strong); }
+html[data-theme="next"].dark main :is(.doc-subtitle, .detail-label, .info-key, .info-row) { color: var(--dk-muted); border-color: var(--dk-surface-3); }
+html[data-theme="next"].dark main :is(.summary-card, .pdf-controls, .img-viewer, .img-controls, .text-viewer-header, .preview-frame) { background: var(--dk-surface-2); }
+html[data-theme="next"].dark main :is(.pdf-nav-btn, .img-controls button, .btn-secondary) { background: var(--dk-surface-3); color: var(--dk-text-strong); border-color: var(--dk-muted-2); }
+html[data-theme="next"].dark main :is(.pdf-page-info, .text-viewer-header span) { color: var(--dk-text); }
+html[data-theme="next"].dark main .back-button { color: var(--dk-accent); }
+html[data-theme="next"] #processing-summary div { flex-wrap: wrap; }
+html[data-theme="next"].dark #processing-summary { background: var(--dk-surface) !important; } /* colours set in place */
+html[data-theme="next"].dark #processing-summary div { color: var(--dk-text-strong) !important; }

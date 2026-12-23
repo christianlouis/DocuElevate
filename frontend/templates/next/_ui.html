@@ -74,8 +74,8 @@
 
 {# A dialog. A button with data-open="<id>" opens it. #}
 {% macro dialog(id, title, class="") -%}
-<dialog id="{{ id }}" class="{{ class }}" aria-labelledby="{{ id }}-title">
-  <div class="sheethead">
+<dialog id="{{ id }}" class="popup{% if class %} {{ class }}{% endif %}" aria-labelledby="{{ id }}-title">
+  <div class="popuphead">
     <h2 id="{{ id }}-title">{{ title }}</h2>
     <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
   </div>
@@ -85,8 +85,8 @@
 
 {# The large view that ui.view() opens. #}
 {% macro viewer() -%}
-<dialog id="viewer" class="viewer" aria-labelledby="viewer-title" data-counter="{{ _('splits.viewer_page') }}">
-  <div class="sheethead">
+<dialog id="viewer" class="popup viewer" aria-labelledby="viewer-title" data-counter="{{ _('splits.viewer_page') }}">
+  <div class="popuphead">
     <h2 id="viewer-title">{{ _("next.viewer") }}</h2>
     <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
   </div>

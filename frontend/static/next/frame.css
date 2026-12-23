@@ -1,0 +1,156 @@
+/* The frame of the new interface (#1750, #1858): tokens, header, menu, rows, dialogs and the strip for undo.
+   Loaded by the pages under frontend/templates/next/ and by classic pages that are shown in the new frame. There it
+   stands next to Tailwind, so it names only classes and never styles plain elements such as h1, p or input.
+   Every colour is a token on :root, so a design can override it in one place. */
+
+:root {
+  color-scheme: light;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #102543;
+  --muted: #4a5e78;
+  --line: #dce5ef;
+  --edge: #8096b3;
+  --pale: #edf5ff;
+  --sky: #dcf1ff;
+  --sky-text: #365575;
+  --blue: #174ed7;
+  --blue-dark: #0d3cae;
+  --on-blue: #ffffff;
+  --link: #174ed7;
+  --yellow: #ffcc39;
+  --on-yellow: #102543;
+  --danger: #a3271c;
+  --focus: #073eba;
+  --strip: #102543;
+  --on-strip: #ffffff;
+  --strip-link: #ffdc75;
+  --shade: 12 72 115;
+  --nav: 78px;
+  --bottom: 0px;
+  --side: clamp(30px, 5.25vw, 80px);
+}
+
+:root.dark {
+  color-scheme: dark;
+  --bg: #0e1a2b;
+  --surface: #182a42;
+  --ink: #edf3fb;
+  --muted: #aebdd0;
+  --line: #2a3d57;
+  --edge: #7189a8;
+  --pale: #20344f;
+  --sky: #12243b;
+  --sky-text: #b9cce2;
+  --blue: #2a5fe0;
+  --blue-dark: #1f4fc4;
+  --link: #9dc0ff;
+  --danger: #ffb4a8;
+  --focus: #ffdc75;
+  --strip: #edf3fb;
+  --on-strip: #102543;
+  --strip-link: #0d3cae;
+  --shade: 0 0 0;
+}
+
+/* One colour per person: surface, depth of the compartment, text. The names and the first and last value are
+   those of TRIBE_COLORS in app/utils/tribe_colors.py. They stay the same in the dark, so that a person keeps
+   their colour. A name always stands next to it. */
+[data-color] { --c: #d3dae3; --in: #a9b5c4; --k: #334155; }
+[data-color="peach"] { --c: #ffc0a3; --in: #e79a76; --k: #7a2c0f; }
+[data-color="sky"] { --c: #addbff; --in: #7db7e6; --k: #113e83; }
+[data-color="sun"] { --c: #ffe27e; --in: #efc956; --k: #694300; }
+[data-color="mint"] { --c: #9ee8d7; --in: #69c4b0; --k: #084e4d; }
+[data-color="lavender"] { --c: #d9ccff; --in: #b3a0ec; --k: #43308a; }
+[data-color="rose"] { --c: #ffc4dc; --in: #ea97b9; --k: #7d1b49; }
+[data-color="leaf"] { --c: #cbe58f; --in: #a4c45d; --k: #37500b; }
+[data-color="stone"] { --c: #d3dae3; --in: #a9b5c4; --k: #334155; }
+
+/* The frame's own parts look the same on every page, whatever the page around them sets. */
+#header, #account, #notice { color: var(--ink); font: 16px/1.45 var(--font); }
+:is(#header, #account, #notice) svg { flex: none; }
+:is(#header, #account, #notice) button { cursor: pointer; }
+:is(#header, #account, #notice) :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Buttons */
+.primary, .round { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 10px; font-weight: 650; line-height: 1.2; text-decoration: none; }
+.primary { min-height: 50px; padding: 8px 23px; border-radius: 15px; background: var(--blue); color: var(--on-blue); }
+.round { border-radius: 50%; }
+
+/* Header, on phones with the menu at the bottom */
+#header { position: relative; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top { display: flex; align-items: center; gap: 26px; max-width: 1344px; height: calc(var(--nav) - 1px); margin: auto; padding: 0 var(--side); }
+.brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-right: auto; font-size: 24px; font-weight: 760; letter-spacing: -1.1px; text-decoration: none; }
+.menu { position: absolute; left: 50%; display: flex; align-items: stretch; gap: 40px; height: 100%; transform: translateX(-50%); }
+.menu a { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 44px; padding: 0 4px; color: var(--muted); font-weight: 620; text-decoration: none; }
+.menu a[aria-current] { color: var(--link); }
+.menu a[aria-current]::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 3px; border-radius: 3px; background: var(--link); }
+.menu .only-phone { display: none; }
+.add { min-height: 44px; padding: 0 18px; border-radius: 14px; gap: 7px; font-size: 15px; }
+.account { display: inline-flex; align-items: center; gap: 7px; min-width: 44px; min-height: 44px; border-radius: 28px; }
+.avatar { display: inline-grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--c, var(--yellow)); color: var(--k, var(--on-yellow)); font-size: 16px; font-weight: 700; line-height: 1; }
+.banner { padding: 10px var(--side); background: var(--yellow); color: var(--on-yellow); font-size: 15px; text-align: center; }
+.banner a { margin-left: 8px; color: inherit; font-weight: 650; }
+.working { display: grid; gap: 6px; margin-bottom: 14px; }
+.working select { width: 100%; min-height: 46px; padding: 0 12px; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 17px; }
+.working span { color: var(--muted); font-size: 15px; }
+
+/* Rows */
+.row { display: flex; align-items: center; justify-content: flex-start; gap: 18px; width: 100%; min-height: 74px; padding: 12px 4px; line-height: 1.35; text-align: left; text-decoration: none; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > svg:last-child { color: var(--muted); }
+.info { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.info strong { font-size: 18px; font-weight: 650; line-height: 1.27; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.info span { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.symbol { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--pale); color: var(--link); }
+
+/* Dialogs and the strip that takes something back */
+body:has(.popup[open]) { overflow: hidden; }
+.popup { margin: auto; width: calc(100% - 32px); max-width: 455px; max-height: 90dvh; padding: 20px 28px 28px; border: 0; border-radius: 26px; background: var(--surface); color: inherit; box-shadow: 0 12px 52px #0e285536; overscroll-behavior: contain; }
+.popup[open] { animation: pop .18s ease-out; }
+.popup::backdrop { background: #0b24475c; }
+.popuphead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.popuphead h2 { font-size: 23px; font-weight: 700; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.popuphead button { margin-right: -8px; background: var(--pale); }
+.popup p { margin-bottom: 20px; overflow-wrap: anywhere; }
+.popup form > .primary, .popup > .primary, .popup > .outline { width: 100%; margin-top: 14px; }
+#notice { position: fixed; z-index: 6; bottom: calc(20px + var(--bottom)); left: 50%; display: flex; align-items: center; gap: 18px; width: max-content; max-width: calc(100% - 24px); min-height: 52px; padding: 6px 18px; border-radius: 16px; background: var(--strip); color: var(--on-strip); font-size: 15px; box-shadow: 0 6px 20px #14244130; translate: -50%; animation: pop .2s ease-out; }
+#notice:empty { display: none; }
+#notice button { min-height: 44px; color: var(--strip-link); font-weight: 650; }
+
+@media (hover: hover) {
+  .primary:hover { background: var(--blue-dark); }
+  .round:enabled:hover { background: var(--pale); }
+  .menu a:hover, .row:hover { color: var(--link); }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .top { padding: 0 24px; gap: 14px; }
+  .menu { position: static; gap: 18px; margin: 0 auto; transform: none; }
+  .brand { margin-right: 0; }
+  .add { padding: 0; }
+  .add span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (max-width: 760px) {
+  :root { --nav: 64px; --bottom: calc(72px + env(safe-area-inset-bottom)); --side: 20px; }
+  html { scroll-padding-bottom: calc(var(--bottom) + 60px); }
+  .add { display: none; }
+  .brand { gap: 7px; font-size: 21px; letter-spacing: -.9px; }
+  .brand svg { width: 32px; }
+  .menu { position: fixed; z-index: 4; right: 0; bottom: 0; left: 0; gap: 0; justify-content: space-around; width: 100%; height: var(--bottom); padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--bg); transform: none; }
+  .menu a { flex: 1; flex-direction: column; gap: 5px; min-width: 0; padding: 7px 0; font-size: 12px; }
+  .menu a[aria-current]::after { top: -1px; right: 30%; bottom: auto; left: 30%; }
+  .menu .only-phone { display: inline-flex; }
+  .menu .only-phone svg { width: 30px; height: 30px; margin: -4px 0 -3px; padding: 3px; border-radius: 10px; background: var(--blue); color: var(--on-blue); }
+  .row { gap: 13px; }
+  .info strong { font-size: 17px; }
+  .info span { font-size: 14px; }
+}
+
+@keyframes pop { from { transform: translateY(12px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .popup[open], #notice { animation: none; }
+}
