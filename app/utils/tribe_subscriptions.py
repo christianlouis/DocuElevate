@@ -401,8 +401,10 @@ def describe(db: Session, subscription: TribeSubscription) -> dict[str, Any]:
     }
 
 
-def notify_admins(db: Session, tribe_id: str, key: str, *, mail: bool = False, **values: Any) -> None:
-    """Send every admin of a Tribe an in-app note in their own language, and with *mail* also an e-mail."""
+def notify_admins(
+    db: Session, tribe_id: str, key: str, *, mail: bool = False, only: str | None = None, **values: Any
+) -> None:
+    """Send every admin of a Tribe (or *only* one) an in-app note in their language, and with *mail* an e-mail."""
     from app.utils.i18n import translate
     from app.utils.tribe_inbox import admins
     from app.utils.user_notification import EVENT_TRIBE_PLAN, create_in_app_notification
@@ -410,7 +412,7 @@ def notify_admins(db: Session, tribe_id: str, key: str, *, mail: bool = False, *
     tribe = db.get(Tribe, tribe_id)
     if tribe is None:
         return
-    for owner_id in admins(db, tribe_id):
+    for owner_id in [person for person in admins(db, tribe_id) if only in (None, person)]:
         profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
         locale = str(profile.preferred_language or "en") if profile is not None else "en"
         values["tribe"] = tribe_display_name(tribe, owner_id, locale)

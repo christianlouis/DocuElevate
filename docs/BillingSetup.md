@@ -219,6 +219,16 @@ stripe trigger customer.subscription.deleted
 
 When a subscription is cancelled, Stripe fires `customer.subscription.deleted` and DocuElevate automatically downgrades the user to the free tier.
 
+#### Deleting an account
+
+Stripe is told first, before anything is deleted:
+
+- **Own subscription, or the last admin of a Tribe:** the subscription is cancelled at once, without a refund. Open checkout pages are closed, so they cannot start a new one.
+- **Another Tribe admin remains:** the subscription goes on. The admin who has been in the Tribe longest becomes the billing contact, also for the mails from Stripe. They get a note and a mail, because the payment method of the previous contact stays stored until they replace it.
+- **Stripe does not answer or refuses:** the deletion stops with HTTP 503 and can be repeated. The log says `Stripe did not end the …` with the kind of error. The same happens when Stripe does not know a stored customer or subscription number, for example after a change from test to live keys. Correct or empty the number in `user_profiles` or `tribe_subscriptions` then.
+
+This also applies when an administrator deletes a user. Without `STRIPE_SECRET_KEY` nothing is sent to Stripe and the deletion works as before.
+
 ---
 
 ### Packages per Tribe

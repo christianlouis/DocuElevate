@@ -245,11 +245,17 @@ async def serve_account_deletion(request: Request):
     authorised by ``DELETE /api/account``, not by this page.
     """
     from app.auth import get_current_user
+    from app.config import settings
 
     signed_in = bool(get_current_user(request))
     return templates.TemplateResponse(
         "account/delete.html" if signed_in else "account_delete.html",
-        {"request": request, "csrf_token": getattr(request.state, "csrf_token", ""), "signed_in": signed_in},
+        {
+            "request": request,
+            "csrf_token": getattr(request.state, "csrf_token", ""),
+            "signed_in": signed_in,
+            "payments_on": bool(settings.stripe_secret_key),
+        },
     )
 
 

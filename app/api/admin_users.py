@@ -18,12 +18,22 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord, LocalUser, UserProfile
+from app.services.subscription_end import SubscriptionNotEnded, end_own_subscription, end_payments, tell_new_contacts
+from app.utils.i18n import detect_language, translate
 from app.utils.local_auth import generate_token, hash_password, send_password_reset_email
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])
 
 DbSession = Annotated[Session, Depends(get_db)]
+
+
+def _subscription_not_ended(request: Request, error: SubscriptionNotEnded) -> HTTPException:
+    """Return the 503 for an account that stays because Stripe did not end its subscription (#1845)."""
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=translate("admin_users.subscription_not_ended", detect_language(request)),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -430,15 +440,22 @@ def create_local_user(body: LocalUserCreate, db: DbSession, _admin: AdminUser) -
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a local user account",
 )
-def delete_local_user(local_user_id: int, db: DbSession, _admin: AdminUser) -> None:
+def delete_local_user(request: Request, local_user_id: int, db: DbSession, _admin: AdminUser) -> None:
     """Delete a local user account by its numeric ID.
 
     The associated UserProfile is also removed.  Documents owned by this user
-    are **not** deleted.
+    are **not** deleted.  Subscriptions the user pays for are ended in Stripe
+    first; if Stripe does not confirm that, nothing is deleted (503).
     """
     user = db.query(LocalUser).filter(LocalUser.id == local_user_id).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Local user not found.")
+
+    try:
+        handed_over = end_payments(db, str(user.email))
+    except SubscriptionNotEnded as exc:
+        db.rollback()
+        raise _subscription_not_ended(request, exc) from exc
 
     # Remove associated profile if present
     profile = db.query(UserProfile).filter(UserProfile.user_id == user.email).first()
@@ -452,7 +469,8 @@ def delete_local_user(local_user_id: int, db: DbSession, _admin: AdminUser) -> N
         db.rollback()
         raise
 
-    logger.info("Admin deleted local user account: %s", user.email)
+    tell_new_contacts(db, handed_over)
+    logger.info("Admin deleted local user account: %s", local_user_id)
 
 
 @router.patch("/local/{local_user_id}", summary="Update a local user account")
@@ -734,15 +752,22 @@ def report_payment_issue(user_id: str, body: PaymentIssueBody, db: DbSession, _a
 
 
 @router.delete("/{user_id:path}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a user profile")
-def delete_user_profile(user_id: str, db: DbSession, _admin: AdminUser) -> None:
+def delete_user_profile(request: Request, user_id: str, db: DbSession, _admin: AdminUser) -> None:
     """Delete the admin-managed profile for *user_id*.
 
     Documents owned by this user are **not** removed; only the profile record
-    is deleted.  To reassign or purge documents use the files API.
+    is deleted.  To reassign or purge documents use the files API.  The
+    person's own subscription is ended in Stripe first, because its customer
+    number is only stored here.
     """
     profile = _get_or_none(db, user_id)
     if not profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User profile not found")
+
+    try:
+        end_own_subscription(db, user_id)
+    except SubscriptionNotEnded as exc:
+        raise _subscription_not_ended(request, exc) from exc
 
     try:
         db.delete(profile)

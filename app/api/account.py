@@ -12,7 +12,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth import require_login
 from app.database import get_db
-from app.services.account_deletion import CONFIRMATION, AccountDeletionError, delete_account
+from app.services.account_deletion import CONFIRMATION, AccountDeletionError, SubscriptionStillRunning, delete_account
+from app.utils.i18n import detect_language, translate
 from app.utils.user_scope import get_current_owner_id
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -37,6 +38,9 @@ async def delete_my_account(request: Request, payload: AccountDeletionRequest, d
         raise HTTPException(status_code=401, detail="Authentication required")
     try:
         result = await run_in_threadpool(partial(delete_account, db, owner_id, confirmation=payload.confirmation))
+    except SubscriptionStillRunning as exc:
+        detail = translate("account.delete_subscription_failed", detect_language(request))
+        raise HTTPException(status_code=exc.status_code, detail=detail) from exc
     except AccountDeletionError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     request.session.clear()
