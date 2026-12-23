@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.12 (2026-12-23)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`83a991d`](https://github.com/christianlouis/DocuElevate/commit/83a991d552119352edf9dda4391e2ca980e2eebc))
+
+- **roadmap**: Refresh the generated issue tables
+  ([#1854](https://github.com/christianlouis/DocuElevate/pull/1854),
+  [`1f824ed`](https://github.com/christianlouis/DocuElevate/commit/1f824ed40a685631d2ff62b75d5a4a9834d594a5))
+
+### Features
+
+- **mobile**: New interface in the iPhone app, with a way back
+  ([#1853](https://github.com/christianlouis/DocuElevate/pull/1853),
+  [`41d36e8`](https://github.com/christianlouis/DocuElevate/commit/41d36e8507f4473028274d445cb90e1c6a3ff43c))
+
+
 ## Unreleased
 
 ### Documentation
