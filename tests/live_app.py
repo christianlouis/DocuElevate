@@ -16,8 +16,13 @@ _OWN_HEADERS = {"content-length", "content-encoding", "transfer-encoding", "conn
 
 @contextmanager
 def live_app(client: TestClient) -> Iterator[str]:
-    """Yield the address of a server that hands every request to *client*, one at a time."""
+    """Yield the address of a server that hands every request to *client*, one at a time.
+
+    A page may still be loading when the test ends. No request reaches *client* after this block: one that is
+    running while the client shuts down can block it for good.
+    """
     lock = threading.Lock()
+    over = threading.Event()
 
     class Bridge(BaseHTTPRequestHandler):
         def _pass_on(self) -> None:
@@ -27,6 +32,9 @@ def live_app(client: TestClient) -> Iterator[str]:
                 self.send_error(501)
                 return
             with lock:
+                if over.is_set():
+                    self.close_connection = True
+                    return
                 answer = client.request(self.command, self.path, content=body, headers=headers, follow_redirects=False)
             self.send_response(answer.status_code)
             for name, value in answer.headers.items():
@@ -48,6 +56,8 @@ def live_app(client: TestClient) -> Iterator[str]:
     try:
         yield f"http://127.0.0.1:{server.server_port}"
     finally:
+        with lock:  # waits for the request that is running
+            over.set()
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
