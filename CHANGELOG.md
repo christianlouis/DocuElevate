@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.8 (2026-12-23)
+
+### Features
+
+- **attention**: Answer open questions in the app, from the calendar and from your own tools
+  ([#1848](https://github.com/christianlouis/DocuElevate/pull/1848),
+  [`0972ff9`](https://github.com/christianlouis/DocuElevate/commit/0972ff9522caf4fb4e5e49196af4e298076857fa))
+
+
 ## v0.276.7 (2026-12-23)
 
 ### Features
