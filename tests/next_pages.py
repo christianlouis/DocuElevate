@@ -64,6 +64,7 @@ def signed_in(client: TestClient, user_id: str, language: str = "en", interface:
         "ui_upload_diagnostics": False,
     }
     data = base64.b64encode(json.dumps(session).encode())
+    client.cookies.clear()  # the app may have answered with a session of its own since the last sign-in
     client.cookies.set("session", itsdangerous.TimestampSigner(settings.session_secret).sign(data).decode())
     with patch("app.auth.get_current_user", return_value=session["user"]):
         yield client
