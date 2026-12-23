@@ -48,9 +48,16 @@ pages of a letter. A stack that DocuElevate would leave for a person to divide c
 | Date | Commit | Naming model | Splitting model | Correct | Split only | Naming only | Cost | Median AI time per letter |
 |---|---|---|---|---|---|---|---|---|
 | 2026-12-23 | `02ac2fa` | `openai/gpt-6-luna?reasoning_effort=low` | `claude-haiku-5-5` | **97 of 100** | 100 | 97 | 0.05 USD | 4.8 s |
+| 2026-12-23 | clearer type rule (#1855) | `openai/gpt-6-luna?reasoning_effort=low` | `claude-haiku-5-5` | **100 of 100** (two runs) | 100 | 100 | 0.04 USD | 4.4 s |
 
-All three misses are the type: a library reminder and two English appointment letters came back as `Sonstiges`
-(other) instead of an official or business letter. This was one run; a repeat can differ by a letter or two.
+The three misses of the first run were all the type: a library reminder and two English appointment letters came
+back as `Sonstiges` (other). The prompt only said `kommunikationsart: One of [Behoerdlicher_Brief, Rechnung, …,
+Werbung, Sonstiges]` and never said when `Sonstiges` applies, so the model used it for letters whose topic matched no
+type name. A new rule decides by who wrote to whom and keeps `Sonstiges` for documents that are not a message to
+somebody. The old prompt, measured again on the same day, got 96 of 100, with all four misses being the type.
+
+The rule contains no text from the set, but it was written after looking at its misses. Read 100 as "this known
+mistake is gone", not as "no mistakes left". A repeat can differ by a letter or two.
 
 **The set is synthetic, and real mail is harder.** The letters are cleanly printed, have simple layouts and no
 handwriting, stamps, logos or creased paper. Read the number as "the basics work", not as a promise for your post.
@@ -184,7 +191,7 @@ artifact for 90 days. The job needs two repository secrets and skips with a noti
 | `EVAL_AI_API_KEY` (secret) | Key for that endpoint. Use a dedicated key with a small budget. |
 | `EVAL_MODELS` (variable, optional) | Space-separated models or aliases, default `docuelevate-metadata` |
 
-One run of 20 cases costs a few cents per model with small models.
+One run of the bundled cases costs a few cents per model with small models.
 
 ## Dataset format
 
