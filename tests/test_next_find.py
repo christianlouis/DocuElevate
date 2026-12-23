@@ -67,6 +67,7 @@ def found(client, **query) -> list[str]:
         ("12-34", None),
         ("1,2,3", None),
         ("99999999999999", None),
+        ("0" * 5000, None),
     ],
 )
 def test_amounts_as_people_type_them(typed, money):
