@@ -260,8 +260,13 @@ async def serve_imprint(request: Request):
 
 @router.get("/upload", include_in_schema=False)
 @require_login
-async def serve_upload(request: Request):
+def serve_upload(request: Request, db: Session = Depends(get_db)):
     """Serve the upload page."""
+    from app.views.next_add import next_add_page
+
+    if (page := next_add_page(request, db)) is not None:
+        return page
+
     from app.config import settings
 
     return templates.TemplateResponse(

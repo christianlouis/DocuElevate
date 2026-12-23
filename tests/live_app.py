@@ -1,0 +1,53 @@
+"""Serve the app of a ``TestClient`` on a local port, so that a browser can use it with service workers and uploads.
+
+The browser talks to the same app, database and signed-in user as the test. WebSockets are not passed on.
+"""
+
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from fastapi.testclient import TestClient
+
+# The test client has read the answer completely and unpacked it.
+_OWN_HEADERS = {"content-length", "content-encoding", "transfer-encoding", "connection", "set-cookie"}
+
+
+@contextmanager
+def live_app(client: TestClient) -> Iterator[str]:
+    """Yield the address of a server that hands every request to *client*, one at a time."""
+    lock = threading.Lock()
+
+    class Bridge(BaseHTTPRequestHandler):
+        def _pass_on(self) -> None:
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection", "cookie")}
+            if headers.get("Upgrade"):
+                self.send_error(501)
+                return
+            with lock:
+                answer = client.request(self.command, self.path, content=body, headers=headers, follow_redirects=False)
+            self.send_response(answer.status_code)
+            for name, value in answer.headers.items():
+                if name.lower() not in _OWN_HEADERS:
+                    self.send_header(name, value)
+            self.send_header("Content-Length", str(len(answer.content)))
+            self.end_headers()
+            self.wfile.write(answer.content)
+
+        do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _pass_on  # noqa: N815 - names given by the base class
+
+        def log_message(self, *args) -> None:
+            """Keep the test output quiet."""
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Bridge)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)

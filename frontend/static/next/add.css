@@ -1,0 +1,81 @@
+/* New post (#1754): one large surface to put things on. */
+:root { --rule: #b2d2ea; --dash: #6c9cc9; --sheet: #ffffff59; --track: #ffffff; }
+:root.dark { --rule: #2f4a6b; --dash: #5b83ad; --sheet: #ffffff0a; --track: #20344f; }
+
+.hidden { display: none !important; }
+.table { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); gap: clamp(34px, 5.4vw, 84px); align-items: stretch; min-height: calc(100dvh - var(--nav)); padding: 32px max(30px, calc((100vw - 1344px) / 2 + var(--side))); background: var(--sky); }
+.surface { display: grid; min-width: 0; }
+.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; width: 100%; border: 3px dashed var(--dash); border-radius: 28px; background: var(--sheet); color: var(--ink); font-size: 18px; }
+.over .dropzone { border-color: var(--link); background: var(--surface); }
+.droptext { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-weight: 650; text-align: center; }
+.droptext svg, .way svg { color: var(--link); }
+.lying { position: relative; display: block; width: 310px; max-width: 86%; height: 250px; }
+.lying .paper { position: absolute; width: 44%; transition: transform .25s; }
+.lying .paper:nth-child(1) { top: 16%; left: 3%; transform: rotate(-13deg); }
+.lying .paper:nth-child(2) { top: 9%; right: 2%; transform: rotate(11deg); }
+.lying .paper:nth-child(3) { top: 2%; left: 28%; transform: rotate(-2deg); }
+.narrow { display: none; }
+
+.tableside { display: flex; align-self: center; min-width: 0; }
+.calm, .busy { width: 100%; min-width: 0; }
+.tableside:has(.busy:not(.hidden)) .calm { display: none; }
+.calm h1 { font-size: clamp(42px, 4.5vw, 62px); line-height: 1.06; }
+.tableside p { color: var(--sky-text); }
+.calm > p { margin: 16px 0 28px; font-size: 19px; }
+.calm > .primary { min-height: 60px; padding: 0 30px; border-radius: 18px; font-size: 18px; }
+.ways { margin-top: 32px; border-top: 1.5px solid var(--rule); }
+.way { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; border-bottom: 1.5px solid var(--rule); text-decoration: none; }
+.way.narrow { display: none; }
+.way b { flex: none; max-width: 100%; font-size: 17px; font-weight: 650; }
+.way small { min-width: 0; margin-left: auto; color: var(--sky-text); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.address { padding: 12px 14px; border-radius: 12px; background: var(--pale); color: var(--ink); font-weight: 650; user-select: all; }
+
+/* While post is arriving. The queue writes its own rows; only their look is set here. */
+.busy h1 { font-size: clamp(34px, 3.4vw, 48px); }
+.busy > p { margin: 10px 0 20px; }
+.bar { overflow: hidden; height: 10px; border-radius: 10px; background: var(--track); }
+.bar div { height: 100%; border-radius: inherit; background: var(--link); transition: width .3s; }
+.barline { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 14px; color: var(--sky-text); font-size: 15px; }
+.hint { color: var(--sky-text); font-size: 15px; overflow-wrap: anywhere; }
+.files { overflow-y: auto; max-height: 34vh; margin-top: 8px; font-size: 16px; }
+.files > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; min-height: 48px; padding: 4px 0; border-bottom: 1.5px solid var(--rule); overflow-wrap: anywhere; }
+#globalUploadQueueRows > div { flex-wrap: nowrap; }
+.files button, .busy summary { min-width: 44px; min-height: 44px; color: var(--link); font-size: 15px; font-weight: 650; }
+.files button + button { margin-left: 16px; }
+.skipped { margin-top: 18px; }
+#plain-rows > div > div { display: flex; justify-content: space-between; gap: 12px; width: 100%; }
+#plain-rows .bg-gray-200 { overflow: hidden; height: 6px; border-radius: 6px; background: var(--track); }
+#plain-rows .file-progress-bar { width: 0; background: var(--link); }
+#plain-rows .bg-red-500 { background: var(--danger); }
+.onward { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+.onward:not(:has(:not([hidden]))) { display: none; }
+.busy summary { display: inline-flex; align-items: center; cursor: pointer; }
+.busy details .textbtn { display: flex; justify-content: flex-start; text-align: left; }
+
+@media (hover: hover) {
+  .dropzone:hover { border-color: var(--link); background: var(--surface); }
+  .dropzone:hover .paper:nth-child(1) { transform: translate(-7px, 2px) rotate(-16deg); }
+  .dropzone:hover .paper:nth-child(2) { transform: translate(7px, 2px) rotate(14deg); }
+  .way:hover b { text-decoration: underline; text-underline-offset: .25em; }
+}
+
+@media (max-width: 760px) {
+  .table { display: flex; flex-direction: column; gap: 18px; min-height: calc(100dvh - var(--nav) - var(--bottom)); padding: 22px 20px 20px; }
+  .tableside, .calm { display: contents; }
+  .calm h1 { order: -2; font-size: 32px; }
+  .calm > p { display: none; }
+  .surface { flex: 1; min-height: 210px; }
+  .dropzone { gap: 12px; border-radius: 22px; }
+  .dropzone.wide { display: none; }
+  .dropzone.narrow, .way.narrow { display: flex; }
+  .lens { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }
+  .calm > .primary { min-height: 54px; font-size: 16px; }
+  .ways { margin-top: -6px; border: 0; }
+  .way { flex-wrap: wrap; gap: 2px 14px; min-height: 52px; }
+  .way:last-child { border: 0; }
+  .way b { font-size: 16px; }
+  .way small { margin-left: 36px; font-size: 14px; }
+  .busy { order: -1; }
+  .table:has(.busy:not(.hidden)) .surface { flex: none; }
+  .files { max-height: none; }
+}

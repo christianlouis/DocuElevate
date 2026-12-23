@@ -1,0 +1,18 @@
+{# Settings and texts of the upload queue (upload-bulk.js), for both interfaces. #}
+<script>
+  window.uploadConfig = Object.assign({
+    concurrency: {{ upload_concurrency | default(3) }},
+    queueDelayMs: {{ upload_queue_delay_ms | default(0) }},
+    messages: {{ translation_group("upload_queue.") | tojson }},
+    queueOwner: {{ upload_queue_owner | tojson }},
+    maxFileSize: {{ upload_max_file_size | default(1073741824) }},
+    enableDeduplication: {{ upload_enable_deduplication | default(true) | tojson }},
+    allowedExtensions: {{ upload_allowed_extensions | default([]) | tojson }},
+    allowedMimeTypes: {{ upload_allowed_mime_types | default([]) | tojson }},
+    {% if not feature_availability().office_conversion %}
+    conversionExtensions: {{ upload_conversion_extensions | default([]) | tojson }},
+    conversionMimeTypes: {{ upload_conversion_mime_types | default([]) | map("lower") | list | tojson }},
+    conversionRequired: {{ _("features.office_conversion_required") | tojson }},
+    {% endif %}
+  }, window.uploadConfig || {});
+</script>

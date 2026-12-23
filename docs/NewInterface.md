@@ -76,3 +76,20 @@ about a missing page. In the classic interface this address leads to the start p
   into the other person's storage. If the browser crashes in that time, the question simply stays open.
 
 The other kinds of questions still open their classic pages.
+
+## New post
+
+`/upload` takes files that are dropped anywhere on the page, chosen, or photographed on a phone.
+
+- **Same upload queue as classic:** the page loads `upload.js` and `upload-bulk.js` unchanged. They find the elements
+  named `globalUploadQueue…` and draw into them, so limits, the duplicate check and going on after an interruption are
+  the same. Settings and texts come from `components/upload_config.html` and `components/upload_texts.html`, which both
+  interfaces include. `next/add.js` only says in plain words how far the upload is.
+- **Afterwards:** when one of the files turns out to be a stack, the page moves on to the stack page. It waits until
+  every file is sent, because leaving earlier would stop the rest.
+- **Scanner and mail:** DocuElevate cannot start a scanner, and the page says so. With a connected mailbox it shows the
+  address that a scan or mail has to go to (`intake_addresses()` in `app/views/next_add.py`). Without one, the buttons
+  lead to the setup.
+
+Classic only: fetching a document from a web address, the upload diagnostics, and the first document of the guided
+setup. Files that still have to be chosen again after an interruption are listed on this page, not on every page.

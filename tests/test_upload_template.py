@@ -29,6 +29,8 @@ def test_drop_zone_supports_keyboard_activation():
 def test_upload_journey_copy_has_english_source_translations():
     """New UI copy is sourced from English for the translation automation."""
     template = Path("frontend/templates/upload.html").read_text(encoding="utf-8")
+    assert '{% include "components/upload_texts.html" %}' in template
+    template += Path("frontend/templates/components/upload_texts.html").read_text(encoding="utf-8")
     keys = set(re.findall(r'["\'](upload\.[a-z0-9_]+)["\']', template))
 
     assert "upload.first_document_heading" in keys
