@@ -5498,7 +5498,7 @@
   "next.tribe.alone_text": "Sobald dich jemand in einen Tribe einlädt, siehst du hier die Fächer von allen.",
   "next.tribe.which": "Deine Tribes",
   "next.tribe.invitation": "Diese Einladung ist noch offen.",
-  "next.tribe.invitation_text": "Sie ist für {name}. Das Fach steht bereit, sobald sie angenommen ist.",
+  "next.tribe.invitation_text": "Der Link ist für {name}. Das Fach steht bereit, sobald die Einladung angenommen ist.",
   "next.tribe.invitation_short": "Einladung",
   "next.tribe.waiting": "noch offen",
   "next.tribe.revoke": "Einladung zurückziehen",
