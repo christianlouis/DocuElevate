@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.11 (2026-12-23)
+
+### Features
+
+- **ui**: Tribe page with compartments and passing letters on
+  ([#1851](https://github.com/christianlouis/DocuElevate/pull/1851),
+  [`adb4877`](https://github.com/christianlouis/DocuElevate/commit/adb48774c0d143ec11b95e0315f8b80a4bfaa60a))
+
+
 ## v0.276.10 (2026-12-23)
 
 ### Features
