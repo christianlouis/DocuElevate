@@ -388,6 +388,10 @@
       "expected": {
         "date": "2026-11-12",
         "correspondent": "Versandhaus Nordlicht",
+        "kommunikationsart": [
+          "Gewerbliche_Korrespondenz",
+          "Rechnung"
+        ],
         "language": "de",
         "reference_number": "RE-77120",
         "facts": [
@@ -447,6 +451,7 @@
       "expected": {
         "date": "2026-11-20",
         "correspondent": "Zahnarztpraxis Dr. Lindner",
+        "kommunikationsart": "Gewerbliche_Korrespondenz",
         "language": "de",
         "facts": [
           {
@@ -463,6 +468,10 @@
       "expected": {
         "date": "2026-12-03",
         "correspondent": "Stadtwerke Musterstadt",
+        "kommunikationsart": [
+          "Gewerbliche_Korrespondenz",
+          "Newsletter"
+        ],
         "language": "de",
         "facts": []
       }
@@ -673,6 +682,51 @@
           "year": 2026,
           "category": "travel"
         }
+      }
+    },
+    {
+      "id": "type-club-key-return-en",
+      "note": "Type rule (#1855). A club writes to a member: a letter from an organisation, not Sonstiges.",
+      "text": "Riverside Rowing Club\nBoathouse Lane 3, Sampleton SP2 1AB\n\nAlex Sample\n14 Placeholder Street\nSampleton SP9 9XX\n\n9 October 2026\n\nLocker 48\n\nDear Alex,\n\nour records show that you still have the key to locker 48, although your locker rental ended on 30 September 2026. Please hand it in at the boathouse by 31 October 2026.\n\nKind regards\nThe Club Office",
+      "expected": {
+        "date": "2026-10-09",
+        "correspondent": "Riverside Rowing Club",
+        "kommunikationsart": "Gewerbliche_Korrespondenz",
+        "language": "en"
+      }
+    },
+    {
+      "id": "type-registry-visit-de",
+      "note": "Type rule (#1855). A public office confirms a visit: an official letter, not an invitation and not Sonstiges.",
+      "text": "Stadt Musterstadt\nBürgeramt\nRathausplatz 1 · 12345 Musterstadt\n\nHerrn\nMax Beispiel\nLindenweg 7\n12345 Musterstadt\n\nMusterstadt, 02.09.2026\n\nVorsprache zur Ausweisbeantragung\n\nSehr geehrter Herr Beispiel,\n\nfür die Beantragung Ihres Personalausweises ist der 24.09.2026 um 11:20 Uhr, Zimmer 104, für Sie vorgemerkt. Bitte bringen Sie ein biometrisches Lichtbild und Ihren bisherigen Ausweis mit.\n\nMit freundlichen Grüßen\nIm Auftrag\nBürgeramt Musterstadt",
+      "expected": {
+        "date": "2026-09-02",
+        "correspondent": [
+          "Stadt Musterstadt",
+          "Bürgeramt Musterstadt"
+        ],
+        "kommunikationsart": "Behoerdlicher_Brief",
+        "language": "de"
+      }
+    },
+    {
+      "id": "type-manual-de",
+      "note": "Type rule (#1855). Counter-check: instructions for a device are addressed to nobody and stay Sonstiges.",
+      "text": "Bedienungsanleitung\nWasserkocher WK 200\n\n1. Füllen Sie den Behälter höchstens bis zur Markierung MAX.\n2. Schließen Sie den Deckel und stellen Sie den Behälter auf den Sockel.\n3. Drücken Sie den Schalter nach unten. Das Gerät schaltet sich nach dem Kochen selbst aus.\n\nEntkalken: Eine Mischung aus Wasser und Essig aufkochen, eine halbe Stunde einwirken lassen und gründlich ausspülen.\n\nSicherheit: Gerät nie in Wasser tauchen. Von Kindern fernhalten.",
+      "expected": {
+        "date": null,
+        "kommunikationsart": "Sonstiges",
+        "language": "de"
+      }
+    },
+    {
+      "id": "type-recipe-en",
+      "note": "Type rule (#1855). Counter-check: a recipe is addressed to nobody and stays Sonstiges.",
+      "text": "Apple crumble\nServes 6\n\nIngredients\n1 kg cooking apples, 150 g flour, 100 g butter, 100 g brown sugar, 1 tsp cinnamon\n\nMethod\nPeel and slice the apples and put them in a baking dish. Rub the butter into the flour, stir in the sugar and cinnamon and spread the mixture over the apples. Bake at 180 degrees for 40 minutes until golden.",
+      "expected": {
+        "date": null,
+        "kommunikationsart": "Sonstiges",
+        "language": "en"
       }
     }
   ]

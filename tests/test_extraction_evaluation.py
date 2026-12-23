@@ -1,6 +1,7 @@
 """Tests for the extraction evaluation harness and the shared metadata prompt helpers."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -199,6 +200,26 @@ def test_run_model_records_errors_without_stopping():
     report = evaluate_examples(results)
     assert report["field_exact_match"] == 0.5
     assert "latency_s" in report
+
+
+def test_prompt_says_when_a_letter_is_not_sonstiges() -> None:
+    """#1855: letters from organisations came back as Sonstiges because the prompt only listed the types."""
+    prompt = build_metadata_prompt("Dear Alex")
+    rule = next(line for line in prompt.splitlines() if line.startswith("- **Kommunikationsart**"))
+    listed = re.search(r"\*\*kommunikationsart\*\*: One of \[([^\]]+)\]", prompt)
+    assert listed is not None
+    types = set(listed[1].split(", "))
+    named = {"Behoerdlicher_Brief", "Gewerbliche_Korrespondenz", "Privater_Brief", "Einladung", "Sonstiges"}
+    assert named <= types
+    assert all(name in rule for name in named)
+
+
+def test_type_cases_cover_letters_and_real_sonstiges() -> None:
+    """The counter-checks keep the clearer rule from pushing everything out of Sonstiges."""
+    expected = {case["id"]: case["expected"].get("kommunikationsart") for case in load_dataset(DEFAULT_DATASET)}
+    assert expected["type-club-key-return-en"] == "Gewerbliche_Korrespondenz"
+    assert expected["type-registry-visit-de"] == "Behoerdlicher_Brief"
+    assert expected["type-manual-de"] == expected["type-recipe-en"] == "Sonstiges"
 
 
 def test_bundled_dataset_is_valid():
