@@ -31,6 +31,48 @@ python -m app.utils.extraction_evaluation dataset.json --output report.json
 `--fail-under 0.8` makes the command exit with status 1 when any model's overall field accuracy is below 80 %.
 Use it once a baseline exists and the check should block.
 
+## Quality set: how many letters are split and named correctly
+
+The open test set in `tests/quality_set/` has 100 invented letters in 20 scanned stacks, 70 German and 30 English.
+It covers separator sheets, empty backs from duplex scanning, a skewed page, five-page letters next to two-page
+ones, several letters from one sender in a row, and forms without a salutation. The command draws every stack as a
+scan without a text layer, reads it with Tesseract, divides it with the code that divides incoming scans, and names
+every letter with the production prompt.
+
+A letter is **correct** only if its pages, sender, date and type (`kommunikationsart`) are all right. The names are
+compared with the rules under [Dataset format](#dataset-format). Empty backs and separator sheets do not count as
+pages of a letter. A stack that DocuElevate would leave for a person to divide counts as not split.
+
+### Result
+
+| Date | Commit | Naming model | Splitting model | Correct | Split only | Naming only | Cost | Median AI time per letter |
+|---|---|---|---|---|---|---|---|---|
+| 2026-12-23 | `02ac2fa` | `openai/gpt-6-luna?reasoning_effort=low` | `claude-haiku-5-5` | **97 of 100** | 100 | 97 | 0.05 USD | 4.8 s |
+
+All three misses are the type: a library reminder and two English appointment letters came back as `Sonstiges`
+(other) instead of an official or business letter. This was one run; a repeat can differ by a letter or two.
+
+**The set is synthetic, and real mail is harder.** The letters are cleanly printed, have simple layouts and no
+handwriting, stamps, logos or creased paper. Read the number as "the basics work", not as a promise for your post.
+
+### Run it yourself
+
+The command needs the source code, `tesseract-ocr` with English and German, `poppler-utils` and the font package
+`fonts-dejavu-core`. It uses no user data. One full run makes about 130 AI calls and takes about three minutes.
+
+```bash
+export EVAL_AI_API_KEY=…   # a gateway key with a small budget
+docuelevate eval quality-set \
+  --model "openai/gpt-6-luna?reasoning_effort=low" --split-model claude-haiku-5-5 \
+  --base-url https://litellm.example.com/v1 --output quality.json --markdown quality.md
+```
+
+Without `--base-url` the configured AI provider answers and the report has no cost. `--limit 5` tries only the first
+five stacks. If the report says that AI calls failed, the result is not a fair measurement.
+
+The letters come from `tests/quality_set/generate.py`. After a change there, run that file and measure again,
+because results of different sets cannot be compared.
+
 ## Learning from corrections
 
 With `--model` and the default dataset, the harness also runs the 12 synthetic German and English documents in

@@ -1,8 +1,9 @@
 /**
  * AttentionScreen – the "Needs you" tab.
  *
- * Shows how many documents failed, were not filed everywhere or wait for
- * review.  In the failed and delivery lists each document has the buttons the
+ * Starts with the open questions as a conversation (components/AttentionFeed.tsx).
+ * Below, it shows how many documents failed, were not filed everywhere or wait
+ * for review.  In the failed and delivery lists each document has the buttons the
  * server offers for its group: try again, enter the PDF password, send again,
  * do not send.
  */
@@ -23,6 +24,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import AttentionFeed from "../components/AttentionFeed";
 import { useAttention } from "../context/AttentionContext";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
@@ -37,10 +39,14 @@ const ROWS: { kind: AttentionKind; icon: keyof typeof Ionicons.glyphMap; color: 
 
 export default function AttentionScreen() {
   const router = useRouter();
-  const { list } = useLocalSearchParams<{ list?: string }>();
+  const { list, item, at } = useLocalSearchParams<{ list?: string; item?: string; at?: string }>();
+  const firstQuestion = item && /^\d+$/.test(item) ? Number(item) : undefined;
   const { summary, refresh } = useAttention();
   const { lang } = useLocale();
   const [kind, setKind] = useState<AttentionKind | null>(null);
+  /** False on servers without the conversation: then the lists stand alone, as before. */
+  const [hasFeed, setHasFeed] = useState(true);
+  const [feedKey, setFeedKey] = useState(0);
   const [groups, setGroups] = useState<AttentionGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -82,14 +88,16 @@ export default function AttentionScreen() {
     [loadList]
   );
 
-  // A tapped push opens its list directly.
+  // A tapped push opens its list directly, or the conversation with its question first.
   useEffect(() => {
     const target = listFromNotificationData({ list });
     if (target) void Promise.resolve().then(() => openKind(target));
-  }, [list, openKind]);
+    else if (at) void Promise.resolve().then(() => setKind(null));
+  }, [list, at, openKind]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
+    setFeedKey((key) => key + 1);
     await Promise.all([refresh(), kind ? loadList(kind) : Promise.resolve()]);
     setRefreshing(false);
   }, [kind, loadList, refresh]);
@@ -302,7 +310,20 @@ export default function AttentionScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} refreshControl={refreshControl}>
-      {summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
+      {hasFeed ? (
+        <>
+          <AttentionFeed
+            first={firstQuestion}
+            tapped={`${at ?? ""}:${feedKey}`}
+            onChange={() => void refresh()}
+            onSupported={setHasFeed}
+          />
+          <Text style={styles.listsTitle} accessibilityRole="header">
+            {t("attention.lists")}
+          </Text>
+        </>
+      ) : null}
+      {!hasFeed && summary && badgeTotal(summary) === 0 ? <CalmEmpty /> : null}
       {ROWS.map(({ kind: rowKind, icon, color }) => {
         const count = summary?.[rowKind] ?? 0;
         return (
@@ -320,7 +341,7 @@ export default function AttentionScreen() {
           </Pressable>
         );
       })}
-      {summary?.questions ? (
+      {!hasFeed && summary?.questions ? (
         // Answers may confirm tax entries, so they are given on the web page, which shows what each one does.
         <Pressable
           style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
@@ -350,6 +371,7 @@ function CalmEmpty() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#f9fafb" },
   content: { padding: 16 },
+  listsTitle: { fontSize: 14, fontWeight: "700", color: "#4b5563", marginBottom: 8 },
   summaryRow: {
     flexDirection: "row",
     alignItems: "center",

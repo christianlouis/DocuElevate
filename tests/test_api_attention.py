@@ -110,5 +110,6 @@ def test_delivery_groups_and_summary(client: TestClient, db_session: Session) ->
         "delivery": counts["delivery_incomplete"],
         "review": 1,
         "questions": 0,
+        "other": 0,
         "mails": 0,
     }
