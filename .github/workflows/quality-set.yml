@@ -1,0 +1,80 @@
+name: Quality Set
+
+# Measures how many of the 100 invented letters in tests/quality_set/ are split and named correctly (issue #1535).
+# Runs only when somebody starts it, because one run makes about 130 AI calls (about 0.05 USD).
+# The report is in the job summary and, as JSON and Markdown, in the artifact.
+#
+# Uses the two secrets of extraction-eval.yml: EVAL_AI_BASE_URL and EVAL_AI_API_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model or alias that names the letters"
+        required: true
+        default: "openai/gpt-6-luna?reasoning_effort=low"
+      split_model:
+        description: "Model or alias that divides the stacks"
+        required: true
+        default: "claude-haiku-5-5"
+      limit:
+        description: "Only the first N stacks, as a cheap trial (empty: all 20)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-set
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Split and name 100 letters
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu poppler-utils fonts-dejavu-core
+          pip install -r requirements.txt
+
+      - name: Measure
+        env:
+          BASE_URL: ${{ secrets.EVAL_AI_BASE_URL }}
+          EVAL_AI_API_KEY: ${{ secrets.EVAL_AI_API_KEY }}
+          DATABASE_URL: sqlite:///./quality.db
+          AUTH_ENABLED: "false"
+          MODEL: ${{ inputs.model }}
+          SPLIT_MODEL: ${{ inputs.split_model }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          if [ -z "$BASE_URL" ] || [ -z "$EVAL_AI_API_KEY" ]; then
+            echo "::error::Set the repository secrets EVAL_AI_BASE_URL and EVAL_AI_API_KEY first."
+            exit 1
+          fi
+          args=(--model "$MODEL" --split-model "$SPLIT_MODEL" --base-url "$BASE_URL")
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          python -m app.cli eval quality-set "${args[@]}" --output quality.json --markdown quality.md
+          cat quality.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-set-${{ github.run_id }}
+          path: |
+            quality.json
+            quality.md
+          if-no-files-found: ignore
+          retention-days: 90
