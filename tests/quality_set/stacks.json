@@ -1,0 +1,4379 @@
+{
+ "version": 1,
+ "stacks": [
+  {
+   "key": "de-sheets-1",
+   "language": "de",
+   "difficulties": [
+    "sheets"
+   ],
+   "letters": [
+    {
+     "id": "letter-001",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-02-18",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 18. Februar 2026",
+       "",
+       "Ihre Stromrechnung Nr. 2604271",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 8. Januar 2026 bis 9. Februar 2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 98,19 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 11. März 2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Stadtwerke Musterstadt GmbH, Ihre Stromrechnung Nr. 2604271",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-002",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-03-27",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 27.03.2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/114",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 177,38 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/114",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/114",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-003",
+     "expected": {
+      "absender": "Zahnarztpraxis Dr. Muster",
+      "date": "2026-05-03",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Zahnarztpraxis Dr. Muster",
+       "Lindenallee 8, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 3. Mai 2026",
+       "",
+       "Liquidation Nr. 2612813",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Behandlung am 24. April 2026 erlaube ich mir zu berechnen:",
+       "",
+       "GOZ 2210 Vollkrone, Zahn 36, Faktor 2,3. Material- und Laborkosten laut Beleg.",
+       "",
+       "Gesamtbetrag: 256,57 EUR, zahlbar bis 24. Mai 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Zahnarztpraxis Dr. Muster"
+      ]
+     ]
+    },
+    {
+     "id": "letter-004",
+     "expected": {
+      "absender": "Beispiel Versicherung AG",
+      "date": "2026-06-09",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Versicherung AG",
+       "Versicherungsring 20, 50000 Beispielhausen",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 09.06.2026",
+       "",
+       "Nachtrag zum Versicherungsschein 2617084, Hausratversicherung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Vertrag wie gewünscht geändert. Dieser Nachtrag ist Bestandteil des Versicherungsvertrags.",
+       "",
+       "Versicherungssumme: 65.000 EUR. Jahresbeitrag: 335,76 EUR. Gültig ab dem 30.06.2026.",
+       "",
+       "Bitte bewahren Sie den Nachtrag bei Ihren Vertragsunterlagen auf.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Beispiel Versicherung AG, Nachtrag zum Versicherungsschein 2617084, Hausratversicherung",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Beispiel Versicherung AG",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-005",
+     "expected": {
+      "absender": "Tierhilfe Musterstadt e. V.",
+      "date": "2026-07-16",
+      "kommunikationsart": [
+       "Quittung",
+       "Sonstiges"
+      ]
+     },
+     "pages": [
+      [
+       "Tierhilfe Musterstadt e. V.",
+       "Hundeweg 5, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 16. Juli 2026",
+       "",
+       "Bestätigung über Geldzuwendungen, Nr. 2621355",
+       "",
+       "Art der Zuwendung: Geldspende. Betrag der Zuwendung: 414,95 EUR.",
+       "",
+       "Tag der Zuwendung: 7. Juli 2026.",
+       "",
+       "Es wird bestätigt, dass die Zuwendung nur zur Förderung des Tierschutzes verwendet wird.",
+       ""
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-sheets-2",
+   "language": "de",
+   "difficulties": [
+    "sheets",
+    "skewed"
+   ],
+   "letters": [
+    {
+     "id": "letter-006",
+     "expected": {
+      "absender": "Funkhaus Mobil GmbH",
+      "date": "2026-08-22",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Funkhaus Mobil GmbH",
+       "Sendemast 1, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 22.08.2026",
+       "",
+       "Ihre Mobilfunkrechnung 2625626",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "heute erhalten Sie Ihre Rechnung für die Rufnummer 0170 0000142.",
+       "",
+       "Tarif Beispiel L, Zeitraum 12.07.2026 bis 13.08.2026. Zu zahlender Betrag: 494,14 EUR.",
+       "",
+       "Wir buchen den Betrag am 12.09.2026 von Ihrem Konto ab.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Funkhaus Mobil GmbH, Ihre Mobilfunkrechnung 2625626",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Funkhaus Mobil GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-007",
+     "expected": {
+      "absender": "Hausverwaltung Muster & Partner",
+      "date": "2026-09-28",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Hausverwaltung Muster & Partner",
+       "Kellergasse 12, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 28. September 2026",
+       "",
+       "Nebenkostenabrechnung 2025, Wohnung 149",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "anbei erhalten Sie die Abrechnung der Betriebskosten für das Jahr 2025.",
+       "",
+       "Ihr Anteil übersteigt die Vorauszahlungen. Es ergibt sich eine Nachzahlung von 573,33 EUR.",
+       "",
+       "Bitte überweisen Sie die Nachzahlung bis zum 19. Oktober 2026. Die Belege können Sie bei uns einsehen.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Hausverwaltung Muster & Partner, Nebenkostenabrechnung 2025, Wohnung 149",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Hausverwaltung Muster & Partner, Nebenkostenabrechnung 2025, Wohnung 149",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hausverwaltung Muster & Partner",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-008",
+     "expected": {
+      "absender": "Stadtbibliothek Musterstadt",
+      "date": "2026-11-04",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtbibliothek Musterstadt",
+       "Bücherplatz 2, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 04.11.2026",
+       "",
+       "Erinnerung an die Rückgabe, Ausweis 2634168",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Leihfrist für 2 Medien ist am 26.10.2026 abgelaufen.",
+       "",
+       "Bitte geben Sie die Medien bis zum 25.11.2026 zurück. Es ist eine Gebühr von 2,50 EUR angefallen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtbibliothek Musterstadt"
+      ]
+     ]
+    },
+    {
+     "id": "letter-009",
+     "expected": {
+      "absender": "Beispiel Bank AG",
+      "date": "2026-01-15",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Bank AG",
+       "Geldstraße 7, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 15. Januar 2026",
+       "",
+       "Kontoauszug Nr. 163",
+       "",
+       "Konto DE89 3704 0044 0532 0130 00. Kontostand am 5. Dezember 2025: 1.204,17 EUR.",
+       "",
+       "Lastschrift Stadtwerke 94,21 EUR. Gehalt Musterfirma 2.310,00 EUR. Kartenzahlung Markt 731,71 EUR.",
+       "",
+       "Einwendungen gegen den Auszug erheben Sie bitte innerhalb von sechs Wochen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Beispiel Bank AG, Kontoauszug Nr. 163",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-010",
+     "expected": {
+      "absender": "Kita Sonnenschein gGmbH",
+      "date": "2026-02-21",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Kita Sonnenschein gGmbH",
+       "Spielwiese 9, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 21.02.2026",
+       "",
+       "Einladung zum Elternabend",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir laden Sie herzlich zum Elternabend am 14.03.2026 um 19:30 Uhr in den Gruppenraum ein.",
+       "",
+       "Wir sprechen über den Ausflug, die Schließtage und das Sommerfest.",
+       "",
+       "Bitte geben Sie uns kurz Bescheid, ob Sie kommen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Kita Sonnenschein gGmbH"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-sheets-3",
+   "language": "de",
+   "difficulties": [
+    "sheets",
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-011",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-03-30",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 30. März 2026",
+       "",
+       "Rechnung 2646981",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 21. März 2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 890,09 EUR. Zahlbar ohne Abzug bis 20. April 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    },
+    {
+     "id": "letter-012",
+     "expected": {
+      "absender": "Apotheke am Markt",
+      "date": "2026-05-06",
+      "kommunikationsart": [
+       "Quittung"
+      ]
+     },
+     "pages": [
+      [
+       "Apotheke am Markt",
+       "Marktplatz 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 06.05.2026",
+       "",
+       "Quittung Nr. 2651252",
+       "",
+       "1 x Ibuprofen 400 mg, 1 x Hustensaft, 2 x Pflaster.",
+       "",
+       "Summe: 69,28 EUR. Bezahlt mit Karte. Vielen Dank für Ihren Einkauf.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-013",
+     "expected": {
+      "absender": "Stadt Musterstadt, Bürgeramt",
+      "date": "2026-06-12",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Stadt Musterstadt, Bürgeramt",
+       "Rathausplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 12. Juni 2026",
+       "",
+       "Ihr Personalausweis läuft ab, Aktenzeichen BA-2655523",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "Ihr Personalausweis verliert am 3. Juli 2026 seine Gültigkeit.",
+       "",
+       "Bitte beantragen Sie rechtzeitig einen neuen Ausweis. Bringen Sie dazu ein biometrisches Foto mit.",
+       "",
+       "Die Gebühr beträgt 37,00 EUR.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Stadt Musterstadt, Bürgeramt, Ihr Personalausweis läuft ab, Aktenzeichen BA-2655523",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Stadt Musterstadt, Bürgeramt, Ihr Personalausweis läuft ab, Aktenzeichen BA-2655523",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadt Musterstadt, Bürgeramt",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-014",
+     "expected": {
+      "absender": "Hannelore Beispiel",
+      "date": "2026-07-19",
+      "kommunikationsart": [
+       "Privater_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Hannelore Beispiel",
+       "Rosenweg 14, 23456 Altmuster",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 19.07.2026",
+       "",
+       "Grüße aus Altmuster",
+       "",
+       "Liebe Erika,",
+       "",
+       "wie schön, dass ihr am 10.07.2026 hier wart. Der Garten ist seitdem noch bunter geworden.",
+       "",
+       "Das Rezept für den Pflaumenkuchen habe ich dir unten aufgeschrieben: 500 g Mehl, 200 g Butter, 1 kg Pflaumen.",
+       "",
+       "Kommt bald wieder, ich freue mich auf euch.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hannelore Beispiel"
+      ]
+     ]
+    },
+    {
+     "id": "letter-015",
+     "expected": {
+      "absender": "Turnverein Musterstadt 1899 e. V.",
+      "date": "2026-08-25",
+      "kommunikationsart": [
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Turnverein Musterstadt 1899 e. V.",
+       "Sportplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 25. August 2026",
+       "",
+       "Einladung zur Mitgliederversammlung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "der Vorstand lädt alle Mitglieder zur ordentlichen Mitgliederversammlung am 15. September 2026 um 19:00 Uhr ein.",
+       "",
+       "Tagesordnung: 1. Bericht des Vorstands, 2. Kassenbericht, 3. Wahlen, 4. Verschiedenes.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Turnverein Musterstadt 1899 e. V."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-plain-1",
+   "language": "de",
+   "difficulties": [
+    "plain"
+   ],
+   "letters": [
+    {
+     "id": "letter-016",
+     "expected": {
+      "absender": "Musterkasse Gesundheit",
+      "date": "2026-10-01",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Musterkasse Gesundheit",
+       "Heilstraße 30, 10000 Beispielburg",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 01.10.2026",
+       "",
+       "Ihr Antrag auf Kostenübernahme, Vorgang 2668336",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Antrag vom 21.08.2026 geprüft und übernehmen die Kosten für 6 Behandlungen.",
+       "",
+       "Die Zusage gilt bis zum 22.10.2026. Bitte legen Sie dieses Schreiben in der Praxis vor.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Musterkasse Gesundheit"
+      ]
+     ]
+    },
+    {
+     "id": "letter-017",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-11-07",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 7. November 2026",
+       "",
+       "Ihre Stromrechnung Nr. 2672607",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 27. September 2026 bis 29. Oktober 2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 465,23 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 28. November 2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Stadtwerke Musterstadt GmbH, Ihre Stromrechnung Nr. 2672607",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-018",
+     "expected": {
+      "absender": "Kita Sonnenschein gGmbH",
+      "date": "2026-01-18",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Kita Sonnenschein gGmbH",
+       "Spielwiese 9, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 18.01.2026",
+       "",
+       "Einladung zum Elternabend",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir laden Sie herzlich zum Elternabend am 08.02.2026 um 19:30 Uhr in den Gruppenraum ein.",
+       "",
+       "Wir sprechen über den Ausflug, die Schließtage und das Sommerfest.",
+       "",
+       "Bitte geben Sie uns kurz Bescheid, ob Sie kommen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Kita Sonnenschein gGmbH"
+      ]
+     ]
+    },
+    {
+     "id": "letter-019",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-02-24",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 24. Februar 2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/233",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 623,61 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/233",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-020",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-04-02",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 02.04.2026",
+       "",
+       "Rechnung 2685420",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 24.03.2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 702,80 EUR. Zahlbar ohne Abzug bis 23.04.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-plain-2",
+   "language": "de",
+   "difficulties": [
+    "plain"
+   ],
+   "letters": [
+    {
+     "id": "letter-021",
+     "expected": {
+      "absender": "Turnverein Musterstadt 1899 e. V.",
+      "date": "2026-05-09",
+      "kommunikationsart": [
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Turnverein Musterstadt 1899 e. V.",
+       "Sportplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 9. Mai 2026",
+       "",
+       "Einladung zur Mitgliederversammlung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "der Vorstand lädt alle Mitglieder zur ordentlichen Mitgliederversammlung am 30. Mai 2026 um 19:00 Uhr ein.",
+       "",
+       "Tagesordnung: 1. Bericht des Vorstands, 2. Kassenbericht, 3. Wahlen, 4. Verschiedenes.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Turnverein Musterstadt 1899 e. V."
+      ]
+     ]
+    },
+    {
+     "id": "letter-022",
+     "expected": {
+      "absender": "Funkhaus Mobil GmbH",
+      "date": "2026-06-15",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Funkhaus Mobil GmbH",
+       "Sendemast 1, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 15.06.2026",
+       "",
+       "Ihre Mobilfunkrechnung 2693962",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "heute erhalten Sie Ihre Rechnung für die Rufnummer 0170 0000254.",
+       "",
+       "Tarif Beispiel L, Zeitraum 05.05.2026 bis 06.06.2026. Zu zahlender Betrag: 861,18 EUR.",
+       "",
+       "Wir buchen den Betrag am 06.07.2026 von Ihrem Konto ab.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Funkhaus Mobil GmbH, Ihre Mobilfunkrechnung 2693962",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Funkhaus Mobil GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-023",
+     "expected": {
+      "absender": "Stadt Musterstadt, Bürgeramt",
+      "date": "2026-07-22",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Stadt Musterstadt, Bürgeramt",
+       "Rathausplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 22. Juli 2026",
+       "",
+       "Ihr Personalausweis läuft ab, Aktenzeichen BA-2698233",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "Ihr Personalausweis verliert am 12. August 2026 seine Gültigkeit.",
+       "",
+       "Bitte beantragen Sie rechtzeitig einen neuen Ausweis. Bringen Sie dazu ein biometrisches Foto mit.",
+       "",
+       "Die Gebühr beträgt 37,00 EUR.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadt Musterstadt, Bürgeramt"
+      ]
+     ]
+    },
+    {
+     "id": "letter-024",
+     "expected": {
+      "absender": "Zahnarztpraxis Dr. Muster",
+      "date": "2026-08-28",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Zahnarztpraxis Dr. Muster",
+       "Lindenallee 8, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 28.08.2026",
+       "",
+       "Liquidation Nr. 2702504",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Behandlung am 19.08.2026 erlaube ich mir zu berechnen:",
+       "",
+       "GOZ 2210 Vollkrone, Zahn 36, Faktor 2,3. Material- und Laborkosten laut Beleg.",
+       "",
+       "Gesamtbetrag: 119,56 EUR, zahlbar bis 18.09.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Zahnarztpraxis Dr. Muster"
+      ]
+     ]
+    },
+    {
+     "id": "letter-025",
+     "expected": {
+      "absender": "Beispiel Versicherung AG",
+      "date": "2026-10-04",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Versicherung AG",
+       "Versicherungsring 20, 50000 Beispielhausen",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 4. Oktober 2026",
+       "",
+       "Nachtrag zum Versicherungsschein 2706775, Hausratversicherung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Vertrag wie gewünscht geändert. Dieser Nachtrag ist Bestandteil des Versicherungsvertrags.",
+       "",
+       "Versicherungssumme: 65.000 EUR. Jahresbeitrag: 198,75 EUR. Gültig ab dem 25. Oktober 2026.",
+       "",
+       "Bitte bewahren Sie den Nachtrag bei Ihren Vertragsunterlagen auf.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Beispiel Versicherung AG, Nachtrag zum Versicherungsschein 2706775, Hausratversicherung",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Beispiel Versicherung AG",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-plain-3",
+   "language": "de",
+   "difficulties": [
+    "plain"
+   ],
+   "letters": [
+    {
+     "id": "letter-026",
+     "expected": {
+      "absender": "Hannelore Beispiel",
+      "date": "2026-11-10",
+      "kommunikationsart": [
+       "Privater_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Hannelore Beispiel",
+       "Rosenweg 14, 23456 Altmuster",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 10.11.2026",
+       "",
+       "Grüße aus Altmuster",
+       "",
+       "Liebe Erika,",
+       "",
+       "wie schön, dass ihr am 01.11.2026 hier wart. Der Garten ist seitdem noch bunter geworden.",
+       "",
+       "Das Rezept für den Pflaumenkuchen habe ich dir unten aufgeschrieben: 500 g Mehl, 200 g Butter, 1 kg Pflaumen.",
+       "",
+       "Kommt bald wieder, ich freue mich auf euch.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Hannelore Beispiel, Grüße aus Altmuster",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hannelore Beispiel",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-027",
+     "expected": {
+      "absender": "Stadtbibliothek Musterstadt",
+      "date": "2026-01-21",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtbibliothek Musterstadt",
+       "Bücherplatz 2, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 21. Januar 2026",
+       "",
+       "Erinnerung an die Rückgabe, Ausweis 2715317",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Leihfrist für 2 Medien ist am 12. Januar 2026 abgelaufen.",
+       "",
+       "Bitte geben Sie die Medien bis zum 11. Februar 2026 zurück. Es ist eine Gebühr von 2,50 EUR angefallen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtbibliothek Musterstadt"
+      ]
+     ]
+    },
+    {
+     "id": "letter-028",
+     "expected": {
+      "absender": "Hausverwaltung Muster & Partner",
+      "date": "2026-02-27",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Hausverwaltung Muster & Partner",
+       "Kellergasse 12, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 27.02.2026",
+       "",
+       "Nebenkostenabrechnung 2025, Wohnung 296",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "anbei erhalten Sie die Abrechnung der Betriebskosten für das Jahr 2025.",
+       "",
+       "Ihr Anteil übersteigt die Vorauszahlungen. Es ergibt sich eine Nachzahlung von 436,32 EUR.",
+       "",
+       "Bitte überweisen Sie die Nachzahlung bis zum 20.03.2026. Die Belege können Sie bei uns einsehen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Hausverwaltung Muster & Partner, Nebenkostenabrechnung 2025, Wohnung 296",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hausverwaltung Muster & Partner",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-029",
+     "expected": {
+      "absender": "Musterkasse Gesundheit",
+      "date": "2026-04-05",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Musterkasse Gesundheit",
+       "Heilstraße 30, 10000 Beispielburg",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 5. April 2026",
+       "",
+       "Ihr Antrag auf Kostenübernahme, Vorgang 2723859",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Antrag vom 23. Februar 2026 geprüft und übernehmen die Kosten für 6 Behandlungen.",
+       "",
+       "Die Zusage gilt bis zum 26. April 2026. Bitte legen Sie dieses Schreiben in der Praxis vor.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Musterkasse Gesundheit"
+      ]
+     ]
+    },
+    {
+     "id": "letter-030",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-05-12",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 12.05.2026",
+       "",
+       "Ihre Stromrechnung Nr. 2728130",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 01.04.2026 bis 03.05.2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 594,70 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 02.06.2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-duplex-1",
+   "language": "de",
+   "difficulties": [
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-031",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-06-18",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 18. Juni 2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/317",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 673,89 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/317",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/317",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-032",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-07-25",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 25.07.2026",
+       "",
+       "Rechnung 2736672",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 16.07.2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 753,08 EUR. Zahlbar ohne Abzug bis 15.08.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    },
+    {
+     "id": "letter-033",
+     "expected": {
+      "absender": "Beispiel Versicherung AG",
+      "date": "2026-08-31",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Versicherung AG",
+       "Versicherungsring 20, 50000 Beispielhausen",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 31. August 2026",
+       "",
+       "Nachtrag zum Versicherungsschein 2740943, Hausratversicherung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Vertrag wie gewünscht geändert. Dieser Nachtrag ist Bestandteil des Versicherungsvertrags.",
+       "",
+       "Versicherungssumme: 65.000 EUR. Jahresbeitrag: 832,27 EUR. Gültig ab dem 21. September 2026.",
+       "",
+       "Bitte bewahren Sie den Nachtrag bei Ihren Vertragsunterlagen auf.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Beispiel Versicherung AG, Nachtrag zum Versicherungsschein 2740943, Hausratversicherung",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Beispiel Versicherung AG, Nachtrag zum Versicherungsschein 2740943, Hausratversicherung",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Beispiel Versicherung AG",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-034",
+     "expected": {
+      "absender": "Stadtbibliothek Musterstadt",
+      "date": "2026-10-07",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtbibliothek Musterstadt",
+       "Bücherplatz 2, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 07.10.2026",
+       "",
+       "Erinnerung an die Rückgabe, Ausweis 2745214",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Leihfrist für 2 Medien ist am 28.09.2026 abgelaufen.",
+       "",
+       "Bitte geben Sie die Medien bis zum 28.10.2026 zurück. Es ist eine Gebühr von 2,50 EUR angefallen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtbibliothek Musterstadt"
+      ]
+     ]
+    },
+    {
+     "id": "letter-035",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-11-13",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 13. November 2026",
+       "",
+       "Ihre Stromrechnung Nr. 2749485",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 3. Oktober 2026 bis 4. November 2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 90,65 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 4. Dezember 2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-duplex-2",
+   "language": "de",
+   "difficulties": [
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-036",
+     "expected": {
+      "absender": "Zahnarztpraxis Dr. Muster",
+      "date": "2026-01-24",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Zahnarztpraxis Dr. Muster",
+       "Lindenallee 8, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 24.01.2026",
+       "",
+       "Liquidation Nr. 2753756",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Behandlung am 15.01.2026 erlaube ich mir zu berechnen:",
+       "",
+       "GOZ 2210 Vollkrone, Zahn 36, Faktor 2,3. Material- und Laborkosten laut Beleg.",
+       "",
+       "Gesamtbetrag: 169,84 EUR, zahlbar bis 14.02.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Zahnarztpraxis Dr. Muster"
+      ]
+     ]
+    },
+    {
+     "id": "letter-037",
+     "expected": {
+      "absender": "Kita Sonnenschein gGmbH",
+      "date": "2026-03-02",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Kita Sonnenschein gGmbH",
+       "Spielwiese 9, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 2. März 2026",
+       "",
+       "Einladung zum Elternabend",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir laden Sie herzlich zum Elternabend am 23. März 2026 um 19:30 Uhr in den Gruppenraum ein.",
+       "",
+       "Wir sprechen über den Ausflug, die Schließtage und das Sommerfest.",
+       "",
+       "Bitte geben Sie uns kurz Bescheid, ob Sie kommen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Kita Sonnenschein gGmbH"
+      ]
+     ]
+    },
+    {
+     "id": "letter-038",
+     "expected": {
+      "absender": "Funkhaus Mobil GmbH",
+      "date": "2026-04-08",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Funkhaus Mobil GmbH",
+       "Sendemast 1, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 08.04.2026",
+       "",
+       "Ihre Mobilfunkrechnung 2762298",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "heute erhalten Sie Ihre Rechnung für die Rufnummer 0170 0000366.",
+       "",
+       "Tarif Beispiel L, Zeitraum 26.02.2026 bis 30.03.2026. Zu zahlender Betrag: 328,22 EUR.",
+       "",
+       "Wir buchen den Betrag am 29.04.2026 von Ihrem Konto ab.",
+       "",
+       "",
+       "Seite 1 von 3"
+      ],
+      [
+       "Funkhaus Mobil GmbH, Ihre Mobilfunkrechnung 2762298",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "",
+       "Seite 2 von 3"
+      ],
+      [
+       "Funkhaus Mobil GmbH, Ihre Mobilfunkrechnung 2762298",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Funkhaus Mobil GmbH",
+       "",
+       "Seite 3 von 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-039",
+     "expected": {
+      "absender": "Hannelore Beispiel",
+      "date": "2026-05-15",
+      "kommunikationsart": [
+       "Privater_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Hannelore Beispiel",
+       "Rosenweg 14, 23456 Altmuster",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 15. Mai 2026",
+       "",
+       "Grüße aus Altmuster",
+       "",
+       "Liebe Erika,",
+       "",
+       "wie schön, dass ihr am 6. Mai 2026 hier wart. Der Garten ist seitdem noch bunter geworden.",
+       "",
+       "Das Rezept für den Pflaumenkuchen habe ich dir unten aufgeschrieben: 500 g Mehl, 200 g Butter, 1 kg Pflaumen.",
+       "",
+       "Kommt bald wieder, ich freue mich auf euch.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hannelore Beispiel"
+      ]
+     ]
+    },
+    {
+     "id": "letter-040",
+     "expected": {
+      "absender": "Musterkasse Gesundheit",
+      "date": "2026-06-21",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Musterkasse Gesundheit",
+       "Heilstraße 30, 10000 Beispielburg",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 21.06.2026",
+       "",
+       "Ihr Antrag auf Kostenübernahme, Vorgang 2770840",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Antrag vom 11.05.2026 geprüft und übernehmen die Kosten für 6 Behandlungen.",
+       "",
+       "Die Zusage gilt bis zum 12.07.2026. Bitte legen Sie dieses Schreiben in der Praxis vor.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Musterkasse Gesundheit, Ihr Antrag auf Kostenübernahme, Vorgang 2770840",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Musterkasse Gesundheit",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-skewed-1",
+   "language": "de",
+   "difficulties": [
+    "skewed"
+   ],
+   "letters": [
+    {
+     "id": "letter-041",
+     "expected": {
+      "absender": "Stadt Musterstadt, Bürgeramt",
+      "date": "2026-07-28",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Stadt Musterstadt, Bürgeramt",
+       "Rathausplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 28. Juli 2026",
+       "",
+       "Ihr Personalausweis läuft ab, Aktenzeichen BA-2775111",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "Ihr Personalausweis verliert am 18. August 2026 seine Gültigkeit.",
+       "",
+       "Bitte beantragen Sie rechtzeitig einen neuen Ausweis. Bringen Sie dazu ein biometrisches Foto mit.",
+       "",
+       "Die Gebühr beträgt 37,00 EUR.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadt Musterstadt, Bürgeramt"
+      ]
+     ]
+    },
+    {
+     "id": "letter-042",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-09-03",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 03.09.2026",
+       "",
+       "Ihre Stromrechnung Nr. 2779382",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 24.07.2026 bis 25.08.2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 644,98 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 24.09.2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Stadtwerke Musterstadt GmbH, Ihre Stromrechnung Nr. 2779382",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-043",
+     "expected": {
+      "absender": "Turnverein Musterstadt 1899 e. V.",
+      "date": "2026-10-10",
+      "kommunikationsart": [
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Turnverein Musterstadt 1899 e. V.",
+       "Sportplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 10. Oktober 2026",
+       "",
+       "Einladung zur Mitgliederversammlung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "der Vorstand lädt alle Mitglieder zur ordentlichen Mitgliederversammlung am 31. Oktober 2026 um 19:00 Uhr ein.",
+       "",
+       "Tagesordnung: 1. Bericht des Vorstands, 2. Kassenbericht, 3. Wahlen, 4. Verschiedenes.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Turnverein Musterstadt 1899 e. V."
+      ]
+     ]
+    },
+    {
+     "id": "letter-044",
+     "expected": {
+      "absender": "Hausverwaltung Muster & Partner",
+      "date": "2026-11-16",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Hausverwaltung Muster & Partner",
+       "Kellergasse 12, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 16.11.2026",
+       "",
+       "Nebenkostenabrechnung 2025, Wohnung 408",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "anbei erhalten Sie die Abrechnung der Betriebskosten für das Jahr 2025.",
+       "",
+       "Ihr Anteil übersteigt die Vorauszahlungen. Es ergibt sich eine Nachzahlung von 803,36 EUR.",
+       "",
+       "Bitte überweisen Sie die Nachzahlung bis zum 07.12.2026. Die Belege können Sie bei uns einsehen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Hausverwaltung Muster & Partner, Nebenkostenabrechnung 2025, Wohnung 408",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hausverwaltung Muster & Partner",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-045",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-01-27",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 27. Januar 2026",
+       "",
+       "Rechnung 2792195",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 18. Januar 2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 882,55 EUR. Zahlbar ohne Abzug bis 17. Februar 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-long-1",
+   "language": "de",
+   "difficulties": [
+    "long"
+   ],
+   "letters": [
+    {
+     "id": "letter-046",
+     "expected": {
+      "absender": "Funkhaus Mobil GmbH",
+      "date": "2026-03-05",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Funkhaus Mobil GmbH",
+       "Sendemast 1, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 05.03.2026",
+       "",
+       "Ihre Mobilfunkrechnung 2796466",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "heute erhalten Sie Ihre Rechnung für die Rufnummer 0170 0000422.",
+       "",
+       "Tarif Beispiel L, Zeitraum 23.01.2026 bis 24.02.2026. Zu zahlender Betrag: 61,74 EUR.",
+       "",
+       "Wir buchen den Betrag am 26.03.2026 von Ihrem Konto ab.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Funkhaus Mobil GmbH, Ihre Mobilfunkrechnung 2796466",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Funkhaus Mobil GmbH",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-047",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-04-11",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 11. April 2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/429",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 140,93 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 5"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/429",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "",
+       "Seite 2 von 5"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/429",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "",
+       "Seite 3 von 5"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/429",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "",
+       "Seite 4 von 5"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/429",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 5 von 5"
+      ]
+     ]
+    },
+    {
+     "id": "letter-048",
+     "expected": {
+      "absender": "Kita Sonnenschein gGmbH",
+      "date": "2026-05-18",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Kita Sonnenschein gGmbH",
+       "Spielwiese 9, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 18.05.2026",
+       "",
+       "Einladung zum Elternabend",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir laden Sie herzlich zum Elternabend am 08.06.2026 um 19:30 Uhr in den Gruppenraum ein.",
+       "",
+       "Wir sprechen über den Ausflug, die Schließtage und das Sommerfest.",
+       "",
+       "Bitte geben Sie uns kurz Bescheid, ob Sie kommen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Kita Sonnenschein gGmbH"
+      ]
+     ]
+    },
+    {
+     "id": "letter-049",
+     "expected": {
+      "absender": "Beispiel Versicherung AG",
+      "date": "2026-06-24",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Versicherung AG",
+       "Versicherungsring 20, 50000 Beispielhausen",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 24. Juni 2026",
+       "",
+       "Nachtrag zum Versicherungsschein 2809279, Hausratversicherung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Vertrag wie gewünscht geändert. Dieser Nachtrag ist Bestandteil des Versicherungsvertrags.",
+       "",
+       "Versicherungssumme: 65.000 EUR. Jahresbeitrag: 299,31 EUR. Gültig ab dem 15. Juli 2026.",
+       "",
+       "Bitte bewahren Sie den Nachtrag bei Ihren Vertragsunterlagen auf.",
+       ""
+      ],
+      [
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       ""
+      ],
+      [
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       ""
+      ],
+      [
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       ""
+      ],
+      [
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Beispiel Versicherung AG"
+      ]
+     ]
+    },
+    {
+     "id": "letter-050",
+     "expected": {
+      "absender": "Zahnarztpraxis Dr. Muster",
+      "date": "2026-07-31",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Zahnarztpraxis Dr. Muster",
+       "Lindenallee 8, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 31.07.2026",
+       "",
+       "Liquidation Nr. 2813550",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Behandlung am 22.07.2026 erlaube ich mir zu berechnen:",
+       "",
+       "GOZ 2210 Vollkrone, Zahn 36, Faktor 2,3. Material- und Laborkosten laut Beleg.",
+       "",
+       "Gesamtbetrag: 378,50 EUR, zahlbar bis 21.08.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Zahnarztpraxis Dr. Muster"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-long-2",
+   "language": "de",
+   "difficulties": [
+    "long",
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-051",
+     "expected": {
+      "absender": "Musterkasse Gesundheit",
+      "date": "2026-09-06",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Musterkasse Gesundheit",
+       "Heilstraße 30, 10000 Beispielburg",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 6. September 2026",
+       "",
+       "Ihr Antrag auf Kostenübernahme, Vorgang 2817821",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir haben Ihren Antrag vom 27. Juli 2026 geprüft und übernehmen die Kosten für 6 Behandlungen.",
+       "",
+       "Die Zusage gilt bis zum 27. September 2026. Bitte legen Sie dieses Schreiben in der Praxis vor.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Musterkasse Gesundheit, Ihr Antrag auf Kostenübernahme, Vorgang 2817821",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Musterkasse Gesundheit",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-052",
+     "expected": {
+      "absender": "Hausverwaltung Muster & Partner",
+      "date": "2026-10-13",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Hausverwaltung Muster & Partner",
+       "Kellergasse 12, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 13.10.2026",
+       "",
+       "Nebenkostenabrechnung 2025, Wohnung 464",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "anbei erhalten Sie die Abrechnung der Betriebskosten für das Jahr 2025.",
+       "",
+       "Ihr Anteil übersteigt die Vorauszahlungen. Es ergibt sich eine Nachzahlung von 536,88 EUR.",
+       "",
+       "Bitte überweisen Sie die Nachzahlung bis zum 03.11.2026. Die Belege können Sie bei uns einsehen.",
+       ""
+      ],
+      [
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       ""
+      ],
+      [
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       ""
+      ],
+      [
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       ""
+      ],
+      [
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Hausverwaltung Muster & Partner"
+      ]
+     ]
+    },
+    {
+     "id": "letter-053",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-11-19",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 19. November 2026",
+       "",
+       "Rechnung 2826363",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 10. November 2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 616,07 EUR. Zahlbar ohne Abzug bis 10. Dezember 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    },
+    {
+     "id": "letter-054",
+     "expected": {
+      "absender": "Wohnbau Musterstadt eG",
+      "date": "2026-01-30",
+      "kommunikationsart": [
+       "Vertrag"
+      ]
+     },
+     "pages": [
+      [
+       "Wohnbau Musterstadt eG",
+       "Genossenschaftsweg 11, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 30.01.2026",
+       "",
+       "Mietvertrag über einen Stellplatz, Nr. 2830634",
+       "",
+       "§ 1 Mietsache: Vermietet wird der Stellplatz 478 in der Tiefgarage Beispielweg 1.",
+       "",
+       "§ 2 Mietzeit: Das Mietverhältnis beginnt am 20.02.2026 und läuft auf unbestimmte Zeit.",
+       "",
+       "§ 3 Miete: Die monatliche Miete beträgt 695,26 EUR.",
+       "",
+       "",
+       "Seite 1 von 5"
+      ],
+      [
+       "Wohnbau Musterstadt eG, Mietvertrag über einen Stellplatz, Nr. 2830634",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "",
+       "Seite 2 von 5"
+      ],
+      [
+       "Wohnbau Musterstadt eG, Mietvertrag über einen Stellplatz, Nr. 2830634",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "",
+       "Seite 3 von 5"
+      ],
+      [
+       "Wohnbau Musterstadt eG, Mietvertrag über einen Stellplatz, Nr. 2830634",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "",
+       "Seite 4 von 5"
+      ],
+      [
+       "Wohnbau Musterstadt eG, Mietvertrag über einen Stellplatz, Nr. 2830634",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "",
+       "Seite 5 von 5"
+      ]
+     ]
+    },
+    {
+     "id": "letter-055",
+     "expected": {
+      "absender": "Turnverein Musterstadt 1899 e. V.",
+      "date": "2026-03-08",
+      "kommunikationsart": [
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Turnverein Musterstadt 1899 e. V.",
+       "Sportplatz 1, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 8. März 2026",
+       "",
+       "Einladung zur Mitgliederversammlung",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "der Vorstand lädt alle Mitglieder zur ordentlichen Mitgliederversammlung am 29. März 2026 um 19:00 Uhr ein.",
+       "",
+       "Tagesordnung: 1. Bericht des Vorstands, 2. Kassenbericht, 3. Wahlen, 4. Verschiedenes.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Turnverein Musterstadt 1899 e. V."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-same-1",
+   "language": "de",
+   "difficulties": [
+    "same_sender"
+   ],
+   "letters": [
+    {
+     "id": "letter-056",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-04-14",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 14.04.2026",
+       "",
+       "Ihre Stromrechnung Nr. 2839176",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 04.03.2026 bis 05.04.2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 853,64 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 05.05.2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH"
+      ]
+     ]
+    },
+    {
+     "id": "letter-057",
+     "expected": {
+      "absender": "Stadtwerke Musterstadt GmbH",
+      "date": "2026-05-21",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Stadtwerke Musterstadt GmbH",
+       "Am Kraftwerk 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 21. Mai 2026",
+       "",
+       "Ihre Stromrechnung Nr. 2843447",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Lieferstelle Beispielweg 1 berechnen wir Ihnen den Verbrauch vom 10. April 2026 bis 12. Mai 2026.",
+       "",
+       "Verbrauch: 412 kWh. Grundpreis: 11,90 EUR. Rechnungsbetrag: 32,83 EUR.",
+       "",
+       "Bitte überweisen Sie den Betrag bis zum 11. Juni 2026 auf das Konto DE89 3704 0044 0532 0130 00.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Stadtwerke Musterstadt GmbH"
+      ]
+     ]
+    },
+    {
+     "id": "letter-058",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-06-27",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 27.06.2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/506",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 112,02 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/506",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-059",
+     "expected": {
+      "absender": "Finanzamt Beispielstadt",
+      "date": "2026-08-03",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Finanzamt Beispielstadt",
+       "Amtsplatz 1, 12346 Beispielstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 3. August 2026",
+       "",
+       "Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/513",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "die Einkommensteuer für das Jahr 2025 wird auf 191,21 EUR festgesetzt.",
+       "",
+       "Der Bescheid ergeht nach § 165 Abs. 1 AO teilweise vorläufig.",
+       "",
+       "Gegen diesen Bescheid können Sie innerhalb eines Monats nach Bekanntgabe Einspruch einlegen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Finanzamt Beispielstadt, Bescheid für 2025 über Einkommensteuer, Steuernummer 21/815/513",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "Erläuterung der Berechnung: Die Werte wurden taggenau ermittelt und kaufmännisch gerundet.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Finanzamt Beispielstadt",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-060",
+     "expected": {
+      "absender": "Kita Sonnenschein gGmbH",
+      "date": "2026-09-09",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz",
+       "Einladung"
+      ]
+     },
+     "pages": [
+      [
+       "Kita Sonnenschein gGmbH",
+       "Spielwiese 9, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 09.09.2026",
+       "",
+       "Einladung zum Elternabend",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "wir laden Sie herzlich zum Elternabend am 30.09.2026 um 19:30 Uhr in den Gruppenraum ein.",
+       "",
+       "Wir sprechen über den Ausflug, die Schließtage und das Sommerfest.",
+       "",
+       "Bitte geben Sie uns kurz Bescheid, ob Sie kommen.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Kita Sonnenschein gGmbH"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-same-2",
+   "language": "de",
+   "difficulties": [
+    "same_sender"
+   ],
+   "letters": [
+    {
+     "id": "letter-061",
+     "expected": {
+      "absender": "Zahnarztpraxis Dr. Muster",
+      "date": "2026-10-16",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Zahnarztpraxis Dr. Muster",
+       "Lindenallee 8, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 16. Oktober 2026",
+       "",
+       "Liquidation Nr. 2860531",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Behandlung am 7. Oktober 2026 erlaube ich mir zu berechnen:",
+       "",
+       "GOZ 2210 Vollkrone, Zahn 36, Faktor 2,3. Material- und Laborkosten laut Beleg.",
+       "",
+       "Gesamtbetrag: 349,59 EUR, zahlbar bis 6. November 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Zahnarztpraxis Dr. Muster"
+      ]
+     ]
+    },
+    {
+     "id": "letter-062",
+     "expected": {
+      "absender": "Beispiel Bank AG",
+      "date": "2026-11-22",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Bank AG",
+       "Geldstraße 7, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 22.11.2026",
+       "",
+       "Kontoauszug Nr. 534",
+       "",
+       "Konto DE89 3704 0044 0532 0130 00. Kontostand am 12.10.2026: 1.204,17 EUR.",
+       "",
+       "Lastschrift Stadtwerke 94,21 EUR. Gehalt Musterfirma 2.310,00 EUR. Kartenzahlung Markt 428,78 EUR.",
+       "",
+       "Einwendungen gegen den Auszug erheben Sie bitte innerhalb von sechs Wochen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Beispiel Bank AG, Kontoauszug Nr. 534",
+       "",
+       "Allgemeine Bedingungen: Änderungen bedürfen der Textform. Sollte eine Regelung unwirksam sein, bleibt der Rest gültig.",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-063",
+     "expected": {
+      "absender": "Beispiel Bank AG",
+      "date": "2026-02-02",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Bank AG",
+       "Geldstraße 7, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 2. Februar 2026",
+       "",
+       "Kontoauszug Nr. 541",
+       "",
+       "Konto DE89 3704 0044 0532 0130 00. Kontostand am 23. Dezember 2025: 1.204,17 EUR.",
+       "",
+       "Lastschrift Stadtwerke 94,21 EUR. Gehalt Musterfirma 2.310,00 EUR. Kartenzahlung Markt 507,97 EUR.",
+       "",
+       "Einwendungen gegen den Auszug erheben Sie bitte innerhalb von sechs Wochen.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Beispiel Bank AG, Kontoauszug Nr. 541",
+       "",
+       "Rechtsbehelfsbelehrung und Fristen: Maßgeblich ist der Tag, an dem Ihnen dieses Schreiben zugegangen ist.",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-064",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-03-11",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 11.03.2026",
+       "",
+       "Rechnung 2873344",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 02.03.2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 587,16 EUR. Zahlbar ohne Abzug bis 01.04.2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    },
+    {
+     "id": "letter-065",
+     "expected": {
+      "absender": "Elektro Beispiel e. K.",
+      "date": "2026-04-17",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Elektro Beispiel e. K.",
+       "Kabelweg 4, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 17. April 2026",
+       "",
+       "Rechnung 2877615",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "für die Arbeiten vom 8. April 2026 stellen wir in Rechnung:",
+       "",
+       "Verteilerkasten erneuert, 6 Arbeitsstunden zu 68,00 EUR, Material laut Aufstellung.",
+       "",
+       "Rechnungsbetrag inklusive 19 % MwSt.: 666,35 EUR. Zahlbar ohne Abzug bis 8. Mai 2026.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Elektro Beispiel e. K."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "de-forms-1",
+   "language": "de",
+   "difficulties": [
+    "forms"
+   ],
+   "letters": [
+    {
+     "id": "letter-066",
+     "expected": {
+      "absender": "Apotheke am Markt",
+      "date": "2026-05-24",
+      "kommunikationsart": [
+       "Quittung"
+      ]
+     },
+     "pages": [
+      [
+       "Apotheke am Markt",
+       "Marktplatz 3, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 24.05.2026",
+       "",
+       "Quittung Nr. 2881886",
+       "",
+       "1 x Ibuprofen 400 mg, 1 x Hustensaft, 2 x Pflaster.",
+       "",
+       "Summe: 745,54 EUR. Bezahlt mit Karte. Vielen Dank für Ihren Einkauf.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-067",
+     "expected": {
+      "absender": "Tierhilfe Musterstadt e. V.",
+      "date": "2026-06-30",
+      "kommunikationsart": [
+       "Quittung",
+       "Sonstiges"
+      ]
+     },
+     "pages": [
+      [
+       "Tierhilfe Musterstadt e. V.",
+       "Hundeweg 5, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 30. Juni 2026",
+       "",
+       "Bestätigung über Geldzuwendungen, Nr. 2886157",
+       "",
+       "Art der Zuwendung: Geldspende. Betrag der Zuwendung: 824,73 EUR.",
+       "",
+       "Tag der Zuwendung: 21. Juni 2026.",
+       "",
+       "Es wird bestätigt, dass die Zuwendung nur zur Förderung des Tierschutzes verwendet wird.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-068",
+     "expected": {
+      "absender": "Möbelhaus Beispiel",
+      "date": "2026-08-06",
+      "kommunikationsart": [
+       "Werbung"
+      ]
+     },
+     "pages": [
+      [
+       "Möbelhaus Beispiel",
+       "Sofapark 1, 12347 Musterdorf",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 06.08.2026",
+       "",
+       "Nur für kurze Zeit: 20 % auf alle Sofas",
+       "",
+       "Sehr geehrte Frau Musterfrau,",
+       "",
+       "Feiern Sie mit uns Jubiläum! Bis zum 27.08.2026 schenken wir Ihnen 20 % Rabatt auf alle Polstermöbel.",
+       "",
+       "Kommen Sie vorbei, der Kaffee geht auf uns. Angebot nicht mit anderen Aktionen kombinierbar.",
+       "",
+       "Mit freundlichen Grüßen",
+       "Möbelhaus Beispiel"
+      ]
+     ]
+    },
+    {
+     "id": "letter-069",
+     "expected": {
+      "absender": "Beispiel Bank AG",
+      "date": "2026-09-12",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Beispiel Bank AG",
+       "Geldstraße 7, 60000 Beispielfurt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 12. September 2026",
+       "",
+       "Kontoauszug Nr. 583",
+       "",
+       "Konto DE89 3704 0044 0532 0130 00. Kontostand am 2. August 2026: 1.204,17 EUR.",
+       "",
+       "Lastschrift Stadtwerke 94,21 EUR. Gehalt Musterfirma 2.310,00 EUR. Kartenzahlung Markt 83,11 EUR.",
+       "",
+       "Einwendungen gegen den Auszug erheben Sie bitte innerhalb von sechs Wochen.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-070",
+     "expected": {
+      "absender": "Wohnbau Musterstadt eG",
+      "date": "2026-10-19",
+      "kommunikationsart": [
+       "Vertrag"
+      ]
+     },
+     "pages": [
+      [
+       "Wohnbau Musterstadt eG",
+       "Genossenschaftsweg 11, 12345 Musterstadt",
+       "",
+       "Erika Musterfrau",
+       "Beispielweg 1",
+       "12345 Musterstadt",
+       "",
+       "Datum: 19.10.2026",
+       "",
+       "Mietvertrag über einen Stellplatz, Nr. 2898970",
+       "",
+       "§ 1 Mietsache: Vermietet wird der Stellplatz 590 in der Tiefgarage Beispielweg 1.",
+       "",
+       "§ 2 Mietzeit: Das Mietverhältnis beginnt am 09.11.2026 und läuft auf unbestimmte Zeit.",
+       "",
+       "§ 3 Miete: Die monatliche Miete beträgt 162,30 EUR.",
+       "",
+       "",
+       "Seite 1 von 2"
+      ],
+      [
+       "Wohnbau Musterstadt eG, Mietvertrag über einen Stellplatz, Nr. 2898970",
+       "",
+       "Häufige Fragen: Unsere Antworten finden Sie auch an den Aushängen in unseren Räumen.",
+       "",
+       "Hinweise zum Datenschutz: Wir verarbeiten Ihre Angaben nur, soweit es für die Bearbeitung erforderlich ist.",
+       "",
+       "Aufstellung der Positionen: Pos. 1 Grundleistung, Pos. 2 Zusatzleistung, Pos. 3 Fahrtkosten, Pos. 4 Material.",
+       "",
+       "",
+       "Seite 2 von 2"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-sheets-1",
+   "language": "en",
+   "difficulties": [
+    "sheets",
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-071",
+     "expected": {
+      "absender": "Sampleton Water Ltd",
+      "date": "2026-11-25",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Water Ltd",
+       "1 Reservoir Road, Sampleton SP1 1AA",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: November 25, 2026",
+       "",
+       "Your water bill, account 2903241",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This bill covers your water use from October 15, 2026 to November 16, 2026.",
+       "",
+       "Amount due: GBP 241.49. Please pay by December 16, 2026.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Sampleton Water Ltd, Your water bill, account 2903241",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "Yours sincerely",
+       "Sampleton Water Ltd",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-072",
+     "expected": {
+      "absender": "Sampleton Revenue Office",
+      "date": "2026-02-05",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Revenue Office",
+       "Civic Square, Sampleton SP1 2BB",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 5 February 2026",
+       "",
+       "Notice of assessment for 2025, reference 2907512",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have assessed your income tax for the year 2025 at GBP 320.68.",
+       "",
+       "If you disagree with this decision, you can appeal within 30 days of the date of this notice.",
+       "",
+       "",
+       "Page 1 of 3"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2907512",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "",
+       "Page 2 of 3"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2907512",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Yours sincerely",
+       "Sampleton Revenue Office",
+       "",
+       "Page 3 of 3"
+      ]
+     ]
+    },
+    {
+     "id": "letter-073",
+     "expected": {
+      "absender": "Miller & Example Garage",
+      "date": "2026-03-14",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Miller & Example Garage",
+       "Workshop Yard 5, Sampleton SP3 6EE",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: March 14, 2026",
+       "",
+       "Invoice 2911783",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Annual service carried out on March 5, 2026: oil, filters, brake pads, 3 hours of labour.",
+       "",
+       "Total including VAT: GBP 399.87. Payment is due by April 4, 2026.",
+       "",
+       "Yours sincerely",
+       "Miller & Example Garage"
+      ]
+     ]
+    },
+    {
+     "id": "letter-074",
+     "expected": {
+      "absender": "Sampleton Eye Clinic",
+      "date": "2026-04-20",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Eye Clinic",
+       "Vision Park 2, Sampleton SP4 7FF",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 20 April 2026",
+       "",
+       "Your appointment, patient number 2916054",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have booked your eye examination for 11 May 2026 at 10:15.",
+       "",
+       "Please bring your glasses and a list of your medicines. Do not drive home afterwards.",
+       "",
+       "Yours sincerely",
+       "Sampleton Eye Clinic"
+      ]
+     ]
+    },
+    {
+     "id": "letter-075",
+     "expected": {
+      "absender": "Sampleton Animal Rescue",
+      "date": "2026-05-27",
+      "kommunikationsart": [
+       "Quittung",
+       "Sonstiges"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Animal Rescue",
+       "Kennel Lane 7, Sampleton SP5 8GG",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: May 27, 2026",
+       "",
+       "Donation receipt no. 2920325",
+       "",
+       "Received with thanks: GBP 558.25 on May 18, 2026.",
+       "",
+       "This receipt can be used for your tax return.",
+       ""
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-plain-1",
+   "language": "en",
+   "difficulties": [
+    "plain"
+   ],
+   "letters": [
+    {
+     "id": "letter-076",
+     "expected": {
+      "absender": "Placeholder Insurance plc",
+      "date": "2026-07-03",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Placeholder Insurance plc",
+       "8 Cover Lane, Exampleford EX4 5DD",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 3 July 2026",
+       "",
+       "Home insurance policy schedule, policy 2924596",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This schedule forms part of your insurance contract with us. Keep it with your policy documents.",
+       "",
+       "Sum insured: GBP 60,000. Annual premium: GBP 637.44. Cover starts on 24 July 2026.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Placeholder Insurance plc, Home insurance policy schedule, policy 2924596",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "Yours sincerely",
+       "Placeholder Insurance plc",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-077",
+     "expected": {
+      "absender": "Sampleton Town Council",
+      "date": "2026-08-09",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Town Council",
+       "Town Hall, Sampleton SP1 1ZZ",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: August 9, 2026",
+       "",
+       "Resident parking permit, case 2928867",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Your application of June 29, 2026 has been approved. The permit is valid until August 30, 2026.",
+       "",
+       "Display the permit behind the windscreen at all times.",
+       "",
+       "Yours sincerely",
+       "Sampleton Town Council"
+      ]
+     ]
+    },
+    {
+     "id": "letter-078",
+     "expected": {
+      "absender": "Sampleton Water Ltd",
+      "date": "2026-09-15",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Water Ltd",
+       "1 Reservoir Road, Sampleton SP1 1AA",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 15 September 2026",
+       "",
+       "Your water bill, account 2933138",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This bill covers your water use from 5 August 2026 to 6 September 2026.",
+       "",
+       "Amount due: GBP 795.82. Please pay by 6 October 2026.",
+       "",
+       "Yours sincerely",
+       "Sampleton Water Ltd"
+      ]
+     ]
+    },
+    {
+     "id": "letter-079",
+     "expected": {
+      "absender": "Robin Example",
+      "date": "2026-10-22",
+      "kommunikationsart": [
+       "Privater_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Robin Example",
+       "Seaview Cottage, Placeholder Bay PB1 1AB",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: October 22, 2026",
+       "",
+       "News from the coast",
+       "",
+       "Dear Alex,",
+       "",
+       "It was lovely to see you all on October 13, 2026. The dog still looks for you every morning.",
+       "",
+       "We finally painted the kitchen, and it is very yellow. Come and see it soon.",
+       "",
+       "Yours sincerely",
+       "Robin Example"
+      ]
+     ]
+    },
+    {
+     "id": "letter-080",
+     "expected": {
+      "absender": "Miller & Example Garage",
+      "date": "2026-11-28",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Miller & Example Garage",
+       "Workshop Yard 5, Sampleton SP3 6EE",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 28 November 2026",
+       "",
+       "Invoice 2941680",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Annual service carried out on 19 November 2026: oil, filters, brake pads, 3 hours of labour.",
+       "",
+       "Total including VAT: GBP 54.20. Payment is due by 19 December 2026.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Miller & Example Garage, Invoice 2941680",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Yours sincerely",
+       "Miller & Example Garage",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-skewed-1",
+   "language": "en",
+   "difficulties": [
+    "skewed"
+   ],
+   "letters": [
+    {
+     "id": "letter-081",
+     "expected": {
+      "absender": "Sampleton Eye Clinic",
+      "date": "2026-02-08",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Eye Clinic",
+       "Vision Park 2, Sampleton SP4 7FF",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: February 8, 2026",
+       "",
+       "Your appointment, patient number 2945951",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have booked your eye examination for March 1, 2026 at 10:15.",
+       "",
+       "Please bring your glasses and a list of your medicines. Do not drive home afterwards.",
+       "",
+       "Yours sincerely",
+       "Sampleton Eye Clinic"
+      ]
+     ]
+    },
+    {
+     "id": "letter-082",
+     "expected": {
+      "absender": "Example Bank plc",
+      "date": "2026-03-17",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Example Bank plc",
+       "20 Ledger Street, Exampleford EX2 3CC",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 17 March 2026",
+       "",
+       "Statement of account no. 674",
+       "",
+       "Opening balance on 4 February 2026: GBP 804.17.",
+       "",
+       "Card payment Corner Shop GBP 212.58. Salary Sample Works GBP 2,310.00.",
+       "",
+       "Please check this statement and tell us about errors within 60 days.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Example Bank plc, Statement of account no. 674",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-083",
+     "expected": {
+      "absender": "Sampleton Revenue Office",
+      "date": "2026-04-23",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Revenue Office",
+       "Civic Square, Sampleton SP1 2BB",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: April 23, 2026",
+       "",
+       "Notice of assessment for 2025, reference 2954493",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have assessed your income tax for the year 2025 at GBP 291.77.",
+       "",
+       "If you disagree with this decision, you can appeal within 30 days of the date of this notice.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2954493",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "Yours sincerely",
+       "Sampleton Revenue Office",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-084",
+     "expected": {
+      "absender": "Example Fitness Club",
+      "date": "2026-05-30",
+      "kommunikationsart": [
+       "Werbung"
+      ]
+     },
+     "pages": [
+      [
+       "Example Fitness Club",
+       "Muscle Mews 1, Exampleford EX6 9HH",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 30 May 2026",
+       "",
+       "Join now and train two months for free",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "New year, new you! Sign up before 20 June 2026 and your first two months are on us.",
+       "",
+       "Bring a friend and you both get a free towel. Terms and conditions apply.",
+       "",
+       "Yours sincerely",
+       "Example Fitness Club"
+      ]
+     ]
+    },
+    {
+     "id": "letter-085",
+     "expected": {
+      "absender": "Sampleton Town Council",
+      "date": "2026-07-06",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Town Council",
+       "Town Hall, Sampleton SP1 1ZZ",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: July 6, 2026",
+       "",
+       "Resident parking permit, case 2963035",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Your application of May 26, 2026 has been approved. The permit is valid until July 27, 2026.",
+       "",
+       "Display the permit behind the windscreen at all times.",
+       "",
+       "Yours sincerely",
+       "Sampleton Town Council"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-long-1",
+   "language": "en",
+   "difficulties": [
+    "long"
+   ],
+   "letters": [
+    {
+     "id": "letter-086",
+     "expected": {
+      "absender": "Miller & Example Garage",
+      "date": "2026-08-12",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Miller & Example Garage",
+       "Workshop Yard 5, Sampleton SP3 6EE",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 12 August 2026",
+       "",
+       "Invoice 2967306",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Annual service carried out on 3 August 2026: oil, filters, brake pads, 3 hours of labour.",
+       "",
+       "Total including VAT: GBP 529.34. Payment is due by 2 September 2026.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Miller & Example Garage, Invoice 2967306",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Yours sincerely",
+       "Miller & Example Garage",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-087",
+     "expected": {
+      "absender": "Placeholder Insurance plc",
+      "date": "2026-09-18",
+      "kommunikationsart": [
+       "Vertrag",
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Placeholder Insurance plc",
+       "8 Cover Lane, Exampleford EX4 5DD",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: September 18, 2026",
+       "",
+       "Home insurance policy schedule, policy 2971577",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This schedule forms part of your insurance contract with us. Keep it with your policy documents.",
+       "",
+       "Sum insured: GBP 60,000. Annual premium: GBP 608.53. Cover starts on October 9, 2026.",
+       ""
+      ],
+      [
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       ""
+      ],
+      [
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       ""
+      ],
+      [
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       ""
+      ],
+      [
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Yours sincerely",
+       "Placeholder Insurance plc"
+      ]
+     ]
+    },
+    {
+     "id": "letter-088",
+     "expected": {
+      "absender": "Robin Example",
+      "date": "2026-10-25",
+      "kommunikationsart": [
+       "Privater_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Robin Example",
+       "Seaview Cottage, Placeholder Bay PB1 1AB",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 25 October 2026",
+       "",
+       "News from the coast",
+       "",
+       "Dear Alex,",
+       "",
+       "It was lovely to see you all on 16 October 2026. The dog still looks for you every morning.",
+       "",
+       "We finally painted the kitchen, and it is very yellow. Come and see it soon.",
+       "",
+       "Yours sincerely",
+       "Robin Example"
+      ]
+     ]
+    },
+    {
+     "id": "letter-089",
+     "expected": {
+      "absender": "Sampleton Revenue Office",
+      "date": "2026-12-01",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Revenue Office",
+       "Civic Square, Sampleton SP1 2BB",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: December 1, 2026",
+       "",
+       "Notice of assessment for 2025, reference 2980119",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have assessed your income tax for the year 2025 at GBP 766.91.",
+       "",
+       "If you disagree with this decision, you can appeal within 30 days of the date of this notice.",
+       "",
+       "",
+       "Page 1 of 5"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2980119",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "",
+       "Page 2 of 5"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2980119",
+       "",
+       "Breakdown: item 1 basic service, item 2 additional service, item 3 travel, item 4 materials.",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "",
+       "Page 3 of 5"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2980119",
+       "",
+       "How we calculated this: all values were worked out per day and rounded to two decimals.",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "",
+       "Page 4 of 5"
+      ],
+      [
+       "Sampleton Revenue Office, Notice of assessment for 2025, reference 2980119",
+       "",
+       "General terms: changes must be made in writing. If one term is invalid, the others stay in force.",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Yours sincerely",
+       "Sampleton Revenue Office",
+       "",
+       "Page 5 of 5"
+      ]
+     ]
+    },
+    {
+     "id": "letter-090",
+     "expected": {
+      "absender": "Sampleton Water Ltd",
+      "date": "2026-02-11",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Water Ltd",
+       "1 Reservoir Road, Sampleton SP1 1AA",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 11 February 2026",
+       "",
+       "Your water bill, account 2984390",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This bill covers your water use from 1 January 2026 to 2 February 2026.",
+       "",
+       "Amount due: GBP 846.10. Please pay by 4 March 2026.",
+       "",
+       "Yours sincerely",
+       "Sampleton Water Ltd"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-same-1",
+   "language": "en",
+   "difficulties": [
+    "same_sender",
+    "duplex"
+   ],
+   "letters": [
+    {
+     "id": "letter-091",
+     "expected": {
+      "absender": "Sampleton Water Ltd",
+      "date": "2026-03-20",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Water Ltd",
+       "1 Reservoir Road, Sampleton SP1 1AA",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: March 20, 2026",
+       "",
+       "Your water bill, account 2988661",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This bill covers your water use from February 7, 2026 to March 11, 2026.",
+       "",
+       "Amount due: GBP 25.29. Please pay by April 10, 2026.",
+       "",
+       "Yours sincerely",
+       "Sampleton Water Ltd"
+      ]
+     ]
+    },
+    {
+     "id": "letter-092",
+     "expected": {
+      "absender": "Sampleton Water Ltd",
+      "date": "2026-04-26",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Water Ltd",
+       "1 Reservoir Road, Sampleton SP1 1AA",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 26 April 2026",
+       "",
+       "Your water bill, account 2992932",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "This bill covers your water use from 16 March 2026 to 17 April 2026.",
+       "",
+       "Amount due: GBP 104.48. Please pay by 17 May 2026.",
+       "",
+       "Yours sincerely",
+       "Sampleton Water Ltd"
+      ]
+     ]
+    },
+    {
+     "id": "letter-093",
+     "expected": {
+      "absender": "Sampleton Town Council",
+      "date": "2026-06-02",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Town Council",
+       "Town Hall, Sampleton SP1 1ZZ",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: June 2, 2026",
+       "",
+       "Resident parking permit, case 2997203",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Your application of April 22, 2026 has been approved. The permit is valid until June 23, 2026.",
+       "",
+       "Display the permit behind the windscreen at all times.",
+       "",
+       "",
+       "Page 1 of 2"
+      ],
+      [
+       "Sampleton Town Council, Resident parking permit, case 2997203",
+       "",
+       "Your rights and time limits: what counts is the day on which you received this letter.",
+       "",
+       "Frequently asked questions: you will also find our answers on the notice boards in our offices.",
+       "",
+       "Data protection: we use your details only as far as we need them to handle this matter.",
+       "",
+       "Yours sincerely",
+       "Sampleton Town Council",
+       "",
+       "Page 2 of 2"
+      ]
+     ]
+    },
+    {
+     "id": "letter-094",
+     "expected": {
+      "absender": "Sampleton Town Council",
+      "date": "2026-07-09",
+      "kommunikationsart": [
+       "Behoerdlicher_Brief"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Town Council",
+       "Town Hall, Sampleton SP1 1ZZ",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 9 July 2026",
+       "",
+       "Resident parking permit, case 3001474",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Your application of 29 May 2026 has been approved. The permit is valid until 30 July 2026.",
+       "",
+       "Display the permit behind the windscreen at all times.",
+       "",
+       "Yours sincerely",
+       "Sampleton Town Council"
+      ]
+     ]
+    },
+    {
+     "id": "letter-095",
+     "expected": {
+      "absender": "Sampleton Eye Clinic",
+      "date": "2026-08-15",
+      "kommunikationsart": [
+       "Gewerbliche_Korrespondenz"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Eye Clinic",
+       "Vision Park 2, Sampleton SP4 7FF",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: August 15, 2026",
+       "",
+       "Your appointment, patient number 3005745",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "We have booked your eye examination for September 5, 2026 at 10:15.",
+       "",
+       "Please bring your glasses and a list of your medicines. Do not drive home afterwards.",
+       "",
+       "Yours sincerely",
+       "Sampleton Eye Clinic"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "key": "en-forms-1",
+   "language": "en",
+   "difficulties": [
+    "forms"
+   ],
+   "letters": [
+    {
+     "id": "letter-096",
+     "expected": {
+      "absender": "Sampleton Animal Rescue",
+      "date": "2026-09-21",
+      "kommunikationsart": [
+       "Quittung",
+       "Sonstiges"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Animal Rescue",
+       "Kennel Lane 7, Sampleton SP5 8GG",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 21 September 2026",
+       "",
+       "Donation receipt no. 3010016",
+       "",
+       "Received with thanks: GBP 421.24 on 12 September 2026.",
+       "",
+       "This receipt can be used for your tax return.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-097",
+     "expected": {
+      "absender": "Example Bank plc",
+      "date": "2026-10-28",
+      "kommunikationsart": [
+       "Kontoauszug"
+      ]
+     },
+     "pages": [
+      [
+       "Example Bank plc",
+       "20 Ledger Street, Exampleford EX2 3CC",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: October 28, 2026",
+       "",
+       "Statement of account no. 779",
+       "",
+       "Opening balance on September 17, 2026: GBP 804.17.",
+       "",
+       "Card payment Corner Shop GBP 500.43. Salary Sample Works GBP 2,310.00.",
+       "",
+       "Please check this statement and tell us about errors within 60 days.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-098",
+     "expected": {
+      "absender": "Example Fitness Club",
+      "date": "2026-12-04",
+      "kommunikationsart": [
+       "Werbung"
+      ]
+     },
+     "pages": [
+      [
+       "Example Fitness Club",
+       "Muscle Mews 1, Exampleford EX6 9HH",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 4 December 2026",
+       "",
+       "Join now and train two months for free",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "New year, new you! Sign up before 25 December 2026 and your first two months are on us.",
+       "",
+       "Bring a friend and you both get a free towel. Terms and conditions apply.",
+       "",
+       "Yours sincerely",
+       "Example Fitness Club"
+      ]
+     ]
+    },
+    {
+     "id": "letter-099",
+     "expected": {
+      "absender": "Sampleton Animal Rescue",
+      "date": "2026-02-14",
+      "kommunikationsart": [
+       "Quittung",
+       "Sonstiges"
+      ]
+     },
+     "pages": [
+      [
+       "Sampleton Animal Rescue",
+       "Kennel Lane 7, Sampleton SP5 8GG",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: February 14, 2026",
+       "",
+       "Donation receipt no. 3022829",
+       "",
+       "Received with thanks: GBP 658.81 on February 5, 2026.",
+       "",
+       "This receipt can be used for your tax return.",
+       ""
+      ]
+     ]
+    },
+    {
+     "id": "letter-100",
+     "expected": {
+      "absender": "Miller & Example Garage",
+      "date": "2026-03-23",
+      "kommunikationsart": [
+       "Rechnung"
+      ]
+     },
+     "pages": [
+      [
+       "Miller & Example Garage",
+       "Workshop Yard 5, Sampleton SP3 6EE",
+       "",
+       "Alex Sample",
+       "14 Placeholder Street",
+       "Sampleton SP9 9XX",
+       "",
+       "Date: 23 March 2026",
+       "",
+       "Invoice 3027100",
+       "",
+       "Dear Alex Sample,",
+       "",
+       "Annual service carried out on 14 March 2026: oil, filters, brake pads, 3 hours of labour.",
+       "",
+       "Total including VAT: GBP 738.00. Payment is due by 13 April 2026.",
+       "",
+       "Yours sincerely",
+       "Miller & Example Garage"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

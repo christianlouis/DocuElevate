@@ -16,6 +16,7 @@ download    Download a processed (or original) file by ID.
 search      Full-text search across all documents.
 list        List documents with optional filtering.
 token       Sub-commands: create / list / revoke API tokens.
+eval        Measure the quality of the AI models.
 db          Copy a local lite database to the full setup.
 """
 
@@ -1189,6 +1190,58 @@ def goldset_export_command(owner: str, tag: str, out_path: str, s3_url: str | No
         bucket, key = s3_url[5:].split("/", 1)
         boto3.client("s3").upload_file(out_path, bucket, key, ExtraArgs={"ServerSideEncryption": "AES256"})
     click.echo(json.dumps({"cases": len(cases), "skipped_without_text": skipped, "file": out_path}))
+
+
+@cli.group("eval")
+def eval_group() -> None:
+    """Measure the quality of the AI models."""
+
+
+@eval_group.command("quality-set")
+@click.option("--model", required=True, help="Model or alias that names the letters; model?key=value adds parameters.")
+@click.option("--split-model", default=None, help="Model that divides the stacks (default: the same model).")
+@click.option("--set", "set_path", type=click.Path(exists=True, dir_okay=False), default=None, help="Another test set.")
+@click.option("--limit", type=click.IntRange(min=1), default=None, help="Only the first N stacks, as a cheap trial.")
+@click.option("--base-url", default=None, help="Call this OpenAI-compatible gateway directly and report the cost.")
+@click.option("--api-key-env", default="EVAL_AI_API_KEY", show_default=True, help="Variable with the gateway key.")
+@click.option("--output", type=click.Path(dir_okay=False), default=None, help="Also write the full report as JSON.")
+@click.option("--markdown", type=click.Path(dir_okay=False), default=None, help="Also write the report as Markdown.")
+def quality_set_command(
+    model: str,
+    split_model: str | None,
+    set_path: str | None,
+    limit: int | None,
+    base_url: str | None,
+    api_key_env: str,
+    output: str | None,
+    markdown: str | None,
+) -> None:
+    """Split and name the open test set of 100 invented letters (#1535). Costs AI calls; reads no user data."""
+    import os
+
+    from app.utils.extraction_evaluation import default_chat, gateway_chat
+    from app.utils.quality_set import DEFAULT_SET, load_set, render_markdown, run_quality_set
+
+    path = Path(set_path) if set_path else DEFAULT_SET
+    if not path.exists():
+        raise click.ClickException("The test set is part of the source code, not of the image. Name it with --set.")
+    if base_url:
+        api_key = os.environ.get(api_key_env)
+        if not api_key:
+            raise click.ClickException(f"Set the environment variable {api_key_env} to the gateway key.")
+        chat = gateway_chat(base_url, api_key)
+    else:
+        chat = default_chat()
+    try:
+        report = run_quality_set(load_set(path)[:limit], chat, model, split_model)
+    except RuntimeError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output:
+        Path(output).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    text = render_markdown(report)
+    if markdown:
+        Path(markdown).write_text(text, encoding="utf-8")
+    click.echo(text)
 
 
 def main() -> None:
