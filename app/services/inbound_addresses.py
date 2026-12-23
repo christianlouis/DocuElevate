@@ -89,7 +89,13 @@ def local_part_of(recipient: str) -> str | None:
 
 
 def _hash(value: str) -> str:
-    return hashlib.sha256(value.encode("utf-8"), usedforsecurity=False).hexdigest()
+    """Hash a name or owner for the list of retired addresses.
+
+    These rows outlive the account, so the hash is slow on purpose: nobody should find the former address or its
+    owner by trying likely ones. The salt is fixed because equal names have to give equal hashes.
+    """
+    digest = hashlib.scrypt(value.encode("utf-8"), salt=b"docuelevate-retired-address", n=2**14, r=8, p=1, dklen=32)
+    return digest.hex()
 
 
 def _holder(owner_id: str, tribe_id: str | None) -> str:
