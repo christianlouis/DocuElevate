@@ -140,7 +140,14 @@ def _task(item: AttentionItem, document: Document) -> dict[str, Any]:
         "kind": item.kind,
         "question": question,
         # Opening the web page is something only the user can do.
-        "options": [o for o in attention_items.options_of(item) if o["key"] != attention_items.OPEN_WEB],
+        "options": [
+            *(
+                option
+                for option in attention_items.without_later(attention_items.options_of(item))
+                if option["key"] != attention_items.OPEN_WEB
+            ),
+            *attention_items.later_options(),
+        ],
         "due": item.due_at.date().isoformat() if item.due_at else None,
         "document": document.header(details=False),
     }

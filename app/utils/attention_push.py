@@ -15,6 +15,7 @@ from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentReviewItem, FileProcessingStep, FileRecord, UserNotificationPreference, UserProfile
 from app.utils.i18n import translate
+from app.utils.notification_plan import may_push
 from app.utils.user_notification import EVENT_DELIVERY_FAILED, EVENT_NEEDS_REVIEW
 
 logger = logging.getLogger(__name__)
@@ -90,6 +91,8 @@ def notify_attention(owner_id: str | None, event_type: str, file_id: int | None)
         with SessionLocal() as db:
             if not push_enabled(db, owner_id, event_type):
                 return False
+            if not may_push(db, owner_id):
+                return False  # the daily round tells what came in during the quiet hours
             if not _claim_window(owner_id, event_type):
                 return False
             count = max(_count(db, owner_id, event_type), 1)

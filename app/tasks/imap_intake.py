@@ -33,8 +33,7 @@ from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.tasks.convert_to_pdf import PermanentConversionError, convert_to_pdf
 from app.tasks.process_document import _trusted_source_integration_id, process_document
 from app.utils.pdf_security import PERMANENT_PDF_ERRORS
-from app.utils.tribe_inbox import inbox_fields, tribe_of_source
-from app.utils.tribe_scope import ensure_document_scope
+from app.utils.tribe_inbox import document_scope
 
 logger = logging.getLogger(__name__)
 
@@ -448,12 +447,7 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                 source_id = _trusted_source_integration_id(
                     db, self.request.id, owner, metadata.get("source_integration_id")
                 )
-                tribe = tribe_of_source(db, source_id, owner)
-                if tribe is not None:
-                    scope = inbox_fields(tribe)
-                else:
-                    tenant_id, tribe_id = ensure_document_scope(db, owner)
-                    scope = {"tenant_id": tenant_id, "tribe_id": tribe_id}
+                scope = document_scope(db, owner, source_id)
                 record = FileRecord(
                     filehash=actual_hash,
                     original_filename=row.original_filename,

@@ -47,5 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
       send(form, { answer_key: picked ? picked.value : "own_words", text: text || null });
     });
     form.querySelector("[data-dismiss]").addEventListener("click", () => send(form, { answer_key: "dismiss" }));
+    form.querySelectorAll("[data-later]").forEach((button) => {
+      button.addEventListener("click", () => send(form, { answer_key: button.dataset.later }));
+    });
   });
 });

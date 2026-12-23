@@ -482,3 +482,22 @@ address and port.
 it sends credentials, refuses unknown and changed keys, never uses local keys, and does not let a user overrule the operator's
 `known_hosts` file. The test sends a stored password only to the address it was saved for. Tests in
 `test_file_server_connection.py`.
+
+## 2026-12-23 - Answering a question from a link without signing in (#1586)
+**Vulnerability:** By design a link acts for a person who is not signed in. Mail programs open links on their own,
+links end up in logs and forwarded mails, and an ordinary CSRF token would need a session.
+**Learning:** A right that travels in a link must be as small as possible and checked again at the moment of use.
+**Prevention:** One link is one person, one question, one answer, 14 days. Only the hash is stored, opening never changes
+anything, the claim is one conditional UPDATE, and `can_answer`, blocked accounts and deletion are checked again. The CSRF
+token is derived from the secret, so `/a/` is exempt from the session middleware and creates no cookie. Every unusable
+link gets the same page, the secret is masked in access and audit logs, and sensitive documents are not named. Tests in
+`test_answer_links.py`.
+
+## 2026-12-23 - Links in the daily mail (#1587)
+**Vulnerability:** By design the daily mail carries rights: one answer link per question and a link that switches the mail
+off. It also travels through mail servers, so its content is readable by others.
+**Learning:** A mail must not say more than its reader could lose, and a link for one purpose must not serve another.
+**Prevention:** Private documents and those from level D1 on are only counted and get no answer link. Recipients come from
+`visible_items`, so nobody gets a question they may not answer. The stop link is an HMAC over the plan's id, can only switch
+the mail off, needs a click and the page's CSRF token, and is masked in logs like every `/a/` path. A push holds counts only.
+Tests in `test_attention_digest.py`.

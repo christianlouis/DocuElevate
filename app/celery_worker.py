@@ -21,6 +21,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
 from app.tasks.app_welcome import send_due_app_codes  # noqa: F401
 from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
+from app.tasks.attention_digest import send_attention_digests  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
 from app.tasks.bank_consents import fetch_all_bank_consents, fetch_bank_consent  # noqa: F401
@@ -187,6 +188,12 @@ celery.conf.beat_schedule = {
         "schedule": crontab(minute="10"),
         "options": {"expires": 3000},
     },
+    # Open questions (#1587): hourly after the dates above; each person's own hour decides, once a day.
+    "send-attention-digests": {
+        "task": "app.tasks.attention_digest.send_attention_digests",
+        "schedule": crontab(minute="15"),
+        "options": {"expires": 2400},
+    },
     "send-receipt-reminders": {
         "task": "app.tasks.receipt_reminders.send_receipt_reminders",
         "schedule": crontab(minute="20"),
@@ -289,6 +296,12 @@ celery.conf.beat_schedule = {
     "apply-pending-subscription-changes": {
         "task": "app.tasks.subscription_tasks.apply_pending_subscription_changes_all",
         "schedule": crontab(hour="0", minute="5"),  # 00:05 UTC daily
+        "options": {"expires": 3600},
+    },
+    # Fair use per Tribe (#1503): one note to the admins; does nothing while TRIBE_BILLING_ENABLED is off
+    "send-fair-use-notes": {
+        "task": "app.tasks.subscription_tasks.send_tribe_fair_use_notes",
+        "schedule": crontab(hour="7", minute="5"),
         "options": {"expires": 3600},
     },
     "cleanup-knowledge-research-jobs": {

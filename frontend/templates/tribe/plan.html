@@ -1,0 +1,124 @@
+{# The plan of the Tribe a person works in (#1503). Members see it, only Tribe admins can change it. #}
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("tribe_plan.page_title") }}{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+<div class="max-w-4xl">
+  {{ ui.page_header(_("tribe_plan.heading", plan=package.plan_name), subtitle=_("tribe_plan.subtitle", tribe=tribe_name), icon="fas fa-layer-group") }}
+
+  <p id="planMessage" class="mb-4 text-sm text-red-700" role="alert"></p>
+
+  {% if package.free_of_charge %}
+  {{ ui.alert(_("tribe_plan.free_of_charge"), tone="success") }}
+  {% elif package.status == "ended" %}
+  {{ ui.alert(_("tribe_plan.upload_ended"), tone="warning") }}
+  {% elif package.status == "trial" and trial_ends_at %}
+  {{ ui.alert(_("tribe_plan.trial_until", date=format_date_l10n(trial_ends_at, short=True)), tone="info") }}
+  {% endif %}
+  {% if package.status != "ended" and package.documents.paused %}
+  {{ ui.alert(_("tribe_plan.upload_paused", average=package.documents.average | round | int, limit=package.documents.limit), tone="warning") }}
+  {% elif package.status != "ended" and package.documents.above_limit %}
+  {{ ui.alert(_("tribe_plan.above_limit"), tone="info") }}
+  {% endif %}
+
+  <dl class="my-6 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-lg bg-white p-4 shadow">
+      <dt class="text-sm text-gray-500">{{ _("tribe_plan.seats") }}</dt>
+      <dd class="mt-1 text-xl font-semibold text-gray-900">
+        {% if package.seats.max %}{{ _("tribe_plan.used_of", used=package.seats.used, max=package.seats.max) }}{% else %}{{ package.seats.used }}{% endif %}
+      </dd>
+    </div>
+    <div class="rounded-lg bg-white p-4 shadow">
+      <dt class="text-sm text-gray-500">{{ _("tribe_plan.last_30_days") }}</dt>
+      <dd class="mt-1 text-xl font-semibold text-gray-900">{{ package.documents.last_30_days }}</dd>
+    </div>
+    <div class="rounded-lg bg-white p-4 shadow">
+      <dt class="text-sm text-gray-500">{{ _("tribe_plan.average", months=package.documents.months) }}</dt>
+      <dd class="mt-1 text-xl font-semibold text-gray-900">
+        {% if package.documents.limit %}{{ _("tribe_plan.used_of", used=package.documents.average | round | int, max=package.documents.limit) }}{% else %}{{ package.documents.average | round | int }}{% endif %}
+      </dd>
+    </div>
+  </dl>
+  <p class="mb-8 text-sm text-gray-500">{{ _("tribe_plan.fair_use_hint") }}</p>
+
+  {% if not can_manage %}
+  <p class="text-sm text-gray-500">{{ _("tribe_plan.admins_only") }}</p>
+  {% elif package.paid and package.status != "ended" %}
+  {{ ui.button(_("tribe_plan.manage_payment"), attrs={"data-plan-action": "portal"}) }}
+  {% elif not package.free_of_charge %}
+  <h2 class="mb-4 text-lg font-semibold text-gray-900">{{ _("tribe_plan.choose_heading") }}</h2>
+  <ul class="grid gap-4 sm:grid-cols-3">
+    {% for tier in tiers %}
+    <li class="flex flex-col gap-3 rounded-lg bg-white p-4 shadow">
+      <h3 class="font-semibold text-gray-900">{{ tier.name }}</h3>
+      <p class="text-sm text-gray-500">{{ _("tribe_plan.offer", seats=tier.max_seats, documents=tier.monthly_upload_limit) }}</p>
+      {% if tier.id == package.plan_id %}
+      {{ ui.badge(_("tribe_plan.current"), tone="info") }}
+      {% elif package.status == "trial" %}
+      {{ ui.button(_("tribe_plan.choose", plan=tier.name), variant="secondary", size="sm", attrs={"data-plan-action": "choose", "data-plan": tier.id}) }}
+      {% endif %}
+      {% if can_pay %}
+      {{ ui.button(_("tribe_plan.pay_monthly", price=currency_symbol(tier.currency) ~ "%.2f" | format(tier.price_monthly)), size="sm", attrs={"data-plan-action": "pay", "data-plan": tier.id, "data-cycle": "monthly"}) }}
+      {{ ui.button(_("tribe_plan.pay_yearly", price=currency_symbol(tier.currency) ~ "%.2f" | format(tier.price_yearly)), variant="secondary", size="sm", attrs={"data-plan-action": "pay", "data-plan": tier.id, "data-cycle": "yearly"}) }}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+<script>
+(function () {
+  const tribe = {{ package.tribe_id | tojson }};
+  const message = document.getElementById('planMessage');
+  const failed = {{ _("tribe_plan.failed") | tojson }};
+
+  async function send(method, url, body) {
+    const response = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || '',
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : failed);
+    return data;
+  }
+
+  const actions = {
+    async choose(button) {
+      await send('PUT', `/api/tribes/${encodeURIComponent(tribe)}/plan`, { plan_id: button.dataset.plan });
+      window.location.reload();
+    },
+    async pay(button) {
+      const data = await send('POST', '/api/billing/create-checkout-session', {
+        tribe_id: tribe, plan_id: button.dataset.plan, billing_cycle: button.dataset.cycle,
+      });
+      window.location.assign(data.checkout_url);
+    },
+    async portal() {
+      const data = await send('POST', '/api/billing/create-portal-session', {
+        tribe_id: tribe, return_url: window.location.origin + '/account/plan',
+      });
+      window.location.assign(data.portal_url);
+    },
+  };
+
+  document.querySelectorAll('[data-plan-action]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      message.textContent = '';
+      button.disabled = true;
+      try {
+        await actions[button.dataset.planAction](button);
+      } catch (error) {
+        message.textContent = error.message || failed;
+        button.disabled = false;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}

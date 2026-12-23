@@ -203,6 +203,14 @@
               <i class="fas fa-circle-question" aria-hidden="true"></i>
             </a>
 
+            <!-- Tribe the person works in: which plan counts their own uploads (#1503) -->
+            {% if working_tribes %}
+            <select data-working-tribe aria-label="{{ _('tribe_plan.switch_label') }}" title="{{ _('tribe_plan.switch_label') }}"
+                    class="max-w-[10rem] rounded-md border-gray-300 py-1 text-sm text-gray-700">
+              {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
+            </select>
+            {% endif %}
+
             <!-- Bell notification icon -->
             <a href="/notifications"
                id="notificationBell"
@@ -457,6 +465,12 @@
                   {% if nav_user.email %}<p class="text-xs text-gray-500 truncate">{{ nav_user.email }}</p>{% endif %}
                 </div>
               </div>
+              {% if working_tribes %}
+              <select data-working-tribe aria-label="{{ _('tribe_plan.switch_label') }}" title="{{ _('tribe_plan.switch_label') }}"
+                      class="mx-3 mb-2 rounded-md border-gray-300 text-base text-gray-700">
+                {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
+              </select>
+              {% endif %}
               {% for item in account_items %}
               <a href="{{ item.path }}"
                  class="flex items-center px-3 py-3 rounded-md text-base font-medium {% if item.key == 'sign_out' %}text-red-600 hover:text-red-800 hover:bg-red-50{% else %}text-gray-700 hover:text-gray-900 hover:bg-gray-100{% endif %}">
@@ -612,6 +626,22 @@
         });
       }
     </script>
+
+    {% if working_tribes %}
+    <!-- Tribe the person works in -->
+    <script>
+      document.querySelectorAll('[data-working-tribe]').forEach(function(select) {
+        select.addEventListener('change', function() {
+          var csrf = document.querySelector('meta[name="csrf-token"]');
+          fetch('/api/tribes/active', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ? csrf.content : '' },
+            body: JSON.stringify({ tribe_id: select.value })
+          }).finally(function() { window.location.reload(); });
+        });
+      });
+    </script>
+    {% endif %}
 
     <!-- Notification badge updater -->
     <script>

@@ -30,6 +30,7 @@ EVENT_NEEDS_REVIEW = "document.needs_review"
 EVENT_DELIVERY_FAILED = "document.delivery_failed"
 EVENT_FACT_DUE = "fact.due"
 EVENT_RECEIPT_SESSION = "receipts.session"
+EVENT_TRIBE_PLAN = "tribe.plan"
 
 USER_EVENT_LABELS: dict[str, str] = {
     EVENT_DOCUMENT_PROCESSED: "Document Processed",
@@ -38,6 +39,7 @@ USER_EVENT_LABELS: dict[str, str] = {
     EVENT_DELIVERY_FAILED: "Document Delivery Failed",
     EVENT_FACT_DUE: "Date or Payment Due",
     EVENT_RECEIPT_SESSION: "Monthly Receipts Session",
+    EVENT_TRIBE_PLAN: "Plan of Your Tribe",
 }
 METADATA_ENDPOINTS = {
     "169.254.169.254",

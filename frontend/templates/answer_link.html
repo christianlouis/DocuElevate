@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}">
+<head>
+    <script>
+      (function () {
+        var t = localStorage.getItem('uiTheme');
+        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>DocuElevate - {{ _("answer_link.title") }}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+{% set button = "flex w-full items-center justify-center rounded-md px-4 py-3 text-base font-medium break-words focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" %}
+{% set primary = button ~ " bg-blue-600 text-white hover:bg-blue-700" %}
+{% set secondary = button ~ " border border-gray-300 bg-white text-gray-800 hover:bg-gray-50" %}
+<body class="bg-gray-100 flex min-h-screen flex-col items-center justify-center px-4 py-8">
+    <main class="w-full max-w-md overflow-hidden rounded-lg bg-white p-8 shadow-lg">
+        <img src="/static/images/logo_writing.svg" alt="{{ _('auth.logo_alt') }}" class="mx-auto mb-6 h-12">
+
+        {% if state == "question" %}
+        {% if problem %}
+        <p class="mb-4 rounded-md bg-blue-50 p-4 text-blue-900" role="status">{{ _("answer_link.problem_" ~ problem) }}</p>
+        {% endif %}
+        {% if agent_name and not hidden %}
+        <p class="mb-1 break-words text-sm text-gray-600">{{ _("answer_link.from_agent", name=agent_name) }}</p>
+        {% endif %}
+        <h1 class="mb-4 break-words text-2xl font-bold text-gray-800">{{ question }}</h1>
+        {% if hidden %}
+        <p class="mb-4 text-gray-700">{{ _("answer_link.hidden_hint") }}</p>
+        {% endif %}
+        {% if parts %}
+        <ol class="mb-6 grid grid-cols-2 gap-4">
+          {% for part in parts %}
+          <li class="text-sm text-gray-700">
+            <img src="/a/{{ token }}/page/{{ part.start }}" alt="{{ _('answer_link.part_alt', number=loop.index) }}" loading="lazy" class="mb-1 h-auto w-full rounded border border-gray-300">
+            {% if part.start == part.end %}{{ _("answer_link.part", number=loop.index, start=part.start) }}{% else %}{{ _("answer_link.part_range", number=loop.index, start=part.start, end=part.end) }}{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+        <form method="post" action="/a/{{ token }}" class="space-y-3">
+          <input type="hidden" name="csrf_token" value="{{ proof }}">
+          {% for answer in answers %}
+          <button type="submit" name="answer_key" value="{{ answer.key }}" class="{{ primary if (preselected == answer.key or (not preselected and loop.first)) else secondary }}"{% if preselected == answer.key %} autofocus{% endif %}>{{ answer.label }}</button>
+          {% endfor %}
+          <fieldset class="border-t border-gray-200 pt-4">
+            <legend class="float-left mb-2 w-full text-sm font-medium text-gray-700">{{ _("answer_link.later") }}</legend>
+            <div class="clear-both flex flex-wrap gap-2">
+              {% for option in later %}
+              <button type="submit" name="answer_key" value="{{ option.key }}" class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500">{{ option.label }}</button>
+              {% endfor %}
+            </div>
+          </fieldset>
+        </form>
+        {% if web_url %}
+        <a href="{{ web_url }}" class="mt-4 inline-block py-2 text-blue-700 underline">{{ _("answer_link.open_web") }}</a>
+        {% endif %}
+        <p class="mt-4 text-sm text-gray-600">{{ _("answer_link.once") }}</p>
+
+        {% elif state == "done" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("answer_link.done_title") }}</h1>
+        <p class="mb-3 break-words text-gray-700" role="status">{{ _("answer_link.done_text", answer=answer) }}</p>
+        <p class="text-gray-700">{{ _("answer_link.close_hint") }}</p>
+        {% if reversible %}
+        <form method="post" action="/a/{{ token }}/undo" class="mt-6">
+          <input type="hidden" name="csrf_token" value="{{ proof }}">
+          <button type="submit" class="{{ secondary }}">{{ _("answer_link.undo") }}</button>
+        </form>
+        <p class="mt-3 text-sm text-gray-600">{{ _("answer_link.undo_hint") }}</p>
+        {% endif %}
+
+        {% elif state == "mail_stop" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("digest.stop_title") }}</h1>
+        <p class="mb-6 text-gray-700">{{ _("digest.stop_text") }}</p>
+        <form method="post" action="/a/{{ token }}/mail">
+          <input type="hidden" name="csrf_token" value="{{ proof }}">
+          <button type="submit" class="{{ primary }}">{{ _("digest.stop") }}</button>
+        </form>
+
+        {% elif state == "mail_stopped" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("digest.stopped_title") }}</h1>
+        <p class="text-gray-700" role="status">{{ _("digest.stopped_text") }}</p>
+
+        {% else %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("answer_link.closed_title") }}</h1>
+        <p class="text-gray-700">{{ _("answer_link.closed_text") }}</p>
+        {% endif %}
+    </main>
+</body>
+</html>
