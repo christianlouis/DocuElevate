@@ -131,6 +131,10 @@ button:active, .primary:active, .outline:active { transform: scale(.982); }
 .symbol { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--pale); color: var(--link); }
 label { display: grid; gap: 7px; margin: 12px 0; color: var(--muted); font-weight: 600; }
 input, select { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1.5px solid var(--edge); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 17px; font-weight: 450; }
+/* A line of a list to choose from, with a box or a dot at its end */
+.choice { display: flex; grid-template-columns: none; align-items: center; gap: 12px; min-height: 56px; margin: 0; color: var(--ink); font-size: 18px; }
+.choice + .choice { border-top: 1px solid var(--line); }
+.choice input { flex: none; width: 24px; min-height: 24px; height: 24px; margin-left: auto; accent-color: var(--blue); }
 input::placeholder { color: var(--muted); opacity: 1; }
 
 /* A page of a letter. The lines stay visible until the picture is there, and when there is none. */

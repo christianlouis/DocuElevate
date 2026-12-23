@@ -1,0 +1,46 @@
+/* Page of one letter in the new interface (#1757). */
+.letterpage { padding-top: 14px; }
+.split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; gap: 7%; margin-top: 10px; }
+.sight { position: sticky; top: 20px; display: grid; justify-items: center; }
+.big { position: relative; display: block; width: min(100%, calc((100dvh - var(--nav) - 170px) * .707)); min-width: 200px; }
+.magnify { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #174ed7; box-shadow: 0 1px 6px #0a2a4a4d; }
+.facts { min-width: 0; padding-top: 10px; }
+.facts h1 { margin-bottom: 20px; font-size: clamp(30px, 3.1vw, 42px); line-height: 1.14; }
+.edit-title { min-height: 44px; font: inherit; letter-spacing: inherit; overflow-wrap: anywhere; }
+.edit-title svg { display: inline-block; margin-left: 10px; color: var(--muted); vertical-align: baseline; }
+.warning { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin-bottom: 14px; padding: 4px 14px; border-radius: 12px; background: #fff1b1; color: #734404; font-weight: 650; text-decoration: none; }
+.state { margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: var(--pale); color: var(--ink); font-size: 16px; }
+.state a { display: inline-block; padding: 10px 0; color: var(--link); }
+.fields { display: grid; }
+.field { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 57px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+.field > span:first-child { flex: none; width: 27%; color: var(--muted); font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.field b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.field .blank { color: var(--link); font-weight: 550; }
+.field > svg { color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 26px; }
+#place h3 { margin: 22px 0 4px; font-size: 16px; }
+#place .outline { width: 100%; margin-top: 14px; }
+#place .row { min-height: 60px; }
+.hint { margin: 10px 0 0; font-size: 15px; }
+#edit-hint { margin: 8px 0 0; font-size: 15px; }
+#edit-hint:empty, #edit-wrong:empty { display: none; }
+#edit-wrong { margin: 10px 0 0; font-size: 16px; }
+#person .choice { width: 100%; text-align: left; }
+#person .choice > svg { color: var(--muted); }
+
+@media (hover: hover) {
+  button.field:hover b, .edit-title:hover { color: var(--link); }
+}
+
+@media (max-width: 760px) {
+  .letterpage { padding-top: 6px; }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 4px; }
+  .sight { position: static; }
+  .big { width: min(62%, 30dvh); min-width: 150px; }
+  .facts { padding-top: 0; }
+  .facts h1 { margin-bottom: 9px; font-size: 27px; }
+  .field { min-height: 50px; font-size: 16px; }
+  .field > span:first-child { font-size: 14px; }
+  .actions { justify-content: space-between; margin-top: 18px; }
+  #notice { top: 8px; bottom: auto; }
+}

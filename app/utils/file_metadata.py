@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from app.config import settings
 from app.models import FileRecord
 from app.utils.filename_utils import sanitize_filename
+from app.utils.money import parse_money, plain_money
 from app.utils.protection import raise_from_metadata
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300, pattern=r"^[^\x00]*$")]
@@ -30,14 +31,27 @@ class MetadataPatch(BaseModel):
     date: Text | None = None
     tags: list[Tag] | None = Field(default=None, max_length=30)
     filename: Text | None = None
+    betrag: Text | None = None
+    bereich: Text | None = None
 
     @field_validator("date")
     @classmethod
     def validate_date(cls, value: str) -> str:
-        """Accept only a real calendar date written as YYYY-MM-DD."""
-        if not value or calendar_date.fromisoformat(value).isoformat() != value:
+        """Accept only a real calendar date written as YYYY-MM-DD; an empty value removes the date."""
+        if value and calendar_date.fromisoformat(value).isoformat() != value:
             raise ValueError("Invalid date")
         return value
+
+    @field_validator("betrag")
+    @classmethod
+    def validate_amount(cls, value: str) -> str:
+        """Store an amount as ``1234.56 EUR``; an empty value goes back to what was read from the letter."""
+        if not value:
+            return value
+        money = parse_money(value)
+        if money is None:
+            raise ValueError("Invalid amount")
+        return plain_money(*money)
 
     @field_validator("filename")
     @classmethod

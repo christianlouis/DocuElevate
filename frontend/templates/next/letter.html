@@ -1,0 +1,114 @@
+{# One letter in the new interface (#1757): the paper on one side, what was read from it on the other. letter.js saves a
+   correction and then takes the parts marked with data-fresh from the new page. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ fields.title.shown }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">{% endblock %}
+{% set multi = receivers or copied or (person and not person.is_self) or file.assignment_pending %}
+{% macro line(key, label, value, empty="", more={}) -%}
+{% if value or can_edit %}
+{% if can_edit %}<button type="button" class="field" data-field="{{ key }}" {{ more | xmlattr }}>{% else %}<div class="field">{% endif %}
+  <span>{{ label }}</span><b{% if not value %} class="blank"{% endif %}>{{ value or empty or _("next.letter.add") }}</b>
+{% if can_edit %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% else %}</div>{% endif %}
+{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="page letterpage">
+  <a class="back" href="/files" id="letter-back">{{ ui.icon("back", 18) }}{{ _("next.letter.back") }}</a>
+  <div class="split">
+    <div class="sight">
+      <button type="button" class="big" id="letter-paper" aria-label="{{ _('next.ask.zoom') }}">{{ ui.paper(file.id, width=900) }}<span class="magnify">{{ ui.icon("zoom") }}</span></button>
+      {% if pages > 1 %}
+      <div class="turn">
+        <button type="button" class="round" data-leaf="-1" aria-label="{{ _('splits.viewer_prev') }}" disabled>{{ ui.icon("left") }}</button>
+        <span role="status" id="letter-page">{{ _("splits.viewer_page", n=1, pages=pages) }}</span>
+        <button type="button" class="round" data-leaf="1" aria-label="{{ _('splits.viewer_next') }}">{{ ui.icon("right") }}</button>
+      </div>
+      {% endif %}
+    </div>
+    <section class="facts" id="letter-facts" data-fresh>
+      <h1>{% if can_edit %}<button type="button" class="edit-title" data-field="title" data-edit="{{ fields.title.edit }}" data-stored="{{ fields.title.stored }}">{{ fields.title.shown }}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 20) }}</button>{% else %}{{ fields.title.shown }}{% endif %}</h1>
+      {% if state %}<p class="state">{{ _("next.letter.state_" ~ state) }}{% if state != "reading" %} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a>{% endif %}</p>{% endif %}
+      {% if question %}<a class="warning" href="{{ ask_path }}?kind={{ question }}">{{ ui.icon("question") }}{{ _("next.start.ask.assign_person") if question == "who" else _("next.letter.page_missing") }}{{ ui.icon("next") }}</a>{% endif %}
+      <div class="fields">
+        {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
+        {% if multi %}
+        {% if receivers %}<button type="button" class="field" data-field="person">{% else %}<div class="field">{% endif %}
+          <span>{{ _("next.letter.person") }}</span><b id="letter-person">{% if person %}{{ ui.person(person) }}{% else %}{{ _("next.letter.nobody") }}{% endif %}</b>
+        {% if receivers %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% else %}</div>{% endif %}
+        {% endif %}
+        {{ line("amount", _("next.letter.amount"), fields.amount.shown, more={"data-edit": fields.amount.edit, "data-stored": fields.amount.stored}) }}
+        {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
+        {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
+        {% if can_edit %}{{ line("place", _("next.letter.place"), ([place.topic] + (place.copies | map(attribute="label") | list)) | select | join(" · "), _("next.letter.only_here"), {"data-stored": place.topic}) }}{% endif %}
+        {% if copied %}<div class="field"><span>{{ _("next.letter.copied") }}</span><b>{% for one in copied %}{{ ui.person(one) }} {% endfor %}</b></div>{% endif %}
+      </div>
+      {% if place.failed %}<p class="state">{{ _("next.letter.failed", names=place.failed | map(attribute="label") | join(", ")) }} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a></p>{% endif %}
+      {% if place.outdated %}<p class="state">{{ _("next.letter.outdated") }} <button type="button" class="textbtn" data-refile>{{ _("next.letter.refile") }}</button></p>{% endif %}
+      <div class="actions">
+        <a class="outline" href="/api/files/{{ file.id }}/download?version={{ 'processed' if file.processed_file_path else 'original' }}">{{ _("next.letter.download") }}</a>
+        <a class="textbtn" href="?ui=classic">{{ _("next.letter.classic") }}</a>
+      </div>
+    </section>
+  </div>
+</div>
+<script type="application/json" id="letter-data">{{ {
+  "file": file.id, "pages": pages, "receivers": receivers,
+  "text": {
+    "counter": _("splits.viewer_page"),
+    "title": _("next.letter.title"), "sender": _("next.letter.sender_long"), "amount": _("next.letter.amount"),
+    "due": _("next.letter.due"), "date": _("next.letter.date"),
+    "amountHint": _("next.letter.amount_hint"), "wrongAmount": _("next.letter.wrong_amount"),
+    "wrong": _("next.letter.wrong"), "saved": _("next.letter.saved"),
+    "giving": _("next.letter.giving"), "refiling": _("next.letter.refiling"), "noFile": _("next.letter.no_file"),
+  },
+} | tojson }}</script>
+{% endblock %}
+{% block dialogs %}
+{{ ui.viewer() }}
+{% if can_edit %}
+{% call ui.dialog("edit", "") %}
+<form id="edit-form" novalidate>
+  <input id="edit-value" name="value" maxlength="300" autocomplete="off" aria-labelledby="edit-title" aria-describedby="edit-hint">
+  <p id="edit-hint"></p>
+  <p id="edit-wrong" class="danger" role="alert"></p>
+  <button type="submit" class="primary">{{ _("common.save") }}</button>
+</form>
+{% endcall %}
+{% call ui.dialog("place", _("next.letter.place")) %}
+<div id="place-body" data-fresh>
+  {% if place.topics %}
+  <p>{{ _("next.letter.topic_text") }}</p>
+  <form id="place-form">
+    {% for topic in place.topics %}
+    <label class="choice"><span>{{ topic }}</span><input type="radio" name="topic" value="{{ topic }}"{% if topic == place.topic %} checked{% endif %}></label>
+    {% endfor %}
+    <button type="submit" class="primary">{{ _("common.save") }}</button>
+  </form>
+  {% endif %}
+  {% if place.copies %}
+  <h3>{{ _("next.letter.copies") }}</h3>
+  {% for copy in place.copies %}
+  {% if copy.url %}<a class="row" href="{{ copy.url }}" target="_blank" rel="noopener noreferrer">{{ ui.icon("folder", 22) }}{{ ui.info(copy.label, _("next.letter.open_copy")) }}{{ ui.icon("right", 18) }}</a>
+  {% else %}<div class="row">{{ ui.icon("folder", 22) }}{{ ui.info(copy.label) }}</div>{% endif %}
+  {% endfor %}
+  <button type="button" class="outline" data-refile>{{ _("next.letter.refile") }}</button>
+  <p class="hint">{{ _("next.letter.refile_hint") }}</p>
+  {% elif not place.topics %}
+  <p>{{ _("next.letter.no_place") }}</p>
+  <a class="primary" href="/integrations">{{ _("next.letter.connect") }}</a>
+  {% endif %}
+</div>
+{% endcall %}
+{% endif %}
+{% if receivers %}
+{% call ui.dialog("person", _("next.ask.who")) %}
+<p>{{ _("next.letter.person_text") }}</p>
+<div>
+  {% for one in receivers %}
+  <button type="button" class="choice" data-receiver="{{ loop.index0 }}"><span class="avatar" data-color="{{ one.color }}" aria-hidden="true">{{ one.name[:1] | upper }}</span>{{ ui.info(one.name, _("next.letter.only_theirs") if one.visibility == "private" else "") }}{{ ui.icon("right", 18) }}</button>
+  {% endfor %}
+</div>
+{% endcall %}
+{% endif %}
+{% endblock %}
+{% block js %}<script src="/static/next/letter.js?v={{ version | urlencode }}" defer></script>{% endblock %}

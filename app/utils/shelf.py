@@ -35,11 +35,10 @@ class Compartment:
     letters: list[Letter] = field(default_factory=list)
 
 
-def filed_letters(query: Query, request: Request) -> Query:
-    """Limit a ``FileRecord`` query to letters the user may see that lie in a compartment.
+def letters(query: Query, request: Request) -> Query:
+    """Limit a ``FileRecord`` query to letters the user may see.
 
-    Left out: duplicates, replaced versions, scans that were split into letters, and post that still waits for a
-    person in the Tribe inbox.
+    Left out: duplicates, replaced versions and scans that were split into letters.
     """
     was_split = exists().where(
         DocumentSplitProposal.file_id == FileRecord.id, DocumentSplitProposal.status.in_(("applying", "applied"))
@@ -47,9 +46,13 @@ def filed_letters(query: Query, request: Request) -> Query:
     return apply_owner_filter(query, request).filter(
         FileRecord.is_duplicate.is_(False),
         FileRecord.superseded_by_id.is_(None),
-        FileRecord.assignment_pending.is_(False),
         ~was_split,
     )
+
+
+def filed_letters(query: Query, request: Request) -> Query:
+    """Like :func:`letters`, without post that still waits for a person in the Tribe inbox."""
+    return letters(query, request).filter(FileRecord.assignment_pending.is_(False))
 
 
 def build_shelf(
