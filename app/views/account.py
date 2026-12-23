@@ -9,23 +9,45 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from typing import Any
 
-from fastapi import Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import Depends, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy.orm import Session
 
 from app.utils.separator_codes import DEFAULT_SHEETS, MAX_SHEETS, MIN_SHEETS
 from app.views.account_nav import ACCOUNT_HOME_PATH, MOVED_ACCOUNT_PAGES
-from app.views.base import APIRouter, redirect_to_moved_page, require_login, templates
+from app.views.base import APIRouter, get_db, redirect_to_moved_page, require_login, templates
+from app.views.next_settings import POST_IN_PATH, POST_OUT_PATH, post_in_page, post_out_page, settings_page
 
 router = APIRouter()
 
 ACCOUNT_START_PATH = "/account/profile"
 
 
-@router.get(ACCOUNT_HOME_PATH, include_in_schema=False)
+def _to_classic(request: Request, path: str) -> RedirectResponse:
+    """Go on to the classic page at *path*, a fixed path of this application. ``?ui=`` and the like come along."""
+    query = request.url.query
+    return RedirectResponse(url=f"{path}?{query}" if query else path, status_code=302)
+
+
+@router.get(ACCOUNT_HOME_PATH, include_in_schema=False, response_model=None)
 @require_login
-async def account_home(request: Request) -> RedirectResponse:
-    """Open the account area on its first section."""
-    return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+def account_home(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Render the settings of the new interface, or open the classic account area on its first section."""
+    return settings_page(request, db) or _to_classic(request, ACCOUNT_START_PATH)
+
+
+@router.get(POST_IN_PATH, include_in_schema=False, response_model=None)
+@require_login
+def post_in(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Render how post comes in (#1860). In the classic interface, sources and destinations are one page."""
+    return post_in_page(request, db) or _to_classic(request, "/integrations")
+
+
+@router.get(POST_OUT_PATH, include_in_schema=False, response_model=None)
+@require_login
+def post_out(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Render where post goes (#1860). In the classic interface, sources and destinations are one page."""
+    return post_out_page(request, db) or _to_classic(request, "/integrations")
 
 
 @router.get("/account/pdf-passwords", include_in_schema=False)

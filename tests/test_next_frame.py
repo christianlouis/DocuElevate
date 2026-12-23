@@ -149,11 +149,7 @@ def test_fits_and_has_large_targets(client, tribe, browser, width):
                     assert page.evaluate(small) == []
                 if path == "/help":
                     page.get_by_role("button", name="Account menu for Anna").click()
-                    assert (
-                        page.get_by_role("dialog", name="Anna")
-                        .get_by_role("link", name="Sources and destinations")
-                        .is_visible()
-                    )
+                    assert page.get_by_role("dialog", name="Anna").get_by_role("link", name="Settings").is_visible()
                 page.goto("about:blank")
     assert problems == []
 

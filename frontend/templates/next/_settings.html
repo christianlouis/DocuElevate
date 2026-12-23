@@ -1,0 +1,22 @@
+{# Lines of the settings pages (#1859, #1860). Import with context. #}
+{% import "next/_ui.html" as ui with context %}
+
+{# A line that says what applies now. The word at its end says what a tap does. #}
+{% macro line(href, title, now="", act="", bad=False) -%}
+<a class="row line" href="{{ href }}"><span class="info"><strong>{{ title }}</strong>{% if now %}<span{% if bad %} class="bad"{% endif %}>{{ now }}</span>{% endif %}</span><span class="act">{{ act or _("next.settings.change") }}</span></a>
+{%- endmacro %}
+
+{# ``moment`` is an app.utils.post_routes.Moment. #}
+{% macro when(moment) -%}
+{% if moment.day == "date" %}{{ format_date_l10n(moment.at) }}{% else %}{{ _("next.settings." ~ moment.day, time=moment.at.strftime("%H:%M")) }}{% endif %}
+{%- endmacro %}
+
+{# The strip on top. ``stop`` is an app.utils.post_routes.Stop. #}
+{% macro stopped(stop) -%}
+{% set storage = _("next.settings.of", storage=stop.storage, name=stop.owner) if stop.owner else stop.storage %}
+{{ _("next.settings.stop_" ~ stop.reason, storage=storage) }}
+{%- endmacro %}
+
+{% macro back() -%}
+<a class="back" href="/account">{{ ui.icon("left") }}{{ _("next.settings.title") }}</a>
+{%- endmacro %}

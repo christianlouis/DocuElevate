@@ -1,0 +1,40 @@
+{# How post comes in (#1860): every way with the time something last arrived there, and what can be added. #}
+{% extends "next/_layout.html" %}
+{% import "next/_settings.html" as lines with context %}
+{% block title %}{{ _("next.settings.post_in") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">{% endblock %}
+{% macro now(one) -%}
+{% if one.broken %}{{ _("next.post_in.broken") }}{% if one.last %}. {{ _("next.post_in.last", when=lines.when(one.last)) }}{% endif %}
+{% elif one.kind == "phone" %}{{ _("next.post_in.last_seen", when=lines.when(one.last)) if one.last else _("next.post_in.connected") }}
+{% elif one.kind == "scanner" %}{{ _("next.post_in.last_login", when=lines.when(one.last)) if one.last else _("next.post_in.never_login") }}
+{% else %}{{ _("next.post_in.last", when=lines.when(one.last)) if one.last else _("next.post_in.never") }}{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="page slim settings">
+  {{ lines.back() }}
+  <h1>{{ _("next.post_in.heading") }}</h1>
+  <p>{{ _("next.post_in.text") }}</p>
+
+  <h2>{{ _("next.post_in.set_up") }}</h2>
+  {% for one in sources %}
+  {% if one.kind == "address" %}
+  <div class="row line"><a class="info" href="{{ one.href }}"><strong>{{ one.name }}</strong><span>{{ now(one) }}</span></a>
+    <button type="button" class="textbtn act" data-address="{{ one.name }}" data-done="{{ _('next.post_in.copied') }}">{{ _("next.post_in.copy") }}</button></div>
+  {% else %}
+  {% set title = _("next.post_in.scanner", name=one.name) if one.kind == "scanner" else one.name or _("next.settings.phone") %}
+  {{ lines.line(one.href, title, now(one) | trim, _("next.settings.view"), one.broken) }}
+  {% endif %}
+  {% else %}
+  <p class="nothing">{{ _("next.post_in.none") }}</p>
+  {% endfor %}
+
+  <h2>{{ _("next.post_in.add") }}</h2>
+  {% set connect = _("next.post_in.connect") %}
+  {% if address_offered %}{{ lines.line("/account/mail-address", _("next.post_in.add_address"), _("next.post_in.add_address_text"), connect) }}{% endif %}
+  {{ lines.line("/imap-accounts", _("next.post_in.add_mailbox"), _("next.post_in.add_mailbox_text"), connect) }}
+  {{ lines.line("/integrations#sources", _("next.post_in.add_folder"), _("next.post_in.add_folder_text"), connect) }}
+  {{ lines.line(scanner_path, _("next.post_in.add_scanner"), _("next.post_in.add_scanner_text"), connect) }}
+  {{ lines.line("/account/devices", _("next.post_in.add_phone"), _("next.post_in.add_phone_text"), connect) }}
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/settings.js?v={{ version | urlencode }}" defer></script>{% endblock %}

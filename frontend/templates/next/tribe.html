@@ -37,7 +37,7 @@
     {% if chosen.shows_storage %}
     <h2>{{ _("next.tribe.goes_to") }}</h2>
     <p>{{ chosen.storages | join(", ") or _("next.tribe.only_here") }}</p>
-    {% if person.is_self %}<a class="textbtn" href="/integrations">{{ _("next.tribe.change_storage") if chosen.storages else _("next.letter.connect") }}</a>
+    {% if person.is_self %}<a class="textbtn" href="{{ "/account/post-out" if chosen.storages else "/integrations#destinations" }}">{{ _("next.tribe.change_storage") if chosen.storages else _("next.letter.connect") }}</a>
     {% else %}<p class="hint">{{ _("next.tribe.storage_theirs") }}</p>{% endif %}
     {% endif %}
     {% if colors %}
