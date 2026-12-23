@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.17 (2026-12-23)
+
+### Features
+
+- **ui**: Settings, how post comes in and where it goes in the new interface
+  ([#1867](https://github.com/christianlouis/DocuElevate/pull/1867),
+  [`62a825a`](https://github.com/christianlouis/DocuElevate/commit/62a825ae6d1135c01e8bc29645ca0d4ac3811438))
+
+
 ## v0.276.16 (2026-12-23)
 
 ### Bug Fixes
