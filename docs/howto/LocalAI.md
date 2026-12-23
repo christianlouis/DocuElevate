@@ -74,7 +74,8 @@ invented pages: clean, badly scanned and photographed with a phone. The numbers 
 |---|---|---|---|---|---|
 | **Tesseract 5** | 1.0 | 1.1 | **79** | 0.9 (CPU) | yes, the default |
 | EasyOCR | 1.7 | 8.4 | 27 | 8 (CPU) | yes, extra installation of 1.3 GB |
-| RapidOCR 3.10 (PP-OCRv5) | 0.7 | 1.1 | 6.8 | 1.8 (CPU) | [planned](https://github.com/christianlouis/DocuElevate/issues/1800) |
+| **RapidOCR** (PP-OCRv5), as built into DocuElevate | 0.7 | 0.9 | 1.1 | 1.2 (CPU) | yes, for photos |
+| RapidOCR 3.10 (PP-OCRv5), original package | 0.7 | 1.1 | 6.8 | 1.8 (CPU) | no |
 | PaddleOCR 3.8 (PP-OCRv6) | 0.9 | 1.5 | 6.0 | 28 to 38 (CPU) | no |
 | `glm-ocr` through Ollama | 0.5 | 0.5 | 0.5 | 3.8 (graphics card) | no |
 | `gemma4:e4b` through Ollama | 0.8 | 0.9 | 0.8 | 3.1 (graphics card) | no |
@@ -84,8 +85,10 @@ invented pages: clean, badly scanned and photographed with a phone. The numbers 
 `qwen3-vl:8b` read 15 of the 18 pages well and failed on 3, two of them with an empty answer.
 CPU numbers come from 4 cores without a graphics card. All CPU engines are under the Apache 2.0 licence.
 
-**Tesseract is right for scans and wrong for plain phone photos.** Until RapidOCR is built in, take pictures with a scanning app,
-such as the DocuElevate app or the one of your phone. It straightens the page and evens out the light.
+**Tesseract is right for scans and wrong for plain phone photos.** The one-container image therefore reads photos a second time
+with RapidOCR and keeps the better text. Other installations can
+[switch this on](../ConfigurationGuide.md#rapidocr-self-hosted). A scanning app, such as the DocuElevate app or the one of
+your phone, still gives the best pictures: it straightens the page and evens out the light.
 
 ## Good to know
 

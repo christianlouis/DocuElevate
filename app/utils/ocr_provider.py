@@ -26,6 +26,9 @@ cross-checked by the configured AI model to produce the best final output.
 | easyocr             | No (text only)            | Falls back to               |
 |                     |                           | ``embed_text_layer``.       |
 +---------------------+---------------------------+-----------------------------+
+| rapidocr            | No (text only)            | Falls back to               |
+|                     |                           | ``embed_text_layer``.       |
++---------------------+---------------------------+-----------------------------+
 | mistral             | No (text only)            | Falls back to               |
 |                     |                           | ``embed_text_layer``.       |
 +---------------------+---------------------------+-----------------------------+
@@ -635,6 +638,7 @@ class TesseractOCRProvider(OCRProvider):
 
         logger.info(f"[TesseractOCR] Processing {os.path.basename(file_path)} (lang={lang})")
         texts: List[str] = []
+        photos = PhotoFallback()
         with closing(_iter_pdf_pages(convert_from_path, file_path, dpi=300)) as pages:
             for i, page_img in enumerate(pages):
                 if archive is not None and archive.active:
@@ -660,6 +664,12 @@ class TesseractOCRProvider(OCRProvider):
                             archive.close()
                 else:
                     page_text = pytesseract.image_to_string(page_img, lang=lang)
+                photo_text = photos.read_again(page_img, page_text)
+                if photo_text is not None:
+                    page_text = photo_text
+                    if archive is not None:
+                        # The archive holds positions from Tesseract, which misread this page.
+                        archive.close()
                 texts.append(page_text)
                 logger.debug(f"[TesseractOCR] Page {i + 1}: {len(page_text)} chars")
 
@@ -669,7 +679,82 @@ class TesseractOCRProvider(OCRProvider):
         return OCRResult(
             provider="tesseract",
             text=extracted_text,
+            metadata={"photo_pages": photos.replaced},
         )
+
+
+class PhotoFallback:
+    """Reads pages of one document again with the local photo engine where Tesseract failed.
+
+    Active only with ``OCR_PHOTO_FALLBACK``. Tesseract drops whole paragraphs of
+    a phone photo and still returns proper words for the rest, so the text alone
+    does not show the loss. The page image does: a photo is lit unevenly.
+    Scans are not read twice.
+    """
+
+    #: A long document in letters that neither engine knows must not block the worker.
+    MAX_PAGES = 20
+    #: Fewer characters than this on a page are worth a second look.
+    SHORT_TEXT = 50
+    #: The second text must be longer by this factor; otherwise Tesseract's text stays.
+    MIN_GAIN = 1.1
+
+    def __init__(self) -> None:
+        """Start with no page read again."""
+        self.enabled = getattr(settings, "ocr_photo_fallback", False) is True
+        self.tried = 0
+        self.replaced = 0
+
+    def read_again(self, page: Any, text: str) -> Optional[str]:
+        """Return a better text for ``page``, or ``None`` to keep ``text``."""
+        if not self.enabled or self.tried >= self.MAX_PAGES:
+            return None
+        from app.utils import local_ocr
+        from app.utils.text_quality import assess_text
+
+        try:
+            usable = assess_text(text).usable
+            if usable and len(text.strip()) >= self.SHORT_TEXT and not local_ocr.light_is_uneven(page):
+                return None
+            self.tried += 1
+            second = local_ocr.get_reader().read_page(page)
+        except Exception as exc:
+            # Without the models the document keeps the text it has; do not try again on every page.
+            logger.warning("[PhotoFallback] Page keeps the text from Tesseract: %s", exc)
+            self.enabled = False
+            return None
+        if not second.strip() or not assess_text(second).usable:
+            return None
+        gain = sum(map(str.isalnum, second)) / max(1, sum(map(str.isalnum, text)))
+        if usable and gain < self.MIN_GAIN:
+            return None
+        self.replaced += 1
+        return second
+
+
+class RapidOCRProvider(OCRProvider):
+    """OCR with the small PaddleOCR models, as the RapidOCR project runs them (local, no cloud).
+
+    Reads phone photos that Tesseract cannot read. Needs ``onnxruntime``
+    (``requirements-local-ai.txt``, included in the lite image). The models are
+    pinned by checksum, see :mod:`app.utils.local_ocr`. Reads all languages with
+    Latin letters, so there is no language setting.
+    """
+
+    name = "rapidocr"
+
+    def process(self, file_path: str) -> OCRResult:
+        """Read every page of the PDF."""
+        from pdf2image import convert_from_path
+
+        from app.utils.local_ocr import get_reader
+
+        reader = get_reader()
+        with closing(_iter_pdf_pages(convert_from_path, file_path, dpi=200)) as pages:
+            texts = [reader.read_page(page) for page in pages]
+        extracted_text = "\n".join(texts)
+        logger.info("[RapidOCR] Extracted %d chars from %d page(s)", len(extracted_text), len(texts))
+        return OCRResult(provider=self.name, text=extracted_text)
 
 
 class EasyOCRProvider(OCRProvider):
@@ -1029,6 +1114,7 @@ _PROVIDER_MAP: Dict[str, type] = {
     "azure": AzureOCRProvider,
     "tesseract": TesseractOCRProvider,
     "easyocr": EasyOCRProvider,
+    "rapidocr": RapidOCRProvider,
     "mistral": MistralOCRProvider,
     "google_docai": GoogleDocAIOCRProvider,
     "aws_textract": AWSTextractOCRProvider,

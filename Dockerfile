@@ -153,7 +153,7 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 # Python packages and the app, ordered by how rarely they change. An update of the
 # app alone then only downloads the small last layer.
 
-# onnxruntime for local CPU embeddings (EMBEDDING_PROVIDER=local); wheels exist for amd64 and arm64.
+# onnxruntime for local CPU embeddings (EMBEDDING_PROVIDER=local) and text recognition of photos; wheels exist for amd64 and arm64.
 FROM builder AS lite-venv
 COPY requirements-local-ai.txt /build/
 RUN pip install --no-cache-dir --no-compile "supervisor==4.3.0" -r requirements-local-ai.txt \

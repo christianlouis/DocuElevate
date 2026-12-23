@@ -1368,10 +1368,12 @@ DocuElevate supports multiple OCR engines that can be used individually or in co
 | `OCR_PROVIDERS`          | Comma-separated list of OCR engines to use, e.g. `tesseract`, `azure`, `azure,tesseract`.                            | `tesseract` |
 | `OCR_MERGE_STRATEGY`     | Strategy for combining results from multiple providers: `ai_merge`, `longest`, or `primary`.                        | `ai_merge`  |
 | `OCR_EMBED_TEXT_LAYER`   | Add selectable text to output PDFs. Tesseract-only clean-up combines recognition and embedding in one pass.           | `false`     |
+| `OCR_PHOTO_FALLBACK`     | Read a page again with the local `rapidocr` engine when it is a phone photo or Tesseract's text is unusable. Needs `onnxruntime` (in the lite image). | `false`, lite image: `true` |
+| `LOCAL_OCR_DIR`          | Where the model files of `rapidocr` are stored. Put them there yourself to run offline. | `<workdir>/models/ocr` |
 | `SCAN_CLEANUP_ENABLED`   | Straighten scanned pages, correct their orientation and trim dark scanner borders before OCR.                        | `true`      |
 | `SCAN_CLEANUP_MAX_PAGES` | Skip clean-up when a PDF exceeds this page count.                                                                     | `40`        |
 
-**Supported `OCR_PROVIDERS` values**: `azure`, `tesseract`, `easyocr`, `mistral`, `google_docai`, `aws_textract`
+**Supported `OCR_PROVIDERS` values**: `azure`, `tesseract`, `easyocr`, `rapidocr`, `mistral`, `google_docai`, `aws_textract`
 
 When multiple providers are listed, all run in parallel and their results are merged according to `OCR_MERGE_STRATEGY`.
 The packaged image includes Tesseract, so a fresh installation can process scans without cloud credentials.
@@ -1480,6 +1482,7 @@ Not all OCR providers embed a searchable text layer in the output PDF. The table
 | `azure`           | ✅ Yes                 | Azure Document Intelligence returns a PDF/A with an embedded text layer. |
 | `tesseract`       | ❌ No (text only)      | Text is extracted and indexed; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
 | `easyocr`         | ❌ No (text only)      | Same as above. |
+| `rapidocr`        | ❌ No (text only)      | Same as above. |
 | `mistral`         | ❌ No (text only)      | Mistral OCR API returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
 | `google_docai`    | ❌ No (text only)      | Google Cloud Document AI returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
 | `aws_textract`    | ❌ No (text only)      | AWS Textract returns plain text; optional PDF post-processing is controlled by `OCR_EMBED_TEXT_LAYER`. |
@@ -1513,6 +1516,32 @@ TESSERACT_LANGUAGE=eng+deu
 > All codes supported by Tesseract are available. See the [tessdata repository](https://github.com/tesseract-ocr/tessdata_fast) for the full list.
 
 > For additional offline languages, install `tesseract-ocr-<lang>` in a custom image. If you set `TESSDATA_PREFIX`, it replaces the default data directory. Include the bundled languages, any additional `.traineddata` files and the Tesseract configuration files in that directory.
+
+#### RapidOCR (self-hosted)
+
+`rapidocr` reads phone photos that Tesseract cannot read. It runs two small PaddleOCR models (PP-OCRv5 mobile, Latin letters,
+Apache 2.0 licence) on the CPU and needs no graphics card. The lite image has everything it needs. Elsewhere, install
+`requirements-local-ai.txt`; DocuElevate does not need the `rapidocr` Python package.
+
+With `OCR_PHOTO_FALLBACK=true` Tesseract still reads every page first. A page is read a second time only when
+
+- the paper is lit unevenly, which is the mark of a photo,
+- the text consists of nonsense, or
+- the page has fewer than 50 characters.
+
+The second text replaces the first only when it holds at least 10 percent more letters and digits, or when the first one was
+unusable. At most 20 pages per document are read again. The step "run_ocr_providers" on the processing page says how many pages
+were replaced. The fallback does not run when scan clean-up already added the text layer (`OCR_EMBED_TEXT_LAYER=true`).
+
+**Models:** 13 MB, loaded once from `huggingface.co` at a fixed revision and checked against stored checksums before every
+start. If the download fails, documents keep the text from Tesseract. To run offline, put the files here:
+
+| File below `LOCAL_OCR_DIR` | Source |
+|---|---|
+| `detection/e6f4fa85f00e/inference.onnx` | `PaddlePaddle/PP-OCRv5_mobile_det_onnx` |
+| `recognition/89d3a50e2c27/inference.onnx`, `inference.yml` | `PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx` |
+
+The models stay in the memory of each worker process: about 200 MB, and up to 500 MB while a page is read.
 
 #### EasyOCR (self-hosted)
 
@@ -2315,7 +2344,7 @@ After OCR processes a document, its extracted text is converted to a vector embe
 | `EMBEDDING_PROVIDER` | `api` calls the OpenAI-compatible endpoint with `EMBEDDING_MODEL`. `local` computes embeddings on this server's CPU with a small pinned model, so no text leaves the machine. Needs `onnxruntime` (in the lite image, or `requirements-local-ai.txt`). Switching re-embeds all documents in the background. See [Local embeddings](SingleContainer.md#local-embeddings-on-the-cpu). | `api` |
 | `LOCAL_EMBEDDING_MODEL` | Local model; only pinned models with fixed revision and checksums. | `multilingual-e5-small` |
 | `LOCAL_EMBEDDING_DIR` | Where the local model files are stored. Put them there yourself to run offline. | `<workdir>/models/embeddings` |
-| `LOCAL_EMBEDDING_THREADS` | CPU threads for local embeddings; `0` lets onnxruntime decide. | `0` |
+| `LOCAL_EMBEDDING_THREADS` | CPU threads for local embeddings and the `rapidocr` engine; `0` lets onnxruntime decide. | `0` |
 | `LOCAL_NEAR_DUPLICATE_THRESHOLD` | Near-duplicate threshold used instead of `NEAR_DUPLICATE_THRESHOLD` with local embeddings; the local model needs a stricter value. | `0.95` |
 | `EMBEDDING_MAX_TOKENS` | Maximum tokens to send to the embedding model.  Text is truncated to approximately this many tokens before calling the API.  Set below the model's context window (e.g. 8 000 for an 8 192-token model). | `8000` |
 
