@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import unicodedata
 import uuid
 from collections.abc import Callable
 from datetime import datetime
@@ -75,6 +76,19 @@ def get_unique_filename(original_path: str, check_exists_func: Callable[[str], b
     return new_path
 
 
+def _comparable_name(name: str) -> str:
+    """Return *name* the way a storage that ignores case and Unicode forms compares it."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _names_in(directory: str) -> set[str]:
+    """Return the comparable names of everything in *directory* (empty when it does not exist)."""
+    try:
+        return {_comparable_name(name) for name in os.listdir(directory)}
+    except (FileNotFoundError, NotADirectoryError):
+        return set()
+
+
 def get_unique_filepath_with_counter(directory: str, base_filename: str, extension: str = ".pdf") -> str:
     """
     Returns a unique filepath in the specified directory using a numeric counter suffix.
@@ -82,6 +96,10 @@ def get_unique_filepath_with_counter(directory: str, base_filename: str, extensi
 
     This function implements robust collision handling with zero-padded numeric suffixes
     as required for document storage organization.
+
+    A name that differs from an existing one only in upper and lower case counts
+    as taken: Dropbox, OneDrive and Windows shares treat both as the same file,
+    so the second document would replace the first one there (#1823).
 
     Args:
         directory (str): Directory path where the file will be stored
@@ -98,9 +116,14 @@ def get_unique_filepath_with_counter(directory: str, base_filename: str, extensi
         >>> get_unique_filepath_with_counter("/workdir/original", "2024-01-01_Invoice")
         "/workdir/original/2024-01-01_Invoice-0001.pdf"  # If original exists
     """
+    taken = _names_in(directory)
+
+    def is_taken(path: str) -> bool:
+        return _comparable_name(os.path.basename(path)) in taken or os.path.exists(path)
+
     # Try the base filename first
     candidate = os.path.join(directory, base_filename + extension)
-    if not os.path.exists(candidate):
+    if not is_taken(candidate):
         return candidate
 
     # If base exists, try with counter suffix
@@ -109,7 +132,7 @@ def get_unique_filepath_with_counter(directory: str, base_filename: str, extensi
         # Use zero-padded 4-digit counter: -0001, -0002, etc.
         suffix = f"-{counter:04d}"
         candidate = os.path.join(directory, f"{base_filename}{suffix}{extension}")
-        if not os.path.exists(candidate):
+        if not is_taken(candidate):
             return candidate
         counter += 1
 
