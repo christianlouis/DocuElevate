@@ -11,6 +11,7 @@ from app.utils.attention import build_delivery_list, build_failed_list
 from app.utils.attention_items import later_options
 from app.utils.i18n import detect_language
 from app.utils.user_scope import get_current_owner_id
+from app.views import next_failed
 from app.views.base import APIRouter, get_db, require_login, templates
 from app.views.next_ask import ASK_PATH, next_ask_page
 
@@ -27,16 +28,22 @@ def letter_questions(request: Request, db: Session = Depends(get_db)) -> Respons
 
 @router.get("/attention/delivery", include_in_schema=False)
 @require_login
-def delivery_documents(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    """Show incomplete deliveries by destination and cause."""
+def delivery_documents(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Show incomplete deliveries by destination and cause. The new interface has one list for both."""
+    page = next_failed.failed_page(request, db)
+    if page is not None:
+        return page
     delivery = build_delivery_list(db, request, get_current_owner_id(request))
     return templates.TemplateResponse("attention/delivery.html", {"request": request, "delivery": delivery})
 
 
 @router.get("/attention/failed", include_in_schema=False)
 @require_login
-def failed_documents(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
-    """Show processing failures and the actions available for each cause."""
+def failed_documents(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Show processing failures and the actions available for each cause. The new interface has one list for both."""
+    page = next_failed.failed_page(request, db)
+    if page is not None:
+        return page
     failed = build_failed_list(db, request, get_current_owner_id(request))
     return templates.TemplateResponse(
         "attention/failed.html",

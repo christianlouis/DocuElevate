@@ -1,0 +1,88 @@
+// "What is coming up" of the new interface (#1861). A line goes away at once and is sent when the time to take it back
+// is over; see ui.later() in app.js.
+(function () {
+  'use strict';
+
+  const page = document.getElementById('due');
+  const { ui } = window;
+
+  function settle(line, status) {
+    const group = line.closest('section');
+    const place = line.nextElementSibling;
+    const next = place || line.previousElementSibling
+      || document.querySelector(`#due section:not([hidden]) li:not([data-fact="${line.dataset.fact}"])`);
+    const list = line.parentElement;
+    const show = (visible) => {
+      line.hidden = !visible;
+      group.hidden = !list.querySelector('li:not([hidden])');
+      document.getElementById('nothing').hidden = Boolean(page.querySelector('section:not([hidden])'));
+    };
+    show(false);
+    (next && !next.hidden ? next.querySelector('a') : page.querySelector('h1')).focus();
+    const said = page.dataset[{ done: 'saidDone', dismissed: 'saidDismissed', open: 'saidOpen' }[status]];
+    ui.later(said.replace('{label}', () => line.dataset.label), {
+      path: `/api/facts/${encodeURIComponent(line.dataset.fact)}`,
+      method: 'PATCH',
+      body: { status },
+      back: (error) => {
+        if (error?.status === 404) return true; // the letter is gone, and so is the line
+        show(true);
+        if (error) ui.notice(document.body.dataset.error);
+        else line.querySelector('a').focus();
+        return false;
+      },
+    });
+  }
+
+  // ── Paying with the banking app ──
+  let paying = null;
+
+  async function pay(line) {
+    let data;
+    try {
+      data = await ui.api(`/api/facts/${encodeURIComponent(line.dataset.fact)}/payment`);
+    } catch {
+      ui.notice(document.body.dataset.error);
+      return;
+    }
+    paying = line;
+    const body = document.getElementById('pay-body');
+    const code = document.getElementById('pay-code');
+    const why = document.getElementById('pay-why');
+    code.hidden = !data.qr;
+    if (data.qr) code.src = data.qr;
+    else code.removeAttribute('src');
+    why.hidden = Boolean(data.qr);
+    why.textContent = data.qr ? '' : body.dataset[data.qr_unavailable] || body.dataset.default;
+    const values = { ...data, amount: line.querySelector('.sum')?.textContent };
+    body.querySelectorAll('[data-value]').forEach((row) => {
+      const value = values[row.dataset.value];
+      row.hidden = !value;
+      row.querySelector('dd').textContent = value || '';
+    });
+    ui.open('pay');
+  }
+
+  document.addEventListener('click', async (event) => {
+    const copy = event.target.closest('[data-copy]');
+    if (copy) {
+      try {
+        await navigator.clipboard.writeText(copy.closest('[data-value]').querySelector('dd').textContent);
+        const { textContent } = copy;
+        copy.textContent = copy.dataset.done; // the strip would lie behind the dialog
+        setTimeout(() => { copy.textContent = textContent; }, 2000);
+      } catch { /* clipboard blocked: the value stands next to the button */ }
+      return;
+    }
+    if (event.target.closest('#pay-done')) {
+      document.getElementById('pay').close();
+      settle(paying, 'done');
+      return;
+    }
+    const button = event.target.closest('#due button');
+    if (!button) return;
+    const line = button.closest('[data-fact]');
+    if ('pay' in button.dataset) pay(line);
+    else settle(line, button.dataset.status);
+  });
+})();

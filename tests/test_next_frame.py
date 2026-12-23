@@ -23,7 +23,7 @@ PAGES = (
     "/account/api-tokens",
     "/setup/overview",
     "/integrations",
-    "/upcoming",
+    "/contracts",
     "/help",
     "/notifications",
     "/trash",

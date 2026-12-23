@@ -1,0 +1,47 @@
+{# Sign-in in the new interface (#1863). Works without JavaScript. #}
+{% extends "next/_visitor.html" %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("auth.login_title") }}{% endblock %}
+{% block art %}<img class="art beside" src="/static/images/art/hero.webp" alt="" width="1080" height="720">{% endblock %}
+
+{% block content %}
+<h1>{{ _("dashboard.welcome") }}</h1>
+{% if error %}<p class="problem" role="alert">{{ error }}</p>{% endif %}
+{% if message %}<p class="note" role="status">{{ message }}</p>{% endif %}
+{% if first_password_file %}
+<div class="note" id="first-sign-in">
+  <strong>{{ _("auth.first_sign_in_title") }}</strong>
+  <p>{{ _("auth.first_sign_in_user") }} <strong>{{ first_username }}</strong></p>
+  <p>{{ _("auth.first_sign_in_password") }}</p>
+  <code>docker exec docuelevate cat {{ first_password_file }}</code>
+  <p>{{ _("auth.first_sign_in_folder") }}</p>
+</div>
+{% endif %}
+{% if app_code_login %}<a class="primary" href="/app-login">{{ _("app_login.have_code") }}</a>{% endif %}
+
+<form method="post" action="/auth" id="local-auth">
+  {{ form.csrf() }}
+  {{ form.field("username", _("auth.username_or_email"), autocomplete="username", autocapitalize="none") }}
+  {{ form.field("password", _("auth.password_label"), "password", autocomplete="current-password") }}
+  <button type="submit" class="{{ 'outline' if app_code_login else 'primary' }}">{{ _("auth.sign_in") }}</button>
+</form>
+<p class="links"><a href="/forgot-password">{{ _("auth.forgot_password") }}</a><a href="/forgot-username">{{ _("auth.forgot_username") }}</a></p>
+
+{% if show_oauth or social_providers %}
+<p class="or">{{ _("auth.or_continue_with") }}</p>
+{% if show_oauth %}<a class="outline" href="/oauth-login">{{ oauth_provider_name }}</a>{% endif %}
+{% for key, provider in social_providers.items() %}
+<a class="outline" href="/social-login/{{ key }}">{{ _("auth.sign_in_with") }} {{ provider.name }}</a>
+{% endfor %}
+{% endif %}
+
+{% if allow_signup %}<p class="links">{{ _("auth.no_account") }} <a href="/signup">{{ _("auth.create_account") }}</a></p>{% endif %}
+{% endblock %}
+
+{% block foot %}
+<nav class="foot" aria-label="{{ _('footer.navigation') }}">
+  {% if not home_mode %}<a href="/">{{ _("auth.return_home") }}</a>{% endif %}
+  {% if legal_pages %}<a href="/privacy">{{ _("footer.privacy") }}</a><a href="/terms">{{ _("footer.terms") }}</a>{% endif %}
+  {% if not home_mode %}<a href="/support">{{ _("footer.support") }}</a>{% endif %}
+</nav>
+{% endblock %}

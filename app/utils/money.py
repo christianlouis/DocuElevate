@@ -2,6 +2,8 @@
 
 import re
 
+from app.utils.i18n import format_number
+
 _SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP"}
 _NUMBER = re.compile(r"\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?")
 MAX_CENTS = 10**10
@@ -38,3 +40,9 @@ def parse_money(text: str) -> tuple[int, str] | None:
 def plain_money(cents: int, currency: str | None) -> str:
     """Return the stored form of an amount, e.g. ``1234.56 EUR``."""
     return f"{cents // 100}.{cents % 100:02d} {currency or 'EUR'}"
+
+
+def shown_money(cents: int, currency: str | None, language: str) -> str:
+    """Return an amount for people, e.g. ``1.234,56 €`` in German."""
+    code = currency or "EUR"
+    return f"{format_number(cents / 100, language)} {'€' if code == 'EUR' else code}"

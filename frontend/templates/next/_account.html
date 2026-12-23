@@ -11,6 +11,10 @@
       <option value="">{{ _("tribe_plan.all_tribes") }}</option>{% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
     </select></label>
   {% endif %}
+  {% if feature_enabled("tax_and_deadlines") %}
+  {{ ui.row("/upcoming", "calendar", _("next.upcoming.title")) }}
+  {{ ui.row("/tax", "receipt", _("next.tax.nav")) }}
+  {% endif %}
   {{ ui.row("/account", "gear", _("next.settings.title"), nav_user.email if nav_user else "") }}
   {{ ui.row("/notifications", "bell", _("nav.notifications")) }}
   {{ ui.row("/help", "help", _("nav.help")) }}

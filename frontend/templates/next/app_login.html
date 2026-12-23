@@ -1,0 +1,37 @@
+{# Sign the app in with a code from the mail, and disconnect it again (#1863). Works without JavaScript. #}
+{% extends "next/_visitor.html" %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("app_login.title") }}{% endblock %}
+
+{% block content %}
+{% if state == "form" %}
+<h1>{{ _("app_login.title") }}</h1>
+{% if wrong_code %}<p class="problem" role="alert">{{ _("app_login.wrong_code") }}</p>
+{% elif code_requested %}<p class="note" role="status">{{ _("app_login.code_requested") }}</p>{% endif %}
+<form method="post" action="/app-login" class="code">
+  {{ form.csrf() }}
+  {{ form.field("code", _("app_login.code"), maxlength=12, autocomplete="one-time-code", autocapitalize="characters", autocorrect="off", spellcheck="false", placeholder="XXXX-XXXX") }}
+  <button type="submit" class="primary">{{ _("auth.sign_in") }}</button>
+</form>
+<details{% if wrong_code %} open{% endif %}>
+  <summary>{{ _("app_login.no_code") }}</summary>
+  <form method="post" action="/app-login/code">
+    {{ form.csrf() }}
+    {{ form.field("email", _("app_login.address"), "email", autocomplete="email") }}
+    <button type="submit" class="outline">{{ _("app_login.send_code") }}</button>
+  </form>
+</details>
+<p class="links"><a href="/login">{{ _("app_login.other_way") }}</a></p>
+{% elif state == "disconnect" %}
+<h1>{{ _("app_login.disconnect_title") }}</h1>
+<p>{{ _("app_login.disconnect_text") }}</p>
+<form method="post">
+  {{ form.csrf() }}
+  <button type="submit" class="primary">{{ _("app_login.disconnect_button") }}</button>
+</form>
+{% else %}
+{% set known = state if state in ("open_app", "disconnected") else "invalid" %}
+<h1>{{ _("app_login." ~ known ~ "_title") }}</h1>
+<p role="status">{{ _("app_login." ~ known ~ "_text") }}</p>
+{% endif %}
+{% endblock %}

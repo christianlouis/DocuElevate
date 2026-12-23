@@ -697,29 +697,29 @@ async def login(request: Request):
     if not app_code_login and show_oauth and settings.sso_auto_login is True and not error and not message:
         return RedirectResponse(url="/oauth-login", status_code=status.HTTP_302_FOUND)
 
-    return templates.TemplateResponse(
-        request,
-        "login.html",
-        context={
-            "error": error,
-            "message": message,
-            "show_oauth": show_oauth,
-            "oauth_provider_name": OAUTH_PROVIDER_NAME,
-            "social_providers": SOCIAL_PROVIDERS,
-            "app_version": settings.version,
-            "csrf_token": getattr(request.state, "csrf_token", ""),
-            "current_locale": current_locale,
-            "_": lambda key, **kwargs: _translate(key, current_locale, **kwargs),
-            # "Create account" link is only shown when multi-user mode AND local signup are both enabled
-            "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
-            # Invited members sign the app in with a code from their mail (#1595)
-            "app_code_login": app_code_login,
-            "home_mode": home_mode(),
-            "legal_pages": legal_pages_enabled(),
-            "first_password_file": _first_password_file(),
-            "first_username": settings.admin_username,
-        },
-    )
+    from app.views.base import render_next_page  # imports this module
+
+    context = {
+        "error": error,
+        "message": message,
+        "show_oauth": show_oauth,
+        "oauth_provider_name": OAUTH_PROVIDER_NAME,
+        "social_providers": SOCIAL_PROVIDERS,
+        "app_version": settings.version,
+        "csrf_token": getattr(request.state, "csrf_token", ""),
+        "current_locale": current_locale,
+        "_": lambda key, **kwargs: _translate(key, current_locale, **kwargs),
+        # "Create account" link is only shown when multi-user mode AND local signup are both enabled
+        "allow_signup": settings.multi_user_enabled and settings.allow_local_signup,
+        # Invited members sign the app in with a code from their mail (#1595)
+        "app_code_login": app_code_login,
+        "home_mode": home_mode(),
+        "legal_pages": legal_pages_enabled(),
+        "first_password_file": _first_password_file(),
+        "first_username": settings.admin_username,
+    }
+    page = render_next_page(request, "sign_in.html", lambda: context)
+    return page or templates.TemplateResponse(request, "login.html", context=context)
 
 
 async def oauth_login(request: Request):

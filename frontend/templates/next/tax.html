@@ -1,0 +1,119 @@
+{# One tax year (#1861): what is ready, what may be missing, what needs a look. See tax.js. #}
+{% extends "next/_layout.html" %}
+{% import "next/_settings.html" as lines with context %}
+{% block title %}{{ _("next.tax.title", year=year) }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/tax.css?v={{ version | urlencode }}">{% endblock %}
+{% macro counted(count) -%}{{ _("next.tax.letters_one") if count == 1 else _("next.tax.letters_many", count=count) }}{%- endmacro %}
+{% block content %}
+<div class="page slim settings" id="tax">
+  <h1 tabindex="-1">{{ _("next.tax.title", year=year) }}</h1>
+  <p>{{ _("next.tax.text") }}</p>
+  {% if years | length > 1 %}
+  <nav class="chips" aria-label="{{ _('next.tax.years') }}">{% for one in years %}<a href="/tax/{{ one }}{% if persons | length > 1 %}?person={{ person | urlencode }}{% endif %}"{% if one == year %} aria-current="page"{% endif %}>{{ one }}</a>{% endfor %}</nav>
+  {% endif %}
+  {% if persons | length > 1 %}
+  <nav class="chips" aria-label="{{ _('next.tax.people') }}">{% for one in persons %}<a href="/tax/{{ year }}?person={{ one.key | urlencode }}"{% if one.key == person %} aria-current="page"{% endif %}>{{ _("next.tax.household") if one.household else one.name }}</a>{% endfor %}</nav>
+  {% endif %}
+
+  {% for hint in hints %}
+  <div class="warn"><strong>{{ _("next.tax.hint_" ~ hint.kind, names=hint.names | join(", ")) }}</strong><a href="{{ upload_path }}">{{ _("next.tax.add") }}</a></div>
+  {% endfor %}
+  {% if missing_receipts %}
+  <div class="warn"><strong>{{ _("next.tax.payments_one") if missing_receipts == 1 else _("next.tax.payments_many", count=missing_receipts) }}</strong><a href="/payments/{{ year }}">{{ _("next.settings.view") }}</a></div>
+  {% endif %}
+
+  <div data-fresh="ready">
+    {% if groups %}
+    <div class="sumup"><strong>{{ _("next.tax.ready_none") if not ready else _("next.tax.ready_one") if ready == 1 else _("next.tax.ready_many", count=ready) }}</strong>{% if ready %}<span>{{ _("next.tax.ready_text", year=year) }}</span>{% endif %}</div>
+    {% else %}
+    <div class="sumup"><strong>{{ _("next.tax.empty", year=year) }}</strong><span>{{ _("next.tax.empty_text") }}</span></div>
+    {% endif %}
+  </div>
+
+  <section id="check" hidden>
+    <h2 tabindex="-1">{{ _("next.tax.check") }}</h2>
+    <div class="check">
+      <a class="info" id="check-letter"><strong id="check-title"></strong><span id="check-about"></span></a>
+      <p id="check-question"></p>
+      <div class="acts">
+        <button type="button" class="primary" data-answer="yes">{{ _("next.tax.yes") }}</button>
+        <button type="button" class="outline" data-answer="no">{{ _("next.tax.no") }}</button>
+        <button type="button" class="textbtn" data-answer="other">{{ _("next.tax.other") }}</button>
+      </div>
+      <div class="left"><span id="check-left"></span><button type="button" class="textbtn" id="check-all"></button></div>
+    </div>
+  </section>
+
+  <div data-fresh="groups">
+    {% if groups %}
+    <h2>{{ _("next.tax.sorted") }}</h2>
+    {% for group in groups %}
+    <details class="rest" data-group="{{ group.category }}">
+      <summary class="row line"><span class="info"><strong>{{ _("tax.category." ~ group.category) }}</strong><span>{{ [counted(group.count), group.total, _("next.tax.unchecked", count=group.open) if group.open else ""] | select | join(", ") }}</span></span><span class="act">{{ _("next.settings.view") }}</span></summary>
+      <ul>
+        {% for one in group.letters %}
+        <li><a class="info" href="/files/{{ one.file_id }}"><strong>{{ one.title }}</strong><span>{{ [one.correspondent, format_date_l10n(one.day) if one.day else "", one.amount, _("next.tax.not_checked") if one.status == "suggested" else ""] | select | join(" · ") }}</span></a>
+          {% if one.editable %}<button type="button" class="textbtn" data-change="{{ one.id }}" data-title="{{ one.title }}" data-category="{{ one.category }}" data-status="{{ one.status }}" aria-label="{{ _('next.tax.change_label', title=one.title) }}">{{ _("next.tax.change") }}</button>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endfor %}
+    <button type="button" class="primary" data-open="handover">{{ ui.icon("folder") }}{{ _("next.tax.prepare") }}</button>
+    {% endif %}
+  </div>
+
+  <h2>{{ _("next.tax.more") }}</h2>
+  {% set view = _("next.settings.view") %}
+  {{ lines.line("/payments/" ~ year, _("next.tax.payments"), _("next.tax.payments_text"), view) }}
+  {{ lines.line("/receipts", _("next.tax.months"), _("next.tax.months_text"), view) }}
+  {{ lines.line("/binder?year=" ~ year, _("next.tax.binder"), _("next.tax.binder_text"), view) }}
+  {{ lines.line("/tax/" ~ year ~ "?ui=classic", _("next.tax.classic"), _("next.tax.classic_text"), view) }}
+</div>
+{% set names = {} %}
+{% for one in categories %}{% set _name = names.update({one: _("tax.category." ~ one)}) %}{% endfor %}
+{% set asked = [] %}
+{% for one in questions %}{% set _one = asked.append({
+  "id": one.id, "file": one.file_id, "title": one.title, "category": one.category,
+  "about": [one.correspondent, format_date_l10n(one.day) if one.day else "", one.amount] | select | join(" · "),
+}) %}{% endfor %}
+<script type="application/json" id="tax-data">{{ {
+  "year": year, "person": person, "questions": asked, "categories": names,
+  "text": {
+    "question": _("next.tax.question"), "leftOne": _("next.tax.left_one"), "leftMany": _("next.tax.left_many"),
+    "all": _("next.tax.all"), "allTitle": _("next.tax.all_title"),
+    "saidIn": _("next.tax.said_in"), "saidOut": _("next.tax.said_out"),
+    "making": _("next.tax.making"), "failed": _("next.tax.failed"), "made": _("next.tax.made"), "copied": _("next.tax.copied"),
+  },
+} | tojson }}</script>
+{% endblock %}
+{% block dialogs %}
+{% call ui.dialog("where", _("next.tax.change_title")) %}
+<div id="where-list">
+  {% for one in categories %}<button type="button" class="choice" data-category="{{ one }}">{{ _("tax.category." ~ one) }}</button>{% endfor %}
+  <button type="button" class="choice danger" data-category="">{{ _("next.tax.out") }}</button>
+</div>
+{% endcall %}
+{% call ui.dialog("all", _("next.tax.all")) %}
+<p>{{ _("next.tax.all_text") }}</p>
+<button type="button" class="primary" id="all-yes">{{ _("next.tax.all_yes") }}</button>
+{% endcall %}
+{% call ui.dialog("handover", _("next.tax.prepare")) %}
+<form id="handover-form">
+  <p>{{ _("next.tax.prepare_text") }}</p>
+  <label class="choice">{{ _("next.tax.unchecked_too") }}<input type="checkbox" name="unchecked"></label>
+  <button type="submit" class="primary">{{ _("next.tax.make") }}</button>
+</form>
+<p id="handover-state" role="status"></p>
+<div id="handover-ready" hidden>
+  <a class="primary" id="handover-get" download>{{ _("next.tax.download") }}</a>
+  <button type="button" class="outline" id="handover-link">{{ ui.icon("share") }}{{ _("next.tax.link") }}</button>
+  <div id="handover-share" hidden>
+    <p>{{ _("next.tax.link_text") }}</p>
+    <input type="text" readonly aria-label="{{ _('next.tax.link') }}">
+    <button type="button" class="outline" id="handover-copy">{{ _("next.tax.copy") }}</button>
+  </div>
+</div>
+{% endcall %}
+{% endblock %}
+{% block js %}<script src="/static/next/tax.js?v={{ version | urlencode }}" defer></script>{% endblock %}

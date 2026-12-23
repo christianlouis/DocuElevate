@@ -1,0 +1,44 @@
+{# The invitation into a Tribe (#1863); the states are those of app/views/invite.py. Works without JavaScript. #}
+{% extends "next/_visitor.html" %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("invite.page_title") }}{% endblock %}
+{% block art %}{% if state != "invalid" %}<img class="art" src="/static/images/art/mail-invite.jpg" alt="" width="1040" height="520">{% endif %}{% endblock %}
+
+{% block content %}
+{% if state == "invalid" %}
+<h1>{{ _("invite.invalid_title") }}</h1>
+<p>{{ _("invite.invalid_text") }}</p>
+{% if signed_in_as %}
+<p class="hint">{{ _("invite.signed_in_as", account=signed_in_as) }}</p>
+<a class="outline" href="/logout">{{ _("invite.sign_out") }}</a>
+{% else %}
+<a class="outline" href="/login">{{ _("auth.sign_in") }}</a>
+{% endif %}
+
+{% else %}
+<h1>{{ _("invite.title") }}</h1>
+<p>{% if inviter %}{{ _("invite.text", inviter=inviter, tribe=tribe_name) }}{% else %}{{ _("invite.text_no_inviter", tribe=tribe_name) }}{% endif %}</p>
+
+{% if state == "accept" %}
+<form method="post" action="/invite/accept">
+  {{ form.csrf() }}
+  <button type="submit" class="primary">{{ _("invite.accept") }}</button>
+</form>
+<p class="hint">{{ _("invite.signed_in_as", account=signed_in_as) }}</p>
+{% elif state == "connect" %}
+{% for key, provider in providers.items() %}
+<a class="{{ 'primary' if loop.first else 'outline' }}" href="/invite/with/{{ key }}">{{ _("invite.continue_with", provider=provider.name) }}</a>
+{% endfor %}
+<p class="hint">{{ _("invite.connect_help") }}</p>
+{% elif state == "open_mail" %}
+<p class="note" role="status">{{ _("invite.open_mail") }}</p>
+{% elif state == "no_provider" %}
+<p class="note" role="status">{{ _("invite.no_provider") }}</p>
+{% else %}
+<a class="primary" href="/login">{{ _("auth.sign_in") }}</a>
+{% if allow_signup %}<a class="outline" href="/signup">{{ _("invite.sign_up") }}</a>{% endif %}
+<p class="hint">{{ _("invite.sign_in_help") }}</p>
+{% endif %}
+<p class="hint">{{ _("invite.valid_until", date=format_date_l10n(invitation.expires_at)) }}</p>
+{% endif %}
+{% endblock %}

@@ -30,6 +30,9 @@ RESCUE_COOKIE = "ui_interface"
 
 RESCUE_COOKIE_SECONDS = 30 * 24 * 60 * 60
 
+_LINK_CHOICE = "ui_link_choice"
+"""Entry in the request's state: the choice of the account that a link belongs to."""
+
 
 def interface_mode() -> str:
     """Return the instance-wide mode; unknown values count as ``off``.
@@ -56,11 +59,20 @@ def account_interface(choice: str | None) -> str:
     return NEXT if mode == MODE_DEFAULT_NEW else CLASSIC
 
 
+def follow_link_choice(request: Request, choice: str | None) -> None:
+    """Show this one page like the account behind a link sees the app (#1863).
+
+    Visitors have no choice of their own. For somebody who is signed in, their own choice still counts.
+    """
+    setattr(request.state, _LINK_CHOICE, str(choice or ""))
+
+
 def resolve_interface(request: Request) -> str:
     """Return ``"next"`` or ``"classic"`` for *request*.
 
     Order: instance mode ``off``, the ``/classic`` cookie, ``?ui=classic`` for this one request, the account's
-    choice from the session, the instance default. Any unknown value and any error gives ``"classic"``.
+    choice from the session, for visitors the choice of the account behind the link, the instance default. Any
+    unknown value and any error gives ``"classic"``.
     """
     try:
         mode = interface_mode()
@@ -73,6 +85,8 @@ def resolve_interface(request: Request) -> str:
         choice = session.get(SESSION_KEY)
         if choice is None and session.get("user") is not None:
             return CLASSIC  # the account's choice could not be read
+        if not choice and session.get("user") is None:
+            choice = (request.scope.get("state") or {}).get(_LINK_CHOICE)
         if choice:
             return NEXT if choice == NEXT else CLASSIC
         return NEXT if mode == MODE_DEFAULT_NEW else CLASSIC

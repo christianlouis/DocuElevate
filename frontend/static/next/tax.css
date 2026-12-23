@@ -1,0 +1,44 @@
+/* Tax year and "what is coming up" of the new interface (#1861); on top of settings.css. */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 22px; font-weight: 620; text-decoration: none; overflow-wrap: anywhere; }
+.chips a[aria-current] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
+.check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: 18px; }
+.check .info { color: inherit; text-decoration: none; }
+.check p { margin: 14px 0; color: var(--ink); }
+.acts .primary, .acts .outline { min-width: 88px; }
+.left { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 8px; color: var(--muted); }
+.rest li, .due li { display: flex; align-items: center; gap: 14px; }
+.rest li { padding: 10px 4px 10px 20px; border-top: 1px solid var(--line); }
+.rest li a, .due li a { min-height: 44px; justify-content: center; color: inherit; text-decoration: none; }
+.rest li strong { font-size: 16px; }
+.due li { padding: 12px 4px; }
+.due .late { color: var(--danger); }
+.due .outline { min-height: 44px; min-width: 0; padding: 6px 16px; }
+.due .round { color: var(--muted); }
+.sum { flex: none; font-variant-numeric: tabular-nums; }
+.after { margin-top: 32px; }
+[data-fresh="groups"] > .primary { margin-top: 20px; }
+button.choice[aria-pressed="true"] { color: var(--link); }
+button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+#pay-code { display: block; margin: 0 auto 20px; padding: 8px; background: #fff; }
+.values { margin: 0; }
+.values div { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.values dt { color: var(--muted); font-size: 15px; }
+.values dd { grid-row: 2; margin: 0; font-weight: 620; overflow-wrap: anywhere; }
+.values button { grid-row: 1 / 3; grid-column: 2; }
+#pay-done { width: 100%; margin-top: 14px; }
+#handover-state { margin: 14px 0 0; }
+#handover-state:empty { display: none; }
+#handover-ready .primary, #handover-ready .outline { width: 100%; margin-top: 14px; }
+#handover-share p { margin: 14px 0; }
+
+@media (hover: hover) {
+  .chips a:not([aria-current]):hover { background: var(--pale); }
+  :is(.rest li, .due li, .check) a:hover strong { color: var(--link); }
+}
+
+@media (max-width: 760px) {
+  .due li { flex-wrap: wrap; gap: 4px 12px; }
+  .due li .info { flex-basis: 55%; }
+  .due .acts { flex-basis: 100%; }
+}

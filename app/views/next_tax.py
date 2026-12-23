@@ -1,0 +1,126 @@
+"""Tax year and "what is coming up" of the new interface (#1861).
+
+Both pages show the numbers of the classic pages: they call the same functions, and every change goes through the same
+API. The template says it in words and lets the scripts ``tax.js`` and ``upcoming.js`` change things.
+"""
+
+import datetime as dt
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import FILE_SHARE_ROLE_EDITOR, Contract, FileRecord
+from app.services.payment_matching import overview
+from app.utils.contracts import monthly_total
+from app.utils.i18n import detect_language
+from app.utils.money import shown_money
+from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, categories
+from app.utils.tax_folder import folder_for, hints_for, person_key, persons_of, visible_rows, years_of
+from app.utils.tribe_people import readable_name, tribe_people
+from app.utils.upcoming import upcoming_list
+from app.utils.user_scope import get_current_owner_id, has_file_role
+from app.views.base import render_next_page
+
+PAGE_SIZE = 200
+
+
+def _day(value: Any) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+
+
+def _editable(db: Session, record: FileRecord, me: str) -> bool:
+    """Return whether *me* may change what is stored about the letter; the API asks the same question."""
+    if not settings.multi_user_enabled or record.owner_id == me:
+        return True
+    return has_file_role(record, me, db, minimum_role=FILE_SHARE_ROLE_EDITOR)
+
+
+def _tax_context(request: Request, db: Session, year: int, person: str | None) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
+    me = owner_id or "default"
+    language = detect_language(request)
+    rows = visible_rows(db, me, request)
+    names = {one.user_id: one.name for one in tribe_people(db, owner_id)}
+    persons = [
+        {**one, "name": names.get(one["key"]) or readable_name(None, one["key"])} for one in persons_of(rows, me)
+    ]
+    keys = [one["key"] for one in persons]
+    person = person if person in keys else (keys[0] if keys else person_key(me))
+    folder = folder_for(rows, year, person)
+    records = {record.id: record for item, record in rows if item.tax_year == year}
+    editable = {file_id: _editable(db, record, me) for file_id, record in records.items()}
+
+    def shown(item: dict[str, Any]) -> dict[str, Any]:
+        cents = item["counted_cents"]
+        return {
+            **item,
+            "day": _day(item["date"]),
+            "amount": "" if cents is None else shown_money(cents, "EUR", language),
+            "editable": editable[item["file_id"]],
+        }
+
+    groups = [
+        {
+            "category": group["category"],
+            "count": group["count"],
+            "open": sum(1 for item in group["items"] if item["status"] == "suggested"),
+            "total": shown_money(group["confirmed_cents"], "EUR", language) if group["confirmed_cents"] else "",
+            "letters": [shown(item) for item in group["items"]],
+        }
+        for group in folder["categories"]
+    ]
+    missing_receipts = len(overview(db, owner_id, year)["missing"]) if owner_id and person == person_key(me) else 0
+    return {
+        "year": year,
+        "years": sorted({year, *years_of(rows)}, reverse=True),
+        "person": person,
+        "persons": persons,
+        "hints": hints_for(rows, year, person),
+        "missing_receipts": missing_receipts,
+        "ready": sum(group["count"] - group["open"] for group in groups),
+        "questions": [shown(item) for item in folder["to_check"] if editable[item["file_id"]]],
+        "groups": groups,
+        "categories": categories(),
+    }
+
+
+def tax_page(request: Request, db: Session, year: int, person: str | None) -> Response | None:
+    """Return the tax page of one year and person, or ``None`` for the classic page."""
+    if not MIN_YEAR <= year <= MAX_YEAR:
+        return None
+    return render_next_page(request, "tax.html", lambda: _tax_context(request, db, year, person), db)
+
+
+def _running_contracts(db: Session, owner_id: str | None, language: str) -> dict[str, Any]:
+    """Count the running contracts of *owner_id*, with their price per month."""
+    owner = Contract.owner_id.is_(None) if owner_id is None else Contract.owner_id == owner_id
+    contracts = db.query(Contract).filter(owner, Contract.status == "active").all()
+    total = monthly_total(contracts)
+    return {"count": len(contracts), "monthly": shown_money(total, "EUR", language) if total else ""}
+
+
+def _upcoming_context(request: Request, db: Session, done: bool, offset: int) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
+    language = detect_language(request)
+    page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
+    for item in page["items"]:  # the groups hold the same objects
+        item["day"] = _day(item["due_date"])
+        cents = item["amount_cents"]
+        item["amount"] = "" if cents is None else shown_money(cents, item["currency"], language)
+    return {
+        "groups": page["groups"],
+        "done": done,
+        "next_offset": offset + PAGE_SIZE if page["total"] > offset + PAGE_SIZE else None,
+        "contracts": _running_contracts(db, owner_id, language),
+    }
+
+
+def upcoming_page(request: Request, db: Session, done: bool, offset: int) -> Response | None:
+    """Return the list of what is coming up, or of what is done, or ``None`` for the classic page."""
+    return render_next_page(request, "coming_up.html", lambda: _upcoming_context(request, db, done, offset), db)

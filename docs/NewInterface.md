@@ -64,7 +64,7 @@ with the other tests in CI.
   `frontend/static/next/classic.css`. Next to Tailwind, `frame.css` may only name classes, never plain elements. A page
   that keeps the classic frame has `{% set classic_frame = true %}` after its `extends`: the admin area, pipelines, the
   database and first-run wizards, and the pages a storage provider sends people back to. Visitors who are not signed in
-  see the classic frame.
+  see the classic frame around pages that have no new version.
 - A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
   returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
 - People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
@@ -187,3 +187,43 @@ other two open `/integrations`.
 - **Stopped storage:** the yellow strip names the storage, the reason and the person who can fix it. You see your own
   storages; Tribe admins also see those of their members. Raw error messages and credentials never reach the page.
 - **Letters that were not filed:** the line opens the existing list, where a delivery can be tried again.
+
+## Tax and what is coming up
+
+`/tax/<year>` and `/upcoming` show the numbers of the classic pages, because `app/views/next_tax.py` calls the same
+functions. Both belong to the feature `tax_and_deadlines` and are in the account dialog.
+
+- **Ways back:** a confirmed receipt may go to the bookkeeping by mail at once, so an answer is held in the browser until
+  **Undo** is gone. `ui.later()` in `app.js` does that for these pages and for the question page. The answer is sent when
+  the strip disappears, with the next answer, or when the page is left.
+- **Tax:** letters you may only read are listed, but not asked about. *All are right* asks before it changes anything.
+- **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
+  step, and DocuElevate does not send it.
+- **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by
+  purpose.
+
+## What did not work
+
+`/attention/failed` and `/attention/delivery` show the same list: letters that could not be read, then letters that could
+not be filed, grouped by reason. `app/views/next_failed.py` maps every cause of `app/utils/attention.py` to one main
+action, and a test fails when a new cause has none.
+
+- **Trying again** starts at once and uses the endpoints of the classic pages, always at the current AI level.
+- **Leaving it** waits until **Undo** is gone. An unread letter goes to the trash, from where it can be restored; an
+  unfiled one stays in DocuElevate and only leaves this list.
+- Raw error messages stay on the classic page (`?ui=classic`).
+
+## Without an account, and the first setup
+
+Sign-in, sign-up, forgotten password, invitation, answer link, app sign-in link and shared link extend
+`next/_visitor.html`. It has no menu, sends no error reports and stores nothing in the browser.
+
+- **Which interface a visitor sees:** nobody has chosen for them, so the page follows the account the link belongs to:
+  the invited person, the one who answers, the one who shared. `follow_account()` in `app/views/base.py` reads that
+  choice, only for links that work, so a closed link looks the same for everyone. The choice of a signed-in person
+  counts first. Sign-in and sign-up follow the instance: with `optional` they stay classic.
+- **Without JavaScript:** a page works without scripts wherever the classic one does. Only a page that sets
+  `needs_script` (after its `extends`) loads `visitor.js` and the watchdog.
+- **First setup:** `next/first_steps.html` asks one thing at a time and keeps the step numbers of the classic wizard, so
+  changing the interface halfway loses nothing. Going on without connecting anything is recorded as left out. Members
+  who were invited see `onboarding_member.html`, a server at home `onboarding_home.html`.

@@ -1,0 +1,19 @@
+{# After signing up: look into your mail (#1863). #}
+{% extends "next/_visitor.html" %}
+{% set needs_script = true %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("auth.verify_email_heading") }}{% endblock %}
+
+{% block content %}
+<h1>{{ _("auth.verify_email_heading") }}</h1>
+<p>{{ _("auth.verify_email_message") }}</p>
+<p>{{ _("auth.verify_email_expiry") }}</p>
+<h2>{{ _("auth.verify_email_resend_prompt") }}</h2>
+<form method="post" data-send="/api/auth/resend-verification" data-done="again">
+  {{ form.problem() }}
+  {{ form.field("email", _("auth.verify_email_resend_label"), "email", autocomplete="email") }}
+  <button type="submit" class="outline">{{ _("auth.verify_email_resend_button") }}</button>
+</form>
+<p class="note" id="again" role="status" tabindex="-1" hidden>{{ _("next.visitor.sent_again") }}</p>
+<p class="links"><a href="/login">{{ _("auth.verify_email_back_sign_in") }}</a></p>
+{% endblock %}

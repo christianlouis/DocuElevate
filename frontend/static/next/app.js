@@ -34,6 +34,58 @@
     else if (event.key === 'ArrowRight') turn(1);
   });
 
+  // ── Answers that wait ──
+  // Some steps cannot be fetched back once they are sent. ui.later() sends them only when the time to undo is over:
+  // when the strip disappears, with the next answer, or when the person leaves the page.
+  const sending = new Set();
+  let waiting = null;
+
+  function send(step, keepalive = false) {
+    if (waiting === step) waiting = null;
+    const run = (async () => {
+      try {
+        await ui.api(step.path, { method: step.method, body: step.body, keepalive });
+      } catch (error) {
+        return step.back(error) === true;
+      } finally {
+        sending.delete(run);
+      }
+      step.done?.();
+      return true;
+    })();
+    sending.add(run);
+    return run;
+  }
+
+  /**
+   * Say `message` and send the step once it can no longer be taken back.
+   *
+   * `back` puts the page back. It gets the error when sending failed and nothing after an undo; returning true
+   * means that a failure is settled, so that a link the person clicked is followed. `done` runs after sending.
+   */
+  function later(message, { path, method = 'POST', body, back, done }) {
+    const step = { path, method, body, back, done };
+    // The strip of the step before goes away here, which sends that one.
+    ui.notice(message, {
+      undo: async () => { waiting = null; back(); },
+      gone: () => { if (waiting === step) send(step); },
+    });
+    waiting = step;
+  }
+
+  // Leaving the page is an answer to "do you want to take it back?". A link waits until the step has arrived, so
+  // that the next page already knows it.
+  document.addEventListener('click', async (event) => {
+    const link = event.target.closest('a[href]');
+    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (link.target || (!waiting && !sending.size)) return;
+    event.preventDefault();
+    if (waiting) send(waiting);
+    const arrived = await Promise.all([...sending]);
+    if (arrived.every(Boolean)) location.assign(link.href);
+  });
+  window.addEventListener('pagehide', () => { if (waiting) send(waiting, true); });
+
   // A page without a picture keeps its drawn lines.
   function markMissing(image) {
     if (image.tagName === 'IMG') image.closest('.paper')?.classList.add('missing');
@@ -82,7 +134,7 @@
     nearby.observe(paper);
   }
 
-  Object.assign(ui, { picture, view });
+  Object.assign(ui, { later, picture, view });
 
   // Ready means that this file and the page's own scripts ran without an error. Otherwise the watchdog in
   // next/_rescue.html keeps its panel. Deferred scripts have all run when DOMContentLoaded fires.

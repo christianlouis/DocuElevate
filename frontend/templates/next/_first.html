@@ -1,0 +1,16 @@
+{# Pieces of the first setup (#1863), for next/first_steps.html and next/onboarding_home.html. #}
+
+{# The top of a step. onboarding.js shows one step at a time and puts the focus on its heading. #}
+{% macro head(number, total, title, text="") -%}
+<p class="eyebrow">{{ _("next.first.step", n=number, total=total) }}</p>
+<h1 tabindex="-1">{{ title }}</h1>
+{% if text %}<p>{{ text }}</p>{% endif %}
+<p class="problem" role="alert" data-problem hidden>&nbsp;</p>
+{%- endmacro %}
+
+{% macro buttons(back, label, class="primary") -%}
+<div class="steps">
+  {% if back %}<button type="button" class="textbtn" data-back>{{ _("onboarding.back") }}</button>{% endif %}
+  <button type="submit" class="{{ class }}">{{ label }}</button>
+</div>
+{%- endmacro %}

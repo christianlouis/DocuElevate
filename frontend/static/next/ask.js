@@ -7,8 +7,6 @@
   const body = document.getElementById('ask-body');
   const desk = document.getElementById('ask-desk');
   let answered = 0;
-  let waiting = null; // the last answer, not sent yet
-  const sending = new Set();
 
   const fill = (template, values) => template.replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
 
@@ -21,43 +19,25 @@
   }
 
   // ── Answering ──────────────────────────────────────────────────────────
-  /** Send an answer. When that fails, its question comes back. */
-  async function send(answer, keepalive = false) {
-    if (waiting === answer) waiting = null;
-    const running = window.ui.api(answer.path, { method: 'POST', body: answer.body, keepalive });
-    sending.add(running);
-    try {
-      await running;
-    } catch (error) {
-      if (error.status === 404 || error.status === 409) {
-        window.ui.notice(text.gone);
-        return;
-      }
-      answered -= 1;
-      questions.unshift(answer.question);
-      draw();
-      window.ui.notice(document.body.dataset.error);
-    } finally {
-      sending.delete(running);
-    }
-  }
-
   // Every answer carries its own question: a failed one may have put another in front meanwhile.
   function settle(question, message, path, data) {
     questions.splice(questions.indexOf(question), 1);
-    const answer = { question, path, body: data };
     answered += 1;
-    // The strip of the answer before goes away here, which sends that one.
-    window.ui.notice(message, {
-      undo: async () => {
-        waiting = null;
+    window.ui.later(message, {
+      path,
+      body: data,
+      back: (error) => {
+        if (error?.status === 404 || error?.status === 409) {
+          window.ui.notice(text.gone);
+          return true;
+        }
         answered -= 1;
-        questions.unshift(answer.question);
+        questions.unshift(question);
         draw();
+        if (error) window.ui.notice(document.body.dataset.error);
+        return false;
       },
-      gone: () => { if (waiting === answer) send(answer); },
     });
-    waiting = answer;
     draw();
   }
 
@@ -72,20 +52,6 @@
   function keep(question) {
     settle(question, text.kept, `/api/attention/missing-page/${encodeURIComponent(question.file_id)}/keep`);
   }
-
-  // Leaving the page is an answer to "do you want to take it back?". A link waits until the answer has arrived, so
-  // that the next page already knows it.
-  document.addEventListener('click', async (event) => {
-    const link = event.target.closest('a[href]');
-    if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    if (link.target || (!waiting && !sending.size)) return;
-    event.preventDefault();
-    const unsent = questions.length;
-    if (waiting) await send(waiting);
-    await Promise.allSettled([...sending]);
-    if (questions.length === unsent) location.assign(link.href);
-  });
-  window.addEventListener('pagehide', () => { if (waiting) send(waiting, true); });
 
   // ── Drawing ────────────────────────────────────────────────────────────
   function word(content, label, color, action) {
