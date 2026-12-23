@@ -251,17 +251,15 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 2 in progress, 5 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | in progress | high |
-| #1535 | Publish one measured quality figure on an open test set | in progress | medium |
-| #1837 | Receive mail for documents through Amazon SES | blocked | high |
+| #1837 | Receive mail for documents through Amazon SES | ready | high |
+| #1838 | Receive mail for documents through Cloudflare Email Workers | ready | medium |
+| #1839 | Receive mail for documents through SendGrid Inbound Parse | ready | low |
+| #1840 | Receive mail for documents through Mailgun Routes | ready | low |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
-| #1838 | Receive mail for documents through Cloudflare Email Workers | blocked | medium |
-| #1839 | Receive mail for documents through SendGrid Inbound Parse | blocked | low |
-| #1840 | Receive mail for documents through Mailgun Routes | blocked | low |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
@@ -293,7 +291,7 @@ Epic: #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 nee
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 6 in progress, 4 blocked.
+Epic: #1761. Open: 9 in progress, 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -302,11 +300,11 @@ Epic: #1761. Open: 6 in progress, 4 blocked.
 | #1752 | Build the "stack arrives" page: see and correct how a scan was split | in progress | medium |
 | #1753 | Build the question page: one letter, one question, big answers | in progress | medium |
 | #1754 | Build the "Leg es auf den Tisch" page for new post | in progress | medium |
+| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | in progress | medium |
 | #1757 | Build the letter page and the find page in the new interface | in progress | medium |
-| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | blocked | medium |
+| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | in progress | low |
+| #1759 | Bring the new design to the iPhone app, switchable like on the web | in progress | low |
 | #1760 | Roll out the new interface step by step and compare it with the classic one | blocked | medium |
-| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | blocked | low |
-| #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 <!-- /generated:milestones -->
 
 ## Already done
