@@ -518,6 +518,29 @@ class Settings(BaseSettings):
             "Needs multi-user mode; has no effect in home mode. Default: False."
         ),
     )
+    usage_ai_prices: str | None = Field(
+        default=None,
+        description=(
+            "Price table for the cost estimate per Tribe: JSON object with EUR per million tokens per model, e.g. "
+            '{"gpt-6-luna": {"input": 0.1, "output": 0.4}}. Use the model names as they are configured here. '
+            "A model without an entry counts as unknown, not as free."
+        ),
+    )
+    usage_ocr_prices: str | None = Field(
+        default=None,
+        description=(
+            "Price table for cloud OCR in the cost estimate per Tribe: JSON object with EUR per 1,000 pages per "
+            'provider, e.g. {"azure": 1.4}. A provider without an entry counts as unknown. Local engines cost nothing.'
+        ),
+    )
+    usage_vat_percent: float = Field(
+        default=19.0,
+        ge=0,
+        description=(
+            "VAT in percent that the plan prices contain. The usage page subtracts it before it compares revenue "
+            "and cost. 0 when the prices contain none. Default: 19."
+        ),
+    )
     fair_use_months: int = Field(
         default=3,
         ge=3,
@@ -1142,6 +1165,26 @@ class Settings(BaseSettings):
     )
     sftp_intake_max_file_mb: int = Field(
         default=500, ge=1, description="Largest file one SFTP upload may write, in MB. Bigger uploads are cut off."
+    )
+    inbound_mail_address_pattern: str | None = Field(
+        default=None,
+        description=(
+            "Form of the mail addresses users can choose for their documents (#1557), with {name} for their part, "
+            "for example {name}@inbox.example.com or 0123abcd+{name}@inbound.postmarkapp.com."
+        ),
+    )
+    inbound_mail_secret: str | None = Field(
+        default=None,
+        description=(
+            "Shared secret (at least 16 characters) the mail provider sends with every incoming mail. Without it "
+            "/api/inbound/mail answers 503."
+        ),
+    )
+    inbound_mail_max_mb: int = Field(
+        default=110,
+        ge=1,
+        le=500,
+        description="Largest request a mail provider may send, in MB. Attachments grow by a third in transit.",
     )
     trash_retention_days: int = Field(
         default=30,
