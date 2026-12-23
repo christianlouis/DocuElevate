@@ -195,12 +195,12 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 1 in progress, 1 ready, 2 needs decision, 2 needs concept.
+Open: 2 in progress, 2 needs decision, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1747 | Restore missing creation times in the audit log and 27 other tables | in progress | high |
-| #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | ready | high |
+| #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | in progress | high |
 | #1829 | Shorten the loss window for files from a day to minutes | needs decision | high |
 | #1826 | Leave database dumps and temporary files out of the file backup | needs decision | medium |
 | #1827 | Let the operator sign in to a restored copy without single sign-on | needs concept | medium |
@@ -250,7 +250,7 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
@@ -259,7 +259,6 @@ Epic: #1532. Open: 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 | #1864 | Fix control characters in the translated texts ("Bild wählen06") | ready | medium |
 | #1839 | Receive mail for documents through SendGrid Inbound Parse | ready | low |
 | #1840 | Receive mail for documents through Mailgun Routes | ready | low |
-| #1855 | Give reminders and appointment letters a real type instead of Sonstiges | ready | low |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
@@ -268,22 +267,21 @@ Epic: #1532. Open: 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 1 in progress, 1 blocked, 1 needs decision.
+Epic: #1761. Open: 1 in progress, 1 ready, 1 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
+| #1872 | Current plans have no translated name and tagline in the first setup | ready | low |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | needs decision | medium |
 
 ### SaaS
 
-Epic: #1501. Open: 2 ready, 3 blocked, 2 needs decision, 3 needs concept.
+Epic: #1501. Open: 3 blocked, 2 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1845 | Cancel the Stripe subscription when the paying account or Tribe is deleted | ready | high |
-| #1843 | Show the active Tribe in the app and let people switch it | ready | medium |
 | #1298 | Hosted SaaS MVP release readiness and launch notes | blocked | medium |
 | #1507 | Self-serve start: sign up, name your Tribe, trial runs, first document in ten minutes | blocked | medium |
 | #1508 | Stripe go-live: EUR prices with VAT, test-mode run, webhook checks | blocked | medium |
