@@ -435,7 +435,8 @@ def _render_framed(request: Request, name: str, context: dict, **kwargs) -> Resp
     try:
         return original_template_response(request, name, context=framed, **kwargs)
     except Exception:  # noqa: BLE001 - whatever breaks the frame, the plain classic page must appear
-        logger.exception("New frame failed around %s; showing the plain classic page", name)
+        # The trace names the template. Its name stays out of the message: code scanning takes it for a password.
+        logger.exception("New frame failed; showing the plain classic page")
         count_fallback(RENDER, name)
         return None
 
