@@ -17,8 +17,10 @@ from app.models import (
     DocumentFact,
     FileRecord,
     NotificationPlan,
+    TribeInvitation,
     UserNotificationTarget,
     UserProfile,
+    UserSession,
 )
 from app.utils import answer_links, attention_digest, attention_push, fact_reminders
 from app.utils.attention_digest import run_rounds
@@ -67,6 +69,11 @@ def out(monkeypatch: pytest.MonkeyPatch) -> dict[str, MagicMock]:
 
 def _person(db: Session, owner: str = "christian", **extra) -> None:  # noqa: F811
     db.add(UserProfile(user_id=owner, contact_email=f"{owner}@example.org", **extra))
+    _signed_in(db, owner)
+
+
+def _signed_in(db: Session, owner: str) -> None:  # noqa: F811
+    db.add(UserSession(user_id=owner, session_token=f"s-{owner}", expires_at=NOW + DAY))
     db.commit()
 
 
@@ -300,6 +307,7 @@ def test_quiet_hours_over_midnight_move_the_round() -> None:
 
 
 def test_push_waits_for_the_end_of_the_quiet_hours(db: Session, out, monkeypatch) -> None:  # noqa: F811
+    _signed_in(db, "christian")
     monkeypatch.setattr(attention_push, "SessionLocal", lambda: MagicMock(__enter__=lambda _: db, __exit__=MagicMock()))
     claim = MagicMock(return_value=True)
     monkeypatch.setattr(attention_push, "_claim_window", claim)
@@ -401,3 +409,32 @@ def test_only_one_round_wins(db: Session) -> None:  # noqa: F811
     assert attention_digest._claim(db, plan, NOW) is True
     assert attention_digest._claim(db, plan, NOW) is False
     assert attention_digest._claim(db, plan, NOW + DAY) is True
+
+
+@pytest.mark.parametrize("sign", ["invitation", "session", "setting"])
+def test_nobody_hears_from_docuelevate_before_the_invitation(db: Session, out, monkeypatch, sign) -> None:  # noqa: F811
+    """A profile that an admin made gets no mail until the person accepted, signed in or the operator allows it."""
+    db.add(UserProfile(user_id="julia", contact_email="julia@example.org"))
+    _question(db, owner="julia")
+    invitation = TribeInvitation(
+        tenant_id="default",
+        tribe_id="family",
+        invitee_id="julia",
+        token_hash="t",
+        invited_by="christian",
+        expires_at=NOW + DAY,
+    )
+    db.add(invitation)
+    db.commit()
+    assert run_rounds(db, NOW) == {"mails": 0, "pushes": 0}
+    assert db.query(NotificationPlan).count() == 0
+
+    if sign == "invitation":
+        invitation.accepted_by = "julia"
+        db.commit()
+    elif sign == "session":
+        _signed_in(db, "julia")
+    else:
+        monkeypatch.setattr(settings, "daily_mail_before_invitation", True)
+    assert run_rounds(db, NOW + DAY) == {"mails": 1, "pushes": 0}  # and it lists what waited meanwhile
+    assert _mails(out)[0][3] == "julia@example.org"

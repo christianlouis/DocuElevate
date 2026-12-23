@@ -203,7 +203,8 @@ This part is for the people who use DocuElevate, not for the operator. Everyone 
 - **Private documents** and those from protection level D1 on are counted, never named, and need a sign-in.
 - **Quiet hours:** no push arrives in this time. Questions that came in meanwhile are part of the next daily push, and the
   daily mail waits for the end of the quiet hours.
-- **Members without a sign-in** get their own questions. Every mail has a link that switches it off without signing in.
+- **Members without a sign-in** get their own questions once they accepted the invitation or connected the app. Before
+  that DocuElevate writes to nobody, unless the operator sets `DAILY_MAIL_BEFORE_INVITATION=True`. Every mail has a link that switches it off without signing in.
 
 The operator needs a mail server (`EMAIL_HOST` and the other `EMAIL_*` settings), `PUBLIC_BASE_URL` for the links and
 `REMINDER_TIME_ZONE` for the hours. The mail goes to the contact address of the profile, else to the address of the

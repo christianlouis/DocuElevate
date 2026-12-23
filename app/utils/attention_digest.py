@@ -35,6 +35,7 @@ from app.utils.fact_reminders import MIN_CONFIDENCE_FOR_LEAD, Reminder, collect,
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.notification_plan import (
     digest_address,
+    has_arrived,
     is_quiet,
     is_reachable,
     language_of,
@@ -279,7 +280,7 @@ def _send_push(db: Session, plan: NotificationPlan, items: list[AttentionItem]) 
 def run_round(db: Session, owner_id: str, reminders: list[Reminder], now: dt.datetime) -> tuple[bool, bool]:
     """Run today's round for one person if it is time; return whether a mail and a push went out."""
     local = instance_now(now)
-    if not is_reachable(db, owner_id):
+    if not is_reachable(db, owner_id) or not has_arrived(db, owner_id):
         return False, False
     plan = stored_plan(db, owner_id)
     previous = plan.last_round_at
