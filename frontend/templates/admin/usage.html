@@ -48,11 +48,11 @@
           {% if row.ai_calls %}<span class="block text-xs text-gray-500">{{ _("admin.usage.tokens", input=format_number_l10n(row.input_tokens), output=format_number_l10n(row.output_tokens)) }}</span>{% endif %}
           {% if row.own_ai_calls %}<span class="block text-xs text-gray-500">{{ _("admin.usage.own_key", count=format_number_l10n(row.own_ai_calls)) }}</span>{% endif %}
         </td>
-        <td class="px-3 py-2">{{ format_number_l10n(row.cost) }} €
+        <td class="px-3 py-2 whitespace-nowrap">{{ format_number_l10n(row.cost) }} €
           {% if row.unpriced %}<span class="block text-xs text-yellow-800">{{ _("admin.usage.unpriced", count=format_number_l10n(row.unpriced)) }}</span>{% endif %}
         </td>
-        <td class="px-3 py-2">{{ format_number_l10n(row.revenue) }} €</td>
-        <td class="px-3 py-2">{{ _("admin.usage.at_most", amount=format_number_l10n(row.margin)) if row.unpriced else format_number_l10n(row.margin) }} €</td>
+        <td class="px-3 py-2 whitespace-nowrap">{{ format_number_l10n(row.revenue) }} €</td>
+        <td class="px-3 py-2 whitespace-nowrap">{{ _("admin.usage.at_most", amount=format_number_l10n(row.margin)) if row.unpriced else format_number_l10n(row.margin) }} €</td>
       </tr>
       {% endfor %}
     </tbody>
