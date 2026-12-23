@@ -13,6 +13,7 @@ Choose the method that matches your hardware or workflow:
 | Guide | Description |
 |-------|-------------|
 | [Guided setup](howto/GuidedSetup.md) | Answer four questions and get the steps that fit; also by voice with your own assistant |
+| [The New Interface](howto/NewInterface.md) | Switch it on, find your way around with pictures, and go back at any time |
 | [Which Scanner?](howto/ScannerRecommendations.md) | Three sheet-fed scanners that reach DocuElevate without a PC, with neutral price links |
 | [HP Enterprise Printer Setup](howto/HPPrinterSetup.md) | Configure HP MFPs for automatic scan-to-DocuElevate via email, network folder, or WebDAV |
 | [Scan over SFTP](howto/SftpScannerIntake.md) | Let a network scanner upload big stacks straight into your account over SFTP, with no mail size limit |

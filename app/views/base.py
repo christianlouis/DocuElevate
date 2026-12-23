@@ -31,6 +31,7 @@ from app.utils.i18n import (
     translate,
     translation_group,
 )
+from app.utils.ui_fallbacks import RENDER, count_fallback
 from app.utils.ui_interface import NEXT, SESSION_KEY, interface_mode, resolve_interface
 from app.views.account_nav import build_account_area_nav
 from app.views.admin_nav import build_admin_nav
@@ -375,6 +376,7 @@ def _render_next(request: Request, name: str, context: dict, **kwargs) -> Respon
         return original_template_response(request, next_name, context={**context, "ui_interface": NEXT}, **kwargs)
     except Exception:  # noqa: BLE001 - whatever breaks a new page, the classic one must appear
         logger.exception("New interface failed to render %s; showing the classic page", next_name)
+        count_fallback(RENDER, name)
         return None
 
 
@@ -401,6 +403,7 @@ def render_next_page(
         _inject_global_context(context := {**context, "request": request})
     except Exception:  # noqa: BLE001 - whatever breaks a new page, the classic one must appear
         logger.exception("New interface failed to load the data for next/%s; showing the classic page", name)
+        count_fallback(RENDER, name)
         if db is not None:
             db.rollback()
         return None
