@@ -4985,5 +4985,15 @@
   "agent_questions.failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es gleich noch einmal.",
   "agent_questions.no_secrets": "Diese Fragen schreiben Assistenten. Gib hier niemals Passwörter oder PINs ein.",
   "agent_questions.empty_title": "Keine offenen Fragen",
-  "agent_questions.empty_hint": "Wenn dein Assistent etwas wissen muss, fragt er hier."
+  "agent_questions.empty_hint": "Wenn dein Assistent etwas wissen muss, fragt er hier.",
+  "interface.heading": "Ansicht",
+  "interface.hint": "Die neue Ansicht zeigt deine Post in Fächern. Du kannst jederzeit zurückwechseln, deine Dokumente bleiben gleich.",
+  "interface.next": "Neue Ansicht",
+  "interface.next_hint": "Einfach und freundlich. Seiten, die es dort noch nicht gibt, öffnen sich in der bisherigen Ansicht.",
+  "interface.classic": "Bisherige Ansicht",
+  "interface.classic_hint": "Alles, wie du es kennst",
+  "interface.rescue_title": "Hier klemmt gerade etwas.",
+  "interface.rescue_text": "Deine Briefe sind sicher. In der bisherigen Ansicht kannst du sofort weitermachen.",
+  "interface.rescue_open_classic": "Bisherige Ansicht öffnen",
+  "interface.rescue_retry": "Noch einmal versuchen"
 }

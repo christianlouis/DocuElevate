@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.utils.cache import cache_get, cache_set
 from app.utils.config_validator import get_provider_status, validate_storage_configs
 from app.utils.features import home_mode, require_hosted_service, require_legal_pages
+from app.utils.ui_interface import CLASSIC, RESCUE_COOKIE, RESCUE_COOKIE_SECONDS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 
@@ -165,6 +166,29 @@ def _greeting_name(user: object) -> str:
         if value and "@" not in value:
             return value.split()[0] if key == "name" else value
     return ""
+
+
+@router.get("/classic", include_in_schema=False)
+async def open_classic_interface(request: Request) -> RedirectResponse:
+    """Switch this browser to the classic interface for 30 days, or back with ``?off=1`` (#1749).
+
+    The way back for a broken new interface, so it uses no template, script or database, and it always
+    goes to the start page: it never takes a target from the request.
+    """
+    response = RedirectResponse(url="/", status_code=303, headers={"Cache-Control": "no-store"})
+    secure = request.url.scheme == "https"
+    if request.query_params.get("off") == "1":
+        response.delete_cookie(RESCUE_COOKIE, httponly=True, samesite="lax", secure=secure)
+    else:
+        response.set_cookie(
+            RESCUE_COOKIE,
+            CLASSIC,
+            max_age=RESCUE_COOKIE_SECONDS,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+        )
+    return response
 
 
 @router.get("/about", include_in_schema=False)

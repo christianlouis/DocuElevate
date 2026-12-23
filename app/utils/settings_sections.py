@@ -33,6 +33,7 @@ SECTIONS: tuple[SettingsSection, ...] = (
             "public_base_url",
             "max_upload_size",
             "ui_theme",
+            "ui_interface_mode",
             "ui_default_color_scheme",
             "email_host",
             "email_port",
