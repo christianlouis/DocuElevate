@@ -334,3 +334,20 @@ def test_ai_never_sees_what_it_may_not(db_session: Session) -> None:
             ps.suggest_for(db_session, _doc(db_session, vector=vector, protection_level="D2"), use_ai=True)
         question = ask.call_args.args[1][1]["content"].split("Document: ")[1]
         assert "Letter" in question and "Summary" not in question
+
+
+@pytest.mark.unit
+def test_the_task_suggests_and_is_safe_to_repeat(db_session: Session) -> None:
+    project = _archive(db_session, 5)
+    record, stranger = _doc(db_session, vector=NEAR), _doc(db_session, vector=NEAR, owner="bob")
+    with patch.object(project_tasks, "SessionLocal", _factory(db_session)), patch.object(ps, "ask_model") as ask:
+        assert project_tasks.suggest_similar_project.run(record.id) == "similar"
+        assert project_tasks.suggest_similar_project.run(record.id) == "none"
+        assert project_tasks.suggest_similar_project.run(99999) == "none"
+    ask.assert_not_called()  # switched off by default
+    rows = db_session.query(ProjectDocument).filter_by(file_id=record.id).all()
+    assert [(row.project_id, row.status) for row in rows] == [(project.id, "suggested")]
+    with patch.object(project_tasks.suggest_similar_project, "delay") as delay:
+        assert project_tasks.queue_similar(db_session, record)
+        assert not project_tasks.queue_similar(db_session, stranger)  # has no projects
+    delay.assert_called_once_with(record.id)
