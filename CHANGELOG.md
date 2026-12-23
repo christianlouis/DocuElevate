@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.9 (2026-12-23)
+
+### Features
+
+- **ui**: Add the base and the start page of the new interface
+  ([#1835](https://github.com/christianlouis/DocuElevate/pull/1835),
+  [`a6a6dec`](https://github.com/christianlouis/DocuElevate/commit/a6a6dec4d8c1bcbd3927dcb77588a545a0f91746))
+
+
 ## v0.276.8 (2026-12-23)
 
 ### Features
