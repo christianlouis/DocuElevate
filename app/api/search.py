@@ -18,6 +18,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
+from app.utils.active_tribe import apply_tribe_view
 from app.utils.agent_access import token_withholds_content
 from app.utils.hybrid_search import hybrid_rank, semantic_candidates
 from app.utils.meilisearch_client import search_documents
@@ -120,7 +121,9 @@ def search_api(
         # contents it may read (#1577). It finds the others by name through GET /api/files.
         accessible_file_ids = [
             row.id
-            for row in apply_owner_filter(db.query(FileRecord.id, FileRecord.protection_level), request)
+            for row in apply_tribe_view(
+                apply_owner_filter(db.query(FileRecord.id, FileRecord.protection_level), request), request
+            )
             .order_by(FileRecord.id.asc())
             .all()
             if not token_withholds_content(request, row)

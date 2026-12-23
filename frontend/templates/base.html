@@ -213,11 +213,11 @@
               <i class="fas fa-circle-question" aria-hidden="true"></i>
             </a>
 
-            <!-- Tribe the person works in: which plan counts their own uploads (#1503) -->
+            <!-- Tribe the person works in: where uploads go, what lists and search show (#1503, #1844) -->
             {% if working_tribes %}
             <select data-working-tribe aria-label="{{ _('tribe_plan.switch_label') }}" title="{{ _('tribe_plan.switch_label') }}"
                     class="max-w-[10rem] rounded-md border-gray-300 py-1 text-sm text-gray-700">
-              {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
+              <option value="">{{ _("tribe_plan.all_tribes") }}</option>{% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
             </select>
             {% endif %}
 
@@ -478,7 +478,7 @@
               {% if working_tribes %}
               <select data-working-tribe aria-label="{{ _('tribe_plan.switch_label') }}" title="{{ _('tribe_plan.switch_label') }}"
                       class="mx-3 mb-2 rounded-md border-gray-300 text-base text-gray-700">
-                {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
+                <option value="">{{ _("tribe_plan.all_tribes") }}</option>{% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
               </select>
               {% endif %}
               {% for item in account_items %}
@@ -662,7 +662,7 @@
           fetch('/api/tribes/active', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ? csrf.content : '' },
-            body: JSON.stringify({ tribe_id: select.value })
+            body: JSON.stringify({ tribe_id: select.value || null })
           }).finally(function() { window.location.reload(); });
         });
       });

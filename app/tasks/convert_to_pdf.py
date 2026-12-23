@@ -281,6 +281,7 @@ def convert_to_pdf(
     raise_on_error: bool = False,
     quality_level: str | None = None,
     force_cloud_ocr: bool = False,
+    filing_tribe_id: str | None = None,
 ) -> Optional[str]:
     """
     Converts a file to PDF using Gotenberg, or Pillow for images when Gotenberg is off.
@@ -293,6 +294,7 @@ def convert_to_pdf(
         file_id: Existing file record to continue after conversion.  Reusing it
             keeps one user-visible document and preserves its immutable source.
         force_cloud_ocr: Apply requested OCR to the rendered PDF, never to the invoice XML.
+        filing_tribe_id: Tribe the person uploaded the file to, forwarded to process_document.
     """
     original_filename = _decode_original_filename(original_filename)
     task_id = self.request.id
@@ -316,6 +318,8 @@ def convert_to_pdf(
         kwargs: dict[str, Any] = quality_kwargs(self, quality_level)
         if original_filename:
             kwargs["original_filename"] = os.path.splitext(original_filename)[0] + ".pdf"
+        if filing_tribe_id:
+            kwargs["filing_tribe_id"] = filing_tribe_id
         if source_integration_id is not None:
             kwargs["source_integration_id"] = source_integration_id
         if force_cloud_ocr:

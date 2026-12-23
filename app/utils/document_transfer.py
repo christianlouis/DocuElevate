@@ -126,6 +126,7 @@ def transfer(
         record.owner_id = target_id
         record.tenant_id = tribe.tenant_id
         record.tribe_id = tribe.id
+        record.filing_tribe_id = None
         record.assignment_pending = False
         from app.utils.attention_items import KIND_ASSIGN, STATE_OBSOLETE, close_for_file
 

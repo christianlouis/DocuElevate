@@ -22,6 +22,7 @@ from app.tasks.send_to_all import (
 
 # Import database and logging utils from main
 from app.utils import log_task_progress
+from app.utils.active_tribe import file_into_tribe
 from app.utils.file_privacy import apply_first_matching_privacy_rule, queue_privacy_reconciliation
 from app.utils.learned_identifiers import route_or_learn
 
@@ -77,6 +78,8 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
                     privacy_changed_file_id = cast(int, file_record.id)
+                # Only now may the members of the chosen Tribe see it (#1844).
+                file_into_tribe(db, file_record)
     else:
         with SessionLocal() as db:
             # Tribe inbox (#1487): route a waiting document by learned numbers, or learn from an assigned one,
@@ -91,6 +94,8 @@ def finalize_document_storage(self, original_file: str, processed_file: str, met
                 if apply_first_matching_privacy_rule(db, file_record):
                     db.commit()
                     privacy_changed_file_id = cast(int, file_record.id)
+                # Only now may the members of the chosen Tribe see it (#1844).
+                file_into_tribe(db, file_record)
 
     # Apply the owner's automatic privacy rules before the document becomes
     # searchable or notifications announce completion.  This changes only the

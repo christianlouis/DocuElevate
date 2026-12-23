@@ -55,6 +55,7 @@ from app.tasks.batch_tasks import _reprocess_source_path
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils import text_repair, trash
+from app.utils.active_tribe import apply_tribe_view, upload_target
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
@@ -466,7 +467,7 @@ def list_files_api(
 
     # Start with base query, scoped to the current user in multi-user mode
     query = db.query(FileRecord)
-    query = apply_owner_filter(query, request)
+    query = apply_tribe_view(apply_owner_filter(query, request), request)
 
     # Apply search filter
     if search:
@@ -3012,6 +3013,7 @@ async def ui_upload(
 
     # Determine the owner_id for multi-user document isolation
     upload_owner_id = get_document_upload_owner_id(request)
+    filing = upload_target(db, request, upload_owner_id)
 
     # Enforce subscription tier upload quotas (multi-user mode only) BEFORE writing the file
     # so that users who have exceeded their quota do not waste bandwidth or disk I/O.
@@ -3114,7 +3116,9 @@ async def ui_upload(
             task_ids = []
             for split_file in split_files:
                 split_filename = os.path.basename(split_file)
-                task = process_document.delay(split_file, original_filename=split_filename, owner_id=upload_owner_id)
+                task = process_document.delay(
+                    split_file, original_filename=split_filename, owner_id=upload_owner_id, **filing
+                )
                 task_ids.append(task.id)
                 logger.info(f"Enqueued split PDF part for processing: {split_file}")
 
@@ -3139,7 +3143,7 @@ async def ui_upload(
 
     if is_pdf and not should_split:
         # If it's a PDF, process directly
-        task = process_document.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id)
+        task = process_document.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id, **filing)
         logger.info(f"Enqueued PDF for processing: {target_path}")
     elif mime_type in IMAGE_MIME_TYPES or file_ext in {
         ".jpg",
@@ -3155,16 +3159,16 @@ async def ui_upload(
         ".heif",
     }:
         # If it's an image, convert to PDF first
-        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id)
+        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id, **filing)
         logger.info(f"Enqueued image for PDF conversion: {target_path}")
     elif mime_type in ALLOWED_MIME_TYPES or file_ext in ALLOWED_EXTENSIONS:
         # Office document, HTML, Markdown, or other Gotenberg-supported format
-        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id)
+        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id, **filing)
         logger.info(f"Enqueued document for PDF conversion: {target_path}")
     else:
         # For any other file type, attempt conversion but log a warning
         logger.warning(f"Unsupported MIME type {mime_type} for {target_path}, attempting conversion")
-        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id)
+        task = convert_to_pdf.delay(target_path, original_filename=safe_filename, owner_id=upload_owner_id, **filing)
 
     operation_id = _record_upload_operation(db, request, [task.id])
     return {
@@ -3213,6 +3217,7 @@ def claim_file(request: Request, file_id: int, db: DbSession):
     file_record.owner_id = owner_id
     file_record.tenant_id = tenant_id
     file_record.tribe_id = tribe_id
+    file_record.filing_tribe_id = None
     try:
         delete_password_logs(db, [file_id])
         db.commit()
@@ -3255,6 +3260,7 @@ def bulk_claim_files(request: Request, file_ids: list[int], db: DbSession):
             rec.owner_id = owner_id
             rec.tenant_id = tenant_id
             rec.tribe_id = tribe_id
+            rec.filing_tribe_id = None
             claimed.append(rec.id)
         else:
             skipped.append({"file_id": rec.id, "reason": "already owned"})

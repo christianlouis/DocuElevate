@@ -10,6 +10,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.14 (2026-12-23)
+
+### Continuous Integration
+
+- **eval**: Add a workflow that measures the quality set by hand
+  ([#1857](https://github.com/christianlouis/DocuElevate/pull/1857),
+  [`ee96b34`](https://github.com/christianlouis/DocuElevate/commit/ee96b34244db616fc4920396b9a07039f29af132))
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`3d5ca83`](https://github.com/christianlouis/DocuElevate/commit/3d5ca830afed2646d03014c2678f95ad5951aeb4))
+
+### Features
+
+- Let the chosen Tribe decide filing, lists and search
+  ([#1865](https://github.com/christianlouis/DocuElevate/pull/1865),
+  [`8883e25`](https://github.com/christianlouis/DocuElevate/commit/8883e25d6df987fadf06ad6f3ffed7facb8dc0c1))
+
+
+## Unreleased
+
+### Continuous Integration
+
+- **eval**: Add a workflow that measures the quality set by hand
+  ([#1857](https://github.com/christianlouis/DocuElevate/pull/1857),
+  [`ee96b34`](https://github.com/christianlouis/DocuElevate/commit/ee96b34244db616fc4920396b9a07039f29af132))
+
+
 ## v0.276.13 (2026-12-23)
 
 ### Features

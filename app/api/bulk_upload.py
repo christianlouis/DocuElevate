@@ -31,6 +31,7 @@ from app.api.intake import _authenticate_intake
 from app.config import settings
 from app.database import SessionLocal, get_db
 from app.models import FileRecord, UploadBatch, UploadCapacity, UploadItem, UploadOutbox
+from app.utils.active_tribe import upload_target
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, require_upload_conversion
 from app.utils.bulk_upload import (
     _sync_directory,
@@ -418,7 +419,8 @@ def upload_file(
             if settings.enable_deduplication
             else None
         )
-        scope = document_scope(db, owner, None)
+        filing = {} if duplicate else upload_target(db, request, owner)
+        scope = document_scope(db, owner, None, **filing)
         item = UploadItem(
             batch_id=batch.id,
             client_id=client_id,
