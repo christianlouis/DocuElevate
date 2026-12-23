@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **ops**: Add the tested restore runbook with scripts and results
+  ([#1830](https://github.com/christianlouis/DocuElevate/pull/1830),
+  [`56d6e30`](https://github.com/christianlouis/DocuElevate/commit/56d6e304693adf812b85a61e4342c4edb77ed05a))
+
+
 ## v0.275.12 (2026-12-23)
 
 ### Bug Fixes
