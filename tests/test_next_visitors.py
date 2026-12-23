@@ -426,7 +426,7 @@ def test_pages_fit_and_can_be_tapped(default_new, db_session, browser, monkeypat
         for path in paths:
             page.goto(address + path)
             _fits(page, path, scheme)
-    with signed_in(default_new, "anna", name="Anna"), live_app(default_new) as address:
+    with signed_in(default_new, "anna", name="Anna"):
         for step in (2, 3, 5, 6, 8):
             profile = db_session.query(UserProfile).filter_by(user_id="anna").one_or_none() or UserProfile(
                 user_id="anna"
@@ -434,8 +434,10 @@ def test_pages_fit_and_can_be_tapped(default_new, db_session, browser, monkeypat
             profile.onboarding_current_step = step
             db_session.add(profile)
             db_session.commit()
-            page.goto(address + "/onboarding")
-            _fits(page, f"step {step}", scheme)
+            # One server per step: the last page may still be loading, and it shares the connection with this commit.
+            with live_app(default_new) as address:
+                page.goto(address + "/onboarding")
+                _fits(page, f"step {step}", scheme)
 
 
 def _fits(page, name: str, scheme: str) -> None:
