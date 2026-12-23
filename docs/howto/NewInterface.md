@@ -42,7 +42,8 @@ corrected. **Pass on** puts the letter into somebody else's compartment as well;
 
 ## What is still classic
 
-Settings, tax, deadlines, projects and the administration open in the classic interface. The link **All details and
-functions** in a letter leads to everything the classic page can do.
+Settings, tax, deadlines and projects have the menu and colours of the new interface, but still the content of the classic
+one. Only the administration looks as before. The link **All details and functions** in a letter leads to everything the
+classic page can do.
 
 What each page does in detail, and how an administrator switches the interface on: [New interface](../NewInterface.md).

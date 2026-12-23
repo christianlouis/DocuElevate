@@ -1,0 +1,19 @@
+{# What a classic page needs in its <head> to stand in the new frame (#1858). When the frame's own files do not arrive or
+   do not run, this one address opens again in the classic interface, so nobody is left without a menu. #}
+<link rel="stylesheet" href="/static/next/frame.css?v={{ version | urlencode }}">
+<link rel="stylesheet" href="/static/next/classic.css?v={{ version | urlencode }}">
+<script src="/static/next/frame.js?v={{ version | urlencode }}" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    if (window.ui && getComputedStyle(document.documentElement).getPropertyValue('--nav')) return;
+    // Counted per release, without anything about the visitor or the page.
+    fetch('/interface/rescued', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'X-CSRF-Token': {{ csrf_token | default("", true) | tojson }} },
+    }).catch(function () {});
+    var address = new URL(location.href);
+    address.searchParams.set('ui', 'classic');
+    location.replace(address);
+  });
+</script>

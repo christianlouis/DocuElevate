@@ -133,7 +133,6 @@ is.
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | Neue Oberfläche | medium |
 | #1826 | Leave database dumps and temporary files out of the file backup | Selbstbetrieb | medium |
-| #1844 | Decide whether the active Tribe also files uploads and filters the lists | SaaS | medium |
 | #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | Neue Oberfläche | low |
 | #1791 | Privacy rules in plain language, judged by AI | Später | low |
 | #1805 | Let connected assistants read which payments lack a receipt | Später | low |
@@ -252,12 +251,13 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1837 | Receive mail for documents through Amazon SES | ready | high |
 | #1838 | Receive mail for documents through Cloudflare Email Workers | ready | medium |
+| #1864 | Fix control characters in the translated texts ("Bild wählen06") | ready | medium |
 | #1839 | Receive mail for documents through SendGrid Inbound Parse | ready | low |
 | #1840 | Receive mail for documents through Mailgun Routes | ready | low |
 | #1855 | Give reminders and appointment letters a real type instead of Sonstiges | ready | low |
@@ -269,21 +269,28 @@ Epic: #1532. Open: 5 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 1 in progress, 1 blocked, 2 needs decision.
+Epic: #1761. Open: 2 in progress, 6 blocked, 2 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
+| #1858 | Give classic pages the header, menu and colours of the new interface | in progress | medium |
+| #1859 | Build the settings page of the new interface | blocked | medium |
+| #1860 | Build the pages where post comes in and where it goes | blocked | medium |
+| #1861 | Build tax and what is coming up in the new interface | blocked | medium |
+| #1862 | Show letters that did not work in the new interface | blocked | medium |
+| #1863 | Give sign-in, invitation, first setup and public link pages the new design | blocked | medium |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | needs decision | medium |
 | #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | needs decision | low |
 
 ### SaaS
 
-Epic: #1501. Open: 2 ready, 3 blocked, 3 needs decision, 3 needs concept.
+Epic: #1501. Open: 1 in progress, 2 ready, 3 blocked, 2 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1844 | Decide whether the active Tribe also files uploads and filters the lists | in progress | medium |
 | #1845 | Cancel the Stripe subscription when the paying account or Tribe is deleted | ready | high |
 | #1843 | Show the active Tribe in the app and let people switch it | ready | medium |
 | #1298 | Hosted SaaS MVP release readiness and launch notes | blocked | medium |
@@ -291,7 +298,6 @@ Epic: #1501. Open: 2 ready, 3 blocked, 3 needs decision, 3 needs concept.
 | #1508 | Stripe go-live: EUR prices with VAT, test-mode run, webhook checks | blocked | medium |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | needs decision | medium |
 | #1733 | Get the automatic translation of new texts running again | needs decision | medium |
-| #1844 | Decide whether the active Tribe also files uploads and filters the lists | needs decision | medium |
 | #1146 | Tribe tenancy and delegated routing administration | needs concept | high |
 | #1431 | Tribe-level AI settings: opt-out default, source scope, Tribe source AI policy, Tribe keys | needs concept | high |
 | #1442 | White-label branding per instance and per Tribe (logo, name, colours, font) | needs concept | low |

@@ -1,7 +1,8 @@
 # New interface
 
 DocuElevate has two web interfaces: the **classic** one and a **new** one that is being built page by page. Both use
-the same addresses, the same API and the same data. A page that has no new version yet opens in the classic interface.
+the same addresses, the same API and the same data. A page that has no new version yet keeps its content and stands in
+the new frame: the header, menu and colours of the new interface.
 
 ## Turn it on
 
@@ -24,8 +25,9 @@ From the smallest to the largest:
 3. **This browser, even when the new interface does not load:** open `/classic`. It needs no script and no database, and
    keeps this browser in the classic interface for 30 days. The account's own choice stays as it is. `/classic?off=1`
    ends it early, and so does choosing an interface in the profile.
-4. **Automatic:** if a new page cannot be rendered, the server shows the classic page instead and logs one error
-   (sent to Sentry when it is set up). If a new page does not start in the browser within 8 seconds, it shows
+4. **Automatic:** if a new page or the new frame cannot be rendered, the server shows the classic page instead and logs
+   one error (sent to Sentry when it is set up). If the files of the frame do not reach the browser, a classic page
+   opens again without it. If a new page does not start in the browser within 8 seconds, it shows
    "Something is stuck here" with a button to the classic interface. Without JavaScript the same button appears.
 5. **The whole instance:** set `UI_INTERFACE_MODE=off`. In the environment this value always wins over the one saved in
    the settings, so it also works when the settings page cannot be reached. Restart the API after changing the
@@ -54,8 +56,15 @@ with the other tests in CI.
   `<body>`, and calls `window.uiReady()` once its script has started.
 - New pages extend `next/_layout.html`, which brings the watchdog, header, menu, account dialog and the strip for undo.
   Shared pieces (icons, people, letter pictures, dialogs) are macros in `next/_ui.html`. The look is plain CSS in
-  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()`, `open()`, `view()` for the
-  large view, and `picture()`, which loads the picture of a page when it comes into view, three at a time.
+  `frontend/static/next/`: `frame.css` has the tokens (every colour), header, menu and dialogs, `app.css` everything else.
+  `window.ui` offers `api()`, `notice()` and `open()` from `frame.js`, and from `app.js` `view()` for the large view and
+  `picture()`, which loads the picture of a page when it comes into view, three at a time.
+- **Classic pages in the new frame:** `_render_framed()` in `app/views/base.py` renders a classic template with
+  `ui_frame`; `base.html` then uses `next/_header.html`, `next/_account.html` and the theme `next` from
+  `frontend/static/next/classic.css`. Next to Tailwind, `frame.css` may only name classes, never plain elements. A page
+  that keeps the classic frame has `{% set classic_frame = true %}` after its `extends`: the admin area, pipelines, the
+  database and first-run wizards, and the pages a storage provider sends people back to. Visitors who are not signed in
+  see the classic frame.
 - A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
   returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
 - People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.

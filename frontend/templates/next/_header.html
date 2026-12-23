@@ -1,0 +1,15 @@
+{# Header and menu of the new interface, for its own pages and for classic pages in the new frame (#1858). #}
+{% import "next/_ui.html" as ui with context %}
+{% set account_name = (nav_user.name if nav_user else "") or _("nav.account") %}
+<header id="header">
+  <div class="top">
+    <a class="brand" href="/" aria-label="DocuElevate – {{ _('next.nav.post') }}">{{ ui.logo() }}DocuElevate</a>
+    <nav class="menu" aria-label="{{ _('nav.main_navigation') }}">
+      {% for item in next_nav(current_path) %}
+      <a href="{{ item.path }}"{% if item.key == "add" %} class="only-phone"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ ui.icon(item.icon, 22) }}{{ _("next.nav." ~ item.key) }}</a>
+      {% endfor %}
+    </nav>
+    <a class="primary add" href="{{ upload_path }}">{{ ui.icon("plus") }}<span>{{ _("next.nav.add_long") }}</span></a>
+    <button type="button" class="account" data-open="account" aria-haspopup="dialog" aria-label="{{ _('nav.account_menu_for', name=account_name) }}">{{ ui.avatar(account_name, me.color if me else (own_color() if own_color else None)) }}{{ ui.icon("down", 16) }}</button>
+  </div>
+</header>

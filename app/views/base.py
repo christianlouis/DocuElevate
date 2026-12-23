@@ -31,6 +31,7 @@ from app.utils.i18n import (
     translate,
     translation_group,
 )
+from app.utils.tribe_people import tribe_people
 from app.utils.ui_fallbacks import RENDER, count_fallback
 from app.utils.ui_interface import NEXT, SESSION_KEY, interface_mode, resolve_interface
 from app.views.account_nav import build_account_area_nav
@@ -410,10 +411,42 @@ def render_next_page(
     return _render_next(request, name, context)
 
 
+def _own_color(request: Request) -> str | None:
+    """Return the colour of the signed-in person for the header of a classic page in the new frame."""
+    from app.utils.user_scope import get_current_owner_id
+
+    try:
+        with SessionLocal() as db:
+            return tribe_people(db, get_current_owner_id(request))[0].color
+    except Exception:  # noqa: BLE001 - a page must render without the colour when the DB is busy
+        logger.debug("Could not load the colour for the header")
+        return None
+
+
+def _render_framed(request: Request, name: str, context: dict, **kwargs) -> Response | None:
+    """Render a classic page with the header, menu and colours of the new interface (#1858).
+
+    ``None`` means that the frame does not apply (visitors, who have no account menu) or that rendering failed.
+    A template that keeps the classic frame sets ``classic_frame``; see ``base.html``.
+    """
+    if not context.get("is_logged_in"):
+        return None
+    framed = {**context, "ui_frame": True, "own_color": lambda: _own_color(request)}
+    try:
+        return original_template_response(request, name, context=framed, **kwargs)
+    except Exception:  # noqa: BLE001 - whatever breaks the frame, the plain classic page must appear
+        logger.exception("New frame failed around %s; showing the plain classic page", name)
+        count_fallback(RENDER, name)
+        return None
+
+
 def _render(request: Request, name: str, context: dict, **kwargs) -> Response:
-    """Render *name* in the interface this request gets: ``next/<name>`` if it exists and works, else classic."""
+    """Render *name* in the interface this request gets.
+
+    New interface: ``next/<name>``, else the classic page in the new frame. Whatever fails: the plain classic page.
+    """
     if resolve_interface(request) == NEXT:
-        response = _render_next(request, name, context, **kwargs)
+        response = _render_next(request, name, context, **kwargs) or _render_framed(request, name, context, **kwargs)
         if response is not None:
             return response
     return original_template_response(request, name, context=context, **kwargs)
