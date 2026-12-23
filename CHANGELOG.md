@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.19 (2026-12-23)
+
+### Features
+
+- **mobile**: Show the chosen Tribe in the app and let people switch it
+  ([#1875](https://github.com/christianlouis/DocuElevate/pull/1875),
+  [`48d0ebd`](https://github.com/christianlouis/DocuElevate/commit/48d0ebd990480a7d768609ae4e393271de9ca0a2))
+
+
 ## v0.276.18 (2026-12-23)
 
 ### Features
