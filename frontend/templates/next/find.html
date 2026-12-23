@@ -1,0 +1,63 @@
+{# Search page of the new interface (#1757). It works without its script, which only searches while somebody types. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.find.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/find.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim find">
+  <h1>{{ _("next.find.title") }}</h1>
+  <form id="find" action="/files" role="search">
+    <div class="search">
+      {{ ui.icon("find", 25) }}
+      <input type="search" name="search" id="search" value="{{ search }}" autocomplete="off" enterkeyhint="search" maxlength="200" placeholder="{{ _('next.find.placeholder') }}" aria-label="{{ _('next.find.label') }}">
+    </div>
+    {% if people %}
+    <fieldset class="filters">
+      <legend class="sr-only">{{ _("next.find.whose") }}</legend>
+      {% for one in [none] + people %}
+      <label class="filter"{% if one %} data-color="{{ one.color }}"{% endif %}><input type="radio" name="person" value="{{ one.user_id if one else '' }}"{% if one == person %} checked{% endif %}><span>{{ one.name if one else _("next.find.everyone") }}</span></label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <noscript><button type="submit" class="primary">{{ _("common.search") }}</button></noscript>
+  </form>
+  <div id="results">
+    <p class="count" role="status">
+      {%- if not result.total %}{{ _("next.find.none") if search or person else _("next.find.empty") }}
+      {%- elif result.total == 1 %}{{ _("next.find.one") }}
+      {%- else %}{{ _("next.find.many", count=format_number_l10n(result.total)) }}{% endif -%}
+    </p>
+    {% if not result.total %}
+    <p>
+      {%- if search or person %}<a class="textbtn" href="/files" data-reset>{{ _("next.find.reset") }}</a>
+      {%- else %}<a class="primary" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>{% endif -%}
+    </p>
+    {% endif %}
+    {% for period, rows in groups %}
+    <section>
+      <h2>{{ _("next.find." ~ period) if period in ("today", "week") else period }}</h2>
+      {% for row in rows %}
+      <a class="row entry" href="/files/{{ row.file_id }}">
+        <span class="paper tiny" data-picture-of="{{ row.file_id }}"></span>
+        {{ ui.info(row.title, row.sender) }}
+        <span class="trail">
+          {% if row.waiting %}<span class="tag">{{ _("next.stack.nobody") }}</span>
+          {% elif row.person and people %}{{ ui.person(row.person) }}{% endif %}
+          <span>{{ format_date_l10n(row.arrived, short=True) }}</span>
+        </span>
+        {{ ui.icon("right", 18) }}
+      </a>
+      {% endfor %}
+    </section>
+    {% endfor %}
+    {% if result.pages > 1 %}
+    <nav class="pager" aria-label="{{ _('next.find.pages') }}">
+      {% if result.page > 1 %}<a class="outline" href="{{ address(page=result.page - 1) }}" rel="prev">{{ ui.icon("left", 18) }}{{ _("next.find.newer") }}</a>{% endif %}
+      <span>{{ _("next.find.range", first=format_number_l10n(first), last=format_number_l10n(first + result.letters | length - 1), total=format_number_l10n(result.total)) }}</span>
+      {% if result.page < result.pages %}<a class="outline" href="{{ address(page=result.page + 1) }}" rel="next">{{ _("next.find.older") }}{{ ui.icon("right", 18) }}</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+  <p class="rare"><a class="textbtn" href="/files?ui=classic">{{ _("next.find.classic") }}</a></p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/find.js?v={{ version | urlencode }}" defer></script>{% endblock %}

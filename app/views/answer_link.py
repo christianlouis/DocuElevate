@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.middleware.audit_log import get_client_ip
 from app.middleware.rate_limit import require_answer_link_rate_limit
-from app.models import AttentionAnswerLink, AttentionItem, FileRecord, UserProfile
-from app.utils import answer_links, notification_plan
+from app.models import AttentionAnswerLink, AttentionItem, DocumentFact, FileRecord, UserProfile
+from app.utils import answer_links, calendar_answers, notification_plan
 from app.utils.attention_items import OPEN_WEB, AttentionError, describe, is_sensitive, later_options, web_url
 from app.utils.audit_service import record_event
 from app.utils.i18n import detect_language, translate
@@ -91,11 +91,71 @@ def _question_page(
     )
 
 
+def _date_page(
+    request: Request,
+    db: Session,
+    token: str,
+    found: tuple[str, DocumentFact, FileRecord],
+    *,
+    status_code: int = 200,
+    problem: str | None = None,
+) -> Any:
+    """Ask whether a date from the calendar is done. It names what the calendar entry says, never the document."""
+    owner_id, fact, record = found
+    locale = notification_plan.language_of(db, owner_id)
+    hidden = is_sensitive(record)
+    question = (
+        translate("attention_items.question.hidden", locale)
+        if hidden
+        else translate("calendar_feed.answer_question", locale, label=str(fact.label or "")[:80])
+    )
+    return _page(
+        request,
+        "question",
+        locale,
+        status_code,
+        token=token,
+        proof=answer_links.csrf_proof(token),
+        question=question,
+        hidden=hidden,
+        answers=[{"key": calendar_answers.DONE, "label": translate(calendar_answers.answer_label_key(fact), locale)}],
+        web_url=f"/files/{record.id}",
+        problem=problem,
+    )
+
+
+def _mark_date_done(request: Request, db: Session, token: str, answer_key: str, csrf_token: str) -> Any:
+    found = calendar_answers.open_fact(db, token)
+    if found is None or answer_key != calendar_answers.DONE:
+        return _closed(request)
+    if not answer_links.is_csrf_proof(token, csrf_token):
+        logger.warning("[SECURITY] CSRF_VALIDATION_FAILED on a calendar link")
+        return _date_page(request, db, token, found, status_code=403, problem="try_again")
+    done = calendar_answers.mark_done(db, token)
+    if done is None:
+        return _closed(request)
+    owner_id, fact, _record = done
+    locale = notification_plan.language_of(db, owner_id)
+    _audit_date(db, request, "fact_done", owner_id, fact)
+    return _page(
+        request,
+        "done",
+        locale,
+        token=token,
+        proof=answer_links.csrf_proof(token),
+        answer=translate(calendar_answers.answer_label_key(fact), locale),
+        reversible=True,
+    )
+
+
 @router.get("/a/{token}", include_in_schema=False)
 def show_question(
     token: str, request: Request, o: str | None = Query(None, max_length=100), db: Session = Depends(get_db)
 ) -> Any:
     """Show the question and its answers. Never changes anything: mail programs open links on their own."""
+    if calendar_answers.is_calendar_token(token):
+        dated = calendar_answers.open_fact(db, token)
+        return _date_page(request, db, token, dated) if dated is not None else _closed(request)
     found = answer_links.open_link(db, token)
     if found is None:
         return _closed(request)
@@ -111,6 +171,8 @@ def give_answer(
     db: Session = Depends(get_db),
 ) -> Any:
     """Answer the question once and confirm it."""
+    if calendar_answers.is_calendar_token(token):
+        return _mark_date_done(request, db, token, answer_key, csrf_token)
     found = answer_links.open_link(db, token)
     if found is None:
         return _closed(request)
@@ -148,6 +210,12 @@ def take_back(
     """Take the answer back and show the question again."""
     if not answer_links.is_csrf_proof(token, csrf_token):
         return _page(request, "closed", detect_language(request), 403)
+    if calendar_answers.is_calendar_token(token):
+        dated = calendar_answers.undo(db, token)
+        if dated is None:
+            return _closed(request)
+        _audit_date(db, request, "fact_reopened", dated[0], dated[1])
+        return _date_page(request, db, token, dated, problem="undone")
     item = answer_links.undo(db, token)
     found = answer_links.open_link(db, token) if item is not None else None
     if item is None or found is None:
@@ -230,4 +298,16 @@ def _audit(
         resource_id=str(item.id),
         ip_address=get_client_ip(request),
         details={"channel": answer_links.CHANNEL, "kind": item.kind, "answer": answer_key},
+    )
+
+
+def _audit_date(db: Session, request: Request, action: str, owner_id: str, fact: DocumentFact) -> None:
+    record_event(
+        db,
+        action=action,
+        user=owner_id,
+        resource_type="document_fact",
+        resource_id=str(fact.id),
+        ip_address=get_client_ip(request),
+        details={"channel": "calendar"},
     )

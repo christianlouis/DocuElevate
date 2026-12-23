@@ -1781,6 +1781,13 @@ class Settings(BaseSettings):
             "and payments (fact.due) go out from 07:00 in this time zone. Default: Europe/Berlin."
         ),
     )
+    daily_mail_before_invitation: bool = Field(
+        default=False,
+        description=(
+            "Send the daily mail with open questions also to people who have a profile but never accepted an "
+            "invitation, signed in or connected the app. Otherwise their first mail comes after that. Default: False."
+        ),
+    )
     split_on_ingest_enabled: bool = Field(
         default=False,
         description=(

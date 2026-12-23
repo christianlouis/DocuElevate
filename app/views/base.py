@@ -4,6 +4,7 @@ Base setup for views, containing shared functionality and imports.
 
 import hashlib
 import logging
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -375,6 +376,35 @@ def _render_next(request: Request, name: str, context: dict, **kwargs) -> Respon
     except Exception:  # noqa: BLE001 - whatever breaks a new page, the classic one must appear
         logger.exception("New interface failed to render %s; showing the classic page", next_name)
         return None
+
+
+def render_next_page(
+    request: Request, name: str, build: Callable[[], dict], db: Session | None = None
+) -> Response | None:
+    """Render a new page that needs other data than its classic counterpart.
+
+    Args:
+        request: The current request.
+        name: Template below ``next/``. It must differ from the classic page's name, because a page of the same
+            name is picked by :func:`_render` with the classic page's context.
+        build: Returns the context; only called when this request gets the new interface.
+        db: Session to roll back when *build* fails, so that the classic page can use it.
+
+    Returns:
+        The page, or ``None`` when this request gets the classic interface or the new page failed. The caller then
+        goes on with the classic page.
+    """
+    if resolve_interface(request) != NEXT:
+        return None
+    try:
+        context = build()
+        _inject_global_context(context := {**context, "request": request})
+    except Exception:  # noqa: BLE001 - whatever breaks a new page, the classic one must appear
+        logger.exception("New interface failed to load the data for next/%s; showing the classic page", name)
+        if db is not None:
+            db.rollback()
+        return None
+    return _render_next(request, name, context)
 
 
 def _render(request: Request, name: str, context: dict, **kwargs) -> Response:

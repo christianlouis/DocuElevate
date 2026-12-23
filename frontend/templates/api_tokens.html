@@ -31,12 +31,13 @@
         <select
           id="token-access"
           x-model="newTokenAccess"
-          @change="if (newTokenAccess === 'agent' && !newTokenExpiresDays) newTokenExpiresDays = 90"
+          @change="if (newTokenAccess !== 'full' && !newTokenExpiresDays) newTokenExpiresDays = 90"
           class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm
                  focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
         >
           <option value="full">{{ _("api_tokens.access_full") }}</option>
           <option value="agent">{{ _("api_tokens.access_agent") }}</option>
+          <option value="answers">{{ _("api_tokens.access_answers") }}</option>
         </select>
       </div>
       <div class="sm:w-44">
@@ -47,8 +48,8 @@
           x-model.number="newTokenExpiresDays"
           placeholder="{{ _('api_tokens.expires_at_placeholder') }}"
           min="1"
-          :max="newTokenAccess === 'agent' ? 365 : 3650"
-          :required="newTokenAccess === 'agent'"
+          :max="newTokenAccess !== 'full' ? 365 : 3650"
+          :required="newTokenAccess !== 'full'"
           class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm
                  focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
           aria-label="{{ _('api_tokens.expires_in_days_label') }}"
@@ -67,6 +68,7 @@
       </button>
     </form>
     <p x-show="newTokenAccess === 'agent'" x-cloak class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("api_tokens.access_agent_help") }}</p>
+    <p x-show="newTokenAccess === 'answers'" x-cloak class="mt-2 text-xs text-gray-500 dark:text-gray-400">{{ _("api_tokens.access_answers_help") }}</p>
 
     <!-- Newly created token display -->
     <template x-if="newlyCreatedToken">
@@ -276,7 +278,7 @@ function apiTokens() {
     newTokenName: '',
     newTokenExpiresDays: null,
     newTokenAccess: 'full',
-    agentScopes: {{ agent_scopes | tojson }},
+    limitedScopes: {{ limited_scopes | tojson }},
     newlyCreatedToken: null,
     copied: false,
     baseUrl: window.location.origin,
@@ -305,7 +307,7 @@ function apiTokens() {
       try {
         const body = { name: this.newTokenName.trim() };
         if (this.newTokenExpiresDays) body.expires_in_days = parseInt(this.newTokenExpiresDays);
-        if (this.newTokenAccess === 'agent') body.scopes = this.agentScopes;
+        if (this.newTokenAccess !== 'full') body.scopes = this.limitedScopes[this.newTokenAccess];
         const res = await fetch('/api/api-tokens/', {
           method: 'POST',
           headers: {

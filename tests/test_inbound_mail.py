@@ -265,6 +265,20 @@ def test_unknown_sender_waits_and_can_be_allowed(client, db_session, enabled, mo
     assert _held(client, db_session, message_id="<2@x>").state == "done"
 
 
+def test_webhooks_hear_of_a_waiting_mail_without_sender_and_subject(client, db_session, enabled, monkeypatch):
+    _address(db_session)
+    _as(monkeypatch, ALEX)
+    events: list[tuple[str, dict]] = []
+    monkeypatch.setattr("app.utils.webhook.dispatch_webhook_event", lambda name, data: events.append((name, data)))
+    first, second = _held(client, db_session), _held(client, db_session, message_id="<2@x>")
+    answer = client.post(f"/api/attention/items/{first.attention_item_id}/answer", json={"answer_key": "reject"})
+    assert answer.status_code == 200 and answer.json()["confirmation"]
+    client.post(f"/api/mail-address/mails/{second.id}/decision", json={"decision": "reject"})
+    waiting = [(name, data) for name, data in events if data.get("kind") == "mail"]
+    assert [name for name, _ in waiting] == ["attention.created"] * 2 + ["attention.answered"] * 2
+    assert all(data["question"] and "store.example" not in json.dumps(data) for _, data in waiting)
+
+
 def test_decisions_on_the_page(client, db_session, enabled, monkeypatch):
     _address(db_session)
     _as(monkeypatch, ALEX)

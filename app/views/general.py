@@ -17,6 +17,7 @@ from app.utils.features import home_mode, require_hosted_service, require_legal_
 from app.utils.ui_interface import CLASSIC, RESCUE_COOKIE, RESCUE_COOKIE_SECONDS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
+from app.views.next_start import next_start_page
 
 router = APIRouter()
 
@@ -68,6 +69,11 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     # At home there is nothing to advertise: visitors go straight to the sign-in page.
     if home_mode() and settings.auth_enabled and not get_current_user(request):
         return RedirectResponse(url="/login", status_code=302)
+
+    # The new interface (#1751). ``None`` means classic, also when the new page failed.
+    if not settings.auth_enabled or get_current_user(request):
+        if (page := next_start_page(request, db, _greeting_name(get_current_user(request)))) is not None:
+            return page
 
     integration_counts = _integration_counts()
 
@@ -255,8 +261,13 @@ async def serve_imprint(request: Request):
 
 @router.get("/upload", include_in_schema=False)
 @require_login
-async def serve_upload(request: Request):
+def serve_upload(request: Request, db: Session = Depends(get_db)):
     """Serve the upload page."""
+    from app.views.next_add import next_add_page
+
+    if (page := next_add_page(request, db)) is not None:
+        return page
+
     from app.config import settings
 
     return templates.TemplateResponse(

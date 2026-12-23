@@ -1,0 +1,100 @@
+{# Shared pieces of the new interface (#1750). Import with:
+   {% import "next/_ui.html" as ui with context %} #}
+{% set ICONS = {
+  'post': 'M3 6.5 12 2l9 4.5V20H3z M3 7l9 6 9-6M3 20l6-9m12 9-6-9',
+  'find': 'M20.5 20.5 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
+  'people': 'M15 20v-1.6A4.4 4.4 0 0 0 10.6 14H6.4A4.4 4.4 0 0 0 2 18.4V20m20 0v-1.6a4.4 4.4 0 0 0-3.8-4.3M12 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7',
+  'plus': 'M5 12h14M12 5v14',
+  'down': 'm6 9 6 6 6-6',
+  'right': 'm9 6 6 6-6 6',
+  'next': 'M4 12h16m-7-7 7 7-7 7',
+  'left': 'm15 6-6 6 6 6',
+  'back': 'M20 12H4m7-7-7 7 7 7',
+  'check': 'm4 12 5 5L20 6',
+  'tick': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-14 0 3 3 5-6',
+  'question': 'M8 8a4.1 4.1 0 1 1 6 3.5c-1.7 1-2 1.4-2 3M12 19h.01',
+  'scan': 'M4 8V4h4m8 0h4v4M4 16v4h4m8 0h4v-4M2 12h20',
+  'layers': 'm2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5',
+  'undo': 'M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2',
+  'pen': 'm4 15 11.6-11.6a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L9 20l-6 1 1-6Zm10-10 5 5',
+  'close': 'm6 6 12 12M18 6 6 18',
+  'share': 'M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2',
+  'folder': 'M2 19V5a1 1 0 0 1 1-1h6l3 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1ZM2 10h20',
+  'zoom': 'm4 9 0-5h5m6 0h5v5M4 15v5h5m6 0h5v-5',
+  'mail': 'M2 6q0-2 2-2h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6Zm0 0 10 7L22 6',
+  'page': 'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
+  'camera': 'M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v11q0 2-2 2H4q-2 0-2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  'print': 'M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zm11-3h1',
+  'cut': 'M9 8a3.25 3.25 0 1 1-6.5-1 3.25 3.25 0 1 1 6.5 1ZM9 17a3.25 3.25 0 1 1-6.5-1 3.25 3.25 0 1 1 6.5 1ZM8 9l13 11M8 15 21 4',
+  'join': 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+  'calendar': 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5h4',
+  'gear': 'M4 9 3 6l3-3 3 1 1-2h4l1 2 3-1 3 3-1 3 2 1v4l-2 1 1 3-3 3-3-1-1 2h-4l-1-2-3 1-3-3 1-3-2-1v-4zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  'user': 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  'gap': 'M5 7V3h9l5 5v2M5 11v3m0 4v3h4m4 0h6v-3m0-4v-1M14 3v6h5M11 12v3m0 3h.01',
+  'receipt': 'M5 21V3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2zM9 10h6m-6 4h4',
+  'pin': 'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0Zm-4 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  'bell': 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4',
+  'help': 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.9.5-1.2 1-1.2 1.8M12 16.5h.01',
+  'moon': 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
+  'out': 'M9 4H4v16h5M15 8l4 4-4 4M19 12H9',
+  'shield': 'M12 2 4 5v6c0 5 3.4 8.6 8 11 4.6-2.4 8-6 8-11V5z'
+} %}
+
+{% macro icon(name, size=21) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ ICONS[name] }}"/></svg>
+{%- endmacro %}
+
+{% macro logo() -%}
+<svg viewBox="0 0 46 36" width="39" height="32" aria-hidden="true"><path fill="#1856dc" d="M1 18 42 1q3-1 2 2L33 33q-1 3-4 1l-9-8L40 5 14 23 2 21q-4-1-1-3"/><path fill="#0b337a" d="m14 23 26-18-20 21-4 8z"/><path fill="#589afa" d="m16 34 4-8 4 4z"/></svg>
+{%- endmacro %}
+
+{# The initial in the person's colour. Decoration: the name always stands next to it. #}
+{% macro avatar(name, color=None) -%}
+<span class="avatar"{% if color %} data-color="{{ color }}"{% endif %} aria-hidden="true">{{ (name or "?")[:1] | upper }}</span>
+{%- endmacro %}
+
+{# ``person`` is an app.utils.tribe_people.Person. #}
+{% macro person(person) -%}
+<span class="person">{{ avatar(person.name, person.color) }}<span>{{ person.name }}</span></span>
+{%- endmacro %}
+
+{# The first page of a letter, or another one, as a picture. #}
+{% macro paper(file_id, page=1, width=240, class="", style="") -%}
+<span class="paper {{ class }}"{% if style %} style="{{ style }}"{% endif %}><img src="/api/files/{{ file_id }}/pages/{{ page }}/thumbnail?width={{ width }}" alt="" loading="lazy" decoding="async"></span>
+{%- endmacro %}
+
+{% macro info(title, sub="") -%}
+<span class="info"><strong>{{ title }}</strong>{% if sub %}<span>{{ sub }}</span>{% endif %}</span>
+{%- endmacro %}
+
+{# A line that leads to a page. #}
+{% macro row(href, symbol, title, sub="") -%}
+<a class="row" href="{{ href }}"><span class="symbol">{{ icon(symbol, 24) }}</span>{{ info(title, sub) }}{{ icon("right") }}</a>
+{%- endmacro %}
+
+{# A dialog. A button with data-open="<id>" opens it. #}
+{% macro dialog(id, title, class="") -%}
+<dialog id="{{ id }}" class="{{ class }}" aria-labelledby="{{ id }}-title">
+  <div class="sheethead">
+    <h2 id="{{ id }}-title">{{ title }}</h2>
+    <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
+  </div>
+  {{ caller() }}
+</dialog>
+{%- endmacro %}
+
+{# The large view that ui.view() opens. #}
+{% macro viewer() -%}
+<dialog id="viewer" class="viewer" aria-labelledby="viewer-title" data-counter="{{ _('splits.viewer_page') }}">
+  <div class="sheethead">
+    <h2 id="viewer-title">{{ _("next.viewer") }}</h2>
+    <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
+  </div>
+  <div class="large"><img alt=""></div>
+  <div class="turn">
+    <button type="button" class="round" data-turn="-1" aria-label="{{ _('splits.viewer_prev') }}">{{ icon("left") }}</button>
+    <span role="status"></span>
+    <button type="button" class="round" data-turn="1" aria-label="{{ _('splits.viewer_next') }}">{{ icon("right") }}</button>
+  </div>
+</dialog>
+{%- endmacro %}

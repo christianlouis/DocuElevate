@@ -189,6 +189,12 @@ def replace_ai_facts(db: Session, record: FileRecord, facts: list[dict[str, Any]
     return added
 
 
+def only_payment(db: Session, file_id: int) -> DocumentFact | None:
+    """Return the open payment of a document when there is exactly one, so that nobody has to guess which is meant."""
+    facts = db.query(DocumentFact).filter_by(file_id=file_id, kind="payment_due", status="open").limit(2).all()
+    return facts[0] if len(facts) == 1 else None
+
+
 def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, Any]:
     """Return the JSON shape the API uses.
 

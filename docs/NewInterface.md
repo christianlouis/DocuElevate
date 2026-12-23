@@ -35,3 +35,88 @@ From the smallest to the largest:
   `app/views/base.py` picks it; the choice itself is made in `app/utils/ui_interface.py`.
 - Every new page includes `next/_rescue.html` in its `<head>` and `next/_rescue_panel.html` as the first element of its
   `<body>`, and calls `window.uiReady()` once its script has started.
+- New pages extend `next/_layout.html`, which brings the watchdog, header, menu, account dialog and the strip for undo.
+  Shared pieces (icons, people, letter pictures, dialogs) are macros in `next/_ui.html`. The look is plain CSS in
+  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()`, `open()`, `view()` for the
+  large view, and `picture()`, which loads the picture of a page when it comes into view, three at a time.
+- A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
+  returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
+- People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
+- `/interface/components` shows all components to administrators while the new interface is not `off`.
+
+## Start page
+
+One compartment per person holds the newest letters. A letter lies with its owner and with everyone it was also delivered
+to, and counts as new for seven days. You only see letters you may open, so private letters of others are neither shown
+nor counted. Below are the open questions, one card per kind.
+
+## Stack page
+
+`/files/splits` shows one scanned stack at a time, with every page inside its letter; `?scan=<id>` opens a certain one.
+Scissors cut between two pages, the link joins a letter with the one before, and every step can be taken back. *That's
+right* asks once more and then splits the scan, which itself is kept. *It is one letter* leaves the scan whole.
+
+Titles, people and missing pages appear once the letters have been read. Until then a letter has the colour of the
+scan's owner, who will get it, or asks "For whom?" when the scan came in through the shared intake of a Tribe. A Tribe
+admin can correct and approve a member's stack; only its owner or an editor can split it.
+
+Recalculating a proposal and the lists of earlier decisions exist only on the classic page (`?ui=classic`).
+
+## Question page
+
+`/attention/ask` shows one letter and one question at a time: who a letter of a shared intake is for, and what to do
+about a missing page. In the classic interface this address leads to the start page.
+
+- **Who is it for:** the likely people come from the identity profiles and learned numbers of the letter's own Tribe,
+  without AI (`app/utils/letter_questions.py`). The page says what on the letter points to them and marks it, if the PDF
+  has a text layer. When nobody is likely, it says so and offers every member.
+- **A page is missing:** asked for your own letters of the last 60 days. *Leave it* means that nobody asks again.
+- **Taking an answer back:** an answer is sent when its strip disappears, after ten seconds, with the next answer, or
+  when you leave the page. Until then *Undo* costs nothing. This matters because handing a letter over also puts a copy
+  into the other person's storage. If the browser crashes in that time, the question simply stays open.
+
+The other kinds of questions still open their classic pages.
+
+## New post
+
+`/upload` takes files that are dropped anywhere on the page, chosen, or photographed on a phone.
+
+- **Same upload queue as classic:** the page loads `upload.js` and `upload-bulk.js` unchanged. They find the elements
+  named `globalUploadQueue…` and draw into them, so limits, the duplicate check and going on after an interruption are
+  the same. Settings and texts come from `components/upload_config.html` and `components/upload_texts.html`, which both
+  interfaces include. `next/add.js` only says in plain words how far the upload is.
+- **Afterwards:** when one of the files turns out to be a stack, the page moves on to the stack page. It waits until
+  every file is sent, because leaving earlier would stop the rest.
+- **Scanner and mail:** DocuElevate cannot start a scanner, and the page says so. With a connected mailbox it shows the
+  address that a scan or mail has to go to (`intake_addresses()` in `app/views/next_add.py`). Without one, the buttons
+  lead to the setup.
+
+Classic only: fetching a document from a web address, the upload diagnostics, and the first document of the guided
+setup. Files that still have to be chosen again after an interruption are listed on this page, not on every page.
+
+## Finding letters
+
+`/files` is one search field, one button per person of your Tribes, and the letters below, newest first, 30 at a time.
+
+- **What is found:** every typed word has to match the title, file name, sender, amount (`84,20`, `84.20 €`) or the name
+  of a person. Letters that the full-text index finds are added; without an index the recognised text is searched in the
+  database (`app/utils/letter_search.py`). You only find letters you may open. Doubles, replaced versions and scans that
+  were split into letters are left out. Before PostgreSQL 16 only the full-text index knows the sender.
+- **Person:** a person's letters are their own and those also delivered to them, as on the start page.
+- **Classic list:** any other filter in the address (`status`, `tags`, dates, sorting …) opens the classic list, and so
+  does the link at the end of the page. Working on several letters at once, saved searches and the trash are there.
+
+## One letter
+
+`/files/<id>` shows the paper and what was read from it. Whoever may edit the letter corrects title, sender, amount,
+dates and folder in place. A correction is saved at once and can be undone.
+
+- **Amount:** when the letter has exactly one open payment, a new amount changes that payment as well, so the letter and
+  *What is coming up* agree. An empty amount goes back to what was read from the letter.
+- **For whom:** only the owner can give a letter to another member of a shared Tribe. It then belongs to that person, who
+  also gets a copy in their storage. This never widens who may read it: a private letter, or one from outside that Tribe,
+  is only readable for the new owner afterwards. It is sent after the ten seconds for *Undo*, or when you leave the page.
+- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected storages.
+  After a correction the page offers to file the letter again, which waits for *Undo* in the same way.
+- **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
+  is behind *All details and functions*, the classic page.

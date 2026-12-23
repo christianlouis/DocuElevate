@@ -1,0 +1,68 @@
+{# Stack page of the new interface (#1752): every page of a scan lies in its letter. stack.js draws the letters. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.stack.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/stack.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+{% if not stack %}
+<div class="page slim">
+  <h1>{{ _("next.stack.empty") }}</h1>
+  <p>{{ _("next.stack.empty_text") }}</p>
+  <p><a class="primary" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a></p>
+</div>
+{% else %}
+<div class="stack" id="stack">
+  <div class="stackhead">
+    <div>
+      <h1 id="stack-title" tabindex="-1"></h1>
+      <p id="stack-text"></p>
+      <p class="legend" id="stack-legend" hidden>{{ _("next.stack.wrong") }}
+        <span>{{ ui.icon("cut", 18) }}{{ _("next.stack.cuts") }}</span>
+        <span>{{ ui.icon("join", 18) }}{{ _("next.stack.joins") }}</span>
+      </p>
+    </div>
+    <div class="stackdo">
+      <button type="button" class="textbtn" id="stack-undo" hidden>{{ ui.icon("undo", 19) }}{{ _("next.undo") }}</button>
+      <button type="button" class="textbtn" id="stack-single" hidden>{{ _("next.stack.one_letter") }}</button>
+      <button type="button" class="primary" id="stack-done" hidden>{{ _("next.stack.done") }}</button>
+      <a class="primary" id="stack-next" href="{{ stack.next }}" hidden>{{ _("next.stack.next") if stack.has_next else _("next.stack.home") }}</a>
+    </div>
+  </div>
+  <div class="board"><ol class="letters" id="letters" aria-label="{{ _('next.stack.letters') }}"></ol></div>
+</div>
+<template id="icon-cut">{{ ui.icon("cut", 32) }}</template>
+<template id="icon-join">{{ ui.icon("join", 32) }}</template>
+<script type="application/json" id="stack-data">{{ {
+  "stack": stack,
+  "text": {
+    "pagesOne": _("next.stack.pages_one"), "pagesMany": _("next.stack.pages_many"),
+    "lettersOne": _("next.stack.letters_one"), "lettersMany": _("next.stack.letters_many"),
+    "heading": _("next.stack.heading"),
+    "letter": _("next.stack.letter"), "page": _("splits.page_title_n"), "range": _("next.stack.page_range"),
+    "view": _("next.stack.view"), "cut": _("splits.cut_before"), "join": _("next.stack.join"),
+    "dropped": _("next.stack.dropped"), "keep": _("next.stack.keep"), "keepPage": _("next.stack.keep_page"),
+    "nobody": _("next.stack.nobody"), "reading": _("next.stack.reading"),
+    "missingPage": _("next.stack.missing_page"), "missingOne": _("next.stack.missing_one"),
+    "missingMany": _("next.stack.missing_many"),
+    "wasCut": _("next.stack.was_cut"), "wasJoined": _("next.stack.was_joined"), "wasKept": _("next.stack.was_kept"),
+    "oneLetter": _("next.stack.one_letter"), "done": _("next.stack.done"),
+    "recalculating": _("splits.recalc_running"), "applyFailed": _("splits.apply_failed"),
+    "applying": _("next.stack.applying"), "applyingText": _("next.stack.applying_text"),
+    "appliedText": _("next.stack.applied_text"),
+    "staysOne": _("next.stack.stays_one"), "staysOneText": _("next.stack.stays_one_text"),
+    "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
+    "confirm": _("splits.apply_confirm"),
+  },
+} | tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block dialogs %}
+{% if stack %}
+{{ ui.viewer() }}
+{% call ui.dialog("confirm", _("next.stack.confirm_title")) %}
+<p id="confirm-text"></p>
+<button type="button" class="primary" id="confirm-yes">{{ _("splits.apply_yes") }}</button>
+<button type="button" class="outline" data-close>{{ _("splits.cancel") }}</button>
+{% endcall %}
+{% endif %}
+{% endblock %}
+{% block js %}{% if stack %}<script src="/static/next/stack.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

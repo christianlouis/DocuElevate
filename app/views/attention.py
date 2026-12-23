@@ -1,7 +1,7 @@
 """Work lists for the signed-in user's documents."""
 
 from fastapi import Depends, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.api.review_queue import ReviewGroup, ReviewSort, review_items
@@ -12,8 +12,17 @@ from app.utils.attention_items import later_options
 from app.utils.i18n import detect_language
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, templates
+from app.views.next_ask import ASK_PATH, next_ask_page
 
 router = APIRouter()
+
+
+@router.get(ASK_PATH, include_in_schema=False)
+@require_login
+def letter_questions(request: Request, db: Session = Depends(get_db)) -> Response:
+    """Ask one question after the other next to the letter; the classic interface has its own lists instead."""
+    page = next_ask_page(request, db)
+    return page if page is not None else RedirectResponse("/", status_code=302)
 
 
 @router.get("/attention/delivery", include_in_schema=False)

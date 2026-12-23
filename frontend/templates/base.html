@@ -48,34 +48,7 @@
     {% block head_extra %}{% endblock %}
     <!-- CSRF token for AJAX/fetch requests -->
     <meta name="csrf-token" content="{{ csrf_token | default('', true) }}">
-    {# ── Sentry Browser SDK ─────────────────────────────────────────────────
-         Loaded only when SENTRY_DSN is configured.  The DSN is a *public*
-         Sentry key and is intentionally embedded in client-side code.
-         Update the version pin at browser.sentry-cdn.com/releases when
-         upgrading the SDK.
-    ──────────────────────────────────────────────────────────────────────── #}
-    {% if sentry_dsn %}
-    <script src="https://browser.sentry-cdn.com/10.45.0/bundle.tracing.replay.feedback.logs.metrics.min.js"
-      integrity="sha384-TCY3xw5Ej940LIWfS6PwhCCBl7lvEsxBpHy+BirF+EycSQUvXbfZsgsLi0oU18yZ"
-      crossorigin="anonymous"
-    ></script>
-    <script>
-      if (window.Sentry) {
-        Sentry.init({
-          dsn: {{ sentry_dsn | tojson }},
-          environment: {{ sentry_environment | default("production") | tojson }},
-          release: {{ version | default(None) | tojson }},
-          integrations: [
-            Sentry.browserTracingIntegration(),
-            Sentry.replayIntegration(),
-          ],
-          tracesSampleRate: {{ sentry_js_traces_sample_rate | default(0.0) }},
-          replaysSessionSampleRate: {{ sentry_js_replay_session_sample_rate | default(0.0) }},
-          replaysOnErrorSampleRate: {{ sentry_js_replay_on_error_sample_rate | default(0.1) }},
-        });
-      }
-    </script>
-    {% endif %}
+    {% include "components/sentry.html" %}
   </head>
 
   <body class="bg-gray-50 min-h-screen flex flex-col"
@@ -529,10 +502,7 @@
       <div class="border-b border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800" role="status" data-package-notice="{{ package_notice.kind }}">
         <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
           <p>
-            {%- if package_notice.kind == "ended" %}{{ _("tribe_plan.upload_ended") }}
-            {%- elif package_notice.days == 0 %}{{ _("tribe_plan.banner_today") }}
-            {%- elif package_notice.days == 1 %}{{ _("tribe_plan.banner_tomorrow") }}
-            {%- else %}{{ _("tribe_plan.banner_days", days=package_notice.days) }}{% endif -%}
+            {%- include "components/package_notice_text.html" -%}
           </p>
           {% if package_notice.can_manage and current_path != "/account/plan" %}
           <a href="/account/plan" class="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700">{{ _("tribe_plan.mail_button") }}</a>
@@ -713,23 +683,7 @@
     <!-- Let child pages define extra scripts if needed -->
     {% block scripts %}{% endblock %}
     {% if is_logged_in and upload_queue_owner %}
-    <script>
-      window.uploadConfig = Object.assign({
-        concurrency: {{ upload_concurrency | default(3) }},
-        queueDelayMs: {{ upload_queue_delay_ms | default(0) }},
-        messages: {{ translation_group("upload_queue.") | tojson }},
-        queueOwner: {{ upload_queue_owner | tojson }},
-        maxFileSize: {{ upload_max_file_size | default(1073741824) }},
-        enableDeduplication: {{ upload_enable_deduplication | default(true) | tojson }},
-        allowedExtensions: {{ upload_allowed_extensions | default([]) | tojson }},
-        allowedMimeTypes: {{ upload_allowed_mime_types | default([]) | tojson }},
-        {% if not feature_availability().office_conversion %}
-        conversionExtensions: {{ upload_conversion_extensions | default([]) | tojson }},
-        conversionMimeTypes: {{ upload_conversion_mime_types | default([]) | map("lower") | list | tojson }},
-        conversionRequired: {{ _("features.office_conversion_required") | tojson }},
-        {% endif %}
-      }, window.uploadConfig || {});
-    </script>
+    {% include "components/upload_config.html" %}
     <script src="/static/js/upload-bulk.js?v=upload-i18n-1"></script>
     {% endif %}
   </body>

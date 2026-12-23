@@ -1,0 +1,112 @@
+"""The newest letters of every person, for the compartments of the new interface (#1751)."""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from fastapi import Request
+from sqlalchemy import case, exists, func, literal
+from sqlalchemy.orm import Query, Session
+
+from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord
+from app.utils.tribe_people import Person
+from app.utils.user_scope import apply_owner_filter
+
+NEW_DAYS = 7
+"""A letter counts as new for this many days."""
+
+
+@dataclass
+class Letter:
+    """One letter as a compartment shows it."""
+
+    file_id: int
+    title: str
+    is_new: bool
+
+
+@dataclass
+class Compartment:
+    """One person with their newest letters, oldest first so that the newest lies on top."""
+
+    person: Person
+    new: int = 0
+    total: int = 0
+    letters: list[Letter] = field(default_factory=list)
+
+
+def letters(query: Query, request: Request) -> Query:
+    """Limit a ``FileRecord`` query to letters the user may see.
+
+    Left out: duplicates, replaced versions and scans that were split into letters.
+    """
+    was_split = exists().where(
+        DocumentSplitProposal.file_id == FileRecord.id, DocumentSplitProposal.status.in_(("applying", "applied"))
+    )
+    return apply_owner_filter(query, request).filter(
+        FileRecord.is_duplicate.is_(False),
+        FileRecord.superseded_by_id.is_(None),
+        ~was_split,
+    )
+
+
+def filed_letters(query: Query, request: Request) -> Query:
+    """Like :func:`letters`, without post that still waits for a person in the Tribe inbox."""
+    return letters(query, request).filter(FileRecord.assignment_pending.is_(False))
+
+
+def build_shelf(
+    db: Session, request: Request, people: list[Person], per_person: int = 3, now: datetime | None = None
+) -> list[Compartment]:
+    """Return one compartment per person, in the order of *people*. One query.
+
+    A letter lies with its owner and with everyone it was also delivered to. The compartments only ever hold
+    letters the signed-in user may see, so somebody's private letters are neither shown nor counted.
+    """
+    since = (now or datetime.now(timezone.utc)) - timedelta(days=NEW_DAYS)
+    shelf = {person.user_id: Compartment(person) for person in people}
+    columns: tuple[Any, ...] = (FileRecord.id.label("file_id"), FileRecord.created_at.label("created_at"))
+    if None in shelf:
+        # An installation without accounts has one person, and everything is theirs.
+        pairs = filed_letters(db.query(*columns, literal("").label("person")), request).subquery()
+    else:
+        ids = [person.user_id for person in people]
+        tribes = {tribe for person in people for tribe in person.tribe_ids}
+        owned = filed_letters(db.query(*columns, FileRecord.owner_id.label("person")), request).filter(
+            FileRecord.owner_id.in_(ids)
+        )
+        received = (
+            filed_letters(db.query(*columns, DocumentRecipient.user_id.label("person")), request)
+            .join(DocumentRecipient, DocumentRecipient.file_id == FileRecord.id)
+            .filter(DocumentRecipient.user_id.in_(ids), DocumentRecipient.tribe_id.in_(tribes))
+        )
+        pairs = owned.union(received).subquery()  # UNION drops the second entry of somebody who is both
+        # ``Query.union`` renames the columns, so give them their names back by position.
+        pairs = db.query(
+            *(column.label(name) for column, name in zip(pairs.c, ("file_id", "created_at", "person"), strict=True))
+        ).subquery()
+    newest_first = (pairs.c.created_at.desc(), pairs.c.file_id.desc())
+    ranked = db.query(
+        pairs.c.file_id,
+        pairs.c.person,
+        pairs.c.created_at,
+        func.row_number().over(partition_by=pairs.c.person, order_by=newest_first).label("position"),
+        func.count(pairs.c.file_id).over(partition_by=pairs.c.person).label("total"),
+        func.sum(case((pairs.c.created_at >= since, 1), else_=0)).over(partition_by=pairs.c.person).label("new"),
+    ).subquery()
+    rows = (
+        db.query(ranked, FileRecord.document_title, FileRecord.original_filename)
+        .join(FileRecord, FileRecord.id == ranked.c.file_id)
+        .filter(ranked.c.position <= per_person)
+        .order_by(ranked.c.position.desc())
+        .all()
+    )
+    for row in rows:
+        compartment = shelf[row.person or None]
+        compartment.new, compartment.total = int(row.new or 0), int(row.total)
+        compartment.letters.append(
+            Letter(
+                int(row.file_id), row.document_title or row.original_filename or "", row.position <= int(row.new or 0)
+            )
+        )
+    return list(shelf.values())

@@ -1,0 +1,58 @@
+{# Question page of the new interface (#1753): the letter on one side, one question on the other. See ask.js. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.ask.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/ask.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="ask" id="ask">
+  <section class="say">
+    <div class="sayhead"><a class="back" href="/">{{ ui.icon("back", 18) }}{{ _("next.ask.back") }}</a><span id="ask-left"></span></div>
+    <div class="saybody" id="ask-body"></div>
+  </section>
+  <section class="desk" id="ask-desk"></section>
+</div>
+<div class="page slim" id="ask-done" hidden>
+  <div id="ask-end">
+    <h1 tabindex="-1">{{ _("next.ask.done") }}</h1>
+    <p>{{ _("next.ask.done_text") }}</p>
+    <p><a class="primary" href="/">{{ _("next.ask.home") }}</a></p>
+  </div>
+  <div id="ask-more" hidden>
+    <h1 tabindex="-1">{{ _("next.ask.more") }}</h1>
+    <p><a class="primary" href="{{ request.url.path }}">{{ _("next.ask.go_on") }}</a></p>
+  </div>
+</div>
+<script type="application/json" id="ask-data">{{ {
+  "questions": questions,
+  "total": total,
+  "text": {
+    "left": _("next.ask.left"), "last": _("next.ask.last"), "who": _("next.ask.who"),
+    "why": {
+      "name_in_address": _("next.ask.why_name_in_address"), "name_in_text": _("next.ask.why_name_in_text"),
+      "address": _("next.ask.why_address"), "email": _("next.ask.why_email"),
+      "identifier": _("next.ask.why_identifier"), "learned": _("next.ask.why_learned"),
+    },
+    "nobody": _("next.ask.nobody"), "for": _("next.ask.for"), "orFor": _("next.ask.or_for"),
+    "someoneElse": _("next.ask.someone_else"), "given": _("next.ask.given"), "givenAll": _("next.ask.given_all"),
+    "pageN": _("next.ask.page_n"), "pageOne": _("next.ask.page_one"), "pageMany": _("next.ask.page_many"),
+    "pageWhy": _("next.ask.page_why"), "pageWhyShort": _("next.ask.page_why_short"), "absent": _("next.ask.absent"),
+    "page": _("splits.page_title_n"), "view": _("next.stack.view"), "zoom": _("next.ask.zoom"),
+    "rescan": _("next.ask.rescan"), "keep": _("next.ask.keep"), "kept": _("next.ask.kept"), "gone": _("next.ask.gone"),
+  },
+} | tojson }}</script>
+{% endblock %}
+{% block dialogs %}
+{{ ui.viewer() }}
+{% call ui.dialog("others", _("next.ask.others_title")) %}
+<form id="others-form">
+  <p>{{ _("next.ask.others_text") }}</p>
+  <div id="others-list"></div>
+  <button type="submit" class="primary">{{ _("next.ask.give") }}</button>
+  <button type="button" class="textbtn" id="others-all">{{ ui.icon("people", 20) }}{{ _("next.ask.everyone") }}</button>
+</form>
+{% endcall %}
+{% call ui.dialog("rescan", _("next.ask.rescan_title")) %}
+<p>{{ _("next.ask.rescan_text") }} {{ _("next.ask.rescan_replaces") if rescan_replaces else _("next.ask.rescan_manual") }}</p>
+<a class="primary" href="{{ upload_path }}">{{ _("next.nav.add_long") }}</a>
+{% endcall %}
+{% endblock %}
+{% block js %}<script src="/static/next/ask.js?v={{ version | urlencode }}" defer></script>{% endblock %}

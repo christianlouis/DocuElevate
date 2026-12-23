@@ -1,0 +1,46 @@
+{# Every shared component of the new interface with sample data (#1750). Sample names are not translated. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.components.title") }}{% endblock %}
+{% block content %}
+<div class="page">
+  <h1>{{ _("next.components.title") }}</h1>
+  <p>{{ _("next.components.intro") }}</p>
+
+  <h2>{{ _("next.components.people") }}</h2>
+  <div class="shelf">
+    {% for person in people %}
+    <a class="cell" href="#main" data-color="{{ person.color }}">
+      <span class="slip paper new" style="--at:0;--of:1;--turn:-3deg"></span>
+      <span class="lip"><b>{{ person.name }}</b><small>{{ _("tribe_colors." ~ person.color) }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+  <ul class="samples">
+    {% for person in people %}<li>{{ ui.person(person) }} <span class="tag" data-color="{{ person.color }}">{{ person.name }}</span></li>{% endfor %}
+  </ul>
+
+  <h2>{{ _("next.components.actions") }}</h2>
+  <div class="samples">
+    <button type="button" class="primary" data-open="sample">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</button>
+    <button type="button" class="outline" id="sample-notice">{{ ui.icon("undo") }}{{ _("next.undo") }}</button>
+    <a class="textbtn" href="#main">{{ _("next.nav.find") }}{{ ui.icon("next", 18) }}</a>
+    <a class="back" href="#main">{{ ui.icon("back", 18) }}{{ _("next.nav.post") }}</a>
+    <button type="button" class="round" aria-label="{{ _('next.close') }}">{{ ui.icon("close") }}</button>
+  </div>
+
+  <h2>{{ _("next.components.lists") }}</h2>
+  {{ ui.row("#main", "page", "Stromrechnung November", "Stadtwerke Musterstadt") }}
+  {{ ui.row("#main", "mail", "Donaudampfschifffahrtsgesellschaftskapitänsversicherungsbestätigung", "Muster Versicherung") }}
+  <label>{{ _("next.nav.find") }}<input type="search" placeholder="Stadtwerke"></label>
+
+  <h2>{{ _("next.components.icons") }}</h2>
+  <div class="samples">{% for name in ui.ICONS %}<span title="{{ name }}">{{ ui.icon(name, 26) }}</span>{% endfor %}</div>
+</div>
+{% endblock %}
+{% block css %}<style>.samples { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 18px 0; } .page h2 { margin: 36px 0 14px; }</style>{% endblock %}
+{% block dialogs %}
+{% call ui.dialog("sample", _("next.nav.add_long")) %}<p>{{ _("next.components.intro") }}</p><button type="button" class="primary" data-close>{{ _("next.close") }}</button>{% endcall %}
+{% endblock %}
+{% block js %}
+<script>document.getElementById('sample-notice').addEventListener('click', () => window.ui.notice(document.title, { undo: async () => {} }));</script>
+{% endblock %}

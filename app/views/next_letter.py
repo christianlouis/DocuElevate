@@ -1,0 +1,166 @@
+"""Page of one letter in the new interface: read it, and correct what was read from it (#1757)."""
+
+from datetime import date, datetime, timezone
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import DocumentRecipient, FileRecord
+from app.utils.document_facts import only_payment
+from app.utils.document_summary import build_document_summary, label_destinations
+from app.utils.file_metadata import stored_metadata
+from app.utils.file_status import get_files_processing_status
+from app.utils.i18n import detect_language, format_number
+from app.utils.letter_questions import incomplete_letters, letters_without_person
+from app.utils.money import parse_money, plain_money
+from app.utils.page_completeness import completeness_detail
+from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
+from app.utils.tribe_people import Person, tribe_people
+from app.utils.ui_interface import NEXT, resolve_interface
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id, get_file_role
+from app.views.base import render_next_page
+from app.views.next_ask import ASK_PATH
+
+
+def _day(value: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+
+
+def _amount(cents: int, currency: str | None, language: str) -> str:
+    code = currency or "EUR"
+    return f"{format_number(cents / 100, language)} {'€' if code == 'EUR' else code}"
+
+
+def _fields(db: Session, record: FileRecord, language: str) -> dict[str, dict[str, Any]]:
+    """Return what was read from the letter: ``shown`` in the page, ``edit`` in the form, ``stored`` for undo."""
+    metadata = stored_metadata(record)
+    summary = build_document_summary(record)
+    payment = only_payment(db, int(record.id))
+    day = _day(summary["date"])
+    fields: dict[str, dict[str, Any]] = {
+        "title": {
+            "shown": record.document_title or record.original_filename or "",
+            "stored": str(metadata.get("title") or ""),
+        },
+        "sender": {"shown": summary["sender"] or "", "stored": str(metadata.get("absender") or "")},
+        "date": {
+            "shown": day,
+            "edit": day.isoformat() if day else "",
+            "stored": str(metadata.get("date") or ""),
+        },
+    }
+    fields["title"]["edit"], fields["sender"]["edit"] = fields["title"]["shown"], fields["sender"]["shown"]
+    # The open payment is what "what is coming up" shows, so the letter shows the same amount.
+    if payment and payment.amount_cents is not None:
+        money: tuple[int, str] | None = (int(payment.amount_cents), str(payment.currency or "EUR"))
+        stored = plain_money(*money)  # type: ignore[misc]
+    else:
+        money = parse_money(summary["amount"] or "")
+        stored = str(metadata.get("betrag") or "")
+    shown = _amount(*money, language) if money else (summary["amount"] or "")
+    fields["amount"] = {"shown": shown, "edit": shown, "stored": stored}
+    if payment:
+        due = payment.due_date
+        iso = due.isoformat() if due else ""
+        fields["due"] = {"shown": due, "edit": iso, "stored": iso, "fact": payment.id}
+    return fields
+
+
+def _receivers(record: FileRecord, people: list[Person]) -> list[dict[str, Any]]:
+    """Return who the letter can be given to, in which Tribe, and whether the giver may still read it afterwards."""
+    receivers = []
+    for person in people:
+        if person.is_self or not person.tribe_ids:
+            continue
+        same = record.tribe_id in person.tribe_ids
+        receivers.append(
+            {
+                "id": person.user_id,
+                "name": person.name,
+                "color": person.color,
+                "tribe": record.tribe_id if same else min(person.tribe_ids),
+                # Never widens who may read the letter: only what the whole Tribe could already see stays visible.
+                "visibility": "tribe" if same and not record.is_private else "private",
+            }
+        )
+    return receivers
+
+
+def _place(db: Session, record: FileRecord, destinations: list[dict[str, Any]], can_edit: bool) -> dict[str, Any]:
+    """Return the topic folder and the copies in the owner's storage."""
+    topics = topics_for_file(db, record) if can_edit else []
+    delivered = [entry for entry in destinations if entry["status"] == "success"]
+    failed = [entry for entry in destinations if entry["status"] == "failure"]
+    edited = str(stored_metadata(record).get("edited_at") or "")
+    newest = max((str(entry["updated_at"] or "") for entry in delivered), default="")
+    return {
+        "topic": topic_of(record) if topics else "",
+        "topics": list(dict.fromkeys([*topics, FALLBACK_TOPIC])) if topics else [],
+        "copies": label_destinations(db, record, delivered) if can_edit else [],
+        "failed": label_destinations(db, record, failed) if can_edit else [],
+        "outdated": bool(can_edit and newest and edited and _instant(edited) > _instant(newest)),
+    }
+
+
+def _instant(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def _question(db: Session, request: Request, record: FileRecord, owner_id: str | None) -> str:
+    """Return the open question about this letter that the user can answer: ``who``, ``page`` or nothing."""
+    if record.assignment_pending:
+        return "who" if any(one.id == record.id for one in letters_without_person(db, owner_id)) else ""
+    if record.page_completeness != "incomplete":
+        return ""
+    return "page" if any(one.id == record.id for one in incomplete_letters(db, request, owner_id)) else ""
+
+
+def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
+    role = get_file_role(record, owner_id, db)
+    can_edit = role in ("owner", "editor")
+    people = tribe_people(db, owner_id)
+    by_id = {person.user_id: person for person in people}
+    status = get_files_processing_status(db, [int(record.id)])[int(record.id)]
+    copied = db.query(DocumentRecipient.user_id).filter(DocumentRecipient.file_id == record.id)
+    may_give = settings.multi_user_enabled and role == "owner" and not record.legal_hold
+    pages = completeness_detail(record).get("page_count")
+    state = ""
+    if record.superseded_by_id is not None:
+        state = "replaced"
+    elif status["status"] == "processing" or (status["status"] == "pending" and not record.ai_metadata):
+        state = "reading"
+    elif status["status"] == "failed":
+        state = "failed"
+    return {
+        "me": people[0],
+        "file": record,
+        "fields": _fields(db, record, detect_language(request)),
+        "can_edit": can_edit,
+        "person": None if record.assignment_pending else by_id.get(record.owner_id),
+        "copied": [by_id[row.user_id] for row in copied if row.user_id in by_id and row.user_id != record.owner_id],
+        "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],
+        "place": _place(db, record, status["destinations"], can_edit),
+        "pages": pages if isinstance(pages, int) and pages > 0 else 1,
+        "question": _question(db, request, record, owner_id),
+        "ask_path": ASK_PATH,
+        "state": state,
+    }
+
+
+def next_letter_page(request: Request, file_id: int, db: Session) -> Response | None:
+    """Return the page, or ``None`` for the classic interface and for a letter the user may not see."""
+
+    if resolve_interface(request) != NEXT:
+        return None
+    record = apply_owner_filter(db.query(FileRecord).filter(FileRecord.id == file_id), request).first()
+    if record is None:
+        return None  # the classic page says so, with the right status
+    return render_next_page(request, "letter.html", lambda: _context(db, request, record), db)
