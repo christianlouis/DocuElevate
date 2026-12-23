@@ -51,6 +51,7 @@ from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
 from app.api.logs import router as logs_router
 from app.api.mobile import router as mobile_router
+from app.api.mobile_next import router as mobile_next_router
 from app.api.notifications import router as notifications_router
 from app.api.onboarding import router as onboarding_router
 from app.api.onboarding_home import router as onboarding_home_router
@@ -180,6 +181,7 @@ router.include_router(projects_router)
 router.include_router(audit_logs_router)
 router.include_router(i18n_router)
 router.include_router(mobile_router)
+router.include_router(mobile_next_router)
 router.include_router(sessions_router)
 router.include_router(qr_auth_router)
 router.include_router(system_reset_router)

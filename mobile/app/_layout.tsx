@@ -21,6 +21,7 @@ import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
+import { InterfaceProvider, useInterface } from "../src/context/InterfaceContext";
 import { ShareProvider, useShare } from "../src/context/ShareContext";
 import { LocaleProvider, useLocale, isLanguageSupported, t } from "../src/i18n";
 import { mimeTypeFromFilename } from "../src/utils/mimeTypes";
@@ -91,6 +92,7 @@ function makeUrlHandler(addPendingFile: (f: { uri: string; filename: string; mim
 function AuthGuard() {
   const { isLoading, isAuthenticated, user, signOut } = useAuth();
   const { addPendingFile } = useShare();
+  const { ready: interfaceReady, home } = useInterface();
   const { setLang } = useLocale();
   const segments = useSegments();
   const router = useRouter();
@@ -142,7 +144,7 @@ function AuthGuard() {
   }, [isLoading, isAuthenticated, user?.owner_id, onOnboarding, retry]);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !interfaceReady) return;
     const inAuthGroup = segments[0] === "(auth)";
     if (!isAuthenticated) {
       if (!inAuthGroup) router.replace("/(auth)/");
@@ -151,9 +153,9 @@ function AuthGuard() {
     } else if (onboarding === "incomplete") {
       if (!onOnboarding) router.replace("/onboarding");
     } else if (onboarding === "complete" && (inAuthGroup || onOnboarding)) {
-      router.replace("/(tabs)/");
+      router.replace(home);
     }
-  }, [isAuthenticated, isLoading, segments, onOnboarding, onboarding, checkedRoute, checkedOwner, user?.owner_id, router]);
+  }, [isAuthenticated, isLoading, segments, onOnboarding, onboarding, checkedRoute, checkedOwner, user?.owner_id, router, interfaceReady, home]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -163,7 +165,7 @@ function AuthGuard() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="+not-found" />
       </Stack>
-      {(isLoading || (isAuthenticated && (onboarding === "checking" || onboarding === "error" || checkedRoute !== onOnboarding || checkedOwner !== (user?.owner_id || null)))) && (
+      {(isLoading || !interfaceReady || (isAuthenticated && (onboarding === "checking" || onboarding === "error" || checkedRoute !== onOnboarding || checkedOwner !== (user?.owner_id || null)))) && (
         <View style={[styles.loading, StyleSheet.absoluteFill]}>
           {onboarding === "error" && !isLoading ? <>
             <Text style={styles.errorText}>{t("onboarding.status_failed")}</Text>
@@ -196,7 +198,9 @@ function RootLayout() {
       <LocaleProvider>
         <ShareProvider>
           <AuthProvider>
-            <AuthGuard />
+            <InterfaceProvider>
+              <AuthGuard />
+            </InterfaceProvider>
           </AuthProvider>
         </ShareProvider>
       </LocaleProvider>

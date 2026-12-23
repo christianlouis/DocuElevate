@@ -143,3 +143,8 @@ dates and folder in place. A correction is saved at once and can be undone.
 A storage needs the person's own sign-in there, so nobody can change it for somebody else. Roles, app access, removing a
 member and the AI settings are on the classic page *Roles, app access and more* (`/tribe/<id>`). Somebody in several
 Tribes chooses one above the panel. Old invitation links (`/account/tribes#invite=…`) go to the classic page.
+
+## iPhone app
+
+The app shows the start page, the questions and the Tribe compartments in the same look and follows the same switch. See
+[Mobile App](MobileApp.md#new-interface), also for its own ways back.

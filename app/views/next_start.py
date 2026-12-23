@@ -113,7 +113,8 @@ def _open_work(db: Session, request: Request, owner_id: str | None) -> tuple[int
     return total, cards
 
 
-def _context(db: Session, request: Request, name: str) -> dict[str, Any]:
+def start_context(db: Session, request: Request, name: str) -> dict[str, Any]:
+    """Return what the start page shows. The iPhone app gets the same through ``/api/mobile/start``."""
     owner_id = get_current_owner_id(request)
     people = tribe_people(db, owner_id, name)
     per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
@@ -132,4 +133,4 @@ def _context(db: Session, request: Request, name: str) -> dict[str, Any]:
 
 def next_start_page(request: Request, db: Session, name: str) -> Response | None:
     """Return the new start page, or ``None`` when this request gets the classic one."""
-    return render_next_page(request, "start.html", lambda: _context(db, request, name), db)
+    return render_next_page(request, "start.html", lambda: start_context(db, request, name), db)

@@ -45,6 +45,8 @@ export interface AuthState {
   signInWithQR: (serverUrl: string, challengeToken: string) => Promise<void>;
   signOut: () => Promise<void>;
   setToken: (token: string) => Promise<void>;
+  /** Ask the server for the profile again, for example after a setting changed. */
+  refreshUser: () => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -60,6 +62,7 @@ const AuthContext = createContext<AuthState>({
   signInWithQR: async () => {},
   signOut: async () => {},
   setToken: async () => {},
+  refreshUser: async () => {},
 });
 
 // ---------------------------------------------------------------------------
@@ -117,6 +120,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await SecureStore.setItemAsync(SECURE_STORE_OWNER_ID_KEY, profile.owner_id, SECURE_STORE_OPTIONS);
     await syncShareCredentials(api.getBaseUrl(), token, profile.owner_id);
     setIsAuthenticated(true);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const profile = await api.whoAmI();
+    // The answer may arrive after a sign-out or for another account.
+    setUser((current) => (current && current.owner_id === profile.owner_id ? profile : current));
   }, []);
 
   const signIn = useCallback(
@@ -207,6 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithQR,
         signOut,
         setToken,
+        refreshUser,
       }}
     >
       {children}

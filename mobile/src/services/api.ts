@@ -14,6 +14,7 @@ import {
   type AttentionGroup,
   type AttentionSummary,
 } from "../utils/attention";
+import type { LettersData, Mark, QuestionsData, StartData, TribeData } from "../next/types";
 import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
@@ -47,6 +48,9 @@ export interface WhoAmIResponse {
   avatar_url: string | null;
   is_admin: boolean;
   preferred_language: string | null;
+  /** Screens to show, "classic" or "next"; older servers omit both fields. */
+  interface?: string;
+  interface_switchable?: boolean;
 }
 export interface AuthCapabilities {
   local_signup: boolean;
@@ -538,6 +542,61 @@ class DocuElevateAPI {
   /** Get full file details including processing logs. */
   async getFileDetail(fileId: number): Promise<FileDetail> {
     return this.request<FileDetail>("GET", `/api/files/${fileId}`);
+  }
+
+  // -------------------------------------------------------------------------
+  // New screens (#1759); all of these answer 404 while the interface is off
+  // -------------------------------------------------------------------------
+
+  /** Save which interface the account uses, here and on the web. */
+  async setInterface(name: "classic" | "next"): Promise<void> {
+    await this.request("PATCH", "/api/profile", { body: { preferred_interface: name } });
+  }
+
+  async getStart(): Promise<StartData> {
+    return this.request("GET", "/api/mobile/start");
+  }
+
+  async getQuestions(kind?: string): Promise<QuestionsData> {
+    return this.request("GET", `/api/mobile/questions${kind === "page" ? "?kind=page" : ""}`);
+  }
+
+  async getTribe(id?: string): Promise<TribeData> {
+    return this.request("GET", `/api/mobile/tribe${id ? `?tribe=${encodeURIComponent(id)}` : ""}`);
+  }
+
+  async getLetters(person: string, page = 1): Promise<LettersData> {
+    return this.request("GET", `/api/mobile/letters?person=${encodeURIComponent(person)}&page=${page}`);
+  }
+
+  /** Where on the first page it says who the letter is for. */
+  async getMark(fileId: number): Promise<Mark> {
+    return this.request("GET", `/api/attention/letters/${fileId}/mark`);
+  }
+
+  /** Give a letter of the shared intake to people; it belongs to the first one. */
+  async assignLetter(tribeId: string, fileId: number, userIds: string[], everyone: boolean): Promise<void> {
+    await this.request("POST", `/api/tribes/${encodeURIComponent(tribeId)}/inbox/${fileId}/assign`, {
+      body: { user_ids: userIds, everyone },
+    });
+  }
+
+  /** The letter is fine without its missing page. */
+  async keepIncompleteLetter(fileId: number): Promise<void> {
+    await this.request("POST", `/api/attention/missing-page/${fileId}/keep`);
+  }
+
+  /** Address and headers of the picture of one page. */
+  async getPagePicture(
+    fileId: number,
+    page: number,
+    width: number
+  ): Promise<{ uri: string; headers: Record<string, string> }> {
+    const token = await this.getToken();
+    return {
+      uri: `${this.baseUrl}/api/files/${fileId}/pages/${page}/thumbnail?width=${width}`,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    };
   }
 
   /**

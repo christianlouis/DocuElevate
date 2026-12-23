@@ -1,19 +1,24 @@
 /**
  * Tab navigator layout for authenticated users.
  *
- * Registers four tabs: Upload (default), Files, Needs you, and Profile.
+ * Classic: Upload (default), Files, Needs you, and Profile.  New interface (#1759): Post (default), Find, Tribe, New.
  * Push notifications are initialised here so they activate as soon as the
  * user enters the authenticated area.
  */
 
-import { Tabs } from "expo-router";
+import { Tabs, useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
+import { InterfaceNotice } from "../../src/components/InterfaceNotice";
 import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useAuth } from "../../src/context/AuthContext";
 import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
 import { FolderSourceProvider } from "../../src/context/FolderSourceContext";
+import { useInterface } from "../../src/context/InterfaceContext";
+import { useShare } from "../../src/context/ShareContext";
 import { useLocale, t } from "../../src/i18n";
+import { BackButton, palette, ProfileButton } from "../../src/next/ui";
 
 export default function TabLayout() {
   const { isAuthenticated, user } = useAuth();
@@ -26,96 +31,102 @@ export default function TabLayout() {
   );
 }
 
+/** The screens of each interface.  Those of the other one stay registered but hidden, so every link keeps working. */
+const CLASSIC_TABS = ["index", "files", "attention", "profile"];
+const NEXT_TABS = ["start", "files", "tribe", "index"];
+const NEXT_ONLY = ["start", "tribe", "ask", "letters"];
+/** Screens of the new interface that need a way back in the header; the others bring their own. */
+const WITH_BACK = ["ask", "letters", "attention", "profile"];
+
+type TabOptions = React.ComponentProps<typeof Tabs.Screen>["options"];
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function tab(title: string, icon: IconName, headerTitle = title): TabOptions {
+  return {
+    title,
+    tabBarLabel: title,
+    tabBarIcon: ({ color, size }) => <Ionicons name={icon} size={size} color={color as string} />,
+    headerTitle,
+  };
+}
+
 function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { supported, total } = useAttention();
+  const { name, home } = useInterface();
+  const { pendingFiles } = useShare();
+  const router = useRouter();
+  const segments = useSegments() as string[];
+  const isNew = name === "next";
+  const screen = segments[1] ?? "index";
+
+  // The interface changed while the app is open: leave a screen that belongs to the other one.
+  const shownRef = useRef(name);
+  useEffect(() => {
+    if (shownRef.current === name) return;
+    shownRef.current = name;
+    if (isNew || NEXT_ONLY.includes(screen)) router.replace(home);
+  }, [name, isNew, home, screen, router]);
+
+  // Shared files are uploaded by the upload screen, which the new interface does not open first.
+  const hasSharedFiles = pendingFiles.length > 0;
+  useEffect(() => {
+    if (isNew && hasSharedFiles) router.navigate("/(tabs)/");
+  }, [isNew, hasSharedFiles, router]);
+
   usePushNotifications(isAuthenticated);
-  // Subscribe to language changes so tab labels re-render when the language
-  // is switched.  The `lang` variable is intentionally unused – its only
-  // purpose is to make this component a consumer of LocaleContext.
+  // Subscribe to language changes so tab labels re-render when the language is switched.
   useLocale();
 
+  const options: Record<string, TabOptions> = {
+    index: isNew
+      ? tab(t("next.tab_add"), "add-circle", t("next.add_long"))
+      : tab(t("tabs.upload"), "cloud-upload-outline", "DocuElevate"),
+    files: isNew
+      ? tab(t("next.tab_find"), "search-outline")
+      : tab(t("tabs.files"), "document-text-outline", t("files.title")),
+    attention: { ...tab(t("tabs.attention"), "notifications-outline"), tabBarBadge: total > 0 ? total : undefined },
+    profile: tab(t("tabs.profile"), "person-circle-outline"),
+    start: tab(t("next.tab_post"), "mail-open-outline", "DocuElevate"),
+    tribe: tab(t("next.tab_tribe"), "people-outline"),
+    // Reached from other screens only
+    ask: { title: t("next.tab_post") },
+    letters: { title: t("next.tab_post") },
+    "file-detail": { title: t("file_detail.title") },
+    "metadata-edit": { title: t("metadata.edit") },
+  };
+  const shown = (isNew ? NEXT_TABS : CLASSIC_TABS).filter(
+    // Hidden on servers without /api/attention/summary.
+    (tabName) => tabName !== "attention" || supported
+  );
+  const order = [...shown, ...Object.keys(options).filter((other) => !shown.includes(other))];
+
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: "#1e40af",
-        tabBarInactiveTintColor: "#9ca3af",
-        tabBarStyle: {
-          borderTopColor: "#e5e7eb",
-          backgroundColor: "#ffffff",
-        },
-        headerStyle: {
-          backgroundColor: "#1e40af",
-        },
-        headerTintColor: "#ffffff",
-        headerTitleStyle: {
-          fontWeight: "700",
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t("tabs.upload"),
-          tabBarLabel: t("tabs.upload"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cloud-upload-outline" size={size} color={color as string} />
-          ),
-          headerTitle: "DocuElevate",
-        }}
-      />
-      <Tabs.Screen
-        name="files"
-        options={{
-          title: t("tabs.files"),
-          tabBarLabel: t("tabs.files"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text-outline" size={size} color={color as string} />
-          ),
-          headerTitle: t("files.title"),
-        }}
-      />
-      <Tabs.Screen
-        name="attention"
-        options={{
-          // Hidden on servers without /api/attention/summary.
-          href: supported ? undefined : null,
-          title: t("tabs.attention"),
-          tabBarLabel: t("tabs.attention"),
-          tabBarBadge: total > 0 ? total : undefined,
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="notifications-outline" size={size} color={color as string} />
-          ),
-          headerTitle: t("tabs.attention"),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: t("tabs.profile"),
-          tabBarLabel: t("tabs.profile"),
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-circle-outline" size={size} color={color as string} />
-          ),
-          headerTitle: t("tabs.profile"),
-        }}
-      />
-      {/* File detail screen – hidden from tab bar, accessed via navigation */}
-      <Tabs.Screen
-        name="file-detail"
-        options={{
-          href: null,
-          title: t("file_detail.title"),
-          headerTitle: t("file_detail.title"),
-        }}
-      />
-      <Tabs.Screen
-        name="metadata-edit"
-        options={{
-          href: null,
-          title: t("metadata.edit"),
-          headerTitle: t("metadata.edit"),
-        }}
-      />
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        // The new screens lead from one to the next, so "back" has to follow the way that was taken.
+        {...(isNew && { backBehavior: "history" as const })}
+        screenOptions={({ route }) => ({
+          tabBarActiveTintColor: isNew ? palette.blue : "#1e40af",
+          tabBarInactiveTintColor: isNew ? palette.muted : "#9ca3af",
+          tabBarStyle: { borderTopColor: "#e5e7eb", backgroundColor: "#ffffff" },
+          headerStyle: { backgroundColor: isNew ? "#ffffff" : "#1e40af" },
+          headerTintColor: isNew ? palette.ink : "#ffffff",
+          headerTitleStyle: { fontWeight: "700" },
+          ...(isNew && {
+            headerRight: route.name === "profile" ? undefined : () => <ProfileButton />,
+            headerLeft: WITH_BACK.includes(route.name) ? () => <BackButton /> : undefined,
+          }),
+        })}
+      >
+        {order.map((tabName) => (
+          <Tabs.Screen
+            key={tabName}
+            name={tabName}
+            options={{ ...options[tabName], ...(!shown.includes(tabName) && { href: null }) }}
+          />
+        ))}
+      </Tabs>
+      <InterfaceNotice />
+    </View>
   );
 }

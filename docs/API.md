@@ -3787,9 +3787,27 @@ Return basic profile information for the authenticated user.
   "display_name": "John Doe",
   "email": "john@example.com",
   "avatar_url": "https://www.gravatar.com/avatar/...",
-  "is_admin": false
+  "is_admin": false,
+  "preferred_language": "de",
+  "interface": "classic",
+  "interface_switchable": false
 }
 ```
+
+`interface` is `classic` or `next` and decides which screens the iPhone app shows. `interface_switchable` is `false` while
+`UI_INTERFACE_MODE` is `off`.
+
+### Data for the new screens of the app
+
+These endpoints return what the pages of the [new interface](NewInterface.md) show, limited to what the caller may see.
+All of them answer `404` while `UI_INTERFACE_MODE` is `off`.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/mobile/start` | One compartment per person with the newest letters, and one card per kind of open question |
+| `GET /api/mobile/questions` | Who letters of a shared intake are for, and letters that lack a page. `kind=page` puts those first |
+| `GET /api/mobile/tribe` | The compartments of a shared Tribe. `tribe=<id>` chooses another one of your own. Only admins see the storages of others |
+| `GET /api/mobile/letters?person=<id>` | The letters in one person's compartment, 30 per `page`; `404` for people outside your Tribes |
 
 ---
 
