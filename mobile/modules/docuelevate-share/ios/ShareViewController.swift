@@ -10,6 +10,8 @@ private let maxTotalBytes: Int64 = 100 * 1024 * 1024
 private func keychainGroup() -> String { Bundle.main.object(forInfoDictionaryKey: "DocuElevateKeychainAccessGroup") as? String ?? "org.docuelevate.shared" }
 private struct Credential: Decodable, Equatable { let baseURL: String; let token: String; let ownerID: String }
 private struct StagedFile { let index: Int; let url: URL; let name: String; let mime: String }
+/// The Tribe the person works in. The upload names it, so it goes exactly where the label says.
+private struct ChosenTribe { let id: String; let name: String; let personal: Bool }
 private struct UploadFailure { let file: StagedFile; let message: String }
 private struct StageError: Error { let message: String }
 /// The extension cannot read the app's in-app language choice, so it follows the device language.
@@ -27,9 +29,10 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
   private var acceptedCredential: Credential?
   private var session: URLSession?, currentTask: URLSessionUploadTask?, currentBody: URL?
   private var cancelled = false
+  private var tribe: ChosenTribe?, tribeAnswered = false, uploadWaits = false
   private let status = UILabel(), retry = UIButton(type: .system), cancel = UIButton(type: .system)
   private let spinner = UIActivityIndicatorView(style: .medium)
-  private let titleLabel = UILabel(), serverLabel = UILabel(), fileCard = UIView(), fileList = UIStackView()
+  private let titleLabel = UILabel(), serverLabel = UILabel(), tribeLabel = UILabel(), fileCard = UIView(), fileList = UIStackView()
 
   override func viewDidLoad() {
     #if DOCUELEVATE_SENTRY
@@ -49,6 +52,9 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     serverLabel.text = readCredential().flatMap { secureURL($0.baseURL)?.host }
     serverLabel.isHidden = serverLabel.text == nil
 
+    tribeLabel.font = .preferredFont(forTextStyle: .subheadline); tribeLabel.adjustsFontForContentSizeCategory = true
+    tribeLabel.textAlignment = .center; tribeLabel.numberOfLines = 0; tribeLabel.isHidden = true
+
     fileCard.backgroundColor = .secondarySystemGroupedBackground; fileCard.layer.cornerRadius = 12; fileCard.layer.cornerCurve = .continuous
     fileCard.clipsToBounds = true; fileCard.isHidden = true
     fileList.axis = .vertical; fileList.translatesAutoresizingMaskIntoConstraints = false; fileCard.addSubview(fileList)
@@ -63,7 +69,7 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     cancel.addTarget(self, action: #selector(cancelShare), for: .touchUpInside)
     retry.isHidden = true
 
-    let header = UIStackView(arrangedSubviews: [badge, titleLabel, serverLabel]); header.axis = .vertical; header.alignment = .center; header.spacing = 4
+    let header = UIStackView(arrangedSubviews: [badge, titleLabel, serverLabel, tribeLabel]); header.axis = .vertical; header.alignment = .center; header.spacing = 4
     header.setCustomSpacing(16, after: badge)
     let content = UIStackView(arrangedSubviews: [header, fileCard, spinner, status]); content.axis = .vertical; content.spacing = 24
     content.translatesAutoresizingMaskIntoConstraints = false
@@ -87,11 +93,41 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
       buttons.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
       buttons.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
     ])
-    guard readCredential() != nil else { fail(tr("Sign in to DocuElevate first, then share again.", "Bitte melde dich zuerst in der DocuElevate-App an und teile dann erneut.")); return }; stageItems()
+    guard let credential = readCredential() else { fail(tr("Sign in to DocuElevate first, then share again.", "Bitte melde dich zuerst in der DocuElevate-App an und teile dann erneut.")); return }
+    askForTribe(credential); stageItems()
   }
 
   @objc private func cancelShare() { cancelled = true; currentTask?.cancel(); session?.invalidateAndCancel(); removeCurrentBody(); cleanup(); extensionContext?.cancelRequest(withError: NSError(domain: "DocuElevate.Share", code: NSUserCancelledError)) }
+  /// Asks which Tribe is chosen while the files are prepared. The upload waits for the answer, at most five seconds.
+  /// Without one nothing is shown and the upload names no Tribe, so it stays in the personal space.
+  private func askForTribe(_ credential: Credential) {
+    guard let base = secureURL(credential.baseURL) else { tribeAnswered = true; return }
+    var request = URLRequest(url: base.appendingPathComponent("api/tribes/active"), timeoutInterval: 5)
+    request.httpShouldHandleCookies = false; request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
+    uploadSession().dataTask(with: request) { [weak self] data, response, _ in
+      DispatchQueue.main.async {
+        guard let self, !self.cancelled else { return }
+        self.showTribe((response as? HTTPURLResponse)?.statusCode == 200 ? self.chosenTribe(data) : nil); self.tribeAnswered = true
+        if self.uploadWaits { self.uploadWaits = false; self.startUpload() }
+      }
+    }.resume()
+  }
+  private func chosenTribe(_ data: Data?) -> ChosenTribe? {
+    guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let tribes = json["tribes"] as? [[String: Any]],
+          let active = tribes.first(where: { $0["active"] as? Bool == true }), let id = active["tribe_id"] as? String, let name = active["name"] as? String else { return nil }
+    return ChosenTribe(id: id, name: name, personal: active["personal"] as? Bool == true)
+  }
+  private func showTribe(_ chosen: ChosenTribe?) {
+    tribe = chosen; tribeLabel.isHidden = chosen == nil
+    tribeLabel.text = chosen.map { $0.personal ? tr("Stays with you: only you can see it.", "Bleibt bei dir: Nur du kannst es sehen.") : tr("Goes to \($0.name)", "Kommt zu \($0.name)") }
+  }
+  private func uploadSession() -> URLSession {
+    if let session { return session }
+    let created = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil); session = created
+    return created
+  }
   private func startUpload() {
+    guard tribeAnswered else { uploadWaits = true; spinner.startAnimating(); return }
     guard let credential = readCredential(), let base = secureURL(credential.baseURL) else { fail(tr("Your signed-in server is unavailable or is not an HTTPS URL.", "Der angemeldete Server ist nicht verfügbar oder keine HTTPS-Adresse.")); return }
     guard stagedBytes() <= maxTotalBytes else { fail(tr("Shared files exceed the 100 MB limit.", "Die geteilten Dateien sind zusammen größer als 100 MB.")); return }
     acceptedCredential = credential; failures = []; begin(files: staged, credential: credential, base: base)
@@ -179,8 +215,8 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     guard !cancelled else { return }; guard index < files.count else { finish(); return }; showProgress(index + 1, files.count); let file = files[index], boundary = "DocuElevate-\(UUID().uuidString)", body = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".multipart")
     do { try multipart(file, boundary, body) } catch { failures.append(UploadFailure(file: file, message: itemError(file.index, tr("could not be prepared for upload", "konnte nicht für den Upload vorbereitet werden")))); uploadNext(files, index + 1, credential, base); return }
     var request = URLRequest(url: base.appendingPathComponent("api/ui-upload")); request.httpMethod = "POST"; request.httpShouldHandleCookies = false; request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization"); request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type"); currentBody = body
-    if session == nil { session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil) }
-    currentTask = session?.uploadTask(with: request, fromFile: body) { [weak self] data, response, error in DispatchQueue.main.async { guard let self else { return }; self.removeCurrentBody(); self.currentTask = nil; guard !self.cancelled else { return }; if !self.accepted(data, response, error) { self.failures.append(UploadFailure(file: file, message: self.itemError(file.index, self.failureMessage(response, error)))) }; self.uploadNext(files, index + 1, credential, base) } }
+    if let tribe { request.setValue(tribe.id, forHTTPHeaderField: "X-DocuElevate-Tribe") }
+    currentTask = uploadSession().uploadTask(with: request, fromFile: body) { [weak self] data, response, error in DispatchQueue.main.async { guard let self else { return }; self.removeCurrentBody(); self.currentTask = nil; guard !self.cancelled else { return }; if !self.accepted(data, response, error) { self.failures.append(UploadFailure(file: file, message: self.itemError(file.index, self.failureMessage(response, error, data)))) }; self.uploadNext(files, index + 1, credential, base) } }
     currentTask?.resume()
   }
   private func finish() {
@@ -196,17 +232,26 @@ final class ShareViewController: UIViewController, URLSessionTaskDelegate {
     }
   }
   private func accepted(_ data: Data?, _ response: URLResponse?, _ error: Error?) -> Bool { guard error == nil, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode), let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let status = json["status"] as? String else { return false }; if status == "queued" { return !(json["task_id"] as? String ?? "").isEmpty }; return status == "duplicate" && json["duplicate_of"] is [String: Any] }
-  private func failureMessage(_ response: URLResponse?, _ error: Error?) -> String {
+  private func failureMessage(_ response: URLResponse?, _ error: Error?, _ data: Data? = nil) -> String {
     if error != nil { return tr("could not reach the server", "hat den Server nicht erreicht") }
     if let http = response as? HTTPURLResponse {
       let code = http.statusCode
       switch code {
+      case 402:
+        // The server says why in the person's language, for example that the plan has ended.
+        guard let reason = serverReason(data) else { return tr("was not accepted because of your plan (HTTP 402)", "wurde wegen deines Tarifs nicht angenommen (HTTP 402)") }
+        return tr("was not accepted: \(reason)", "wurde nicht angenommen: \(reason)")
       case 401, 403: return tr("was not accepted by the server (HTTP \(code)). Open the main DocuElevate app, sign in with upload permission, then retry.", "wurde vom Server abgelehnt (HTTP \(code)). Öffne die DocuElevate-App, melde dich mit Upload-Berechtigung an und versuche es erneut.")
       case 400, 415, 422: return tr("was rejected by the server (HTTP \(code)). Share a PDF or another supported document, then retry.", "wurde vom Server zurückgewiesen (HTTP \(code)). Teile ein PDF oder ein anderes unterstütztes Dokument und versuche es erneut.")
       default: return tr("was not accepted by the server (HTTP \(code))", "wurde vom Server nicht angenommen (HTTP \(code))")
       }
     }
     return tr("did not receive a valid server response", "erhielt keine gültige Antwort vom Server")
+  }
+  /// The server's explanation, without the final full stop that itemError adds.
+  private func serverReason(_ data: Data?) -> String? {
+    guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let detail = json["detail"] as? String, !detail.isEmpty else { return nil }
+    return detail.hasSuffix(".") ? String(detail.dropLast()) : detail
   }
   private func multipart(_ file: StagedFile, _ boundary: String, _ destination: URL) throws { FileManager.default.createFile(atPath: destination.path, contents: nil); let out = try FileHandle(forWritingTo: destination); defer { try? out.close() }; out.write(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(file.name)\"\r\nContent-Type: \(file.mime)\r\n\r\n".utf8)); let input = try FileHandle(forReadingFrom: file.url); defer { try? input.close() }; while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty { out.write(chunk) }; out.write(Data("\r\n--\(boundary)--\r\n".utf8)) }
   func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest _: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
@@ -341,6 +386,17 @@ private extension ShareViewController {
       let message = failureMessage(response, nil)
       guard message.contains("PDF"), message.contains("supported document") else { fatalError("HTTP \(status) rejection guidance is incomplete") }
     }
+    let paymentRequired = HTTPURLResponse(url: URL(string: "https://example.invalid/api/ui-upload")!, statusCode: 402, httpVersion: nil, headerFields: nil)!
+    let planEnded = try JSONSerialization.data(withJSONObject: ["detail": "Your Tribe has no active plan."])
+    guard itemError(0, failureMessage(paymentRequired, nil, planEnded)) == "Item 1 was not accepted: Your Tribe has no active plan.",
+          failureMessage(paymentRequired, nil, nil).contains("HTTP 402") else { fatalError("HTTP 402 does not show the reason of the server") }
+    let choice = try JSONSerialization.data(withJSONObject: ["tribes": [["tribe_id": "fam", "name": "Fam", "active": true, "personal": false], ["tribe_id": "own", "name": "Own", "active": false, "personal": true]]])
+    let noChoice = try JSONSerialization.data(withJSONObject: ["tribes": [["tribe_id": "fam", "name": "Fam", "active": false, "personal": false]]])
+    guard chosenTribe(choice)?.id == "fam", chosenTribe(noChoice) == nil, chosenTribe(nil) == nil else { fatalError("the chosen Tribe is not read correctly") }
+    showTribe(chosenTribe(choice))
+    guard tribeLabel.text == "Goes to Fam", !tribeLabel.isHidden else { fatalError("the chosen Tribe is not shown") }
+    showTribe(nil)
+    guard tribeLabel.isHidden else { fatalError("All Tribes must show nothing") }
     let rawEMLMessage = rawEMLGuard(0).message
     guard rawEMLMessage.contains("raw .eml files"), rawEMLMessage.contains("mail text"), rawEMLMessage.contains("PDF attachment"), rawEMLMessage.contains("print the mail as PDF") else { fatalError("raw .eml guidance is incomplete") }
     guard isRawEML(URL(fileURLWithPath: "/tmp/file_URL"), "message.eml"), isRawEML(URL(fileURLWithPath: "/tmp/message.eml"), nil), !isRawEML(URL(fileURLWithPath: "/tmp/file_URL"), "message.pdf") else { fatalError("raw .eml source-name guard is invalid") }

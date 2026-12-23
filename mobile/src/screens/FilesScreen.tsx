@@ -15,6 +15,8 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { TribeNote } from "../components/TribeChoice";
+import { useTribes } from "../context/TribeContext";
 import type { FileRecord } from "../services/api";
 import api from "../services/api";
 import { useLocale, t } from "../i18n";
@@ -79,6 +81,9 @@ export default function FilesScreen() {
   // Skip the focus refresh on the first focus: the mount effect loads already.
   const focusedOnceRef = useRef(false);
   const searchQueryRef = useRef("");
+  const { chosen } = useTribes();
+  const tribeId = chosen?.id ?? null;
+  const shownTribeRef = useRef(tribeId);
   // Which search answered page 1 of the current query, so later pages ask the same one.
   const searchModeRef = useRef<"fulltext" | "filename">("fulltext");
   // Only the newest request may update the list (typing fires several searches).
@@ -150,6 +155,14 @@ export default function FilesScreen() {
       void fetchFiles(1, true, searchQueryRef.current);
     }, [fetchFiles])
   );
+
+  // Another Tribe was chosen, here or on the web: the list belongs to the previous one.
+  useEffect(() => {
+    if (shownTribeRef.current === tribeId) return;
+    shownTribeRef.current = tribeId;
+    setPage(1);
+    void fetchFiles(1, true, searchQueryRef.current);
+  }, [tribeId, fetchFiles]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -253,6 +266,7 @@ export default function FilesScreen() {
           </Pressable>
         )}
       </View>
+      <TribeNote about="list" />
 
       <FlatList
         style={styles.list}

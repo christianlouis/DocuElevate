@@ -329,6 +329,16 @@
     "rejected_too_large": "file is too large",
     "rejected_more": "and {count} more"
   },
+  "tribe": {
+    "choose": "Tribe you work in",
+    "choose_text": "Applies on the web too. New uploads go there, and lists and search show only its documents. With “All Tribes” you see everything, and uploads stay with you.",
+    "all": "All Tribes",
+    "upload_note": "Goes to {tribe}. Once it is processed, the members can see it, unless it is private.",
+    "upload_personal": "Stays with you: only you can see it.",
+    "list_note": "Only documents from {tribe} are shown.",
+    "change": "Opens your profile, where you can choose another Tribe",
+    "folders_personal": "Documents from phone folders stay with you and do not go to the chosen Tribe."
+  },
   "next": {
     "load_failed": "This could not be loaded.",
     "tab_post": "Post",

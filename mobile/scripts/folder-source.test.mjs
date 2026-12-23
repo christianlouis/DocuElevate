@@ -344,3 +344,16 @@ test("uploads of all folders share one system activity that ends with the last f
   assert.deepEqual(calls.runs.filter(([kind]) => kind !== "update"), [["begin", true], ["end"]]);
   assert.deepEqual(calls.runs.at(-2), ["update", 9, 10]);
 });
+
+test("a plan that takes in nothing stops the run and tells why, and the files are tried again later", async () => {
+  const fake = fakeDeps({ entries: [] });
+  let tries = 0;
+  fake.deps.upload = async () => {
+    tries += 1;
+    throw Object.assign(new Error("No plan"), { status: 402 });
+  };
+  await assert.rejects(folder.uploadEntries(fake.deps, [entry("a.pdf"), entry("b.pdf")]), /No plan/);
+  assert.equal(tries, 1);
+  assert.equal(fake.calls.discarded.length, 1);
+  assert.deepEqual(fake.state.seen, {});
+});

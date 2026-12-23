@@ -3022,7 +3022,7 @@ async def ui_upload(
 
         tier_id = get_user_tier_id(db, upload_owner_id)
         try:
-            check_upload_allowed(db, upload_owner_id, tier_id)
+            check_upload_allowed(db, upload_owner_id, tier_id, locale=detect_language(request))
         except QuotaExceeded as qe:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,

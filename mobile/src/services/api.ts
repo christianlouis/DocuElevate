@@ -16,6 +16,7 @@ import {
 } from "../utils/attention";
 import type { LettersData, Mark, QuestionsData, StartData, TribeData } from "../next/types";
 import { mapQuestions, type QuestionList } from "../utils/conversation";
+import { mapTribeChoice, NO_CHOICE, type TribeChoice } from "../utils/tribes";
 import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
@@ -37,6 +38,9 @@ export const SECURE_STORE_OWNER_ID_KEY = "de_owner_id";
 export const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
 };
+
+/** Names the Tribe this app shows; the server limits uploads, lists and search to it (app/utils/active_tribe.py). */
+const TRIBE_HEADER = "X-DocuElevate-Tribe";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -203,6 +207,7 @@ export interface FileDetail {
 class DocuElevateAPI {
   private baseUrl: string = "";
   private csrfByOrigin: Record<string, string> = {};
+  private shownTribe: string | null = null;
 
   async init(baseUrl: string): Promise<void> {
     this.baseUrl = baseUrl.replace(/\/$/, "");
@@ -241,13 +246,21 @@ class DocuElevateAPI {
   private async request<T>(
     method: string,
     path: string,
-    options?: { body?: unknown; formData?: FormData; public?: boolean; headers?: Record<string, string> }
+    options?: {
+      body?: unknown;
+      formData?: FormData;
+      public?: boolean;
+      headers?: Record<string, string>;
+      /** Do not limit this request to the chosen Tribe. */
+      allTribes?: boolean;
+    }
   ): Promise<T> {
     const token = options?.public ? null : await this.getToken();
     const headers: Record<string, string> = { ...options?.headers };
 
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
+      if (this.shownTribe && !options?.allTribes) headers[TRIBE_HEADER] = this.shownTribe;
     }
 
     if (options?.public && method !== "GET" && this.csrfByOrigin[this.baseUrl]) {
@@ -368,11 +381,38 @@ class DocuElevateAPI {
   }
 
   // -------------------------------------------------------------------------
+  // The Tribe to work in (#1843)
+  // -------------------------------------------------------------------------
+
+  /** The Tribe the screens show from now on; null for all. Uploads, lists and search follow it. */
+  showTribe(id: string | null): void {
+    this.shownTribe = id;
+  }
+
+  /** The Tribes to choose from. Nothing to choose on older servers and for members without their own sign-in. */
+  async getTribeChoice(lang: string): Promise<TribeChoice> {
+    try {
+      return mapTribeChoice(await this.request("GET", "/api/tribes/active", { headers: { "Accept-Language": lang } }));
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return NO_CHOICE;
+      throw err;
+    }
+  }
+
+  /** Save the Tribe to work in for the account, here and on the web; null for all. */
+  async chooseTribe(id: string | null, lang: string): Promise<TribeChoice> {
+    return mapTribeChoice(
+      await this.request("PUT", "/api/tribes/active", { body: { tribe_id: id }, headers: { "Accept-Language": lang } })
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Files
   // -------------------------------------------------------------------------
 
-  /** Upload a file for processing. */
-  async uploadFile(uri: string, filename: string, mimeType?: string): Promise<UploadResponse> {
+  /** Upload a file for processing. It goes to the Tribe the screens show when this is called. */
+  async uploadFile(uri: string, filename: string, mimeType?: string, lang?: string): Promise<UploadResponse> {
+    const tribe = this.shownTribe;
     // Not through fetch: expo/fetch (the global fetch since SDK 58) cannot send
     // a file from a URI in FormData.  See fileUpload.ts.
     const token = await this.getToken();
@@ -381,7 +421,11 @@ class DocuElevateAPI {
       fileUri: uri,
       filename,
       mimeType,
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(tribe ? { [TRIBE_HEADER]: tribe } : {}),
+        ...(lang ? { "Accept-Language": lang } : {}),
+      },
     });
   }
 
@@ -408,7 +452,10 @@ class DocuElevateAPI {
     return answer.files ?? [];
   }
 
-  /** Upload one file into a bulk upload batch. */
+  /**
+   * Upload one file into a bulk upload batch. Without the chosen Tribe on purpose: phone folders send by themselves,
+   * also in the background, so like mailboxes and watched folders they stay in the personal space.
+   */
   async uploadToBatch(
     batchId: string,
     clientId: string,
@@ -428,6 +475,13 @@ class DocuElevateAPI {
       parameters: { batch_id: batchId, client_id: clientId, sha256 },
       onSent,
     });
+  }
+
+  /** Find an own upload by its name, also after another Tribe was chosen. */
+  async findUpload(filename: string): Promise<FileRecord | undefined> {
+    const url = `/api/files?page=1&per_page=5&search=${encodeURIComponent(filename)}`;
+    const data = await this.request<{ files: FileRecord[] }>("GET", url, { allTribes: true });
+    return data.files.find((file) => file.original_filename === filename);
   }
 
   /** List recently processed files, optionally filtered by filename search. */

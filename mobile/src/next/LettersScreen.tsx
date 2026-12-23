@@ -3,6 +3,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { TribeNote } from "../components/TribeChoice";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
 import { userMessage } from "../utils/errors";
@@ -53,10 +54,13 @@ function Compartment({ person }: { person: string }) {
       keyExtractor={(letter) => String(letter.file_id)}
       onEndReached={() => void loadMore()}
       ListHeaderComponent={
-        <View style={[styles.head, { backgroundColor: paper }]}>
-          <Text style={[styles.heading, { color: ink }]} accessibilityRole="header">
-            {data.person.name}
-          </Text>
+        <View>
+          <View style={[styles.head, { backgroundColor: paper }]}>
+            <Text style={[styles.heading, { color: ink }]} accessibilityRole="header">
+              {data.person.name}
+            </Text>
+          </View>
+          <TribeNote about="list" />
         </View>
       }
       ListEmptyComponent={<Text style={styles.empty}>{t("next.compartment_nothing")}</Text>}

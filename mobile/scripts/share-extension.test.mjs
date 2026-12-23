@@ -144,3 +144,10 @@ test("share and action extensions activate for any data attachment (PDF data, ph
   assert.match(infoPlist, /UTI-CONFORMS-TO &quot;public\.url&quot;/);
   assert.match(swift, /providers\.count <= maxItems/);
 });
+
+test("the share screen shows the chosen Tribe and the upload names exactly that one", () => {
+  assert.match(swift, /appendingPathComponent\("api\/tribes\/active"\), timeoutInterval: 5/);
+  assert.match(swift, /if let tribe \{ request\.setValue\(tribe\.id, forHTTPHeaderField: "X-DocuElevate-Tribe"\) \}/);
+  assert.match(swift, /guard tribeAnswered else \{ uploadWaits = true;/);
+  assert.match(swift, /case 402:[\s\S]*?serverReason\(data\)/);
+});

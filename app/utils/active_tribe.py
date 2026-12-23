@@ -19,10 +19,14 @@ from sqlalchemy.orm import Query, Session
 from app.config import settings
 from app.models import QUARANTINE_TRIBE_ID, FileRecord, Tribe, TribeMembership, UserProfile
 from app.utils.i18n import translate
+from app.utils.token_scopes import is_limited_token
 from app.utils.tribe_scope import ensure_personal_scope, personal_tribe_id, tribe_display_name
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
+
+#: Sent by apps that show the chosen Tribe on their screens: the id of the Tribe shown, nothing for "all Tribes".
+SHOWN_TRIBE_HEADER = "X-DocuElevate-Tribe"
 
 
 def is_member(db: Session, tribe_id: str | None, user_id: str | None) -> bool:
@@ -51,19 +55,35 @@ def chosen_tribe_id(db: Session, owner_id: str | None) -> str | None:
 
 
 def _has_token(request: Request) -> bool:
-    """Return whether an app or a script calls with a token.
-
-    They do not show the chosen Tribe yet (#1843), so for them nothing is left out and nothing is shared unseen.
-    """
+    """Return whether an app or a script calls with a token."""
     if getattr(request.state, "api_token_user", None):
         return True
     return request.headers.get("authorization", "").lower().startswith("bearer ")
 
 
+def _shown_tribe(db: Session, request: Request) -> str | None:
+    """Return the Tribe the calling app shows on its screens (#1843), or ``None`` for all.
+
+    The app names the Tribe it shows instead of relying on the stored choice. That choice may have changed on the web
+    a moment ago, and an upload must never go to other people than the label says. Scripts and older apps show nothing
+    and send nothing, so for them nothing is left out and nothing is shared unseen. A token with limited scopes was
+    not made for sharing with a Tribe, so the header changes nothing for it.
+    """
+    shown = request.headers.get(SHOWN_TRIBE_HEADER)
+    if not shown or is_limited_token(request):
+        return None
+    owner_id = get_current_owner_id(request)
+    if owner_id and (shown == personal_tribe_id(owner_id) or is_member(db, shown, owner_id)):
+        return shown
+    return None
+
+
 def tribe_in_view(db: Session, request: Request) -> str | None:
     """Return the Tribe that lists, search and uploads of this request are limited to, or ``None`` for all."""
-    if not settings.multi_user_enabled or _has_token(request):
+    if not settings.multi_user_enabled:
         return None
+    if _has_token(request):
+        return _shown_tribe(db, request)
     return choice_of_request(db, request, get_current_owner_id(request))
 
 
