@@ -70,7 +70,7 @@ def stack_letters(
                 "waiting": waiting,
                 "missing": count,
                 "missing_page": number,
-                "path": f"/tribe/{record.tribe_id}/inbox" if waiting else f"/files/{file_id}",
+                "inbox": str(record.tribe_id) if waiting else "",
             }
         )
     return letters

@@ -168,7 +168,7 @@ class TestLetters:
         assert (letters[0]["missing"], letters[0]["missing_page"]) == (1, 2)
         assert letters[1]["waiting"] is True
         assert letters[1]["people"] == []
-        assert letters[1]["path"] == "/tribe/sonntag/inbox"
+        assert letters[1]["inbox"] == "sonntag"
 
     @pytest.mark.parametrize(
         ("status", "detail", "expected"),
