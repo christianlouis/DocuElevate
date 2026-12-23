@@ -25,6 +25,7 @@ from app.services.account_deletion import deletion_blocked
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_SPLIT,
+    LATER_DAYS,
     OPEN_WEB,
     STATE_OPEN,
     NotAllowed,
@@ -34,6 +35,7 @@ from app.utils.attention_items import (
     is_reversible,
     options_of,
     undo_answer,
+    without_later,
 )
 from app.utils.protection import effective_level, rank
 
@@ -86,13 +88,14 @@ def answers_by_link(item: AttentionItem) -> list[dict[str, str]]:
     """
     if item.kind == KIND_AGENT_QUESTION and context_of(item).get("tax_item_id"):
         return []
-    return [option for option in options_of(item) if option["key"] != OPEN_WEB]
+    return [option for option in without_later(options_of(item)) if option["key"] != OPEN_WEB]
 
 
-def issue_answer_link(db: Session, item: AttentionItem, recipient_owner_id: str) -> str:
+def issue_answer_link(db: Session, item: AttentionItem, recipient_owner_id: str, *, commit: bool = True) -> str:
     """Create a link with which *recipient_owner_id* can answer *item*, and return its full address.
 
-    Raises :class:`NotAllowed` when this person may not answer the item, or not by link. Commits.
+    Raises :class:`NotAllowed` when this person may not answer the item, or not by link. Commits,
+    unless the caller does so once its message went out.
     """
     if not can_answer(db, item, recipient_owner_id) or not answers_by_link(item):
         raise NotAllowed("no answer link for this person and question")
@@ -105,7 +108,8 @@ def issue_answer_link(db: Session, item: AttentionItem, recipient_owner_id: str)
             expires_at=_now() + dt.timedelta(days=LINK_DAYS),
         )
     )
-    db.commit()
+    if commit:
+        db.commit()
     return f"{base_url()}/a/{token}"
 
 
@@ -147,7 +151,7 @@ def answer(db: Session, token: str, answer_key: str) -> tuple[AttentionItem, dic
     if found is None:
         return None
     link, item = found
-    if answer_key not in {option["key"] for option in answers_by_link(item)}:
+    if answer_key not in {option["key"] for option in answers_by_link(item)} | set(LATER_DAYS):
         return None
     claimed = (
         db.query(AttentionAnswerLink)

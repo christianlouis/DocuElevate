@@ -13,8 +13,8 @@ from sqlalchemy.orm import Session
 from app.middleware.audit_log import get_client_ip
 from app.middleware.rate_limit import require_answer_link_rate_limit
 from app.models import AttentionAnswerLink, AttentionItem, FileRecord, UserProfile
-from app.utils import answer_links
-from app.utils.attention_items import OPEN_WEB, AttentionError, describe, is_sensitive, web_url
+from app.utils import answer_links, notification_plan
+from app.utils.attention_items import OPEN_WEB, AttentionError, describe, is_sensitive, later_options, web_url
 from app.utils.audit_service import record_event
 from app.utils.i18n import detect_language, translate
 from app.utils.log_masking import install_access_log_filter
@@ -83,6 +83,7 @@ def _question_page(
         hidden=hidden,
         agent_name=item.agent_name,
         answers=answers,
+        later=later_options(locale),
         preselected=preselected if preselected in allowed else None,
         web_url=web_url(item) if hidden or any(option["key"] == OPEN_WEB for option in options) else None,
         parts=answer_links.preview_pages(db, item),
@@ -132,7 +133,8 @@ def give_answer(
         return _closed(request)
     item, _result, reversible = done
     locale = _locale(request, db, owner_id)
-    label = next((o["label"] for o in describe(db, item, locale)[1] if o["key"] == answer_key), answer_key)
+    answers = [*describe(db, item, locale)[1], *later_options(locale)]
+    label = next((o["label"] for o in answers if o["key"] == answer_key), answer_key)
     _audit(db, request, "attention_answered", owner_id, item, answer_key)
     return _page(
         request, "done", locale, token=token, proof=answer_links.csrf_proof(token), answer=label, reversible=reversible
@@ -152,6 +154,49 @@ def take_back(
         return _closed(request)
     _audit(db, request, "attention_answer_undone", str(found[0].owner_id), item, None)
     return _question_page(request, db, token, found, problem="undone")
+
+
+def _stop_page(request: Request, db: Session, token: str, *, stopped: bool, status_code: int = 200) -> Any:
+    plan = notification_plan.plan_by_stop_token(db, token)
+    if plan is None:
+        return _closed(request)
+    return _page(
+        request,
+        "mail_stopped" if stopped else "mail_stop",
+        notification_plan.language_of(db, str(plan.owner_id)),
+        status_code,
+        token=token,
+        proof=answer_links.csrf_proof(token),
+    )
+
+
+@router.get("/a/{token}/mail", include_in_schema=False)
+def ask_to_stop_mail(token: str, request: Request, db: Session = Depends(get_db)) -> Any:
+    """Ask whether the daily mail should end; the link is in every such mail. Changes nothing."""
+    return _stop_page(request, db, token, stopped=False)
+
+
+@router.post("/a/{token}/mail", include_in_schema=False)
+def stop_mail(
+    token: str, request: Request, csrf_token: str = Form("", max_length=128), db: Session = Depends(get_db)
+) -> Any:
+    """Switch the daily mail off, also for people who cannot sign in."""
+    plan = notification_plan.plan_by_stop_token(db, token)
+    if plan is not None and not answer_links.is_csrf_proof(token, csrf_token):
+        return _stop_page(request, db, token, stopped=False, status_code=403)
+    if plan is not None and plan.digest_enabled:
+        plan.digest_enabled = False
+        db.commit()
+        record_event(
+            db,
+            action="daily_mail_stopped",
+            user=str(plan.owner_id),
+            resource_type="notification_plan",
+            resource_id=str(plan.id),
+            ip_address=get_client_ip(request),
+            details={"channel": "mail"},
+        )
+    return _stop_page(request, db, token, stopped=True)
 
 
 @router.get("/a/{token}/page/{page}", include_in_schema=False)

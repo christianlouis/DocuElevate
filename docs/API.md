@@ -847,7 +847,12 @@ Items that were open before this existed are created by the Celery task
 
 **GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
 person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
-`options` (`key`, `label`), `agent_may_answer`, `due_at`, `state` and `url`.
+`options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
+`still_open_since` (set once an unanswered question came back).
+
+Every question also takes `later_1d`, `later_3d` and `later_7d`: they hide it for that long and keep it open. An
+unanswered question comes back after 3 days, then after 7 days, then every 14 days (#1635). Coming back never
+changes the document: nothing is retried, split, assigned or handed to someone else.
 
 **POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
 `result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
@@ -864,9 +869,16 @@ one-way notifiers use it; `app.utils.answer_links.issue_answer_link(db, item, re
 - Opening it changes nothing, because mail programs open links on their own. `?o=<key>` highlights an answer.
 - Private documents and those from protection level D1 on are not named; the page offers the sign-in instead.
   Page pictures of a split proposal appear up to level C only.
-- Answers to `review`, `split` and `fact_due` can be taken back on the confirmation page for 24 hours.
+- Answers to `review`, `split` and `fact_due` and every "remind me later" can be taken back on the confirmation page
+  for 24 hours.
 - Unknown, expired, used and settled links all get the same page. The page creates no session.
 - `open_web` and questions about tax entries need a sign-in.
+
+#### Delivery plan
+
+**GET** and **PUT** `/api/user-notifications/plan` read and set when open questions reach the signed-in person:
+`{"digest_enabled": true, "digest_hour": 7, "quiet_from": null, "quiet_to": null, "push_enabled": true}`. Hours are
+0 to 23 in `REMINDER_TIME_ZONE`. See [Questions by mail and push](NotificationsSetup.md#questions-by-mail-and-push).
 
 ### Questions from assistants
 

@@ -63,7 +63,7 @@ APPLE_CALLBACK_PATH = "/social-callback/apple"
 
 #: Pages that answer one question from a link (#1586). They must not create a session, so they check a CSRF token of
 #: their own that is derived from the secret in the address (``app.views.answer_link``).
-ANSWER_LINK_PATH = re.compile(r"/a/[A-Za-z0-9_-]{1,128}(/undo|/page/\d+)?")
+ANSWER_LINK_PATH = re.compile(r"/a/[A-Za-z0-9_-]{1,128}(/undo|/mail|/page/\d+)?")
 
 
 class CSRFMiddleware(BaseHTTPMiddleware):

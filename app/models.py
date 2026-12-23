@@ -1171,6 +1171,9 @@ class AttentionItem(Base):
     context = Column(Text, nullable=True)
     due_at = Column(DateTime(timezone=True), nullable=True)
     snooze_until = Column(DateTime(timezone=True), nullable=True)
+    # When an unanswered question comes back (#1635); NULL = three days after it was asked.
+    resurface_at = Column(DateTime(timezone=True), nullable=True)
+    resurface_count = Column(Integer, nullable=False, default=0, server_default="0")
     state = Column(String(12), nullable=False, default="open", server_default="open")
     answer_key = Column(String(100), nullable=True)
     answered_by = Column(String(255), nullable=True)
@@ -1186,6 +1189,29 @@ class AttentionItem(Base):
         Index("ix_attention_items_owner_state", "owner_id", "state"),
         Index("uq_attention_items_owner_agent_key", "owner_id", "agent_key", unique=True),
     )
+
+
+class NotificationPlan(Base):
+    """When and how one person hears about open questions (#1587); no row means the defaults.
+
+    Hours are local hours of the instance time zone. ``quiet_from`` = ``quiet_to`` or NULL means no quiet hours.
+    ``last_round_at`` is the last daily round: it keeps mail and push to one a day and tells which questions are new.
+    ``seen_language`` is the language of the person's last visit, for people who never chose one.
+    """
+
+    __tablename__ = "notification_plans"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=False, unique=True, index=True)
+    digest_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    digest_hour = Column(Integer, nullable=False, default=7, server_default="7")
+    quiet_from = Column(Integer, nullable=True)
+    quiet_to = Column(Integer, nullable=True)
+    push_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    seen_language = Column(String(10), nullable=True)
+    last_round_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 
 
 class AttentionAnswerLink(Base):

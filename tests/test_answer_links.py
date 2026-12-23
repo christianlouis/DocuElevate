@@ -244,7 +244,7 @@ def test_undo_restores_the_source(client: TestClient, db: Session) -> None:  # n
         (review_token, "ok"),
         (_token(db, split_item), "wrong"),
         (_token(db, fact_item), "done"),
-        (_token(db, fact_item), "remind_3d"),
+        (_token(db, fact_item), "later_3d"),
     ):
         assert "Undo" in _post(client, token, key).text
         page = _post(client, token, "", "/undo")

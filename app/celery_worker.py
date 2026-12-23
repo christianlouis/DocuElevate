@@ -21,6 +21,7 @@ from app.tasks.agent_sidecar import (  # noqa: F401
 from app.tasks.app_welcome import send_due_app_codes  # noqa: F401
 from app.tasks.archive_sort import run_archive_sort  # noqa: F401
 from app.tasks.attention_backfill import backfill_attention_items  # noqa: F401
+from app.tasks.attention_digest import send_attention_digests  # noqa: F401
 from app.tasks.automation_tasks import deliver_automation_hook_task  # noqa: F401
 from app.tasks.backup_tasks import cleanup_old_backups, create_backup, verify_backup_restore  # noqa: F401
 from app.tasks.bank_consents import fetch_all_bank_consents, fetch_bank_consent  # noqa: F401
@@ -186,6 +187,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.fact_reminders.send_fact_reminders",
         "schedule": crontab(minute="10"),
         "options": {"expires": 3000},
+    },
+    # Open questions (#1587): hourly after the dates above; each person's own hour decides, once a day.
+    "send-attention-digests": {
+        "task": "app.tasks.attention_digest.send_attention_digests",
+        "schedule": crontab(minute="15"),
+        "options": {"expires": 2400},
     },
     "send-receipt-reminders": {
         "task": "app.tasks.receipt_reminders.send_receipt_reminders",

@@ -130,6 +130,25 @@ def _hydrate_language_from_db(request: Request, session_user: object) -> None:
         db.close()
 
 
+def _remember_language(request: Request, session_user: object) -> None:
+    """Note once per session and language what the person reads, so that mails come in the same one (#1587)."""
+    from app.utils.notification_plan import remember_language
+    from app.utils.user_scope import get_current_owner_id
+
+    locale = detect_language(request)
+    if request.session.get("language_noted") == locale:
+        return
+    request.session["language_noted"] = locale
+    owner_id = get_current_owner_id(request)
+    if not owner_id:
+        return
+    try:
+        with SessionLocal() as db:
+            remember_language(db, owner_id, locale)
+    except Exception as exc:  # noqa: BLE001 - the page must not fail because of it
+        logger.debug("Could not note the language: %s", type(exc).__name__)
+
+
 def _hydrate_ui_prefs_from_db(request: Request, session_user: object) -> None:
     """Load the account's design, colour scheme and upload diagnostics switch into the session (once per session).
 
@@ -259,6 +278,7 @@ def _inject_global_context(ctx: dict) -> None:
                 ctx["ui_account_design"] = account_design
             if account_scheme in ("light", "dark", "system"):
                 ctx["ui_account_color_scheme"] = account_scheme
+            _remember_language(req, session_user)
             ctx.setdefault("show_upload_diagnostics", req.session.get("ui_upload_diagnostics") is True)
             ctx.setdefault("ui_signed_in", True)
 
