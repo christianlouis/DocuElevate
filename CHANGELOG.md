@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- **eval**: Add a workflow that measures the quality set by hand
+  ([#1857](https://github.com/christianlouis/DocuElevate/pull/1857),
+  [`ee96b34`](https://github.com/christianlouis/DocuElevate/commit/ee96b34244db616fc4920396b9a07039f29af132))
+
+
 ## v0.276.13 (2026-12-23)
 
 ### Features
