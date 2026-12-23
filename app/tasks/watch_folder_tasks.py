@@ -26,6 +26,7 @@ from app.config import settings
 from app.tasks.convert_to_pdf import convert_to_pdf
 from app.tasks.process_document import process_document
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, EINVOICE_EXTENSIONS
+from app.utils.tribe_subscriptions import closed_reason
 from app.utils.workdir_capacity import intake_allowed
 
 logger = logging.getLogger(__name__)
@@ -2238,6 +2239,8 @@ def _pull_user_integration_watch_folders() -> dict:
             logger.info("Processing %d WATCH_FOLDER UserIntegration(s)", len(integrations))
             total_files = 0
             for integ in integrations:
+                if closed_reason(integ.owner_id, integ.id, db):
+                    continue  # the plan ended: the files stay where they are until it runs again (#1504)
                 try:
                     cfg = _json.loads(integ.config) if integ.config else {}
                     delete_after = _watch_source_delete_enabled(cfg)

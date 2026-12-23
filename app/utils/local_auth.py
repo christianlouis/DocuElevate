@@ -241,6 +241,16 @@ def _small(text: str) -> str:
     return f'<p style="color:#46566f;font-size:14px;margin:0 0 8px;">{text}</p>'
 
 
+def send_plan_mail(email: str, title: str, body: str, button: str, locale: str) -> None:
+    """Send a mail about the plan of a Tribe, with a button to the plan page (#1504)."""
+    base = (settings.public_base_url or f"https://{settings.external_hostname}").rstrip("/")
+    url = f"{base}/account/plan"
+    content = f"<p>{html.escape(body)}</p>{_mail_button(html.escape(url), html.escape(button))}"
+    _smtp_send(
+        title, _mail_html(heading=html.escape(title), content=content, art="", lang=locale), f"{body}\n\n{url}", email
+    )
+
+
 def send_tribe_invitation_email(
     email: str,
     tribe_name: str,

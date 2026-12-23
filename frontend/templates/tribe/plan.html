@@ -12,7 +12,7 @@
   {% if package.free_of_charge %}
   {{ ui.alert(_("tribe_plan.free_of_charge"), tone="success") }}
   {% elif package.status == "ended" %}
-  {{ ui.alert(_("tribe_plan.upload_ended"), tone="warning") }}
+  {{ ui.alert(_("tribe_plan.ended_hint"), tone="info") }}
   {% elif package.status == "trial" and trial_ends_at %}
   {{ ui.alert(_("tribe_plan.trial_until", date=format_date_l10n(trial_ends_at, short=True)), tone="info") }}
   {% endif %}
