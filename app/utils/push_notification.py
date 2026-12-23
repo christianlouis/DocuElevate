@@ -31,6 +31,7 @@ def send_expo_push_notification(
     data: dict[str, Any] | None = None,
     sound: str = "default",
     badge: int | None = None,
+    category_id: str | None = None,
 ) -> list[dict[str, Any]]:
     """Send a push notification to one or more Expo push tokens.
 
@@ -42,6 +43,7 @@ def send_expo_push_notification(
               (available in the app via ``notification.request.content.data``).
         sound: Notification sound.  Use ``"default"`` or ``None`` for silent.
         badge: iOS badge count.  Pass ``0`` to clear.
+        category_id: Set of action buttons the app registered under this name.
 
     Returns:
         List of Expo push receipt dicts (one per token).
@@ -66,6 +68,8 @@ def send_expo_push_notification(
                 msg["data"] = data
             if badge is not None:
                 msg["badge"] = badge
+            if category_id:
+                msg["categoryId"] = category_id
             messages.append(msg)
 
         try:
@@ -97,6 +101,7 @@ def send_push_to_owner(
     title: str,
     body: str,
     data: dict[str, Any] | None = None,
+    category_id: str | None = None,
 ) -> None:
     """Look up all active push tokens for *owner_id* and send them a notification.
 
@@ -133,4 +138,4 @@ def send_push_to_owner(
         return
 
     logger.info("Sending push notification to %d device(s) for owner_id=%s", len(tokens), owner_id)
-    send_expo_push_notification(tokens=tokens, title=title, body=body, data=data)
+    send_expo_push_notification(tokens=tokens, title=title, body=body, data=data, category_id=category_id)

@@ -2,7 +2,8 @@
 
 The feed is an iCalendar file (RFC 5545) of the owner's open facts that have a date.  Calendar apps cannot log in, so
 the secret in the URL is the only authentication.  Only its hash is stored.  The feed holds no document text, no IBAN
-and no file name: label, amount, correspondent and a link to the document page (which needs a login).
+and no file name: label, amount, correspondent, a link to the document page (which needs a login) and a link that marks
+this one date done without a login (#1589, see :mod:`app.utils.calendar_answers`).
 """
 
 from __future__ import annotations
@@ -18,6 +19,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import CalendarFeedToken, DocumentFact, FileRecord
+from app.utils.calendar_answers import answer_label_key, answer_url
+from app.utils.i18n import translate
+from app.utils.notification_plan import language_of
 from app.utils.upcoming import _correspondent
 
 logger = logging.getLogger(__name__)
@@ -96,7 +100,9 @@ def _amount(fact: DocumentFact) -> str:
     return f"{fact.amount_cents / 100:.2f} {fact.currency or ''}".strip()
 
 
-def _event(fact: DocumentFact, record: FileRecord, base_url: str, stamp: str) -> list[str]:
+def _event(
+    fact: DocumentFact, record: FileRecord, base_url: str, stamp: str, answer: tuple[CalendarFeedToken, str] | None
+) -> list[str]:
     due = fact.due_date
     if due is None:
         return []
@@ -113,6 +119,9 @@ def _event(fact: DocumentFact, record: FileRecord, base_url: str, stamp: str) ->
     correspondent = _correspondent(record)
     if correspondent:
         description.append(correspondent)
+    if answer is not None:
+        feed, locale = answer
+        description.append(f"{translate(answer_label_key(fact), locale)}: {answer_url(feed, fact, base_url)}")
     description.append(f"{base_url}/files/{record.id}")
     lines.append(f"DESCRIPTION:{escape_text(chr(10).join(description))}")
     lines.append(f"URL:{base_url}/files/{record.id}")
@@ -145,8 +154,10 @@ def build_ics(db: Session, owner_id: str, base_url: str, now: dt.datetime | None
         "X-WR-CALNAME:DocuElevate",
         "REFRESH-INTERVAL;VALUE=DURATION:PT12H",
     ]
+    feed = db.query(CalendarFeedToken).filter(CalendarFeedToken.owner_id == owner_id).first()
+    answer = (feed, language_of(db, owner_id)) if feed is not None else None
     for fact, record in rows:
-        lines.extend(_event(fact, record, base_url, stamp))
+        lines.extend(_event(fact, record, base_url, stamp, answer))
     from app.utils.receipt_session import calendar_lines
 
     lines.extend(calendar_lines(db, owner_id, base_url, stamp, now.date()))  # monthly receipts session (#1620)

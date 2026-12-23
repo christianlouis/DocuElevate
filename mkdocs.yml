@@ -46,6 +46,7 @@ nav:
       - Fujitsu ScanSnap: howto/SnapScanSetup.md
       - Watched Folder: howto/WatchedFolderSetup.md
       - Email Ingestion: howto/EmailIngestion.md
+      - Answer Questions from Your Own Channel: howto/AnswerFromYourOwnChannel.md
       - Own Mail Address (Postmark): howto/InboundMail.md
       - Durable Bulk Uploads: BulkUploads.md
       - Mobile Scanning: howto/MobileScanning.md

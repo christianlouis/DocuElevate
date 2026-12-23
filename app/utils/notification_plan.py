@@ -15,7 +15,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import LocalUser, NotificationPlan, TribeMembership, UserProfile
+from app.models import (
+    ApiToken,
+    LocalUser,
+    LoginIdentity,
+    MobileDevice,
+    NotificationPlan,
+    TribeInvitation,
+    TribeMembership,
+    UserProfile,
+    UserSession,
+)
 from app.services.account_deletion import deletion_blocked
 from app.utils.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGE_CODES
 
@@ -86,6 +96,28 @@ def is_reachable(db: Session, owner_id: str) -> bool:
     """Whether the account is neither blocked nor being deleted."""
     blocked = db.query(UserProfile.id).filter(UserProfile.user_id == owner_id, UserProfile.is_blocked.is_(True)).first()
     return blocked is None and not deletion_blocked(db, owner_id)
+
+
+def has_arrived(db: Session, owner_id: str) -> bool:
+    """Whether this person knows DocuElevate: accepted an invitation, signed in or connected the app.
+
+    A Tribe admin can keep documents for someone who was never told about it. The first message to that person is the
+    invitation, not a mail with questions. ``DAILY_MAIL_BEFORE_INVITATION`` lifts this for the whole instance.
+    """
+    if not settings.multi_user_enabled or settings.daily_mail_before_invitation:
+        return True
+    signs = (
+        db.query(TribeInvitation.id).filter(TribeInvitation.accepted_by == owner_id),
+        db.query(UserSession.id).filter(UserSession.user_id == owner_id),
+        db.query(LoginIdentity.id).filter(LoginIdentity.owner_id == owner_id),
+        db.query(MobileDevice.id).filter(MobileDevice.owner_id == owner_id),
+        db.query(ApiToken.id).filter(ApiToken.owner_id == owner_id, ApiToken.last_used_at.isnot(None)),
+        # Outlives the clean-up of old sessions.
+        db.query(NotificationPlan.id).filter(
+            NotificationPlan.owner_id == owner_id, NotificationPlan.seen_language.isnot(None)
+        ),
+    )
+    return any(sign.first() is not None for sign in signs)
 
 
 def digest_address(db: Session, plan: NotificationPlan) -> str | None:

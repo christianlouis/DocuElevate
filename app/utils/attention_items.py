@@ -30,6 +30,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
+from app.utils import attention_events
 from app.utils.i18n import translate
 from app.utils.protection import derive_level, metadata_of, rank
 
@@ -180,7 +181,7 @@ def describe(
     """Return question and answers in the reader's language; stored texts are in the instance's default language.
 
     With *hide_title* the question names neither the document nor the date's label. The words of an assistant are
-    replaced as well, since they may name both.
+    replaced as well, since they may name both, and so are sender and subject of a waiting mail.
     """
     options = []
     for option in options_of(item):
@@ -188,7 +189,7 @@ def describe(
         text = translate(key, locale)
         options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
     if hide_title:
-        return _t("question.hidden", locale), options
+        return _t("question.mail_hidden" if item.kind == KIND_MAIL else "question.hidden", locale), options
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if item.kind == KIND_AGENT_QUESTION or record is None:
         return str(item.question), options
@@ -275,6 +276,7 @@ def open_item(
         )
         .first()
     )
+    is_new = item is None
     if item is None:
         item = AttentionItem(kind=kind, owner_id=owner_id, file_id=file_id, state=STATE_OPEN)
         db.add(item)
@@ -286,6 +288,8 @@ def open_item(
     item.context = json.dumps(context) if context else None
     item.due_at = due_at
     db.flush()  # a second producer call in the same session must find it
+    if is_new:
+        attention_events.announce_created(db, item)
     return item
 
 
@@ -318,6 +322,8 @@ def close_for_file(
             item.answered_by = actor
             item.answered_via = channel
             item.answered_at = _now()
+            if state == STATE_ANSWERED:
+                attention_events.announce_answered(db, item)
             closed += 1
         return closed
     except Exception as exc:  # noqa: BLE001 - the source's own change must stand
@@ -480,11 +486,15 @@ def produce_mail(db: Session, mail: InboundMail, address: InboundAddress) -> Att
     )
     db.add(item)
     db.flush()
+    attention_events.announce_created(db, item)
     return item
 
 
-def produce_due_facts(db: Session, today: dt.date | None = None) -> int:
-    """Open an item for every open fact due within the next week. Idempotent; commits. Returns the count."""
+def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bool = True) -> int:
+    """Open an item for every open fact due within the next week. Idempotent; commits. Returns the count.
+
+    Without *announce* webhooks hear nothing about them.
+    """
     today = today or dt.date.today()
     rows = (
         db.query(DocumentFact, FileRecord)
@@ -505,12 +515,17 @@ def produce_due_facts(db: Session, today: dt.date | None = None) -> int:
             continue  # one item per document and owner: the soonest date
         seen.add(key)
         produce_fact_due(db, fact, record)
+    if not announce:
+        attention_events.forget(db)
     db.commit()
     return len(seen)
 
 
 def backfill(db: Session, batch: int = 500) -> dict[str, int]:
-    """Open items for every source that is open now. Idempotent; commits per kind. Returns counts per kind."""
+    """Open items for every source that is open now. Idempotent; commits per kind. Returns counts per kind.
+
+    These questions are not new, so webhooks hear nothing about them.
+    """
     from app.models import FileProcessingStep
     from app.utils.tribe_inbox import pending_inbox_filter
 
@@ -528,6 +543,7 @@ def backfill(db: Session, batch: int = 500) -> dict[str, int]:
             seen.add(int(record.id))
             produce_review(db, record, review)
     counts[KIND_REVIEW] = len(seen)
+    attention_events.forget(db)
     db.commit()
     split_ids = [
         row.file_id
@@ -538,10 +554,12 @@ def backfill(db: Session, batch: int = 500) -> dict[str, int]:
     for file_id in split_ids:
         if produce_split(db, int(file_id)) is not None:
             counts[KIND_SPLIT] += 1
+    attention_events.forget(db)
     db.commit()
     for record in db.query(FileRecord).filter(*pending_inbox_filter()).yield_per(batch):
         if produce_assign(db, record) is not None:
             counts[KIND_ASSIGN] += 1
+    attention_events.forget(db)
     db.commit()
     failed = (
         db.query(FileProcessingStep.file_id, FileProcessingStep.step_name)
@@ -557,8 +575,9 @@ def backfill(db: Session, batch: int = 500) -> dict[str, int]:
         if produce_delivery(db, int(file_id), str(step)) is not None:
             files.add(int(file_id))
     counts[KIND_DELIVERY] = len(files)
+    attention_events.forget(db)
     db.commit()
-    counts[KIND_FACT_DUE] = produce_due_facts(db)
+    counts[KIND_FACT_DUE] = produce_due_facts(db, announce=False)
     return counts
 
 
@@ -607,7 +626,7 @@ def can_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
 
 
 def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = None) -> list[AttentionItem]:
-    """Open items *actor* may answer; snoozed items stay hidden until their date.
+    """Open items *actor* may answer; snoozed items stay hidden until their date, items of trashed documents too.
 
     Soonest due first, then those that came back unanswered (#1635), then the newest.
     """
@@ -624,6 +643,11 @@ def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = N
         query = query.filter(own | AttentionItem.tribe_id.in_(admin_tribes)) if admin_tribes else query.filter(own)
     items = [i for i in query.order_by(AttentionItem.id.desc()).limit(500).all() if can_answer(db, i, actor)]
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
+    # Loads the documents into the session, for the callers that name them; those in the trash are not among them.
+    wanted = {i.file_id for i in items if i.file_id}
+    records = db.query(FileRecord).filter(FileRecord.id.in_(wanted)).all() if wanted else []
+    there = {record.id for record in records}
+    items = [i for i in items if not i.file_id or i.file_id in there]
     return sorted(
         items,
         key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, not i.resurface_count, -int(i.id)),
@@ -692,6 +716,8 @@ def answer_question(
     item.answered_by = actor_owner_id
     item.answered_via = channel
     item.answered_at = _now()
+    if item.state != STATE_OPEN:
+        attention_events.announce_answered(db, item)
     db.commit()
     if after_commit is not None:
         after_commit()
@@ -864,12 +890,15 @@ def undo_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
         )
         if item.state != STATE_ANSWERED or again is not None:
             return False
+    was_closed = item.state != STATE_OPEN
     if item.answer_key in _POSTPONING:
         item.snooze_until = item.resurface_at = None
     elif not _UNDO[item.kind](db, item):
         return False
     item.state = STATE_OPEN
     item.answer_key = item.answered_by = item.answered_via = item.answered_at = None
+    if was_closed:
+        attention_events.announce_created(db, item)  # whoever heard the answer hears that it is open again
     db.commit()
     logger.info("Attention item %s (%s) reopened", item.id, item.kind)
     return True

@@ -46,6 +46,7 @@
           {% for answer in answers %}
           <button type="submit" name="answer_key" value="{{ answer.key }}" class="{{ primary if (preselected == answer.key or (not preselected and loop.first)) else secondary }}"{% if preselected == answer.key %} autofocus{% endif %}>{{ answer.label }}</button>
           {% endfor %}
+          {% if later %}
           <fieldset class="border-t border-gray-200 pt-4">
             <legend class="float-left mb-2 w-full text-sm font-medium text-gray-700">{{ _("answer_link.later") }}</legend>
             <div class="clear-both flex flex-wrap gap-2">
@@ -54,6 +55,7 @@
               {% endfor %}
             </div>
           </fieldset>
+          {% endif %}
         </form>
         {% if web_url %}
         <a href="{{ web_url }}" class="mt-4 inline-block py-2 text-blue-700 underline">{{ _("answer_link.open_web") }}</a>

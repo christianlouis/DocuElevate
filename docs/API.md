@@ -812,7 +812,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`.
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
@@ -848,15 +848,20 @@ Items that were open before this existed are created by the Celery task
 **GET** `/api/attention/items` returns `{"total": n, "items": [...]}` with the open questions of the signed-in
 person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
-`still_open_since` (set once an unanswered question came back).
+`still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
+`thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
+level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date,
+`first=<id>` puts one question before all others, `limit` shortens the list; `total` always counts all of them.
+Questions about documents in the trash are left out.
 
 Every question also takes `later_1d`, `later_3d` and `later_7d`: they hide it for that long and keep it open. An
 unanswered question comes back after 3 days, then after 7 days, then every 14 days (#1635). Coming back never
 changes the document: nothing is retried, split, assigned or handed to someone else.
 
-**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item and
-`result` (for example `url` for `open_web`). `404` when the item is not yours, `409` when it was already
-answered, `422` when the key is not one of its answers. Limited API tokens (#1580) cannot call these routes.
+**POST** `/api/attention/items/{id}/answer` with `{"answer_key": "ok"}` answers it and returns the item,
+`result` (for example `url` for `open_web`) and `confirmation`, one sentence about what happened. `404` when the item is not yours, `409` when it was already
+answered, `422` when the key is not one of its answers. A limited API token needs the scope `questions:answer` for this route
+and cannot list the questions.
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
 
@@ -2127,7 +2132,7 @@ Open due dates can be subscribed to from Apple, Google or Outlook calendar.
 - `GET /api/calendar-feed` returns `{"enabled": bool}`.
 - `POST /api/calendar-feed` creates a link, or replaces the old one (which stops working at once). The response holds the URL once: `{"enabled": true, "url": "https://…/calendar/<secret>.ics"}`. Only a hash of the secret is stored, so the URL cannot be shown again.
 - `DELETE /api/calendar-feed` switches the feed off.
-- `GET /calendar/<secret>.ics` is the feed (iCalendar, all-day events). It needs no login; the secret is the only authentication. It holds the label, amount and correspondent of each open, dated fact and a link to the document page, but no document text, IBAN or file name. A wrong secret returns an empty 404. Requests are limited to 60 per hour and client address.
+- `GET /calendar/<secret>.ics` is the feed (iCalendar, all-day events). It needs no login; the secret is the only authentication. It holds the label, amount and correspondent of each open, dated fact and a link to the document page, but no document text, IBAN or file name. Each event also holds a link **Done** (payments: **Paid**) to a page that ticks this one date off without a login (#1589); the link stays the same on every fetch, is not stored, and ends when the feed is renewed or switched off. A wrong secret returns an empty 404. Requests are limited to 60 per hour and client address.
 
 The same switch is on the account page **Calendar** (`/account/calendar`). The feed is off until a link is created. If you run a reverse proxy, mask `/calendar/*.ics` in its access log.
 
@@ -2395,6 +2400,8 @@ Manage webhook configurations for notifying external systems when document event
 | `document.failed` | Document processing failed |
 | `document.routed` | A document was assigned to a processing profile |
 | `document.metadata_updated` | Document metadata was created or changed |
+| `attention.created` | A question needs a person, or an answer was taken back |
+| `attention.answered` | A question was answered or settled elsewhere |
 | `user.signup` | A new user account was created |
 | `user.plan_changed` | A user's subscription plan changed |
 | `user.payment_issue` | A payment issue was reported for a user |
@@ -2407,7 +2414,7 @@ List all valid webhook event types.
 
 **Response (200):**
 ```json
-["document.failed", "document.metadata_updated", "document.processed", "document.routed", "document.uploaded", "user.payment_issue", "user.plan_changed", "user.signup"]
+["attention.answered", "attention.created", "document.failed", "document.metadata_updated", "document.processed", "document.routed", "document.uploaded", "user.payment_issue", "user.plan_changed", "user.signup"]
 ```
 
 ### GET /api/webhooks/
@@ -2505,6 +2512,13 @@ queueing processing:
   "task_id": "celery-task-id"
 }
 ```
+
+### Events for open questions
+
+`attention.created` and `attention.answered` (#1589) carry `item_id`, `kind`, `question`, `options`, `file_id`, `due_at`
+and `owner_id`; `attention.answered` also `answer_key` and `answered_via`. They hold no document text and do not name
+private documents or those from protection level D1 on, nor sender and subject of a waiting mail (`kind` `mail`). See
+[Answer Questions from Your Own Channel](howto/AnswerFromYourOwnChannel.md) for an example with n8n.
 
 ### Webhook Payload Format
 
@@ -3267,6 +3281,7 @@ Session logins are not affected.
 | `profile:read` | `GET /api/account/context`, `/api/onboarding/interview`, `/api/financial-accounts`, `/api/receipt-months/{month}/statements` (account checklist, no documents) |
 | `profile:write` | `PUT /api/account/context`, `PUT /api/onboarding/interview` |
 | `questions:write` | `GET`, `POST /api/agent-questions` |
+| `questions:answer` | `POST /api/attention/items/{id}/answer`: answers the open questions of the token's owner (#1589). A token that also has `questions:write` cannot answer questions of assistants |
 | `profile:read_secrets` | reserved; opens no route yet |
 | `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload`, `PUT /api/receipt-months/{month}/accounts/{id}` (say which account an uploaded statement is for) |
 | `*` | everything |
@@ -3561,6 +3576,8 @@ The automation system shares event types with the [Webhooks](#webhooks) subsyste
 | `document.uploaded` | A new document has been ingested |
 | `document.processed` | A document finished processing successfully |
 | `document.failed` | Document processing failed |
+| `attention.created` | A question needs a person, or an answer was taken back |
+| `attention.answered` | A question was answered or settled elsewhere |
 | `user.signup` | A new user account was created |
 | `user.plan_changed` | A user's subscription plan changed |
 | `user.payment_issue` | A payment issue was reported for a user |
