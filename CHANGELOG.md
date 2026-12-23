@@ -14,6 +14,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **changelog**: Update changelog [skip ci]
+  ([`be46948`](https://github.com/christianlouis/DocuElevate/commit/be46948b722b5eb571c20adf0dce082f105b0a33))
+
+- **ops**: Add the tested restore runbook with scripts and results
+  ([#1830](https://github.com/christianlouis/DocuElevate/pull/1830),
+  [`56d6e30`](https://github.com/christianlouis/DocuElevate/commit/56d6e304693adf812b85a61e4342c4edb77ed05a))
+
+- **ops**: Check the recovery point and the isolation before a restore
+  ([#1831](https://github.com/christianlouis/DocuElevate/pull/1831),
+  [`01f888a`](https://github.com/christianlouis/DocuElevate/commit/01f888a7d5c7c9a5f600fdd46e8cab6457b7c071))
+
+
+## Unreleased
+
+### Documentation
+
 - **ops**: Add the tested restore runbook with scripts and results
   ([#1830](https://github.com/christianlouis/DocuElevate/pull/1830),
   [`56d6e30`](https://github.com/christianlouis/DocuElevate/commit/56d6e304693adf812b85a61e4342c4edb77ed05a))
