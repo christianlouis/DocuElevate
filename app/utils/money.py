@@ -3,8 +3,9 @@
 import re
 
 _SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP"}
-_NUMBER = re.compile(r"\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?|\d+[.,]\d{1,2}")
+_NUMBER = re.compile(r"\d+(?:[.,' ]\d{3})*(?:[.,]\d{1,2})?")
 MAX_CENTS = 10**10
+MAX_LENGTH = 40
 
 
 def parse_money(text: str) -> tuple[int, str] | None:
@@ -14,6 +15,8 @@ def parse_money(text: str) -> tuple[int, str] | None:
     Returns ``None`` for anything that is not exactly one amount.
     """
     text = " ".join(text.split())
+    if len(text) > MAX_LENGTH:
+        return None
     currency = "EUR"
     for symbol, code in _SYMBOLS.items():
         if symbol in text:
@@ -26,8 +29,9 @@ def parse_money(text: str) -> tuple[int, str] | None:
     text = text.strip()
     if not _NUMBER.fullmatch(text):
         return None
-    whole, separator, decimals = re.fullmatch(r"(.*?)(?:([.,])(\d{1,2}))?", text).groups()  # type: ignore[union-attr]
-    cents = int(re.sub(r"\D", "", whole)) * 100 + (int(decimals.ljust(2, "0")) if separator else 0)
+    decimals = next((text[-size:] for size in (1, 2) if text[-size - 1 : -size] in (".", ",")), "")
+    whole = text[: -len(decimals) - 1] if decimals else text
+    cents = int(re.sub(r"\D", "", whole)) * 100 + int(decimals.ljust(2, "0"))
     return (cents, currency) if cents <= MAX_CENTS else None
 
 
