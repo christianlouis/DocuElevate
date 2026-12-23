@@ -3184,6 +3184,30 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "inbound_mail_address_pattern": {
+        "category": "Feature Flags",
+        "description": "Form of the users' own mail addresses, with {name}, e.g. {name}@inbox.example.com",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "inbound_mail_secret": {
+        "category": "Feature Flags",
+        "description": "Shared secret the mail provider sends with every incoming mail (at least 16 characters)",
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
+    "inbound_mail_max_mb": {
+        "category": "Feature Flags",
+        "description": "Largest request a mail provider may send to /api/inbound/mail, in MB",
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": True,
+    },
     "trash_retention_days": {
         "category": "Feature Flags",
         "description": "Days a deleted document stays in the trash and can be restored before it is removed for good",
@@ -4504,6 +4528,39 @@ SETTING_METADATA = {
             "Needs multi-user mode. Default: off."
         ),
         "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "usage_ai_prices": {
+        "category": "Subscriptions",
+        "description": (
+            "EUR per million tokens per model for the cost estimate per Tribe, as a JSON object, e.g. "
+            '{"gpt-6-luna": {"input": 0.1, "output": 0.4}}. A model without an entry counts as unknown, not as free.'
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "usage_ocr_prices": {
+        "category": "Subscriptions",
+        "description": (
+            "EUR per 1,000 pages per cloud OCR provider for the cost estimate per Tribe, as a JSON object, e.g. "
+            '{"azure": 1.4}. A provider without an entry counts as unknown. Local engines cost nothing.'
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "usage_vat_percent": {
+        "category": "Subscriptions",
+        "description": (
+            "VAT in percent that the plan prices contain. The usage page subtracts it before it compares revenue "
+            "and cost. 0 when the prices contain none. Default: 19."
+        ),
+        "type": "float",
         "sensitive": False,
         "required": False,
         "restart_required": False,

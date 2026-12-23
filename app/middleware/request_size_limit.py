@@ -6,11 +6,14 @@ Request Size Limit Middleware for DocuElevate.
 This middleware enforces configurable size limits on incoming HTTP request bodies
 to prevent memory exhaustion and Denial-of-Service (DoS) attacks.
 
-Two independent limits are enforced:
+Independent limits are enforced:
 - ``MAX_REQUEST_BODY_SIZE``: applied to all non-multipart requests (JSON, form data, etc.).
   Default: 1 MB.  Configurable via the ``MAX_REQUEST_BODY_SIZE`` environment variable.
 - ``MAX_UPLOAD_SIZE``: applied to multipart/form-data (file upload) requests.
   Default: 1 GB.  Configurable via the ``MAX_UPLOAD_SIZE`` environment variable.
+
+- ``INBOUND_MAIL_MAX_MB``: applied to mails a provider delivers to ``/api/inbound/mail/…``; the route
+  enforces it again while it reads the body.
 
 When a request exceeds the applicable limit the middleware immediately returns
 ``HTTP 413 Request Entity Too Large`` without reading the full body, which keeps
@@ -26,6 +29,8 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 logger = logging.getLogger(__name__)
+
+INBOUND_MAIL_PREFIX = "/api/inbound/mail/"
 
 
 class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
@@ -55,6 +60,8 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.max_body_size = config.max_request_body_size
         self.max_upload_size = config.max_upload_size
+        inbound_mb = getattr(config, "inbound_mail_max_mb", None)
+        self.max_inbound_mail_size = inbound_mb * 1024 * 1024 if isinstance(inbound_mb, int) else self.max_body_size
         logger.info(
             f"Request size limit middleware enabled – "
             f"body limit: {self.max_body_size} bytes, "
@@ -84,7 +91,11 @@ class RequestSizeLimitMiddleware(BaseHTTPMiddleware):
             content_type = request.headers.get("content-type", "")
             is_multipart = "multipart/form-data" in content_type
 
-            if is_multipart:
+            if request.url.path.startswith(INBOUND_MAIL_PREFIX):
+                limit = self.max_inbound_mail_size
+                limit_description = "incoming mail"
+                config_var = "INBOUND_MAIL_MAX_MB"
+            elif is_multipart:
                 limit = self.max_upload_size
                 limit_description = "file upload"
                 config_var = "MAX_UPLOAD_SIZE"

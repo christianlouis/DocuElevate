@@ -1,0 +1,63 @@
+{# What each Tribe uses and costs (#1506). Reads the daily table only. #}
+{% extends "admin/_layout.html" %}
+{% block title %}{{ _("admin.nav.usage") }}{% endblock %}
+{% block admin_content %}
+{% import "components/ui.html" as ui %}
+{{ ui.page_header(_("admin.nav.usage"), subtitle=_("admin.usage.intro")) }}
+
+<nav aria-label="{{ _('admin.usage.month') }}" class="mb-4 flex gap-2 text-sm">
+  {% for key in ("this", "last") %}
+  <a href="?month={{ key }}&amp;sort={{ sort }}&amp;order={{ order }}"{% if key == month %} aria-current="page"{% endif %}
+     class="rounded-full px-3 py-1 shadow {% if key == month %}bg-blue-600 text-white{% else %}bg-white text-gray-700 hover:bg-gray-50{% endif %}">{{ _("admin.usage.month_" ~ key) }}</a>
+  {% endfor %}
+</nav>
+
+{% if rows | selectattr("unpriced") | list %}
+{{ ui.alert(_("admin.usage.unpriced_hint"), tone="warning") }}
+{% endif %}
+
+{% if not rows %}
+{{ ui.empty_state(_("admin.usage.empty")) }}
+{% else %}
+<div class="my-4 overflow-x-auto rounded-lg bg-white shadow">
+  <table class="w-full text-right text-sm tabular-nums text-gray-700">
+    <caption class="sr-only">{{ _("admin.nav.usage") }}</caption>
+    <thead class="bg-gray-50 text-gray-900">
+      <tr>
+        {% for column in columns %}
+        {% set active = column == sort %}
+        <th scope="col" class="px-3 py-3 {% if loop.first %}text-left{% endif %}"{% if active %} aria-sort="{{ 'descending' if order == 'desc' else 'ascending' }}"{% endif %}>
+          <a class="hover:underline" href="?month={{ month }}&amp;sort={{ column }}&amp;order={% if active %}{{ 'asc' if order == 'desc' else 'desc' }}{% else %}{{ 'asc' if column == 'name' else 'desc' }}{% endif %}">{{ _("admin.usage.col_" ~ column) }}{% if active %} <span aria-hidden="true">{{ "▼" if order == "desc" else "▲" }}</span>{% endif %}</a>
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-100">
+      {% for row in rows %}
+      <tr>
+        <th scope="row" class="px-3 py-2 text-left font-medium">
+          {% if row.kind == "none" %}{{ _("admin.usage.unassigned") }}{% elif row.kind == "deleted" %}{{ _("admin.usage.deleted") }}{% else %}{{ row.name }}{% endif %}
+          {% if row.kind == "owner" %}<span class="block text-xs font-normal text-gray-500">{{ _("admin.usage.no_tribe") }}</span>{% endif %}
+          {% if row.above_limit %}{{ ui.badge(_("admin.usage.above_fair_use"), tone="warning") }}{% endif %}
+        </th>
+        <td class="px-3 py-2">{{ format_number_l10n(row.documents) }}{% if row.limit %}<span class="block text-xs text-gray-500">{{ _("admin.usage.of", limit=format_number_l10n(row.limit)) }}</span>{% endif %}</td>
+        <td class="px-3 py-2">{{ format_number_l10n(row.pages) }}
+          {% for engine, pages in row.ocr_pages | dictsort %}<span class="block text-xs text-gray-500">{{ engine }}: {{ format_number_l10n(pages) }}</span>{% endfor %}
+        </td>
+        <td class="px-3 py-2">{{ format_number_l10n(row.ai_calls) }}
+          {% if row.ai_calls %}<span class="block text-xs text-gray-500">{{ _("admin.usage.tokens", input=format_number_l10n(row.input_tokens), output=format_number_l10n(row.output_tokens)) }}</span>{% endif %}
+          {% if row.own_ai_calls %}<span class="block text-xs text-gray-500">{{ _("admin.usage.own_key", count=format_number_l10n(row.own_ai_calls)) }}</span>{% endif %}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap">{{ format_number_l10n(row.cost) }} €
+          {% if row.unpriced %}<span class="block text-xs text-yellow-800">{{ _("admin.usage.unpriced", count=format_number_l10n(row.unpriced)) }}</span>{% endif %}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap">{{ format_number_l10n(row.revenue) }} €</td>
+        <td class="px-3 py-2 whitespace-nowrap">{{ _("admin.usage.at_most", amount=format_number_l10n(row.margin)) if row.unpriced else format_number_l10n(row.margin) }} €</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="text-sm text-gray-500">{{ _("admin.usage.hint") }}</p>
+{% endif %}
+{% endblock %}

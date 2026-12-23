@@ -31,6 +31,13 @@ def remote_mcp_available() -> bool:
     return bool(settings.mcp_remote_enabled and settings.auth_enabled)
 
 
+def mail_address_available() -> bool:
+    """Return whether people can have their own mail address for documents (#1557)."""
+    from app.services.inbound_addresses import available
+
+    return available()
+
+
 @dataclass(frozen=True)
 class AccountNavItem:
     """One section of the account area.
@@ -76,6 +83,9 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("devices", "/account/devices", "fas fa-mobile-alt"),
             AccountNavItem(
                 "sftp", "/account/sftp", "fas fa-server", enabled=lambda: bool(settings.sftp_intake_enabled)
+            ),
+            AccountNavItem(
+                "mail_address", "/account/mail-address", "fas fa-envelope-open-text", enabled=mail_address_available
             ),
             AccountNavItem("assistants", "/account/assistants", "fas fa-plug", enabled=remote_mcp_available),
             AccountNavItem("api_tokens", "/account/api-tokens", "fas fa-key"),

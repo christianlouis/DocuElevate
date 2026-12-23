@@ -209,6 +209,36 @@ class TribeSubscription(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class TribeUsageDaily(Base):
+    """What a Tribe used on one day, one row per kind of service (#1506). Numbers only, see app/utils/tribe_usage.py.
+
+    ``service`` is ``documents``, ``ai:<model>`` or ``ocr:<provider>``. ``owner_id`` is only filled for work that
+    belongs to no Tribe. ``tribe_id`` is no foreign key: what a deleted Tribe has cost stays in the sums.
+    """
+
+    __tablename__ = "tribe_usage_daily"
+    __table_args__ = (
+        UniqueConstraint("day", "tribe_id", "owner_id", "service", "own_key", name="uq_tribe_usage_daily_row"),
+        Index("ix_tribe_usage_daily_tribe_day", "tribe_id", "day"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    day = Column(Date, nullable=False)
+    tribe_id = Column(String(64), nullable=False, default="", server_default="")
+    owner_id = Column(String(255), nullable=False, default="", server_default="")
+    service = Column(String(160), nullable=False)
+    # Paid by an account's or a Tribe's own provider account, so it costs the operator nothing.
+    own_key = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    documents = Column(Integer, nullable=False, default=0, server_default="0")
+    pages = Column(Integer, nullable=False, default=0, server_default="0")
+    calls = Column(Integer, nullable=False, default=0, server_default="0")
+    input_tokens = Column(BigInteger, nullable=False, default=0, server_default="0")
+    output_tokens = Column(BigInteger, nullable=False, default=0, server_default="0")
+    cost_cents = Column(Float, nullable=False, default=0.0, server_default="0")
+    # Calls whose cost is not known, because the price table or the provider's answer has a gap.
+    unpriced = Column(Integer, nullable=False, default=0, server_default="0")
+
+
 class DocumentMetadata(Base):
     __tablename__ = "documents"
 
@@ -298,6 +328,8 @@ class FileRecord(Base):
     # The Tribe whose package this document counts against (#1503). It says nothing about who may see the
     # document. NULL = counted for the owner, as before packages per Tribe.
     billing_tribe_id = Column(String(64), nullable=True, index=True)
+    # Set when the document was counted in tribe_usage_daily (#1506), so reprocessing never counts it again.
+    usage_booked_at = Column(DateTime(timezone=True), nullable=True)
 
     # Hash of the file content (e.g. SHA-256)
     # Note: duplicates are allowed so filehash is not unique
@@ -1936,6 +1968,86 @@ class SftpCredential(Base):
     last_login_at = Column(DateTime(timezone=True), nullable=True)
 
 
+class InboundAddress(Base):
+    """A mail address whose post becomes documents of one person or one Tribe (#1557).
+
+    ``local_part`` is what replaces ``{name}`` in ``INBOUND_MAIL_ADDRESS_PATTERN``: the chosen ``name``, optionally
+    followed by a dot and a random part. ``integration_id`` points at the source the documents carry, so the AI
+    switch per source and the Tribe inbox work as for every other source. ``allowed_senders`` is a JSON list of
+    addresses and ``@domain`` entries.
+    """
+
+    __tablename__ = "inbound_addresses"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    tribe_id = Column(String(64), ForeignKey("tribes.id", ondelete="CASCADE"), nullable=True, index=True)
+    integration_id = Column(Integer, ForeignKey("user_integrations.id", ondelete="SET NULL"), nullable=True)
+    name = Column(String(40), nullable=False)
+    secret_part = Column(String(16), nullable=True)
+    local_part = Column(String(64), nullable=False, unique=True, index=True)
+    allowed_senders = Column(Text, nullable=False, default="[]", server_default="[]")
+    hold_unknown = Column(Boolean, nullable=False, default=True, server_default=true())
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class RetiredInboundName(Base):
+    """A mail address that was given up (#1557). Nobody else can take it and receive the former owner's post.
+
+    Only hashes are kept, so the row may outlive the account.
+    """
+
+    __tablename__ = "retired_inbound_names"
+
+    id = Column(Integer, primary_key=True)
+    local_part_hash = Column(String(64), nullable=False, unique=True, index=True)
+    holder_hash = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class InboundMail(Base):
+    """One mail that arrived at an :class:`InboundAddress` (#1557); the original is the file at ``raw_path``.
+
+    ``state``: ``held`` (waits for a decision about the sender), ``queued``, ``processing``, ``done``,
+    ``no_documents``, ``failed``, ``rejected`` or ``expired``. ``message_key`` is a hash of the Message-ID, so a
+    provider that delivers twice creates one mail.
+    """
+
+    __tablename__ = "inbound_mails"
+    __table_args__ = (UniqueConstraint("address_id", "message_key", name="uq_inbound_mail_message"),)
+
+    id = Column(Integer, primary_key=True)
+    #: Empty once the address was given up; mails that became documents stay.
+    address_id = Column(Integer, ForeignKey("inbound_addresses.id", ondelete="SET NULL"), nullable=True, index=True)
+    owner_id = Column(String(255), nullable=False, index=True)
+    provider = Column(String(20), nullable=False)
+    message_key = Column(String(64), nullable=False)
+    sender = Column(String(320), nullable=False, default="", server_default="")
+    subject = Column(String(255), nullable=False, default="", server_default="")
+    raw_path = Column(Text, nullable=True)
+    size = Column(Integer, nullable=False, default=0, server_default="0")
+    state = Column(String(16), nullable=False, default="queued", server_default="queued", index=True)
+    #: Why the mail waits: ``unknown_sender`` or ``suspicious``.
+    hold_reason = Column(String(20), nullable=True)
+    attempts = Column(Integer, nullable=False, default=0, server_default="0")
+    error = Column(String(255), nullable=True)
+    attention_item_id = Column(Integer, nullable=True)
+    received_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class InboundMailFile(Base):
+    """Which documents came out of which mail (#1557)."""
+
+    __tablename__ = "inbound_mail_files"
+    __table_args__ = (UniqueConstraint("mail_id", "file_id", name="uq_inbound_mail_file"),)
+
+    id = Column(Integer, primary_key=True)
+    mail_id = Column(Integer, ForeignKey("inbound_mails.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+
+
 class UserImapAccount(Base):
     """Per-user IMAP ingestion account.
 
@@ -2072,6 +2184,8 @@ class IntegrationType:
     IMAP = "IMAP"
     WATCH_FOLDER = "WATCH_FOLDER"
     WEBHOOK = "WEBHOOK"
+    #: Own mail address (#1557). Not in ``ALL``: only ``app.services.inbound_addresses`` creates and removes it.
+    MAIL_ADDRESS = "MAIL_ADDRESS"
 
     # Destination integrations (storage / output)
     S3 = "S3"

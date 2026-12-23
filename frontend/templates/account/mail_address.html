@@ -1,0 +1,282 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.mail_address") }} - DocuElevate{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+<div class="max-w-4xl" x-data="mailAddress()" x-init="load()">
+  {{ ui.page_header(_("account.nav.mail_address"), subtitle=_("mail_address.intro"), icon="fas fa-envelope-open-text") }}
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700" x-cloak></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700" x-cloak></p>
+  <p role="status" x-show="loading" class="text-sm text-gray-500">{{ _("common.loading") }}</p>
+
+  <template x-for="item in addresses" :key="item.id">
+    {% call ui.card(extra_class="mb-6") %}
+      <h2 class="text-base font-semibold text-gray-900" x-text="item.tribe ? fill(text.tribeAddress, { name: item.tribe.name }) : text.yourAddress"></h2>
+      <p class="mt-3 break-all rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 font-mono text-base text-gray-900" x-text="item.address"></p>
+      <p class="mt-2 text-sm text-gray-600" x-show="item.tribe">{{ _("mail_address.tribe_hint") }}</p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {{ ui.button(_("mail_address.copy"), size="sm", icon="fas fa-copy", attrs={"@click": "copy(item)"}) }}
+        <a class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+           :href="testMail(item)"><i class="fas fa-paper-plane mr-2" aria-hidden="true"></i>{{ _("mail_address.test_mail") }}</a>
+      </div>
+
+      <form class="mt-6" @submit.prevent="save(item)">
+        <label class="block text-sm font-medium text-gray-700">
+          {{ _("mail_address.senders") }}
+          <textarea x-model="item.senderText" rows="4" class="{{ field }} font-mono" :disabled="busy" spellcheck="false"></textarea>
+        </label>
+        <p class="mt-1 text-sm text-gray-600">{{ _("mail_address.senders_hint") }}</p>
+        <label class="mt-4 flex items-start gap-3 text-sm text-gray-900">
+          <input type="checkbox" x-model="item.hold_unknown" class="mt-0.5 h-4 w-4" :disabled="busy">
+          <span><span class="font-medium">{{ _("mail_address.hold") }}</span><br>
+            <span class="text-gray-600">{{ _("mail_address.hold_hint") }}</span></span>
+        </label>
+        <label class="mt-3 flex items-start gap-3 text-sm text-gray-900">
+          <input type="checkbox" x-model="item.ai_processing" class="mt-0.5 h-4 w-4" :disabled="busy">
+          <span class="font-medium">{{ _("mail_address.ai") }}</span>
+        </label>
+        <div class="mt-4 flex flex-wrap gap-2">
+          {{ ui.button(_("common.save"), type="submit", size="sm", attrs={":disabled": "busy"}) }}
+          {{ ui.button(_("mail_address.rotate"), variant="secondary", size="sm", icon="fas fa-rotate",
+                       attrs={"@click": "ask(item, 'rotate')", ":disabled": "busy"}) }}
+          {{ ui.button(_("mail_address.remove"), variant="danger", size="sm", icon="fas fa-ban",
+                       attrs={"@click": "ask(item, 'remove')", ":disabled": "busy"}) }}
+        </div>
+      </form>
+      <div class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3" role="alert" x-show="confirming && confirming.id === item.id">
+        <p class="text-sm text-amber-900" x-text="confirming && confirming.action === 'rotate' ? text.rotateConfirm : text.removeConfirm"></p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          {{ ui.button(_("common.cancel"), variant="secondary", size="sm", attrs={"@click": "confirming = null"}) }}
+          {{ ui.button(_("mail_address.confirm"), variant="danger", size="sm", attrs={"@click": "confirmed(item)", ":disabled": "busy"}) }}
+        </div>
+      </div>
+    {% endcall %}
+  </template>
+
+  <template x-for="draft in drafts" :key="draft.tribeId || 'own'">
+    {% call ui.card(extra_class="mb-6") %}
+      <h2 class="text-base font-semibold text-gray-900" x-text="draft.tribeId ? fill(text.newTribe, { name: draft.tribeName }) : text.newOwn"></h2>
+      <p class="mt-1 text-sm text-gray-600" x-show="draft.tribeId">{{ _("mail_address.tribe_hint") }}</p>
+      <form class="mt-3" @submit.prevent="create(draft)">
+        <label class="block text-sm font-medium text-gray-700">
+          {{ _("mail_address.name") }}
+          <input type="text" x-model="draft.name" @input.debounce.400ms="check(draft)" maxlength="40" autocapitalize="none"
+                 autocomplete="off" spellcheck="false" class="{{ field }}" :disabled="busy">
+        </label>
+        <p class="mt-1 text-sm text-gray-600">{{ _("mail_address.name_hint") }}</p>
+        <label class="mt-4 flex items-start gap-3 text-sm text-gray-900">
+          <input type="checkbox" x-model="draft.withSecret" @change="check(draft)" class="mt-0.5 h-4 w-4" :disabled="busy">
+          <span><span class="font-medium">{{ _("mail_address.with_secret") }}</span><br>
+            <span class="text-gray-600">{{ _("mail_address.with_secret_hint") }}</span></span>
+        </label>
+        <p class="mt-4 text-sm text-gray-600" x-show="draft.name.trim()">{{ _("mail_address.preview") }}
+          <span class="break-all font-mono text-gray-900" x-text="preview(draft)"></span></p>
+        <p class="mt-2 text-sm" role="status" x-show="draft.free !== null">
+          <span :class="draft.free ? 'text-green-700' : 'text-red-700'" x-text="draft.free ? text.nameFree : text.nameTaken"></span>
+          <button type="button" class="ml-2 font-medium text-blue-600 hover:underline" x-show="!draft.free && draft.suggestion"
+                  @click="draft.name = draft.suggestion; check(draft)" x-text="fill(text.useSuggestion, { name: draft.suggestion || '' })"></button>
+        </p>
+        <div class="mt-4">
+          {{ ui.button(_("mail_address.create"), type="submit", icon="fas fa-check",
+                       attrs={":disabled": "busy || draft.name.trim().length < 3 || draft.free === false"}) }}
+        </div>
+      </form>
+    {% endcall %}
+  </template>
+
+  <section x-show="!loading && addresses.length" x-cloak>
+    {% call ui.card(_("mail_address.mails"), tag="div") %}
+      <p class="mt-2 text-sm text-gray-600" x-show="!mails.length">{{ _("mail_address.mails_empty") }}</p>
+      <ul class="mt-2 divide-y divide-gray-100">
+        <template x-for="mail in mails" :key="mail.id">
+          <li class="py-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+              <p class="min-w-0 break-words font-medium text-gray-900" x-text="mail.subject || text.noSubject"></p>
+              <p class="text-sm" :class="mail.state === 'held' ? 'font-medium text-amber-700' : 'text-gray-600'" x-text="text.states[mail.state] || mail.state"></p>
+            </div>
+            <p class="break-all text-sm text-gray-600"><span x-text="mail.sender || text.noSender"></span>,
+              <span x-text="date(mail.received_at)"></span></p>
+            <p class="text-sm text-gray-600" x-show="text.reasons[mail.reason]" x-text="text.reasons[mail.reason]"></p>
+            <ul class="mt-1 text-sm">
+              <template x-for="doc in mail.documents" :key="doc.id">
+                <li><a class="break-words font-medium text-blue-600 hover:underline" :href="'/files/' + doc.id" x-text="doc.title"></a></li>
+              </template>
+            </ul>
+            <div class="mt-2 flex flex-wrap gap-2" x-show="mail.state === 'held'">
+              {{ ui.button(_("mail_address.allow"), size="sm", attrs={"x-show": "mail.sender", "@click": "decide(mail, 'allow')", ":disabled": "busy"}) }}
+              {{ ui.button(_("mail_address.once"), variant="secondary", size="sm", attrs={"@click": "decide(mail, 'once')", ":disabled": "busy"}) }}
+              {{ ui.button(_("mail_address.reject"), variant="secondary", size="sm", attrs={"@click": "decide(mail, 'reject')", ":disabled": "busy"}) }}
+            </div>
+            <div class="mt-2" x-show="mail.state === 'failed'">
+              {{ ui.button(_("mail_address.retry"), variant="secondary", size="sm", attrs={"@click": "decide(mail, 'once')", ":disabled": "busy"}) }}
+            </div>
+          </li>
+        </template>
+      </ul>
+      <p class="mt-3 text-sm text-gray-500" x-text="fill(text.keep, { days: keepDays })"></p>
+    {% endcall %}
+  </section>
+</div>
+
+<script>
+function mailAddress() {
+  const text = {
+    yourAddress: {{ _("mail_address.your_address")|tojson }},
+    tribeAddress: {{ _("mail_address.tribe_address")|tojson }},
+    newOwn: {{ _("mail_address.new_own")|tojson }},
+    newTribe: {{ _("mail_address.new_tribe")|tojson }},
+    random: {{ _("mail_address.random")|tojson }},
+    nameFree: {{ _("mail_address.name_free")|tojson }},
+    nameTaken: {{ _("mail_address.name_taken")|tojson }},
+    useSuggestion: {{ _("mail_address.use_suggestion")|tojson }},
+    copied: {{ _("mail_address.copied")|tojson }},
+    testSubject: {{ _("mail_address.test_subject")|tojson }},
+    testBody: {{ _("mail_address.test_body")|tojson }},
+    saved: {{ _("mail_address.saved")|tojson }},
+    rotateConfirm: {{ _("mail_address.rotate_confirm")|tojson }},
+    rotated: {{ _("mail_address.rotated")|tojson }},
+    removeConfirm: {{ _("mail_address.remove_confirm")|tojson }},
+    removed: {{ _("mail_address.removed")|tojson }},
+    keep: {{ _("mail_address.mails_keep")|tojson }},
+    noSubject: {{ _("mail_address.no_subject")|tojson }},
+    noSender: {{ _("mail_address.no_sender")|tojson }},
+    decided: {{ _("mail_address.decided")|tojson }},
+    failed: {{ _("mail_address.failed")|tojson }},
+    states: {
+      {% for state in ["held", "queued", "processing", "done", "no_documents", "failed", "rejected", "expired"] %}
+      {{ state }}: {{ _("mail_address.state_" ~ state)|tojson }},
+      {% endfor %}
+    },
+    reasons: {
+      {% for reason in ["unknown_sender", "suspicious", "quota"] %}
+      {{ reason }}: {{ _("mail_address.reason_" ~ reason)|tojson }},
+      {% endfor %}
+    },
+  };
+  return {
+    text, addresses: [], drafts: [], mails: [], pattern: '', keepDays: 30,
+    loading: true, busy: false, status: '', error: '', confirming: null,
+
+    fill(template, values) {
+      return template.replace(/\{(\w+)\}/g, (match, key) => (key in values ? String(values[key]) : match));
+    },
+
+    date(value) {
+      return value ? new Date(value).toLocaleString() : '';
+    },
+
+    async call(method, url, body, quiet) {
+      if (!quiet) {
+        this.busy = true;
+        this.error = '';
+        this.status = '';
+      }
+      try {
+        const init = { method, cache: 'no-store', headers: {} };
+        if (body !== undefined) {
+          init.headers['Content-Type'] = 'application/json';
+          init.body = JSON.stringify(body);
+        }
+        const response = await fetch(url, init);
+        const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (!quiet) this.error = typeof data.detail === 'string' ? data.detail : text.failed;
+          return null;
+        }
+        return data;
+      } catch {
+        if (!quiet) this.error = text.failed;
+        return null;
+      } finally {
+        if (!quiet) this.busy = false;
+      }
+    },
+
+    async load() {
+      const data = await this.call('GET', '/api/mail-address');
+      this.loading = false;
+      if (!data) return;
+      this.addresses = data.addresses.map((item) => ({ ...item, senderText: item.allowed_senders.join('\n') }));
+      const draft = (tribe) => ({ tribeId: tribe ? tribe.id : null, tribeName: tribe ? tribe.name : '', name: '',
+        withSecret: true, free: null, suggestion: null });
+      this.drafts = [...(data.can_create_own ? [draft(null)] : []), ...data.tribes.map(draft)];
+      this.mails = data.mails;
+      this.pattern = data.pattern;
+      this.keepDays = data.keep_days;
+    },
+
+    // Reload and keep the message of the action that just finished.
+    async done(message) {
+      await this.load();
+      if (!this.error) this.status = message;
+    },
+
+    preview(draft) {
+      const name = draft.name.trim().toLowerCase();
+      return this.pattern.replace('{name}', () => (draft.withSecret ? `${name}.${text.random}` : name));
+    },
+
+    async check(draft) {
+      draft.free = null;
+      draft.suggestion = null;
+      const name = draft.name.trim();
+      if (draft.withSecret || name.length < 3) return;
+      const query = new URLSearchParams({ name });
+      if (draft.tribeId) query.set('tribe_id', draft.tribeId);
+      const data = await this.call('GET', `/api/mail-address/available?${query}`, undefined, true);
+      if (!data || name !== draft.name.trim() || draft.withSecret) return;
+      draft.free = data.available;
+      draft.suggestion = data.suggestion;
+    },
+
+    async create(draft) {
+      const data = await this.call('POST', '/api/mail-address', {
+        name: draft.name.trim(), with_secret: draft.withSecret, tribe_id: draft.tribeId,
+      });
+      if (data) await this.done('');
+    },
+
+    async copy(item) {
+      try {
+        await navigator.clipboard.writeText(item.address);
+        this.status = text.copied;
+      } catch {
+        this.error = text.failed;
+      }
+    },
+
+    testMail(item) {
+      return `mailto:${encodeURIComponent(item.address)}?subject=${encodeURIComponent(text.testSubject)}&body=${encodeURIComponent(text.testBody)}`;
+    },
+
+    async save(item) {
+      const data = await this.call('PATCH', `/api/mail-address/${item.id}`, {
+        allowed_senders: item.senderText.split(/[\n,;]+/).map((value) => value.trim()).filter(Boolean),
+        hold_unknown: item.hold_unknown,
+        ai_processing: item.ai_processing,
+      });
+      if (data) await this.done(text.saved);
+    },
+
+    ask(item, action) {
+      this.confirming = { id: item.id, action };
+    },
+
+    async confirmed(item) {
+      const rotate = this.confirming.action === 'rotate';
+      this.confirming = null;
+      const data = rotate
+        ? await this.call('POST', `/api/mail-address/${item.id}/rotate`)
+        : await this.call('DELETE', `/api/mail-address/${item.id}`);
+      if (data) await this.done(rotate ? text.rotated : text.removed);
+    },
+
+    async decide(mail, decision) {
+      const data = await this.call('POST', `/api/mail-address/mails/${mail.id}/decision`, { decision });
+      if (data) await this.done(text.decided);
+    },
+  };
+}
+</script>
+{% endblock %}
