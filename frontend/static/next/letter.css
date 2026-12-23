@@ -44,3 +44,18 @@
   .actions { justify-content: space-between; margin-top: 18px; }
   #notice { top: 8px; bottom: auto; }
 }
+
+/* Passing on: one compartment per person, the paper lies in it as soon as they have the letter */
+.passon { max-width: 540px; }
+.targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 16px; }
+.targets .cell { height: 172px; }
+.targets .cell:disabled { opacity: 1; }
+.targets .cell[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--link); }
+.targets .slip { bottom: 40px; width: 52%; }
+.passon .outline, .passon .textbtn { width: 100%; margin-top: 10px; }
+
+@media (max-width: 760px) {
+  .targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .targets .cell { height: 140px; }
+  .targets .slip { width: 38%; }
+}

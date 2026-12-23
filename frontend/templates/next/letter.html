@@ -3,7 +3,7 @@
 {% extends "next/_layout.html" %}
 {% block title %}{{ fields.title.shown }}{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/next/letter.css?v={{ version | urlencode }}">{% endblock %}
-{% set multi = receivers or copied or (person and not person.is_self) or file.assignment_pending %}
+{% set multi = receivers or copies.having or copies.takers or (person and not person.is_self) or file.assignment_pending %}
 {% macro line(key, label, value, empty="", more={}) -%}
 {% if value or can_edit %}
 {% if can_edit %}<button type="button" class="field" data-field="{{ key }}" {{ more | xmlattr }}>{% else %}<div class="field">{% endif %}
@@ -40,7 +40,14 @@
         {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown, short=True), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
         {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown, short=True), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
         {% if can_edit %}{{ line("place", _("next.letter.place"), ([place.topic] + (place.copies | map(attribute="label") | list)) | select | join(" · "), _("next.letter.only_here"), {"data-stored": place.topic}) }}{% endif %}
-        {% if copied %}<div class="field"><span>{{ _("next.letter.copied") }}</span><b>{% for one in copied %}{{ ui.person(one) }} {% endfor %}</b></div>{% endif %}
+        {% if copies.takers %}
+        <button type="button" class="field" data-field="copy">
+          <span>{{ _("next.letter.copied") }}</span><b{% if not copies.having %} class="blank"{% endif %}>{% for one in copies.having %}{{ ui.person(one) }} {% else %}{{ _("next.letter.pass_on") }}{% endfor %}</b>
+          <span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("share", 16) }}
+        </button>
+        {% elif copies.having %}
+        <div class="field"><span>{{ _("next.letter.copied") }}</span><b>{% for one in copies.having %}{{ ui.person(one) }} {% endfor %}</b></div>
+        {% endif %}
       </div>
       {% if place.failed %}<p class="state">{{ _("next.letter.failed", names=place.failed | map(attribute="label") | join(", ")) }} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a></p>{% endif %}
       {% if place.outdated %}<p class="state">{{ _("next.letter.outdated") }} <button type="button" class="textbtn" data-refile>{{ _("next.letter.refile") }}</button></p>{% endif %}
@@ -60,6 +67,8 @@
     "amountHint": _("next.letter.amount_hint"), "wrongAmount": _("next.letter.wrong_amount"),
     "wrong": _("next.letter.wrong"), "saved": _("next.letter.saved"),
     "giving": _("next.letter.giving"), "refiling": _("next.letter.refiling"), "noFile": _("next.letter.no_file"),
+    "given": _("next.letter.given"), "takenBack": _("next.letter.taken_back"),
+    "filing": _("next.letter.filing_other"), "noStorage": _("next.letter.no_storage_other"),
   },
 } | tojson }}</script>
 {% endblock %}
@@ -96,6 +105,33 @@
   {% elif not place.topics %}
   <p>{{ _("next.letter.no_place") }}</p>
   <a class="primary" href="/integrations">{{ _("next.letter.connect") }}</a>
+  {% endif %}
+</div>
+{% endcall %}
+{% endif %}
+{% if copies.takers %}
+{% call ui.dialog("copy", _("next.letter.pass_on_who"), "passon") %}
+<div id="copy-body" data-fresh>
+  {% if copies.refusal %}
+  <p>{{ _("next.letter.pass_on_" ~ copies.refusal) }}</p>
+  <a class="outline" href="/files/{{ file.id }}/detail">{{ _("next.letter.classic") }}</a>
+  {% else %}
+  <p>{{ _("next.letter.pass_on_visible") if copies.visible else _("next.letter.pass_on_text") }}</p>
+  <div class="targets">
+    {% for one in copies.takers %}
+    {% set has = one.user_id in copies.passed_on %}
+    <button type="button" class="cell" data-color="{{ one.color }}" data-copy="{{ one.user_id }}" data-name="{{ one.name }}" aria-pressed="{{ "true" if has else "false" }}" aria-label="{{ (_('next.letter.take_back') if has else _('next.letter.give_copy')) | replace('{name}', one.name) }}">
+      {% if has %}{{ ui.paper(file.id, class="slip new", style="--at:0;--of:1;--turn:-3deg") }}{% endif %}
+      <span class="lip"><b>{{ one.name }}</b></span>
+    </button>
+    {% endfor %}
+  </div>
+  {% for one in copies.takers if one.user_id in copies.passed_on %}
+  {% if loop.first %}<p class="hint">{{ _("next.letter.take_back_hint") }}</p>{% endif %}
+  {% if one.user_id in copies.filed %}<p class="hint">{{ _("next.letter.filed_other", name=one.name) }}</p>
+  {% else %}<button type="button" class="outline" data-file-copy="{{ one.user_id }}" data-name="{{ one.name }}">{{ _("next.letter.file_other", name=one.name) }}</button>{% endif %}
+  {% endfor %}
+  <a class="textbtn" href="/files/{{ file.id }}/detail">{{ _("next.letter.share_outside") }}</a>
   {% endif %}
 </div>
 {% endcall %}

@@ -140,6 +140,28 @@
     });
   }
 
+  /** Give a person in the Tribe access to the letter, or take it back. Both are done at once and can be undone. */
+  async function pass(button) {
+    const { copy, name } = button.dataset;
+    const had = button.getAttribute('aria-pressed') === 'true';
+    const path = `/api/files/${file}/copies/${encodeURIComponent(copy)}`;
+    button.disabled = true;
+    try {
+      await window.ui.api(path, { method: had ? 'DELETE' : 'PUT' });
+      await refresh();
+      document.querySelector(`[data-copy="${CSS.escape(copy)}"]`)?.focus();
+      window.ui.notice(fill(had ? text.takenBack : text.given, { name }), {
+        undo: async () => {
+          await window.ui.api(path, { method: had ? 'PUT' : 'DELETE' });
+          await refresh();
+        },
+      });
+    } catch {
+      button.disabled = false;
+      window.ui.notice(document.body.dataset.error);
+    }
+  }
+
   // ── Dialogs ────────────────────────────────────────────────────────────
   const input = document.getElementById('edit-value');
   let edited = null;
@@ -204,14 +226,22 @@
   });
 
   document.addEventListener('click', (event) => {
-    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-refile]');
+    const control = event.target.closest('[data-leaf], [data-field], [data-receiver], [data-refile], [data-copy], [data-file-copy]');
     if (!control) return;
     if ('leaf' in control.dataset) leaf(Number(control.dataset.leaf));
     else if ('receiver' in control.dataset) give(receivers[Number(control.dataset.receiver)]);
-    else if ('refile' in control.dataset) {
+    else if ('copy' in control.dataset) pass(control);
+    else if ('fileCopy' in control.dataset) {
+      control.closest('dialog').close();
+      const { fileCopy, name } = control.dataset;
+      later(fill(text.filing, { name }), {
+        path: `/api/files/${file}/copies/${encodeURIComponent(fileCopy)}/storage`,
+        conflict: fill(text.noStorage, { name }),
+      });
+    } else if ('refile' in control.dataset) {
       control.closest('dialog')?.close();
       later(text.refiling, { path: `/api/files/${file}/refile`, conflict: text.noFile });
-    } else if (['person', 'place'].includes(control.dataset.field)) window.ui.open(control.dataset.field);
+    } else if (['person', 'place', 'copy'].includes(control.dataset.field)) window.ui.open(control.dataset.field);
     else edit(control);
   });
 })();

@@ -1,0 +1,47 @@
+/* Tribe page of the new interface (#1756). */
+.tribe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.05fr); gap: clamp(34px, 4.6vw, 70px); align-items: center; min-height: calc(100dvh - var(--nav)); padding: 32px max(var(--side), calc((100vw - 1344px) / 2 + var(--side))); background: var(--sky); }
+.panel h1 { font-size: clamp(30px, 3.1vw, 42px); }
+.panel h2, .panel legend { margin-top: 20px; padding: 0; color: var(--sky-text); font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.panel p, .panel label, .panel .eyebrow { color: var(--sky-text); }
+.panel h1 + p { margin: 12px 0 18px; }
+.panel form { margin-top: 18px; }
+.panel form button, .panel #copy-link { margin-top: 8px; }
+.panel .hint { margin-top: 6px; font-size: 15px; }
+.panel .danger { color: var(--danger); font-size: 16px; }
+.panel fieldset { display: flex; flex-wrap: wrap; gap: 9px; margin: 20px 0 0; padding: 0; border: 0; }
+.panel legend { margin-bottom: 10px; }
+.swatch { display: grid; place-items: center; width: 44px; height: 44px; border: 3px solid var(--surface); border-radius: 50%; background: var(--c); color: var(--k); font-weight: 700; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--link); }
+.more { display: flex; flex-direction: column; align-items: flex-start; margin-top: 18px; }
+.rare { margin-top: 18px; }
+.which { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.which a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface); font-weight: 620; text-decoration: none; }
+.which a[aria-current] { background: var(--blue); color: var(--on-blue); }
+.tagged .cell { height: clamp(230px, 32vh, 300px); }
+.tagged .cell.free { height: 88px; }
+.tagged .last { grid-column: 1 / -1; }
+.cell[aria-current] { box-shadow: 0 0 0 3px var(--link); }
+.free { display: flex; align-items: center; justify-content: center; gap: 10px; height: 88px; border: 2.5px dashed var(--edge); background: var(--pale); color: var(--link); font-size: 18px; }
+.free::before { display: none; }
+.free[aria-current] { border-style: solid; border-color: var(--link); box-shadow: none; }
+/* The tag hangs into the compartment on a string. It is white in both schemes, like paper. */
+.hang { position: absolute; top: 54px; right: 9%; left: 9%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 26px 8px 12px; border-radius: 12px; background: #fff; color: #102543; box-shadow: 0 8px 16px -6px #0a2a4a59; line-height: 1.25; text-align: center; }
+.hang::before { content: ""; position: absolute; bottom: calc(100% - 17px); left: calc(50% - 1.5px); width: 3px; height: 72px; background: #fff; }
+.hang::after { content: ""; position: absolute; top: 9px; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%; background: var(--in); box-shadow: inset 0 0 0 3px #0a2a4a40; }
+.hang small { color: #4a5e78; font-size: 14px; font-weight: 500; }
+.hang b { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 17px; font-weight: 680; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+@media (max-width: 760px) {
+  .tribe { display: flex; flex-direction: column; align-items: stretch; gap: 22px; min-height: calc(100dvh - var(--nav) - var(--bottom)); padding: 18px 14px 26px; }
+  .tagged { --columns: 2 !important; order: -1; }
+  .tagged .cell { height: 168px; }
+  .tagged .cell.free { height: 62px; font-size: 16px; }
+  .hang { top: 18px; padding: 22px 8px 9px; }
+  .hang::before { height: 40px; }
+  .hang::after { top: 6px; }
+  .hang b { font-size: 15px; -webkit-line-clamp: 1; word-break: break-all; }
+  .cell:not(.waiting) .hang small { display: none; }
+  .tagged .lip b { font-size: 17px; -webkit-line-clamp: 2; }
+  .panel { padding: 0 6px; }
+  .panel form button { width: 100%; }
+}

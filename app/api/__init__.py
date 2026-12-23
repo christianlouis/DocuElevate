@@ -58,6 +58,7 @@ from app.api.onboarding_home import router as onboarding_home_router
 from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
 from app.api.paperless_imports import router as paperless_imports_router
+from app.api.pass_on import router as pass_on_router
 from app.api.payments import router as payments_router  # Payments and their receipts (#1606)
 from app.api.pdf_passwords import router as pdf_passwords_router
 from app.api.pipelines import router as pipelines_router
@@ -209,3 +210,4 @@ router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
+router.include_router(pass_on_router, dependencies=[Depends(require_feature("sharing"))])
