@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_admin_user
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.services.file_server_connection import FILE_SERVER_TYPES, TARGET_KEYS, check_file_server
 from app.services.watch_folder_connection import check_watch_folder
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
@@ -1296,6 +1297,13 @@ def test_saved_integration(
             detect_language(request),
             is_admin=get_admin_user(request) is not None,
         )
+    elif integration.integration_type in FILE_SERVER_TYPES:
+        result = check_file_server(
+            str(integration.integration_type),
+            config,
+            _decode_credentials(integration.credentials),
+            detect_language(request),
+        )
     else:
         tester = _CONNECTION_TESTERS.get(integration.integration_type)
         if tester is None:
@@ -1394,6 +1402,37 @@ def set_folder_template(
 # ---------------------------------------------------------------------------
 
 
+def _test_file_server(request: Request, body: IntegrationTestRequest, db: Session, owner_id: str) -> dict[str, Any]:
+    """Test the FTP or SFTP settings in the form, with the stored credentials when the form holds none."""
+    locale = detect_language(request)
+    config, credentials = body.config or {}, body.credentials
+    if body.integration_id is not None and not credentials:
+        saved = (
+            db.query(UserIntegration)
+            .filter(
+                UserIntegration.id == body.integration_id,
+                UserIntegration.owner_id == owner_id,
+                UserIntegration.direction == IntegrationDirection.DESTINATION,
+                UserIntegration.integration_type == body.integration_type,
+            )
+            .first()
+        )
+        if not saved:
+            raise HTTPException(status_code=404, detail="Integration not found")
+        if is_borrowed_for(db, saved, owner_id):
+            raise HTTPException(status_code=403, detail=translate("integrations.borrowed_locked", locale))
+        stored = json.loads(saved.config or "{}")
+        # Never send a stored password to a server it was not saved for.
+        if any(config.get(key) != stored.get(key) for key in TARGET_KEYS):
+            return {
+                "success": False,
+                "code": "save_first",
+                "message": translate("integrations.watch_test_save_first", locale),
+            }
+        credentials = _decode_credentials(saved.credentials)
+    return check_file_server(body.integration_type, config, credentials, locale)
+
+
 @router.post("/test", summary="Test an integration connection without saving")
 def test_integration_connection(
     request: Request,
@@ -1441,6 +1480,9 @@ def test_integration_connection(
             config = stored
             credentials = _decode_credentials(saved.credentials)
         return check_watch_folder(config, credentials, locale, is_admin=get_admin_user(request) is not None)
+
+    if body.integration_type in FILE_SERVER_TYPES:
+        return _test_file_server(request, body, db, owner_id)
 
     tester = _CONNECTION_TESTERS.get(body.integration_type)
     if tester is None:

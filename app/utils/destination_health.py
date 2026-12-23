@@ -87,6 +87,10 @@ def classify_destination_error(exc: BaseException) -> str | None:
     """
     import requests
 
+    from app.utils.sftp_client import HostKeyError
+
+    if isinstance(exc, HostKeyError):
+        return REASON_AUTH  # Every document would stop there until a person confirms the server.
     status = getattr(getattr(exc, "response", None), "status_code", None)
     if status == 507:
         return REASON_QUOTA

@@ -73,7 +73,6 @@ docker run -d --name docuelevate \
   --restart unless-stopped \
   -e EXTERNAL_HOSTNAME=192.168.1.20:8000 \
   -e INTEGRATION_ALLOWED_PRIVATE_HOSTS=192.168.1.30,cloud.home.lan \
-  -e SFTP_KNOWN_HOSTS_FILE=/data/known_hosts \
   ghcr.io/christianlouis/docuelevate:lite
 ```
 
@@ -98,17 +97,16 @@ Paperless stays the archive; DocuElevate splits, reads and names the post before
 DocuElevate delivers to a NAS over SFTP. Synology and QNAP have it built in; switch it on in the control panel and use an
 account that may write only to the folder for your post.
 
-1. Tell DocuElevate which server it may trust. Run this on the Docker host, with the address of your NAS:
+1. Choose *SFTP* and enter the address, port, user name, password and folder. The folder path is the one an SFTP client
+   shows, which can differ from the path on the NAS itself.
+2. Press *Test Connection*. The first time DocuElevate shows the fingerprint of the server, before it sends your password.
+   Compare it with the one your NAS shows (often in the SSH or terminal settings of the control panel). On the NAS itself
+   this prints it: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. There can be several, for different key types.
+3. Press *This is my server, trust it*. DocuElevate remembers the key with this destination and tests again.
+4. Press *Save*.
 
-    ```bash
-    ssh-keyscan 192.168.1.30 | docker exec -i docuelevate tee -a /data/known_hosts
-    ```
-
-    Without this step the delivery stops with `not found in known_hosts`. For a port other than 22 use
-    `ssh-keyscan -p 2222 192.168.1.30`.
-2. Choose *SFTP* and enter the address, port, user name, password (or private key) and folder. The folder path is the one
-   an SFTP client shows, which can differ from the path on the NAS itself.
-3. *Test Connection* does not cover SFTP yet. Upload a letter and look for it in the folder.
+If the server later shows another key, DocuElevate sends nothing and your documents wait. After you set up the NAS again,
+edit the destination, test it and confirm the new fingerprint.
 
 To take scans *from* a folder, mount it into the container and watch it: see
 [watched folders](howto/WatchedFolderSetup.md).
