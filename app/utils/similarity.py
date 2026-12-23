@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.utils.ai_training import ai_file_scope
+from app.utils.tribe_usage import book_ai_call
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +225,7 @@ def generate_embedding(text: str, model: str | None = None, purpose: str = "docu
     truncated = _truncate_text_for_embedding(text, model, settings.embedding_max_tokens)
     logger.debug("Generating embedding for %d chars using model=%s", len(truncated), model)
     response = client.embeddings.create(input=truncated, model=model)
+    book_ai_call(model, getattr(response, "usage", None))
     return response.data[0].embedding
 
 
@@ -248,6 +250,7 @@ def generate_embeddings(texts: list[str], model: str | None = None, purpose: str
     truncated = [_truncate_text_for_embedding(text, model, settings.embedding_max_tokens) for text in texts]
     logger.debug("Generating %d embeddings using model=%s", len(truncated), model)
     response = client.embeddings.create(input=truncated, model=model)
+    book_ai_call(model, getattr(response, "usage", None))
     rows = list(response.data)
     if all(isinstance(getattr(row, "index", None), int) for row in rows):
         rows.sort(key=lambda row: row.index)

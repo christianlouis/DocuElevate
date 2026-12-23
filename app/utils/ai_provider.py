@@ -185,6 +185,17 @@ class AIProvider(ABC):
         limited._provider_limited = True
         cls.chat_completion = limited  # type: ignore[assignment]
 
+    #: The model runs on the operator's own hardware, so a call has no price.
+    _runs_locally = False
+    #: Set when an account's or a Tribe's own provider account pays (see app.utils.user_ai).
+    _own_account = False
+
+    def _book_usage(self, model: str, usage: Any) -> None:
+        """Count the call for the Tribe it was made for (#1506). Never raises."""
+        from app.utils.tribe_usage import book_ai_call
+
+        book_ai_call(model, usage, own_key=self._own_account, local=self._runs_locally)
+
     @abstractmethod
     def chat_completion(
         self,
@@ -241,6 +252,7 @@ class OpenAIProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         completion = self._client.chat.completions.create(**call_kwargs)
+        self._book_usage(model, completion.usage)
         _content = completion.choices[0].message.content
         return _require_text_content(_content)
 
@@ -272,6 +284,7 @@ class AzureOpenAIProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         completion = self._client.chat.completions.create(**call_kwargs)
+        self._book_usage(model, completion.usage)
         _content = completion.choices[0].message.content
         return _require_text_content(_content)
 
@@ -303,6 +316,7 @@ class AnthropicProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         response = litellm.completion(**call_kwargs)
+        self._book_usage(model, getattr(response, "usage", None))
         _content = response.choices[0].message.content
         return _require_text_content(_content)
 
@@ -334,6 +348,7 @@ class GeminiProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         response = litellm.completion(**call_kwargs)
+        self._book_usage(model, getattr(response, "usage", None))
         _content = response.choices[0].message.content
         return _require_text_content(_content)
 
@@ -373,6 +388,8 @@ class OllamaProvider(AIProvider):
     _MIN_ANSWER_TOKENS = 4096
     _TOKENS_PER_IMAGE = 2048
     _TIMEOUT_SECONDS = 600.0
+
+    _runs_locally = True
 
     def __init__(self, base_url: str = "http://localhost:11434") -> None:
         self._api_key = "ollama"  # Ollama has no key; the shared limiter needs a label.
@@ -429,6 +446,7 @@ class OllamaProvider(AIProvider):
                 f"Ollama answered with HTTP {response.status_code}", response=response, body=None
             )
         answer = response.json()
+        self._book_usage(model, answer)
         if answer.get("done_reason") == "length":
             logger.warning("Ollama model %s stopped at the answer limit of %d tokens", model, answer_tokens)
         return _require_text_content((answer.get("message") or {}).get("content"))
@@ -466,6 +484,7 @@ class OpenRouterProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         completion = self._client.chat.completions.create(**call_kwargs)
+        self._book_usage(model, completion.usage)
         _content = completion.choices[0].message.content
         return _require_text_content(_content)
 
@@ -534,6 +553,7 @@ class PortkeyProvider(AIProvider):
             call_kwargs["temperature"] = safe_temp
         call_kwargs.update(kwargs)
         completion = self._client.chat.completions.create(**call_kwargs)
+        self._book_usage(model, completion.usage)
         _content = completion.choices[0].message.content
         return _require_text_content(_content)
 
@@ -574,6 +594,7 @@ class LiteLLMProvider(AIProvider):
             completion_kwargs["api_base"] = self._api_base
         completion_kwargs.update(kwargs)
         response = litellm.completion(**completion_kwargs)
+        self._book_usage(model, getattr(response, "usage", None))
         _content = response.choices[0].message.content
         return _require_text_content(_content)
 

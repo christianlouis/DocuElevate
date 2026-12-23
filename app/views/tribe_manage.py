@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 from app.models import Tribe, TribeMembership
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
+from app.utils.tribe_subscriptions import get_subscription, tribe_billing_enabled
+from app.utils.tribe_usage import documents_this_month
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 
@@ -39,6 +41,14 @@ def managed_tribes(db: Session, owner_id: str) -> list[dict]:
         for _membership, tribe in rows
         if tribe.id != personal_tribe_id(owner_id, tribe.tenant_id)
     ]
+
+
+def _document_limit(db: Session, tribe_id: str) -> int:
+    """Return the fair-use number of the Tribe's plan, or 0 when it has no plan."""
+    from app.utils.subscription import get_tier
+
+    subscription = get_subscription(db, tribe_id) if tribe_billing_enabled() else None
+    return int(get_tier(str(subscription.plan_id), db).get("monthly_upload_limit") or 0) if subscription else 0
 
 
 @router.get(TRIBE_MANAGE_PATH)
@@ -75,6 +85,8 @@ async def tribe_manage_page(request: Request, tribe_id: str, db: Session = Depen
             "tribe_colors": list(TRIBE_COLORS),
             "base_path": TRIBE_MANAGE_PATH,
             "byok_enabled": bool(getattr(settings, "ai_byok_enabled", False)),
+            "documents_this_month": documents_this_month(db, tribe_id),
+            "document_limit": _document_limit(db, tribe_id),
         },
     )
 
