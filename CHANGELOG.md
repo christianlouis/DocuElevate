@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.13 (2026-12-23)
+
+### Features
+
+- **ui**: Count fallbacks of the new interface and test the core path in both
+  ([#1856](https://github.com/christianlouis/DocuElevate/pull/1856),
+  [`4bd4c9e`](https://github.com/christianlouis/DocuElevate/commit/4bd4c9e5a6d59574255c9488cbac040aac529d86))
+
+
 ## v0.276.12 (2026-12-23)
 
 ### Documentation
