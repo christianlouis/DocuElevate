@@ -100,12 +100,18 @@ def send_push_to_owner(
 ) -> None:
     """Look up all active push tokens for *owner_id* and send them a notification.
 
+    Nothing is sent to people who switched push off, or during their quiet hours (#1587).
+
     This function is safe to call from Celery task workers.  Database errors
     and push failures are logged but never raised so that the caller task is
     not retried due to a notification failure.
     """
+    from app.utils.notification_plan import may_push
+
     db = SessionLocal()
     try:
+        if not may_push(db, owner_id):
+            return
         devices = (
             db.query(MobileDevice)
             .filter(

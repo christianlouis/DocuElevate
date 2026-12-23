@@ -55,12 +55,11 @@ def _file(db: Session, owner: str = "christian", **extra) -> FileRecord:
         filehash=f"h{db.query(FileRecord).count()}",
         original_filename="scan.pdf",
         local_filename="scan.pdf",
-        document_title="Rechnung Stadtwerke",
         ocr_text=SECRET,
         file_size=10,
         owner_id=owner,
         tenant_id="default",
-        **{"tribe_id": TRIBE, **extra},
+        **{"tribe_id": TRIBE, "document_title": "Rechnung Stadtwerke", **extra},
     )
     db.add(record)
     db.commit()

@@ -308,7 +308,7 @@ def test_tasks_are_listed_and_done(client, db_session):
     tokens = connect(client, db_session)
     listed = call(client, tokens, "list_tasks")
     assert [t["task_id"] for t in listed["tasks"]] == [task]
-    assert [o["key"] for o in listed["tasks"][0]["options"]] == ["ok"]
+    assert [o["key"] for o in listed["tasks"][0]["options"]] == ["ok", "later_1d", "later_3d", "later_7d"]
     assert "not found" in call(client, tokens, "answer_task", task_id=foreign, option="ok")
     assert "not found" in call(client, tokens, "answer_task", task_id=task, option="open_web")
     assert call(client, tokens, "answer_task", task_id=task, option="ok")["state"] == "answered"
