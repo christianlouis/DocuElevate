@@ -145,7 +145,12 @@ class TestAccountPreferences:
         req = MagicMock()
         req.session = {}
         base._hydrate_ui_prefs_from_db(req, {"sub": "ui-user"})
-        assert req.session == {"ui_design": "paper", "ui_color_scheme": "dark", "ui_upload_diagnostics": False}
+        assert req.session == {
+            "ui_design": "paper",
+            "ui_color_scheme": "dark",
+            "ui_interface": "",
+            "ui_upload_diagnostics": False,
+        }
 
     def test_hydrate_without_profile_marks_defaults(self, db_session, monkeypatch):
         from unittest.mock import MagicMock
@@ -157,7 +162,12 @@ class TestAccountPreferences:
         req = MagicMock()
         req.session = {}
         base._hydrate_ui_prefs_from_db(req, "nobody")
-        assert req.session == {"ui_design": "", "ui_color_scheme": "", "ui_upload_diagnostics": False}
+        assert req.session == {
+            "ui_design": "",
+            "ui_color_scheme": "",
+            "ui_interface": "",
+            "ui_upload_diagnostics": False,
+        }
 
     def test_hydrate_ignores_missing_user(self):
         from unittest.mock import MagicMock

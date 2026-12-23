@@ -23,7 +23,9 @@ class AccountLifecycleMiddleware:
         request = Request(scope, receive=receive)
         path = request.url.path.rstrip("/")
         if (
-            (path == "/api/account" and request.method in {"GET", "DELETE"})
+            # The way back to the classic interface must work while the database is down (#1749).
+            path == "/classic"
+            or (path == "/api/account" and request.method in {"GET", "DELETE"})
             or path in {"/auth", "/oauth-callback", "/api/auth/signup"}
             or path.startswith("/social-callback/")
         ):

@@ -3546,6 +3546,20 @@ SETTING_METADATA = {
         "restart_required": False,
         "options": ["docuelevate", "calm", "paper", "precision", "classic"],
     },
+    "ui_interface_mode": {
+        "category": "UI",
+        "description": (
+            "Which web interface accounts get. "
+            "Options: 'off' (classic interface only, default), 'optional' (classic by default, accounts may switch to "
+            "the new one), 'default_new' (new by default, accounts may switch back). "
+            "UI_INTERFACE_MODE=off in the environment always wins over the value saved here."
+        ),
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "options": ["off", "optional", "default_new"],
+    },
     # Authentication – additional
     "admin_group_name": {
         "category": "Authentication",

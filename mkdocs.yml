@@ -79,6 +79,7 @@ nav:
   - Configuration:
       - Overview: ConfigurationMaster.md
       - Configuration Guide: ConfigurationGuide.md
+      - New Interface: NewInterface.md
       - Settings Management: SettingsManagement.md
       - Database: DatabaseConfiguration.md
       - Folder templates: FolderTemplates.md

@@ -447,6 +447,7 @@ _error_templates.env.globals["max"] = max
 _error_templates.env.globals["supported_languages"] = _SUPPORTED_LANGUAGES
 _error_templates.env.globals["suggested_languages"] = _get_suggested_languages("en", "")
 # The header of base.html renders its menus from app/views/main_nav.py.
+from app.utils.ui_interface import resolve_interface as _resolve_interface  # noqa: E402
 from app.views.base import resolve_ui_theme as _resolve_ui_theme  # noqa: E402
 from app.views.main_nav import build_nav_user as _build_nav_user  # noqa: E402
 from app.views.main_nav import register_nav_globals as _register_nav_globals  # noqa: E402
@@ -472,6 +473,8 @@ def _error_page_context(request: Request) -> dict:
         "is_logged_in": not settings.auth_enabled or bool(session.get("user")),
         "ui_theme": _resolve_ui_theme(session.get("ui_design") or settings.ui_theme),
         "ui_default_color_scheme": session.get("ui_color_scheme") or settings.ui_default_color_scheme,
+        # A person in the new interface gets a direct way back to the classic one (#1749).
+        "offer_classic": _resolve_interface(request) == "next",
     }
 
 

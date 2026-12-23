@@ -5443,5 +5443,15 @@
   "upload_queue.not_retried_other": "{count} unsupported files (415) were not tried again.",
   "upload_queue.action_failed": "Queue action failed: {error}",
   "upload_queue.cleared_elsewhere": "The local queue was cleared in another tab.",
-  "upload_queue.removed_elsewhere": "{count} queue entries were removed in another tab."
+  "upload_queue.removed_elsewhere": "{count} queue entries were removed in another tab.",
+  "interface.heading": "Interface",
+  "interface.hint": "The new interface shows your post in compartments. You can switch back at any time; your documents stay the same.",
+  "interface.next": "New interface",
+  "interface.next_hint": "Simple and friendly. Pages that are not ready yet open in the classic interface.",
+  "interface.classic": "Classic interface",
+  "interface.classic_hint": "Everything as you know it",
+  "interface.rescue_title": "Something is stuck here.",
+  "interface.rescue_text": "Your letters are safe. You can carry on right away in the classic interface.",
+  "interface.rescue_open_classic": "Open the classic interface",
+  "interface.rescue_retry": "Try again"
 }

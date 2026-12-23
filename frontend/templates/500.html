@@ -30,6 +30,11 @@
       <a href="/" class="inline-block bg-blue-600 px-6 py-3 rounded-md text-white font-semibold shadow-md hover:bg-blue-700 transition-colors">
         &larr; {{ _("error.500_home") }}
       </a>
+      {% if offer_classic %}
+      <a href="/classic" class="ml-3 inline-block rounded-md border border-blue-600 px-6 py-3 font-semibold text-blue-600 hover:bg-blue-50 transition-colors">
+        {{ _("interface.rescue_open_classic") }}
+      </a>
+      {% endif %}
     </div>
   </div>
 </div>

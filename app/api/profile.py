@@ -27,6 +27,7 @@ from app.models import LocalUser, UserProfile
 from app.utils.ai_consent import default_ai_enabled
 from app.utils.ai_training import no_training_key
 from app.utils.i18n import SUPPORTED_LANGUAGE_CODES
+from app.utils.ui_interface import INTERFACES, RESCUE_COOKIE, SESSION_KEY, interface_mode
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,10 @@ class ProfileResponse(BaseModel):
     preferred_theme: str | None
     preferred_design: str | None = None
     """The account's UI design; ``None`` means it follows the instance default (UI_THEME)."""
+    preferred_interface: str | None = None
+    """The account's web interface, 'classic' or 'next'; ``None`` means it follows UI_INTERFACE_MODE."""
+    interface_mode: str = "off"
+    """Instance-wide switch: 'off', 'optional' or 'default_new'."""
     show_upload_diagnostics: bool = False
     """Whether every page shows the upload diagnostics button for this account."""
     default_document_language: str | None
@@ -137,6 +142,10 @@ class ProfileUpdateRequest(BaseModel):
         default=None,
         description="UI design: 'docuelevate', 'calm', 'paper', 'precision' or 'classic'. Empty string = instance default. "
         "Omit to keep it.",
+    )
+    preferred_interface: str | None = Field(
+        default=None,
+        description="Web interface: 'classic' or 'next'. Empty string = instance default. Omit to keep it.",
     )
     show_upload_diagnostics: bool | None = Field(
         default=None,
@@ -193,6 +202,8 @@ async def get_profile(request: Request, db: DbSession) -> ProfileResponse:
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
         preferred_design=profile.preferred_design,  # type: ignore[arg-type]
+        preferred_interface=profile.preferred_interface,  # type: ignore[arg-type]
+        interface_mode=interface_mode(),
         show_upload_diagnostics=bool(profile.show_upload_diagnostics),
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,
@@ -267,6 +278,19 @@ async def update_profile(
         if hasattr(request, "session"):
             request.session["ui_design"] = design or ""
 
+    if body.preferred_interface is not None:
+        interface = body.preferred_interface.lower().strip()
+        if interface and interface not in INTERFACES:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid interface. Must be one of: {', '.join(INTERFACES)}",
+            )
+        profile.preferred_interface = interface or None  # type: ignore[assignment]
+        if hasattr(request, "session"):
+            request.session[SESSION_KEY] = interface
+        # A deliberate choice ends the temporary way back that /classic opened in this browser.
+        response.delete_cookie(key=RESCUE_COOKIE)
+
     if body.show_upload_diagnostics is not None:
         profile.show_upload_diagnostics = body.show_upload_diagnostics  # type: ignore[assignment]
         if hasattr(request, "session"):
@@ -315,6 +339,8 @@ async def update_profile(
         preferred_language=profile.preferred_language,  # type: ignore[arg-type]
         preferred_theme=profile.preferred_theme,  # type: ignore[arg-type]
         preferred_design=profile.preferred_design,  # type: ignore[arg-type]
+        preferred_interface=profile.preferred_interface,  # type: ignore[arg-type]
+        interface_mode=interface_mode(),
         show_upload_diagnostics=bool(profile.show_upload_diagnostics),
         default_document_language=profile.default_document_language,  # type: ignore[arg-type]
         avatar_url=avatar_url,

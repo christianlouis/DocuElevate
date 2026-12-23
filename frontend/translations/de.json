@@ -5163,5 +5163,15 @@
   "upload_queue.not_retried_other": "{count} nicht unterstützte Dateien (415) wurden nicht erneut versucht.",
   "upload_queue.action_failed": "Queue-Aktion fehlgeschlagen: {error}",
   "upload_queue.cleared_elsewhere": "Die lokale Queue wurde in einem anderen Tab geleert.",
-  "upload_queue.removed_elsewhere": "{count} Queue-Einträge wurden in einem anderen Tab entfernt."
+  "upload_queue.removed_elsewhere": "{count} Queue-Einträge wurden in einem anderen Tab entfernt.",
+  "interface.heading": "Ansicht",
+  "interface.hint": "Die neue Ansicht zeigt deine Post in Fächern. Du kannst jederzeit zurückwechseln, deine Dokumente bleiben gleich.",
+  "interface.next": "Neue Ansicht",
+  "interface.next_hint": "Einfach und freundlich. Seiten, die es dort noch nicht gibt, öffnen sich in der bisherigen Ansicht.",
+  "interface.classic": "Bisherige Ansicht",
+  "interface.classic_hint": "Alles, wie du es kennst",
+  "interface.rescue_title": "Hier klemmt gerade etwas.",
+  "interface.rescue_text": "Deine Briefe sind sicher. In der bisherigen Ansicht kannst du sofort weitermachen.",
+  "interface.rescue_open_classic": "Bisherige Ansicht öffnen",
+  "interface.rescue_retry": "Noch einmal versuchen"
 }
