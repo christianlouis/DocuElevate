@@ -29,7 +29,7 @@ def intake_env(db_session, tmp_path):
         patch.object(imap_intake.settings, "workdir", str(tmp_path)),
         patch.object(imap_intake.settings, "default_owner_id", None),
         patch.object(imap_intake.process_imap_intake, "apply_async") as publish,
-        patch.object(imap_intake, "ensure_document_scope", return_value=("default", "quarantine")),
+        patch.object(imap_intake, "document_scope", return_value={"tenant_id": "default", "tribe_id": "quarantine"}),
         patch.object(imap_intake, "_trusted_source_integration_id", return_value=None),
     ):
         yield factory, publish

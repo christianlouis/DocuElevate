@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.tribes import require_free_seat
 from app.database import get_db
 from app.models import (
     DEFAULT_TENANT_ID,
@@ -31,6 +32,13 @@ from app.models import (
     UserProfile,
 )
 from app.utils.tribe_scope import canonical_tribe_name, personal_tribe_id, shared_tribe_id
+from app.utils.tribe_subscriptions import (
+    describe,
+    get_subscription,
+    offered_plan_ids,
+    set_by_operator,
+    tribe_billing_enabled,
+)
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -61,6 +69,13 @@ class TribeMemberAdd(BaseModel):
 
     user_id: str = Field(min_length=1, max_length=320)
     role: Literal["member", "routing_manager", "admin"] = "member"
+
+
+class TribePackageUpdate(BaseModel):
+    """Body for setting the package of a Tribe as the operator (#1503)."""
+
+    plan_id: str = Field(min_length=1, max_length=50)
+    free_of_charge: bool = Field(default=False, description="The Tribe never pays and its plan never runs out.")
 
 
 def _actor(request: Request, admin: dict) -> str:
@@ -95,6 +110,7 @@ def _tribe_payload(db: Session, tribe: Tribe, memberships: list[TribeMembership]
     from app.utils.user_ai import TRIBE_KEY_PROVIDERS
 
     row = db.get(TribeSettings, tribe.id)
+    package = get_subscription(db, tribe.id) if tribe_billing_enabled() else None
     choice = row.ai_default_enabled if row is not None else None
     key_set = bool(row is not None and row.ai_key_provider and row.ai_key_encrypted)
     return {
@@ -115,6 +131,7 @@ def _tribe_payload(db: Session, tribe: Tribe, memberships: list[TribeMembership]
             "provider_label": TRIBE_KEY_PROVIDERS.get(row.ai_key_provider or "") if key_set and row else None,
             "model": row.ai_key_model if key_set and row is not None else None,
         },
+        "package": describe(db, package) if package is not None else None,
     }
 
 
@@ -130,7 +147,8 @@ def list_shared_tribes(request: Request, admin: AdminUser, db: DbSession) -> dic
         if tribe.id == QUARANTINE_TRIBE_ID or _is_personal(tribe, [m.user_id for m in members]):
             continue
         tribes.append(_tribe_payload(db, tribe, members))
-    return {"tribes": tribes, "users": _known_user_ids(db)}
+    plans = offered_plan_ids(db) if tribe_billing_enabled() else []
+    return {"tribes": tribes, "users": _known_user_ids(db), "plans": plans}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -189,9 +207,30 @@ def add_tribe_member(
     )
     if exists is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already a member")
+    require_free_seat(request, db, tribe_id, user_id)
     db.add(TribeMembership(tenant_id=tribe.tenant_id, tribe_id=tribe_id, user_id=user_id, role=body.role))
     db.commit()
     _audit(db, request, admin, "tribe.member_add", tribe_id, {"member": user_id, "role": body.role})
+    members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe_id).all()
+    return _tribe_payload(db, tribe, members)
+
+
+@router.put("/{tribe_id}/package")
+def set_tribe_package(
+    request: Request, tribe_id: str, body: TribePackageUpdate, admin: AdminUser, db: DbSession
+) -> dict[str, Any]:
+    """Set the plan of a Tribe and whether it is free of charge. A plan paid through Stripe is left alone."""
+    tribe = _shared_tribe(db, tribe_id)
+    if not tribe_billing_enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plans per Tribe are switched off")
+    if body.plan_id not in offered_plan_ids(db):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown plan")
+    package = get_subscription(db, tribe_id)
+    if package is not None and package.stripe_subscription_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This Tribe pays through Stripe")
+    set_by_operator(db, tribe_id, body.plan_id, body.free_of_charge)
+    db.commit()
+    _audit(db, request, admin, "tribe.package", tribe_id, body.model_dump())
     members = db.query(TribeMembership).filter(TribeMembership.tribe_id == tribe_id).all()
     return _tribe_payload(db, tribe, members)
 

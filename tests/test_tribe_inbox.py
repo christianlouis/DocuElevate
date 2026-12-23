@@ -99,6 +99,7 @@ class TestScope:
             "tribe_intake": True,
             "assignment_pending": True,
             "is_private": True,
+            "billing_tribe_id": None,
         }
 
     def test_user_source_keeps_the_personal_scope(self, family):

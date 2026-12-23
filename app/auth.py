@@ -1065,6 +1065,7 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
             )
             # Notify admins and fire webhook for new (non-admin) user signup
             if not is_admin:
+                _start_solo_package(db, str(user_id))
                 try:
                     from app.utils.notification import notify_user_signup
                     from app.utils.webhook import dispatch_webhook_event
@@ -1100,6 +1101,18 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
     except Exception:
         db.rollback()
         logger.exception("Failed to auto-create/update UserProfile for user_id=%s", user_id)
+
+
+def _start_solo_package(db: Session, user_id: str) -> None:
+    """Start the trial of a new account (#1503). Never raises, so it cannot break a sign-up."""
+    from app.utils.tribe_subscriptions import start_solo
+
+    try:
+        if start_solo(db, user_id) is not None:
+            db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Could not start the package of a new account")
 
 
 async def oauth_callback(request: Request, db: Session = Depends(get_db)):

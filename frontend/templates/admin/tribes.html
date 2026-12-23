@@ -86,6 +86,29 @@
               {{ _("admin.tribes.add") }}
             </button>
           </form>
+
+          {# Plan of the Tribe, only while plans per Tribe are switched on (#1503) #}
+          <form x-show="plans.length" x-cloak class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="savePackage(tribe)">
+            <div>
+              <label :for="'plan-' + tribe.id" class="block text-xs text-gray-500">{{ _("tribe_plan.page_title") }}</label>
+              <select :id="'plan-' + tribe.id" x-model="packageForms[tribe.id].plan_id" required
+                      class="mt-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 text-sm">
+                <template x-for="plan in plans" :key="plan">
+                  <option :value="plan" :selected="plan === packageForms[tribe.id].plan_id" x-text="plan"></option>
+                </template>
+              </select>
+            </div>
+            <label class="flex items-center gap-2 py-2 text-sm text-gray-700">
+              <input type="checkbox" x-model="packageForms[tribe.id].free_of_charge" class="rounded border-gray-300">
+              {{ _("tribe_plan.admin_free") }}
+            </label>
+            <button type="submit" :disabled="busy || (tribe.package && tribe.package.paid)"
+                    class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+              {{ _("tribe_plan.admin_save") }}
+            </button>
+            <span x-show="!tribe.package" class="py-2 text-xs text-gray-500">{{ _("tribe_plan.admin_none") }}</span>
+            <span x-show="tribe.package && tribe.package.paid" class="py-2 text-xs text-gray-500">{{ _("tribe_plan.admin_paid") }}</span>
+          </form>
         </div>
 
         {# AI #}
@@ -167,6 +190,8 @@ function adminTribes() {
     strings,
     tribes: [],
     users: [],
+    plans: [],
+    packageForms: {},
     loaded: false,
     busy: false,
     message: '',
@@ -208,14 +233,19 @@ function adminTribes() {
       try {
         const data = await this.request('/api/admin/tribes');
         this.users = data.users || [];
-        this.tribes = data.tribes || [];
-        for (const tribe of this.tribes) {
+        for (const tribe of data.tribes || []) {
+          this.packageForms[tribe.id] = {
+            plan_id: tribe.package ? tribe.package.plan_id : (data.plans || [])[0] || '',
+            free_of_charge: !!(tribe.package && tribe.package.free_of_charge),
+          };
           if (!this.memberForms[tribe.id]) this.memberForms[tribe.id] = { user_id: '', role: 'member' };
           if (!this.keyForms[tribe.id]) {
             this.keyForms[tribe.id] = { api_key: '', model: tribe.ai_key.provider === 'instance' ? (tribe.ai_key.model || '') : '' };
           }
           this.loadKeyInfo(tribe.id);
         }
+        this.plans = data.plans || [];
+        this.tribes = data.tribes || [];
       } catch (e) {
         this.notify(this.strings.failed + ' ' + e.message, true);
       } finally {
@@ -257,6 +287,13 @@ function adminTribes() {
         await this.request('/api/admin/tribes/' + encodeURIComponent(tribe.id) + '/members', { method: 'POST', body: form });
         this.memberForms[tribe.id] = { user_id: '', role: 'member' };
       });
+    },
+
+    savePackage(tribe) {
+      return this.run(() => this.request(
+        '/api/admin/tribes/' + encodeURIComponent(tribe.id) + '/package',
+        { method: 'PUT', body: this.packageForms[tribe.id] },
+      ));
     },
 
     removeMember(tribe, member) {

@@ -291,6 +291,12 @@ celery.conf.beat_schedule = {
         "schedule": crontab(hour="0", minute="5"),  # 00:05 UTC daily
         "options": {"expires": 3600},
     },
+    # Fair use per Tribe (#1503): one note to the admins; does nothing while TRIBE_BILLING_ENABLED is off
+    "send-fair-use-notes": {
+        "task": "app.tasks.subscription_tasks.send_tribe_fair_use_notes",
+        "schedule": crontab(hour="7", minute="5"),
+        "options": {"expires": 3600},
+    },
     "cleanup-knowledge-research-jobs": {
         "task": "app.tasks.knowledge_research.cleanup_knowledge_research_jobs",
         "schedule": crontab(hour="3", minute="30"),
