@@ -114,6 +114,7 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     if not records:
         return []
     from app.api.files import _delete_vector_chunks, _detach_processing_history
+    from app.services.inbound_mail import drop_originals_of_files
     from app.tasks.agent_sidecar import property_memberships, queue_property_index
     from app.utils.pdf_delivery import discard_delivery_copies
     from app.utils.start_page import invalidate_attention_counts
@@ -122,9 +123,12 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     _delete_vector_chunks(records)
     memberships = {r.id: (r.owner_id, property_memberships(db, r.id)) for r in records}
     _detach_processing_history(db, ids)
+    mail_files = drop_originals_of_files(db, ids)
     for record in records:
         db.delete(record)
     db.commit()
+    for path in mail_files:
+        path.unlink(missing_ok=True)
     for file_id, (owner_id, years) in memberships.items():
         discard_delivery_copies(file_id)
         queue_property_index(owner_id, years)

@@ -50,7 +50,7 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
     """
     from app.utils.agent_questions import open_question_count
     from app.utils.attention_feed import UNCOUNTED_KINDS
-    from app.utils.attention_items import visible_items
+    from app.utils.attention_items import visible_items, waiting_mails_query
 
     owner_id = get_current_owner_id(request)
     counts = attention_counts(db, request, owner_id)
@@ -60,6 +60,7 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
         "review": pending_review_count(db, request, owner_id),
         "questions": open_question_count(db, owner_id),
         "other": sum(item.kind in UNCOUNTED_KINDS for item in visible_items(db, owner_id)),
+        "mails": waiting_mails_query(db, owner_id).count(),
     }
 
 

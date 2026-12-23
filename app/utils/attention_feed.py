@@ -18,6 +18,7 @@ from app.utils.attention_items import (
     KIND_ASSIGN,
     KIND_DELIVERY,
     KIND_FACT_DUE,
+    KIND_MAIL,
     KIND_REVIEW,
     KIND_SPLIT,
     LATER_DAYS,
@@ -99,6 +100,8 @@ def confirmation(
         return say("assign", name=name)
     if item.kind == KIND_AGENT_QUESTION:
         return say("dismissed" if answer_key == DISMISS else "agent")
+    if item.kind == KIND_MAIL and answer_key == "reject":
+        return say("mail_rejected")
     return say(item.kind)
 
 

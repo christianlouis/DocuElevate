@@ -473,6 +473,17 @@ under `/account/sftp`; every finished upload becomes that user's document. How-t
 | `SFTP_INTAKE_HOST_KEY_PATH` | Private host key; created (RSA 3072) on first start. Keep it. | `WORKDIR/sftp-intake-host-key` |
 | `SFTP_INTAKE_MAX_FILE_MB` | Largest single upload in MB; bigger uploads are cut off and discarded. | `500` |
 
+### Own mail addresses
+
+Users choose an address under `/account/mail-address`; a mail provider receives the mail and delivers it to
+`POST /api/inbound/mail/{provider}`. How-to: [Own mail address with Postmark](howto/InboundMail.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `INBOUND_MAIL_ADDRESS_PATTERN` | Form of all addresses, with `{name}` for the user's part, e.g. `{name}@inbox.example.com` or `0123abcd+{name}@inbound.postmarkapp.com`. | *(empty: feature off)* |
+| `INBOUND_MAIL_SECRET` | Shared secret the provider sends with every mail, at least 16 characters. If it is missing or shorter, the endpoint answers 503. | *(empty)* |
+| `INBOUND_MAIL_MAX_MB` | Largest request a provider may send, in MB. Also raise the body limit of your reverse proxy for `/api/inbound/mail/`. | `110` |
+
 ### Bank accounts over FinTS
 
 Users connect their own bank and fetch transactions, read-only. How-to: [Connect your bank](howto/BankConnections.md).
@@ -767,6 +778,9 @@ default overage buffer applied across all plans.
 |----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `TRIBE_BILLING_ENABLED` | Packages per Tribe: plan, seats and document limit belong to the Tribe instead of the single account, and new accounts start with a trial. Tribes without a package are not affected. Needs `MULTI_USER_ENABLED`. See [Subscription Tiers](SubscriptionTiers.md#packages-per-tribe). | `false` |
 | `FAIR_USE_MONTHS` | Months (3 to 6) over which the documents of a Tribe are averaged for the fair-use check, so a single busy month never counts as overuse. | `3` |
+| `USAGE_AI_PRICES` | EUR per million tokens per model for the cost estimate on `/admin/usage`, as a JSON object, e.g. `{"gpt-6-luna": {"input": 0.1, "output": 0.4}}`. Use the model names as they are configured in DocuElevate (with a gateway: its alias), also for the embedding model with `"output": 0`. A model without an entry counts as unknown, not as free. | *(empty)* |
+| `USAGE_OCR_PRICES` | EUR per 1,000 pages per cloud OCR provider (`azure`, `mistral`, `google_docai`, `aws_textract`), e.g. `{"azure": 1.4}`. A provider without an entry counts as unknown. Local engines cost nothing. | *(empty)* |
+| `USAGE_VAT_PERCENT` | VAT in percent that the plan prices contain. `/admin/usage` subtracts it before it compares revenue and cost. `0` when the prices contain none. | `19` |
 | `SUBSCRIPTION_OVERAGE_PERCENT`   | Soft-limit overage buffer in percent (0–200). The announced monthly quota is multiplied by `(1 + percent/100)` for actual enforcement. E.g. `20` means a 150-doc/month plan enforces at 180 docs (150 × 1.20). Set `0` to enforce exactly at the announced limit. Per-plan `overage_percent` configured in the Plan Designer overrides this global default. | `20` |
 
 ### Security Headers

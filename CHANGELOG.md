@@ -10,6 +10,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.6 (2026-12-23)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`35188e0`](https://github.com/christianlouis/DocuElevate/commit/35188e0d0df97ebbbbba3b77cbee2194b5c92949))
+
+- **roadmap**: Refresh the generated issue tables
+  ([#1850](https://github.com/christianlouis/DocuElevate/pull/1850),
+  [`9c6b43f`](https://github.com/christianlouis/DocuElevate/commit/9c6b43f5844fa3a05e747e0c73894a222d589189))
+
+### Features
+
+- **intake**: Give every person and Tribe a mail address for documents
+  ([#1841](https://github.com/christianlouis/DocuElevate/pull/1841),
+  [`e737ba2`](https://github.com/christianlouis/DocuElevate/commit/e737ba29bb23626eca9ba0b3fb9d7492a5d1a160))
+
+
+## Unreleased
+
+### Documentation
+
+- **roadmap**: Refresh the generated issue tables
+  ([#1850](https://github.com/christianlouis/DocuElevate/pull/1850),
+  [`9c6b43f`](https://github.com/christianlouis/DocuElevate/commit/9c6b43f5844fa3a05e747e0c73894a222d589189))
+
+
+## v0.276.5 (2026-12-23)
+
+### Features
+
+- **billing**: Count usage and estimated AI cost per Tribe
+  ([#1847](https://github.com/christianlouis/DocuElevate/pull/1847),
+  [`863d5ef`](https://github.com/christianlouis/DocuElevate/commit/863d5efd71e34481dd9ae7a827cef129bb9f6263))
+
+
+## v0.276.4 (2026-12-23)
+
+### Features
+
+- **billing**: End the trial of a Tribe with reminders and a read-only state
+  ([#1846](https://github.com/christianlouis/DocuElevate/pull/1846),
+  [`28f9b2c`](https://github.com/christianlouis/DocuElevate/commit/28f9b2cb132c408d1fc8c955aa3526011989a24e))
+
+
 ## v0.276.3 (2026-12-23)
 
 ### Features

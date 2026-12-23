@@ -812,7 +812,7 @@ Document editors can still correct metadata through the file endpoint.
 Used by the mobile app. All three endpoints need a login (session or `de_…` Bearer token) and only
 return the signed-in owner's documents.
 
-**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates).
+**GET** `/api/attention/summary` returns `{"failed": 3, "delivery": 1, "review": 4, "questions": 1, "other": 2, "mails": 1}`, the same numbers as on the start page. `questions` counts open questions of assistants, answered at `/attention/questions`. `other` counts the open questions no other number contains (splits, people, due dates). `mails` counts mail from unknown senders that waits for a decision (#1557).
 
 **GET** `/api/attention/failed?page=1&page_size=25` returns processing failures grouped by cause.
 Each group has `cause` (stable key: `password`, `damaged`, `too_complex`, `missing_file`, `other`),
@@ -2517,7 +2517,7 @@ queueing processing:
 
 `attention.created` and `attention.answered` (#1589) carry `item_id`, `kind`, `question`, `options`, `file_id`, `due_at`
 and `owner_id`; `attention.answered` also `answer_key` and `answered_via`. They hold no document text and do not name
-private documents or those from protection level D1 on. See
+private documents or those from protection level D1 on, nor sender and subject of a waiting mail (`kind` `mail`). See
 [Answer Questions from Your Own Channel](howto/AnswerFromYourOwnChannel.md) for an example with n8n.
 
 ### Webhook Payload Format

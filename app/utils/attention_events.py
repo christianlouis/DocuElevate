@@ -5,7 +5,8 @@ is rolled back is never announced. Sending goes through :func:`app.utils.webhook
 nothing unless the operator switched webhooks or automation hooks on.
 
 The payload holds no document text. Questions about private documents and those from protection level D1 on do not name
-the document, because a webhook leaves DocuElevate.
+the document, because a webhook leaves DocuElevate. A waiting mail (#1557) is announced without sender and subject:
+nobody has looked at it yet.
 """
 
 from __future__ import annotations
@@ -27,10 +28,10 @@ _WAITING = "attention_events"
 
 def _payload(db: Session, item: AttentionItem) -> dict[str, Any]:
     """Return what both events say about *item*; it needs an id, so flush before."""
-    from app.utils.attention_items import describe, is_sensitive, options_of, without_later
+    from app.utils.attention_items import KIND_MAIL, describe, is_sensitive, options_of, without_later
 
     record = db.get(FileRecord, item.file_id) if item.file_id else None
-    hidden = is_sensitive(record)
+    hidden = item.kind == KIND_MAIL or is_sensitive(record)
     return {
         "item_id": item.id,
         "kind": item.kind,

@@ -126,11 +126,13 @@ is.
 |---|---|---|---|
 | #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
-| #1513 | Restore drill: bring production back from backup once, and time it | Kernjob | high |
+| #1829 | Shorten the loss window for files from a day to minutes | Selbstbetrieb | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
 | #1512 | Before 2027-03-14: renew the iOS distribution certificate | Mobile | medium |
 | #1537 | Front page and README in the "Familienpost" story | Einstieg | medium |
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
+| #1826 | Leave database dumps and temporary files out of the file backup | Selbstbetrieb | medium |
+| #1844 | Decide whether the active Tribe also files uploads and filters the lists | SaaS | medium |
 | #1791 | Privacy rules in plain language, judged by AI | Später | low |
 | #1805 | Let connected assistants read which payments lack a receipt | Später | low |
 <!-- /generated:waiting -->
@@ -175,13 +177,12 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 2 in progress, 1 needs decision.
+Open: 2 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
 | #1780 | Relink old records whose original file is still on the volume | in progress | medium |
-| #1513 | Restore drill: bring production back from backup once, and time it | needs decision | high |
 
 ### Trennung
 
@@ -194,25 +195,23 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Epic: #1538. Open: 3 in progress, 3 ready, 1 needs concept.
+Open: 1 in progress, 1 ready, 2 needs decision, 2 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1663 | Verify a common recovery point for PostgreSQL and document storage | in progress | high |
 | #1747 | Restore missing creation times in the audit log and 27 other tables | in progress | high |
-| #1541 | Local AI: test Ollama models on the evaluation sets and document what works | in progress | medium |
-| #1800 | Read phone photos at home: RapidOCR as a local OCR engine | ready | medium |
-| #1812 | feat(destinations): test SFTP and FTP destinations and confirm the server's fingerprint in the app | ready | medium |
-| #1816 | Document summary leaves date and amount empty although the metadata has them | ready |  |
-| #1664 | Define a volume-only restore into an isolated test namespace | needs concept | high |
+| #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | ready | high |
+| #1829 | Shorten the loss window for files from a day to minutes | needs decision | high |
+| #1826 | Leave database dumps and temporary files out of the file backup | needs decision | medium |
+| #1827 | Let the operator sign in to a restored copy without single sign-on | needs concept | medium |
+| #1828 | Bring search by meaning back in the restore drill | needs concept | low |
 
 ### Kontext für Agenten
 
-Epic: #1583. Open: 1 in progress, 1 blocked.
+Epic: #1583. Open: 1 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1577 | Protection levels in the data model: the limit for agents, companion files and MCP | in progress | high |
 | #1582 | Agent plugin outside the app code: context onboarding and monthly tax sorting | blocked | medium |
 
 ### Belege und Steuer
@@ -233,15 +232,12 @@ Epic: #1603. Open: 2 in progress.
 
 ### Ohne Login
 
-Epic: #1591. Open: 1 ready, 4 blocked.
+Epic: #1591. Open: 2 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1586 | Answer a single open question from a link without signing in | ready | high |
-| #1587 | Send one daily mail with all open questions and answer links | blocked | high |
-| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | blocked | high |
-| #1635 | Bring unanswered questions back on a schedule (Wiedervorlage) instead of acting automatically | blocked | medium |
-| #1589 | Answer questions from webhooks, API tokens and the calendar feed | blocked | low |
+| #1588 | Use the app as a chat: push, answer buttons and a "Needs you" conversation | in progress | high |
+| #1589 | Answer questions from webhooks, API tokens and the calendar feed | in progress | low |
 
 ### Mobile
 
@@ -255,15 +251,17 @@ Epic: #1492. Open: 1 in progress, 2 needs decision.
 
 ### Einstieg
 
-Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
+Epic: #1532. Open: 2 in progress, 5 blocked, 1 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | ready | high |
-| #1535 | Publish one measured quality figure on an open test set | ready | medium |
-| #1722 | Fix the narrow documents table and the German-only upload queue | ready | medium |
-| #1801 | Upload queue panel shows German texts in every language | ready | medium |
+| #1557 | Own mail address without a mail server: inbound webhooks (Postmark first, then SES, Cloudflare, SendGrid, Mailgun) | in progress | high |
+| #1535 | Publish one measured quality figure on an open test set | in progress | medium |
+| #1837 | Receive mail for documents through Amazon SES | blocked | high |
 | #1634 | Copy every mail to the shops intake address on to the user's own mailbox, forwarded by the Cloudflare Email Worker | blocked | medium |
+| #1838 | Receive mail for documents through Cloudflare Email Workers | blocked | medium |
+| #1839 | Receive mail for documents through SendGrid Inbound Parse | blocked | low |
+| #1840 | Receive mail for documents through Mailgun Routes | blocked | low |
 | #1537 | Front page and README in the "Familienpost" story | needs decision | medium |
 | #1151 | Turn the setup wizard into a complete fresh-install onboarding journey | needs concept | high |
 | #1536 | Mailbox receipts: connect Gmail or Outlook with one click and collect invoices | needs concept | medium |
@@ -271,27 +269,44 @@ Epic: #1532. Open: 4 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 ### SaaS
 
-Epic: #1501. Open: 3 ready, 3 blocked, 2 needs decision, 3 needs concept.
+Epic: #1501. Open: 2 ready, 3 blocked, 3 needs decision, 3 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1503 | Subscription belongs to the Tribe: seats and document limits counted per Tribe | ready | high |
-| #1504 | Trial: 30 days per Tribe with reminders and a defined end | ready | medium |
-| #1506 | Usage and AI cost per Tribe: meter it, show it to the operator and the Tribe admin | ready | medium |
+| #1845 | Cancel the Stripe subscription when the paying account or Tribe is deleted | ready | high |
+| #1843 | Show the active Tribe in the app and let people switch it | ready | medium |
 | #1298 | Hosted SaaS MVP release readiness and launch notes | blocked | medium |
 | #1507 | Self-serve start: sign up, name your Tribe, trial runs, first document in ten minutes | blocked | medium |
 | #1508 | Stripe go-live: EUR prices with VAT, test-mode run, webhook checks | blocked | medium |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | needs decision | medium |
 | #1733 | Get the automatic translation of new texts running again | needs decision | medium |
+| #1844 | Decide whether the active Tribe also files uploads and filters the lists | needs decision | medium |
 | #1146 | Tribe tenancy and delegated routing administration | needs concept | high |
 | #1431 | Tribe-level AI settings: opt-out default, source scope, Tribe source AI policy, Tribe keys | needs concept | high |
 | #1442 | White-label branding per instance and per Tribe (logo, name, colours, font) | needs concept | low |
 
 ### Später
 
-Epic: #1761, #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 needs concept, 27 parked.
+Epic: #866, #865, #864, #863. Open: 2 ready, 2 blocked, 2 needs decision, 11 needs concept, 15 parked.
 
-#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1748, #1749, #1750, #1751, #1752, #1753, #1754, #1756, #1757, #1758, #1759, #1760, #1761, #1791, #1804, #1805, #1806
+#199, #200, #478, #863, #864, #865, #866, #871, #882, #883, #884, #902, #1040, #1050, #1053, #1063, #1066, #1067, #1072, #1078, #1079, #1087, #1090, #1091, #1171, #1297, #1543, #1544, #1558, #1647, #1710, #1737, #1791, #1804, #1805, #1806
+
+### Neue Oberfläche
+
+Epic: #1761. Open: 6 in progress, 4 blocked.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #1750 | Build the base of the new interface: colours, type, header, navigation and person colours | in progress | medium |
+| #1751 | Build the new start page with one compartment per person | in progress | medium |
+| #1752 | Build the "stack arrives" page: see and correct how a scan was split | in progress | medium |
+| #1753 | Build the question page: one letter, one question, big answers | in progress | medium |
+| #1754 | Build the "Leg es auf den Tisch" page for new post | in progress | medium |
+| #1757 | Build the letter page and the find page in the new interface | in progress | medium |
+| #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | blocked | medium |
+| #1760 | Roll out the new interface step by step and compare it with the classic one | blocked | medium |
+| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | blocked | low |
+| #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 <!-- /generated:milestones -->
 
 ## Already done

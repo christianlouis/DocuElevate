@@ -15,7 +15,8 @@ import json
 import logging
 from typing import Any
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import (
@@ -24,6 +25,8 @@ from app.models import (
     DocumentReviewItem,
     DocumentSplitProposal,
     FileRecord,
+    InboundAddress,
+    InboundMail,
     TribeMembership,
     UserProfile,
 )
@@ -39,7 +42,8 @@ KIND_ASSIGN = "assign_person"
 KIND_DELIVERY = "delivery"
 KIND_FACT_DUE = "fact_due"
 KIND_AGENT_QUESTION = "agent_question"
-KINDS = (KIND_REVIEW, KIND_SPLIT, KIND_ASSIGN, KIND_DELIVERY, KIND_FACT_DUE, KIND_AGENT_QUESTION)
+KIND_MAIL = "mail"
+KINDS = (KIND_REVIEW, KIND_SPLIT, KIND_ASSIGN, KIND_DELIVERY, KIND_FACT_DUE, KIND_AGENT_QUESTION, KIND_MAIL)
 
 STATE_OPEN = "open"
 STATE_ANSWERED = "answered"
@@ -177,7 +181,7 @@ def describe(
     """Return question and answers in the reader's language; stored texts are in the instance's default language.
 
     With *hide_title* the question names neither the document nor the date's label. The words of an assistant are
-    replaced as well, since they may name both.
+    replaced as well, since they may name both, and so are sender and subject of a waiting mail.
     """
     options = []
     for option in options_of(item):
@@ -185,7 +189,7 @@ def describe(
         text = translate(key, locale)
         options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
     if hide_title:
-        return _t("question.hidden", locale), options
+        return _t("question.mail_hidden" if item.kind == KIND_MAIL else "question.hidden", locale), options
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if item.kind == KIND_AGENT_QUESTION or record is None:
         return str(item.question), options
@@ -204,6 +208,8 @@ def web_url(item: AttentionItem) -> str:
         return f"/tribe/{item.tribe_id}/inbox"
     if item.kind == KIND_AGENT_QUESTION:
         return "/attention/questions"
+    if item.kind == KIND_MAIL:
+        return "/account/mail-address"
     if item.kind == KIND_SPLIT:
         return "/files/splits"
     if item.file_id:
@@ -456,6 +462,34 @@ def produce_fact_due(db: Session, fact: DocumentFact, record: FileRecord) -> Att
     )
 
 
+def produce_mail(db: Session, mail: InboundMail, address: InboundAddress) -> AttentionItem:
+    """A mail from an unknown or suspicious sender waits (#1557). One item per mail; the caller commits.
+
+    Assistants may not answer: letting a stranger's mail in is the person's decision.
+    """
+    unknown = _t("mail_unknown_sender")
+    allow = [_option("allow")] if mail.sender else []
+    item = AttentionItem(
+        kind=KIND_MAIL,
+        owner_id=address.owner_id,
+        tribe_id=address.tribe_id,
+        question=_t(
+            f"question.mail_{mail.hold_reason}",
+            sender=str(mail.sender or unknown)[:100],
+            title=str(mail.subject or _t("mail_no_subject"))[:100],
+        )[:MAX_QUESTION],
+        options=json.dumps([*allow, _option("once"), _option("reject")]),
+        answerable_by=json.dumps(BY_TRIBE_ADMIN if address.tribe_id else BY_OWNER),
+        agent_may_answer=False,
+        context=json.dumps({"mail_id": mail.id}),
+        state=STATE_OPEN,
+    )
+    db.add(item)
+    db.flush()
+    attention_events.announce_created(db, item)
+    return item
+
+
 def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bool = True) -> int:
     """Open an item for every open fact due within the next week. Idempotent; commits. Returns the count.
 
@@ -618,6 +652,18 @@ def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = N
         items,
         key=lambda i: (i.due_at is None, _aware(i.due_at) if i.due_at else now, not i.resurface_count, -int(i.id)),
     )
+
+
+def waiting_mails_query(db: Session, owner_id: str | None) -> Query:
+    """Open items about mails that wait for *owner_id*: at the own address and at those of administered Tribes."""
+    query = db.query(AttentionItem).filter(AttentionItem.kind == KIND_MAIL, AttentionItem.state == STATE_OPEN)
+    if not settings.multi_user_enabled:
+        return query
+    admin_tribes = select(TribeMembership.tribe_id).where(
+        TribeMembership.user_id == owner_id, TribeMembership.role == "admin"
+    )
+    own = AttentionItem.tribe_id.is_(None) & (AttentionItem.owner_id == owner_id)
+    return query.filter(own | AttentionItem.tribe_id.in_(admin_tribes))
 
 
 def _aware(value: dt.datetime) -> dt.datetime:
@@ -793,6 +839,19 @@ def _act_agent(db: Session, item: AttentionItem, key: str, actor: str | None, ch
     return {"after_commit": store_tax_decision(db, item, key, item.answer_text, actor)}
 
 
+def _act_mail(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """Let a waiting mail in (and its sender from now on), or turn it away."""
+    from app.services.inbound_mail import decide, enqueue
+
+    mail = db.get(InboundMail, context_of(item).get("mail_id") or 0)
+    if mail is None:
+        raise NotFound(item.id)
+    if not decide(db, mail, key):
+        return {}
+    mail_id = int(mail.id)
+    return {"after_commit": lambda: enqueue(mail_id)}
+
+
 _ACTIONS = {
     KIND_REVIEW: _act_review,
     KIND_SPLIT: _act_split,
@@ -800,6 +859,7 @@ _ACTIONS = {
     KIND_DELIVERY: _act_delivery,
     KIND_FACT_DUE: _act_fact,
     KIND_AGENT_QUESTION: _act_agent,
+    KIND_MAIL: _act_mail,
 }
 
 
