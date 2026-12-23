@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.models import FileDestinationLink, FileRecord, IntegrationDirection, UserIntegration
 from app.utils.destination_links import safe_link
+from app.utils.paperless_fields import document_date
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +77,39 @@ def _clean_scalar(value: Any) -> str | None:
     return text[:500]
 
 
+def _money(cents: Any, currency: Any, language: str | None) -> str | None:
+    """Write cents as an amount, with a decimal point for English documents and a comma otherwise."""
+    if not isinstance(cents, int) or isinstance(cents, bool):
+        return None
+    number = f"{cents / 100:,.2f}"
+    if not (language or "").lower().startswith("en"):
+        number = number.translate(str.maketrans(",.", ".,"))
+    return f"{number} {_clean_scalar(currency) or 'EUR'}"
+
+
+def _amount_from_metadata(metadata: dict[str, Any]) -> str | None:
+    """Return the amount of the document when the metadata leaves no doubt which one it is, else None."""
+    language = _clean_scalar(metadata.get("language"))
+    amounts = metadata.get("monetary_amounts")
+    amounts = amounts if isinstance(amounts, list) else []
+    # Electronic invoices name each amount, so there is nothing to guess.
+    named = {str(entry.get("label")): entry for entry in amounts if isinstance(entry, dict)}
+    for label in ("payable", "gross"):
+        if label in named:
+            return _money(named[label].get("amount_cents"), named[label].get("currency"), language)
+
+    facts = metadata.get("facts")
+    due = {
+        _money(fact.get("amount_cents"), fact.get("currency"), language)
+        for fact in (facts if isinstance(facts, list) else [])
+        if isinstance(fact, dict) and fact.get("kind") == "payment_due"
+    } - {None}
+    if due:
+        return due.pop() if len(due) == 1 else None
+    texts = {text for text in (_clean_scalar(entry) for entry in amounts) if text}
+    return texts.pop() if len(texts) == 1 and not named else None
+
+
 def build_document_summary(file_record: FileRecord) -> dict[str, Any]:
     """Build the human-readable summary of a document from its AI metadata.
 
@@ -102,6 +136,9 @@ def build_document_summary(file_record: FileRecord) -> dict[str, Any]:
 
     if not summary["title"]:
         summary["title"] = _clean_scalar(file_record.document_title)
+    # The extraction asks for neither a "date" nor a "betrag" field; both are in other fields.
+    summary["date"] = summary["date"] or document_date(metadata)
+    summary["amount"] = summary["amount"] or _amount_from_metadata(metadata)
 
     raw_tags = metadata.get("tags")
     if isinstance(raw_tags, str):
