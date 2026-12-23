@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.18 (2026-12-23)
+
+### Features
+
+- **ui**: Tax, what did not work, sign-in, links and first setup in the new interface
+  ([#1871](https://github.com/christianlouis/DocuElevate/pull/1871),
+  [`3a47ee5`](https://github.com/christianlouis/DocuElevate/commit/3a47ee528bc2046d2a0cdf52b771d446691005e7))
+
+
 ## v0.276.17 (2026-12-23)
 
 ### Features
