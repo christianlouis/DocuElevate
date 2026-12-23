@@ -73,6 +73,7 @@ nav:
       - Overview: DeploymentGuide.md
       - One container (lite): SingleContainer.md
       - Kubernetes / Helm: KubernetesDeployment.md
+      - Restore Drill: RestoreRunbook.md
       - Terraform: TerraformDeployment.md
       - Production Readiness: ProductionReadiness.md
   - Configuration:
