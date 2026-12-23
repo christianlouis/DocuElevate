@@ -22,6 +22,7 @@ from app.utils.features import feature_availability
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import detect_language, translate
 from app.utils.network import is_private_ip
+from app.utils.tribe_subscriptions import closed_reason
 from app.utils.user_scope import get_document_upload_owner_id
 from app.utils.workdir_capacity import ensure_intake_capacity
 
@@ -159,6 +160,8 @@ async def process_url(
     """
     upload_owner_id = get_document_upload_owner_id(request)
     url = str(url_request.url)
+    if reason := closed_reason(upload_owner_id):
+        raise HTTPException(status_code=402, detail=reason)
     ensure_intake_capacity()
 
     # Validate URL safety (SSRF protection)
