@@ -46,10 +46,22 @@ Tap your name and choose **Settings**. Every line says what applies right now, a
 **Post comes in** you see when something last arrived from your scanner, mailbox or folder, under **Post goes to** where
 your letters are filed. If a storage takes nothing, a yellow strip says why and who can fix it.
 
+## See what is coming up
+
+Tap your name and choose **What is coming up**. Overdue payments and dates are at the top. **Pay** shows a code for your
+banking app; DocuElevate never pays by itself. Tap **Paid** or **Done** when it is settled. Under **What is done** you
+can open it again.
+
+## Get the tax year together
+
+Tap your name and choose **Tax**. The page asks about one letter at a time: does it belong in the tax return? Under
+**Sorted** you can change every letter later. **Prepare the handover** makes one folder for your tax adviser. Nothing is
+sent.
+
 ## What is still classic
 
-The pages behind **Change**, tax, deadlines and projects have the menu and colours of the new interface, but still the content of the classic
-one. Only the administration looks as before. The link **All details and functions** in a letter leads to everything the
+The pages behind **Change**, contracts, payments and projects have the menu and colours of the new interface, but still
+the content of the classic one. Only the administration looks as before. The link **All details and functions** in a letter leads to everything the
 classic page can do.
 
 What each page does in detail, and how an administrator switches the interface on: [New interface](../NewInterface.md).

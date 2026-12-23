@@ -187,3 +187,17 @@ other two open `/integrations`.
 - **Stopped storage:** the yellow strip names the storage, the reason and the person who can fix it. You see your own
   storages; Tribe admins also see those of their members. Raw error messages and credentials never reach the page.
 - **Letters that were not filed:** the line opens the existing list, where a delivery can be tried again.
+
+## Tax and what is coming up
+
+`/tax/<year>` and `/upcoming` show the numbers of the classic pages, because `app/views/next_tax.py` calls the same
+functions. Both belong to the feature `tax_and_deadlines` and are in the account dialog.
+
+- **Ways back:** a confirmed receipt may go to the bookkeeping by mail at once, so an answer is held in the browser until
+  **Undo** is gone. `ui.later()` in `app.js` does that for these pages and for the question page. The answer is sent when
+  the strip disappears, with the next answer, or when the page is left.
+- **Tax:** letters you may only read are listed, but not asked about. *All are right* asks before it changes anything.
+- **Handover:** makes the folder on this server and offers the download. A link for the tax adviser is a second, separate
+  step, and DocuElevate does not send it.
+- **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by
+  purpose.

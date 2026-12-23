@@ -1,9 +1,12 @@
 """The "what is coming up" page (#1524)."""
 
-from fastapi import Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, Query, Request
+from fastapi.responses import HTMLResponse, Response
+from sqlalchemy.orm import Session
 
+from app.database import get_db
 from app.utils.features import require_feature
+from app.views import next_tax
 from app.views.base import APIRouter, require_login, templates
 
 router = APIRouter(dependencies=[Depends(require_feature("tax_and_deadlines"))])
@@ -11,8 +14,13 @@ router = APIRouter(dependencies=[Depends(require_feature("tax_and_deadlines"))])
 
 @router.get("/upcoming", include_in_schema=False)
 @require_login
-def upcoming_page(request: Request) -> HTMLResponse:
-    """Render the shell; the list itself comes from ``GET /api/facts`` so that actions can refresh it."""
+def upcoming_page(
+    request: Request, status: str = "open", offset: int = Query(default=0, ge=0), db: Session = Depends(get_db)
+) -> Response:
+    """Render the list; in the classic interface a shell whose list comes from ``GET /api/facts``."""
+    page = next_tax.upcoming_page(request, db, status == "done", offset)
+    if page is not None:
+        return page
     return templates.TemplateResponse("upcoming.html", {"request": request})
 
 

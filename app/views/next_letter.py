@@ -15,9 +15,9 @@ from app.utils.document_summary import build_document_summary, label_destination
 from app.utils.features import feature_enabled
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
-from app.utils.i18n import detect_language, format_number
+from app.utils.i18n import detect_language
 from app.utils.letter_questions import incomplete_letters, letters_without_person
-from app.utils.money import parse_money, plain_money
+from app.utils.money import parse_money, plain_money, shown_money
 from app.utils.page_completeness import completeness_detail
 from app.utils.topic_folders import FALLBACK_TOPIC, topic_of, topics_for_file
 from app.utils.tribe_people import Person, tribe_people
@@ -32,11 +32,6 @@ def _day(value: Any) -> date | None:
         return date.fromisoformat(str(value or "")[:10])
     except ValueError:
         return None
-
-
-def _amount(cents: int, currency: str | None, language: str) -> str:
-    code = currency or "EUR"
-    return f"{format_number(cents / 100, language)} {'€' if code == 'EUR' else code}"
 
 
 def _fields(db: Session, record: FileRecord, language: str) -> dict[str, dict[str, Any]]:
@@ -65,7 +60,7 @@ def _fields(db: Session, record: FileRecord, language: str) -> dict[str, dict[st
     else:
         money = parse_money(summary["amount"] or "")
         stored = str(metadata.get("betrag") or "")
-    shown = _amount(*money, language) if money else (summary["amount"] or "")
+    shown = shown_money(*money, language) if money else (summary["amount"] or "")
     fields["amount"] = {"shown": shown, "edit": shown, "stored": stored}
     if payment:
         due = payment.due_date

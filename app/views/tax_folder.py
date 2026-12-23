@@ -3,13 +3,14 @@
 import datetime as dt
 import re
 
-from fastapi import Depends, Request, Response
+from fastapi import Depends, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.utils.features import require_feature
 from app.utils.tax_folder import download_name, export_for_token
+from app.views import next_tax
 from app.views.base import APIRouter, require_login, templates
 from app.views.calendar_feed import _limited
 
@@ -25,8 +26,13 @@ def tax_home(request: Request) -> RedirectResponse:
 
 @router.get("/tax/{year}", include_in_schema=False, dependencies=[Depends(require_feature("tax_and_deadlines"))])
 @require_login
-def tax_page(request: Request, year: int) -> HTMLResponse:
-    """Render the shell; data comes from ``/api/tax-folder``."""
+def tax_page(
+    request: Request, year: int, person: str | None = Query(default=None, max_length=255), db: Session = Depends(get_db)
+) -> Response:
+    """Render the year; in the classic interface a shell whose data comes from ``/api/tax-folder``."""
+    page = next_tax.tax_page(request, db, year, person)
+    if page is not None:
+        return page
     return templates.TemplateResponse("tax_folder.html", {"request": request, "year": year})
 
 

@@ -163,7 +163,9 @@ def test_core_path(client, db_session, tribe, browser, interface):
     assert [row.file_id for row in db_session.query(given)] == [power]
 
 
-@pytest.mark.parametrize("path", ["/", "/upload", "/files", "/files/splits", "/files/{letter}", "/account/tribes"])
+@pytest.mark.parametrize(
+    "path", ["/", "/upload", "/files", "/files/splits", "/files/{letter}", "/account/tribes", "/tax/2025", "/upcoming"]
+)
 def test_every_way_back_from_every_page(client, db_session, tribe, monkeypatch, path):
     path = path.format(letter=make_letter(db_session, "anna", "Electricity bill"))
 
