@@ -4,7 +4,8 @@ name: Quality Set
 # Runs only when somebody starts it, because one run makes about 130 AI calls (about 0.05 USD).
 # The report is in the job summary and, as JSON and Markdown, in the artifact.
 #
-# Uses the two secrets of extraction-eval.yml: EVAL_AI_BASE_URL and EVAL_AI_API_KEY.
+# Uses the two secrets of extraction-eval.yml: EVAL_AI_BASE_URL and EVAL_AI_API_KEY. The key must be allowed to use
+# both models. The run fails when AI calls fail, because the number does not count then.
 
 on:
   workflow_dispatch:
@@ -12,7 +13,7 @@ on:
       model:
         description: "Model or alias that names the letters"
         required: true
-        default: "openai/gpt-6-luna?reasoning_effort=low"
+        default: "docuelevate-metadata"
       split_model:
         description: "Model or alias that divides the stacks"
         required: true
@@ -65,8 +66,9 @@ jobs:
           fi
           args=(--model "$MODEL" --split-model "$SPLIT_MODEL" --base-url "$BASE_URL")
           if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
-          python -m app.cli eval quality-set "${args[@]}" --output quality.json --markdown quality.md
-          cat quality.md >> "$GITHUB_STEP_SUMMARY"
+          python -m app.cli eval quality-set "${args[@]}" --output quality.json --markdown quality.md || status=$?
+          if [ -f quality.md ]; then cat quality.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "${status:-0}"
 
       - name: Upload report
         if: always()

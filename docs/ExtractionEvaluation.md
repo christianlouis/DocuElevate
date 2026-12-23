@@ -68,10 +68,12 @@ docuelevate eval quality-set \
 ```
 
 Without `--base-url` the configured AI provider answers and the report has no cost. `--limit 5` tries only the first
-five stacks. If the report says that AI calls failed, the result is not a fair measurement.
+five stacks. If AI calls fail, the report names the errors and the command ends with an error,
+because the number does not count then. `PermissionDeniedError` means that the key may not use one of the models.
 
 On GitHub, start the workflow **Quality Set** by hand (Actions, Quality Set, Run workflow). It uses the secrets
-`EVAL_AI_BASE_URL` and `EVAL_AI_API_KEY`, and the report is in the summary of the run. It never starts by itself.
+`EVAL_AI_BASE_URL` and `EVAL_AI_API_KEY`, and the report is in the summary of the run. The key must be allowed to
+use both models. It never starts by itself.
 
 The letters come from `tests/quality_set/generate.py`. After a change there, run that file and measure again,
 because results of different sets cannot be compared.

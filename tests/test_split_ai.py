@@ -118,6 +118,7 @@ class TestPageOcr:
             if cmd[0] == "pdftoppm":
                 open(cmd[-1] + ".png", "wb").close()
                 return subprocess.CompletedProcess(cmd, 0, b"", b"")
+            assert kwargs["env"]["OMP_THREAD_LIMIT"] == "1"  # several scans are read side by side
             return subprocess.CompletedProcess(cmd, 0, f"Text {cmd[1].split('/')[-1]}", "")
 
         with patch("app.utils.split_ai.subprocess.run", side_effect=fake_run):

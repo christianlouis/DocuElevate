@@ -160,6 +160,8 @@ def _ocr_one_page(pdf_path: str, page: int, prefix: str, language: str, timeout:
             capture_output=True,
             text=True,
             timeout=timeout,
+            # Scans are read side by side. With several threads each, Tesseract stalls on the shared cores.
+            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
         )
         os.remove(image)
         return (result.stdout or "")[:MAX_CHARS_PER_PAGE]

@@ -147,7 +147,7 @@ def test_failed_calls_are_counted_and_named_in_the_report():
     report = run_quality_set(stacks, broken, "mock", read_pages=lambda _p: texts, clock=lambda: 0.0)
     assert report["overall"]["correct"] == 0
     assert report["failed_calls"] >= 5
-    assert "calls failed" in render_markdown(report)
+    assert "calls failed** (TimeoutError)" in render_markdown(report)
 
 
 def test_unreadable_pages_stop_the_run_instead_of_giving_a_zero():
@@ -172,5 +172,14 @@ def test_command_writes_both_reports(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert json.loads(out.read_text())["overall"]["correct"] == 5
     assert "5 of 5 letters" in markdown.read_text()
+
+    def refused(_messages, _model):
+        raise PermissionError
+
+    # The report is still written, but a run with failed calls must not look like a success.
+    monkeypatch.setattr("app.utils.extraction_evaluation.gateway_chat", lambda *_args: refused)
+    result = CliRunner().invoke(cli, [*args, "--markdown", str(markdown)])
+    assert result.exit_code == 1 and "does not count" in result.output
+    assert "PermissionError" in markdown.read_text()
     monkeypatch.delenv("EVAL_AI_API_KEY")
     assert CliRunner().invoke(cli, args).exit_code == 1
