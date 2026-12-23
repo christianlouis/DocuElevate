@@ -1,0 +1,67 @@
+{# Base of every page of the new interface (#1750). Blocks: title, css, content, dialogs, js.
+   The watchdog comes first, so that it works whatever happens to the rest of the page. #}
+{% import "next/_ui.html" as ui with context %}
+{% set current_path = request.url.path %}
+{% set account_name = (nav_user.name if nav_user else "") or _("nav.account") %}
+<!DOCTYPE html>
+<html lang="{{ current_locale }}" data-scheme="{{ ui_account_color_scheme or '' }}" data-scheme-default="{{ ui_default_color_scheme }}">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    {% include "next/_rescue.html" %}
+    <title>{% block title %}{{ _("next.nav.post") }}{% endblock %} · DocuElevate</title>
+    <script>
+      // Light or dark before the first paint, by the same rules as the classic interface.
+      (function () {
+        var root = document.documentElement;
+        var stored = '';
+        try { stored = localStorage.getItem('colorScheme') || ''; } catch (e) { /* storage blocked */ }
+        var scheme = root.dataset.scheme || {% if ui_signed_in %}''{% else %}stored{% endif %} || root.dataset.schemeDefault || 'system';
+        if (scheme === 'dark' || (scheme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) root.classList.add('dark');
+      })();
+    </script>
+    <meta name="csrf-token" content="{{ csrf_token | default('', true) }}">
+    <link rel="icon" href="/static/favicon.ico">
+    <link rel="stylesheet" href="/static/next/app.css?v={{ version | urlencode }}">
+    {% block css %}{% endblock %}
+    {% include "components/sentry.html" %}
+  </head>
+  <body data-signed-in="{{ '1' if ui_signed_in else '' }}" data-undo="{{ _('next.undo') }}" data-undone="{{ _('next.undone') }}" data-error="{{ _('next.error') }}">
+    {% include "next/_rescue_panel.html" %}
+    <a class="skip" href="#main">{{ _("nav.skip_to_content") }}</a>
+    {% if demo_instance() %}
+    <div class="banner" role="status">{{ _("demo.banner") }} <a href="/demo">{{ _("demo.banner_link") }}</a></div>
+    {% endif %}
+    <header id="header">
+      <div class="top">
+        <a class="brand" href="/" aria-label="DocuElevate – {{ _('next.nav.post') }}">{{ ui.logo() }}DocuElevate</a>
+        <nav class="menu" aria-label="{{ _('nav.main_navigation') }}">
+          {% for item in next_nav(current_path) %}
+          <a href="{{ item.path }}"{% if item.key == "add" %} class="only-phone"{% endif %}{% if item.active %} aria-current="page"{% endif %}>{{ ui.icon(item.icon, 22) }}{{ _("next.nav." ~ item.key) }}</a>
+          {% endfor %}
+        </nav>
+        <a class="primary add" href="{{ upload_path }}">{{ ui.icon("plus") }}<span>{{ _("next.nav.add_long") }}</span></a>
+        <button type="button" class="account" data-open="account" aria-haspopup="dialog" aria-label="{{ _('nav.account_menu_for', name=account_name) }}">{{ ui.avatar(account_name, me.color if me else None) }}{{ ui.icon("down", 16) }}</button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+    <div id="notice" role="status"></div>
+
+    {% call ui.dialog("account", account_name) %}
+    <div>
+      {{ ui.row("/account", "user", _("nav.account"), nav_user.email if nav_user else "") }}
+      {{ ui.row(setup_home_path, "gear", _("nav.setup")) }}
+      {{ ui.row("/notifications", "bell", _("nav.notifications")) }}
+      {{ ui.row("/help", "help", _("nav.help")) }}
+      {% if nav_user and nav_user.is_admin %}{{ ui.row("/admin", "shield", _("nav.admin")) }}{% endif %}
+      <button type="button" class="row" data-toggle-scheme data-light="{{ _('nav.switch_to_light') }}" data-dark="{{ _('nav.switch_to_dark') }}"><span class="symbol">{{ ui.icon("moon", 24) }}</span>{{ ui.info(_("nav.switch_to_dark")) }}</button>
+      <button type="button" class="row" data-classic><span class="symbol">{{ ui.icon("back", 24) }}</span>{{ ui.info(_("next.to_classic"), _("next.to_classic_hint")) }}</button>
+      {% if auth_enabled %}{{ ui.row("/logout", "out", _("nav.sign_out")) }}{% endif %}
+    </div>
+    {% endcall %}
+    {% block dialogs %}{% endblock %}
+
+    <script src="/static/next/app.js?v={{ version | urlencode }}" defer></script>
+    {% block js %}{% endblock %}
+  </body>
+</html>

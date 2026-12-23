@@ -16,7 +16,7 @@ _FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
 _LOADED = re.compile(r"""<(?:script|img|iframe|link)\b[^>]*?(?:src|href)\s*=\s*["'](https?://[^"'/]+)[^>]*>""", re.S)
 
 # Loaded only after the operator or the user switched the service on.
-_OPTIONAL = {("base.html", "https://browser.sentry-cdn.com")}
+_OPTIONAL = {("sentry.html", "https://browser.sentry-cdn.com")}
 
 
 def test_templates_load_nothing_from_other_hosts() -> None:

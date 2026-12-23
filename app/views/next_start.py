@@ -1,0 +1,122 @@
+"""Start page of the new interface: whose post arrived, and what still needs an answer (#1751)."""
+
+from collections import Counter
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.models import AttentionItem, FileRecord, IntegrationDirection, UserIntegration
+from app.utils.attention_items import (
+    KIND_AGENT_QUESTION,
+    KIND_ASSIGN,
+    KIND_DELIVERY,
+    KIND_FACT_DUE,
+    KIND_REVIEW,
+    KIND_SPLIT,
+    visible_items,
+)
+from app.utils.features import feature_enabled, home_mode
+from app.utils.shelf import build_shelf
+from app.utils.start_page import attention_counts
+from app.utils.tribe_people import tribe_people
+from app.utils.user_scope import get_current_owner_id
+from app.views.base import render_next_page
+
+QUESTION_ORDER = (KIND_ASSIGN, KIND_SPLIT, KIND_REVIEW, KIND_AGENT_QUESTION, KIND_FACT_DUE, KIND_DELIVERY)
+"""Kinds of questions in the order of their cards."""
+
+LETTERS_PER_COMPARTMENT = 3
+LETTERS_WHEN_ALONE = 6
+
+
+def _question_path(item: AttentionItem) -> str:
+    """Return the page that answers this kind of question."""
+    if item.kind == KIND_ASSIGN and item.tribe_id:
+        return f"/tribe/{item.tribe_id}/inbox"
+    if item.kind == KIND_FACT_DUE:
+        return "/upcoming" if feature_enabled("tax_and_deadlines") else f"/files/{item.file_id}"
+    return {
+        KIND_SPLIT: "/files/splits",
+        KIND_REVIEW: "/attention/review",
+        KIND_DELIVERY: "/attention/delivery",
+        KIND_AGENT_QUESTION: "/attention/questions",
+    }.get(str(item.kind), "/")
+
+
+def _question_cards(db: Session, items: list[AttentionItem]) -> list[dict[str, Any]]:
+    """Return one card per kind of question: the first letter it is about, and how many more there are."""
+    first: dict[str, AttentionItem] = {}
+    for item in items:
+        first.setdefault(str(item.kind), item)
+    counts = Counter(str(item.kind) for item in items)
+    file_ids = [item.file_id for item in first.values() if item.file_id]
+    # The user may answer these questions, which is what decides whether they may know the letter's title.
+    titles = {}
+    if file_ids:
+        rows = db.query(FileRecord.id, FileRecord.document_title, FileRecord.original_filename)
+        titles = {
+            row.id: row.document_title or row.original_filename for row in rows.filter(FileRecord.id.in_(file_ids))
+        }
+    return [
+        {
+            "key": kind,
+            "path": _question_path(first[kind]),
+            "file_id": first[kind].file_id,
+            "title": titles.get(first[kind].file_id) or (first[kind].question if not first[kind].file_id else ""),
+            "more": counts[kind] - 1,
+        }
+        for kind in QUESTION_ORDER
+        if kind in first
+    ]
+
+
+def _open_work(db: Session, request: Request, owner_id: str | None) -> tuple[int, list[dict[str, Any]]]:
+    """Return how many things are open for the user, and the cards that lead to them."""
+    from app.auth import get_current_user
+    from app.services.bootstrap_admin import needs_own_admin_account
+
+    items = visible_items(db, owner_id)
+    cards = _question_cards(db, items)
+    total = len(items)
+
+    def add(key: str, count: int, path: str) -> None:
+        nonlocal total
+        if count:
+            total += count
+            cards.append({"key": key, "path": path, "file_id": None, "title": "", "count": count, "more": 0})
+
+    add("failed", attention_counts(db, request, owner_id)["failed"], "/attention/failed")
+    if owner_id:
+        paused = db.query(UserIntegration.id).filter(
+            UserIntegration.owner_id == owner_id,
+            UserIntegration.direction == IntegrationDirection.DESTINATION,
+            UserIntegration.paused_at.isnot(None),
+        )
+        add("paused", paused.count(), "/integrations")
+    if home_mode() and needs_own_admin_account(db, get_current_user(request)):
+        add("setup", 1, "/onboarding")
+    return total, cards
+
+
+def _context(db: Session, request: Request, name: str) -> dict[str, Any]:
+    owner_id = get_current_owner_id(request)
+    people = tribe_people(db, owner_id, name)
+    per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
+    shelf = build_shelf(db, request, people, per_person)
+    total, cards = _open_work(db, request, owner_id)
+    return {
+        "me": people[0],
+        "greeting_name": name,
+        "shelf": shelf,
+        "letters": sum(compartment.total for compartment in shelf),
+        "new_letters": sum(compartment.new for compartment in shelf),
+        "open_total": total,
+        "cards": cards,
+    }
+
+
+def next_start_page(request: Request, db: Session, name: str) -> Response | None:
+    """Return the new start page, or ``None`` when this request gets the classic one."""
+    return render_next_page(request, "start.html", lambda: _context(db, request, name), db)

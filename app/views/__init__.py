@@ -34,6 +34,7 @@ from app.views.invite import router as invite_router  # Tribe invitation page (#
 from app.views.license_routes import router as license_router  # Add the license router
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
+from app.views.next_components import router as next_components_router  # Parts of the new interface (#1750)
 from app.views.notifications import router as notifications_router
 from app.views.onboarding import router as onboarding_router
 from app.views.onedrive import router as onedrive_router
@@ -124,4 +125,5 @@ router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
 router.include_router(devices_router)  # Mobile devices dashboard
 router.include_router(account_router)  # Account area entry and redirects from former addresses
+router.include_router(next_components_router)  # Overview of the new interface's components
 router.include_router(system_reset_router)  # System reset / factory reset

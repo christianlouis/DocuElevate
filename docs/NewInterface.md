@@ -35,3 +35,16 @@ From the smallest to the largest:
   `app/views/base.py` picks it; the choice itself is made in `app/utils/ui_interface.py`.
 - Every new page includes `next/_rescue.html` in its `<head>` and `next/_rescue_panel.html` as the first element of its
   `<body>`, and calls `window.uiReady()` once its script has started.
+- New pages extend `next/_layout.html`, which brings the watchdog, header, menu, account dialog and the strip for undo.
+  Shared pieces (icons, people, letter pictures, dialogs) are macros in `next/_ui.html`. The look is plain CSS in
+  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()` and `open()`.
+- A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
+  returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
+- People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
+- `/interface/components` shows all components to administrators while the new interface is not `off`.
+
+## Start page
+
+One compartment per person holds the newest letters. A letter lies with its owner and with everyone it was also delivered
+to, and counts as new for seven days. You only see letters you may open, so private letters of others are neither shown
+nor counted. Below are the open questions, one card per kind.
