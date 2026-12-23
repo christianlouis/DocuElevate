@@ -18,6 +18,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Query, Session
 
@@ -198,7 +199,7 @@ def answer_view(item: AttentionItem) -> dict[str, Any]:
         "state": item.state,
         "answer": labels.get(str(item.answer_key)),
         "answer_text": item.answer_text,
-        "answered_at": item.answered_at.isoformat() if item.answered_at else None,
+        "answered_at": item.answered_at.isoformat() if item.answered_at and item.state != STATE_OPEN else None,
         "document_ids": context.get("file_ids") or [],
         "tax_item_id": context.get("tax_item_id"),
     }
@@ -279,8 +280,10 @@ def store_tax_decision(
 
 
 def open_questions_query(db: Session, owner_id: str | None) -> Query:
-    """The open questions assistants asked *owner_id*."""
+    """The open questions assistants asked *owner_id*, without those the person pushed back."""
     query = db.query(AttentionItem).filter(AttentionItem.kind == KIND_AGENT_QUESTION, AttentionItem.state == STATE_OPEN)
+    now = dt.datetime.now(dt.timezone.utc)
+    query = query.filter(or_(AttentionItem.snooze_until.is_(None), AttentionItem.snooze_until <= now))
     return query.filter(AttentionItem.owner_id == owner_id) if settings.multi_user_enabled else query
 
 

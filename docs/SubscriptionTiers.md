@@ -19,6 +19,25 @@ The OCR, file size, mailbox and destination limits are starting values chosen wi
 - `free` is an internal id for accounts without a subscription (for example self-hosted installs without billing). It keeps its old limits (50 documents lifetime) and is never shown on the pricing page.
 - The former per-user USD plans `starter`, `professional` and `business` ("Power") are no longer offered. Accounts that still use one keep it with its old limits. On startup an unused former plan is set inactive; a plan that an account uses stays active. Nothing an operator edited is changed.
 
+## Packages per Tribe
+
+With `TRIBE_BILLING_ENABLED=true` the plan belongs to the **Tribe**, not to a single account. The switch is off by default, needs multi-user mode and has no effect in home mode. While it is off, everything below does nothing.
+
+- **Where it is stored:** one row per Tribe in `tribe_subscriptions` (plan, `trial`/`active`/`ended`, billing cycle, end of the trial, Stripe ids, free of charge). A Tribe without a row has no package, and its members keep the plan of their own account. Switching the option on therefore changes nothing for existing accounts.
+- **New accounts** start the trial of the Solo plan in their personal Tribe. Whoever founds a shared Tribe during the setup takes that trial along; it does not start again.
+- **Which Tribe a document counts for** (`files.billing_tribe_id`): a document from a shared source counts for the Tribe of that source. Everything else counts for the Tribe the person works in. People in several Tribes with a package choose it in the page header; without a choice the larger package counts. This only decides who pays. It never changes who can see a document or where it is filed.
+- **Seats:** members and open invitations together must fit into `max_seats`. Otherwise an invitation is refused with HTTP 409.
+- **Fair use:** all members share one count. What counts is the average of the last `FAIR_USE_MONTHS` months (30 days each, default 3). From 100 % of the number in the plan, the Tribe admins get one note and uploads go on. From 150 % new uploads are refused with HTTP 402 and the reason. Both need at least two months above the number, so a single busy month never counts. Nothing is deleted. Accounts with `allow_overage` are not counted and never stopped. The overage buffer below does not apply to Tribes.
+- **Paying:** only Tribe admins can open the checkout or the customer portal, on **Account → Plan**. See [Billing Setup](BillingSetup.md#packages-per-tribe).
+- **Operator:** on **Admin → Tribes** you set the plan of a shared Tribe and can mark it as free of charge. Such a Tribe is never billed and never runs out.
+
+| Method | Path | Who | Description |
+|--------|------|-----|-------------|
+| `GET` / `PUT` | `/api/tribes/active` | Members | The Tribe the person's own uploads count for |
+| `GET` | `/api/tribes/{id}/plan` | Members | Plan, seats and documents |
+| `PUT` | `/api/tribes/{id}/plan` | Tribe admins | Choose another plan during the trial |
+| `PUT` | `/api/admin/tribes/{id}/package` | Operator | Set the plan and "free of charge" |
+
 ## How Plans Are Stored
 
 Plans are stored in the `subscription_plans` database table. On application startup, `seed_default_plans()` is called automatically — it inserts the catalogue plans that are missing and retires unused former plans (see above). Plans an operator edited are never changed.

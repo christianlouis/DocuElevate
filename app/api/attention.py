@@ -154,7 +154,8 @@ def list_attention_items(request: Request, db: DbSession) -> dict[str, Any]:
     from app.utils.attention_items import item_to_dict, visible_items
 
     items = visible_items(db, get_current_owner_id(request))
-    return {"total": len(items), "items": [item_to_dict(item) for item in items]}
+    locale = detect_language(request)
+    return {"total": len(items), "items": [item_to_dict(item, locale) for item in items]}
 
 
 @router.post("/items/{item_id}/answer")
@@ -181,7 +182,7 @@ def answer_attention_item(request: Request, item_id: int, body: AnswerBody, db: 
         raise HTTPException(status_code=409, detail="This question was already answered") from None
     except InvalidOption:
         raise HTTPException(status_code=422, detail="Not one of the answers") from None
-    return {"item": item_to_dict(item), "result": result}
+    return {"item": item_to_dict(item, detect_language(request)), "result": result}
 
 
 @router.post("/missing-page/{file_id}/keep", status_code=204)

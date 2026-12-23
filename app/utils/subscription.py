@@ -20,13 +20,16 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, time, timedelta, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.utils.features import home_mode
+
+if TYPE_CHECKING:
+    from app.models import TribeSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -418,7 +421,7 @@ def seed_default_plans(db: Session) -> int:
     (free, starter, professional, business) is set inactive only when no account uses it; accounts
     on a former plan keep it. Returns the number of plans inserted.
     """
-    from app.models import SubscriptionPlan, UserProfile
+    from app.models import SubscriptionPlan, TribeSubscription, UserProfile
 
     try:
         existing = {plan.plan_id: plan for plan in db.query(SubscriptionPlan).all()}
@@ -437,7 +440,10 @@ def seed_default_plans(db: Session) -> int:
         plan = existing.get(plan_id)
         if plan is None or not plan.is_active:
             continue
-        in_use = db.query(UserProfile.id).filter(UserProfile.subscription_tier == plan_id).first() is not None
+        in_use = (
+            db.query(UserProfile.id).filter(UserProfile.subscription_tier == plan_id).first() is not None
+            or db.query(TribeSubscription.tribe_id).filter(TribeSubscription.plan_id == plan_id).first() is not None
+        )
         if in_use:
             kept += 1
         else:
@@ -560,7 +566,33 @@ class QuotaExceeded(Exception):
         self.current_value = current_value
 
 
-def check_upload_allowed(db: Session, owner_id: str | None, tier_id: str | None) -> None:
+def _check_tribe_upload(db: Session, owner_id: str, subscription: TribeSubscription) -> None:
+    """Raise :class:`QuotaExceeded` when the package of a Tribe takes no new documents right now (#1503)."""
+    from app.models import UserProfile
+    from app.utils.i18n import translate
+    from app.utils.tribe_subscriptions import ENDED, fair_use
+
+    profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+    locale = profile.preferred_language if profile else None
+    if subscription.status == ENDED and not subscription.free_of_charge:
+        raise QuotaExceeded(
+            translate("tribe_plan.upload_ended", locale), limit_type="tribe_ended", limit_value=0, current_value=0
+        )
+    if profile is not None and profile.allow_overage:
+        return
+    use = fair_use(db, subscription)
+    if use.paused:
+        raise QuotaExceeded(
+            translate("tribe_plan.upload_paused", locale, average=round(use.average), limit=use.limit),
+            limit_type="tribe_fair_use",
+            limit_value=use.limit,
+            current_value=round(use.average),
+        )
+
+
+def check_upload_allowed(
+    db: Session, owner_id: str | None, tier_id: str | None, source_integration_id: int | None = None
+) -> None:
     """Raise :class:`QuotaExceeded` if this user is not allowed to upload another file.
 
     Skipped entirely when *owner_id* or *tier_id* is ``None`` (single-user mode).
@@ -580,8 +612,19 @@ def check_upload_allowed(db: Session, owner_id: str | None, tier_id: str | None)
       Unused quota from earlier months rolls forward automatically.
     * **No daily cap** — ``daily_upload_limit`` is kept for display purposes
       only; it is never enforced.
+
+    When a Tribe's package pays for the document (#1503), none of the above
+    applies: the documents of all members count together, as an average over
+    several months.
     """
     if owner_id is None or tier_id is None:
+        return
+
+    from app.utils.tribe_subscriptions import billing_subscription
+
+    subscription = billing_subscription(db, owner_id, source_integration_id)
+    if subscription is not None:
+        _check_tribe_upload(db, owner_id, subscription)
         return
 
     tier = get_tier(tier_id, db)
@@ -644,11 +687,24 @@ def check_upload_allowed(db: Session, owner_id: str | None, tier_id: str | None)
                 )
 
 
+def get_effective_plan(db: Session, owner_id: str | None) -> dict[str, Any]:
+    """Return the plan that applies to *owner_id*: the Tribe's package if there is one, else the account's plan."""
+    return get_tier(get_user_tier_id(db, owner_id), db)
+
+
 def get_user_tier_id(db: Session, owner_id: str | None) -> str:
-    """Return the subscription tier id for *owner_id*, defaulting to 'free'."""
+    """Return the id of the plan that applies to *owner_id*, defaulting to 'free'.
+
+    The package of the Tribe the person works in comes first (#1503), then the plan of the account itself.
+    """
     if owner_id is None:
         return DEFAULT_TIER
     from app.models import UserProfile
+    from app.utils.tribe_subscriptions import billing_subscription
+
+    subscription = billing_subscription(db, owner_id)
+    if subscription is not None:
+        return str(subscription.plan_id)
 
     profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
     if profile and profile.subscription_tier:

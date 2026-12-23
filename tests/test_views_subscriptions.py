@@ -217,7 +217,7 @@ class TestMySubscriptionPageUnit:
         mock_profile.subscription_period_start = "2025-01-01"
 
         mock_request = MagicMock()
-        mock_request.session = {"user": {"username": "testuser"}}
+        mock_request.session = {"user": {"sub": "testuser"}}
         mock_db = MagicMock()
         mock_db.query.return_value.filter.return_value.first.return_value = mock_profile
 
@@ -395,10 +395,8 @@ class TestMySubscriptionPageUnit:
     @patch("app.views.subscriptions.get_all_tiers")
     @patch("app.views.subscriptions.templates")
     @pytest.mark.asyncio
-    async def test_subscription_page_owner_id_resolved_from_username(
-        self, mock_templates, mock_get_all_tiers, mock_get_tier
-    ):
-        """owner_id should be resolved from session user.username first."""
+    async def test_subscription_page_owner_id_prefers_sub(self, mock_templates, mock_get_all_tiers, mock_get_tier):
+        """owner_id is the id that owns the documents: sub first."""
         from app.views.subscriptions import my_subscription_page
 
         mock_get_all_tiers.return_value = []
@@ -414,8 +412,7 @@ class TestMySubscriptionPageUnit:
 
         call_args = mock_templates.TemplateResponse.call_args
         context = call_args[0][1]
-        # username takes priority
-        assert context["owner_id"] == "alice"
+        assert context["owner_id"] == "sub-1"
 
     @patch("app.views.subscriptions.get_tier")
     @patch("app.views.subscriptions.get_all_tiers")
@@ -424,14 +421,14 @@ class TestMySubscriptionPageUnit:
     async def test_subscription_page_owner_id_resolved_from_email(
         self, mock_templates, mock_get_all_tiers, mock_get_tier
     ):
-        """owner_id should fall back to session user.email when username is absent."""
+        """owner_id falls back to session user.email when there is no sub."""
         from app.views.subscriptions import my_subscription_page
 
         mock_get_all_tiers.return_value = []
         mock_get_tier.return_value = {"id": "business"}
 
         mock_request = MagicMock()
-        mock_request.session = {"user": {"email": "bob@example.com", "sub": "sub-2"}}
+        mock_request.session = {"user": {"email": "bob@example.com"}}
         mock_db = MagicMock()
 
         with patch("app.config.settings") as mock_settings:
@@ -449,7 +446,7 @@ class TestMySubscriptionPageUnit:
     async def test_subscription_page_owner_id_resolved_from_sub(
         self, mock_templates, mock_get_all_tiers, mock_get_tier
     ):
-        """owner_id should fall back to session user.sub when username and email are absent."""
+        """owner_id is session user.sub when username and email are absent."""
         from app.views.subscriptions import my_subscription_page
 
         mock_get_all_tiers.return_value = []

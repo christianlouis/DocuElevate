@@ -4496,6 +4496,29 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "tribe_billing_enabled": {
+        "category": "Subscriptions",
+        "description": (
+            "Packages per Tribe: plan, seats and document limit belong to the Tribe instead of the single account, "
+            "and new accounts start with a trial. Tribes without a package and their members are not affected. "
+            "Needs multi-user mode. Default: off."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "fair_use_months": {
+        "category": "Subscriptions",
+        "description": (
+            "Months (3 to 6) over which the documents of a Tribe are averaged for the fair-use check, so a single "
+            "busy month never counts as overuse. Default: 3."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "subscription_overage_percent": {
         "category": "Subscriptions",
         "description": (

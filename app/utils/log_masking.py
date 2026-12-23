@@ -13,11 +13,14 @@ INVITE_PATH_RE = re.compile(r"/invite/(?!with/|accept\b)[^/\s\"]+")
 INVITE_MASK = "/invite/[REDACTED]"
 APP_LINK_RE = re.compile(r"(/go/app|/app-login/disconnect/\d+)/[^/\s?\"]+")
 APP_LINK_MASK = r"\1/[REDACTED]"
+ANSWER_LINK_RE = re.compile(r"(?<![^\s\"/])/a/[^/\s?\"]+")
+ANSWER_LINK_MASK = "/a/[REDACTED]"
 
 
 def mask_feed_path(text: str) -> str:
-    """Replace the secret in any calendar, tax export or invitation path inside ``text``."""
+    """Replace the secret in any calendar, tax export, invitation or answer path inside ``text``."""
     text = EXPORT_PATH_RE.sub(EXPORT_MASK, FEED_PATH_RE.sub(MASK, text))
+    text = ANSWER_LINK_RE.sub(ANSWER_LINK_MASK, text)
     return APP_LINK_RE.sub(APP_LINK_MASK, INVITE_PATH_RE.sub(INVITE_MASK, text))
 
 
