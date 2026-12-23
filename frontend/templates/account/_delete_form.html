@@ -3,6 +3,9 @@
    Must be rendered inside an element with x-data="accountDeletion". #}
 <p class="mb-4">{{ _('account.delete_warning') }}</p>
 <p class="text-sm text-gray-600 mb-6">{{ _('account.delete_limits') }}</p>
+{% if payments_on %}
+<p class="text-sm text-gray-600 mb-6">{{ _('account.delete_subscription') }}</p>
+{% endif %}
 {% if not signed_in %}
 <p class="mb-6"><a href="/login" class="text-blue-700 underline">{{ _('account.delete_login') }}</a></p>
 {% endif %}

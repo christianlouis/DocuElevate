@@ -35,6 +35,10 @@ class UnsafeDeletion(AccountDeletionError):
     status_code = 409
 
 
+class SubscriptionStillRunning(AccountDeletionError):
+    """Stripe did not confirm the end of a subscription (#1845)."""
+
+
 def tombstone_key(owner_id: str) -> str:
     """Return a stable pseudonymous deletion fence for a canonical owner."""
     # This is an identity lookup key, never a password verifier or a secret.
@@ -217,6 +221,7 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         PipelineVersion,
         UserIntegration,
     )
+    from app.services.subscription_end import SubscriptionNotEnded, end_payments, tell_new_contacts
 
     tombstone = db.query(AccountDeletionTombstone).filter_by(owner_id=tombstone_key(owner_id)).first()
     if tombstone is not None and tombstone.status == "deleted":
@@ -279,6 +284,11 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
                 )
         paths = [p for p in paths if str(p.resolve(strict=False)) not in shared]
         file_ids = [f.id for f in files]
+        # Last step before the account is closed: when Stripe does not answer, nothing has changed yet (#1845).
+        try:
+            handed_over = end_payments(db, owner_id)
+        except SubscriptionNotEnded as exc:
+            raise SubscriptionStillRunning(str(exc)) from exc
         if tombstone is None:
             tombstone = AccountDeletionTombstone(owner_id=tombstone_key(owner_id), status="deleting")
             tombstone.cleanup_manifest = json.dumps({"file_ids": file_ids, "paths": [str(p) for p in paths]})
@@ -309,6 +319,7 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             tombstone.error = None
         db.commit()
         fenced = True
+        tell_new_contacts(db, handed_over)
         _revoke_apple_grants(db, owner_id)
         _delete_external_indexes(owner_id, file_ids)
         for path in paths:
@@ -387,7 +398,7 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             .filter((SeparatorSheet.recipient_id == owner_id) | (SeparatorSheet.created_by == owner_id))
             .delete(synchronize_session=False)
         )
-        # The package belongs to the Tribe and stays; only the name of its billing contact goes (#1503).
+        # The package belongs to the Tribe and stays; a contact nobody took over (no Stripe key) goes (#1503).
         from app.models import TribeSubscription
 
         db.query(TribeSubscription).filter(TribeSubscription.contact_id == owner_id).update(
@@ -434,6 +445,8 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             row.status = "failed"
             row.error = type(exc).__name__
             db.commit()
+        if isinstance(exc, SubscriptionStillRunning):
+            raise
         raise AccountDeletionError(
             "account cleanup could not be verified; check configured services and retry"
         ) from exc

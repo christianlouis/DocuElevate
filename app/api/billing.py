@@ -610,6 +610,9 @@ def _sync_tribe_package(db: Session, etype: str, data: Any) -> bool:
             return True
         package = TribeSubscription(tribe_id=tribe_id, plan_id=plan_id, contact_id=_field(meta, "docuelevate_user_id"))
         db.add(package)
+    if is_checkout:
+        # Whoever paid is the contact, so the next admin is told when that account goes (#1845).
+        package.contact_id = _field(meta, "docuelevate_user_id") or package.contact_id
     if plan_id and state == tribe_subscriptions.ACTIVE:
         package.plan_id = plan_id
         package.billing_cycle = billing_cycle
