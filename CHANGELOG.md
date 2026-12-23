@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.20 (2026-12-23)
+
+### Bug Fixes
+
+- **billing**: End the Stripe subscription when the paying account is deleted
+  ([#1877](https://github.com/christianlouis/DocuElevate/pull/1877),
+  [`f16af9c`](https://github.com/christianlouis/DocuElevate/commit/f16af9c09a7bb12e1b0190acb0d32ff812aa281c))
+
+
 ## v0.276.19 (2026-12-23)
 
 ### Features
