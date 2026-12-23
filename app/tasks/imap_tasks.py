@@ -37,6 +37,7 @@ from app.utils.imap_bodystructure import bodystructure_proves_no_named_attachmen
 from app.utils.junk_attachments import is_excluded_attachment
 from app.utils.mail_oauth import account_secret, imap_login
 from app.utils.network import is_private_ip
+from app.utils.tribe_subscriptions import closed_reason
 
 # Database session for per-user IMAP accounts (imported lazily to avoid circular imports)
 _db_session_factory = None
@@ -383,6 +384,8 @@ def _pull_user_imap_accounts(*, deadline=None) -> None:
                     break
                 if _legacy_mailbox_has_owned_integration(acct.host, acct.port, acct.username, owner_id=acct.owner_id):
                     continue
+                if closed_reason(acct.owner_id, db=db):
+                    continue  # the plan ended: the mails stay in the mailbox until it runs again (#1504)
                 # Use a descriptive identifier for logging and processed-email cache keys
                 account_identifier = f"user_{acct.owner_id}_{acct.id}"
                 try:
@@ -506,6 +509,8 @@ def _pull_user_integration_imap(*, deadline=None) -> None:
             for integ in _rotate_accounts(integrations, "integrations"):
                 if deadline is not None and time.monotonic() >= deadline:
                     break
+                if closed_reason(integ.owner_id, integ.id, db):
+                    continue  # the plan ended: the mails stay in the mailbox until it runs again (#1504)
                 account_identifier = f"integration_{integ.owner_id}_{integ.id}"
                 try:
                     cfg = _json.loads(integ.config) if integ.config else {}
