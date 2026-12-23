@@ -16,17 +16,19 @@ async function loadTs(path) {
 const attention = await loadTs("../src/utils/attention.ts");
 
 test("summary clamps bad values to non-negative integers", () => {
-  assert.deepEqual(attention.mapSummary({ failed: 3, delivery: -1, review: "x", questions: 2 }), {
+  assert.deepEqual(attention.mapSummary({ failed: 3, delivery: -1, review: "x", questions: 2, other: 5, mails: 1 }), {
     failed: 3,
     delivery: 0,
     review: 0,
     questions: 2,
+    other: 5,
+    mails: 1,
   });
-  assert.deepEqual(attention.mapSummary(null), { failed: 0, delivery: 0, review: 0, questions: 0 });
+  assert.deepEqual(attention.mapSummary(null), { failed: 0, delivery: 0, review: 0, questions: 0, other: 0, mails: 0 });
 });
 
 test("badge is the sum of all counts and 0 without a summary", () => {
-  assert.equal(attention.badgeTotal({ failed: 1, delivery: 2, review: 4, questions: 8 }), 15);
+  assert.equal(attention.badgeTotal({ failed: 1, delivery: 2, review: 4, questions: 8, other: 16, mails: 32 }), 63);
   assert.equal(attention.badgeTotal(null), 0);
 });
 

@@ -15,6 +15,7 @@ import {
   type AttentionSummary,
 } from "../utils/attention";
 import type { LettersData, Mark, QuestionsData, StartData, TribeData } from "../next/types";
+import { mapQuestions, type QuestionList } from "../utils/conversation";
 import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
 import { uploadMultipart } from "./fileUpload";
@@ -240,10 +241,10 @@ class DocuElevateAPI {
   private async request<T>(
     method: string,
     path: string,
-    options?: { body?: unknown; formData?: FormData; public?: boolean }
+    options?: { body?: unknown; formData?: FormData; public?: boolean; headers?: Record<string, string> }
   ): Promise<T> {
     const token = options?.public ? null : await this.getToken();
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...options?.headers };
 
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
@@ -496,6 +497,43 @@ class DocuElevateAPI {
       "/api/review-queue/?status=pending&limit=50"
     );
     return mapReviewGroups(data, title, hint);
+  }
+
+  /**
+   * Open questions, the oldest first and `first` (a tapped push) before all.
+   *
+   * Returns null when the server is too old to have the endpoint (404).
+   */
+  async getQuestions(lang: string, first?: number): Promise<QuestionList | null> {
+    const query = `order=oldest&limit=20${first === undefined ? "" : `&first=${first}`}`;
+    try {
+      return mapQuestions(
+        await this.request<Parameters<typeof mapQuestions>[0]>("GET", `/api/attention/items?${query}`, {
+          headers: { "Accept-Language": lang },
+        })
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Answer a question; returns one sentence about what happened, in the given language. */
+  async answerQuestion(id: number, answer: string, lang: string, text?: string): Promise<string | null> {
+    const data = await this.request<{ confirmation?: unknown }>("POST", `/api/attention/items/${id}/answer`, {
+      body: text ? { answer_key: answer, text } : { answer_key: answer },
+      headers: { "Accept-Language": lang, "X-DocuElevate-Client": "app" },
+    });
+    return typeof data?.confirmation === "string" ? data.confirmation : null;
+  }
+
+  /** URL and auth headers for a small picture of a document's first page. */
+  async getThumbnailRequest(fileId: number): Promise<{ uri: string; headers: Record<string, string> }> {
+    const token = await this.getToken();
+    return {
+      uri: `${this.baseUrl}/api/files/${fileId}/pages/1/thumbnail?width=240`,
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    };
   }
 
   /** Queue a failed document for processing again. */

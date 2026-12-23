@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import AttentionItem, FileRecord, NotificationPlan, TribeMembership
 from app.utils.answer_links import answers_by_link, base_url, issue_answer_link
+from app.utils.attention_feed import push_category, push_data
 from app.utils.attention_items import (
     KIND_FACT_DUE,
     OPEN_WEB,
@@ -34,6 +35,7 @@ from app.utils.fact_reminders import MIN_CONFIDENCE_FOR_LEAD, Reminder, collect,
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.notification_plan import (
     digest_address,
+    has_arrived,
     is_quiet,
     is_reachable,
     language_of,
@@ -83,9 +85,7 @@ def _items_for(db: Session, owner_id: str, now: dt.datetime) -> list[AttentionIt
     items = visible_items(db, owner_id, now=now)
     if not settings.multi_user_enabled:
         items = [item for item in items if item.owner_id == owner_id]
-    wanted = {item.file_id for item in items if item.file_id}
-    there = {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(wanted))} if wanted else set()
-    return [item for item in items if not item.file_id or item.file_id in there]  # without the trash
+    return items
 
 
 def _claim(db: Session, plan: NotificationPlan, now: dt.datetime) -> bool:
@@ -260,24 +260,27 @@ def _send_mail(db: Session, plan: NotificationPlan, todo: Round, address: str) -
 # ---------------------------------------------------------------------------
 
 
-def _send_push(db: Session, plan: NotificationPlan, count: int) -> None:
-    """Counts only: a lock screen is not the place for details."""
+def _send_push(db: Session, plan: NotificationPlan, items: list[AttentionItem]) -> None:
+    """Counts only: a lock screen is not the place for details. A single question comes with its answers."""
     from app.utils.push_notification import send_push_to_owner
 
+    count = len(items)
+    only = items[0] if count == 1 else None
     locale = language_of(db, str(plan.owner_id))
     suffix = "one" if count == 1 else "many"
     send_push_to_owner(
         owner_id=str(plan.owner_id),
         title=translate("digest.push_title", locale),
         body=translate(f"digest.push_{suffix}", locale, count=count),
-        data={"event_type": "attention.open"},
+        data={"event_type": "attention.open", **(push_data(only) if only else {})},
+        category_id=push_category(only) if only else None,
     )
 
 
 def run_round(db: Session, owner_id: str, reminders: list[Reminder], now: dt.datetime) -> tuple[bool, bool]:
     """Run today's round for one person if it is time; return whether a mail and a push went out."""
     local = instance_now(now)
-    if not is_reachable(db, owner_id):
+    if not is_reachable(db, owner_id) or not has_arrived(db, owner_id):
         return False, False
     plan = stored_plan(db, owner_id)
     previous = plan.last_round_at
@@ -302,7 +305,7 @@ def run_round(db: Session, owner_id: str, reminders: list[Reminder], now: dt.dat
     held = [item for item in todo.new if is_quiet(plan, instance_now(_aware(item.created_at)).hour)]
     pushed = bool(plan.push_enabled and (todo.back or held))
     if pushed:
-        _send_push(db, plan, len(todo.items))
+        _send_push(db, plan, todo.items)
     return mailed, pushed
 
 

@@ -1,5 +1,6 @@
 """Push for documents that need the user: review and failed delivery (app/utils/attention_push.py)."""
 
+import datetime as dt
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -9,8 +10,15 @@ from sqlalchemy.pool import StaticPool
 
 from app.api.review_queue import enqueue_low_confidence_review
 from app.database import Base
-from app.models import DocumentReviewItem, FileProcessingStep, FileRecord, UserNotificationPreference
+from app.models import (
+    AttentionItem,
+    DocumentReviewItem,
+    FileProcessingStep,
+    FileRecord,
+    UserNotificationPreference,
+)
 from app.utils import attention_push
+from app.utils.attention_items import produce_delivery, produce_pending_review
 from app.utils.user_notification import EVENT_DELIVERY_FAILED, EVENT_NEEDS_REVIEW, USER_EVENT_LABELS
 
 OWNER = "owner@example.com"
@@ -166,3 +174,78 @@ def test_failed_upload_step_fires_once_per_failure_and_pending_does_not(session_
         notify.assert_not_called()
         task_logging.log_task_progress("t1", "upload_to_dropbox", "failure", "boom", file_id=file_id)
     notify.assert_called_once_with(OWNER, EVENT_DELIVERY_FAILED, file_id)
+
+
+def _review_question(db, name="secret-invoice.pdf") -> tuple[int, int]:
+    """A document with a pending review and its question; returns the document's and the question's id."""
+    record = _file(db, name)
+    record.document_title = "Rechnung Praxis Muster 120 EUR"
+    db.add(DocumentReviewItem(file_id=record.id, reason="x", status="pending", created_by="system"))
+    db.commit()
+    return record.id, produce_pending_review(db, record).id
+
+
+def test_push_names_the_question_but_not_the_document(env):
+    factory, _, push = env
+    with factory() as db:
+        file_id, item_id = _review_question(db)
+    attention_push.notify_attention(OWNER, EVENT_NEEDS_REVIEW, file_id)
+    kwargs = push.call_args.kwargs
+    assert kwargs["data"] == {
+        "event_type": EVENT_NEEDS_REVIEW,
+        "file_id": file_id,
+        "list": "review",
+        "item_id": item_id,
+        "kind": "review",
+        "url": f"/files/{file_id}",
+    }
+    for secret in ("Praxis", "120", "secret-invoice"):
+        assert secret not in str(kwargs)
+
+
+def test_the_only_new_question_brings_its_answers(env):
+    factory, _, push = env
+    with factory() as db:
+        file_id, _ = _review_question(db)
+    attention_push.notify_attention(OWNER, EVENT_NEEDS_REVIEW, file_id)
+    assert push.call_args.kwargs["category_id"] == "attention_review"
+
+
+def test_two_new_questions_bring_no_answers(env):
+    factory, _, push = env
+    with factory() as db:
+        file_id, item_id = _review_question(db)
+        other = _file(db, "b.pdf")
+        produce_delivery(db, other.id, "upload_to_dropbox")
+        db.commit()
+    attention_push.notify_attention(OWNER, EVENT_NEEDS_REVIEW, file_id)
+    assert push.call_args.kwargs["category_id"] is None
+    assert push.call_args.kwargs["data"]["item_id"] == item_id
+
+
+def test_an_old_question_brings_no_answers_and_other_people_do_not_count(env):
+    factory, fake, push = env
+    with factory() as db:
+        file_id, item_id = _review_question(db)
+        db.add(AttentionItem(kind="review", owner_id="other@example.com", question="q", options="[]", state="open"))
+        db.commit()
+    attention_push.notify_attention(OWNER, EVENT_NEEDS_REVIEW, file_id)
+    assert push.call_args.kwargs["category_id"] == "attention_review"
+    with factory() as db:
+        db.get(AttentionItem, item_id).created_at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)
+        db.commit()
+    fake.keys.clear()
+    attention_push.notify_attention(OWNER, EVENT_NEEDS_REVIEW, file_id)
+    assert push.call_args.kwargs["category_id"] is None
+
+
+def test_category_reaches_expo():
+    from app.utils.push_notification import send_expo_push_notification
+
+    with patch("app.utils.push_notification.httpx.post") as post:
+        post.return_value.json.return_value = {"data": []}
+        send_expo_push_notification(["ExponentPushToken[x]"], "t", "b", category_id="attention_review")
+        send_expo_push_notification(["ExponentPushToken[x]"], "t", "b")
+    first, second = (call.kwargs["json"][0] for call in post.call_args_list)
+    assert first["categoryId"] == "attention_review"
+    assert "categoryId" not in second

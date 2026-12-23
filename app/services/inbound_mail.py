@@ -33,6 +33,7 @@ from app.config import settings
 from app.models import AttentionItem, FileRecord, InboundAddress, InboundMail, InboundMailFile
 from app.services import inbound_addresses
 from app.services.account_deletion import DeletionBlocked, assert_account_active
+from app.utils import attention_events
 
 logger = logging.getLogger(__name__)
 
@@ -351,6 +352,8 @@ def close_question(db: Session, mail: InboundMail, actor: str | None, state: str
         item.answered_by = actor
         item.answered_via = "web" if actor else None
         item.answered_at = datetime.now(timezone.utc)
+        if state == "answered":
+            attention_events.announce_answered(db, item)
 
 
 def enqueue(mail_id: int) -> None:

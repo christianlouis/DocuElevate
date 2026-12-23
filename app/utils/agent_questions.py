@@ -24,6 +24,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.config import settings
 from app.models import FILE_SHARE_ROLE_EDITOR, AttentionItem, FileRecord, TaxItem
+from app.utils import attention_events
 from app.utils.attention_items import (
     BY_OWNER,
     KIND_AGENT_QUESTION,
@@ -176,6 +177,8 @@ def ask(
     )
     db.add(item)
     try:
+        db.flush()
+        attention_events.announce_created(db, item)
         db.commit()
     except IntegrityError:  # the same key at the same moment
         db.rollback()

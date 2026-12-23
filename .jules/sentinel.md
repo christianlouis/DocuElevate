@@ -501,3 +501,14 @@ off. It also travels through mail servers, so its content is readable by others.
 `visible_items`, so nobody gets a question they may not answer. The stop link is an HMAC over the plan's id, can only switch
 the mail off, needs a click and the page's CSRF token, and is masked in logs like every `/a/` path. A push holds counts only.
 Tests in `test_attention_digest.py`.
+
+## 2026-12-23 - Answering from the calendar and from other tools (#1589)
+**Vulnerability:** By design the calendar feed, so far read-only, now carries one link per date that ticks it off without
+a sign-in, and questions leave DocuElevate in webhooks.
+**Learning:** A link that is rebuilt on every fetch must not leave a stored right behind each time, and it must end when
+the person withdraws the feed.
+**Prevention:** Calendar links are an HMAC over the feed's secret hash and one date. They can only mark that date done,
+need a click and the page's CSRF token, check owner, blocked accounts and deletion again, and end with the feed. Events
+are sent after the commit only, without document text, and do not name sensitive documents. The scope
+`questions:answer` opens one route, and a token that may ask questions cannot answer those of assistants. Tests in
+`test_attention_events.py`.

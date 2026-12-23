@@ -145,8 +145,22 @@ Push notifications are delivered via the **Expo Push Notification** service, whi
 3. The token is registered with the backend via `POST /api/mobile/register-device`.
 4. When a document finishes processing, the server sends a push notification to all registered devices for that user.
 5. Tapping the notification opens the document's details in the app (the payload carries `file_id`).
-6. Two more events tell you when a document needs you: `document.needs_review` (a review item was created) and `document.delivery_failed` (a destination upload ended in a final failure; a destination that is only paused sends nothing). The text holds counts only ("3 documents need your review"), never a filename or sender. There is at most **one push per user, event type and 15 minutes**, so a stack scan with 30 review items sends one push. Without Redis nothing is sent. The payload carries `list` (`review` or `delivery`), and a tap opens that list under *Needs you*.
+6. Two more events tell you when a document needs you: `document.needs_review` (a review item was created) and `document.delivery_failed` (a destination upload ended in a final failure; a destination that is only paused sends nothing). The text holds counts only ("3 documents need your review"), never a filename or sender. There is at most **one push per user, event type and 15 minutes**, so a stack scan with 30 review items sends one push. Without Redis nothing is sent. The payload carries `item_id`, `kind` and `url` of the question, and a tap opens it in the [conversation](#needs-you-as-a-conversation). On servers without questions `list` (`review` or `delivery`) opens that list instead.
 7. Push for the two new events is on by default. Turn one off with a preference on the channel `push`: `PUT /api/user-notifications/preferences` with `{"event_type": "document.needs_review", "channel_type": "push", "is_enabled": false}`. E-mail and webhook stay off until you add a target for them.
+8. When the question is the only new one of the last 15 minutes, the notification offers its answers as buttons ("Looks right", "Try again"). Answering needs an unlocked phone, but not the open app. If the answer does not arrive, a second notification leads to the question. With several new questions there are no buttons, because the notification could not say which one they answer.
+
+### "Needs you" as a conversation
+
+The *Needs you* tab asks one open question at a time, the oldest first. A tapped notification puts its question first.
+
+- Each question shows the document's title, a picture of its first page and the answers as buttons. Private documents and those from protection level D1 on have no picture.
+- After an answer the app says what happened ("Done, sent again to Dropbox.") and asks the next question.
+- *Later* asks the same question again tomorrow, in 3 days or in a week.
+- Questions of assistants can also be answered in your own words. Decisions about tax entries are made on the web page, which shows what they do.
+- *Open the document* leads to the document in the app; matters without a screen in the app open on the web.
+- *Send a document* scans, or takes photos and files, and uploads them without leaving the conversation.
+
+The lists of failed, undelivered and unreviewed documents are below. The app reads the questions from `GET /api/attention/items?order=oldest` and answers with `POST /api/attention/items/{id}/answer`.
 
 ### Managing registered devices
 

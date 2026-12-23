@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.8 (2026-12-23)
+
+### Features
+
+- **attention**: Answer open questions in the app, from the calendar and from your own tools
+  ([#1848](https://github.com/christianlouis/DocuElevate/pull/1848),
+  [`0972ff9`](https://github.com/christianlouis/DocuElevate/commit/0972ff9522caf4fb4e5e49196af4e298076857fa))
+
+
+## v0.276.7 (2026-12-23)
+
+### Features
+
+- **eval**: Measure how many letters are split and named correctly
+  ([#1852](https://github.com/christianlouis/DocuElevate/pull/1852),
+  [`5b4cbed`](https://github.com/christianlouis/DocuElevate/commit/5b4cbed1a2cf0352542ce61f7be0c60a2a398aa3))
+
+
 ## v0.276.6 (2026-12-23)
 
 ### Documentation
