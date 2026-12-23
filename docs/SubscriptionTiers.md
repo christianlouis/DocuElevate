@@ -31,6 +31,19 @@ With `TRIBE_BILLING_ENABLED=true` the plan belongs to the **Tribe**, not to a si
 - **Paying:** only Tribe admins can open the checkout or the customer portal, on **Account → Plan**. See [Billing Setup](BillingSetup.md#packages-per-tribe).
 - **Operator:** on **Admin → Tribes** you set the plan of a shared Tribe and can mark it as free of charge. Such a Tribe is never billed and never runs out.
 
+### Trial and what follows
+
+Trials only end when Stripe is configured, because otherwise nobody could pay. A daily task (`advance_tribe_trials`) does the following. It can run any number of times; every message goes out once, by e-mail and in the app, to the Tribe admins.
+
+| When | What happens |
+|------|--------------|
+| 7 days before, 1 day before, on the last day | Reminder. Tribe admins also see a banner with a link to the plan page during the last 7 days. |
+| The day after | Read-only: members can sign in, search, view and download everything. New documents are refused with HTTP 402 and the reason. Mailboxes and watch folders are not read, so mails and files wait there and come in after the payment. |
+| 60 and 83 days later | Warning |
+| 90 days later | Offer to download the documents and delete the account. **DocuElevate deletes nothing by itself.** |
+
+A payment lifts the pause at once. The same read-only state applies when a paid subscription ends. A Tribe that is free of charge never gets there. Nobody is reminded about their Solo trial while another Tribe of theirs has a running package.
+
 | Method | Path | Who | Description |
 |--------|------|-----|-------------|
 | `GET` / `PUT` | `/api/tribes/active` | Members | The Tribe the person's own uploads count for |
