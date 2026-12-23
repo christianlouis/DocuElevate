@@ -10,6 +10,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.10 (2026-12-23)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`ccd037f`](https://github.com/christianlouis/DocuElevate/commit/ccd037f88a7d7ac02adc7d0a04239539c054a312))
+
+### Features
+
+- **ocr**: Read phone photos on your own machine
+  ([#1821](https://github.com/christianlouis/DocuElevate/pull/1821),
+  [`f6f1396`](https://github.com/christianlouis/DocuElevate/commit/f6f1396c624c621a9610c3d889c1e5eb2b99e7f5))
+
+### Testing
+
+- **projects**: Cover the suggestion task and refresh the roadmap tables
+  ([#1818](https://github.com/christianlouis/DocuElevate/pull/1818),
+  [`aedb5c7`](https://github.com/christianlouis/DocuElevate/commit/aedb5c716e4fcc46dc7ed01c468f4c9d4c6e7384))
+
+
 ## Unreleased
 
 ### Testing
