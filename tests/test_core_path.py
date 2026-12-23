@@ -164,7 +164,19 @@ def test_core_path(client, db_session, tribe, browser, interface):
 
 
 @pytest.mark.parametrize(
-    "path", ["/", "/upload", "/files", "/files/splits", "/files/{letter}", "/account/tribes", "/tax/2025", "/upcoming"]
+    "path",
+    [
+        "/",
+        "/upload",
+        "/files",
+        "/files/splits",
+        "/files/{letter}",
+        "/account/tribes",
+        "/tax/2025",
+        "/upcoming",
+        "/attention/failed",
+        "/attention/delivery",
+    ],
 )
 def test_every_way_back_from_every_page(client, db_session, tribe, monkeypatch, path):
     path = path.format(letter=make_letter(db_session, "anna", "Electricity bill"))

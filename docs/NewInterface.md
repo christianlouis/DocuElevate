@@ -201,3 +201,14 @@ functions. Both belong to the feature `tax_and_deadlines` and are in the account
   step, and DocuElevate does not send it.
 - **Still classic:** payments, receipts month by month, the binder sheet, contracts, the DATEV export and the view by
   purpose.
+
+## What did not work
+
+`/attention/failed` and `/attention/delivery` show the same list: letters that could not be read, then letters that could
+not be filed, grouped by reason. `app/views/next_failed.py` maps every cause of `app/utils/attention.py` to one main
+action, and a test fails when a new cause has none.
+
+- **Trying again** starts at once and uses the endpoints of the classic pages, always at the current AI level.
+- **Leaving it** waits until **Undo** is gone. An unread letter goes to the trash, from where it can be restored; an
+  unfiled one stays in DocuElevate and only leaves this list.
+- Raw error messages stay on the classic page (`?ui=classic`).

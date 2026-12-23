@@ -58,6 +58,12 @@ Tap your name and choose **Tax**. The page asks about one letter at a time: does
 **Sorted** you can change every letter later. **Prepare the handover** makes one folder for your tax adviser. Nothing is
 sent.
 
+## See what did not work
+
+When a letter could not be read or filed, the start page says so. The list tells you why and what helps: enter a
+password, add the letter again, connect the storage again or try once more. What you do not need goes to the trash or off
+the list.
+
 ## What is still classic
 
 The pages behind **Change**, contracts, payments and projects have the menu and colours of the new interface, but still

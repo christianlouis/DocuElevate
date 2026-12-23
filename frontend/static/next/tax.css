@@ -2,13 +2,9 @@
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--edge); border-radius: 22px; font-weight: 620; text-decoration: none; overflow-wrap: anywhere; }
 .chips a[aria-current] { border-color: var(--blue); background: var(--blue); color: var(--on-blue); }
-.sumup { display: grid; gap: 2px; margin-top: 22px; padding: 20px; border-radius: 18px; background: var(--sky); }
-.sumup strong { font-size: 22px; letter-spacing: -.02em; }
-.sumup span { color: var(--sky-text); }
 .check { padding: 18px 20px; border: 1.5px solid var(--edge); border-radius: 18px; }
 .check .info { color: inherit; text-decoration: none; }
 .check p { margin: 14px 0; color: var(--ink); }
-.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .acts .primary, .acts .outline { min-width: 88px; }
 .left { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 8px; color: var(--muted); }
 .rest li, .due li { display: flex; align-items: center; gap: 14px; }
@@ -22,7 +18,6 @@
 .sum { flex: none; font-variant-numeric: tabular-nums; }
 .after { margin-top: 32px; }
 [data-fresh="groups"] > .primary { margin-top: 20px; }
-button.choice { width: 100%; font-weight: 600; }
 button.choice[aria-pressed="true"] { color: var(--link); }
 button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
 #pay-code { display: block; margin: 0 auto 20px; padding: 8px; background: #fff; }
@@ -38,7 +33,7 @@ button.choice[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
 #handover-share p { margin: 14px 0; }
 
 @media (hover: hover) {
-  .chips a:not([aria-current]):hover, button.choice:hover { background: var(--pale); }
+  .chips a:not([aria-current]):hover { background: var(--pale); }
   :is(.rest li, .due li, .check) a:hover strong { color: var(--link); }
 }
 

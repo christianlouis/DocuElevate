@@ -1,0 +1,66 @@
+{# Letters that could not be read or filed (#1862). See failed.js and app/views/next_failed.py. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("next.failed.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">
+    <link rel="stylesheet" href="/static/next/failed.css?v={{ version | urlencode }}">{% endblock %}
+{% macro action(group, one) %}
+{%- set word = _("next.failed.act_" ~ one.action) -%}
+{%- if one.action == "upload" -%}<a class="outline" href="{{ upload_path }}" aria-label="{{ word }}: {{ one.name }}">{{ word }}</a>
+{%- elif one.action == "open" -%}<a class="outline" href="/files/{{ one.id }}" aria-label="{{ word }}: {{ one.name }}">{{ word }}</a>
+{%- elif one.action == "connect" -%}<button type="button" class="outline" data-do="file" aria-label="{{ _('next.failed.act_file') }}: {{ one.name }}">{{ _("next.failed.act_file") }}</button>
+{%- else -%}<button type="button" class="outline" data-do="{{ one.action }}" aria-label="{{ word }}: {{ one.name }}">{{ word }}</button>
+{%- endif -%}
+{% endmacro %}
+{% block content %}
+<div class="page slim settings" id="failed"{% for one in ("trash", "skip", "read", "file", "all", "some") %} data-said-{{ one }}="{{ _('next.failed.said_' ~ one) }}"{% endfor %}>
+  <h1 tabindex="-1">{{ _("next.failed.title") }}</h1>
+  {% if groups %}<p>{{ _("next.failed.text") }}</p>{% endif %}
+
+  {% for group in groups %}
+  <section data-destination="{{ group.destination }}" data-together="{{ group.together | join(',') }}">
+    <h2>{{ _("next.failed." ~ group.reason, place=group.place) }}</h2>
+    <div class="why"><p>{{ _("next.failed." ~ group.reason ~ "_text") }}</p>
+      {% if group.action == "connect" %}<a class="primary" href="/integrations#destinations">{{ _("next.failed.act_connect") }}</a>{% endif %}
+      {% if group.together | length > 1 and group.action != "password" %}<button type="button" class="outline" data-all="{{ 'read' if group.action == 'read' else 'file' }}">{{ _("next.failed.all_again", count=group.together | length) }}</button>{% endif %}</div>
+    <ul>
+      {% for one in group.letters %}
+      <li class="line" data-letter="{{ one.id }}" data-copies="{{ one.copies | join(',') }}" data-title="{{ one.name }}"{% if loop.index0 >= shown_at_once %} data-later hidden{% endif %}>
+        <a class="info" href="/files/{{ one.id }}"><strong>{{ one.name }}</strong>
+          <span>{{ format_date_l10n(one.created_at) }}{% if one.copies %} · {{ _("next.failed.copies_one") if one.copies | length == 1 else _("next.failed.copies_many", count=one.copies | length + 1) }}{% endif %}</span></a>
+        <span class="acts">{{ action(group, one) }}
+          {% if group.leave == "trash" %}<button type="button" class="round" data-leave="trash" title="{{ _('next.failed.trash') }}" aria-label="{{ _('next.failed.trash_label', title=one.name) }}">{{ ui.icon("trash", 19) }}</button>
+          {% elif group.leave == "skip" %}<button type="button" class="textbtn" data-leave="skip" aria-label="{{ _('next.failed.skip_label', title=one.name) }}">{{ _("next.failed.skip") }}</button>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if group.letters | length > shown_at_once %}<button type="button" class="textbtn" data-more>{{ _("next.failed.more", count=group.letters | length) }}</button>{% endif %}
+  </section>
+  {% endfor %}
+  {% if left_out %}<p>{{ _("next.failed.left_out", count=left_out) }}</p>{% endif %}
+
+  <div class="sumup" id="nothing"{% if groups %} hidden{% endif %}>
+    <strong>{{ _("next.failed.nothing") }}</strong><span>{{ _("next.failed.nothing_text") }}</span>
+  </div>
+</div>
+{% endblock %}
+{% block dialogs %}
+{% call ui.dialog("password", _("next.failed.password_title")) %}
+<form id="password-form" autocomplete="off" data-wrong="{{ _('next.failed.password_wrong') }}" data-none="{{ _('next.failed.password_none') }}" data-busy="{{ _('next.failed.password_busy') }}" data-others="{{ _('next.failed.password_all') }}">
+  <p id="password-letter"></p>
+  <label>{{ _("next.failed.password") }}<input type="password" name="password" required maxlength="256" autocomplete="new-password"></label>
+  <label class="choice" id="password-others"><span id="password-others-text"></span><input type="checkbox" name="others"></label>
+  <p class="bad" id="password-error" role="alert"></p>
+  <button type="submit" class="primary">{{ _("next.failed.password_go") }}</button>
+  {% if has_saved_passwords %}<button type="button" class="outline" id="password-saved">{{ _("next.failed.password_saved") }}</button>{% endif %}
+  <p>{{ _("next.failed.password_text") }}</p>
+  <a class="textbtn" href="/account/pdf-passwords">{{ _("next.failed.password_manage") }}</a>
+</form>
+{% endcall %}
+{% call ui.dialog("options", _("next.failed.options_title")) %}
+<div id="options-list">
+  {% for mode in ("shrink", "split", "link") %}<button type="button" class="choice" data-mode="{{ mode }}">{{ _("next.failed.options_" ~ mode) }}</button>{% endfor %}
+  <p id="options-none">{{ _("next.failed.options_none") }}</p>
+</div>
+{% endcall %}
+{% endblock %}
+{% block js %}<script src="/static/next/failed.js?v={{ version | urlencode }}" defer></script>{% endblock %}
