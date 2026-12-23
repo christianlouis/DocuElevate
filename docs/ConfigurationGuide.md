@@ -1624,6 +1624,7 @@ When a PDF cannot be parsed, DocuElevate gives it one repair attempt before it i
 | `PAPERLESS_CREATE_CORRESPONDENTS` | Create a correspondent in Paperless-ngx when the extracted one does not exist yet. Existing ones are matched by name, ignoring case. | `true` |
 | `PAPERLESS_CREATE_DOCUMENT_TYPES` | Create a document type in Paperless-ngx when the extracted one does not exist yet. When off, the document arrives without a type and the delivery step says so. | `false` |
 | `PAPERLESS_CREATE_TAGS`           | Create tags in Paperless-ngx when an extracted tag does not exist yet. When off, unknown tags are left out and listed in the delivery step. | `false` |
+| `DAILY_MAIL_BEFORE_INVITATION`    | Send the daily mail with open questions also to people who have a profile but never accepted an invitation, signed in or connected the app. Otherwise their first mail comes after that. | `False` |
 | `REMINDER_TIME_ZONE`              | IANA time zone of the instance. The daily reminders for dates and payments go out from 07:00 in this time zone, and the hours of the daily mail with open questions and the quiet hours are meant in it. | `Europe/Berlin` |
 | `SPLIT_ON_INGEST_ENABLED`         | Split a new PDF that holds several documents into one file per document before metadata extraction and delivery. Unclear scans stay in one piece. | `false`     |
 | `SPLIT_ON_INGEST_MIN_CONFIDENCE`  | Minimum confidence (0–1) for splitting a new scan automatically. Below it the scan stays in one piece and its proposal is kept as `needs_review`. | `0.6`       |

@@ -16,6 +16,7 @@ import os
 import re
 import subprocess  # noqa: S404 - fixed argument lists, no shell
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -227,18 +228,23 @@ def ai_split(
     rule_parts: list[tuple[int, int]],
     model: str | None = None,
     feedback: str | None = None,
+    chat: Callable[[list[dict[str, str]], str], str] | None = None,
 ) -> AISplitResult:
     """Ask the AI model for the document boundaries of one scan.
+
+    *chat* replaces the configured AI provider; the quality measurement passes one that also counts the cost.
 
     Raises ``ValueError`` when the answer cannot be used; the caller keeps the
     rule-based proposal and marks the file for review.
     """
-    from app.utils.ai_provider import get_ai_provider
-
     model = model or split_model()
-    response = get_ai_provider().chat_completion(
-        messages=build_messages(page_texts, rule_parts, feedback), model=model, temperature=0
-    )
+    messages = build_messages(page_texts, rule_parts, feedback)
+    if chat is not None:
+        response = chat(messages, model)
+    else:
+        from app.utils.ai_provider import get_ai_provider
+
+        response = get_ai_provider().chat_completion(messages=messages, model=model, temperature=0)
     result = parse_response(response, len(page_texts))
     result.model = model
     return result

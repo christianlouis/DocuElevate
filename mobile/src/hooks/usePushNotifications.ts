@@ -16,7 +16,9 @@ import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import api from "../services/api";
-import { listFromNotificationData } from "../utils/attention";
+import { registerAnswerButtons } from "../services/notificationAnswers";
+import { useLocale } from "../i18n";
+import { notificationTarget } from "../utils/conversation";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -28,34 +30,29 @@ Notifications.setNotificationHandler({
   }),
 });
 
-/**
- * Return the file ID carried by a notification (the server sends `file_id`
- * with "document processed" and "processing failed" events), or null.
- */
-export function fileIdFromNotificationData(data: unknown): number | null {
-  if (!data || typeof data !== "object") return null;
-  const raw = (data as Record<string, unknown>).file_id;
-  const id = typeof raw === "string" ? Number(raw) : raw;
-  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
-}
-
-/**
- * Open what a tapped notification is about: the "Needs you" list when the
- * push names one, otherwise the document.
- */
+/** Open what a tapped notification is about: its question, a "Needs you" list or the document. */
 function openNotification(response: Notifications.NotificationResponse): void {
-  const data = response.notification.request.content.data;
-  const list = listFromNotificationData(data);
-  if (list !== null) {
-    router.push({ pathname: "/(tabs)/attention", params: { list } });
+  // Answer buttons are handled in services/notificationAnswers.ts and open nothing.
+  if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+  const target = notificationTarget(response.notification.request.content.data);
+  if (!target) return;
+  if (target.screen === "file") {
+    router.push({ pathname: "/(tabs)/file-detail", params: { id: String(target.id) } });
     return;
   }
-  const fileId = fileIdFromNotificationData(data);
-  if (fileId === null) return;
-  router.push({ pathname: "/(tabs)/file-detail", params: { id: String(fileId) } });
+  router.push({
+    pathname: "/(tabs)/attention",
+    params: {
+      item: target.item === undefined ? "" : String(target.item),
+      list: target.list ?? "",
+      // The same question may be tapped twice; the time makes the second tap a change as well.
+      at: String(Date.now()),
+    },
+  });
 }
 
 export function usePushNotifications(isAuthenticated: boolean) {
+  const { lang } = useLocale();
   const notificationListener = useRef<Notifications.Subscription | null>(null);
   const responseListener = useRef<Notifications.Subscription | null>(null);
 
@@ -145,4 +142,9 @@ export function usePushNotifications(isAuthenticated: boolean) {
       responseListener.current?.remove();
     };
   }, [isAuthenticated, registerForPushNotifications]);
+
+  // The buttons on a notification speak the app's language.
+  useEffect(() => {
+    if (isAuthenticated) void registerAnswerButtons();
+  }, [isAuthenticated, lang]);
 }

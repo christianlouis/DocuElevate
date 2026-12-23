@@ -13,9 +13,6 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system/legacy";
-import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -30,7 +27,7 @@ import {
 import { FolderSourceCard } from "../components/FolderSourceCard";
 import { useAuth } from "../context/AuthContext";
 import { useShare } from "../context/ShareContext";
-import { ScannerUnavailableError, scanDocumentToPdf, scanFilename } from "../services/documentScanner";
+import { captureDocument, ensureLocalUri, pickFiles, pickPhotos } from "../services/documentInput";
 import { errorDetail, userMessage } from "../utils/errors";
 import { normalizeFileUri } from "../utils/normalizeUri";
 import api from "../services/api";
@@ -82,41 +79,6 @@ export default function UploadScreen() {
   // ---------------------------------------------------------------------------
   // Core helpers (declared before the effects that depend on them)
   // ---------------------------------------------------------------------------
-
-  /**
-   * Ensure a file URI is accessible for upload.
-   *
-   * Files received via the iOS Share Sheet / "Open In…" may reference paths
-   * outside the app's sandbox or use security-scoped URLs that React Native's
-   * fetch cannot read directly.  This helper copies such files to the app's
-   * cache directory so the upload can proceed reliably.
-   *
-   * URIs from expo-image-picker and expo-document-picker are already in the
-   * app's cache and are returned unchanged.
-   */
-  const ensureLocalUri = useCallback(async (uri: string, filename: string): Promise<string> => {
-    // Android content:// URIs are handled natively by React Native's fetch.
-    if (!uri.startsWith("file://")) return uri;
-
-    // Files already in the app's cache or documents directory are accessible.
-    const cacheDir = FileSystem.cacheDirectory;
-    const docDir = FileSystem.documentDirectory;
-    if (cacheDir && uri.startsWith(cacheDir)) return uri;
-    if (docDir && uri.startsWith(docDir)) return uri;
-
-    // External file (e.g. from iOS Inbox or security-scoped URL) – copy to
-    // cache so the upload has guaranteed read access.
-    const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const destUri = `${cacheDir}shared_${Date.now()}_${safeName}`;
-    try {
-      await FileSystem.copyAsync({ from: uri, to: destUri });
-      return destUri;
-    } catch (copyErr) {
-      // Copy failed – fall back to the original URI (might work for some paths).
-      console.warn("[ensureLocalUri] copyAsync failed:", { from: uri, to: destUri, error: copyErr });
-      return uri;
-    }
-  }, []);
 
   const uploadFile = useCallback(async (uri: string, filename: string, mimeType?: string) => {
     // Deduplicate: skip if this exact URI was already uploaded in this session.
@@ -171,7 +133,7 @@ export default function UploadScreen() {
         prev.map((item) => (item.id === id ? { ...item, status: "error", error: msg, errorDetail: detail } : item))
       );
     }
-  }, [ensureLocalUri]);
+  }, []);
 
   const retryUpload = useCallback(async (item: UploadItem) => {
     if (!item.uri) return;
@@ -219,7 +181,7 @@ export default function UploadScreen() {
         prev.map((u) => (u.id === item.id ? { ...u, status: "error", error: msg, errorDetail: detail } : u))
       );
     }
-  }, [ensureLocalUri]);
+  }, []);
 
   // ---------------------------------------------------------------------------
   // Polling – check server-side processing status every 5 seconds
@@ -288,87 +250,16 @@ export default function UploadScreen() {
   }, [pendingFiles, isAuthenticated, clearPendingFiles, uploadFile]);
 
   async function handleCamera() {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert(
-        t("upload.camera_access_title"),
-        t("upload.camera_access_msg")
-      );
-      return;
-    }
-
-    // Preferred: the system document scanner (edge detection, several pages,
-    // one PDF per document).
-    try {
-      const scan = await scanDocumentToPdf();
-      if (scan) await uploadFile(scan.uri, scan.filename, "application/pdf");
-      return;
-    } catch (err: unknown) {
-      if (!(err instanceof ScannerUnavailableError)) {
-        Alert.alert(t("upload.scan_failed"), userMessage(err, "upload.scan_failed_msg"));
-        return;
-      }
-      // Builds without the native scanner fall back to a single photo.
-      console.warn("[scan] document scanner unavailable, using the camera", err);
-    }
-
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["images"],
-      quality: 0.9,
-      allowsEditing: false,
-    });
-
-    if (!result.canceled && result.assets.length > 0) {
-      const asset = result.assets[0];
-      const filename = scanFilename().replace(/\.pdf$/, ".jpg");
-      await uploadFile(asset.uri, filename, "image/jpeg");
-    }
+    const scan = await captureDocument();
+    if (scan) await uploadFile(scan.uri, scan.filename, scan.mimeType);
   }
 
   async function handlePhotoLibrary() {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== "granted") {
-      Alert.alert(
-        t("upload.photo_access_title"),
-        t("upload.photo_access_msg")
-      );
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.9,
-      allowsEditing: false,
-      allowsMultipleSelection: true,
-    });
-
-    if (!result.canceled && result.assets.length > 0) {
-      for (let i = 0; i < result.assets.length; i++) {
-        const asset = result.assets[i];
-        // Derive extension from MIME type so the filename matches the actual format
-        const ext = asset.mimeType?.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg";
-        const filename = asset.fileName ?? `photo_${Date.now()}_${i}.${ext}`;
-        await uploadFile(asset.uri, filename, asset.mimeType ?? "image/jpeg");
-      }
-    }
+    for (const photo of await pickPhotos()) await uploadFile(photo.uri, photo.filename, photo.mimeType);
   }
 
   async function handleFilePicker() {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
-        multiple: true,
-        copyToCacheDirectory: true,
-      });
-
-      if (!result.canceled) {
-        for (const asset of result.assets) {
-          await uploadFile(asset.uri, asset.name, asset.mimeType ?? undefined);
-        }
-      }
-    } catch (err: unknown) {
-      Alert.alert(t("upload.file_picker_error"), err instanceof Error ? err.message : t("upload.file_picker_error_msg"));
-    }
+    for (const file of await pickFiles()) await uploadFile(file.uri, file.filename, file.mimeType);
   }
 
   if (!isAuthenticated) {

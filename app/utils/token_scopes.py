@@ -16,6 +16,9 @@ from fastapi import HTTPException, Request, status
 ALL = "*"
 #: Contents of especially sensitive documents (level D2) and of documents not classified yet (#1577).
 READ_SENSITIVE = "read_sensitive"
+#: Answer open questions for the token's owner, e.g. from a home-made channel (#1589).
+QUESTIONS_ANSWER = "questions:answer"
+QUESTIONS_WRITE = "questions:write"
 SCOPES = (
     "read",
     "read_fulltext",
@@ -25,7 +28,8 @@ SCOPES = (
     "profile:read",
     "profile:write",
     "profile:read_secrets",
-    "questions:write",
+    QUESTIONS_WRITE,
+    QUESTIONS_ANSWER,
     "upload",
     ALL,
 )
@@ -77,6 +81,7 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("PUT", r"/api/onboarding/interview", "profile:write"),
         # questions to the user
         ("GET,POST", r"/api/agent-questions", "questions:write"),
+        ("POST", r"/api/attention/items/\d+/answer", QUESTIONS_ANSWER),
         # upload
         ("POST", r"/api/ui-upload", "upload"),
         ("PUT", r"/api/receipt-months/\d{4}-\d{2}/accounts/\d+", "upload"),

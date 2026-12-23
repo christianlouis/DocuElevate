@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from collections.abc import Callable
 from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
@@ -31,7 +32,7 @@ from app.utils.document_boundaries import (
     propose_split,
 )
 from app.utils.separator_codes import find_separator_codes
-from app.utils.split_ai import AI_REVIEW_BELOW, ai_split, feedback_text, ocr_page_texts
+from app.utils.split_ai import AI_REVIEW_BELOW, AISplitResult, ai_split, feedback_text, ocr_page_texts
 from app.utils.split_edit import (
     LOCKED_STATUSES,
     droppable_pages,
@@ -110,6 +111,8 @@ def analyse_pdf(
     owner_allows_ai: bool | None = None,
     ai_votes: int = 1,
     feedback: str | None = None,
+    read_pages: Callable[[str], list[str]] | None = None,
+    splitter: Callable[..., AISplitResult] | None = None,
 ) -> dict:
     """Propose a split for the PDF at *path* and return the row values to store.
 
@@ -121,6 +124,8 @@ def analyse_pdf(
     asked that many times; when the answers disagree, the file goes to review.
     *feedback* is what a person said about an earlier division; with it the AI
     model is asked even when the rules see a single document.
+    *read_pages* and *splitter* replace the page OCR and the AI question; the quality
+    measurement (:mod:`app.utils.quality_set`) uses them to reuse texts and count costs.
     """
     try:
         texts = extract_page_texts(path)
@@ -140,7 +145,7 @@ def analyse_pdf(
     no_text = False
     if not any(t.strip() for t in texts):
         if getattr(settings, "split_page_ocr_enabled", True):
-            texts = ocr_page_texts(path)
+            texts = (read_pages or ocr_page_texts)(path)
             ocr_used = True
         no_text = not any(t.strip() for t in texts)
         if no_text and not code_pages:
@@ -173,7 +178,7 @@ def analyse_pdf(
         rule_parts = [(p.start_page, p.end_page) for p in proposal.parts]
         extra = {"feedback": feedback} if feedback else {}
         try:
-            result = ai_split(texts, rule_parts, **extra)
+            result = (splitter or ai_split)(texts, rule_parts, **extra)
         except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
             logger.warning("AI split review failed for file_id=%s: %s", file_id, type(exc).__name__)
             values["status"] = STATUS_NEEDS_REVIEW
@@ -183,7 +188,7 @@ def analyse_pdf(
         votes = [result.parts]
         for _ in range(max(ai_votes, 1) - 1):
             try:
-                again = ai_split(texts, rule_parts, **extra)
+                again = (splitter or ai_split)(texts, rule_parts, **extra)
             except Exception as exc:  # noqa: BLE001 - an unusable second answer counts as disagreement
                 logger.warning("AI split vote failed for file_id=%s: %s", file_id, type(exc).__name__)
                 agree = False
