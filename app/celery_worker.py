@@ -60,6 +60,7 @@ from app.tasks.fact_backfill import run_fact_backfill  # noqa: F401
 from app.tasks.fact_reminders import send_fact_reminders  # noqa: F401
 from app.tasks.finalize_document_storage import finalize_document_storage  # noqa: F401
 from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
+from app.tasks.inbound_mail import process_inbound_mail, sweep_inbound_mails  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 
@@ -234,6 +235,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.sftp_intake.ingest_sftp_uploads",
         "schedule": 30.0,
         "options": {"expires": 25},
+    },
+    # Own mail addresses (#1557): restart stuck mails, remove old originals that never became a document
+    "sweep-inbound-mails": {
+        "task": "app.tasks.inbound_mail.sweep_inbound_mails",
+        "schedule": crontab(minute="*/5"),
+        "options": {"expires": 240},
     },
     # App codes for invited members (#1595); does nothing while MOBILE_APP_URL is empty
     "send-due-app-codes": {

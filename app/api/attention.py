@@ -46,6 +46,7 @@ def _page(items: list[Any], page: int, page_size: int) -> list[Any]:
 def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
     """Counts of failed, undelivered and pending-review documents and of open questions for the signed-in owner."""
     from app.utils.agent_questions import open_question_count
+    from app.utils.attention_items import waiting_mails_query
 
     owner_id = get_current_owner_id(request)
     counts = attention_counts(db, request, owner_id)
@@ -54,6 +55,7 @@ def attention_summary(request: Request, db: DbSession) -> dict[str, int]:
         "delivery": counts["delivery_incomplete"],
         "review": pending_review_count(db, request, owner_id),
         "questions": open_question_count(db, owner_id),
+        "mails": waiting_mails_query(db, owner_id).count(),
     }
 
 

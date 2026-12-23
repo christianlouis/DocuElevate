@@ -46,6 +46,17 @@ async def sftp_intake_page(request: Request) -> HTMLResponse | RedirectResponse:
     return templates.TemplateResponse("account/sftp.html", {"request": request})
 
 
+@router.get("/account/mail-address", include_in_schema=False, response_model=None)
+@require_login
+async def mail_address_page(request: Request) -> HTMLResponse | RedirectResponse:
+    """Render the page for the own mail address (#1557). The data comes from the authenticated API."""
+    from app.views.account_nav import mail_address_available
+
+    if not mail_address_available():
+        return RedirectResponse(url=ACCOUNT_START_PATH, status_code=302)
+    return templates.TemplateResponse("account/mail_address.html", {"request": request})
+
+
 @router.get("/account/separator-sheets", include_in_schema=False)
 @require_login
 async def separator_sheets_page(request: Request) -> HTMLResponse:

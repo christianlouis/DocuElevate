@@ -314,6 +314,13 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         for path in paths:
             if path.exists():
                 path.unlink()
+        # Incoming mails (#1557): a Tribe's address goes to another admin, the person's own originals go.
+        from app.services.inbound_addresses import release_for_account_deletion
+        from app.services.inbound_mail import originals_of_owner
+
+        release_for_account_deletion(db, owner_id)
+        for path in originals_of_owner(db, owner_id):
+            path.unlink(missing_ok=True)
 
         # Delete indirect children before their owner-scoped parent rows.
         pipeline_ids = db.query(Pipeline.id).filter(Pipeline.owner_id == owner_id)
