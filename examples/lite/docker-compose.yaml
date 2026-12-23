@@ -19,7 +19,7 @@ services:
       # Optional local AI, for example Ollama on another machine:
       # AI_PROVIDER: "ollama"
       # OLLAMA_BASE_URL: "http://192.168.1.20:11434"
-      # AI_MODEL: "qwen3:8b"
+      # AI_MODEL: "gemma4:12b"
     volumes:
       - ./data:/data
     stop_grace_period: 5m

@@ -1,0 +1,23 @@
+{
+  "documents": [
+    {
+      "first_page": 1,
+      "last_page": 2,
+      "kind": "rechnung",
+      "confidence": 0.9
+    },
+    {
+      "first_page": 3,
+      "last_page": 6,
+      "kind": "rechnung",
+      "confidence": 0.8
+    },
+    {
+      "first_page": 4,
+      "last_page": 4,
+      "kind": "kommunikation",
+      "confidence": 0.95
+    }
+  ],
+  "separator_pages": []
+}

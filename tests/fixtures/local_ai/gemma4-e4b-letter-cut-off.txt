@@ -1,0 +1,29 @@
+```json
+{
+  "filename": "2026-11-03_Stromrechnung",
+  "empfaenger": "Max Beispiel",
+  "absender": "Stadtwerke Musterstadt GmbH",
+  "correspondent": "Stadtwerke Musterstadt GmbH",
+  "kommunikationsart": "Rechnung",
+  "kommunikationskategorie": "Finanz_und_Vertragsdokumente",
+  "document_type": "Invoice",
+  "tags": [
+    "Strom",
+    "Abrechnung",
+    "Zahlung",
+    "Stadtwerke"
+  ],
+  "language": "de",
+  "title": "Stromrechnung für den Abrechnungszeitraum 01.10.2026 – 31.10.2026",
+  "confidence_score": 98,
+  "reference_number": "SW-2026-104577",
+  "monetary_amounts": [
+    {
+      "amount": 12.40,
+      "currency": "EUR"
+    },
+    {
+      "amount": 66.77,
+      "currency": "EUR"
+    },
+    {

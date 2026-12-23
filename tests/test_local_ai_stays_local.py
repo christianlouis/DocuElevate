@@ -79,6 +79,34 @@ class TestLocalAiStaysLocal:
             call()
         assert set(contacted) <= {"127.0.0.1"}
 
+    def test_a_document_without_embeddings_is_skipped_not_failed(self, ollama, db_session, monkeypatch):
+        """Leaving out similar documents must not mark the whole document as failed."""
+        from unittest.mock import patch
+
+        from app.models import FileProcessingStep, FileRecord
+        from app.tasks import compute_embedding as task
+
+        _requests, contacted = ollama
+        record = FileRecord(
+            filehash="local-ai", original_filename="a.pdf", local_filename="/tmp/a.pdf", file_size=1, ocr_text=LETTER
+        )
+        db_session.add(record)
+        db_session.commit()
+        file_id = record.id
+        with (
+            patch.object(task, "SessionLocal") as session_local,
+            patch.object(task, "log_task_progress"),
+            patch.object(task.compute_document_embedding, "delay") as delay,
+        ):
+            session_local.return_value.__enter__ = lambda _self: db_session
+            session_local.return_value.__exit__ = lambda _self, *_args: None
+            assert task.compute_document_embedding(file_id)["status"] == "skipped"
+            assert task.backfill_missing_embeddings()["queued"] == 0
+        delay.assert_not_called()
+        step = db_session.query(FileProcessingStep).filter_by(file_id=file_id, step_name="compute_embedding").one()
+        assert step.status == "skipped"
+        assert set(contacted) <= {"127.0.0.1"}
+
     def test_long_documents_are_cut_without_a_download(self, ollama):
         """The tokenizer would fetch its word list from the internet. Cuts are at line ends."""
         from app.tasks.extract_metadata_with_gpt import _sample_text_for_metadata

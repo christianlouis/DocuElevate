@@ -1,0 +1,41 @@
+```json
+{
+  "documents": [
+    {
+      "first_page": 1,
+      "last_page": 2,
+      "kind": "Rechnung",
+      "confidence": 0.95
+    },
+    {
+      "first_page": 6,
+      "last_page": 8,
+      "kind": "Rechnung",
+      "confidence": 0.95
+    },
+    {
+      "first_page": 12,
+      "last_page": 12,
+      "kind": "Rechnung",
+      "confidence": 0.95
+    },
+    {
+      "first_page": 14,
+      "last_page": 15,
+      "kind": "Rechnung",
+      "confidence": 0.95
+    }
+  ],
+  "separator_pages": [
+    3,
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    11,
+    13
+  ]
+}
+```

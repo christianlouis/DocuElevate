@@ -136,7 +136,8 @@ You choose during the first-run setup and can change it later under *Admin → S
 | Document text leaves your network | never for AI | never for AI | yes, to the provider you chose |
 
 - Automatic splitting of new scans is off at first. Switch it on with `SPLIT_ON_INGEST_ENABLED=true`.
-- **At home** means a model server you run, such as Ollama. See [Local AI](SingleContainer.md#local-ai).
+- **At home** means a model server you run, such as Ollama. [Use DocuElevate with your own AI](howto/LocalAI.md) says
+  which model fits your hardware; without a graphics card it is too slow.
 - **Cloud keys** work with OpenAI, Azure, Anthropic, Google Gemini, OpenRouter and others. You pay the provider directly.
 - Every person can switch AI off for their own documents.
 

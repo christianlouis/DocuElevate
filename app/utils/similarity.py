@@ -26,6 +26,12 @@ EMBEDDING_MODEL_TOKEN_LIMITS = {
 EMBEDDING_TOKEN_SAFETY_MARGIN = 64
 
 
+def embeddings_would_leave_network() -> bool:
+    """Return whether a local AI is configured while embeddings still point to OpenAI."""
+    base_url = str(settings.openai_base_url or "").rstrip("/")
+    return settings.ai_provider == "ollama" and base_url in ("", "https://api.openai.com/v1")
+
+
 def _get_embedding_client() -> Any:
     """Create an OpenAI client for embedding generation.
 
@@ -44,7 +50,7 @@ def _get_embedding_client() -> Any:
     from app.utils.ai_training import required_no_training_key
 
     base_url = str(settings.openai_base_url or "").rstrip("/")
-    if settings.ai_provider == "ollama" and base_url in ("", "https://api.openai.com/v1"):
+    if embeddings_would_leave_network():
         # The operator chose a local AI. A left-over OpenAI key must not send document text out.
         raise RuntimeError(
             "AI_PROVIDER=ollama keeps documents on this network, so embeddings are not sent to OpenAI. "

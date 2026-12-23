@@ -122,6 +122,8 @@ DocuElevate does not bundle a language model. It talks to one you already run. T
 | Agent runtimes | Hermes Agent, Open WebUI | These are not model servers. Connect DocuElevate to the model server they use (usually Ollama, vLLM or llama.cpp). The agent can use DocuElevate through its [MCP server](MCP.md). |
 | NPU / vendor AI | Raspberry Pi AI HAT, NAS vendor AI packages | Not suitable for document text today. |
 
+[Use DocuElevate with your own AI](howto/LocalAI.md) says which model fits which hardware, with measurements.
+
 The AI runs on the other machine, not in the DocuElevate container. A Raspberry Pi is fine for DocuElevate itself, but too slow to run a useful language model.
 
 The [LiteLLM](https://docs.litellm.ai/) Python library is already part of DocuElevate (providers `anthropic`, `gemini`, `litellm`). The LiteLLM *proxy* is a separate server and is not included.
