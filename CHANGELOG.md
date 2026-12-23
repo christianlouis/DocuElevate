@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.21 (2026-12-23)
+
+### Bug Fixes
+
+- **files**: The operator's file page survives a folder that disappears
+  ([#1873](https://github.com/christianlouis/DocuElevate/pull/1873),
+  [`a3b7093`](https://github.com/christianlouis/DocuElevate/commit/a3b7093386cb17c0957ac086e4d2337e2167649d))
+
+
 ## v0.276.20 (2026-12-23)
 
 ### Bug Fixes
