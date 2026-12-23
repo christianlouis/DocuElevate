@@ -28,6 +28,7 @@ from app.utils.i18n import (
     format_number,
     get_suggested_languages,
     translate,
+    translation_group,
 )
 from app.utils.ui_interface import NEXT, SESSION_KEY, interface_mode, resolve_interface
 from app.views.account_nav import build_account_area_nav
@@ -91,6 +92,7 @@ templates.env.globals["supported_languages"] = SUPPORTED_LANGUAGES
 templates.env.globals["admin_nav"] = build_admin_nav
 templates.env.globals["account_area_nav"] = build_account_area_nav
 register_nav_globals(templates.env)
+templates.env.globals["translation_group"] = translation_group  # English; requests override it below
 templates.env.globals["_"] = lambda key, **kwargs: translate(key, "en", **kwargs)
 
 # Customize Jinja2Templates to include app_version in all templates
@@ -289,6 +291,7 @@ def _inject_global_context(ctx: dict) -> None:
             return format_number(value, current_locale)  # type: ignore[arg-type]
 
         ctx.setdefault("_", _translate)
+        ctx.setdefault("translation_group", lambda prefix: translation_group(prefix, current_locale))
         ctx.setdefault("format_date_l10n", _format_date)
         ctx.setdefault("format_datetime_l10n", _format_datetime)
         ctx.setdefault("format_number_l10n", _format_number)

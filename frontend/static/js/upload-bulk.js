@@ -9,6 +9,12 @@
   // from starting a second controller (and a competing upload worker).
   if (useDedicatedController && window.__docuElevateUploadQueueStarted) return;
   if (useDedicatedController) window.__docuElevateUploadQueueStarted = true;
+  /** Text of the queue in the page's language; base.html passes the `upload_queue.*` translations. */
+  function t(key, values = {}) {
+    const text = window.uploadConfig?.messages?.[key] || key;
+    return text.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+  }
+  const addedMessage = count => (count ? t(count === 1 ? 'added_one' : 'added_other', { count }) : t('skipped_unsupported'));
   const MIME_ALIASES = { 'image/jpg': 'image/jpeg', 'text/rtf': 'application/rtf' };
   function uploadTypePrecheck(file, tryAnyway = false) {
     const config = window.uploadConfig || {};
@@ -25,8 +31,8 @@
     const mimes = new Set((config.allowedMimeTypes || []).map(value => String(value).toLowerCase()));
     if (!extensions.size || !mimes.size) return { ok: true };
     const generic = !normalizedMime || normalizedMime === 'application/octet-stream';
-    if (!extension || !extensions.has(extension)) return { ok: false, reason: extension ? 'Dateiendung wird nicht unterstützt' : 'Datei hat keine unterstützte Dateiendung' };
-    if (!generic && normalizedMime && !mimes.has(normalizedMime)) return { ok: false, reason: 'Gemeldeter Dateityp wird nicht unterstützt' };
+    if (!extension || !extensions.has(extension)) return { ok: false, reason: extension ? t('ext_unsupported') : t('ext_missing') };
+    if (!generic && normalizedMime && !mimes.has(normalizedMime)) return { ok: false, reason: t('mime_unsupported') };
     return { ok: true };
   }
   let skippedCandidates = [], selectionGeneration = 0;
@@ -34,7 +40,7 @@
     return Array.from(files || []).filter(file => {
       if (!file) return false;
       const check = file.size > maxSize
-        ? { ok: false, blocked: true, reason: 'Datei ist zu groß (nicht überschreibbar)' }
+        ? { ok: false, blocked: true, reason: t('too_large') }
         : uploadTypePrecheck(file, tryAnyway);
       if (!check.ok) skippedCandidates.push({ id: crypto.randomUUID(), file, ...check });
       return check.ok;
@@ -63,11 +69,11 @@
     reopen?.addEventListener('click', show);
     addFilesButton?.addEventListener('click', () => { show(); addFilesInput?.click(); });
     let actionHandler = null;
-    const runAction = (action, keys) => { if (actionBusy) return; if (!actionHandler) { if (actionFeedback) actionFeedback.textContent = 'Queue-Aktionen sind in diesem Browser nicht verfügbar.'; return; } actionBusy = true; actionButtons.forEach(button => { button.disabled = true; }); if (actionFeedback) actionFeedback.textContent = 'Aktion wird ausgeführt …'; actionHandler?.(action, keys); };
+    const runAction = (action, keys) => { if (actionBusy) return; if (!actionHandler) { if (actionFeedback) actionFeedback.textContent = t('actions_unavailable'); return; } actionBusy = true; actionButtons.forEach(button => { button.disabled = true; }); if (actionFeedback) actionFeedback.textContent = t('action_running'); actionHandler?.(action, keys); };
     archiveButton?.addEventListener('click', () => runAction('archiveCompleted'));
     retryButton?.addEventListener('click', () => runAction('retryFailed'));
     discardButton?.addEventListener('click', () => runAction('discardUnsent'));
-    clearButton?.addEventListener('click', () => { if (typeof window.confirm === 'function' && !window.confirm('Lokale Queue leeren? Server-Dokumente bleiben erhalten; ausstehende lokale Übertragungen werden beendet.')) return; skippedCandidates = []; selectionGeneration += 1; renderSkipped(); runAction('clearQueue'); });
+    clearButton?.addEventListener('click', () => { if (typeof window.confirm === 'function' && !window.confirm(t('clear_confirm'))) return; skippedCandidates = []; selectionGeneration += 1; renderSkipped(); runAction('clearQueue'); });
     clearSkippedButton?.addEventListener('click', () => { skippedCandidates = []; renderSkipped(); });
     let actionBusy = false;
     function renderSkipped() {
@@ -76,7 +82,7 @@
       if (!section || !rows) return;
       section.classList.toggle('hidden', !skippedCandidates.length);
       const title = document.getElementById('globalUploadQueueSkippedTitle');
-      if (title) title.textContent = `Übersprungen (${skippedCandidates.length})`;
+      if (title) title.textContent = t('skipped_count', { count: skippedCandidates.length });
       rows.replaceChildren();
       for (const candidate of skippedCandidates.slice(0, 100)) {
         const row = document.createElement('div'); row.className = 'flex items-center justify-between gap-2 rounded border border-amber-200 px-2 py-1';
@@ -86,7 +92,7 @@
           const retry = document.createElement('button');
           retry.type = 'button';
           retry.className = 'rounded border border-amber-400 px-2 py-1 text-[11px] text-amber-800';
-          retry.textContent = 'Trotzdem versuchen';
+          retry.textContent = t('try_anyway');
           retry.addEventListener('click', () => {
             if (!skippedCandidates.includes(candidate)) return;
             skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id);
@@ -95,36 +101,36 @@
           });
           actions.append(retry);
         }
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700'; remove.textContent = 'Entfernen'; remove.addEventListener('click', () => { skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id); renderSkipped(); });
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700'; remove.textContent = t('remove'); remove.addEventListener('click', () => { skippedCandidates = skippedCandidates.filter(item => item.id !== candidate.id); renderSkipped(); });
         actions.append(remove); row.append(actions); rows.append(row);
       }
-      if (skippedCandidates.length > 100) { const more = document.createElement('div'); more.className = 'pt-1 text-center text-gray-500'; more.textContent = `${skippedCandidates.length - 100} weitere übersprungene Dateien`; rows.append(more); }
+      if (skippedCandidates.length > 100) { const more = document.createElement('div'); more.className = 'pt-1 text-center text-gray-500'; more.textContent = t('more_skipped', { count: skippedCandidates.length - 100 }); rows.append(more); }
     }
     addFilesInput?.addEventListener('change', event => { const files = event.target?.files; if (files?.length) void window.processFiles?.(files); event.target.value = ''; });
-    const states = { queued: 'wartet auf Upload', uploading: 'wird übertragen', accepted: 'angenommen', duplicate: 'bereits vorhanden', processing: 'in Verarbeitung', complete: 'verarbeitet', completed: 'verarbeitet', needs_files: 'Originaldatei erneut auswählen', failed: 'fehlgeschlagen', transfer_failed: 'Übertragung fehlgeschlagen' };
-    const errors = { transfer_rejected: 'vom Server abgelehnt', network_retrying: 'Verbindung wird erneut versucht', file_inspection_failed: 'Datei konnte nicht geprüft werden', server_status_missing: 'Serverstatus nicht gefunden' };
-    const healthLabel = health => ({ healthy: 'läuft', stalled: 'steht möglicherweise still', unknown: 'unbekannt' }[String(health || '').toLowerCase()] || String(health || 'unbekannt'));
+    const states = { queued: t('state_queued'), uploading: t('state_uploading'), accepted: t('state_accepted'), duplicate: t('state_duplicate'), processing: t('state_processing'), complete: t('state_complete'), completed: t('state_complete'), needs_files: t('state_needs_files'), failed: t('state_failed'), transfer_failed: t('state_transfer_failed') };
+    const errors = { transfer_rejected: t('error_transfer_rejected'), network_retrying: t('error_network_retrying'), file_inspection_failed: t('error_inspection'), server_status_missing: t('error_status_missing') };
+    const healthLabel = health => ({ healthy: t('health_healthy'), stalled: t('health_stalled'), unknown: t('unknown') }[String(health || '').toLowerCase()] || String(health || t('unknown')));
     const renderDiagnostics = details => {
       const list = document.getElementById('globalUploadQueueDiagnostics');
       if (!list) return;
       const entries = [
-        ['Service Worker', details.serviceWorker || 'wird geprüft'],
-        ['Controller', details.controller || 'noch nicht aktiv'],
-        ['Upload-Worker', details.worker || 'wird gestartet'],
-        ['Letzte Phase', details.phase || 'noch nicht gestartet'],
-        ['Pausiert weil', details.pausedReason || 'nein'],
-        ['Serverkapazität', details.capacity || 'noch nicht bekannt'],
-        ['WebSocket', details.websocket || 'noch nicht verbunden'],
-        ['Dauerhafter Speicher', details.persisted || 'wird geprüft'],
-        ['Speicherbelegung', details.storage || 'wird geprüft'],
-        ['Queue', details.queue || '0 Dateien'],
+        [t('d_service_worker'), details.serviceWorker || t('checking')],
+        [t('d_controller'), details.controller || t('not_active_yet')],
+        [t('d_worker'), details.worker || t('starting')],
+        [t('d_phase'), details.phase || t('not_started')],
+        [t('d_paused'), details.pausedReason || t('no')],
+        [t('d_capacity'), details.capacity || t('not_known_yet')],
+        [t('d_websocket'), details.websocket || t('not_connected_yet')],
+        [t('d_persisted'), details.persisted || t('checking')],
+        [t('d_storage'), details.storage || t('checking')],
+        [t('d_queue'), details.queue || t('zero_files')],
       ];
       list.replaceChildren();
       for (const [label, value] of entries) { const term = document.createElement('dt'); term.className = 'font-medium'; term.textContent = label; const description = document.createElement('dd'); description.textContent = value; list.append(term, description); }
     };
     let diagnosticsHandler = null;
     diagnosticsButton?.addEventListener('click', () => { show(); diagnosticsPanel?.classList.remove('hidden'); diagnosticsButton.setAttribute('aria-expanded', 'true'); void diagnosticsHandler?.(); });
-    return { panel, show, beginSelection() { show(); const summary = document.getElementById('globalUploadQueueSummary'); const notice = document.getElementById('globalUploadQueueNotice'); if (summary) summary.textContent = 'Dateien werden eingelesen'; if (notice) notice.textContent = 'Die Auswahl wird vorbereitet.'; }, renderDiagnostics, setDiagnosticsHandler(handler) { diagnosticsHandler = handler; }, render(payload, options = {}) {
+    return { panel, show, beginSelection() { show(); const summary = document.getElementById('globalUploadQueueSummary'); const notice = document.getElementById('globalUploadQueueNotice'); if (summary) summary.textContent = t('reading_files'); if (notice) notice.textContent = t('preparing_selection'); }, renderDiagnostics, setDiagnosticsHandler(handler) { diagnosticsHandler = handler; }, render(payload, options = {}) {
       const summary = document.getElementById('globalUploadQueueSummary');
       const notice = document.getElementById('globalUploadQueueNotice');
       const rows = document.getElementById('globalUploadQueueRows');
@@ -137,15 +143,15 @@
       const processing = Number(payload.processing ?? counts.processing ?? queue.filter(item => item.state === 'processing').length);
       if (summary) {
         const groups = [
-          [needsFiles, 'erneut auswählen'], [Number(counts.ready || 0), 'bereit'],
-          [Number(counts.uploading || 0), 'werden übertragen'],
-          [Number(counts.waiting ?? Math.max(0, accepted - complete - processing - Number(counts.duplicate || 0))), 'serverseitig wartend'],
-          [processing, 'in Verarbeitung'], [complete, 'verarbeitet'],
-          [Number(counts.duplicate || 0), 'Duplikate'], [failed, 'fehlgeschlagen']
+          [needsFiles, t('group_needs_files')], [Number(counts.ready || 0), t('group_ready')],
+          [Number(counts.uploading || 0), t('group_uploading')],
+          [Number(counts.waiting ?? Math.max(0, accepted - complete - processing - Number(counts.duplicate || 0))), t('group_waiting')],
+          [processing, t('state_processing')], [complete, t('state_complete')],
+          [Number(counts.duplicate || 0), t('group_duplicates')], [failed, t('state_failed')]
         ];
-        summary.textContent = `${total} insgesamt` + (total ? `\n${groups.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join(' · ')}` : ' · Lokale Liste ist leer');
+        summary.textContent = t('total', { count: total }) + (total ? `\n${groups.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`).join(' · ')}` : t('list_empty'));
       }
-      if (notice) notice.textContent = [payload.message, payload.snapshotError ? `Letzter Statusabgleich fehlgeschlagen: ${payload.snapshotError}` : '', payload.processingHealth?.status ? `Verarbeitungs-Backlog: ${healthLabel(payload.processingHealth.status)}` : ''].filter(Boolean).join(' ');
+      if (notice) notice.textContent = [payload.message, payload.snapshotError ? t('snapshot_error', { error: payload.snapshotError }) : '', payload.processingHealth?.status ? t('backlog', { status: healthLabel(payload.processingHealth.status) }) : ''].filter(Boolean).join(' ');
       const acceptedTotal = Math.max(0, accepted);
       const processed = complete + Number(counts.duplicate ?? 0);
       const processingBase = Math.max(acceptedTotal, processed);
@@ -155,10 +161,10 @@
       const processingLabel = document.getElementById('globalUploadQueueProcessingLabel');
       if (transferProgress) transferProgress.style.width = `${total ? Math.min(100, (acceptedTotal / total) * 100) : 0}%`;
       if (processingProgress) processingProgress.style.width = `${processingBase ? Math.min(100, (processed / processingBase) * 100) : 0}%`;
-      if (transferProgress) { transferProgress.setAttribute('aria-valuemax', '100'); transferProgress.setAttribute('aria-valuenow', String(total ? Math.min(100, acceptedTotal / total * 100) : 0)); transferProgress.setAttribute('aria-valuetext', `${acceptedTotal} von ${total}`); }
-      if (processingProgress) { processingProgress.setAttribute('aria-valuemax', '100'); processingProgress.setAttribute('aria-valuenow', String(processingBase ? Math.min(100, processed / processingBase * 100) : 0)); processingProgress.setAttribute('aria-valuetext', `${processed} von ${processingBase}`); }
-      if (transferLabel) transferLabel.textContent = `${acceptedTotal} von ${total}`;
-      if (processingLabel) processingLabel.textContent = `${processed} von ${processingBase}`;
+      if (transferProgress) { transferProgress.setAttribute('aria-valuemax', '100'); transferProgress.setAttribute('aria-valuenow', String(total ? Math.min(100, acceptedTotal / total * 100) : 0)); transferProgress.setAttribute('aria-valuetext', t('count_of', { count: acceptedTotal, total })); }
+      if (processingProgress) { processingProgress.setAttribute('aria-valuemax', '100'); processingProgress.setAttribute('aria-valuenow', String(processingBase ? Math.min(100, processed / processingBase * 100) : 0)); processingProgress.setAttribute('aria-valuetext', t('count_of', { count: processed, total: processingBase })); }
+      if (transferLabel) transferLabel.textContent = t('count_of', { count: acceptedTotal, total });
+      if (processingLabel) processingLabel.textContent = t('count_of', { count: processed, total: processingBase });
       if (actionFeedback && payload.actionFeedback?.message) actionFeedback.textContent = payload.actionFeedback.message;
       if (payload.actionFeedback && typeof payload.actionFeedback.busy === 'boolean') { actionBusy = payload.actionFeedback.busy; actionButtons.forEach(button => { button.disabled = actionBusy; }); }
       if (rows) {
@@ -169,15 +175,15 @@
           const row = document.createElement('div');
           row.className = 'flex items-center justify-between gap-2 rounded border px-2 py-1';
           const reason = item.errorCode === 'unsupported_type' || /\(415\)/.test(item.error || '')
-            ? ': Dateityp wird nicht unterstützt (HTTP 415)'
-            : item.error ? `: ${item.error}` : item.errorCode ? `: ${errors[item.errorCode] || 'Übertragungsfehler'}` : '';
-          row.textContent = `${item.name || 'Datei'} — ${states[item.state] || 'unbekannter Status'}${reason}`;
+            ? `: ${t('error_unsupported_type')}`
+            : item.error ? `: ${item.error}` : item.errorCode ? `: ${errors[item.errorCode] || t('error_transfer')}` : '';
+          row.textContent = `${item.name || t('file')} — ${states[item.state] || t('state_unknown')}${reason}`;
           if (item.key) {
             const remove = document.createElement('button');
             remove.type = 'button';
             remove.className = 'shrink-0 rounded border border-gray-300 px-2 py-1 text-[11px] text-gray-700';
-            remove.textContent = 'Entfernen';
-            remove.setAttribute('aria-label', `${item.name || 'Datei'} aus der lokalen Liste entfernen`);
+            remove.textContent = t('remove');
+            remove.setAttribute('aria-label', t('remove_item', { name: item.name || t('file') }));
             remove.disabled = actionBusy;
             remove.addEventListener('click', () => runAction('removeItems', [item.key]));
             row.appendChild(remove);
@@ -187,22 +193,24 @@
         if (total > shown.length) {
           const more = document.createElement('div');
           more.className = 'pt-1 text-center text-gray-500';
-          more.textContent = `${shown.length} von ${total} Einträgen angezeigt – Fehler und ausstehende Dateien zuerst`;
+          more.textContent = t('rows_shown', { count: shown.length, total });
           rows.appendChild(more);
         }
       }
       renderSkipped();
+      if (total || skippedCandidates.length || payload.unavailable) diagnosticsButton?.classList.remove('hidden');
+      else diagnosticsButton?.classList.add('hidden');
       if (payload.diagnostics) renderDiagnostics(payload.diagnostics);
       if (options.open && (!minimized || options.force)) show();
     }, setActionHandler(handler) { actionHandler = handler; }};
   }
   const popup = globalPopup();
   if (useDedicatedController) {
-    const worker = new Worker('/static/js/upload-controller-worker.js?v=queue-actions-3');
+    const worker = new Worker('/static/js/upload-controller-worker.js?v=upload-i18n-1');
     let registration;
     let latestRevision = -1;
     let latestStatus = { total: 0, accepted: 0, complete: 0, failed: 0, needsFiles: 0, processing: 0 };
-    const diagnostic = { serviceWorker: 'wird gestartet', controller: 'noch nicht aktiv', worker: 'wird gestartet', phase: 'Initialisierung', pausedReason: '', capacity: 'noch nicht bekannt', websocket: 'noch nicht verbunden', persisted: 'wird geprüft', storage: 'wird geprüft', queue: '0 Dateien' };
+    const diagnostic = { serviceWorker: t('starting'), controller: t('not_active_yet'), worker: t('starting'), phase: t('phase_init'), pausedReason: '', capacity: t('not_known_yet'), websocket: t('not_connected_yet'), persisted: t('checking'), storage: t('checking'), queue: t('zero_files') };
     const owner = crypto.randomUUID();
     const csrf = () => typeof getCsrfToken === 'function' ? getCsrfToken() : '';
     function postSW(message) {
@@ -210,7 +218,7 @@
         const controller = registration?.active?.postMessage ? registration.active : navigator.serviceWorker?.controller;
         if (!controller) return reject(new Error('Persistent upload queue is unavailable'));
         const channel = new MessageChannel();
-        const timer = setTimeout(() => { channel.port1.close(); reject(new Error('Die lokale Queue antwortet nicht. Bitte die Seite neu laden.')); }, ['clearAll', 'archiveMany'].includes(message.op) ? 60000 : 10000);
+        const timer = setTimeout(() => { channel.port1.close(); reject(new Error(t('sw_no_answer'))); }, ['clearAll', 'archiveMany'].includes(message.op) ? 60000 : 10000);
         channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); event.data?.ok ? resolve(event.data.result) : reject(new Error(event.data?.error || 'Queue error')); };
         controller.postMessage({ ...message, principal: window.uploadConfig?.queueOwner || 'single-user' }, [channel.port2]);
       });
@@ -220,17 +228,17 @@
       diagnostic.worker = report.worker || diagnostic.worker;
       diagnostic.phase = report.phase || diagnostic.phase;
       diagnostic.pausedReason = report.pausedReason || '';
-      diagnostic.capacity = report.capacity ? `${report.capacity.slots ?? '?'} Plätze, ${formatBytes(report.capacity.maxBytes)} (${report.capacity.source || 'Server'}, ${report.capacity.at || 'Zeit unbekannt'})` : diagnostic.capacity;
-      diagnostic.websocket = report.websocket ? `${report.websocket.state || 'unbekannt'} (${report.websocket.at || 'Zeit unbekannt'})` : diagnostic.websocket;
-      diagnostic.queue = `${payload.total ?? latestStatus.total} Dateien · ${payload.accepted ?? latestStatus.accepted} angenommen · ${payload.complete ?? latestStatus.complete} verarbeitet · ${payload.failed ?? latestStatus.failed} fehlgeschlagen`;
+      diagnostic.capacity = report.capacity ? t('capacity_detail', { slots: report.capacity.slots ?? '?', bytes: formatBytes(report.capacity.maxBytes), source: report.capacity.source || 'Server', at: report.capacity.at || t('time_unknown') }) : diagnostic.capacity;
+      diagnostic.websocket = report.websocket ? `${report.websocket.state || t('unknown')} (${report.websocket.at || t('time_unknown')})` : diagnostic.websocket;
+      diagnostic.queue = t('queue_detail', { total: payload.total ?? latestStatus.total, accepted: payload.accepted ?? latestStatus.accepted, complete: payload.complete ?? latestStatus.complete, failed: payload.failed ?? latestStatus.failed });
       return diagnostic;
     }
-    function formatBytes(value) { return Number.isFinite(Number(value)) ? `${(Number(value) / 1024 / 1024).toFixed(1)} MB` : 'unbegrenzt'; }
+    function formatBytes(value) { return Number.isFinite(Number(value)) ? `${(Number(value) / 1024 / 1024).toFixed(1)} MB` : t('unlimited'); }
     async function refreshDiagnostics() {
-      diagnostic.serviceWorker = registration ? `registriert (${registration.active?.state || registration.installing?.state || 'wartet'})` : 'nicht registriert';
-      diagnostic.controller = navigator.serviceWorker?.controller ? 'aktiv' : 'noch nicht aktiv (nach Neuladen verfügbar)';
-      try { diagnostic.persisted = navigator.storage?.persisted ? (await navigator.storage.persisted() ? 'angefordert und bestätigt' : 'nicht bestätigt') : 'Browser unterstützt keine Abfrage'; } catch (_) { diagnostic.persisted = 'konnte nicht abgefragt werden'; }
-      try { const estimate = await navigator.storage?.estimate?.(); diagnostic.storage = estimate ? `${formatBytes(estimate.usage)} von ${formatBytes(estimate.quota)}` : 'Browser unterstützt keine Abfrage'; } catch (_) { diagnostic.storage = 'konnte nicht abgefragt werden'; }
+      diagnostic.serviceWorker = registration ? t('registered', { state: registration.active?.state || registration.installing?.state || t('state_waiting') }) : t('not_registered');
+      diagnostic.controller = navigator.serviceWorker?.controller ? t('active') : t('active_after_reload');
+      try { diagnostic.persisted = navigator.storage?.persisted ? (await navigator.storage.persisted() ? t('persist_confirmed') : t('persist_unconfirmed')) : t('query_unsupported'); } catch (_) { diagnostic.persisted = t('query_failed'); }
+      try { const estimate = await navigator.storage?.estimate?.(); diagnostic.storage = estimate ? t('count_of', { count: formatBytes(estimate.usage), total: formatBytes(estimate.quota) }) : t('query_unsupported'); } catch (_) { diagnostic.storage = t('query_failed'); }
       popup?.renderDiagnostics(diagnostic);
     }
     popup?.setDiagnosticsHandler(refreshDiagnostics);
@@ -241,8 +249,8 @@
       }
       latestStatus = { ...latestStatus, ...payload };
       const pending = Number(payload.total || 0) > Number(payload.complete || 0);
-      const newDrop = /hinzugefügt/.test(payload.message || '');
-      const opensForWork = pending && (/wiederhergestellt/.test(payload.message || '') || newDrop);
+      const newDrop = payload.added === true;
+      const opensForWork = pending && (payload.restored === true || newDrop);
       diagnosticsFrom(payload);
       popup?.render({ ...payload, diagnostics: diagnostic }, { open: opensForWork, force: newDrop });
       const container = document.getElementById('uploadProgress');
@@ -250,16 +258,16 @@
       if (status) status.textContent = payload.message || '';
       if (!container || !payload.queue) return;
       container.replaceChildren();
-      const states = { queued: 'wartet', uploading: 'wird übertragen', accepted: 'angenommen', duplicate: 'bereits vorhanden', processing: 'in Verarbeitung', complete: 'verarbeitet', completed: 'verarbeitet', needs_files: 'Originaldatei erneut auswählen', failed: 'fehlgeschlagen', transfer_failed: 'Übertragung fehlgeschlagen' };
-      for (const item of payload.queue.slice(0, 100)) { const row = document.createElement('div'); row.className = 'text-xs mb-1'; row.textContent = `${item.name} — ${states[item.state] || 'unbekannter Status'}`; container.appendChild(row); }
+      const states = { queued: t('state_waiting'), uploading: t('state_uploading'), accepted: t('state_accepted'), duplicate: t('state_duplicate'), processing: t('state_processing'), complete: t('state_complete'), completed: t('state_complete'), needs_files: t('state_needs_files'), failed: t('state_failed'), transfer_failed: t('state_transfer_failed') };
+      for (const item of payload.queue.slice(0, 100)) { const row = document.createElement('div'); row.className = 'text-xs mb-1'; row.textContent = `${item.name} — ${states[item.state] || t('state_unknown')}`; container.appendChild(row); }
       const accepted = payload.accepted ?? payload.queue.filter(item => item.fileId).length;
-      if (status) status.textContent = `${accepted} von ${payload.total ?? payload.queue.length} Dateien sicher angenommen. ${payload.message || ''}`;
+      if (status) status.textContent = t('accepted_summary', { count: accepted, total: payload.total ?? payload.queue.length, message: payload.message || '' });
     }
     worker.onmessage = event => {
       const message = event.data || {};
       if (message.type === 'sw') postSW({ op: message.op, ...(message.batchId ? { batchId: message.batchId } : {}), ...(message.items ? { items: message.items } : {}), ...(message.generation != null ? { generation: message.generation } : {}), ...(message.keys ? { keys: message.keys } : {}), ...(message.states ? { states: message.states } : {}), ...(message.kind ? { kind: message.kind } : {}), ...(message.requireNoFileId ? { requireNoFileId: true } : {}), ...(message.key ? { key: message.key } : {}), ...(message.owner ? { owner: message.owner } : {}), ...(message.ttl ? { ttl: message.ttl } : {}) }).then(result => worker.postMessage({ type: 'swResponse', id: message.id, ok: true, result })).catch(error => worker.postMessage({ type: 'swResponse', id: message.id, ok: false, error: String(error) }));
       if (message.type === 'status') render(message);
-      if (message.type === 'ready') { diagnostic.worker = 'bereit'; diagnosticsFrom(message); }
+      if (message.type === 'ready') { diagnostic.worker = t('worker_ready'); diagnosticsFrom(message); }
       if (message.type === 'accepted') window.onDocuElevateUploadQueued?.(message);
     };
     navigator.serviceWorker?.addEventListener?.('message', event => {
@@ -273,7 +281,7 @@
         await ensureStarted();
         worker.postMessage({ type: 'action', action, ...(keys?.length ? { keys } : {}) });
       } catch (error) {
-        popup?.render({ ...latestStatus, actionFeedback: { busy: false, message: `Aktion nicht ausgeführt: ${error.message || error}` } });
+        popup?.render({ ...latestStatus, actionFeedback: { busy: false, message: t('action_not_run', { error: error.message || error }) } });
       }
     });
     async function waitForActivation(candidate) {
@@ -282,9 +290,9 @@
         const finish = error => { clearTimeout(timer); candidate.removeEventListener('statechange', changed); error ? reject(error) : resolve(); };
         const changed = () => {
           if (candidate.state === 'activated') finish();
-          if (candidate.state === 'redundant') finish(new Error('Queue-Aktualisierung fehlgeschlagen. Bitte die Seite neu laden.'));
+          if (candidate.state === 'redundant') finish(new Error(t('sw_update_failed')));
         };
-        const timer = setTimeout(() => finish(new Error('Queue-Aktualisierung dauert zu lange. Bitte die Seite neu laden.')), 15000);
+        const timer = setTimeout(() => finish(new Error(t('sw_update_slow'))), 15000);
         candidate.addEventListener('statechange', changed);
         changed();
       });
@@ -295,24 +303,24 @@
       await waitForActivation(registration.installing || registration.waiting || registration.active);
       await navigator.serviceWorker.ready;
       const handshake = await postSW({ op: 'clearState' });
-      if (handshake?.protocol !== 2) throw new Error('Die lokale Queue muss aktualisiert werden. Bitte die Seite neu laden.');
+      if (handshake?.protocol !== 2) throw new Error(t('sw_outdated'));
       if (navigator.storage?.persist) await navigator.storage.persist().catch(() => false);
       await refreshDiagnostics();
       worker.postMessage({ type: 'init', principal: window.uploadConfig?.queueOwner || 'single-user', owner, csrf: csrf(), config: window.uploadConfig || {} });
     }
     let startPromise;
     function ensureStarted() {
-      if (!startPromise) startPromise = start().catch(error => { diagnostic.phase = 'nicht verfügbar'; diagnostic.pausedReason = 'Service Worker konnte nicht gestartet werden'; render({ ...latestStatus, message: String(error), actionFeedback: { busy: false, message: `Queue nicht verfügbar: ${error.message || error}` } }); throw error; });
+      if (!startPromise) startPromise = start().catch(error => { diagnostic.phase = t('unavailable'); diagnostic.pausedReason = t('sw_start_failed'); render({ ...latestStatus, unavailable: true, message: String(error), actionFeedback: { busy: false, message: t('queue_unavailable', { error: error.message || error }) } }); throw error; });
       return startPromise;
     }
     window.beginUploadSelection = () => popup?.beginSelection();
     window.processFiles = async (files, options = {}) => {
       const generation = selectionGeneration;
       const added = acceptedFiles(files, options.tryAnyway, window.uploadConfig?.maxFileSize || 1024 * 1024 * 1024);
-      popup?.render({ ...latestStatus, skipped: skippedCandidates.length, message: added.length ? `${added.length} Datei${added.length === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.` : 'Nicht unterstützte Dateien wurden übersprungen.', diagnostics: diagnostic }, { open: true });
+      popup?.render({ ...latestStatus, skipped: skippedCandidates.length, message: addedMessage(added.length), diagnostics: diagnostic }, { open: true });
       if (!added.length) return;
       const total = Number(latestStatus.total || 0) + added.length;
-      popup?.render({ ...latestStatus, total, message: `${added.length} Datei${added.length === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.`, diagnostics: diagnostic }, { open: true });
+      popup?.render({ ...latestStatus, total, message: addedMessage(added.length), diagnostics: diagnostic }, { open: true });
       await ensureStarted(); if (generation !== selectionGeneration) return;
       worker.postMessage({ type: 'add', files: added, tryAnyway: Boolean(options.tryAnyway), generation });
     };
@@ -469,12 +477,12 @@
       this.container.replaceChildren();
       for (const item of this.queue.slice(0, 100)) {
         const row = document.createElement('div'); row.className = 'text-xs mb-1';
-        const states = { queued: 'wartet', accepted: 'angenommen', duplicate: 'Duplikat', processing: 'in Verarbeitung',
-          complete: 'verarbeitet', completed: 'verarbeitet', failed: 'fehlgeschlagen', needs_files: 'Datei erneut auswählen' };
+        const states = { queued: t('state_waiting'), accepted: t('state_accepted'), duplicate: t('state_duplicate_short'), processing: t('state_processing'),
+          complete: t('state_complete'), completed: t('state_complete'), failed: t('state_failed'), needs_files: t('state_needs_files_short') };
         row.textContent = `${item.name} — ${states[item.state] || item.state}`; this.container.appendChild(row);
       }
       const accepted = this.queue.filter(item => item.fileId).length;
-      this.message(`${accepted} von ${this.queue.length} Dateien sicher angenommen. Die Verarbeitung läuft im Hintergrund.`);
+      this.message(t('accepted_background', { count: accepted, total: this.queue.length }));
     }
     async persist(items) { if (items.length) await postSW({ op: 'putMany', items: items.map(item => metadata(item, this.batchId)) }); }
     async restore() {
@@ -490,7 +498,7 @@
         const snapshots = await Promise.all(this.batchIds.map(batchId => postSW({ op: 'snapshot', batchId })));
         this.queue = snapshots.flat().map(item => ({ ...item, state: item.fileId ? item.state : 'needs_files' }));
         await this.refresh(); this.render(); this.connectEvents();
-        if (this.queue.some(item => !item.fileId)) this.message('Queue wiederhergestellt. Bitte die ursprünglichen Dateien erneut auswählen, um ausstehende Uploads fortzusetzen.');
+        if (this.queue.some(item => !item.fileId)) this.message(t('restored_reselect'));
       } catch (error) { this.message(String(error)); }
     }
     async refresh() {
@@ -543,7 +551,7 @@
         // Keep the drop zone live. The active scheduler finishes its current
         // batch, then starts this addition as a separate server batch.
         this.pendingAdds.push({ files: list, tryAnyway: Boolean(options.tryAnyway) });
-        this.message(`${this.pendingAdds.reduce((count, batch) => count + batch.files.length, 0)} weitere Dateien vorgemerkt.`);
+        this.message(t('more_noted', { count: this.pendingAdds.reduce((count, batch) => count + batch.files.length, 0) }));
         return;
       }
       this.running = true;
@@ -553,7 +561,7 @@
           await this.refresh(); this.queue = matchReselected(this.queue, list);
           for (const item of this.queue) if (list.includes(item.file) && !item.fileId) item.tryAnyway = Boolean(options.tryAnyway);
           if (!this.queue.some(item => item.file && !item.fileId)) {
-            this.message('Die Auswahl passt nicht zur offenen Queue. Bitte die ursprünglichen Dateien erneut auswählen.'); return;
+            this.message(t('selection_mismatch')); return;
           }
         } else {
           this.socket?.close(); this.batchId = null;
@@ -593,7 +601,7 @@
           await this.run(group); this.render();
           }
         }
-      } catch (error) { this.message(`Upload pausiert: ${error.message}. Die Queue bleibt gespeichert.`); }
+      } catch (error) { this.message(t('paused_saved', { error: error.message })); }
       finally {
         this.running = false;
         const next = this.pendingAdds.shift();
@@ -618,7 +626,7 @@
       while (group.some(item => item.state === 'queued' && !item.fileId && !item.duplicateOf)) {
         const selected = selectReady(group, this.capacity);
         if (!selected.length) {
-          this.message('Server pausiert die Uploads – warte auf Kapazität…'); await sleep(2000);
+          this.message(t('waiting_capacity')); await sleep(2000);
           this.capacity = await json(`/api/uploads/capacity?batch_id=${encodeURIComponent(this.batchId)}`); continue;
         }
         const results = await Promise.all(selected.map(item => this.send(item)));
@@ -632,7 +640,7 @@
   window.processFiles = async (files, container, status, options = {}) => {
     if (container && typeof container === 'object' && Object.prototype.hasOwnProperty.call(container, 'tryAnyway')) { options = container; container = undefined; status = undefined; }
     const added = acceptedFiles(files, options.tryAnyway, window.uploadConfig?.maxFileSize || MAX_FILE_SIZE);
-    popup?.render({ total: (window.docuElevateUploadQueue?.queue?.length || 0) + added.length, message: added.length ? `${added.length} Datei${added.length === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.` : 'Nicht unterstützte Dateien wurden übersprungen.' }, { open: true });
+    popup?.render({ total: (window.docuElevateUploadQueue?.queue?.length || 0) + added.length, message: addedMessage(added.length) }, { open: true });
     if (!added.length) return;
     popup?.show();
     let queue = window.docuElevateUploadQueue;

@@ -9,12 +9,21 @@ let queue = [], running = new Set(), capacities = new Map(), sockets = new Map()
 let activeUploads = 0, ready = Promise.resolve(), controllerInspectionTail = Promise.resolve();
 let refreshTimer = null;
 const retryTimers = new Map();
-let pendingAdds = 0, phase = 'Initialisierung', pausedReason = '', lastCapacity = null, lastWebSocket = null, processingHealth = null, snapshotError = '', restored = false, clearGeneration = 0, queueEpoch = 0, statusRevision = 0, actionBusy = false, lastActionFeedback = null, clearBarrier = Promise.resolve();
+let pendingAdds = 0, phase = 'phase_init', pausedReason = '', lastCapacity = null, lastWebSocket = null, processingHealth = null, snapshotError = '', restored = false, clearGeneration = 0, queueEpoch = 0, statusRevision = 0, actionBusy = false, lastActionFeedback = null, clearBarrier = Promise.resolve();
 const requestControllers = new Map(), removedKeys = new Set(), pendingServerReconcile = new Set();
 
+/** Text in the page's language; the page passes the `upload_queue.*` translations with its config. */
+function t(key, values = {}) {
+  const text = config.messages?.[key] || key;
+  return text.replace(/\{(\w+)\}/g, (match, name) => (name in values ? String(values[name]) : match));
+}
 function timestamp() { return new Date().toISOString(); }
 function diagnostics() {
-  return { worker: 'bereit', phase, pausedReason, capacity: lastCapacity, websocket: lastWebSocket };
+  // Phases, reasons and socket states are kept as translation keys: they are set before the texts arrive.
+  return {
+    worker: t('worker_ready'), phase: t(phase), pausedReason: pausedReason && t(pausedReason), capacity: lastCapacity,
+    websocket: lastWebSocket && { ...lastWebSocket, state: t(lastWebSocket.state) },
+  };
 }
 function rememberCapacity(batchId, capacity, source) {
   if (!capacity) return;
@@ -25,7 +34,7 @@ function rememberWebSocket(state) { lastWebSocket = { state, at: timestamp() }; 
 function context() { return { epoch: queueEpoch, generation: clearGeneration }; }
 function current(value) { return !value || value.epoch === queueEpoch && value.generation === clearGeneration; }
 function currentItem(value, item) { return current(value) && !removedKeys.has(item.key); }
-function abortError() { const error = new Error('Lokale Upload-Queue wurde beendet'); error.name = 'AbortError'; return error; }
+function abortError() { const error = new Error(t('aborted')); error.name = 'AbortError'; return error; }
 function wait(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(abortError());
@@ -104,7 +113,7 @@ async function api(url, options = {}, maxRetries = Infinity) {
     try { response = await fetch(url, { ...options, headers: { ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}), ...options.headers } }); }
     catch (error) { if (signal?.aborted || error?.name === 'AbortError') throw abortError(); await retry(error); continue; }
     if (response.status === 429) {
-      phase = 'pausiert'; pausedReason = 'Serverlimit erreicht'; status('Serverlimit erreicht – Upload pausiert.');
+      phase = 'paused'; pausedReason = 'rate_limited'; status(t('rate_limited_paused'));
       if (retries >= maxRetries) throw new Error('Upload request failed (429)');
       retries += 1; await wait(maxRetries === Infinity ? retryAfter(response, backoff) : Math.min(5000, retryAfter(response, backoff)), signal); backoff = Math.min(backoff * 2, 30000); continue;
     }
@@ -123,7 +132,7 @@ async function api(url, options = {}, maxRetries = Infinity) {
 }
 function markStatusUnavailable(error) {
   snapshotError = error.message || String(error);
-  processingHealth = { status: 'unknown', detail: 'Status derzeit nicht verfügbar' };
+  processingHealth = { status: 'unknown', detail: t('status_unavailable') };
 }
 async function readStatus(url) {
   try { return await api(url, {}, STATUS_RETRIES); }
@@ -188,45 +197,45 @@ async function persist(items, value = context()) {
   return result || { ignored: false, generation: clearGeneration };
 }
 async function archiveEligible() {
-  if (!restored) { status('Queue wird noch wiederhergestellt.'); return 0; }
+  if (!restored) { status(t('still_restoring')); return 0; }
   const eligible = queue.filter(item => ['complete', 'completed', 'duplicate'].includes(item.state) && !running.has(item.batchId));
-  if (!eligible.length) { status('Keine erledigten Einträge zum Ausblenden.'); return 0; }
+  if (!eligible.length) { status(t('nothing_finished')); return 0; }
   const archived = await sw('archiveMany', { keys: eligible.map(item => item.key), kind: 'completed', owner });
   const keys = new Set(Array.isArray(archived) ? archived : []);
   queue = queue.filter(item => !keys.has(item.key));
-  status(`${keys.size} erledigte Einträge lokal ausgeblendet. Server-Dokumente bleiben erhalten.`);
+  status(t('hidden_finished', { count: keys.size }));
   return keys.size;
 }
 async function retryFailed() {
-  if (!restored) { status('Queue wird noch wiederhergestellt.'); return 0; }
+  if (!restored) { status(t('still_restoring')); return 0; }
   const retryable = queue.filter(item => String(item.state || '').includes('failed') && item.fileId == null && item.errorCode !== 'unsupported_type' && !/\(415\)/.test(String(item.error || '')) && !running.has(item.batchId));
   for (const item of retryable) { item.state = item.file ? 'queued' : 'needs_files'; item.error = ''; item.errorCode = ''; }
   await persist(retryable);
-  for (const batchId of new Set(retryable.filter(item => item.file).map(item => item.batchId))) void processBatch(queue.filter(item => item.batchId === batchId)).catch(error => status(`Upload pausiert: ${error.message || error}`));
+  for (const batchId of new Set(retryable.filter(item => item.file).map(item => item.batchId))) void processBatch(queue.filter(item => item.batchId === batchId)).catch(error => status(t('upload_paused', { error: error.message || error })));
   const unsupported = queue.filter(item => String(item.state || '').includes('failed') && item.fileId == null && (item.errorCode === 'unsupported_type' || /\(415\)/.test(String(item.error || '')))).length;
-  status(retryable.length ? `${retryable.length} fehlgeschlagene Einträge für Wiederholung vorbereitet.` : unsupported ? `${unsupported} Datei${unsupported === 1 ? '' : 'en'} wurden vom Server nicht unterstützt (415) und werden nicht automatisch erneut versucht.` : 'Keine fehlgeschlagenen Einträge.');
+  status(retryable.length ? t('retry_prepared', { count: retryable.length }) : unsupported ? t(unsupported === 1 ? 'retry_unsupported_one' : 'retry_unsupported_other', { count: unsupported }) : t('nothing_failed'));
   return retryable.length;
 }
 async function discardUnsent() {
-  if (!restored) { status('Queue wird noch wiederhergestellt.'); return 0; }
+  if (!restored) { status(t('still_restoring')); return 0; }
   const discardable = queue.filter(item => ['needs_files', 'failed', 'transfer_failed', 'queued'].includes(item.state) && item.fileId == null && !running.has(item.batchId));
-  if (!discardable.length) { status('Keine nicht übertragenen Einträge zum Ausblenden.'); return 0; }
+  if (!discardable.length) { status(t('nothing_unsent')); return 0; }
   const archived = await sw('archiveMany', { keys: discardable.map(item => item.key), kind: 'unsent', owner });
   const keys = new Set(Array.isArray(archived) ? archived : []); queue = queue.filter(item => !keys.has(item.key));
-  status(`${keys.size} nicht übertragene Einträge lokal ausgeblendet. Server-Dokumente bleiben erhalten.`);
+  status(t('hidden_unsent', { count: keys.size }));
   return keys.size;
 }
 async function removeItems(keys) {
-  if (!restored) { status('Queue wird noch wiederhergestellt.'); return 0; }
+  if (!restored) { status(t('still_restoring')); return 0; }
   const value = context();
   const wanted = new Set((keys || []).filter(Boolean));
   const selected = queue.filter(item => wanted.has(item.key));
-  if (!selected.length) { status('Keine passenden Queue-Einträge gefunden.'); return 0; }
+  if (!selected.length) { status(t('nothing_matching')); return 0; }
   // Tombstone before awaiting the worker: an in-flight request must never put
   // a row back after the user removed it.
   selected.forEach(item => { removedKeys.add(item.key); stopItem(item.key); });
   queue = queue.filter(item => !wanted.has(item.key));
-  status(`${selected.length} Einträge werden lokal entfernt …`);
+  status(t('removing', { count: selected.length }));
   try {
     const archived = await sw('archiveMany', { keys: selected.map(item => item.key), kind: 'local', owner });
     const archivedKeys = new Set(Array.isArray(archived) ? archived : archived?.keys || []);
@@ -236,15 +245,15 @@ async function removeItems(keys) {
       const restore = selected.filter(item => !archivedKeys.has(item.key));
       if (restore.length) { restore.forEach(item => removedKeys.delete(item.key)); queue.push(...restore); }
     }
-    if (current(value)) status(`${archivedKeys.size} Einträge lokal entfernt. Server-Dokumente bleiben erhalten.`);
+    if (current(value)) status(t('removed', { count: archivedKeys.size }));
     return archivedKeys.size;
   } catch (error) {
-    if (current(value)) { selected.forEach(item => removedKeys.delete(item.key)); queue.push(...selected); status(`Einträge konnten nicht lokal entfernt werden: ${error.message || error}`); }
+    if (current(value)) { selected.forEach(item => removedKeys.delete(item.key)); queue.push(...selected); status(t('remove_failed', { error: error.message || error })); }
     throw error;
   }
 }
 async function clearQueue() {
-  if (!restored) { status('Queue wird noch wiederhergestellt.'); return 0; }
+  if (!restored) { status(t('still_restoring')); return 0; }
   // First fence all writers and abort requests. We only expose the empty list
   // after durable clearing has committed, so a worker failure cannot fake it.
   queueEpoch += 1;
@@ -252,17 +261,17 @@ async function clearQueue() {
   let releaseClear;
   clearBarrier = new Promise(resolve => { releaseClear = resolve; });
   stopRuntime(); running.clear();
-  feedback('Lokale Warteschlange wird geleert …', true);
+  feedback(t('clearing'), true);
   try {
     const result = await sw('clearAll', { owner });
     if (!current(value)) return 0;
     clearGeneration = Number(result?.generation || clearGeneration + 1);
     queue = []; removedKeys.clear();
     const count = Number(result?.count ?? removed.length);
-    feedback(`${count} lokale Einträge entfernt. Server-Dokumente und die Serververarbeitung bleiben erhalten.`);
+    feedback(t('cleared', { count }));
     return count;
   } catch (error) {
-    if (current(value)) { queue = removed; feedback(`Lokale Warteschlange konnte nicht geleert werden: ${error.message || error}`); }
+    if (current(value)) { queue = removed; feedback(t('clear_failed', { error: error.message || error })); }
     throw error;
   } finally {
     releaseClear();
@@ -296,10 +305,10 @@ function connectCapacity(batchId) {
   if (typeof WebSocket === 'undefined' || sockets.has(batchId)) return;
   const protocol = self.location?.protocol === 'https:' ? 'wss' : 'ws';
   const host = self.location?.host; if (!host) return;
-  const socket = new WebSocket(`${protocol}://${host}/api/uploads/events?batch_id=${encodeURIComponent(batchId)}`); sockets.set(batchId, socket); rememberWebSocket('Verbindung wird aufgebaut');
-  socket.onopen = () => { rememberWebSocket('verbunden'); socket._heartbeat = setInterval(() => { if (socket.readyState === WebSocket.OPEN) socket.send('capacity'); }, 5000); };
+  const socket = new WebSocket(`${protocol}://${host}/api/uploads/events?batch_id=${encodeURIComponent(batchId)}`); sockets.set(batchId, socket); rememberWebSocket('ws_connecting');
+  socket.onopen = () => { rememberWebSocket('ws_connected'); socket._heartbeat = setInterval(() => { if (socket.readyState === WebSocket.OPEN) socket.send('capacity'); }, 5000); };
   socket.onmessage = event => { try { const message = JSON.parse(event.data); if (message.capacity) { capacities.set(batchId, message.capacity); rememberCapacity(batchId, message.capacity, 'WebSocket'); } if (message.slots !== undefined) { capacities.set(batchId, message); rememberCapacity(batchId, message, 'WebSocket'); } } catch (_) {} };
-  socket.onclose = () => { rememberWebSocket('getrennt'); clearInterval(socket._heartbeat); if (sockets.get(batchId) === socket) sockets.delete(batchId); if (running.has(batchId)) setTimeout(() => connectCapacity(batchId), 5000); };
+  socket.onclose = () => { rememberWebSocket('ws_disconnected'); clearInterval(socket._heartbeat); if (sockets.get(batchId) === socket) sockets.delete(batchId); if (running.has(batchId)) setTimeout(() => connectCapacity(batchId), 5000); };
 }
 async function acquireUploadSlot(value, signal) {
   while (activeUploads >= Math.max(1, Number(config.concurrency || 3))) {
@@ -335,7 +344,7 @@ function scheduleBatchRetry(batchId, value = context()) {
     retryTimers.delete(batchId);
     if (!current(value)) return;
     const waiting = queue.filter(item => item.batchId === batchId && item.state === 'queued' && item.file && !item.fileId && !item.duplicateOf);
-    if (waiting.length) void processBatch(waiting, value).catch(error => current(value) && status(`Upload pausiert: ${error.message || error}`));
+    if (waiting.length) void processBatch(waiting, value).catch(error => current(value) && status(t('upload_paused', { error: error.message || error })));
   }, 5000));
 }
 async function send(item, value = context()) {
@@ -345,7 +354,7 @@ async function send(item, value = context()) {
     await acquireUploadSlot(value, controller.signal); acquired = true;
     if (!currentItem(value, item)) return false;
     if (!validClientId(item.key)) {
-      item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = 'Ungültiger lokaler Eintrag. Bitte entfernen und die Datei erneut auswählen.';
+      item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = t('invalid_entry');
       status(item.error); return false;
     }
     if (!validSha256(item.sha256)) {
@@ -353,16 +362,16 @@ async function send(item, value = context()) {
         try {
           const inspected = await inspectFile(item);
           if (!currentItem(value, item)) return false;
-          if (!validSha256(inspected.sha256)) throw new Error('Datei konnte nicht sicher geprüft werden');
+          if (!validSha256(inspected.sha256)) throw new Error(t('inspection_unsafe'));
           item.sha256 = inspected.sha256; item.mime = inspected.mime;
         } catch (error) {
           if (!currentItem(value, item)) return false;
-          item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = error.message || 'Datei konnte nicht sicher geprüft werden';
+          item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = error.message || t('inspection_unsafe');
           await persist([item], value); return false;
         }
         await persist([item], value);
       } else {
-        item.state = 'needs_files'; item.errorCode = 'file_inspection_failed'; item.error = 'Originaldatei muss erneut ausgewählt werden';
+        item.state = 'needs_files'; item.errorCode = 'file_inspection_failed'; item.error = t('reselect_original');
         await persist([item], value); return false;
       }
     }
@@ -370,7 +379,7 @@ async function send(item, value = context()) {
     leased = await sw('lease', { key: item.key, owner, ttl: 60000 });
     if (!currentItem(value, item)) return false;
     if (!leased) {
-      try { await reconcileDurable(item.batchId, value); } catch (error) { if (current(value)) status(`Lokale Queue konnte nicht abgeglichen werden: ${error.message || error}`); }
+      try { await reconcileDurable(item.batchId, value); } catch (error) { if (current(value)) status(t('reconcile_failed', { error: error.message || error })); }
       return false;
     }
     if (!item.file || item.fileId || item.duplicateOf) return false;
@@ -381,10 +390,10 @@ async function send(item, value = context()) {
     // may have run while acquiring the lease or persisting the uploading state.
     if (!item.file || item.fileId || item.duplicateOf) return false;
     if (!validClientId(item.key) || !validSha256(item.sha256)) {
-      item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = 'Upload-Daten sind unvollständig. Bitte erneut versuchen.';
+      item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = t('incomplete_data');
       await persist([item], value); return false;
     }
-    status('Dateien werden übertragen.');
+    status(t('transferring'));
     const body = new FormData(); body.append('file', item.file); body.append('batch_id', item.batchId); body.append('client_id', item.key); body.append('sha256', item.sha256); if (item.tryAnyway) body.append('inspect_content', 'true');
     const result = await api('/api/uploads/files', { method: 'POST', body, signal: controller.signal });
     if (!currentItem(value, item)) return false;
@@ -398,7 +407,7 @@ async function send(item, value = context()) {
     item.state = error.permanent ? 'transfer_failed' : 'queued';
     item.errorCode = error.status === 415 ? 'unsupported_type' : error.permanent ? 'transfer_rejected' : 'network_retrying'; item.error = error.message;
     await persist([item], value);
-    if (currentItem(value, item)) status(error.permanent ? `Upload fehlgeschlagen: ${error.message}` : `Upload pausiert: ${error.message}`);
+    if (currentItem(value, item)) status(error.permanent ? t('upload_failed', { error: error.message }) : t('upload_paused', { error: error.message }));
     return false;
   } finally {
     clearInterval(renewal); endRequest(item.key, controller);
@@ -410,7 +419,7 @@ async function processBatch(items, value = context()) {
   const batchId = items[0]?.batchId; if (!batchId || running.has(batchId)) return;
   if (!current(value)) return;
   let deferred = false;
-  running.add(batchId); phase = 'Upload wird vorbereitet'; pausedReason = ''; connectCapacity(batchId);
+  running.add(batchId); phase = 'phase_preparing'; pausedReason = ''; connectCapacity(batchId);
   const preparingWindow = Math.min(WINDOW, Math.max(2, Number(config.concurrency || 3) * 2));
   const active = new Map();
   const prepared = new Set();
@@ -418,12 +427,12 @@ async function processBatch(items, value = context()) {
   let preparation;
   let offset = 0;
   async function prepare(group, offset) {
-  phase = 'Dateien werden geprüft';
+  phase = 'phase_checking';
   for (const item of group.filter(item => item.file && !item.fileId)) {
     try {
-      if (!validClientId(item.key)) throw new Error('Ungültiger lokaler Eintrag. Bitte entfernen und die Datei erneut auswählen.');
+      if (!validClientId(item.key)) throw new Error(t('invalid_entry'));
       const result = await inspectFile(item);
-      if (!validSha256(result.sha256)) throw new Error('Datei konnte nicht sicher geprüft werden');
+      if (!validSha256(result.sha256)) throw new Error(t('inspection_unsafe'));
       item.sha256 = result.sha256; item.mime = result.mime;
     }
     catch (error) { if (!currentItem(value, item)) break; item.state = 'failed'; item.errorCode = 'file_inspection_failed'; item.error = error.message || String(error); status(item.error); }
@@ -433,7 +442,7 @@ async function processBatch(items, value = context()) {
   if (!current(value)) return;
   const check = group.filter(item => item.state === 'queued' && item.file && validSha256(item.sha256) && !item.duplicateOf);
   if (check.length) {
-    phase = 'Server prüft Dateien';
+    phase = 'phase_server_check';
     const requestKey = `batch:${batchId}:${value.epoch}:${offset}`, controller = beginRequest(requestKey);
     let result;
     try { result = await api('/api/uploads/preflight', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ batch_id: batchId, files: check.map(item => ({ client_id: item.key, sha256: item.sha256, size: item.size, mime: item.mime })) }) }); }
@@ -461,7 +470,7 @@ async function processBatch(items, value = context()) {
         for (const item of active.keys()) bytes -= item.size;
         const slots = Math.min(capacity.slots, Number(config.concurrency || 3)) - active.size;
         for (const item of selectReady(prepared, { slots, max_bytes: bytes })) {
-          phase = 'Dateien werden übertragen'; pausedReason = '';
+          phase = 'phase_transferring'; pausedReason = '';
           prepared.delete(item);
           active.set(item, send(item, value).then(sent => ({ item, sent }), error => ({ error })));
         }
@@ -475,8 +484,8 @@ async function processBatch(items, value = context()) {
         if (!prepared.size && offset >= items.length) break;
         if (prepared.size) {
           capacities.delete(batchId);
-          phase = 'pausiert'; pausedReason = 'Server meldet keine freie Upload-Kapazität';
-          status('Server pausiert die Uploads – warte auf Kapazität…');
+          phase = 'paused'; pausedReason = 'no_capacity';
+          status(t('waiting_capacity'));
           await wait(2000);
         }
         continue;
@@ -505,20 +514,20 @@ async function processBatch(items, value = context()) {
     await Promise.all([...active.values(), preparation]);
     running.delete(batchId);
     if (!current(value)) return;
-    phase = 'wartet auf weitere Dateien'; const socket = sockets.get(batchId); if (socket) { clearInterval(socket._heartbeat); socket.close(); } sockets.delete(batchId); status('Upload-Queue aktualisiert.');
+    phase = 'phase_idle'; const socket = sockets.get(batchId); if (socket) { clearInterval(socket._heartbeat); socket.close(); } sockets.delete(batchId); status(t('updated'));
     // A reselection can arrive while this batch is processing. The current
     // bounded window is a snapshot, so schedule those new entries afterwards.
     const waiting = current(value) ? queue.filter(item => item.batchId === batchId && item.state === 'queued' && item.file && !item.fileId && !item.duplicateOf) : [];
     if (waiting.length) {
       if (deferred) scheduleBatchRetry(batchId, value);
-      else void processBatch(waiting, value).catch(error => current(value) && status(`Upload pausiert: ${error.message || error}`));
+      else void processBatch(waiting, value).catch(error => current(value) && status(t('upload_paused', { error: error.message || error })));
     }
   }
 }
 async function add(files, tryAnyway = false) {
   const arrivalEpoch = queueEpoch;
   const count = Array.from(files || []).length;
-  if (count) { pendingAdds += count; phase = 'neue Dateien werden eingeordnet'; status(`${count} Datei${count === 1 ? '' : 'en'} zur Upload-Queue hinzugefügt.`); }
+  if (count) { pendingAdds += count; phase = 'phase_sorting'; status(t(count === 1 ? 'added_one' : 'added_other', { count }), { added: true }); }
   try {
     await ready;
     const barrier = clearBarrier;
@@ -544,14 +553,14 @@ async function add(files, tryAnyway = false) {
       await persist(matched, value);
       if (!current(value)) return;
       for (const batch of new Map(matched.map(item => [item.batchId, null])).keys()) {
-        void processBatch(queue.filter(item => item.batchId === batch), value).catch(error => current(value) && status(`Upload pausiert: ${error.message || error}`));
+        void processBatch(queue.filter(item => item.batchId === batch), value).catch(error => current(value) && status(t('upload_paused', { error: error.message || error })));
       }
     }
-    if (fresh.length) { const batch = await makeBatch(fresh, value, tryAnyway); if (current(value)) void processBatch(batch, value).catch(error => current(value) && status(`Upload pausiert: ${error.message || error}`)); }
-  } finally { if (count) { pendingAdds -= count; status('Upload-Queue aktualisiert.'); } }
+    if (fresh.length) { const batch = await makeBatch(fresh, value, tryAnyway); if (current(value)) void processBatch(batch, value).catch(error => current(value) && status(t('upload_paused', { error: error.message || error }))); }
+  } finally { if (count) { pendingAdds -= count; status(t('updated')); } }
 }
 async function restore() {
-  phase = 'gespeicherte Queue wird wiederhergestellt';
+  phase = 'phase_restoring';
   const batches = await sw('listBatches');
   const clearState = await sw('clearState'); clearGeneration = Number(clearState?.generation || 0);
   const value = context();
@@ -566,13 +575,13 @@ async function restore() {
     queue.push(...restoredItems);
     pendingServerReconcile.add(batchId);
   }
-  phase = 'wartet auf weitere Dateien'; restored = true; status('Queue wiederhergestellt.');
+  phase = 'phase_idle'; restored = true; status(t('restored'), { restored: true });
   scheduleRefresh(value);
   return true;
 }
 async function refreshPending(value = context()) {
   if (!current(value)) return;
-  phase = 'Verarbeitungsstatus wird abgeglichen';
+  phase = 'phase_reconciling';
   try {
     const durableBatches = [...new Set(queue.map(item => item.batchId).filter(Boolean))];
     for (const batchId of durableBatches) { await reconcileDurable(batchId, value); if (!current(value)) return; }
@@ -596,11 +605,11 @@ async function refreshPending(value = context()) {
       await readCapacity(batchId);
       if (!current(value)) return;
     }
-    phase = 'wartet auf weitere Dateien'; status('Upload-Queue aktualisiert.');
+    phase = 'phase_idle'; status(t('updated'));
   } catch (error) {
     if (!current(value) || error?.name === 'AbortError') return;
-    snapshotError = error.message || String(error); phase = 'Statusabgleich fehlgeschlagen';
-    status(`Upload-Queue konnte nicht aktualisiert werden: ${snapshotError}`);
+    snapshotError = error.message || String(error); phase = 'phase_reconcile_failed';
+    status(t('update_failed', { error: snapshotError }));
     throw error;
   }
 }
@@ -610,10 +619,10 @@ function scheduleRefresh(value = context()) {
 }
 self.onmessage = event => {
   const message = event.data || {};
-  if (message.type === 'init') { config = message.config || {}; principal = message.principal || principal; csrfToken = message.csrf || ''; owner = message.owner || crypto.randomUUID(); ready = restore().catch(error => { phase = 'Wiederherstellung fehlgeschlagen'; pausedReason = 'Gespeicherte Queue konnte nicht gelesen werden'; status(String(error)); return false; }).then(result => { if (result) void refreshPending(context()).catch(() => {}); self.postMessage({ type: 'ready', diagnostics: diagnostics() }); return result; }); return; }
+  if (message.type === 'init') { config = message.config || {}; principal = message.principal || principal; csrfToken = message.csrf || ''; owner = message.owner || crypto.randomUUID(); ready = restore().catch(error => { phase = 'phase_restore_failed'; pausedReason = 'restore_unreadable'; status(String(error)); return false; }).then(result => { if (result) void refreshPending(context()).catch(() => {}); self.postMessage({ type: 'ready', diagnostics: diagnostics() }); return result; }); return; }
   if (message.type === 'add') { void add(message.files, Boolean(message.tryAnyway)).catch(error => status(String(error))); return; }
   if (message.type === 'action') {
-    if (actionBusy) { feedback('Eine Queue-Aktion wird bereits ausgeführt.', true); return; }
+    if (actionBusy) { feedback(t('action_busy'), true); return; }
     let action;
     if (message.action === 'archiveCompleted') action = archiveEligible;
     else if (message.action === 'retryFailed') action = retryFailed;
@@ -621,12 +630,12 @@ self.onmessage = event => {
     else if (message.action === 'clearQueue') action = clearQueue;
     else if (message.action === 'removeItems') action = () => removeItems(message.keys);
     else return;
-    actionBusy = true; feedback('Queue-Aktion wird ausgeführt …', true);
+    actionBusy = true; feedback(t('queue_action_running'), true);
     void action().then(count => {
-      const labels = { archiveCompleted: 'Erledigte Einträge ausgeblendet', retryFailed: 'Wiederholung vorbereitet', discardUnsent: 'Nicht übertragene Einträge ausgeblendet', removeItems: 'Einträge lokal entfernt', clearQueue: 'Lokale Warteschlange geleert' };
+      const labels = { archiveCompleted: 'done_archive', retryFailed: 'done_retry', discardUnsent: 'done_discard', removeItems: 'done_remove', clearQueue: 'done_clear' };
       const unsupported = message.action === 'retryFailed' && !count && queue.filter(item => String(item.state || '').includes('failed') && (item.errorCode === 'unsupported_type' || /\(415\)/.test(String(item.error || '')))).length;
-      feedback(unsupported ? `${unsupported} nicht unterstützte Datei${unsupported === 1 ? '' : 'en'} (415) wurden nicht erneut versucht.` : `${labels[message.action] || 'Queue-Aktion abgeschlossen'}: ${Number(count || 0)}.`);
-    }).catch(error => { feedback(`Queue-Aktion fehlgeschlagen: ${error.message || error}`); }).finally(() => { actionBusy = false; });
+      feedback(unsupported ? t(unsupported === 1 ? 'not_retried_one' : 'not_retried_other', { count: unsupported }) : t(labels[message.action], { count: Number(count || 0) }));
+    }).catch(error => { feedback(t('action_failed', { error: error.message || error })); }).finally(() => { actionBusy = false; });
     return;
   }
   if (message.type === 'queueChanged') {
@@ -636,10 +645,10 @@ self.onmessage = event => {
     if (message.cleared) {
       if (generation <= clearGeneration) return;
       queueEpoch += 1; clearGeneration = Math.max(clearGeneration, generation); stopRuntime(); running.clear(); queue = []; removedKeys.clear();
-      status('Die lokale Queue wurde in einem anderen Tab geleert.');
+      status(t('cleared_elsewhere'));
     } else {
       const keys = new Set(message.keys || []);
-      if (keys.size) { keys.forEach(key => { removedKeys.add(key); stopItem(key); }); queue = queue.filter(item => !keys.has(item.key)); status(`${keys.size} Queue-Einträge wurden in einem anderen Tab entfernt.`); }
+      if (keys.size) { keys.forEach(key => { removedKeys.add(key); stopItem(key); }); queue = queue.filter(item => !keys.has(item.key)); status(t('removed_elsewhere', { count: keys.size })); }
       clearGeneration = Math.max(clearGeneration, generation);
     }
     return;
