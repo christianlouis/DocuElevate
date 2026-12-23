@@ -1365,7 +1365,7 @@ class TestConnectionTestEndpoint:
     def test_test_unsupported_type(self, int_client):
         """Unsupported integration types return a helpful non-error message."""
         payload = {
-            "integration_type": "FTP",
+            "integration_type": "RCLONE",
             "config": {},
             "credentials": {"username": "user", "password": "pass"},
         }

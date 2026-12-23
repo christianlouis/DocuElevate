@@ -40,7 +40,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import io
 import json
 import logging
 import os
@@ -398,38 +397,9 @@ class SftpHandler(Handler):
     undo = f"renamed into <folder>/{QUARANTINE}/; --restore renames back"
 
     def _connect(self) -> tuple[Any, Any]:
-        import paramiko
+        from app.utils.sftp_client import connect_sftp
 
-        from app.config import settings
-
-        ssh = paramiko.SSHClient()
-        known_hosts = getattr(settings, "sftp_known_hosts_file", None) or self.cfg.get("known_hosts_file")
-        if known_hosts:
-            ssh.load_host_keys(known_hosts)
-        else:
-            ssh.load_system_host_keys()
-        ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
-        kwargs: dict[str, Any] = {
-            "hostname": self.cfg.get("host") or "",
-            "port": int(self.cfg.get("port") or 22),
-            "username": self.cfg.get("username") or "",
-            "timeout": 30,
-            "banner_timeout": 30,
-            "auth_timeout": 30,
-        }
-        if self.creds.get("private_key"):
-            passphrase = self.creds.get("private_key_passphrase") or None
-            for key_type in (paramiko.RSAKey, paramiko.Ed25519Key, paramiko.ECDSAKey):
-                try:
-                    kwargs["pkey"] = key_type.from_private_key(
-                        io.StringIO(self.creds["private_key"]), password=passphrase
-                    )
-                    break
-                except (paramiko.SSHException, ValueError):
-                    continue
-        else:
-            kwargs["password"] = self.creds.get("password") or ""
-        ssh.connect(**kwargs)
+        ssh = connect_sftp(self.cfg, self.creds)
         return ssh, ssh.open_sftp()
 
     def _folder(self) -> str:

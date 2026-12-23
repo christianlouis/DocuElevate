@@ -486,7 +486,10 @@ class TestUploadFtp:
         mock_ftplib.error_perm = Exception
 
         with patch.dict("sys.modules", {"ftplib": mock_ftplib}):
-            with patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib):
+            with (
+                patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib),
+                patch("app.services.file_server_connection.ftplib", mock_ftplib),
+            ):
                 result = self._call(
                     fp,
                     {"host": "ftp.example.com", "port": 21, "folder": "/docs", "use_tls": True},
@@ -506,7 +509,10 @@ class TestUploadFtp:
         mock_ftplib.FTP.return_value = mock_ftp
         mock_ftplib.error_perm = Exception
 
-        with patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib):
+        with (
+            patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib),
+            patch("app.services.file_server_connection.ftplib", mock_ftplib),
+        ):
             result = self._call(
                 fp,
                 {"host": "ftp.example.com", "use_tls": False},
@@ -534,7 +540,10 @@ class TestUploadFtp:
         mock_ftplib.FTP.return_value = mock_ftp
         mock_ftplib.error_perm = FtpPermError
 
-        with patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib):
+        with (
+            patch("app.tasks.upload_to_user_integration.ftplib", mock_ftplib),
+            patch("app.services.file_server_connection.ftplib", mock_ftplib),
+        ):
             self._call(
                 fp,
                 {"host": "ftp.example.com", "folder": "/uploads", "use_tls": False},

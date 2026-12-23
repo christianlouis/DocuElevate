@@ -472,3 +472,13 @@ token has the limited scope `app`, the browser gets no session, and the notice m
 **Vulnerability:** Every page, including sign-in, loaded `alpinejs@3.x.x` from a CDN without an integrity hash. Whoever controls that package or CDN could run code in a signed-in session. Each page view also told the CDN the visitor's IP address, and an installation without internet had no icons and no working menus.
 **Learning:** A version range in a CDN address cannot have an integrity hash, so it is never checked.
 **Prevention:** Scripts, styles and fonts live in `frontend/static/vendor/<name>/<version>/`. `tests/test_no_third_party_assets.py` fails when a template loads something from another host.
+
+## 2026-12-23 - Confirming an SFTP server in the app (#1812)
+**Vulnerability:** An unknown SFTP server could only be trusted through a file on the command line, which invites people to
+switch the check off. The delivery also offered the SSH agent and the key files of the worker to whatever host a user entered.
+**Learning:** Trust on first use is safe only when a person sees the fingerprint and says yes, and when the yes is tied to one
+address and port.
+**Prevention:** `app/utils/sftp_client.py` is the only way to sign in to a person's SFTP destination. It checks the key before
+it sends credentials, refuses unknown and changed keys, never uses local keys, and does not let a user overrule the operator's
+`known_hosts` file. The test sends a stored password only to the address it was saved for. Tests in
+`test_file_server_connection.py`.

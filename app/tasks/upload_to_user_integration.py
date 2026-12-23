@@ -458,27 +458,12 @@ def _upload_nextcloud(file_path: str, cfg: dict[str, Any], creds: dict[str, Any]
 
 def _upload_ftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to an FTP/FTPS server using per-user credentials."""
+    from app.services.file_server_connection import connect_ftp
+
     host = cfg.get("host") or ""
-    port = int(cfg.get("port") or 21)
-    username = cfg.get("username") or ""
     folder = cfg.get("folder") or ""
-    use_tls = cfg.get("use_tls", True)
-    password = creds.get("password") or ""
     filename = os.path.basename(file_path)
-
-    if not host:
-        raise ValueError("FTP integration is missing host in config")
-
-    ftp: ftplib.FTP
-    if use_tls:
-        ftp = ftplib.FTP_TLS()  # nosec B321  # noqa: S321
-        ftp.connect(host=host, port=port)
-        ftp.login(user=username, passwd=password)
-        ftp.prot_p()
-    else:
-        ftp = ftplib.FTP()  # nosec B321  # noqa: S321
-        ftp.connect(host=host, port=port)
-        ftp.login(user=username, passwd=password)
+    ftp = connect_ftp(cfg, creds)
 
     if folder:
         folder_stripped = folder.lstrip("/")
@@ -518,49 +503,12 @@ def _create_sftp_folders(sftp: Any, folder: str) -> None:
 
 def _upload_sftp(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
     """Upload *file_path* to an SFTP server using per-user credentials."""
-    import paramiko
+    from app.utils.sftp_client import connect_sftp
 
     host = cfg.get("host") or ""
-    port = int(cfg.get("port") or 22)
-    username = cfg.get("username") or ""
     folder = cfg.get("folder") or ""
-    password = creds.get("password") or ""
-    private_key_text = creds.get("private_key") or ""
-    private_key_passphrase = creds.get("private_key_passphrase") or ""
     filename = os.path.basename(file_path)
-
-    if not host:
-        raise ValueError("SFTP integration is missing host in config")
-
-    ssh = paramiko.SSHClient()
-    known_hosts_file = getattr(settings, "sftp_known_hosts_file", None) or cfg.get("known_hosts_file")
-    if known_hosts_file:
-        ssh.load_host_keys(known_hosts_file)
-    else:
-        ssh.load_system_host_keys()
-    ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
-
-    connect_kwargs: dict[str, Any] = {"hostname": host, "port": port, "username": username}
-    if private_key_text:
-        import io
-
-        key_kwargs = {"password": private_key_passphrase} if private_key_passphrase else {}
-        pkey = None
-        for key_type in (paramiko.RSAKey, paramiko.Ed25519Key, paramiko.ECDSAKey, paramiko.DSSKey):
-            try:
-                pkey = key_type.from_private_key(io.StringIO(private_key_text), **key_kwargs)
-                break
-            except (paramiko.SSHException, ValueError):
-                continue
-        if pkey is None:
-            raise ValueError("SFTP private_key could not be parsed")
-        connect_kwargs["pkey"] = pkey
-    elif password:
-        connect_kwargs["password"] = password
-    else:
-        raise ValueError("SFTP integration requires password or private_key in credentials")
-
-    ssh.connect(**connect_kwargs)
+    ssh = connect_sftp(cfg, creds)
     sftp = ssh.open_sftp()
 
     remote_path = f"{folder.rstrip('/')}/{filename}" if folder else filename

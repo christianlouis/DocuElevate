@@ -1788,7 +1788,7 @@ For detailed setup instructions, see the [Google Drive Setup Guide](GoogleDriveS
 | `SFTP_FOLDER`                | Destination folder on SFTP server.                     |
 | `SFTP_PRIVATE_KEY`           | Path to private key file for authentication (optional). |
 | `SFTP_PRIVATE_KEY_PASSPHRASE`| Passphrase for private key if required (optional).     |
-| `SFTP_KNOWN_HOSTS_FILE`      | File with the host keys of the servers DocuElevate may trust, as `ssh-keyscan <server>` prints them. Also used for destinations and watch folders people add themselves. Default: the system's `known_hosts`. An unknown server is refused. |
+| `SFTP_KNOWN_HOSTS_FILE`      | File with the host keys of the servers DocuElevate may trust, as `ssh-keyscan <server>` prints them. Also used for destinations and watch folders people add themselves. Default: the system's `known_hosts`. For a personal destination, people can instead confirm the fingerprint in the app with *Test Connection*. Any other unknown server is refused. |
 
 ### Email (shared SMTP – password reset & verification)
 

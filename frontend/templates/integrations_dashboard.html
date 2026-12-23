@@ -1348,13 +1348,27 @@ print(response.json())</code></pre>
         <template x-if="testResult">
           <div
             class="border-l-4 p-3 rounded text-sm"
-            :class="testResult.code === 'local_valid' ? 'bg-yellow-50 border-yellow-400 text-yellow-800 dark:bg-opacity-10' : testResult.success ? 'bg-green-50 border-green-400 text-green-800 dark:bg-opacity-10' : 'bg-red-50 border-red-400 text-red-800 dark:bg-opacity-10'"
+            :class="['local_valid', 'unknown_host_key'].includes(testResult.code) ? 'bg-yellow-50 border-yellow-400 text-yellow-800 dark:bg-opacity-10' : testResult.success ? 'bg-green-50 border-green-400 text-green-800 dark:bg-opacity-10' : 'bg-red-50 border-red-400 text-red-800 dark:bg-opacity-10'"
             role="status"
           >
             <p class="font-medium"
                x-text="testResult.code === 'local_valid' ? integrationI18n.localSource :
+                 testResult.code === 'unknown_host_key' ? integrationI18n.fingerprintTitle :
                  (testResult.success ? integrationI18n.connectionSuccess : integrationI18n.connectionFailed)"></p>
             <p class="text-xs mt-0.5" x-text="testResult.message"></p>
+            <template x-if="testResult.host_key">
+              <div class="mt-2">
+                <p class="font-mono text-xs break-all" x-text="testResult.key_type + ' ' + testResult.fingerprint"></p>
+                <button
+                  type="button"
+                  @click="confirmHostKey()"
+                  :disabled="testing"
+                  class="mt-2 inline-flex items-center px-3 py-2 text-sm font-medium rounded border border-current hover:bg-white dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
+                >
+                  {{ _("integrations.fingerprint_confirm") }}
+                </button>
+              </div>
+            </template>
           </div>
         </template>
 
@@ -1474,6 +1488,8 @@ const integrationI18n = {
   receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
   reauthorize: {{ _("integrations.authorize_reauth") | tojson }},
+  fingerprintTitle: {{ _("integrations.fingerprint_title") | tojson }},
+  fingerprintEdit: {{ _("integrations.fingerprint_edit") | tojson }},
   testConnection: {{ _("integrations.test_connection_aria") | tojson }},
   edit: {{ _("common.edit") | tojson }},
   delete: {{ _("common.delete") | tojson }},
@@ -2163,6 +2179,12 @@ function integrationsDashboard() {
       }
     },
 
+    // The person compared the fingerprint: keep the key with this destination and test again.
+    async confirmHostKey() {
+      this.form.config.host_key = this.testResult.host_key;
+      await this.testFromForm();
+    },
+
     async testFromForm() {
       const watchRevision = this.watchRevision;
       this.testing = true;
@@ -2176,6 +2198,12 @@ function integrationsDashboard() {
         const saved = this.editingIntegration;
         if (this.form.integration_type === 'WATCH_FOLDER' && saved?.has_credentials &&
             saved.config?.source_type === this.form.config.source_type &&
+            !Object.values(this.form.credentials).some(Boolean)) {
+          payload.integration_id = saved.id;
+          payload.credentials = null;
+        }
+        // Test with the stored password when the form does not hold a new one.
+        if (['FTP', 'SFTP'].includes(this.form.integration_type) && saved?.has_credentials &&
             !Object.values(this.form.credentials).some(Boolean)) {
           payload.integration_id = saved.id;
           payload.credentials = null;
@@ -2266,7 +2294,8 @@ function integrationsDashboard() {
         } else {
           const message = data.code === 'embedding_provider_not_configured'
             ? integrationI18n.vectorEmbeddingMissing
-            : (data.code === 'embedding_provider_check_failed' ? integrationI18n.vectorEmbeddingFailed : data.message);
+            : (data.code === 'embedding_provider_check_failed' ? integrationI18n.vectorEmbeddingFailed
+              : (data.host_key ? `${data.message} ${integrationI18n.fingerprintEdit}` : data.message));
           this.showAlert('error', `${intg.name}: ${integrationI18n.connectionFailed}`, message);
         }
       } catch (err) {
