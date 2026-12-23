@@ -1,0 +1,103 @@
+{# Tribe page of the new interface (#1756): the shelf with one compartment per person, and a panel for the chosen one.
+   Choosing is a link, so that the page needs its script only to save. #}
+{% extends "next/_layout.html" %}
+{% block title %}Tribe{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/tribe.css?v={{ version | urlencode }}">{% endblock %}
+{% macro here(key="", value="") -%}/account/tribes?tribe={{ tribe.id | urlencode }}{% if key %}&amp;{{ key }}={{ value }}{% endif %}{%- endmacro %}
+{% block content %}
+{% for one in invited %}
+<p class="banner">{{ _("next.tribe.invited", name=one.tribe_name or "Tribe") }}</p>
+{% endfor %}
+{% if not tribe %}
+<div class="page slim">
+  <h1>{{ _("next.tribe.alone") }}</h1>
+  <p>{{ _("next.tribe.alone_text") }}</p>
+</div>
+{% else %}
+<div class="tribe">
+  <section class="panel" id="tribe-panel" aria-labelledby="panel-title">
+    {% if tribes %}
+    <nav class="which" aria-label="{{ _('next.tribe.which') }}">
+      {% for one in tribes %}<a href="/account/tribes?tribe={{ one.id | urlencode }}"{% if one.id == tribe.id %} aria-current="page"{% endif %}>{{ one.name }}</a>{% endfor %}
+    </nav>
+    {% else %}<p class="eyebrow">{{ tribe.name }}</p>{% endif %}
+    {% if invitation %}
+    <h1 id="panel-title">{{ _("next.tribe.invitation") }}</h1>
+    <p>{{ _("next.tribe.invitation_text", name=invitation.invitee_id) }}</p>
+    <button type="button" class="outline" data-revoke="{{ invitation.id }}">{{ _("next.tribe.revoke") }}</button>
+    {% elif chosen %}
+    {% set person = chosen.person %}
+    <h1 id="panel-title">{{ _("next.tribe.own") if person.is_self else person.name }}</h1>
+    {% if person.is_self %}
+    <form id="name-form" data-stored="{{ person.name }}">
+      <label>{{ _("next.tribe.name") }}<input name="name" value="{{ person.name }}" maxlength="255" required autocomplete="name"></label>
+      <button type="submit" class="outline">{{ _("common.save") }}</button>
+    </form>
+    {% endif %}
+    {% if chosen.shows_storage %}
+    <h2>{{ _("next.tribe.goes_to") }}</h2>
+    <p>{{ chosen.storages | join(", ") or _("next.tribe.only_here") }}</p>
+    {% if person.is_self %}<a class="textbtn" href="/integrations">{{ _("next.tribe.change_storage") if chosen.storages else _("next.letter.connect") }}</a>
+    {% else %}<p class="hint">{{ _("next.tribe.storage_theirs") }}</p>{% endif %}
+    {% endif %}
+    {% if colors %}
+    <fieldset id="colors" data-member="{{ chosen.id }}" data-stored="{{ chosen.color }}">
+      <legend>{{ _("next.tribe.color") }}</legend>
+      {% for color in colors %}
+      {% set label = _("tribe_colors." ~ color.key) ~ (", " ~ _("next.tribe.taken", name=color.taken_by) if color.taken_by else "") %}
+      <button type="button" class="swatch" data-color="{{ color.key }}" aria-pressed="{{ 'true' if color.chosen else 'false' }}" aria-label="{{ label }}" title="{{ label }}"{% if color.taken_by %} disabled{% endif %}>{{ color.taken_by[:1] | upper }}</button>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <div class="more">
+      <a class="textbtn" href="/files?person={{ person.user_id | urlencode }}">{{ ui.icon("find", 19) }}{{ _("next.tribe.letters") }}</a>
+      {% if is_admin %}<a class="textbtn" href="{{ here() }}">{{ ui.icon("plus", 19) }}{{ _("next.tribe.invite_somebody") }}</a>{% endif %}
+    </div>
+    {% else %}
+    <h1 id="panel-title">{{ _("next.tribe.free_title") }}</h1>
+    <form id="invite-form" novalidate>
+      <label>{{ _("next.tribe.mail") }}<input type="email" name="mail" maxlength="320" required autocomplete="off" aria-describedby="invite-wrong"></label>
+      <p id="invite-wrong" class="danger" role="alert"></p>
+      <button type="submit" class="primary">{{ _("next.tribe.invite") }}</button>
+    </form>
+    <div id="invited" hidden>
+      <p id="invited-text" role="status"></p>
+      <label>{{ _("next.tribe.link") }}<input id="invited-link" readonly></label>
+      <button type="button" class="outline" id="copy-link">{{ _("next.tribe.copy") }}</button>
+    </div>
+    {% endif %}
+    {% if is_admin %}<a class="textbtn rare" href="/tribe/{{ tribe.id | urlencode }}">{{ _("next.tribe.manage") }}</a>{% endif %}
+  </section>
+  <ul class="shelf tagged" style="--columns:{{ [cells | length + invitations | length, 4] | min if cells | length + invitations | length != 4 else 2 }}">
+    {% for cell in cells %}
+    <li>
+      <a class="cell" data-color="{{ cell.color }}" href="{{ here('person', cell.id) }}"{% if cell == chosen %} aria-current="true"{% endif %}>
+        {% if cell.shows_storage %}<span class="hang"><small>{{ _("next.tribe.goes_to") }}</small><b>{{ cell.storages[0] if cell.storages else "DocuElevate" }}</b>{% if cell.storages | length > 1 %}<small>{{ _("next.tribe.more", count=cell.storages | length - 1) }}</small>{% endif %}</span>{% endif %}
+        <span class="lip"><b>{{ _("next.tribe.you", name=cell.person.name) if cell.person.is_self else cell.person.name }}</b>{% if cell.is_admin %}<small>{{ _("next.tribe.admin") }}</small>{% endif %}</span>
+      </a>
+    </li>
+    {% endfor %}
+    {% for one in invitations %}
+    <li>
+      <a class="cell waiting" data-color="stone" href="{{ here('invitation', one.id) }}"{% if one == invitation %} aria-current="true"{% endif %}>
+        <span class="hang"><small>{{ _("next.tribe.invitation_short") }}</small><b>{{ _("next.tribe.waiting") }}</b></span>
+        <span class="lip"><b>{{ one.invitee_id.split("@")[0] }}</b></span>
+      </a>
+    </li>
+    {% endfor %}
+    {% if is_admin %}
+    <li class="last"><a class="cell free" href="{{ here() }}"{% if not chosen and not invitation %} aria-current="true"{% endif %}>{{ ui.icon("plus", 26) }}<b>{{ _("next.tribe.free") }}</b></a></li>
+    {% endif %}
+  </ul>
+</div>
+<script type="application/json" id="tribe-data">{{ {
+  "tribe": tribe.id,
+  "text": {
+    "saved": _("next.letter.saved"), "wrongMail": _("next.tribe.wrong_mail"), "member": _("next.tribe.already"),
+    "sent": _("next.tribe.sent"), "notSent": _("next.tribe.not_sent"), "copied": _("next.tribe.copied"),
+    "revoked": _("next.tribe.revoked"),
+  },
+} | tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block js %}<script src="/static/next/tribe.js?v={{ version | urlencode }}" defer></script>{% endblock %}

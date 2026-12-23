@@ -116,7 +116,30 @@ dates and folder in place. A correction is saved at once and can be undone.
 - **For whom:** only the owner can give a letter to another member of a shared Tribe. It then belongs to that person, who
   also gets a copy in their storage. This never widens who may read it: a private letter, or one from outside that Tribe,
   is only readable for the new owner afterwards. It is sent after the ten seconds for *Undo*, or when you leave the page.
+- **Pass on:** the owner gives the letter to other members of their Tribes. It then also lies in that person's
+  compartment and they can read it; the owner keeps it. Taking it back is one more tap. Nothing is copied. *Also file it
+  in the storage of …* is a separate step that waits for *Undo*, because a delivered file cannot be taken back. Private
+  letters and letters of protection level E cannot be passed on. A letter the whole Tribe can read stays readable for
+  everyone after it was taken back; it only leaves the compartment. For people outside the Tribe the page links to the
+  shared links of the classic page. Every step is in the audit log (`letter_passed_on`, `letter_taken_back`,
+  `letter_filed_for_other`). `FEATURE_SHARING=false` switches passing on off.
 - **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected storages.
   After a correction the page offers to file the letter again, which waits for *Undo* in the same way.
 - **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
   is behind *All details and functions*, the classic page.
+
+## Tribe
+
+`/account/tribes` shows one compartment per member of a shared Tribe. The tag in it says where that person's post goes.
+
+| | Tribe admin | Other members |
+|---|---|---|
+| Names and colours of everyone | yes | yes |
+| Storage names | of everyone | only their own |
+| Change a colour | of everyone | only their own |
+| Change a name or a storage | only their own | only their own |
+| Free compartment, open invitations | yes | no |
+
+A storage needs the person's own sign-in there, so nobody can change it for somebody else. Roles, app access, removing a
+member and the AI settings are on the classic page *Roles, app access and more* (`/tribe/<id>`). Somebody in several
+Tribes chooses one above the panel. Old invitation links (`/account/tribes#invite=…`) go to the classic page.

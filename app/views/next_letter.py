@@ -9,8 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
+from app.utils import pass_on
 from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, label_destinations
+from app.utils.features import feature_enabled
 from app.utils.file_metadata import stored_metadata
 from app.utils.file_status import get_files_processing_status
 from app.utils.i18n import detect_language, format_number
@@ -108,6 +110,23 @@ def _place(db: Session, record: FileRecord, destinations: list[dict[str, Any]], 
     }
 
 
+def _copies(db: Session, record: FileRecord, people: list[Person], is_owner: bool) -> dict[str, Any]:
+    """Return who else has the letter, and for its owner whom it can be passed on to."""
+    delivered = {str(row.user_id) for row in db.query(DocumentRecipient.user_id).filter_by(file_id=record.id)}
+    passed_on = set() if record.is_private else pass_on.holders(db, int(record.id))
+    having = [one for one in people if one.user_id != record.owner_id and one.user_id in delivered | passed_on]
+    may_pass_on = is_owner and settings.multi_user_enabled and feature_enabled("sharing")
+    takers = pass_on.takers(db, record, people) if may_pass_on else []
+    return {
+        "having": having,
+        "takers": takers,
+        "passed_on": passed_on,
+        "filed": delivered,
+        "refusal": pass_on.refusal(record),
+        "visible": bool(takers) and all(record.tribe_id in one.tribe_ids for one in takers),
+    }
+
+
 def _instant(value: str) -> datetime:
     parsed = datetime.fromisoformat(value)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
@@ -129,7 +148,6 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     people = tribe_people(db, owner_id)
     by_id = {person.user_id: person for person in people}
     status = get_files_processing_status(db, [int(record.id)])[int(record.id)]
-    copied = db.query(DocumentRecipient.user_id).filter(DocumentRecipient.file_id == record.id)
     may_give = settings.multi_user_enabled and role == "owner" and not record.legal_hold
     pages = completeness_detail(record).get("page_count")
     state = ""
@@ -145,7 +163,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "fields": _fields(db, record, detect_language(request)),
         "can_edit": can_edit,
         "person": None if record.assignment_pending else by_id.get(record.owner_id),
-        "copied": [by_id[row.user_id] for row in copied if row.user_id in by_id and row.user_id != record.owner_id],
+        "copies": _copies(db, record, people, role == "owner"),
         "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],
         "place": _place(db, record, status["destinations"], can_edit),
         "pages": pages if isinstance(pages, int) and pages > 0 else 1,

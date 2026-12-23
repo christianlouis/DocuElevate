@@ -92,8 +92,9 @@ class TestWhoSeesWhat:
             "Pay by": "01/15/2026",
             "Letter date": "01/07/2026",
             "Filed in": "Only in DocuElevate",
+            "Copy for": "Pass on",
         }
-        assert html.count("data-field=") == 7  # everything and the title can be corrected
+        assert html.count("data-field=") == 8  # everything and the title can be corrected
 
     def test_member_reads_and_editor_corrects(self, client, db_session, tribe):
         file_id = letter(db_session)

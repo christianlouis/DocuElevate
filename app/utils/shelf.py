@@ -8,7 +8,7 @@ from fastapi import Request
 from sqlalchemy import case, exists, func, literal
 from sqlalchemy.orm import Query, Session
 
-from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord
+from app.models import DocumentRecipient, DocumentSplitProposal, FileRecord, FileShare
 from app.utils.tribe_people import Person
 from app.utils.user_scope import apply_owner_filter
 
@@ -60,7 +60,7 @@ def build_shelf(
 ) -> list[Compartment]:
     """Return one compartment per person, in the order of *people*. One query.
 
-    A letter lies with its owner and with everyone it was also delivered to. The compartments only ever hold
+    A letter lies with its owner, with everyone it was passed on to and with everyone it was also delivered to. The compartments only ever hold
     letters the signed-in user may see, so somebody's private letters are neither shown nor counted.
     """
     since = (now or datetime.now(timezone.utc)) - timedelta(days=NEW_DAYS)
@@ -80,7 +80,12 @@ def build_shelf(
             .join(DocumentRecipient, DocumentRecipient.file_id == FileRecord.id)
             .filter(DocumentRecipient.user_id.in_(ids), DocumentRecipient.tribe_id.in_(tribes))
         )
-        pairs = owned.union(received).subquery()  # UNION drops the second entry of somebody who is both
+        passed_on = (
+            filed_letters(db.query(*columns, FileShare.shared_with_user_id.label("person")), request)
+            .join(FileShare, FileShare.file_id == FileRecord.id)
+            .filter(FileShare.shared_with_user_id.in_(ids), FileRecord.is_private.is_(False))
+        )
+        pairs = owned.union(received, passed_on).subquery()  # UNION drops further entries of the same person
         # ``Query.union`` renames the columns, so give them their names back by position.
         pairs = db.query(
             *(column.label(name) for column, name in zip(pairs.c, ("file_id", "created_at", "person"), strict=True))

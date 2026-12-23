@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, and_, exists, or_
 from sqlalchemy.orm import Session, load_only
 
 from app.config import settings
-from app.models import DocumentFact, DocumentRecipient, FileRecord
+from app.models import DocumentFact, DocumentRecipient, FileRecord, FileShare
 from app.utils.document_summary import build_document_summary
 from app.utils.file_queries import contains_text, fulltext_match_ids, metadata_text
 from app.utils.money import parse_money, plain_money
@@ -46,7 +46,7 @@ class Result:
 
 
 def lies_with(people: list[Person]) -> ColumnElement[bool]:
-    """Match letters in the compartments of *people*: their own and those also delivered to them."""
+    """Match letters in the compartments of *people*: their own, and those passed on or delivered to them."""
     ids = [person.user_id for person in people]
     tribes = {tribe for person in people for tribe in person.tribe_ids}
     received = exists().where(
@@ -54,7 +54,11 @@ def lies_with(people: list[Person]) -> ColumnElement[bool]:
         DocumentRecipient.user_id.in_(ids),
         DocumentRecipient.tribe_id.in_(tribes),
     )
-    return and_(FileRecord.assignment_pending.is_(False), or_(FileRecord.owner_id.in_(ids), received))
+    passed_on = and_(
+        FileRecord.is_private.is_(False),
+        exists().where(FileShare.file_id == FileRecord.id, FileShare.shared_with_user_id.in_(ids)),
+    )
+    return and_(FileRecord.assignment_pending.is_(False), or_(FileRecord.owner_id.in_(ids), received, passed_on))
 
 
 def _word(db: Session, word: str, people: list[Person]) -> ColumnElement[bool]:

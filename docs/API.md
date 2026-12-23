@@ -760,7 +760,11 @@ Owners and editors can correct one or more fields on a document.
 Supply only changed fields. Text is trimmed and limited to 300 characters.
 Use a real calendar date in `YYYY-MM-DD` format. The date and suggested filename can be
 corrected independently. Filenames are sanitized. Tags replace the list and allow up
-to 30 strings of 60 characters each. Use `[]` to clear tags.
+to 30 strings of 60 characters each. Use `[]` to clear tags. An empty `date` removes it.
+
+`betrag` is the amount (`"84.20"`, `"84,20 EUR"`); an empty one goes back to what was read. When the document has
+exactly one open payment, its amount changes too. `bereich` is the topic folder and must be on the list that applies to
+the document. Anything else answers `422`.
 
 The response contains the merged `metadata` object and `refile_available`, which is
 true when a previous upload succeeded. The server tracks `edited_fields` and
@@ -4285,6 +4289,16 @@ Remove a user's access to a document.  Only the file owner may revoke shares.
 **Error Responses:**
 - `403`: Not the file owner
 - `404`: Share not found
+
+---
+
+### Pass a letter on inside the Tribe
+
+Only the owner may call these. The person must be in one of the owner's Tribes, otherwise `404`. A private letter, one of protection level E and one that still waits for a person answer `409`.
+
+- **PUT** `/api/files/{file_id}/copies/{user_id}`: give read access and put the letter into that person's compartment. Nothing is copied.
+- **DELETE** `/api/files/{file_id}/copies/{user_id}`: take it back, including later deliveries. Files already in a storage stay.
+- **POST** `/api/files/{file_id}/copies/{user_id}/storage`: also deliver it to that person's own storage (`202`). `409` when it was not passed on, the person has no storage, or there is no finished PDF.
 
 ---
 
