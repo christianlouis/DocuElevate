@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.12 (2026-12-23)
+
+### Bug Fixes
+
+- **files**: Keep names apart that differ only in upper and lower case
+  ([#1824](https://github.com/christianlouis/DocuElevate/pull/1824),
+  [`f1d6bc9`](https://github.com/christianlouis/DocuElevate/commit/f1d6bc968e9ed0a36e2f53f18b26b1801951f0a2))
+
+
 ## v0.275.11 (2026-12-23)
 
 ### Bug Fixes
