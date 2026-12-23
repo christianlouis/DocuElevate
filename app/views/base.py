@@ -216,6 +216,21 @@ def _working_tribes(request: Request, owner_id: str | None) -> list[dict]:
     return tribes if len(tribes) > 1 else []
 
 
+def _package_notice(owner_id: str | None) -> dict | None:
+    """Return the banner about the plan of the Tribe (#1504), or ``None``."""
+    from app.utils.tribe_subscriptions import tribe_billing_enabled
+    from app.utils.tribe_trial import page_notice
+
+    if not owner_id or not tribe_billing_enabled():
+        return None
+    try:
+        with SessionLocal() as db:
+            return page_notice(db, owner_id)
+    except Exception:  # noqa: BLE001 — a page must render without the banner when the DB is busy
+        logger.debug("Could not load the notice about the plan")
+        return None
+
+
 def _inject_global_context(ctx: dict) -> None:
     """Inject shared global variables into every template context dict."""
     ctx.setdefault("version", settings.version)
@@ -265,6 +280,7 @@ def _inject_global_context(ctx: dict) -> None:
 
             owner_id = get_current_owner_id(req)
             ctx.setdefault("working_tribes", _working_tribes(req, owner_id))
+            ctx.setdefault("package_notice", _package_notice(owner_id))
             if owner_id or not getattr(settings, "multi_user_enabled", False):
                 ctx.setdefault(
                     "upload_queue_owner",

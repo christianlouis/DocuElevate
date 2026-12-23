@@ -27,6 +27,7 @@ from app.models import (
     UserProfile,
 )
 from app.utils.features import home_mode
+from app.utils.local_auth import send_plan_mail
 from app.utils.tribe_scope import ensure_personal_scope, personal_tribe_id, tribe_display_name
 
 logger = logging.getLogger(__name__)
@@ -99,7 +100,8 @@ def billing_subscription(
     if not candidates:
         return None
     active = db.query(UserProfile.active_tribe_id).filter(UserProfile.user_id == owner_id).scalar()
-    return next((row for row in candidates if row.tribe_id == active), candidates[0])
+    # An ended package of the chosen Tribe does not stop somebody who has a running one elsewhere.
+    return next((row for row in candidates if row.tribe_id == active and row.status != ENDED), candidates[0])
 
 
 def billing_tribe_id(db: Session, owner_id: str | None, source_integration_id: int | None = None) -> str | None:
@@ -214,9 +216,45 @@ def fair_use(db: Session, subscription: TribeSubscription, now: datetime | None 
     return FairUse(limit=_document_limit(db, subscription), months=tuple(months))
 
 
+def closed_reason(
+    owner_id: str | None, source_integration_id: int | None = None, db: Session | None = None
+) -> str | None:
+    """Return why new documents of *owner_id* are not taken in after the end of the plan (#1504), else ``None``.
+
+    For intake that has no quota check of its own: mailboxes, watch folders, links and bank statements. What waits
+    there stays where it is, so nothing is lost and it comes in once the Tribe has a plan again.
+    """
+    if not owner_id or not tribe_billing_enabled():
+        return None
+    if db is None:
+        from app.database import SessionLocal
+
+        with SessionLocal() as own:
+            return closed_reason(owner_id, source_integration_id, own)
+    from app.utils.i18n import translate
+
+    subscription = billing_subscription(db, owner_id, source_integration_id)
+    if subscription is None or subscription.status != ENDED or subscription.free_of_charge:
+        return None
+    locale = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).scalar()
+    return translate("tribe_plan.upload_ended", locale)
+
+
 # ---------------------------------------------------------------------------
 # Changes
 # ---------------------------------------------------------------------------
+
+
+def set_status(subscription: TribeSubscription, status: str, now: datetime | None = None) -> None:
+    """Move a package to another state. Every state starts its own series of reminders. The caller commits."""
+    if subscription.status == status:
+        return
+    now = now or datetime.now(timezone.utc)
+    subscription.status = status
+    subscription.reminder_stage = 0
+    subscription.ended_at = now if status == ENDED else None
+    if status == ACTIVE:
+        subscription.period_start = now
 
 
 def offered_plan_ids(db: Session) -> list[str]:
@@ -310,12 +348,12 @@ def set_by_operator(db: Session, tribe_id: str, plan_id: str, free_of_charge: bo
         subscription = start_trial(db, tribe_id, plan_id, None)
     elif subscription.free_of_charge and not free_of_charge:
         subscription.trial_ends_at = _trial_end(db, plan_id)
+        set_status(subscription, TRIAL)
     subscription.plan_id = plan_id
     subscription.free_of_charge = free_of_charge
     if free_of_charge:
-        subscription.status, subscription.trial_ends_at = ACTIVE, None
-    elif subscription.status == ACTIVE:
-        subscription.status = TRIAL
+        subscription.trial_ends_at = None
+        set_status(subscription, ACTIVE)
     return subscription
 
 
@@ -379,8 +417,8 @@ def working_tribes(db: Session, owner_id: str | None, locale: str) -> list[dict[
     return sorted(tribes, key=lambda tribe: str(tribe["name"]).casefold())
 
 
-def notify_admins(db: Session, tribe_id: str, key: str, **values: Any) -> None:
-    """Send every admin of a Tribe an in-app note in their own language."""
+def notify_admins(db: Session, tribe_id: str, key: str, *, mail: bool = False, **values: Any) -> None:
+    """Send every admin of a Tribe an in-app note in their own language, and with *mail* also an e-mail."""
     from app.utils.i18n import translate
     from app.utils.tribe_inbox import admins
     from app.utils.user_notification import EVENT_TRIBE_PLAN, create_in_app_notification
@@ -389,14 +427,18 @@ def notify_admins(db: Session, tribe_id: str, key: str, **values: Any) -> None:
     if tribe is None:
         return
     for owner_id in admins(db, tribe_id):
-        locale = db.query(UserProfile.preferred_language).filter(UserProfile.user_id == owner_id).scalar() or "en"
+        profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+        locale = str(profile.preferred_language or "en") if profile is not None else "en"
         values["tribe"] = tribe_display_name(tribe, owner_id, locale)
-        create_in_app_notification(
-            owner_id=owner_id,
-            event_type=EVENT_TRIBE_PLAN,
-            title=translate(f"tribe_plan.{key}_title", locale, **values),
-            message=translate(f"tribe_plan.{key}_body", locale, **values),
-        )
+        title = translate(f"tribe_plan.{key}_title", locale, **values)
+        body = translate(f"tribe_plan.{key}_body", locale, **values)
+        create_in_app_notification(owner_id=owner_id, event_type=EVENT_TRIBE_PLAN, title=title, message=body)
+        address = next((a for a in (profile.contact_email if profile else None, owner_id) if a and "@" in a), None)
+        if mail and address and settings.email_host:
+            try:
+                send_plan_mail(address, title, body, translate("tribe_plan.mail_button", locale), locale)
+            except Exception:  # noqa: BLE001 - the note in the app is there, and the next admin still gets a mail
+                logger.warning("Could not send a mail about the plan of Tribe %s", tribe_id)
 
 
 def send_fair_use_notes(db: Session) -> int:

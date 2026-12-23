@@ -60,3 +60,15 @@ def send_tribe_fair_use_notes() -> int:
         sent = send_fair_use_notes(db)
     logger.info("Fair-use notes: %d Tribe(s)", sent)
     return sent
+
+
+@celery.task(name="app.tasks.subscription_tasks.advance_tribe_trials", soft_time_limit=240, time_limit=300)
+def advance_tribe_trials() -> dict[str, int]:
+    """Send trial reminders and end trials that ran out (#1504). Idempotent."""
+    from app.database import SessionLocal
+    from app.utils.tribe_trial import run_daily
+
+    with SessionLocal() as db:
+        result = run_daily(db)
+    logger.info("Tribe trials: %d reminder(s), %d ended", result["reminded"], result["ended"])
+    return result

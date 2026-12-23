@@ -311,6 +311,12 @@ celery.conf.beat_schedule = {
         "schedule": crontab(hour="7", minute="5"),
         "options": {"expires": 3600},
     },
+    # Trials per Tribe (#1504): reminders and the end; does nothing while TRIBE_BILLING_ENABLED is off
+    "advance-tribe-trials": {
+        "task": "app.tasks.subscription_tasks.advance_tribe_trials",
+        "schedule": crontab(hour="7", minute="20"),
+        "options": {"expires": 3600},
+    },
     "cleanup-knowledge-research-jobs": {
         "task": "app.tasks.knowledge_research.cleanup_knowledge_research_jobs",
         "schedule": crontab(hour="3", minute="30"),

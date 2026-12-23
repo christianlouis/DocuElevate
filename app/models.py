@@ -202,6 +202,9 @@ class TribeSubscription(Base):
     contact_id = Column(String, nullable=True)
     # Set when the admins were told that the Tribe is above its fair-use number; emptied when it is below again.
     fair_use_noticed_at = Column(DateTime(timezone=True), nullable=True)
+    # Since when the Tribe can only read (#1504), and the last reminder that went out (see app/utils/tribe_trial.py).
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+    reminder_stage = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
