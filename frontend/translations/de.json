@@ -3409,7 +3409,7 @@
   "admin.usage.own_key": "{count} mit eigenem Schlüssel",
   "admin.usage.unpriced": "dazu {count} ohne bekannten Preis",
   "admin.usage.at_most": "höchstens {amount}",
-  "admin.usage.unpriced_hint": "Für einige Aufrufe ist kein Preis bekannt, die echten Kosten liegen also höher als angezeigt. Trage die fehlenden Preise in den Einstellungen unter USAGE_AI_PRICES und USAGE_OCR_PRICES ein. Sie gelten für neue Aufrufe.",
+  "admin.usage.unpriced_hint": "Für einige Aufrufe ist kein Preis bekannt, die echten Kosten liegen also höher als angezeigt. Trage die fehlenden Preise in den Einstellungen unter USAGE_AI_PRICES und USAGE_OCR_PRICES ein. Neue Preise gelten ab dem nächsten Aufruf.",
   "admin.usage.hint": "Die Kosten sind Schätzungen aus deiner Preistabelle. Einnahmen sind der aktuelle Tarifpreis pro Monat ohne Mehrwertsteuer, vor Zahlungsgebühren. Aufrufe mit dem eigenen Schlüssel eines Tribes kosten dich nichts. Für die Fair-Use-Markierung zählt nur der einzelne Monat; pausiert wird erst nach dem Schnitt mehrerer Monate.",
   "tribe_manage.documents_of": "{count} Dokumente in diesem Monat, dein Tarif ist für etwa {limit} gedacht.",
   "tribe_manage.documents": "{count} Dokumente in diesem Monat.",
