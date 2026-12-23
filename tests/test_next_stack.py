@@ -285,7 +285,7 @@ class TestUse:
             assert page.evaluate("document.activeElement.dataset.cut") == "2"
             page.locator('[data-view="4"]').press("Enter")
             page.keyboard.press("ArrowLeft")
-            assert page.locator("#viewer-count").inner_text() == "Page 3 of 4"
+            assert page.locator("#viewer [role=status]").inner_text() == "Page 3 of 4"
             page.keyboard.press("Escape")
             assert page.evaluate("document.activeElement.dataset.view") == "4"
         assert stored(db_session, scan)["count"] == 2

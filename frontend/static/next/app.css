@@ -163,6 +163,14 @@ dialog form > .primary, dialog > .primary, dialog > .outline { width: 100%; marg
 #notice:empty { display: none; }
 #notice button { min-height: 44px; color: var(--strip-link); font-weight: 650; }
 
+/* Large view of one page */
+.viewer { max-width: min(760px, calc(100% - 32px)); }
+.large { display: grid; place-items: center; height: min(68dvh, 900px); border-radius: 12px; background: var(--pale); }
+.large img { max-width: 100%; max-height: min(68dvh, 900px); background: #fff; box-shadow: 0 2px 12px rgb(var(--shade) / .25); }
+.turn { display: flex; align-items: center; justify-content: center; gap: 20px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.turn .round { background: var(--pale); }
+.turn .round:disabled { opacity: .35; }
+
 @media (hover: hover) {
   .primary:hover { background: var(--blue-dark); }
   .outline:hover, .round:enabled:hover { background: var(--pale); }
@@ -199,6 +207,7 @@ dialog form > .primary, dialog > .primary, dialog > .outline { width: 100%; marg
   .cell { height: 176px; }
   .lip { padding: 9px 12px 10px; }
   .lip b { font-size: 17px; }
+  .viewer { padding: 14px; }
 }
 
 @keyframes pop { from { transform: translateY(12px); } }

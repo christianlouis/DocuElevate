@@ -37,8 +37,8 @@ From the smallest to the largest:
   `<body>`, and calls `window.uiReady()` once its script has started.
 - New pages extend `next/_layout.html`, which brings the watchdog, header, menu, account dialog and the strip for undo.
   Shared pieces (icons, people, letter pictures, dialogs) are macros in `next/_ui.html`. The look is plain CSS in
-  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()`, `open()` and `picture()`, which loads
-  the picture of a page when it comes into view, three at a time.
+  `frontend/static/next/app.css`; every colour is a token there. `window.ui` offers `api()`, `notice()`, `open()`, `view()` for the
+  large view, and `picture()`, which loads the picture of a page when it comes into view, three at a time.
 - A page that needs other data than its classic counterpart uses `render_next_page()` in `app/views/base.py`. If it
   returns `None`, go on with the classic page. The start page (`app/views/next_start.py`) is the example.
 - People and their colours come from `tribe_people()` in `app/utils/tribe_people.py`.
@@ -61,3 +61,18 @@ scan's owner, who will get it, or asks "For whom?" when the scan came in through
 admin can correct and approve a member's stack; only its owner or an editor can split it.
 
 Recalculating a proposal and the lists of earlier decisions exist only on the classic page (`?ui=classic`).
+
+## Question page
+
+`/attention/ask` shows one letter and one question at a time: who a letter of a shared intake is for, and what to do
+about a missing page. In the classic interface this address leads to the start page.
+
+- **Who is it for:** the likely people come from the identity profiles and learned numbers of the letter's own Tribe,
+  without AI (`app/utils/letter_questions.py`). The page says what on the letter points to them and marks it, if the PDF
+  has a text layer. When nobody is likely, it says so and offers every member.
+- **A page is missing:** asked for your own letters of the last 60 days. *Leave it* means that nobody asks again.
+- **Taking an answer back:** an answer is sent when its strip disappears, after ten seconds, with the next answer, or
+  when you leave the page. Until then *Undo* costs nothing. This matters because handing a letter over also puts a copy
+  into the other person's storage. If the browser crashes in that time, the question simply stays open.
+
+The other kinds of questions still open their classic pages.

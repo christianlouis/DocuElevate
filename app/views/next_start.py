@@ -18,11 +18,13 @@ from app.utils.attention_items import (
     visible_items,
 )
 from app.utils.features import feature_enabled, home_mode
+from app.utils.letter_questions import KIND_MISSING_PAGE, incomplete_letters
 from app.utils.shelf import build_shelf
 from app.utils.start_page import attention_counts
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
+from app.views.next_ask import ASK_PATH
 
 QUESTION_ORDER = (KIND_ASSIGN, KIND_SPLIT, KIND_REVIEW, KIND_AGENT_QUESTION, KIND_FACT_DUE, KIND_DELIVERY)
 """Kinds of questions in the order of their cards."""
@@ -33,11 +35,10 @@ LETTERS_WHEN_ALONE = 6
 
 def _question_path(item: AttentionItem) -> str:
     """Return the page that answers this kind of question."""
-    if item.kind == KIND_ASSIGN and item.tribe_id:
-        return f"/tribe/{item.tribe_id}/inbox"
     if item.kind == KIND_FACT_DUE:
         return "/upcoming" if feature_enabled("tax_and_deadlines") else f"/files/{item.file_id}"
     return {
+        KIND_ASSIGN: ASK_PATH,
         KIND_SPLIT: "/files/splits",
         KIND_REVIEW: "/attention/review",
         KIND_DELIVERY: "/attention/delivery",
@@ -80,6 +81,18 @@ def _open_work(db: Session, request: Request, owner_id: str | None) -> tuple[int
     items = visible_items(db, owner_id)
     cards = _question_cards(db, items)
     total = len(items)
+    if incomplete := incomplete_letters(db, request, owner_id):
+        total += len(incomplete)
+        cards.insert(
+            sum(card["key"] == KIND_ASSIGN for card in cards),
+            {
+                "key": KIND_MISSING_PAGE,
+                "path": f"{ASK_PATH}?kind=page",
+                "file_id": incomplete[0].id,
+                "title": incomplete[0].document_title or incomplete[0].original_filename,
+                "more": len(incomplete) - 1,
+            },
+        )
 
     def add(key: str, count: int, path: str) -> None:
         nonlocal total

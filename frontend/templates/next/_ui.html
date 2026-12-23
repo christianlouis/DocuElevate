@@ -82,3 +82,19 @@
   {{ caller() }}
 </dialog>
 {%- endmacro %}
+
+{# The large view that ui.view() opens. #}
+{% macro viewer() -%}
+<dialog id="viewer" class="viewer" aria-labelledby="viewer-title" data-counter="{{ _('splits.viewer_page') }}">
+  <div class="sheethead">
+    <h2 id="viewer-title">{{ _("next.viewer") }}</h2>
+    <button type="button" class="round" data-close aria-label="{{ _('next.close') }}">{{ icon("close") }}</button>
+  </div>
+  <div class="large"><img alt=""></div>
+  <div class="turn">
+    <button type="button" class="round" data-turn="-1" aria-label="{{ _('splits.viewer_prev') }}">{{ icon("left") }}</button>
+    <span role="status"></span>
+    <button type="button" class="round" data-turn="1" aria-label="{{ _('splits.viewer_next') }}">{{ icon("right") }}</button>
+  </div>
+</dialog>
+{%- endmacro %}

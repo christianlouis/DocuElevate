@@ -855,6 +855,11 @@ answered, `422` when the key is not one of its answers. Limited API tokens (#158
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
 
+**POST** `/api/attention/missing-page/{file_id}/keep` settles "a page is missing" for one of your own letters, so
+that nobody asks again. **GET** `/api/attention/letters/{file_id}/mark` returns where the words that point to a person
+stand on the first page (`left`, `top`, `width`, `height` in percent). Both serve the question page of the
+[new interface](NewInterface.md).
+
 ### Questions from assistants
 
 **POST** `/api/agent-questions` (scope `questions:write`) asks the user a question:

@@ -5,6 +5,7 @@
 
   const texts = document.body.dataset;
   let noticeTimer;
+  let noticeGone;
   let failed = false;
 
   function csrfToken() {
@@ -12,7 +13,7 @@
   }
 
   /** Call the app's own API. Resolves to the parsed answer, rejects with an Error that has a `status`. */
-  async function api(path, { method = 'GET', body } = {}) {
+  async function api(path, { method = 'GET', body, keepalive = false } = {}) {
     const headers = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken();
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -20,6 +21,7 @@
       method,
       headers,
       credentials: 'same-origin',
+      keepalive,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
@@ -30,11 +32,17 @@
     return response.status === 204 ? null : response.json();
   }
 
-  /** Show a short message at the bottom. With `undo`, a button takes the last step back. */
-  function notice(message, { undo } = {}) {
+  /**
+   * Show a short message at the bottom. With `undo`, a button takes the last step back. `gone` runs once when the
+   * message disappears without that, so a step that cannot be taken back later can wait for it.
+   */
+  function notice(message, { undo, gone } = {}) {
     clearTimeout(noticeTimer);
     const strip = document.getElementById('notice');
     strip.replaceChildren();
+    const before = noticeGone;
+    noticeGone = gone;
+    before?.();
     if (!message) return;
     const text = document.createElement('span');
     text.textContent = message;
@@ -45,6 +53,7 @@
       button.textContent = texts.undo;
       button.addEventListener('click', async () => {
         button.disabled = true;
+        noticeGone = undefined;
         try {
           await undo();
           notice(texts.undone);
@@ -56,7 +65,7 @@
     }
     const hide = () => {
       if (strip.matches(':focus-within, :hover')) noticeTimer = setTimeout(hide, 2000);
-      else strip.replaceChildren();
+      else notice('');
     };
     noticeTimer = setTimeout(hide, undo ? 10000 : 6500);
   }
@@ -66,6 +75,35 @@
     if (dialog && !dialog.open) dialog.showModal();
     return dialog;
   }
+
+  // ── Large view of the pages of a letter (macro `viewer` in next/_ui.html) ──
+  const viewed = { file: 0, page: 1, pages: 1 };
+
+  /** Show page `page` of `pages` of a file large, with buttons and arrow keys to turn the pages. */
+  function view(file, page, pages) {
+    if (page < 1 || page > pages) return;
+    Object.assign(viewed, { file, page, pages });
+    const dialog = document.getElementById('viewer');
+    const image = dialog.querySelector('img');
+    const counter = dialog.dataset.counter.replace('{n}', page).replace('{pages}', pages);
+    image.removeAttribute('src'); // never show the previous page under the new number
+    image.src = `/api/files/${encodeURIComponent(file)}/pages/${page}/thumbnail?width=1000`;
+    image.alt = counter;
+    dialog.querySelector('[role="status"]').textContent = counter;
+    dialog.querySelector('[data-turn="-1"]').disabled = page === 1;
+    dialog.querySelector('[data-turn="1"]').disabled = page === pages;
+    open('viewer');
+  }
+
+  const turn = (step) => view(viewed.file, viewed.page + step, viewed.pages);
+  document.getElementById('viewer')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-turn]');
+    if (button) turn(Number(button.dataset.turn));
+  });
+  document.getElementById('viewer')?.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowLeft') turn(-1);
+    else if (event.key === 'ArrowRight') turn(1);
+  });
 
   async function setScheme(button) {
     const dark = document.documentElement.classList.toggle('dark');
@@ -162,7 +200,7 @@
     schemeButton.querySelector('strong').textContent = schemeButton.dataset.light;
   }
 
-  window.ui = { api, notice, open, picture };
+  window.ui = { api, notice, open, picture, view };
 
   // Ready means that this file and the page's own scripts ran without an error. Otherwise the watchdog in
   // next/_rescue.html keeps its panel. Deferred scripts have all run when DOMContentLoaded fires.

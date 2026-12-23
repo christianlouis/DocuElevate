@@ -325,35 +325,10 @@
     }
   }
 
-  // ── Large view ─────────────────────────────────────────────────────────
-  const viewer = document.getElementById('viewer');
-  const large = document.getElementById('viewer-image');
-  let shown = 1;
-
-  function view(page) {
-    if (page < 1 || page > stack.page_count) return;
-    shown = page;
-    const counter = fill(text.counter, { n: page, pages: stack.page_count });
-    large.removeAttribute('src'); // never show the previous page under the new number
-    large.src = `/api/files/${encodeURIComponent(stack.file_id)}/pages/${page}/thumbnail?width=1000`;
-    large.alt = counter;
-    document.getElementById('viewer-count').textContent = counter;
-    document.getElementById('viewer-back').disabled = page === 1;
-    document.getElementById('viewer-on').disabled = page === stack.page_count;
-    window.ui.open('viewer');
-  }
-
-  document.getElementById('viewer-back').addEventListener('click', () => view(shown - 1));
-  document.getElementById('viewer-on').addEventListener('click', () => view(shown + 1));
-  viewer.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowLeft') view(shown - 1);
-    else if (event.key === 'ArrowRight') view(shown + 1);
-  });
-
   list.addEventListener('click', (event) => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.view) view(Number(button.dataset.view));
+    if (button.dataset.view) window.ui.view(stack.file_id, Number(button.dataset.view), stack.page_count);
     else if (busy) return;
     else if (button.dataset.cut) cut(Number(button.dataset.cut));
     else if (button.dataset.join) join(Number(button.dataset.join));

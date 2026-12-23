@@ -50,21 +50,14 @@
     "appliedText": _("next.stack.applied_text"),
     "staysOne": _("next.stack.stays_one"), "staysOneText": _("next.stack.stays_one_text"),
     "noted": _("next.stack.noted"), "notedText": _("next.stack.noted_text"),
-    "confirm": _("splits.apply_confirm"), "counter": _("splits.viewer_page"),
+    "confirm": _("splits.apply_confirm"),
   },
 } | tojson }}</script>
 {% endif %}
 {% endblock %}
 {% block dialogs %}
 {% if stack %}
-{% call ui.dialog("viewer", _("splits.viewer_title"), "viewer") %}
-<div class="large"><img id="viewer-image" alt=""></div>
-<div class="turn">
-  <button type="button" class="round" id="viewer-back" aria-label="{{ _('splits.viewer_prev') }}">{{ ui.icon("left") }}</button>
-  <span id="viewer-count" role="status"></span>
-  <button type="button" class="round" id="viewer-on" aria-label="{{ _('splits.viewer_next') }}">{{ ui.icon("right") }}</button>
-</div>
-{% endcall %}
+{{ ui.viewer() }}
 {% call ui.dialog("confirm", _("next.stack.confirm_title")) %}
 <p id="confirm-text"></p>
 <button type="button" class="primary" id="confirm-yes">{{ _("splits.apply_yes") }}</button>
