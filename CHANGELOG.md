@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.275.7 (2026-12-23)
+
+### Bug Fixes
+
+- Finish documents with a local AI and document which model to use
+  ([#1817](https://github.com/christianlouis/DocuElevate/pull/1817),
+  [`d49ab89`](https://github.com/christianlouis/DocuElevate/commit/d49ab89f38c469c9d048f5854d974ee3a1481600))
+
+
 ## v0.275.6 (2026-12-22)
 
 ### Features
