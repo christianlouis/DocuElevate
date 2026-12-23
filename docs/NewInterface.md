@@ -93,3 +93,30 @@ The other kinds of questions still open their classic pages.
 
 Classic only: fetching a document from a web address, the upload diagnostics, and the first document of the guided
 setup. Files that still have to be chosen again after an interruption are listed on this page, not on every page.
+
+## Finding letters
+
+`/files` is one search field, one button per person of your Tribes, and the letters below, newest first, 30 at a time.
+
+- **What is found:** every typed word has to match the title, file name, sender, amount (`84,20`, `84.20 €`) or the name
+  of a person. Letters that the full-text index finds are added; without an index the recognised text is searched in the
+  database (`app/utils/letter_search.py`). You only find letters you may open. Doubles, replaced versions and scans that
+  were split into letters are left out. Before PostgreSQL 16 only the full-text index knows the sender.
+- **Person:** a person's letters are their own and those also delivered to them, as on the start page.
+- **Classic list:** any other filter in the address (`status`, `tags`, dates, sorting …) opens the classic list, and so
+  does the link at the end of the page. Working on several letters at once, saved searches and the trash are there.
+
+## One letter
+
+`/files/<id>` shows the paper and what was read from it. Whoever may edit the letter corrects title, sender, amount,
+dates and folder in place. A correction is saved at once and can be undone.
+
+- **Amount:** when the letter has exactly one open payment, a new amount changes that payment as well, so the letter and
+  *What is coming up* agree. An empty amount goes back to what was read from the letter.
+- **For whom:** only the owner can give a letter to another member of a shared Tribe. It then belongs to that person, who
+  also gets a copy in their storage. This never widens who may read it: a private letter, or one from outside that Tribe,
+  is only readable for the new owner afterwards. It is sent after the ten seconds for *Undo*, or when you leave the page.
+- **Filed in:** the topic folder, if the owner or the Tribe has a list of them, and the copies in connected storages.
+  After a correction the page offers to file the letter again, which waits for *Undo* in the same way.
+- **Everything else** (tax, deadlines, projects, protection level, comments, text, processing steps, reading again, delete)
+  is behind *All details and functions*, the classic page.

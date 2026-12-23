@@ -89,8 +89,8 @@ class TestWhoSeesWhat:
             "From": "Stadtwerke Köln",
             "For": "Anna Sonntag",
             "Amount": "84.20 €",
-            "Pay by": "January 15, 2026",
-            "Letter date": "January 07, 2026",
+            "Pay by": "01/15/2026",
+            "Letter date": "01/07/2026",
             "Filed in": "Only in DocuElevate",
         }
         assert html.count("data-field=") == 7  # everything and the title can be corrected
@@ -258,8 +258,8 @@ class TestInTheBrowser:
         [
             ("sender", "Rheinenergie", "Rheinenergie", "Stadtwerke Köln"),
             ("amount", "90,5", "90.50 €", "84.20 €"),
-            ("due", "2026-02-01", "February 01, 2026", "January 15, 2026"),
-            ("date", "2025-12-31", "December 31, 2025", "January 07, 2026"),
+            ("due", "2026-02-01", "02/01/2026", "01/15/2026"),
+            ("date", "2025-12-31", "12/31/2025", "01/07/2026"),
         ],
     )
     def test_correct_and_take_back(self, client, db_session, tribe, browser, field, typed, shown, before):
@@ -333,7 +333,7 @@ class TestInTheBrowser:
     def test_give_to_somebody_waits_and_can_be_taken_back(self, client, db_session, tribe, browser):
         file_id = letter(db_session)
         calls: list = []
-        with signed_in(client, "anna"):
+        with signed_in(client, "anna"), patch("app.api.document_transfer.after_commit", return_value=0):
             page = show(client, browser, file_id, calls)
             for _ in range(2):
                 page.locator('[data-field="person"]').click()
@@ -352,7 +352,7 @@ class TestInTheBrowser:
 
     def test_a_private_letter_stays_private_and_leaves(self, client, db_session, tribe, browser):
         file_id = letter(db_session, is_private=True)
-        with signed_in(client, "anna"):
+        with signed_in(client, "anna"), patch("app.api.document_transfer.after_commit", return_value=0):
             page = show(client, browser, file_id)
             page.locator('[data-field="person"]').click()
             page.get_by_text("Only they can read it then").wait_for()

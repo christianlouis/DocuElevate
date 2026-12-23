@@ -37,8 +37,8 @@
         {% if receivers %}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 16) }}</button>{% else %}</div>{% endif %}
         {% endif %}
         {{ line("amount", _("next.letter.amount"), fields.amount.shown, more={"data-edit": fields.amount.edit, "data-stored": fields.amount.stored}) }}
-        {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
-        {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
+        {% if fields.due %}{{ line("due", _("next.letter.due"), format_date_l10n(fields.due.shown, short=True), more={"data-edit": fields.due.edit, "data-stored": fields.due.stored, "data-fact": fields.due.fact}) }}{% endif %}
+        {{ line("date", _("next.letter.date"), format_date_l10n(fields.date.shown, short=True), more={"data-edit": fields.date.edit, "data-stored": fields.date.stored}) }}
         {% if can_edit %}{{ line("place", _("next.letter.place"), ([place.topic] + (place.copies | map(attribute="label") | list)) | select | join(" · "), _("next.letter.only_here"), {"data-stored": place.topic}) }}{% endif %}
         {% if copied %}<div class="field"><span>{{ _("next.letter.copied") }}</span><b>{% for one in copied %}{{ ui.person(one) }} {% endfor %}</b></div>{% endif %}
       </div>
