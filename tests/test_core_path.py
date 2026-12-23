@@ -176,6 +176,7 @@ def test_core_path(client, db_session, tribe, browser, interface):
         "/upcoming",
         "/attention/failed",
         "/attention/delivery",
+        "/onboarding",
     ],
 )
 def test_every_way_back_from_every_page(client, db_session, tribe, monkeypatch, path):

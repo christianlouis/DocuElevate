@@ -1,0 +1,33 @@
+{# Fields of the sign-in pages and the first setup (#1863). Import with:
+   {% import "next/_form.html" as form with context %} #}
+
+{# Other attributes of the field go in as keyword arguments; ``_`` in a name becomes ``-``. #}
+{% macro field(name, label, type="text", hint="", required=True) -%}
+<label for="{{ name }}"><span>{{ label }}</span>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}"{% if required %} required{% endif %}{% if hint %} aria-describedby="{{ name }}-hint"{% endif %}
+         {%- for key, value in kwargs.items() %} {{ key | replace("_", "-") }}="{{ value }}"{% endfor %}>
+</label>
+{% if hint %}<p class="hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro csrf(value="") -%}
+<input type="hidden" name="csrf_token" value="{{ value or csrf_token | default('', true) }}">
+{%- endmacro %}
+
+{# The place for a message about a failed attempt. #}
+{% macro problem() -%}
+<p class="problem" role="alert" data-problem hidden>&nbsp;</p>
+{%- endmacro %}
+
+{% macro terms() -%}
+<a href="/terms" target="_blank" rel="noopener">{{ _("onboarding.legal_terms") }}</a>
+{%- endmacro %}
+
+{% macro privacy() -%}
+<a href="/privacy" target="_blank" rel="noopener">{{ _("onboarding.legal_privacy") }}</a>
+{%- endmacro %}
+
+{# A choice with a dot. #}
+{% macro option(name, value, title, text="", checked=False) -%}
+<label class="option"><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}><span><strong>{{ title }}</strong>{% if text %}<span>{{ text }}</span>{% endif %}</span></label>
+{%- endmacro %}

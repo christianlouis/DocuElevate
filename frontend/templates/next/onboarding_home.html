@@ -1,0 +1,78 @@
+{# First run of an installation at home (#1863): own account, AI, how post comes in, first letter. Data, steps and
+   requests are those of the classic page. #}
+{% extends "next/_layout.html" %}
+{% import "next/_ui.html" as ui with context %}
+{% import "next/_form.html" as form with context %}
+{% import "next/_first.html" as first with context %}
+{% block title %}{{ _("onboarding.home_title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/visitor.css?v={{ version | urlencode }}">{% endblock %}
+
+{% block content %}
+<div class="page slim first" id="setup" data-start="{{ start_step }}" data-network="{{ _('onboarding.error_network') }}">
+  {% for name in steps %}
+  {% set number = loop.index %}
+  <form method="post" id="step-{{ name }}" data-step="{{ number }}" data-failed="{{ _('onboarding.home_error_general') }}"{% if number != start_step %} hidden{% endif %}>
+    {% if name == "account" %}
+    {{ first.head(number, steps | length, _("onboarding.home_account_heading"), _("onboarding.home_account_text")) }}
+    {{ form.field("display_name", _("next.first.name"), autocomplete="name", maxlength=255) }}
+    {{ form.field("email", _("onboarding.home_email"), "email", hint=_("onboarding.home_email_hint"), autocomplete="username", maxlength=255) }}
+    {{ form.field("password", _("onboarding.home_password"), "password", hint=_("onboarding.home_password_hint"), autocomplete="new-password", minlength=8, maxlength=128) }}
+    {{ form.field("password_confirm", _("onboarding.home_password_confirm"), "password", autocomplete="new-password", minlength=8, maxlength=128) }}
+    {{ first.buttons(false, _("onboarding.home_account_submit")) }}
+
+    {% elif name == "ai" %}
+    {{ first.head(number, steps | length, _("onboarding.home_ai_heading"), _("onboarding.home_ai_text")) }}
+    {% if ai_configured %}
+    <p class="note">{{ _("onboarding.home_ai_ready") }} <a href="/admin/settings/ai">{{ _("onboarding.home_ai_change") }}</a></p>
+    <input type="hidden" name="kind" value="ready">
+    {% else %}
+    <fieldset>
+      <legend class="sr-only">{{ _("onboarding.home_ai_heading") }}</legend>
+      {% if ai_providers %}{{ form.option("kind", "key", _("onboarding.home_ai_key_title"), _("onboarding.home_ai_key_text"), checked=True) }}{% endif %}
+      {{ form.option("kind", "local", _("onboarding.home_ai_local_title"), _("onboarding.home_ai_local_text"), checked=not ai_providers) }}
+      {{ form.option("kind", "none", _("onboarding.home_ai_none_title"), _("onboarding.home_ai_none_text")) }}
+    </fieldset>
+    <fieldset data-kind="key"{% if not ai_providers %} hidden disabled{% endif %}>
+      <label for="provider"><span>{{ _("onboarding.home_ai_provider") }}</span>
+        <select id="provider" name="provider">{% for provider in ai_providers %}<option value="{{ provider.id }}">{{ provider.label }}</option>{% endfor %}</select></label>
+      <label for="model"><span>{{ _("onboarding.home_ai_model") }}</span>
+        <select id="model" name="model">{% for provider in ai_providers %}{% for model in provider.models %}<option value="{{ model }}" data-provider="{{ provider.id }}">{{ model }}</option>{% endfor %}{% endfor %}</select></label>
+      {{ form.field("api_key", _("onboarding.home_ai_key"), "password", hint=_("onboarding.home_ai_key_hint"), autocomplete="off", maxlength=512) }}
+    </fieldset>
+    <fieldset data-kind="local"{% if ai_providers %} hidden disabled{% endif %}>
+      {{ form.field("base_url", _("onboarding.home_ai_url"), "url", hint=_("onboarding.home_ai_url_hint"), placeholder="http://192.168.1.20:11434", maxlength=500) }}
+      <label for="local-model"><span>{{ _("onboarding.home_ai_model") }}</span><input id="local-model" name="model" type="text" required maxlength="100" placeholder="qwen2.5:7b"></label>
+    </fieldset>
+    <p class="hint">{{ _("onboarding.home_ai_other") }} <a href="/admin/settings/ai">{{ _("onboarding.processing_ai_setup_link") }}</a></p>
+    {% endif %}
+    {{ first.buttons(number > first_step, _("onboarding.continue")) }}
+
+    {% elif name == "intake" %}
+    {{ first.head(number, steps | length, _("next.first.in_heading"), _("next.first.in_text")) }}
+    <p class="note" data-connected hidden>{{ _("onboarding.home_intake_ready") }}</p>
+    {{ ui.row("/setup/scanner?onboarding=source", "print", _("onboarding.home_intake_scanner"), _("onboarding.home_intake_scanner_text")) }}
+    {{ ui.row("/integrations?onboarding=source&type=WATCH_FOLDER", "folder", _("onboarding.home_intake_folder"), _("onboarding.home_intake_folder_text")) }}
+    {{ first.buttons(number > first_step, _("onboarding.continue")) }}
+
+    {% else %}
+    {{ first.head(number, steps | length, _("next.first.letter_heading"), _("next.first.letter_text")) }}
+    <p>{{ _("onboarding.home_document_formats_office") if office_conversion else _("onboarding.home_document_formats") }}</p>
+    {{ first.buttons(number > first_step, _("next.first.add_letter")) }}
+    {% endif %}
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block js %}
+<script type="application/json" id="setup-errors">{{ {
+  "email_taken": _("onboarding.home_error_email_taken"),
+  "documents_processing": _("onboarding.home_error_processing"),
+  "password_mismatch": _("onboarding.home_error_password_mismatch"),
+  "key_missing": _("onboarding.home_error_key_missing"),
+  "key_rejected": _("onboarding.home_error_key_rejected"),
+  "local_address": _("onboarding.home_error_local_address"),
+  "local_unreachable": _("onboarding.home_error_local_unreachable"),
+  "local_model_missing": _("onboarding.home_error_local_model")
+} | tojson }}</script>
+<script src="/static/next/onboarding.js?v={{ version | urlencode }}" defer></script>
+{% endblock %}

@@ -1,0 +1,66 @@
+{# One question from a mail or the calendar, answered without signing in (#1863); the states are those of
+   app/views/answer_link.py. Works without JavaScript, creates no session and loads nothing that could count visits. #}
+{% extends "next/_visitor.html" %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("answer_link.title") }}{% endblock %}
+
+{% block content %}
+{% if state == "question" %}
+{% if problem %}<p class="note" role="status">{{ _("answer_link.problem_" ~ problem) }}</p>{% endif %}
+{% if agent_name and not hidden %}<p class="eyebrow">{{ _("answer_link.from_agent", name=agent_name) }}</p>{% endif %}
+<h1>{{ question }}</h1>
+{% if hidden %}<p>{{ _("answer_link.hidden_hint") }}</p>{% endif %}
+{% if parts %}
+<ol class="parts">
+  {% for part in parts %}
+  <li>
+    <span class="paper"><img src="/a/{{ token }}/page/{{ part.start }}" alt="{{ _('answer_link.part_alt', number=loop.index) }}" loading="lazy"></span>
+    {% if part.start == part.end %}{{ _("answer_link.part", number=loop.index, start=part.start) }}{% else %}{{ _("answer_link.part_range", number=loop.index, start=part.start, end=part.end) }}{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+<form method="post" action="/a/{{ token }}">
+  {{ form.csrf(proof) }}
+  {% for answer in answers %}
+  <button type="submit" name="answer_key" value="{{ answer.key }}" class="{{ 'primary' if (preselected == answer.key or (not preselected and loop.first)) else 'outline' }}"{% if preselected == answer.key %} autofocus{% endif %}>{{ answer.label }}</button>
+  {% endfor %}
+  {% if later %}
+  <fieldset>
+    <legend>{{ _("answer_link.later") }}</legend>
+    {% for option in later %}<button type="submit" name="answer_key" value="{{ option.key }}" class="outline small">{{ option.label }}</button>{% endfor %}
+  </fieldset>
+  {% endif %}
+</form>
+{% if web_url %}<p class="links"><a href="{{ web_url }}">{{ _("answer_link.open_web") }}</a></p>{% endif %}
+<p class="hint">{{ _("answer_link.once") }}</p>
+
+{% elif state == "done" %}
+<h1>{{ _("answer_link.done_title") }}</h1>
+<p role="status">{{ _("answer_link.done_text", answer=answer) }}</p>
+<p>{{ _("answer_link.close_hint") }}</p>
+{% if reversible %}
+<form method="post" action="/a/{{ token }}/undo">
+  {{ form.csrf(proof) }}
+  <button type="submit" class="outline">{{ _("answer_link.undo") }}</button>
+</form>
+<p class="hint">{{ _("answer_link.undo_hint") }}</p>
+{% endif %}
+
+{% elif state == "mail_stop" %}
+<h1>{{ _("digest.stop_title") }}</h1>
+<p>{{ _("digest.stop_text") }}</p>
+<form method="post" action="/a/{{ token }}/mail">
+  {{ form.csrf(proof) }}
+  <button type="submit" class="primary">{{ _("digest.stop") }}</button>
+</form>
+
+{% elif state == "mail_stopped" %}
+<h1>{{ _("digest.stopped_title") }}</h1>
+<p role="status">{{ _("digest.stopped_text") }}</p>
+
+{% else %}
+<h1>{{ _("answer_link.closed_title") }}</h1>
+<p>{{ _("answer_link.closed_text") }}</p>
+{% endif %}
+{% endblock %}

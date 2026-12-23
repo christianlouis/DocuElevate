@@ -68,6 +68,17 @@ def _localized_template_context(request: Request, **context: object) -> dict[str
     }
 
 
+def _visitor_page(request: Request, new: str, classic: str, **context: Any) -> Any:
+    """Render ``next/<new>`` when this visitor gets the new interface (#1863), else the *classic* page."""
+    from app.views.base import render_next_page  # the views import this module
+
+    localized = _localized_template_context(
+        request, csrf_token=getattr(request.state, "csrf_token", ""), app_version=settings.version, **context
+    )
+    page = render_next_page(request, new, lambda: localized)
+    return page or templates.TemplateResponse(request, classic, context=localized)
+
+
 # ---------------------------------------------------------------------------
 # Pydantic schemas
 # ---------------------------------------------------------------------------
@@ -125,52 +136,45 @@ async def signup_page(request: Request) -> Any:
         return RedirectResponse(url="/login?error=Multi-user+mode+is+not+enabled", status_code=302)
     if not settings.allow_local_signup:
         return RedirectResponse(url="/login?error=Registration+is+not+enabled", status_code=302)
-    return templates.TemplateResponse(
+    return _visitor_page(
         request,
+        "sign_up.html",
         "signup.html",
-        context=_localized_template_context(
-            request,
-            csrf_token=getattr(request.state, "csrf_token", ""),
-            app_version=settings.version,
-        ),
+        terms_version=CURRENT_TERMS_VERSION,
+        privacy_version=CURRENT_PRIVACY_VERSION,
+        can_sign_up=bool(settings.email_host),
     )
 
 
 @router.get("/verify-email-sent", include_in_schema=False)
 async def verify_email_sent_page(request: Request) -> Any:
     """Render the verify-email-sent confirmation page."""
-    return templates.TemplateResponse(
+    return _visitor_page(
         request,
+        "mail_sent.html",
         "verify_email_sent.html",
-        context=_localized_template_context(request),
     )
 
 
 @router.get("/forgot-username", include_in_schema=False)
 async def forgot_username_page(request: Request) -> Any:
     """Render the forgot-username page where users can request a username reminder email."""
-    return templates.TemplateResponse(
+    return _visitor_page(
         request,
+        "forgot.html",
         "forgot_username.html",
-        context=_localized_template_context(
-            request,
-            csrf_token=getattr(request.state, "csrf_token", ""),
-            app_version=settings.version,
-        ),
+        what="username",
     )
 
 
 @router.get("/forgot-password", include_in_schema=False)
 async def forgot_password_page(request: Request) -> Any:
     """Render the forgot-password page where users can request a reset email."""
-    return templates.TemplateResponse(
+    return _visitor_page(
         request,
+        "forgot.html",
         "forgot_password.html",
-        context=_localized_template_context(
-            request,
-            csrf_token=getattr(request.state, "csrf_token", ""),
-            app_version=settings.version,
-        ),
+        what="password",
     )
 
 
@@ -178,15 +182,11 @@ async def forgot_password_page(request: Request) -> Any:
 async def reset_password_page(request: Request) -> Any:
     """Render the password reset form page."""
     token = request.query_params.get("token", "")
-    return templates.TemplateResponse(
+    return _visitor_page(
         request,
+        "new_password.html",
         "password_reset_form.html",
-        context=_localized_template_context(
-            request,
-            token=token,
-            csrf_token=getattr(request.state, "csrf_token", ""),
-            app_version=settings.version,
-        ),
+        token=token,
     )
 
 

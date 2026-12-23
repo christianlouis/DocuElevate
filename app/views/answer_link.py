@@ -18,7 +18,7 @@ from app.utils.attention_items import OPEN_WEB, AttentionError, describe, is_sen
 from app.utils.audit_service import record_event
 from app.utils.i18n import detect_language, translate
 from app.utils.log_masking import install_access_log_filter
-from app.views.base import APIRouter, get_db, settings, templates
+from app.views.base import APIRouter, follow_account, get_db, settings, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(require_answer_link_rate_limit)])
@@ -67,6 +67,7 @@ def _question_page(
 ) -> Any:
     link, item = found
     locale = _locale(request, db, str(link.owner_id))
+    follow_account(request, db, str(link.owner_id))
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     hidden = is_sensitive(record)
     question, options = describe(db, item, locale, hide_title=hidden)
@@ -103,6 +104,7 @@ def _date_page(
     """Ask whether a date from the calendar is done. It names what the calendar entry says, never the document."""
     owner_id, fact, record = found
     locale = notification_plan.language_of(db, owner_id)
+    follow_account(request, db, owner_id)
     hidden = is_sensitive(record)
     question = (
         translate("attention_items.question.hidden", locale)
@@ -137,6 +139,7 @@ def _mark_date_done(request: Request, db: Session, token: str, answer_key: str, 
     owner_id, fact, _record = done
     locale = notification_plan.language_of(db, owner_id)
     _audit_date(db, request, "fact_done", owner_id, fact)
+    follow_account(request, db, owner_id)
     return _page(
         request,
         "done",
@@ -198,6 +201,7 @@ def give_answer(
     answers = [*describe(db, item, locale)[1], *later_options(locale)]
     label = next((o["label"] for o in answers if o["key"] == answer_key), answer_key)
     _audit(db, request, "attention_answered", owner_id, item, answer_key)
+    follow_account(request, db, owner_id)
     return _page(
         request, "done", locale, token=token, proof=answer_links.csrf_proof(token), answer=label, reversible=reversible
     )
@@ -228,6 +232,7 @@ def _stop_page(request: Request, db: Session, token: str, *, stopped: bool, stat
     plan = notification_plan.plan_by_stop_token(db, token)
     if plan is None:
         return _closed(request)
+    follow_account(request, db, str(plan.owner_id))
     return _page(
         request,
         "mail_stopped" if stopped else "mail_stop",

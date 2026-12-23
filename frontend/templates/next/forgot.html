@@ -1,0 +1,21 @@
+{# Forgot the password or the user name (#1863). ``what`` is "password" or "username". #}
+{% extends "next/_visitor.html" %}
+{% set needs_script = true %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("password_help." ~ what ~ "_title") }}{% endblock %}
+
+{% block content %}
+<h1>{{ _("password_help." ~ what ~ "_title") }}</h1>
+<form method="post" data-send="/api/auth/{{ 'request-password-reset' if what == 'password' else 'forgot-username' }}" data-done="sent" data-failed="{{ _('password_help.error_general') }}">
+  <p>{{ _("password_help." ~ what ~ "_intro") }}</p>
+  {{ form.problem() }}
+  {{ form.field("email", _("password_help.email"), "email", autocomplete="email") }}
+  <button type="submit" class="primary">{{ _("password_help." ~ what ~ "_submit") }}</button>
+  {% if what == "username" %}<p class="hint">{{ _("password_help.username_tip") }}</p>{% endif %}
+</form>
+<div class="note" id="sent" role="status" tabindex="-1" hidden>
+  <strong>{{ _("password_help.check_inbox") }}</strong>
+  <p>{{ _("password_help." ~ what ~ "_sent") }}</p>
+</div>
+<p class="links"><a href="/login">{{ _("password_help.back") }}</a></p>
+{% endblock %}

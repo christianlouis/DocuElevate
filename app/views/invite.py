@@ -16,7 +16,7 @@ from app import auth
 from app.models import UserProfile
 from app.services import tribe_invitations as invitations
 from app.utils.user_scope import _owner_id_from_user
-from app.views.base import APIRouter, get_db, settings, templates
+from app.views.base import APIRouter, follow_account, get_db, settings, templates
 
 router = APIRouter()
 
@@ -64,6 +64,8 @@ def _page_state(request: Request, db: Session) -> dict[str, Any]:
 
 def _render(request: Request, db: Session) -> Any:
     context = _page_state(request, db)
+    if context["state"] != "invalid":
+        follow_account(request, db, str(context["invitation"].invitee_id))
     return templates.TemplateResponse(
         "invite.html",
         {"request": request, "app_version": settings.version, **context},

@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
+from app.api.onboarding import get_onboarding_status
 from app.config import Settings
 from app.config import settings as _settings
 from app.models import IntegrationType, Tribe, UserImapAccount, UserIntegration, UserProfile
@@ -17,9 +18,11 @@ from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.ai_provider import is_ai_provider_configured
 from app.utils.config_validator.providers import get_provider_status
 from app.utils.features import feature_availability, home_mode
+from app.utils.i18n import translate
 from app.utils.subscription import TIER_DEFAULTS, get_all_tiers
 from app.utils.user_ai import BYOK_PROVIDERS, model_choices
-from app.views.base import APIRouter, get_db, require_login, templates
+from app.utils.user_scope import get_current_owner_id
+from app.views.base import APIRouter, get_db, render_next_page, require_login, templates
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -47,8 +50,10 @@ def _prepare_onboarding_tiers(tiers: list[dict]) -> list[dict]:
     for tier in tiers:
         item = dict(tier)
         default = TIER_DEFAULTS.get(str(item.get("id")), {})
-        item["localize_name"] = item.get("name") == default.get("name")
-        item["localize_tagline"] = item.get("tagline", "") == default.get("tagline", "")
+        for field in ("name", "tagline"):
+            key = f"onboarding.tier_{item.get('id')}_{field}"
+            # Without a translation the page would show the key itself.
+            item[f"localize_{field}"] = item.get(field, "") == default.get(field, "") and translate(key, "en") != key
         prepared.append(item)
     return prepared
 
@@ -164,6 +169,47 @@ def _member_context(request: Request, db: Session, owner_id: str, profile: UserP
     }
 
 
+def _first_steps(request: Request, db: Session, user: dict, profile: UserProfile | None) -> dict[str, Any]:
+    """Build the short first setup of the new interface (#1863).
+
+    The steps keep the numbers of the classic wizard, so a person can change the interface half way. Left out are its
+    welcome (1), how documents are processed (4) and automation (7): nothing is decided there.
+    """
+    status = get_onboarding_status(request, db)
+    saved = status["profile"] or {}
+    journey = saved.get("onboarding_journey") or {}
+    tribe = next(
+        (
+            space["name"]
+            for space in status["spaces"]
+            if space["tribe_id"] == journey.get("selected_tribe_id") and not space["is_personal"]
+        ),
+        "",
+    )
+    complimentary = bool(profile and profile.is_complimentary)
+    steps = [2, 5, 6, 8] if complimentary else [2, 3, 5, 6, 8]
+    active = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.owner_id == get_current_owner_id(request), UserIntegration.is_active.is_(True))
+        .order_by(UserIntegration.name)
+        .all()
+    )
+    return {
+        "steps": steps,
+        "start_step": next((step for step in steps if step >= status["step"]), steps[-1]),
+        "name": saved.get("display_name") or user.get("name") or "",
+        "contact_email": saved.get("contact_email") or user.get("email") or "",
+        "tribe": tribe,
+        "tiers": [] if complimentary else _prepare_onboarding_tiers(get_all_tiers(db)),
+        "tier": saved.get("subscription_tier") or "free",
+        "yearly": saved.get("subscription_billing_cycle") == "yearly",
+        "sources": [row.name for row in active if row.direction == "SOURCE"],
+        "storages": [row.name for row in active if row.direction == "DESTINATION"],
+        "terms_version": CURRENT_TERMS_VERSION,
+        "privacy_version": CURRENT_PRIVACY_VERSION,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Route
 # ---------------------------------------------------------------------------
@@ -196,6 +242,10 @@ async def onboarding_page(request: Request, db: Session = Depends(get_db)):
 
     if home_mode():
         return templates.TemplateResponse("onboarding_home.html", _home_context(request, user, profile, needs_account))
+
+    page = render_next_page(request, "first_steps.html", lambda: _first_steps(request, db, user, profile), db)
+    if page is not None:
+        return page
 
     user_integrations: list[UserIntegration] = []
     if user_id:

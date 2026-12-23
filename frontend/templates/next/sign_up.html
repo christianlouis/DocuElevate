@@ -1,0 +1,33 @@
+{# Create an account in the new interface (#1863). #}
+{% extends "next/_visitor.html" %}
+{% set needs_script = true %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("auth.signup_title") }}{% endblock %}
+
+{% block content %}
+<h1>{{ _("auth.signup_heading") }}</h1>
+{% if can_sign_up %}
+<form method="post" data-send="/api/auth/signup" data-same="password password_confirm" data-mismatch="{{ _('auth.signup_passwords_mismatch') }}" data-failed="{{ _('auth.signup_registration_failed') }}" data-detail>
+  {{ form.problem() }}
+  {{ form.field("email", _("auth.email_label"), "email", autocomplete="email") }}
+  {{ form.field("username", _("auth.username_label"), hint=_("auth.signup_username_hint"), autocomplete="username", autocapitalize="none", minlength=3, maxlength=64, pattern="[a-zA-Z0-9_\\-]+", title=_("auth.signup_username_hint")) }}
+  {{ form.field("display_name", _("next.visitor.name"), required=False, autocomplete="name", maxlength=255) }}
+  {{ form.field("password", _("auth.password_label"), "password", hint=_("auth.signup_password_hint"), autocomplete="new-password", minlength=8, maxlength=128) }}
+  {{ form.field("password_confirm", _("auth.confirm_password"), "password", autocomplete="new-password", minlength=8, maxlength=128) }}
+  <label class="tick"><input type="checkbox" name="accept_terms" required><span>{{ _("onboarding.legal_accept") }} {{ form.terms() }}.</span></label>
+  <label class="tick"><input type="checkbox" name="accept_privacy" required><span>{{ _("auth.privacy_acknowledge") }} {{ form.privacy() }}.</span></label>
+  <input type="hidden" name="terms_version" value="{{ terms_version }}">
+  <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
+  <button type="submit" class="primary">{{ _("auth.create_account") }}</button>
+</form>
+{% else %}
+<p class="problem" role="alert">{{ _("auth.signup_unavailable") }}</p>
+{% endif %}
+<p class="links">{{ _("auth.already_have_account") }} <a href="/login">{{ _("auth.sign_in") }}</a></p>
+{% endblock %}
+
+{% block foot %}
+<nav class="foot" aria-label="{{ _('footer.navigation') }}">
+  <a href="/">{{ _("auth.return_home") }}</a><a href="/privacy">{{ _("footer.privacy") }}</a><a href="/terms">{{ _("footer.terms") }}</a><a href="/support">{{ _("footer.support") }}</a>
+</nav>
+{% endblock %}

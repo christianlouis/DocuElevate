@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from jinja2 import TemplateNotFound
 from markupsafe import Markup
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session  # noqa: F401
 
 from app.auth import require_login  # noqa: F401
@@ -33,7 +34,14 @@ from app.utils.i18n import (
 )
 from app.utils.tribe_people import tribe_people
 from app.utils.ui_fallbacks import RENDER, count_fallback
-from app.utils.ui_interface import NEXT, SESSION_KEY, interface_mode, resolve_interface
+from app.utils.ui_interface import (
+    MODE_OFF,
+    NEXT,
+    SESSION_KEY,
+    follow_link_choice,
+    interface_mode,
+    resolve_interface,
+)
 from app.views.account_nav import build_account_area_nav
 from app.views.admin_nav import build_admin_nav
 from app.views.main_nav import build_nav_user, register_nav_globals
@@ -408,6 +416,22 @@ def render_next_page(
             db.rollback()
         return None
     return _render_next(request, name, context)
+
+
+def follow_account(request: Request, db: Session, user_id: str | None) -> None:
+    """Show the page behind a link in the interface that *user_id*, whose link it is, chose in the profile (#1863).
+
+    Call it only for links that work: a page that hides why a link is closed must look the same for every link.
+    """
+    if not user_id or interface_mode() == MODE_OFF:
+        return
+    try:
+        choice = db.query(UserProfile.preferred_interface).filter(UserProfile.user_id == user_id).scalar()
+    except SQLAlchemyError:
+        logger.warning("Could not read the interface of the account behind a link; using the default")
+        db.rollback()
+        return
+    follow_link_choice(request, choice)
 
 
 def _own_color(request: Request) -> str | None:

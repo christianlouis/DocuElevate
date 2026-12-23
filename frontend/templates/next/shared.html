@@ -1,0 +1,33 @@
+{# A letter somebody shared with a link (#1863). Only the password needs JavaScript: it must not end up in an address. #}
+{% extends "next/_visitor.html" %}
+{% set needs_script = link and link.has_password %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("next.shared.title") }}{% endblock %}
+
+{% block content %}
+{% if link %}
+<p class="eyebrow">{{ _("next.shared.title") }}</p>
+<h1>{{ link.label or link.original_filename or _("next.shared.letter") }}</h1>
+{% if link.label and link.original_filename %}<p>{{ link.original_filename }}</p>{% endif %}
+{% if link.has_password %}
+<form method="post" data-share="/api/share/{{ token }}/download" data-wrong="{{ _('next.shared.wrong_password') }}" data-gone="{{ _('next.shared.closed_text') }}">
+  {{ form.problem() }}
+  {{ form.field("password", _("next.shared.password"), "password", autocomplete="off", maxlength=128) }}
+  <button type="submit" class="primary">{{ _("next.shared.download") }}</button>
+</form>
+{% else %}
+<a class="primary" href="/api/share/{{ token }}/download">{{ _("next.shared.download") }}</a>
+{% endif %}
+{% if link.expires_at %}<p class="hint">{{ _("next.shared.until") }} <time datetime="{{ link.expires_at.strftime('%Y-%m-%dT%H:%M:%SZ') }}">{{ format_datetime_l10n(link.expires_at) }} UTC</time></p>
+<script>
+  // The time of the reader instead of UTC.
+  document.querySelectorAll('time').forEach(function (time) {
+    time.textContent = new Date(time.dateTime).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
+  });
+</script>{% endif %}
+{% if left is not none %}<p class="hint">{{ _("next.shared.left_one") if left == 1 else _("next.shared.left_many", count=left) }}</p>{% endif %}
+{% else %}
+<h1>{{ _("next.shared.closed_title") }}</h1>
+<p>{{ _("next.shared.closed_text") }}</p>
+{% endif %}
+{% endblock %}

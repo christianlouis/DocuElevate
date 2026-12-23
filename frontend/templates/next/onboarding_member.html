@@ -1,0 +1,48 @@
+{# First visit of somebody who was invited into a Tribe (#1863): what is ready, one button, nothing to set up. #}
+{% extends "next/_layout.html" %}
+{% import "next/_ui.html" as ui with context %}
+{% import "next/_form.html" as form with context %}
+{% block title %}{{ _("welcome.title_anonymous") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/visitor.css?v={{ version | urlencode }}">{% endblock %}
+
+{% block content %}
+<div class="page slim first">
+  <img class="art" src="/static/images/art/welcome.webp" alt="" width="1080" height="720">
+  <h1>{% if greeting_name %}{{ _("welcome.title", name=greeting_name) }}{% else %}{{ _("welcome.title_anonymous") }}{% endif %}</h1>
+  <p>{{ _("welcome.intro", tribe=tribe_name) }}</p>
+
+  <h2>{{ _("welcome.mail_title") }}</h2>
+  <p>{{ _("welcome.mail_text", tribe=tribe_name) }}</p>
+  {% for address in mail_addresses %}<p>{{ _("welcome.mail_address", address=address) }}</p>{% endfor %}
+
+  <h2>{{ _("welcome.places_title") }}</h2>
+  <ul class="places">
+    {% for place in places %}
+    <li>
+      {% if place.url %}<a href="{{ place.url }}" target="_blank" rel="noopener">{{ place.label }}<span class="sr-only"> {{ _("places.new_tab") }}</span></a>{% else %}<strong>{{ place.label }}</strong>{% endif %}
+      {% if place.paused %}<p>{{ _("places.paused") }}</p>{% endif %}
+      {% if place.borrowed %}
+      <p>{% if place.lender %}{{ _("places.borrowed", name=place.lender, provider=place.provider) }}{% else %}{{ _("places.borrowed_unknown", provider=place.provider) }}{% endif %}
+        <a href="/integrations">{{ _("places.connect_own") }}</a></p>
+      {% endif %}
+    </li>
+    {% endfor %}
+    <li>{{ _("next.first.in_app") }}</li>
+  </ul>
+
+  <h2>{{ _("welcome.todo_title") }}</h2>
+  <p>{{ _("welcome.todo_text") }}</p>
+
+  <form method="post" data-finish data-failed="{{ _('welcome.failed') }}">
+    {{ form.problem() }}
+    {% if legal_pages_enabled() %}
+    <label class="tick"><input type="checkbox" name="accepted" required><span>{{ _("onboarding.legal_accept") }} {{ form.terms() }} &amp; {{ form.privacy() }}.</span></label>
+    {% endif %}
+    <input type="hidden" name="terms_version" value="{{ terms_version }}">
+    <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
+    <button type="submit" class="primary">{{ _("next.first.to_post") }}</button>
+  </form>
+  <p class="links">{{ _("welcome.later") }} <a href="/account/privacy">{{ _("welcome.later_ai") }}</a><a href="/account/devices">{{ _("welcome.later_app") }}</a></p>
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/onboarding.js?v={{ version | urlencode }}" defer></script>{% endblock %}

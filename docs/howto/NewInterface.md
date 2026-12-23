@@ -64,10 +64,16 @@ When a letter could not be read or filed, the start page says so. The list tells
 password, add the letter again, connect the storage again or try once more. What you do not need goes to the trash or off
 the list.
 
+## Links you send to others
+
+When you share a letter or invite somebody to your Tribe, the link opens without a menu and shows only this one thing. A
+letter you share looks the way you see DocuElevate, an invitation the way the invited person does.
+
 ## What is still classic
 
 The pages behind **Change**, contracts, payments and projects have the menu and colours of the new interface, but still
-the content of the classic one. Only the administration looks as before. The link **All details and functions** in a letter leads to everything the
+the content of the classic one. The administration looks as before, and so does the sign-in page as long as the classic
+interface is the standard on your server. The link **All details and functions** in a letter leads to everything the
 classic page can do.
 
 What each page does in detail, and how an administrator switches the interface on: [New interface](../NewInterface.md).

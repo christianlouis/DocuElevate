@@ -1,0 +1,148 @@
+// The first setup in the new interface (#1863): one step at a time. The requests are those of the classic wizards.
+(function () {
+  'use strict';
+
+  const { api } = window.ui;
+  const setup = document.getElementById('setup');
+  const steps = [...document.querySelectorAll('form[data-step]')];
+  const codes = JSON.parse(document.getElementById('setup-errors')?.textContent || '{}');
+
+  function say(form, text) {
+    const problem = form.querySelector('[data-problem]');
+    problem.textContent = text || '';
+    problem.hidden = !text;
+    if (text) problem.scrollIntoView({ block: 'nearest' });
+  }
+
+  function reason(form, error) {
+    if (!error.status) return setup?.dataset.network || document.body.dataset.error;
+    if (error.status === 409 && form.dataset.conflict) return form.dataset.conflict;
+    if (typeof error.detail === 'string') {
+      if (Object.hasOwn(codes, error.detail)) return codes[error.detail];
+      if ('detail' in form.dataset) return error.detail;
+    }
+    return form.dataset.failed || document.body.dataset.error;
+  }
+
+  const post = (path, body) => api(path, { method: 'POST', body });
+
+  function show(form) {
+    for (const step of steps) step.hidden = step !== form;
+    say(form, '');
+    form.querySelector('h1').focus({ preventScroll: true });
+    scrollTo({ top: 0 });
+  }
+
+  /** Remember the step to go on with, and what was done or left out, then show it. */
+  async function go(form, topic = {}) {
+    await post('/api/onboarding/progress', { current_step: Number(form.dataset.step), ...topic });
+    show(form);
+  }
+
+  async function finish(fields) {
+    const answer = await post('/api/onboarding/complete', {
+      accept_terms: fields.accepted === 'on',
+      accept_privacy: fields.accepted === 'on',
+      terms_version: fields.terms_version || '',
+      privacy_version: fields.privacy_version || '',
+    });
+    location.assign(answer.redirect_url || '/');
+  }
+
+  /** What a step does before the next one. Returns the topic for the progress, or false to stay. */
+  const before = {
+    async 'step-account'(form, fields) {
+      if (fields.password !== fields.password_confirm) {
+        say(form, codes.password_mismatch);
+        return false;
+      }
+      location.assign((await post('/api/onboarding/admin-account', fields)).redirect_url);
+      return false;
+    },
+    async 'step-ai'(form, fields) {
+      if (fields.kind === 'none') return { skipped_topic: 'ai' };
+      if (fields.kind === 'ready') return { completed_topic: 'ai' };
+      await post('/api/onboarding/ai', fields);
+      await post('/api/onboarding/progress', { current_step: Number(form.dataset.step) + 1, completed_topic: 'ai' });
+      location.reload(); // the step then says that AI is set up
+      return false;
+    },
+    async 'step-intake'(form) {
+      return Number(form.dataset.present) > 0 ? { completed_topic: 'intake' } : { skipped_topic: 'intake' };
+    },
+    async 'step-profile'(form, fields) {
+      await post(form.dataset.save, { tribe_name: null, ...fields });
+      return {};
+    },
+    async 'step-plan'(form, fields) {
+      if (!fields.subscription_tier) return {}; // nothing chosen: the account keeps the plan it has
+      await post(form.dataset.save, {
+        subscription_tier: fields.subscription_tier,
+        billing_cycle: fields.yearly ? 'yearly' : 'monthly',
+      });
+      return {};
+    },
+  };
+
+  async function submit(form) {
+    const fields = Object.fromEntries(new FormData(form));
+    const next = steps[steps.indexOf(form) + 1];
+    if (!next) return finish(fields);
+    let topic = {};
+    if (before[form.id]) topic = await before[form.id](form, fields);
+    else if (form.dataset.topic) topic = { [Number(form.dataset.present) ? 'completed_topic' : 'skipped_topic']: form.dataset.topic };
+    if (topic) await go(next, topic);
+  }
+
+  async function run(form, action) {
+    const button = form.querySelector('[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    say(form, '');
+    try {
+      await action();
+    } catch (error) {
+      say(form, reason(form, error));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!form.matches('[data-step], [data-finish]')) return;
+    event.preventDefault();
+    run(form, () => submit(form));
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('[data-back]')) return;
+    const form = event.target.closest('form');
+    run(form, () => go(steps[steps.indexOf(form) - 1]));
+  });
+
+  // Fields that belong to one choice only; a disabled group is neither checked nor sent.
+  function fit(form) {
+    const chosen = form.querySelector('.option input:checked')?.value;
+    for (const group of form.querySelectorAll('[data-kind]')) group.hidden = group.disabled = group.dataset.kind !== chosen;
+    const provider = form.elements.provider?.value;
+    const models = form.querySelectorAll('#model option');
+    for (const model of models) model.hidden = model.disabled = model.dataset.provider !== provider;
+    const list = document.getElementById('model');
+    if (list?.selectedOptions[0]?.disabled !== false && models.length) list.value = [...models].find((one) => !one.disabled)?.value;
+    const cycle = form.elements.yearly?.checked ? 'yearly' : 'monthly';
+    for (const price of form.querySelectorAll('[data-cycle]')) price.hidden = price.dataset.cycle !== cycle;
+  }
+  document.addEventListener('change', (event) => {
+    if (event.target.form?.matches('[data-step]')) fit(event.target.form);
+  });
+  steps.forEach(fit);
+
+  const intake = document.getElementById('step-intake');
+  if (intake) {
+    api('/api/onboarding/status').then((status) => {
+      intake.dataset.present = status.integrations?.sources || 0;
+      intake.querySelector('[data-connected]').hidden = !Number(intake.dataset.present);
+    }).catch(() => { /* the step also works without the number */ });
+  }
+})();

@@ -1,0 +1,73 @@
+{# First setup of an account on a server for many people (#1863), see _first_steps() in app/views/onboarding.py. #}
+{% extends "next/_layout.html" %}
+{% import "next/_ui.html" as ui with context %}
+{% import "next/_form.html" as form with context %}
+{% import "next/_first.html" as first with context %}
+{% block title %}{{ _("onboarding.page_title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/visitor.css?v={{ version | urlencode }}">{% endblock %}
+{% macro price(tier, amount, per) -%}
+{% if amount %}{{ currency_symbol(tier.currency) }}{{ "%.2f" | format(amount) }}{{ per }}{% else %}{{ _("onboarding.free") }}{% endif %}
+{%- endmacro %}
+
+{% block content %}
+<div class="page slim first" id="setup" data-start="{{ start_step }}" data-network="{{ _('onboarding.error_network') }}">
+  {% for step in steps %}
+  {% set number = loop.index %}
+  <form method="post" data-step="{{ step }}"{% if step != start_step %} hidden{% endif %}
+    {%- if step == 2 %} id="step-profile" data-save="/api/onboarding/profile" data-failed="{{ _('onboarding.error_profile_save') }}" data-conflict="{{ _('next.first.name_taken') }}"
+    {%- elif step == 3 %} id="step-plan" data-save="/api/onboarding/plan" data-failed="{{ _('onboarding.error_plan_save') }}" data-detail
+    {%- elif step == 5 %} data-topic="sources" data-present="{{ sources | length }}" data-failed="{{ _('onboarding.error_progress_save') }}"
+    {%- elif step == 6 %} data-topic="destinations" data-present="{{ storages | length }}" data-failed="{{ _('onboarding.error_progress_save') }}"
+    {%- else %} data-finish data-failed="{{ _('onboarding.error_completion') }}"{% endif %}>
+    {% if step == 2 %}
+    {{ first.head(number, steps | length, _("onboarding.space_heading")) }}
+    {{ form.field("display_name", _("next.first.name"), autocomplete="name", maxlength=255, value=name) }}
+    {{ form.field("contact_email", _("next.first.email"), "email", hint=_("next.first.email_hint"), required=False, autocomplete="email", maxlength=255, value=contact_email) }}
+    <fieldset>
+      <legend>{{ _("next.first.who") }}</legend>
+      {{ form.option("space_mode", "personal", _("next.first.me"), _("next.first.me_text"), checked=not tribe) }}
+      {{ form.option("space_mode", "shared", _("next.first.tribe"), _("next.first.tribe_text"), checked=tribe) }}
+    </fieldset>
+    <fieldset data-kind="shared"{% if not tribe %} hidden disabled{% endif %}>
+      {{ form.field("tribe_name", _("onboarding.shared_space_name"), hint=_("onboarding.shared_space_hint"), maxlength=255, value=tribe) }}
+    </fieldset>
+
+    {% elif step == 3 %}
+    {{ first.head(number, steps | length, _("onboarding.plan_heading"), _("onboarding.plan_subheading")) }}
+    <fieldset>
+      <legend class="sr-only">{{ _("onboarding.plan_heading") }}</legend>
+      {% for one in tiers %}
+      {% set title = _("onboarding.tier_" ~ one.id ~ "_name") if one.localize_name else one.name %}
+      <label class="option"><input type="radio" name="subscription_tier" value="{{ one.id }}"{% if one.id == tier %} checked{% endif %}>
+        <span><strong>{{ title }}: <span data-cycle="monthly"{% if yearly %} hidden{% endif %}>{{ price(one, one.price_monthly, _("onboarding.per_month")) }}</span><span data-cycle="yearly"{% if not yearly %} hidden{% endif %}>{{ price(one, one.price_yearly, _("onboarding.per_year")) }}</span></strong>
+          <span>{{ _("onboarding.tier_" ~ one.id ~ "_tagline") if one.localize_tagline else one.tagline }}{% if one.id != "free" and one.get("trial_days") %} · {{ one.trial_days }} {{ _("onboarding.day_trial") }}{% endif %}</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <label class="tick"><input type="checkbox" name="yearly"{% if yearly %} checked{% endif %}><span>{{ _("next.first.yearly") }} ({{ _("onboarding.two_months_free") }})</span></label>
+    <p class="hint">{{ _("onboarding.billing_notice") }}</p>
+
+    {% elif step == 5 %}
+    {{ first.head(number, steps | length, _("next.first.in_heading"), _("next.first.in_text")) }}
+    {% if sources %}<p class="note">{{ _("next.first.connected", names=sources | join(", ")) }}</p>{% endif %}
+    {{ ui.row("/setup/scanner?onboarding=source", "print", _("next.post_in.add_scanner"), _("next.post_in.add_scanner_text")) }}
+    {{ ui.row("/integrations?onboarding=source", "mail", _("next.first.mail_or_folder"), _("next.first.mail_or_folder_text")) }}
+
+    {% elif step == 6 %}
+    {{ first.head(number, steps | length, _("next.first.out_heading"), _("next.first.out_text")) }}
+    {% if storages %}<p class="note">{{ _("next.first.connected", names=storages | join(", ")) }}</p>{% endif %}
+    {{ ui.row("/integrations?onboarding=destination", "folder", _("next.first.storage"), _("next.first.storage_text")) }}
+
+    {% else %}
+    {{ first.head(number, steps | length, _("next.first.ready"), _("next.first.ready_text")) }}
+    {% if legal_pages_enabled() %}
+    <label class="tick"><input type="checkbox" name="accepted" required><span>{{ _("onboarding.legal_accept") }} {{ form.terms() }} &amp; {{ form.privacy() }}.</span></label>
+    {% endif %}
+    <input type="hidden" name="terms_version" value="{{ terms_version }}">
+    <input type="hidden" name="privacy_version" value="{{ privacy_version }}">
+    {% endif %}
+    {{ first.buttons(number > 1, _("next.first.start") if step == 8 else _("onboarding.continue")) }}
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block js %}<script src="/static/next/onboarding.js?v={{ version | urlencode }}" defer></script>{% endblock %}

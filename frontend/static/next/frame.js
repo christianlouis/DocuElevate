@@ -12,7 +12,7 @@
     return document.querySelector('meta[name="csrf-token"]')?.content || '';
   }
 
-  /** Call the app's own API. Resolves to the parsed answer, rejects with an Error that has a `status`. */
+  /** Call the app's own API. Resolves to the parsed answer, rejects with an Error that has a `status` and maybe a `detail`. */
   async function api(path, { method = 'GET', body, keepalive = false } = {}) {
     const headers = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-CSRF-Token'] = csrfToken();
@@ -27,6 +27,7 @@
     if (!response.ok) {
       const error = new Error(`Request failed with status ${response.status}`);
       error.status = response.status;
+      error.detail = (await response.json().catch(() => null))?.detail; // untrusted text or a code, never HTML
       throw error;
     }
     return response.status === 204 ? null : response.json();
