@@ -27,6 +27,8 @@ _SECTIONS = [item.path for group in ACCOUNT_AREA_NAV for item in group.items if 
 # (module, handler) of every login-protected account page.
 _GUARDED_VIEWS = [
     ("app.views.account", "account_home", ACCOUNT_HOME_PATH),
+    ("app.views.account", "post_in", "/account/post-in"),
+    ("app.views.account", "post_out", "/account/post-out"),
     ("app.views.profile", "profile_page", "/account/profile"),
     ("app.views.privacy_rules", "privacy_rules_page", "/account/privacy"),
     ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),

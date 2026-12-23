@@ -40,9 +40,15 @@ corrected. **Pass on** puts the letter into somebody else's compartment as well;
 
 ![One letter with sender, person, amount and date](../images/new-interface-letter.webp)
 
+## Change a setting
+
+Tap your name and choose **Settings**. Every line says what applies right now, and **Change** opens that one thing. Under
+**Post comes in** you see when something last arrived from your scanner, mailbox or folder, under **Post goes to** where
+your letters are filed. If a storage takes nothing, a yellow strip says why and who can fix it.
+
 ## What is still classic
 
-Settings, tax, deadlines and projects have the menu and colours of the new interface, but still the content of the classic
+The pages behind **Change**, tax, deadlines and projects have the menu and colours of the new interface, but still the content of the classic
 one. Only the administration looks as before. The link **All details and functions** in a letter leads to everything the
 classic page can do.
 

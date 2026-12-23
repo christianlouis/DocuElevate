@@ -174,3 +174,16 @@ Tribes chooses one above the panel. Old invitation links (`/account/tribes#invit
 
 The app shows the start page, the questions and the Tribe compartments in the same look and follows the same switch. See
 [Mobile App](MobileApp.md#new-interface), also for its own ways back.
+
+## Settings, how post comes in, where it goes
+
+`/account`, `/account/post-in` and `/account/post-out` say on every line what applies right now. Reading and changing are
+separate: *Change* opens the existing page for that one thing. In the classic interface `/account` opens the profile, the
+other two open `/integrations`.
+
+- **Data:** `app/utils/post_routes.py` collects sources, destinations and stopped storages; `app/views/next_settings.py`
+  turns them into the pages. A time that was never stored is shown as "nothing has arrived here yet", never guessed. For
+  SFTP access and phones only the last contact is known, and the page says exactly that.
+- **Stopped storage:** the yellow strip names the storage, the reason and the person who can fix it. You see your own
+  storages; Tribe admins also see those of their members. Raw error messages and credentials never reach the page.
+- **Letters that were not filed:** the line opens the existing list, where a delivery can be tried again.

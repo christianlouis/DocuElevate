@@ -11,8 +11,7 @@
       {% for tribe in working_tribes %}<option value="{{ tribe.tribe_id }}"{% if tribe.active %} selected{% endif %}>{{ tribe.name }}</option>{% endfor %}
     </select></label>
   {% endif %}
-  {{ ui.row("/account", "user", _("nav.account"), nav_user.email if nav_user else "") }}
-  {{ ui.row(setup_home_path, "gear", _("nav.setup")) }}
+  {{ ui.row("/account", "gear", _("next.settings.title"), nav_user.email if nav_user else "") }}
   {{ ui.row("/notifications", "bell", _("nav.notifications")) }}
   {{ ui.row("/help", "help", _("nav.help")) }}
   {% if nav_user and nav_user.is_admin %}{{ ui.row("/admin", "shield", _("nav.admin")) }}{% endif %}

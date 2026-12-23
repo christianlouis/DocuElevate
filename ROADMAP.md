@@ -133,7 +133,6 @@ is.
 | #1733 | Get the automatic translation of new texts running again | SaaS | medium |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | Neue Oberfläche | medium |
 | #1826 | Leave database dumps and temporary files out of the file backup | Selbstbetrieb | medium |
-| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | Neue Oberfläche | low |
 | #1791 | Privacy rules in plain language, judged by AI | Später | low |
 | #1805 | Let connected assistants read which payments lack a receipt | Später | low |
 <!-- /generated:waiting -->
@@ -269,20 +268,19 @@ Epic: #1532. Open: 6 ready, 1 blocked, 1 needs decision, 3 needs concept.
 
 ### Neue Oberfläche
 
-Epic: #1761. Open: 2 in progress, 6 blocked, 2 needs decision.
+Epic: #1761. Open: 3 in progress, 5 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1760 | Roll out the new interface step by step and compare it with the classic one | in progress | medium |
 | #1858 | Give classic pages the header, menu and colours of the new interface | in progress | medium |
-| #1859 | Build the settings page of the new interface | blocked | medium |
+| #1859 | Build the settings page of the new interface | in progress | medium |
 | #1860 | Build the pages where post comes in and where it goes | blocked | medium |
 | #1861 | Build tax and what is coming up in the new interface | blocked | medium |
 | #1862 | Show letters that did not work in the new interface | blocked | medium |
 | #1863 | Give sign-in, invitation, first setup and public link pages the new design | blocked | medium |
 | #1759 | Bring the new design to the iPhone app, switchable like on the web | blocked | low |
 | #1756 | Build the Tribe page as compartments and pass letters on inside the Tribe | needs decision | medium |
-| #1758 | Write the concept for settings, the operator area and the tax pages in the new interface | needs decision | low |
 
 ### SaaS
 

@@ -1,0 +1,56 @@
+{# Settings of the new interface (#1859): one line for everything that can be set, with what applies right now. #}
+{% extends "next/_layout.html" %}
+{% import "next/_settings.html" as lines with context %}
+{% block title %}{{ _("next.settings.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/settings.css?v={{ version | urlencode }}">{% endblock %}
+{% macro some(names) -%}
+{{ names[:3] | join(", ") }}{% if names | length > 3 %} {{ _("next.settings.more", count=names | length - 3) }}{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="page slim settings">
+  <h1>{{ _("next.settings.title") }}</h1>
+  <p>{{ _("next.settings.intro") }}</p>
+  {% if stops %}
+  <div class="warn"><strong>{{ lines.stopped(stops[0]) if stops | length == 1 else _("next.settings.stops", count=stops | length) }}</strong>
+    <a href="{{ out_path }}">{{ _("next.settings.view") }}</a></div>
+  {% endif %}
+
+  <h2>{{ _("next.settings.your_post") }}</h2>
+  {% set names = [] %}
+  {% for one in sources %}{% set _name = names.append(one.name or _("next.settings.phone")) %}{% endfor %}
+  {{ lines.line(in_path, _("next.settings.post_in"), some(names) if names else _("next.settings.post_in_none"), _("next.settings.view")) }}
+  {{ lines.line(out_path, _("next.settings.post_out"), some(destinations | map(attribute="name") | list) if destinations else _("next.settings.post_out_none"), _("next.settings.view")) }}
+  {% if account %}
+  {{ lines.line("/account/separator-sheets", _("next.settings.sheets"), _("next.settings.sheets_people", count=account.sheets_for) if account.sheets_for > 1 else _("next.settings.sheets_own"), _("next.settings.print")) }}
+  {% endif %}
+
+  {% if account %}
+  <h2>{{ _("next.settings.you") }}</h2>
+  {{ lines.line("/account/profile", _("next.settings.profile"), [me.name, account.address] | select | unique | join(", ")) }}
+  {% set told = [] %}
+  {% if account.mail_hour is not none %}{% set _mail = told.append(_("next.settings.notify_mail", time="%02d:00" % account.mail_hour)) %}{% endif %}
+  {% if account.push %}{% set _push = told.append(_("next.settings.notify_push")) %}{% endif %}
+  {{ lines.line("/account/notifications", _("next.settings.notifications"), told | join(". ") or _("next.settings.notify_none")) }}
+  {{ lines.line("/account/profile#appearance-heading", _("next.settings.look"), _("next.settings.look_" ~ (account.scheme if account.scheme in ("light", "dark") else "system"))) }}
+  {% endif %}
+
+  <h2>{{ _("next.settings.others") }}</h2>
+  {% if account %}
+  {% set rules = account.privacy_rules %}
+  {{ lines.line("/account/privacy", _("next.settings.private"), _("next.settings.private_none") if not rules else _("next.settings.private_one") if rules == 1 else _("next.settings.private_many", count=rules)) }}
+  {% endif %}
+  {{ lines.line("/account/privacy", _("next.settings.ai"), _("next.settings.ai_on") if ai_allowed else _("next.settings.ai_off")) }}
+  {% if account and account.links is not none %}
+  {{ lines.line("/account/shared-links", _("next.settings.links"), _("next.settings.links_none") if not account.links else _("next.settings.links_one") if account.links == 1 else _("next.settings.links_many", count=account.links), _("next.settings.view")) }}
+  {% endif %}
+
+  <h2>{{ _("next.settings.rare") }}</h2>
+  <details class="rest">
+    <summary class="row line"><span class="info"><strong>{{ _("next.settings.all_else") }}</strong><span>{% for one in rest %}{{ _("account.nav." ~ one.key) }}{% if not loop.last %}, {% endif %}{% endfor %}</span></span><span class="act">{{ _("next.settings.open") }}</span></summary>
+    <nav aria-label="{{ _('next.settings.all_else') }}">
+      {% for one in rest %}<a href="{{ one.path }}">{{ _("account.nav." ~ one.key) }}{{ ui.icon("right") }}</a>{% endfor %}
+      <a href="{{ setup_home_path }}">{{ _("nav.setup") }}{{ ui.icon("right") }}</a>
+    </nav>
+  </details>
+</div>
+{% endblock %}
