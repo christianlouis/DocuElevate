@@ -21,8 +21,9 @@ from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegratio
 from app.services.setup_interview import GUIDED_SETUP_PATH
 from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.features import home_mode, legal_pages_enabled
-from app.utils.i18n import detect_language
+from app.utils.i18n import detect_language, translate
 from app.utils.subscription import TIERS
+from app.utils.tribe_inbox import admins as tribe_admins
 from app.utils.tribe_scope import (
     canonical_tribe_name,
     ensure_personal_scope,
@@ -31,6 +32,7 @@ from app.utils.tribe_scope import (
     shared_tribe_id,
     tribe_display_name,
 )
+from app.utils.tribe_subscriptions import PlanChangeError, billing_subscription, change_plan, move_solo_package
 from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
@@ -382,6 +384,7 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
             user_id=user_id,
             role="admin",
         )
+        move_solo_package(db, user_id, str(shared_tribe.id))
 
     journey = _journey_state(profile)
     journey["space_mode"] = body.space_mode
@@ -417,6 +420,20 @@ def save_plan(request: Request, body: PlanBody, db: DbSession) -> dict[str, Any]
         )
 
     profile = _get_or_create_profile(db, user_id)
+    package = billing_subscription(db, user_id)
+    if package is not None:
+        # The package belongs to the Tribe (#1503). Members choose nothing, admins choose the plan of the trial.
+        if user_id in tribe_admins(db, str(package.tribe_id)):
+            try:
+                change_plan(db, package, body.subscription_tier)
+            except PlanChangeError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=translate(f"tribe_plan.{exc}", detect_language(request)),
+                ) from exc
+            package.billing_cycle = body.billing_cycle
+            db.commit()
+        return _profile_to_dict(profile)
     old_tier = profile.subscription_tier or "free"
     profile.subscription_tier = body.subscription_tier
     profile.subscription_billing_cycle = body.billing_cycle

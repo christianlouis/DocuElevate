@@ -593,7 +593,10 @@ class TestPushNotificationUtility:
         mock_session.query.return_value.filter.return_value.all.return_value = [fake_device]
         mock_session.close = MagicMock()
 
-        with patch("app.utils.push_notification.SessionLocal", return_value=mock_session):
+        with (
+            patch("app.utils.push_notification.SessionLocal", return_value=mock_session),
+            patch("app.utils.notification_plan.may_push", return_value=True),
+        ):
             with patch("app.utils.push_notification.send_expo_push_notification") as mock_send:
                 mock_send.return_value = [{"status": "ok"}]
                 send_push_to_owner("user@example.com", "Processed!", "Your doc is ready.")

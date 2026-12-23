@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import InAppNotification, UserNotificationPreference, UserNotificationTarget
+from app.models import InAppNotification, NotificationPlan, UserNotificationPreference, UserNotificationTarget
+from app.utils.notification_plan import plan_of, stored_plan
 from app.utils.user_notification import USER_EVENT_LABELS
 from app.utils.user_scope import get_current_owner_id
 
@@ -37,6 +38,39 @@ def _get_owner_id(request: Request) -> str:
 
 
 CurrentOwner = Annotated[str, Depends(_get_owner_id)]
+
+
+class PlanBody(BaseModel):
+    """When and how the person hears about open questions; hours are local hours of the instance."""
+
+    digest_enabled: bool = True
+    digest_hour: int = Field(default=7, ge=0, le=23)
+    quiet_from: int | None = Field(default=None, ge=0, le=23)
+    quiet_to: int | None = Field(default=None, ge=0, le=23)
+    push_enabled: bool = True
+
+
+def _plan_body(plan: NotificationPlan) -> PlanBody:
+    return PlanBody(**{name: getattr(plan, name) for name in PlanBody.model_fields})
+
+
+@router.get("/plan")
+def get_plan(owner_id: CurrentOwner, db: DbSession) -> PlanBody:
+    """Return the person's delivery plan (#1587)."""
+    return _plan_body(plan_of(db, owner_id))
+
+
+@router.put("/plan")
+def put_plan(body: PlanBody, owner_id: CurrentOwner, db: DbSession) -> PlanBody:
+    """Store the person's delivery plan."""
+    if (body.quiet_from is None) != (body.quiet_to is None):
+        raise HTTPException(status_code=422, detail="Quiet hours need a start and an end")
+    plan = stored_plan(db, owner_id)
+    for name, value in body.model_dump().items():
+        setattr(plan, name, value)
+    db.commit()
+    return _plan_body(plan)
+
 
 # ---------------------------------------------------------------------------
 # Pydantic schemas

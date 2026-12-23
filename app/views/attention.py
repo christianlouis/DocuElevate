@@ -8,6 +8,8 @@ from app.api.review_queue import ReviewGroup, ReviewSort, review_items
 from app.config import settings
 from app.utils.agent_questions import open_questions
 from app.utils.attention import build_delivery_list, build_failed_list
+from app.utils.attention_items import later_options
+from app.utils.i18n import detect_language
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, templates
 from app.views.next_ask import ASK_PATH, next_ask_page
@@ -90,4 +92,7 @@ def review_documents(
 def agent_questions(request: Request, db: Session = Depends(get_db)) -> HTMLResponse:
     """Show the open questions of connected assistants."""
     questions = open_questions(db, get_current_owner_id(request))
-    return templates.TemplateResponse("attention/questions.html", {"request": request, "questions": questions})
+    return templates.TemplateResponse(
+        "attention/questions.html",
+        {"request": request, "questions": questions, "later": later_options(detect_language(request))},
+    )

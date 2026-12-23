@@ -23,6 +23,7 @@ from app.models import DocumentFact, FileRecord, UserNotificationPreference, Use
 from app.utils.attention_push import push_enabled
 from app.utils.document_facts import fact_to_dict
 from app.utils.i18n import translate
+from app.utils.notification_plan import digest_address, plan_of
 from app.utils.user_notification import (
     EVENT_FACT_DUE,
     _send_email_notification,
@@ -91,8 +92,11 @@ def _lead_off(db: Session, owner_id: str) -> set[str]:
     return {lead for lead, channel in LEAD_CHANNELS.items() if channel in off}
 
 
-def collect(db: Session, today: dt.date) -> dict[str, list[Reminder]]:
-    """Group the reminders that are due today by owner. Nothing is sent or marked here."""
+def collect(db: Session, today: dt.date, *, again: bool = False) -> dict[str, list[Reminder]]:
+    """Group the reminders that are due today by owner. Nothing is sent or marked here.
+
+    With *again* those that went out already are included: the daily mail (#1587) lists them as well.
+    """
     window = [today + dt.timedelta(days=offset) for offset in (7, 1, 0, -1)]
     rows = (
         db.query(DocumentFact, FileRecord)
@@ -110,7 +114,7 @@ def collect(db: Session, today: dt.date) -> dict[str, list[Reminder]]:
     grouped: dict[str, list[Reminder]] = {}
     for fact, record in rows:
         kind = _kind_for(fact.due_date, today)
-        if kind is None or getattr(fact, _COLUMN[kind]) is not None:
+        if kind is None or (not again and getattr(fact, _COLUMN[kind]) is not None):
             continue
         if kind == "7d" and fact.confidence is not None and fact.confidence < MIN_CONFIDENCE_FOR_LEAD:
             continue
@@ -195,7 +199,9 @@ def _send(db: Session, owner_id: str, items: list[Reminder]) -> None:
     title = translate(f"reminders.title_{suffix}", locale, count=count)
     detail = detail_text(items, locale)
     create_in_app_notification(owner_id=owner_id, event_type=EVENT_FACT_DUE, title=title, message=detail)
-    for config in _email_targets(db, owner_id):
+    # The daily mail lists the same dates; nobody gets two mails about them (#1587).
+    configs = [] if digest_address(db, plan_of(db, owner_id)) else _email_targets(db, owner_id)
+    for config in configs:
         try:
             _send_email_notification(config, title, detail)
         except Exception:  # noqa: BLE001 - one broken mail target must not stop the others

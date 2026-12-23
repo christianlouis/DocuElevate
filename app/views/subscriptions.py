@@ -6,11 +6,14 @@ Routes:
 """
 
 import logging
+from typing import Any
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
+from app.models import Tribe, TribeSubscription
 from app.utils.features import require_hosted_service
+from app.utils.i18n import detect_language
 from app.utils.subscription import (
     RANK_ORDER,
     TIER_ORDER,
@@ -20,6 +23,10 @@ from app.utils.subscription import (
     get_user_tier_id,
     get_user_usage,
 )
+from app.utils.tribe_inbox import admins as tribe_admins
+from app.utils.tribe_scope import tribe_display_name
+from app.utils.tribe_subscriptions import billing_subscription, describe
+from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, templates
 
 logger = logging.getLogger(__name__)
@@ -40,6 +47,25 @@ async def pricing_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+def _tribe_plan_page(request: Request, db: Session, owner_id: str, package: TribeSubscription) -> Any:
+    """Show the package of the Tribe the person works in; only its admins get the buttons (#1503)."""
+    from app.config import settings
+
+    tribe = db.get(Tribe, package.tribe_id)
+    return templates.TemplateResponse(
+        "tribe/plan.html",
+        {
+            "request": request,
+            "package": describe(db, package),
+            "trial_ends_at": package.trial_ends_at,
+            "tribe_name": tribe_display_name(tribe, owner_id, detect_language(request)) if tribe else "",
+            "tiers": get_all_tiers(db),
+            "can_manage": owner_id in tribe_admins(db, str(package.tribe_id)),
+            "can_pay": bool(settings.stripe_secret_key),
+        },
+    )
+
+
 @router.get("/account/plan", include_in_schema=False)
 @require_login
 async def my_subscription_page(request: Request, db: Session = Depends(get_db)):
@@ -47,8 +73,10 @@ async def my_subscription_page(request: Request, db: Session = Depends(get_db)):
     from app.config import settings
     from app.models import UserProfile
 
-    user = request.session.get("user") or {}
-    owner_id: str = user.get("username") or user.get("email") or user.get("sub") or ""
+    owner_id = get_current_owner_id(request) or ""
+    package = billing_subscription(db, owner_id)
+    if package is not None:
+        return _tribe_plan_page(request, db, owner_id, package)
 
     if settings.multi_user_enabled and owner_id:
         # Apply any pending changes that have become due before rendering

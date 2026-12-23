@@ -1,0 +1,70 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.notifications") }} - DocuElevate{% endblock %}
+{% block head_extra %}
+  {{ super() }}
+  <script src="/static/js/notification-plan.js" defer></script>
+{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% macro hour_select(id, name, value, empty=None) %}
+<select id="{{ id }}" name="{{ name }}" class="mt-1 block rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900">
+  {% if empty %}<option value="">{{ empty }}</option>{% endif %}
+  {% for hour in range(24) %}
+  <option value="{{ hour }}"{% if value == hour %} selected{% endif %}>{{ "%02d:00" | format(hour) }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+<div class="max-w-3xl">
+  {{ ui.page_header(_("account.nav.notifications"), subtitle=_("notification_plan.intro"), icon="fas fa-bell") }}
+  {% if plan %}
+  <form id="notification-plan" class="space-y-6" data-saved="{{ _('notification_plan.saved') }}"
+        data-error="{{ _('notification_plan.error') }}" data-pair="{{ _('notification_plan.quiet_pair') }}">
+    {% call ui.card(_("notification_plan.mail_card")) %}
+      <label class="mt-3 flex items-start gap-3" for="plan-digest">
+        <input type="checkbox" id="plan-digest" name="digest_enabled" class="mt-1 h-4 w-4"{% if plan.digest_enabled %} checked{% endif %}>
+        <span>
+          <span class="block font-medium text-gray-900">{{ _("notification_plan.digest") }}</span>
+          <span class="block text-sm text-gray-600">{{ _("notification_plan.digest_hint") }}</span>
+        </span>
+      </label>
+      <label class="mt-4 block text-sm font-medium text-gray-700" for="plan-hour">{{ _("notification_plan.hour") }}</label>
+      {{ hour_select("plan-hour", "digest_hour", plan.digest_hour) }}
+      <p class="mt-3 break-words text-sm text-gray-600">
+        {%- if not mail_ready %}{{ _("notification_plan.no_mail_server") }}
+        {%- elif address %}{{ _("notification_plan.address", address=address) }}
+        {%- else %}{{ _("notification_plan.no_address") }}{% endif -%}
+      </p>
+    {% endcall %}
+    {% call ui.card(_("notification_plan.push_card")) %}
+      <label class="mt-3 flex items-start gap-3" for="plan-push">
+        <input type="checkbox" id="plan-push" name="push_enabled" class="mt-1 h-4 w-4"{% if plan.push_enabled %} checked{% endif %}>
+        <span>
+          <span class="block font-medium text-gray-900">{{ _("notification_plan.push") }}</span>
+          <span class="block text-sm text-gray-600">{{ _("notification_plan.push_hint") }}</span>
+        </span>
+      </label>
+    {% endcall %}
+    {% call ui.card(_("notification_plan.quiet_card")) %}
+      <p class="mt-1 text-sm text-gray-600">{{ _("notification_plan.quiet_hint") }}</p>
+      <div class="mt-3 flex flex-wrap gap-6">
+        <div>
+          <label class="block text-sm font-medium text-gray-700" for="plan-quiet-from">{{ _("notification_plan.quiet_from") }}</label>
+          {{ hour_select("plan-quiet-from", "quiet_from", plan.quiet_from, _("notification_plan.quiet_off")) }}
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700" for="plan-quiet-to">{{ _("notification_plan.quiet_to") }}</label>
+          {{ hour_select("plan-quiet-to", "quiet_to", plan.quiet_to, _("notification_plan.quiet_off")) }}
+        </div>
+      </div>
+    {% endcall %}
+    <div class="flex flex-wrap items-center gap-4">
+      {{ ui.button(_("notification_plan.save"), type="submit", icon="fas fa-check") }}
+      <p role="status" class="text-sm text-gray-700"></p>
+    </div>
+    <p class="text-sm text-gray-600">{{ _("notification_plan.time_zone", zone=time_zone) }}</p>
+  </form>
+  {% endif %}
+  <p class="mt-6 text-sm"><a class="text-blue-700 underline" href="/notifications">{{ _("notification_plan.more") }}</a></p>
+</div>
+{% endblock %}
