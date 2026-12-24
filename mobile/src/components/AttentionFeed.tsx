@@ -287,6 +287,7 @@ function QuestionBubble({
         <Text style={styles.questionText} accessibilityRole="header">
           {question.text}
         </Text>
+        {question.background ? <Text style={styles.known}>{question.background}</Text> : null}
         {since && !Number.isNaN(since.getTime()) ? (
           <Text style={styles.note}>{t("attention.still_open", { date: since.toLocaleDateString(lang) })}</Text>
         ) : null}
@@ -311,8 +312,8 @@ function QuestionBubble({
             <Pressable
               key={option.key}
               style={({ pressed }) => [
-                styles.answer,
-                option.key === OPEN_WEB && styles.answerQuiet,
+                styles.option,
+                option.key === question.recommended && styles.optionBest,
                 (pressed || busy !== null) && styles.pressed,
               ]}
               disabled={busy !== null}
@@ -320,12 +321,21 @@ function QuestionBubble({
               accessibilityRole="button"
               accessibilityState={{ disabled: busy !== null, busy: busy === option.key }}
             >
-              <Text style={[styles.answerText, option.key === OPEN_WEB && styles.answerQuietText]}>
-                {option.key === OPEN_WEB && !opensWeb ? t("attention.open_document") : option.label}
-              </Text>
+              <View style={styles.optionTop}>
+                <Text style={styles.optionLabel}>
+                  {option.key === OPEN_WEB && !opensWeb ? t("attention.open_document") : option.label}
+                </Text>
+                {option.key === question.recommended ? (
+                  <Text style={styles.best}>{t("attention.recommended")}</Text>
+                ) : null}
+              </View>
+              {option.consequence ? <Text style={styles.consequence}>{option.consequence}</Text> : null}
             </Pressable>
           ))
         )}
+        {question.reason && !question.webOnly ? (
+          <Text style={styles.consequence}>{t("attention.why", { reason: question.reason })}</Text>
+        ) : null}
       </View>
 
       {fromAssistant && !question.webOnly && writing ? (
@@ -473,7 +483,32 @@ const styles = StyleSheet.create({
   },
   mineText: { fontSize: 15, color: "#fff", lineHeight: 21 },
   sending: { alignSelf: "flex-start", margin: 12 },
-  answers: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  answers: { gap: 8, marginBottom: 8 },
+  option: {
+    backgroundColor: "#fff",
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "#d1d5db",
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    minHeight: 48,
+    justifyContent: "center",
+  },
+  optionBest: { borderColor: "#1e40af", backgroundColor: "#eff6ff" },
+  optionTop: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
+  optionLabel: { flexShrink: 1, color: "#111827", fontWeight: "600", fontSize: 16 },
+  best: {
+    overflow: "hidden",
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    backgroundColor: "#1e40af",
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  consequence: { fontSize: 14, color: "#4b5563", marginTop: 2, lineHeight: 19 },
+  known: { fontSize: 14, color: "#4b5563", marginTop: 4, lineHeight: 20 },
   answer: {
     backgroundColor: "#1e40af",
     borderRadius: 22,
@@ -484,8 +519,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   answerText: { color: "#fff", fontWeight: "600", fontSize: 15 },
-  answerQuiet: { backgroundColor: "#fff" },
-  answerQuietText: { color: "#1e40af" },
   pressed: { opacity: 0.6 },
   words: { gap: 8, marginBottom: 8, alignItems: "flex-start" },
   input: {

@@ -33,6 +33,17 @@ Tap the name. If you were too quick, tap **Undo** within ten seconds.
 
 ![The question who a letter is for, with the names of the Tribe](../images/new-interface-question.webp)
 
+## Decide with cards
+
+**Decide now** on the start page shows everything that is open as cards, one below the other. Every card has one
+question, two to four answers and one sentence about what each answer does. Sometimes one answer is marked
+**Recommended**, with the reason below it.
+
+- Tap an answer: the card closes and shows your choice. **Undo** takes it back within ten seconds.
+- Not now? Skip the card until tomorrow, for three days or for a week. Nothing happens to the letter meanwhile.
+
+In the classic interface the cards are under **Decide one by one** on the card **Check documents**.
+
 ## Find a letter and pass it on
 
 Under **Find**, type a title, a sender or an amount, or tap a person. In the letter, every line with a pencil can be

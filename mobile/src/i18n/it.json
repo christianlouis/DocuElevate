@@ -251,6 +251,8 @@
     "more_on_web": "Altre opzioni sul web",
     "lists": "Tutti gli elenchi",
     "feed_empty": "Al momento non ci sono richieste per te.",
+    "recommended": "Consigliato",
+    "why": "Perché: {reason}",
     "one_more": "Poi c'è un'altra domanda.",
     "many_more": "Poi ci sono altre {count} domande.",
     "later": "Più tardi:",

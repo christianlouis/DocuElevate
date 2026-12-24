@@ -13,6 +13,7 @@ from app.utils.i18n import detect_language
 from app.utils.user_scope import get_current_owner_id
 from app.views import next_failed
 from app.views.base import APIRouter, get_db, require_login, templates
+from app.views.decisions import CARDS_PATH, decisions_context
 from app.views.next_ask import ASK_PATH, next_ask_page
 
 router = APIRouter()
@@ -24,6 +25,18 @@ def letter_questions(request: Request, db: Session = Depends(get_db)) -> Respons
     """Ask one question after the other next to the letter; the classic interface has its own lists instead."""
     page = next_ask_page(request, db)
     return page if page is not None else RedirectResponse("/", status_code=302)
+
+
+@router.get(CARDS_PATH, include_in_schema=False)
+@require_login
+def decision_cards(
+    request: Request,
+    db: Session = Depends(get_db),
+    kind: str | None = Query(default=None, max_length=20),
+    first: int | None = Query(default=None, ge=1),
+) -> HTMLResponse:
+    """Show the open questions as decision cards. Both interfaces have a page of this name with the same cards."""
+    return templates.TemplateResponse("decisions.html", decisions_context(db, request, kind, first))
 
 
 @router.get("/attention/delivery", include_in_schema=False)

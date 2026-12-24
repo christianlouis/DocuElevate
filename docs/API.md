@@ -881,6 +881,9 @@ Items that were open before this existed are created by the Celery task
 person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
 `still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
+For a decision card each option also has `consequence` (one sentence about what the answer does), and the item has
+`background` (what is known, such as sender and date), `recommended` (the `key` of one option or `null`) and `reason`
+(set whenever `recommended` is).
 `thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
 level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date,
 `first=<id>` puts one question before all others, `limit` shortens the list; `total` always counts all of them.
@@ -939,7 +942,9 @@ one-way notifiers use it; `app.utils.answer_links.issue_answer_link(db, item, re
 }
 ```
 
-Only `key`, `question` and two to four `options` are required. The answer is `201` for a new question and `200` with
+Only `key`, `question` and two to four `options` are required. An option may have a `consequence` (one
+sentence, at most 200 characters) and `"recommended": true`; at most one is recommended, together with a `reason` of the
+question. The answer is `201` for a new question and `200` with
 the existing one, including its answer, when the key was used before. With `tax_item_id` an option may carry a
 decision for that tax entry: `{"label": "Yes, for work", "tax": {"purpose": "business", "share_percent": 50}}` or
 `{"label": "No", "tax": {"counts": false}}`. It is stored when the user picks the option on the web page; no API
