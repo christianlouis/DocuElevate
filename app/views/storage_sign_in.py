@@ -1,4 +1,4 @@
-"""What people see after signing in at Dropbox, Google Drive or OneDrive: one page while it is saved, one when it failed."""
+"""What people see after signing in at Dropbox, Google Drive, OneDrive or Box: one page while it is saved, one when it failed."""
 
 from typing import Any
 from urllib.parse import urlencode
@@ -15,11 +15,17 @@ SETUP_PAGES = {
     "Dropbox": "/dropbox-setup",
     "Google Drive": "/google-drive-setup",
     "OneDrive": "/onedrive-setup",
+    "Box": "/box-setup",
 }
+#: Trying again does not help with these.
+_FINAL_REASONS = ("gone", "borrowed", "not_set_up")
 
 
-def _back_url(request: Request, db: Session, provider: str, integration_id: int | None) -> str:
+def _back_url(request: Request, db: Session, provider: str, integration_id: int | None, reason: str = "") -> str:
     """Return where to try again: the first setup while it is open, else the page of this storage."""
+    if provider == "Box" and (integration_id is None or reason in _FINAL_REASONS):
+        # Box has no page of its own; its address leads straight to the sign-in.
+        return way_back(db, get_current_owner_id(request))
     if integration_id is None:
         return SETUP_PAGES[provider]
     back = way_back(db, get_current_owner_id(request))
@@ -49,7 +55,7 @@ def failed_page(
         "request": request,
         "provider": provider,
         "reason": reason,
-        "back_url": _back_url(request, db, provider, integration_id),
+        "back_url": _back_url(request, db, provider, integration_id, reason),
     }
     return templates.TemplateResponse("storage_sign_in_failed.html", context, status_code=status_code)
 

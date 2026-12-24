@@ -38,6 +38,7 @@ from app.tasks.batch_tasks import (  # noqa: F401
 )
 from app.tasks.binder_export import build_binder, delete_expired_binders  # noqa: F401
 from app.tasks.bootstrap_admin import move_late_arrivals  # noqa: F401
+from app.tasks.box_sign_in import renew_box_sign_ins  # noqa: F401
 from app.tasks.carveout import carveout_deliver, carveout_dry_run  # noqa: F401
 from app.tasks.check_credentials import check_credentials
 from app.tasks.classify_document import classify_document_task  # noqa: F401
@@ -167,6 +168,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.letters.refresh_letters",
         "schedule": crontab(minute="7,37"),
         "options": {"expires": 1500},
+    },
+    # Box ends a sign-in that was not used for 60 days; idle ones are renewed long before.
+    "renew-box-sign-ins": {
+        "task": "app.tasks.box_sign_in.renew_box_sign_ins",
+        "schedule": crontab(hour=4, minute=20),
+        "options": {"expires": 3600},
     },
     # IMAP polling — always enabled because per-user IMAP integrations may
     # exist in the database even when no system-level IMAP hosts are configured.

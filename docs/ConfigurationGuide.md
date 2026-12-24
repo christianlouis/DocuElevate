@@ -1998,6 +1998,22 @@ For detailed setup instructions, see the [OneDrive Setup Guide](OneDriveSetup.md
 
 SharePoint uses the same Microsoft Graph API as OneDrive. See the [OneDrive Setup Guide](OneDriveSetup.md) for Azure AD app registration instructions — the same app registration can be reused for SharePoint with the `Sites.ReadWrite.All` permission.
 
+### Box
+
+People connect their own Box account under **Integrations**. This needs one app that the operator registers at Box.
+
+| **Variable**        | **Description**                                                             |
+|---------------------|-----------------------------------------------------------------------------|
+| `BOX_CLIENT_ID`     | Client ID of the Box app. Box is offered as a destination once both are set. |
+| `BOX_CLIENT_SECRET` | Client secret of the Box app                                                |
+
+For the steps at Box, see the [Box Setup Guide](BoxSetup.md).
+
+### Azure Storage
+
+Azure Storage needs no settings here. Each person enters the access data of a storage account under **Integrations**, see
+the [Azure Storage Setup Guide](AzureStorageSetup.md).
+
 ### Amazon S3
 
 | **Variable**                    | **Description**                                       |

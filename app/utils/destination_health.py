@@ -46,6 +46,7 @@ _QUOTA_HINTS = (
     "disk quota",
     "no space left",
     "over_quota",
+    "storage_limit_exceeded",
     "mailbox full",
     "(552,",
 )

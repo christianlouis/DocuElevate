@@ -136,7 +136,7 @@ flowchart LR
 | | Supported |
 |---|---|
 | **Sources** | Scan-to-mail and [mailboxes (IMAP)](docs/howto/EmailIngestion.md), [SFTP from the scanner](docs/howto/SftpScannerIntake.md), [watched folders](docs/howto/WatchedFolderSetup.md), web upload, [iOS app](docs/MobileApp.md), [Chrome and Edge extension](docs/BrowserExtension.md), [command line](docs/CLIGuide.md), [REST API](docs/API.md), [import from Paperless-ngx](docs/howto/PaperlessImport.md) |
-| **Destinations** | Dropbox, Google Drive, OneDrive, SharePoint, iCloud Drive, Nextcloud, WebDAV, Amazon S3, FTP, SFTP, Rclone, e-mail, Paperless-ngx, Notion |
+| **Destinations** | Dropbox, Google Drive, OneDrive, SharePoint, Box, iCloud Drive, Nextcloud, WebDAV, Amazon S3, Azure Storage, FTP, SFTP, Rclone, e-mail, Paperless-ngx, Notion |
 | **AI** | OpenAI, Azure OpenAI, Anthropic, Google Gemini, OpenRouter, Portkey, LiteLLM, or your own models through Ollama and OpenAI-compatible servers |
 | **OCR** | Tesseract (local, the default), EasyOCR (local), RapidOCR (local, for phone photos), Azure Document Intelligence, Mistral, Google Document AI, AWS Textract |
 | **For agents** | [Companion files in Markdown](docs/howto/AgentCompanionFiles.md) next to each PDF, a read-only [MCP server](docs/MCP.md), API tokens with limited scopes |

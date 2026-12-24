@@ -16,6 +16,7 @@ from app.views.ask_archive import router as ask_archive_router
 from app.views.attention import router as attention_router
 from app.views.audit_logs import router as audit_logs_router
 from app.views.backup import router as backup_router
+from app.views.box import router as box_router  # Box sign-in
 from app.views.branding import router as branding_router
 from app.views.calendar_feed import router as calendar_feed_router  # Calendar subscription (#1526)
 from app.views.context_profile import router as context_profile_router  # Context profile (#1579)
@@ -95,6 +96,7 @@ router.include_router(attention_router)
 router.include_router(answer_link_router)  # Answer one question from a link, without sign-in (#1586)
 router.include_router(status_router)
 router.include_router(onedrive_router)
+router.include_router(box_router)
 router.include_router(dropbox_router)
 router.include_router(google_drive_router)
 router.include_router(license_router)  # Include the license router

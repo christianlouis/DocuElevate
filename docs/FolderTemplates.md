@@ -38,7 +38,7 @@ destination. DocuElevate reads the names of the folders there, says what it reco
 - Nothing changes until you accept. Existing files stay where they are.
 - The check also runs once after you add a destination, and only speaks up when it has a suggestion.
 - Only folder names are read, no files. The names are not stored, not logged and not sent to an AI.
-- Works for Dropbox, OneDrive, WebDAV, Nextcloud, Amazon S3 and SFTP. Servers in a private network are refused.
+- Works for Dropbox, OneDrive, Box, WebDAV, Nextcloud, Amazon S3, Azure Storage and SFTP. Servers in a private network are refused.
 - API: `POST /api/integrations/{id}/folder-structure` for the check, and
   `PUT /api/integrations/{id}/folder-template` with `{"folder": "..."}` to accept a template.
 
@@ -56,7 +56,7 @@ Operators can list all destinations with a fixed year with `python -m app.servic
 - **Time zone:** the year and month are taken in the instance time zone, `REMINDER_TIME_ZONE` (default
   `Europe/Berlin`). A document received at 23:59 on 31 December Berlin time still counts for that year.
 - **Which destinations:** Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive (field *folder*), Amazon S3
-  (field *folder prefix*), OneDrive and SharePoint (field *folder path*), and the global Dropbox folder
+  and Azure Storage (field *folder prefix*), OneDrive, Box and SharePoint (field *folder path*), and the global Dropbox folder
   (`DROPBOX_FOLDER`). Google Drive uses a folder ID and has no templates.
 - **Unknown placeholders** such as `{Person}` are refused when the destination is saved, with a message that lists
   the supported ones.

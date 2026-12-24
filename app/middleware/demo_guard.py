@@ -11,7 +11,7 @@ from app.utils.demo import is_demo_user
 _READ = {"GET", "HEAD", "OPTIONS"}
 _ALLOWED_PREFIXES = ("/demo/",)
 # Reads that would open a connection to a provider or hand out a credential.
-_DENIED_READ_PREFIXES = ("/dropbox", "/google-drive", "/onedrive", "/api/qr-auth", "/api/webhooks")
+_DENIED_READ_PREFIXES = ("/dropbox", "/google-drive", "/onedrive", "/box-", "/api/qr-auth", "/api/webhooks")
 
 
 def _denied(method: str, path: str) -> bool:

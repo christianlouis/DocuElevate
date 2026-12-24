@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 # ``remote_path`` or ``endpoint_url`` count as well.
 _LOCATION_WORDS = frozenset(
     {
+        "account",
         "folder",
         "path",
         "prefix",

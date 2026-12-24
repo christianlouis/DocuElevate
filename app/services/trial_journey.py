@@ -24,6 +24,7 @@ from app.models import (
     UserIntegration,
     UserProfile,
 )
+from app.utils.box_client import box_configured
 from app.utils.tribe_subscriptions import TRIAL, billing_subscription, take_package_back
 
 #: Entry of the journey state with the Tribe that was founded in this setup.
@@ -34,6 +35,7 @@ _STORAGES: tuple[tuple[str, str, str], ...] = (
     ("dropbox", "Dropbox", IntegrationType.DROPBOX),
     ("google_drive", "Google Drive", IntegrationType.GOOGLE_DRIVE),
     ("onedrive", "OneDrive", IntegrationType.ONEDRIVE),
+    ("box", "Box", IntegrationType.BOX),
 )
 
 
@@ -91,6 +93,8 @@ def _is_offered(storage: str) -> bool:
         )
     if storage == "google_drive":
         return bool(settings.google_drive_client_id and settings.google_drive_client_secret)
+    if storage == "box":
+        return box_configured()
     return bool(settings.onedrive_client_id and settings.onedrive_client_secret)
 
 
@@ -148,6 +152,8 @@ async def start_sign_in(request: Request, db: Session, owner_id: str, storage: s
     integration_id = _waiting_destination(request, db, owner_id, storage)
     if storage == "google_drive":
         return f"/google-drive-auth-start?integration_id={integration_id}"
+    if storage == "box":
+        return f"/box-setup?integration_id={integration_id}"
     if storage == "dropbox":
         from app.api.dropbox import start_dropbox_oauth
 

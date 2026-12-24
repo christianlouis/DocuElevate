@@ -148,6 +148,8 @@ Several cloud storage integrations include their own guided configuration pages 
 | Google Drive | `/google-drive-setup` | [GoogleDriveSetup.md](GoogleDriveSetup.md) |
 | OneDrive / SharePoint | `/onedrive-setup` | [OneDriveSetup.md](OneDriveSetup.md) |
 | Amazon S3 | Configured via settings | [AmazonS3Setup.md](AmazonS3Setup.md) |
+| Box | Per person, `/integrations` | [BoxSetup.md](BoxSetup.md) |
+| Azure Storage | Per person, `/integrations` | [AzureStorageSetup.md](AzureStorageSetup.md) |
 
 These pages are accessed **after** the main Setup Wizard is complete and are independent wizard flows specific to each integration.
 

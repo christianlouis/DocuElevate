@@ -1612,6 +1612,23 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    # Storage Providers - Box
+    "box_client_id": {
+        "category": "Storage Providers",
+        "description": "Client ID of the Box app people sign in with to connect their own Box account",
+        "type": "string",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "box_client_secret": {
+        "category": "Storage Providers",
+        "description": "Client secret of the Box app",
+        "type": "string",
+        "sensitive": True,
+        "required": False,
+        "restart_required": False,
+    },
     # Storage Providers - SharePoint
     "sharepoint_client_id": {
         "category": "Storage Providers",
