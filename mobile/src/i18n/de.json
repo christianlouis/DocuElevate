@@ -376,6 +376,8 @@
     "ask_paused_text": "Neu verbinden: {count}",
     "ask_setup": "Leg dein eigenes Konto an",
     "ask_setup_text": "Du nutzt noch das Startpasswort.",
+    "ask_payments": "Gehören Zahlung und Beleg zusammen?",
+    "ask_payments_text": "Vorschläge für {year}: {count}",
     "left": "Noch {count} Fragen",
     "last": "Die letzte Frage",
     "why_name_in_address": "In der Anschrift steht „{value}“.",

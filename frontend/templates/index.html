@@ -187,7 +187,7 @@
     </form>
     {% else %}
     {% set is_setup = task.key == "setup" %}
-    <article id="start-task-{{ task.key }}"
+    <article id="start-task-{{ task.key }}{% if task.key == 'payments' %}-{{ task.year }}{% endif %}"
              class="relative flex items-start gap-3 rounded-lg bg-white p-4 shadow transition hover:shadow-md focus-within:ring-2 focus-within:ring-blue-500"
              {% if is_setup %}x-data="startChecklist({{ 'true' if checklist.server_state else 'false' }}, {{ 'true' if others_done else 'false' }})" x-show="!hidden"{% endif %}>
       <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full {% if task.key == 'review' %}bg-red-50 text-red-600 dark:text-red-300{% else %}bg-indigo-50 text-indigo-600 dark:text-indigo-300{% endif %}">
@@ -198,8 +198,8 @@
           {# The link covers the whole card (after:inset-0), so the card is one click target. #}
           <a href="{{ task.path }}" class="after:absolute after:inset-0 after:content-[''] focus:outline-none"
              {% if is_setup and not setup_wizard_open and next_step and next_step.key == "result" %}@click="resultOpened()"{% endif %}>
-            {%- if task.key == "tax" -%}
-              {{ _("start.task.tax", year=task.year) }}
+            {%- if task.year -%}
+              {{ _("start.task." ~ task.key, year=task.year) }}
             {%- else -%}
               {{ _("start.task." ~ task.key) }}
             {%- endif -%}

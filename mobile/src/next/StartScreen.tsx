@@ -120,11 +120,11 @@ function StartScreen() {
         {data.cards.map((card) => {
           const more = card.more ? counted("next.more", card.more) : "";
           const text = card.count
-            ? t(`next.ask_${card.key}_text`, { count: String(card.count) })
+            ? t(`next.ask_${card.key}_text`, { count: String(card.count), year: card.title })
             : [card.title, more].filter(Boolean).join(" · ");
           return (
             <Pressable
-              key={card.key}
+              key={card.key + card.path}
               style={styles.card}
               onPress={() => openCard(card)}
               accessibilityRole="button"
