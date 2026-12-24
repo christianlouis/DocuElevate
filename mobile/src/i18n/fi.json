@@ -178,7 +178,9 @@
     "back_login": "Takaisin kirjautumiseen",
     "capabilities_failed": "Palvelimen asetuksia ei voitu ladata. Tarkista palvelimen osoite ja yritä uudelleen.",
     "disabled": "Tälle palvelimelle ei voi rekisteröityä.",
-    "smtp_unavailable": "Rekisteröityminen ei ole mahdollista, koska sähköpostin lähetystä ei ole määritetty palvelimella."
+    "smtp_unavailable": "Rekisteröityminen ei ole mahdollista, koska sähköpostin lähetystä ei ole määritetty palvelimella.",
+    "invite_code": "Kutsukoodi",
+    "invite_code_hint": "Uuteen tiliin tarvitaan tällä hetkellä koodi. Anna saamasi koodi."
   },
   "onboarding": {
     "title": "Ota tilisi käyttöön",

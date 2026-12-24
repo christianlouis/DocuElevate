@@ -6,7 +6,8 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { useTribes } from "../context/TribeContext";
 import { useFolderSource, type FolderView } from "../context/FolderSourceContext";
 import { displayName, totalBytes, type FolderEntry, type RejectedFile, type SyncProgress } from "../services/folderSource";
@@ -26,6 +27,7 @@ function progressLabel(progress: SyncProgress): string {
 
 /** What the running scan is doing: a line while reading the folder, then a bar with counts and the current file. */
 function FolderProgress({ folder: { progress, waiting, scanned } }: { folder: FolderView }) {
+  const styles = useStyles();
   if (!progress) {
     if (waiting) return <Text style={styles.hint}>{t("folder.waiting")}</Text>;
     return (
@@ -67,6 +69,7 @@ const REJECTED_ROWS = 10;
 
 /** Files the server refuses, each with the reason. */
 function RejectedFiles({ files }: { files: RejectedFile[] }) {
+  const styles = useStyles();
   if (files.length === 0) return null;
   return (
     <View>
@@ -87,6 +90,8 @@ function RejectedFiles({ files }: { files: RejectedFile[] }) {
 
 /** One picked folder: progress, first-scan selection, last result and its actions. */
 function FolderSection({ folder }: { folder: FolderView }) {
+  const styles = useStyles();
+  const { accent } = useColors();
   const source = useFolderSource();
   // Everything found is selected until the user unticks it.
   const [deselected, setDeselected] = useState<Set<string>>(new Set());
@@ -120,7 +125,7 @@ function FolderSection({ folder }: { folder: FolderView }) {
         <Text style={styles.folderName} numberOfLines={1}>
           {displayName(folder.name)}
         </Text>
-        {folder.busy ? <ActivityIndicator size="small" color="#1e40af" /> : null}
+        {folder.busy ? <ActivityIndicator size="small" color={accent} /> : null}
       </View>
       {folder.busy ? <FolderProgress folder={folder} /> : null}
       {folder.pending ? (
@@ -146,7 +151,7 @@ function FolderSection({ folder }: { folder: FolderView }) {
                   <Ionicons
                     name={isSelected(entry) ? "checkbox" : "square-outline"}
                     size={20}
-                    color="#1e40af"
+                    color={accent}
                   />
                   <Text style={styles.rowLabel} numberOfLines={1}>
                     {entry.path}
@@ -205,6 +210,8 @@ function FolderSection({ folder }: { folder: FolderView }) {
 }
 
 export function FolderSourceCard() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { available, folders, add } = useFolderSource();
   const { chosen } = useTribes();
   if (!available) return null;
@@ -216,7 +223,7 @@ export function FolderSourceCard() {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Ionicons name="folder-open-outline" size={22} color="#1e40af" />
+        <Ionicons name="folder-open-outline" size={22} color={accent} />
         <Text style={styles.title}>{t("folder.title")}</Text>
       </View>
       {folders.length === 0 ? (
@@ -234,7 +241,7 @@ export function FolderSourceCard() {
             <FolderSection key={folder.id} folder={folder} />
           ))}
           <Pressable style={styles.addRow} onPress={pick} accessibilityRole="button">
-            <Ionicons name="add-circle-outline" size={20} color="#1e40af" />
+            <Ionicons name="add-circle-outline" size={20} color={accent} />
             <Text style={styles.link}>{t("folder.add")}</Text>
           </Pressable>
         </>
@@ -243,7 +250,7 @@ export function FolderSourceCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   card: {
     marginBottom: 16,
     padding: 14,
@@ -269,7 +276,7 @@ const styles = StyleSheet.create({
   list: { maxHeight: 220 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
   rowLabel: { flex: 1, fontSize: 13, color: "#111827" },
-  button: { backgroundColor: "#1e40af", borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  button: { backgroundColor: accent, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
   buttonDisabled: { opacity: 0.5 },
   buttonLabel: { color: "#fff", fontWeight: "600" },
   result: { fontSize: 13, color: "#065f46" },
@@ -277,9 +284,9 @@ const styles = StyleSheet.create({
   progress: { gap: 6 },
   progressCount: { fontSize: 14, fontWeight: "600", color: "#111827" },
   track: { height: 8, borderRadius: 4, backgroundColor: "#e5e7eb", overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: "#1e40af" },
+  fill: { height: 8, borderRadius: 4, backgroundColor: accent },
   progressFile: { fontSize: 12, color: "#4b5563" },
   links: { flexDirection: "row", gap: 16, flexWrap: "wrap" },
-  link: { fontSize: 13, color: "#1e40af", fontWeight: "600" },
+  link: { fontSize: 13, color: accent, fontWeight: "600" },
   error: { fontSize: 12, color: "#b91c1c" },
-});
+}));

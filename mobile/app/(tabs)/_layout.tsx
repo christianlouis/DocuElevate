@@ -9,17 +9,19 @@
 import { Tabs, useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
-import { View } from "react-native";
+import { View, type ColorValue } from "react-native";
+import { BrandMark } from "../../src/components/BrandMark";
 import { InterfaceNotice } from "../../src/components/InterfaceNotice";
 import { usePushNotifications } from "../../src/hooks/usePushNotifications";
 import { useAuth } from "../../src/context/AuthContext";
 import { AttentionProvider, useAttention } from "../../src/context/AttentionContext";
+import { useBrand } from "../../src/context/BrandContext";
 import { FolderSourceProvider } from "../../src/context/FolderSourceContext";
 import { useInterface } from "../../src/context/InterfaceContext";
 import { TribeProvider } from "../../src/context/TribeContext";
 import { useShare } from "../../src/context/ShareContext";
 import { useLocale, t } from "../../src/i18n";
-import { BackButton, palette, ProfileButton } from "../../src/next/ui";
+import { BackButton, ProfileButton } from "../../src/next/ui";
 
 export default function TabLayout() {
   const { isAuthenticated, user } = useAuth();
@@ -43,9 +45,14 @@ const NEXT_ONLY = ["start", "tribe", "ask", "letters"];
 const WITH_BACK = ["ask", "letters", "attention", "profile"];
 
 type TabOptions = React.ComponentProps<typeof Tabs.Screen>["options"];
+type HeaderTitle = string | typeof BrandHeader;
 type IconName = keyof typeof Ionicons.glyphMap;
 
-function tab(title: string, icon: IconName, headerTitle = title): TabOptions {
+function BrandHeader({ tintColor }: { tintColor?: ColorValue }) {
+  return <BrandMark color={tintColor} />;
+}
+
+function tab(title: string, icon: IconName, headerTitle: HeaderTitle = title): TabOptions {
   return {
     title,
     tabBarLabel: title,
@@ -61,6 +68,8 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
   const router = useRouter();
   const segments = useSegments() as string[];
   const isNew = name === "next";
+  const { name: productName, logoUri, colors } = useBrand();
+  const palette = colors.next;
   const screen = segments[1] ?? "index";
 
   // The interface changed while the app is open: leave a screen that belongs to the other one.
@@ -81,16 +90,18 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
   // Subscribe to language changes so tab labels re-render when the language is switched.
   useLocale();
 
+  // The built-in look keeps the title of the system.
+  const brandTitle = productName || logoUri ? BrandHeader : "DocuElevate";
   const options: Record<string, TabOptions> = {
     index: isNew
       ? tab(t("next.tab_add"), "add-circle", t("next.add_long"))
-      : tab(t("tabs.upload"), "cloud-upload-outline", "DocuElevate"),
+      : tab(t("tabs.upload"), "cloud-upload-outline", brandTitle),
     files: isNew
       ? tab(t("next.tab_find"), "search-outline")
       : tab(t("tabs.files"), "document-text-outline", t("files.title")),
     attention: { ...tab(t("tabs.attention"), "notifications-outline"), tabBarBadge: total > 0 ? total : undefined },
     profile: tab(t("tabs.profile"), "person-circle-outline"),
-    start: tab(t("next.tab_post"), "mail-open-outline", "DocuElevate"),
+    start: tab(t("next.tab_post"), "mail-open-outline", brandTitle),
     tribe: tab(t("next.tab_tribe"), "people-outline"),
     // Reached from other screens only
     ask: { title: t("next.tab_post") },
@@ -110,10 +121,10 @@ function TabsWithAttention({ isAuthenticated }: { isAuthenticated: boolean }) {
         // The new screens lead from one to the next, so "back" has to follow the way that was taken.
         {...(isNew && { backBehavior: "history" as const })}
         screenOptions={({ route }) => ({
-          tabBarActiveTintColor: isNew ? palette.blue : "#1e40af",
+          tabBarActiveTintColor: isNew ? palette.blue : colors.accent,
           tabBarInactiveTintColor: isNew ? palette.muted : "#9ca3af",
           tabBarStyle: { borderTopColor: "#e5e7eb", backgroundColor: "#ffffff" },
-          headerStyle: { backgroundColor: isNew ? "#ffffff" : "#1e40af" },
+          headerStyle: { backgroundColor: isNew ? "#ffffff" : colors.accent },
           headerTintColor: isNew ? palette.ink : "#ffffff",
           headerTitleStyle: { fontWeight: "700" },
           ...(isNew && {

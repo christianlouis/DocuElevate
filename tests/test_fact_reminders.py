@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import DocumentFact, FileRecord, UserNotificationPreference, UserNotificationTarget
+from app.models import Branding, DocumentFact, FileRecord, UserNotificationPreference, UserNotificationTarget
 from app.utils import fact_reminders
 from app.utils.fact_reminders import collect, detail_text, instance_now, send_due_reminders
 from app.utils.tribe_scope import ensure_document_scope
@@ -128,6 +128,14 @@ def test_push_has_counts_only_while_mail_has_details(db_session: Session, channe
     mail_text = channels["mail"].call_args.args[2]
     assert "Stromrechnung" in mail_text and "Stadtwerke" in mail_text and "42.00 EUR" in mail_text
     assert "/upcoming" in mail_text
+
+
+def test_push_text_uses_the_own_name_of_the_instance(db_session: Session, channels: dict[str, MagicMock]) -> None:
+    db_session.add(Branding(scope="instance", product_name="Acme Archive"))
+    _fact(db_session, _file(db_session), 0)
+    send_due_reminders(db_session, NOW)
+    body = channels["push"].call_args.kwargs["body"]
+    assert "Open Acme Archive for details" in body and "DocuElevate" not in body
 
 
 def test_lists_five_and_counts_the_rest(db_session: Session, channels: dict[str, MagicMock]) -> None:

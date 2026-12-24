@@ -25,6 +25,7 @@ export default function SignupScreen() {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [pending, setPending] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,7 +59,8 @@ export default function SignupScreen() {
       !capabilities.smtp_configured ||
       !accepted ||
       password !== confirm ||
-      password.length < 8
+      password.length < 8 ||
+      (capabilities.invite_code_required && !inviteCode.trim())
     ) {
       setError(t("signup.invalid"));
       return;
@@ -78,6 +80,7 @@ export default function SignupScreen() {
         accept_privacy: true,
         terms_version: capabilities.terms_version,
         privacy_version: capabilities.privacy_version,
+        ...(capabilities.invite_code_required && { invite_code: inviteCode.trim() }),
       });
       if (result.email_verification_required) setPending(true);
       else router.replace("/(auth)/login");
@@ -133,6 +136,18 @@ export default function SignupScreen() {
           />
           {signupUnavailable ? (
             <ErrorBox message={t(capabilities.smtp_configured ? "signup.disabled" : "signup.smtp_unavailable")} />
+          ) : null}
+          {capabilities?.invite_code_required ? (
+            <View style={styles.code}>
+              <LabeledInput
+                label={t("signup.invite_code")}
+                value={inviteCode}
+                onChangeText={setInviteCode}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Text style={styles.hint}>{t("signup.invite_code_hint")}</Text>
+            </View>
           ) : null}
           <LabeledInput
             label={t("signup.email")}
@@ -200,5 +215,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, padding: 24, justifyContent: "center", gap: 16 },
   title: { fontSize: 28, fontWeight: "700", color: colors.text, marginBottom: 4 },
   text: { fontSize: 16, lineHeight: 23, color: "#374151" },
+  code: { gap: 6 },
+  hint: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
   legalRow: { flexDirection: "row", justifyContent: "center", gap: 8 },
 });

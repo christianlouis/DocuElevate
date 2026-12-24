@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import React, { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { TribeNote } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
 import { useAttention } from "../context/AttentionContext";
@@ -13,7 +14,7 @@ import api from "../services/api";
 import { webUrl } from "../utils/webLinks";
 import { answers } from "./answers";
 import type { StartCard, StartData } from "./types";
-import { Button, counted, guarded, LoadError, Loading, palette, Paper, personColor, useScreenData } from "./ui";
+import { Button, counted, guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
 
 /** Work lists that the app has itself; every other card opens its page on the web. */
 const LISTS: Record<string, string> = { review: "review", delivery: "delivery", failed: "failed" };
@@ -30,6 +31,8 @@ function heading({ greeting_name: name, letters, open_total: open }: StartData):
 }
 
 function StartScreen() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { baseUrl } = useAuth();
   const { refresh } = useAttention();
@@ -163,7 +166,7 @@ function StartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ next: palette }) => ({
   screen: { flex: 1, backgroundColor: "#fff" },
   sky: { backgroundColor: palette.sky, paddingTop: 30, paddingBottom: 20, paddingHorizontal: 12, alignItems: "center" },
   heading: { color: palette.ink, fontSize: 31, lineHeight: 37, fontWeight: "700", letterSpacing: -1, textAlign: "center" },
@@ -221,6 +224,6 @@ const styles = StyleSheet.create({
   cardText: { flex: 1 },
   cardTitle: { color: palette.ink, fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
   cardMore: { color: palette.muted, fontSize: 15, marginTop: 3 },
-});
+}));
 
 export default guarded("start", StartScreen);

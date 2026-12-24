@@ -15,6 +15,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { TribeNote } from "../components/TribeChoice";
 import { useTribes } from "../context/TribeContext";
 import type { FileRecord } from "../services/api";
@@ -67,6 +68,8 @@ function statusStyle(status: string): StatusStyle {
 const PAGE_SIZE = 20;
 
 export default function FilesScreen() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const router = useRouter();
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -222,7 +225,7 @@ export default function FilesScreen() {
   if (loading && files.length === 0) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1e40af" />
+        <ActivityIndicator size="large" color={accent} />
       </View>
     );
   }
@@ -292,7 +295,7 @@ export default function FilesScreen() {
         }
         ListFooterComponent={
           hasMore && files.length > 0 ? (
-            <ActivityIndicator color="#1e40af" style={{ marginVertical: 16 }} />
+            <ActivityIndicator color={accent} style={{ marginVertical: 16 }} />
           ) : undefined
         }
       />
@@ -309,6 +312,7 @@ function FileRow({
   lang: string;
   onPress: (file: FileRecord) => void;
 }) {
+  const { accent } = useColors();
   // Search results carry no processing status; they are indexed documents.
   const style = file.processing_status ? statusStyle(file.processing_status.status) : null;
   const label = style ? t(style.labelKey) : "";
@@ -327,7 +331,7 @@ function FileRow({
       <Ionicons
         name={style?.icon ?? "document-text-outline"}
         size={22}
-        color={style?.color ?? "#1e40af"}
+        color={style?.color ?? accent}
         style={rowStyles.icon}
       />
       <View style={rowStyles.info}>
@@ -353,7 +357,7 @@ function FileRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   container: { flex: 1, backgroundColor: "#f9fafb" },
   list: { flex: 1 },
   listContent: { padding: 16, paddingTop: 0 },
@@ -392,7 +396,7 @@ const styles = StyleSheet.create({
   },
   errorText: { color: "#374151", fontSize: 15, textAlign: "center", marginBottom: 16, lineHeight: 21 },
   retryButton: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 8,
     paddingHorizontal: 24,
     paddingVertical: 10,
@@ -406,7 +410,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: 32,
   },
-});
+}));
 
 const rowStyles = StyleSheet.create({
   row: {

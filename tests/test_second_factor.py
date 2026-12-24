@@ -5,6 +5,7 @@ import json
 import re
 import time
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import cbor2
@@ -112,6 +113,13 @@ def multi_user(monkeypatch):
     monkeypatch.setattr(settings, "rate_limiting_enabled", False)
 
 
+@pytest.fixture(autouse=True)
+def standing_clock(monkeypatch):
+    """Authenticator codes change every 30 seconds. A test that runs across such a moment would fail by chance."""
+    now = time.time()
+    monkeypatch.setattr(second_factor, "time", SimpleNamespace(time=lambda: now))
+
+
 @pytest.fixture
 def app(db_session):
     """The real routes with sessions, also those that only exist when sign-in is switched on."""
@@ -155,7 +163,7 @@ def _signed_in(client: TestClient) -> bool:
 
 
 def _code(secret: str, offset: int = 0) -> str:
-    return second_factor.totp_code(secret, int(time.time()) // second_factor.PERIOD + offset)
+    return second_factor.totp_code(secret, int(second_factor.time.time()) // second_factor.PERIOD + offset)
 
 
 def _switch_on(client: TestClient) -> tuple[str, list[str]]:

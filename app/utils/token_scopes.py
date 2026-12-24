@@ -107,6 +107,7 @@ APP_ROUTES: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
     (frozenset(methods.split(",")), re.compile(pattern))
     for methods, pattern in (
         ("GET", r"/api/mobile/whoami"),
+        ("GET", r"/api/branding"),
         ("POST", r"/api/mobile/register-device"),
         ("DELETE", r"/api/mobile/devices/\d+"),
         ("GET", r"/api/onboarding/status"),

@@ -16,6 +16,7 @@ import {
 } from "../utils/attention";
 import type { LettersData, Mark, QuestionsData, StartData, TribeData } from "../next/types";
 import { mapQuestions, type QuestionList } from "../utils/conversation";
+import { mapLook, NO_LOOK, type Look } from "../utils/brand";
 import { mapTribeChoice, NO_CHOICE, type TribeChoice } from "../utils/tribes";
 import type { MetadataPatch } from "../utils/metadata";
 import { ApiError } from "./apiError";
@@ -60,6 +61,8 @@ export interface WhoAmIResponse {
 export interface AuthCapabilities {
   local_signup: boolean;
   smtp_configured: boolean;
+  /** New accounts need a code of the operator; older servers omit it. */
+  invite_code_required?: boolean;
   terms_version: string;
   privacy_version: string;
   terms_url: string;
@@ -322,7 +325,7 @@ class DocuElevateAPI {
     return capabilities;
   }
 
-  async signup(data: LegalConsent & { email: string; username: string; display_name?: string; password: string; password_confirm: string }): Promise<SignupResponse> {
+  async signup(data: LegalConsent & { email: string; username: string; display_name?: string; password: string; password_confirm: string; invite_code?: string }): Promise<SignupResponse> {
     return this.request("POST", "/api/auth/signup", { body: data, public: true });
   }
 
@@ -404,6 +407,17 @@ class DocuElevateAPI {
     return mapTribeChoice(
       await this.request("PUT", "/api/tribes/active", { body: { tribe_id: id }, headers: { "Accept-Language": lang } })
     );
+  }
+
+  /** The look for this Tribe, null for all. The built-in one on older servers. */
+  async getLook(tribeId: string | null): Promise<Look> {
+    try {
+      const headers = tribeId ? { [TRIBE_HEADER]: tribeId } : undefined;
+      return mapLook(await this.request("GET", "/api/branding", { headers, allTribes: true }));
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return NO_LOOK;
+      throw err;
+    }
   }
 
   // -------------------------------------------------------------------------

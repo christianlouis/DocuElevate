@@ -178,7 +178,9 @@
     "back_login": "Torna all'accesso",
     "capabilities_failed": "Impossibile caricare le impostazioni del server. Controlla l'indirizzo e riprova.",
     "disabled": "La registrazione non è disponibile su questo server.",
-    "smtp_unavailable": "La registrazione non è disponibile perché l'e-mail non è configurata."
+    "smtp_unavailable": "La registrazione non è disponibile perché l'e-mail non è configurata.",
+    "invite_code": "Codice d'invito",
+    "invite_code_hint": "Al momento ti serve un codice per creare un account. Inserisci quello che hai ricevuto."
   },
   "onboarding": {
     "title": "Configura il tuo account",

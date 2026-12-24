@@ -178,7 +178,9 @@
     "back_login": "Volver a iniciar sesión",
     "capabilities_failed": "No se pudo cargar la configuración del servidor. Comprueba la dirección e inténtalo de nuevo.",
     "disabled": "El registro no está disponible en este servidor.",
-    "smtp_unavailable": "El registro no está disponible porque el correo no está configurado."
+    "smtp_unavailable": "El registro no está disponible porque el correo no está configurado.",
+    "invite_code": "Código de invitación",
+    "invite_code_hint": "Por ahora necesitas un código para crear una cuenta. Introduce el que te han dado."
   },
   "onboarding": {
     "title": "Configura tu cuenta",

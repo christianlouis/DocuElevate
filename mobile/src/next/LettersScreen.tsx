@@ -2,13 +2,14 @@
 
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, Text, View } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { TribeNote } from "../components/TribeChoice";
 import { useLocale, t } from "../i18n";
 import api from "../services/api";
 import { userMessage } from "../utils/errors";
 import type { LettersData } from "./types";
-import { guarded, LoadError, Loading, palette, Paper, personColor, useScreenData } from "./ui";
+import { guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
 
 type Row = LettersData["letters"][number];
 
@@ -18,6 +19,8 @@ function LettersScreen() {
 }
 
 function Compartment({ person }: { person: string }) {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { lang } = useLocale();
   const load = useCallback(() => api.getLetters(person), [person]);
@@ -97,7 +100,7 @@ function Compartment({ person }: { person: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ next: palette }) => ({
   screen: { flex: 1, backgroundColor: "#fff" },
   head: { paddingHorizontal: 20, paddingVertical: 24 },
   heading: { fontSize: 32, fontWeight: "800", letterSpacing: -1 },
@@ -117,6 +120,6 @@ const styles = StyleSheet.create({
   text: { flex: 1 },
   title: { color: palette.ink, fontSize: 17, fontWeight: "600" },
   small: { color: palette.muted, fontSize: 15, marginTop: 2 },
-});
+}));
 
 export default guarded("letters", LettersScreen);

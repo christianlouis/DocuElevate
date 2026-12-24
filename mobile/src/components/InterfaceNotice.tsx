@@ -1,11 +1,13 @@
 /** Says on the previous screens that a new one crashed, and offers to try again (#1759). */
 
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { themed } from "../context/BrandContext";
 import { useInterface } from "../context/InterfaceContext";
 import { t } from "../i18n";
 
 export function InterfaceNotice() {
+  const styles = useStyles();
   const { crashed, retry } = useInterface();
   const [closed, setClosed] = useState(false);
   if (!crashed || closed) return null;
@@ -25,7 +27,7 @@ export function InterfaceNotice() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   card: {
     position: "absolute",
     left: 12,
@@ -46,5 +48,5 @@ const styles = StyleSheet.create({
   text: { color: "#374151", fontSize: 15, lineHeight: 21, marginTop: 4 },
   buttons: { flexDirection: "row", flexWrap: "wrap", gap: 20, marginTop: 6 },
   button: { minHeight: 44, justifyContent: "center" },
-  link: { color: "#1e40af", fontSize: 16, fontWeight: "600" },
-});
+  link: { color: accent, fontSize: 16, fontWeight: "600" },
+}));

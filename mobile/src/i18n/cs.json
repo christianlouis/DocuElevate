@@ -178,7 +178,9 @@
     "back_login": "Zpět k přihlášení",
     "capabilities_failed": "Nastavení serveru se nepodařilo načíst. Zkontrolujte adresu serveru a zkuste to znovu.",
     "disabled": "Registrace na tomto serveru není dostupná.",
-    "smtp_unavailable": "Registrace není dostupná, protože není nastaveno odesílání e-mailů."
+    "smtp_unavailable": "Registrace není dostupná, protože není nastaveno odesílání e-mailů.",
+    "invite_code": "Kód pozvánky",
+    "invite_code_hint": "K založení nového účtu je teď potřeba kód. Zadejte ten, který jste dostali."
   },
   "onboarding": {
     "title": "Nastavení účtu",

@@ -207,12 +207,15 @@ def _send(db: Session, owner_id: str, items: list[Reminder]) -> None:
         except Exception:  # noqa: BLE001 - one broken mail target must not stop the others
             logger.warning("Reminder mail failed for one target")
     if push_enabled(db, owner_id, EVENT_FACT_DUE):
+        from app.utils.branding import brand_for_owner, named
         from app.utils.push_notification import send_push_to_owner
 
+        with named(brand_for_owner(db, owner_id)):  # the text says "Open DocuElevate"
+            body = translate(f"reminders.push_{suffix}", locale, count=count)
         send_push_to_owner(
             owner_id=owner_id,
             title=title,
-            body=translate(f"reminders.push_{suffix}", locale, count=count),
+            body=body,
             data={"event_type": EVENT_FACT_DUE},
         )
 

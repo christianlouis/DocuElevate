@@ -178,7 +178,9 @@
     "back_login": "Terug naar inloggen",
     "capabilities_failed": "De serverinstellingen konden niet worden geladen. Controleer het serveradres en probeer het opnieuw.",
     "disabled": "Je kunt je op deze server niet registreren.",
-    "smtp_unavailable": "Je kunt je niet registreren omdat de server niet is ingesteld om e-mails te versturen."
+    "smtp_unavailable": "Je kunt je niet registreren omdat de server niet is ingesteld om e-mails te versturen.",
+    "invite_code": "Uitnodigingscode",
+    "invite_code_hint": "Voor een nieuw account heb je op dit moment een code nodig. Voer de code in die je hebt gekregen."
   },
   "onboarding": {
     "title": "Je account instellen",
