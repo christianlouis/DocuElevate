@@ -672,6 +672,9 @@ GET /api/search?q=invoice&document_type=Invoice&tags=amazon&text_quality=high&so
 }
 ```
 
+If the search server does not answer, the response is `503 Service Unavailable` with a `Retry-After` header (in seconds).
+An empty `results` list therefore means that nothing was found, or that search is switched off on this server.
+
 ### Saved Searches
 
 Saved searches allow users to save and reuse filter combinations. Each user can store up to 50 saved searches.
@@ -3357,6 +3360,17 @@ Each token is prefixed with `de_` for easy identification. Only a SHA-256 hash
 is stored server-side; the plaintext is returned exactly once at creation time.
 
 Usage tracking records when each token was last used and from which IP address.
+
+### Scan apps
+
+Upload-only passwords for `/dav` (WebDAV) and `/paperless` (the upload part of the Paperless-ngx API), see
+[Scan apps and WebDAV](howto/ScanApps.md). Tokens with the scope `upload` or `*` work at both addresses too.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/scan-apps` | Addresses to enter and the caller's connections, without passwords |
+| `POST` | `/api/scan-apps` | Create a connection (`{"name": "Phone"}`); the `password` is returned only here. 409 beyond 20 connections |
+| `DELETE` | `/api/scan-apps/{id}` | Remove a connection; it stops working at once |
 
 ### Token scopes
 

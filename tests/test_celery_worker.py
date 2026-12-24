@@ -181,21 +181,19 @@ class TestCeleryWorkerConfig:
 
     def test_register_settings_reload_signal_called(self):
         """Test that register_settings_reload_signal is called at module load."""
+        worker = _reload_celery_worker()  # a first import inside the patch would count as a second call
         with (
             patch("app.tasks.check_credentials.check_credentials.apply_async"),
             patch("app.utils.settings_sync.register_settings_reload_signal") as mock_reg,
         ):
-            import app.celery_worker
-
-            importlib.reload(app.celery_worker)
+            importlib.reload(worker)
             mock_reg.assert_called_once()
 
     def test_check_credentials_apply_async_called(self):
         """Test that check_credentials.apply_async is called at module load."""
+        worker = _reload_celery_worker()  # a first import inside the patch would count as a second call
         with patch("app.tasks.check_credentials.check_credentials.apply_async") as mock_apply:
-            import app.celery_worker
-
-            importlib.reload(app.celery_worker)
+            importlib.reload(worker)
             mock_apply.assert_called_once_with(countdown=10)
 
 

@@ -236,3 +236,31 @@ def test_concurrent_requests_respect_rate_limit():
     # Document that rate limiting tracks requests per identifier
     # and enforces limits across concurrent requests
     assert settings.rate_limiting_enabled is True
+
+
+@pytest.mark.unit
+def test_requests_are_answered_and_still_limited_while_redis_is_down():
+    """A Redis failover must not turn rate-limited routes into errors (#902)."""
+    from unittest.mock import patch
+
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+    from slowapi.errors import RateLimitExceeded
+    from starlette.middleware.sessions import SessionMiddleware
+
+    from app.middleware.rate_limit import create_limiter, get_rate_limit_exceeded_handler
+
+    with patch("app.middleware.rate_limit.settings.rate_limiting_enabled", True):
+        limiter = create_limiter(redis_url="redis://127.0.0.1:1/0")
+    app = FastAPI()
+    app.add_middleware(SessionMiddleware, secret_key="test-only")
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, get_rate_limit_exceeded_handler())
+
+    @app.get("/limited")
+    @limiter.limit("2/minute")
+    def limited(request: Request) -> dict[str, bool]:
+        return {"ok": True}
+
+    client = TestClient(app)
+    assert [client.get("/limited").status_code for _ in range(3)] == [200, 200, 429]

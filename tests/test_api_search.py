@@ -387,6 +387,7 @@ class TestMeilisearchSearchDocuments:
 
         assert result["results"] == []
         assert result["total"] == 0
+        assert result["unavailable"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -415,6 +416,17 @@ class TestSearchAPIEndpoint:
         assert data["total"] == 1
         assert data["query"] == "invoice"
         assert len(data["results"]) == 1
+
+    def test_search_endpoint_says_when_the_search_is_down(self, client):
+        """An outage must not look like "no such document" (#902)."""
+        with patch("app.utils.meilisearch_client.get_meilisearch_client") as get_client:
+            get_client.return_value.get_index.side_effect = RuntimeError("connection refused")
+            get_client.return_value.create_index.side_effect = RuntimeError("connection refused")
+            response = client.get("/api/search?q=invoice")
+
+        assert response.status_code == 503
+        assert response.headers["Retry-After"] == "60"
+        assert get_client.call_args.kwargs["timeout"] == 10
 
     def test_search_endpoint_missing_query(self, client):
         """GET /api/search without q returns 422."""

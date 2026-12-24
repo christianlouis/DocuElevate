@@ -81,13 +81,17 @@ def _escape_filter_value(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def get_meilisearch_client(timeout: int | None = None) -> Any | None:
+# A search server that vanished must not hold up a worker or a request without end.
+_DEFAULT_TIMEOUT_SECONDS = 60
+_SEARCH_TIMEOUT_SECONDS = 10
+
+
+def get_meilisearch_client(timeout: int = _DEFAULT_TIMEOUT_SECONDS) -> Any | None:
     """Return a configured Meilisearch client, or None if unavailable/disabled.
 
     Args:
-        timeout: Optional request timeout in seconds. Without it the client waits
-            as long as the server takes, which is fine for workers but not for a
-            page that must still render when Meilisearch does not answer.
+        timeout: Request timeout in seconds. The default suits workers; a page that
+            must still render when Meilisearch does not answer passes a shorter one.
     """
     try:
         import meilisearch
@@ -97,11 +101,9 @@ def get_meilisearch_client(timeout: int | None = None) -> Any | None:
         if not settings.enable_search:
             return None
 
-        kwargs: dict[str, Any] = {"url": settings.meilisearch_url}
+        kwargs: dict[str, Any] = {"url": settings.meilisearch_url, "timeout": timeout}
         if settings.meilisearch_api_key:
             kwargs["api_key"] = settings.meilisearch_api_key
-        if timeout is not None:
-            kwargs["timeout"] = timeout
 
         client = meilisearch.Client(**kwargs)
         return client
@@ -431,7 +433,7 @@ def search_documents(
     matching_strategy: str | None = None,
     page: int = 1,
     per_page: int = 20,
-    timeout: int | None = None,
+    timeout: int = _SEARCH_TIMEOUT_SECONDS,
 ) -> dict:
     """Search documents in Meilisearch.
 
@@ -454,11 +456,11 @@ def search_documents(
             Meilisearch's fallback behavior.
         page: 1-based page number.
         per_page: Results per page (max 100).
-        timeout: Optional request timeout in seconds for this search.
+        timeout: Request timeout in seconds for this search.
 
     Returns:
         Dict with keys: results, total, page, pages, query.
-        Returns empty results dict on any error.
+        On any error the results are empty and ``unavailable`` is true.
     """
     empty: dict = {
         "results": [],
@@ -470,7 +472,7 @@ def search_documents(
         "sort_order": sort_order,
     }
 
-    client = get_meilisearch_client() if timeout is None else get_meilisearch_client(timeout=timeout)
+    client = get_meilisearch_client(timeout=timeout)
     if client is None:
         return empty
 
@@ -557,4 +559,4 @@ def search_documents(
 
     except Exception as exc:
         logger.warning(f"Meilisearch search failed for query '{query}': {exc}")
-        return empty
+        return {**empty, "unavailable": True}

@@ -18,7 +18,7 @@ See docs/ConfigurationGuide.md and docs/API.md for configuration and usage.
 
 import logging
 import time
-from typing import Callable
+from typing import Any, Callable
 
 from fastapi import HTTPException, Request, status
 from limits import RateLimitItem, parse
@@ -28,6 +28,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 
 from app.config import settings
+from app.utils.celery_redis_backend import is_redis_backend
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +61,13 @@ def get_identifier(request: Request) -> str:
     ip = get_remote_address(request)
     logger.debug(f"Rate limiting by IP: {ip}")
     return ip
+
+
+def _storage_options(redis_url: str | None) -> dict[str, Any]:
+    """Keep a Redis server that vanished from holding up requests."""
+    if not is_redis_backend(redis_url):
+        return {}
+    return {"socket_connect_timeout": 2, "socket_timeout": 2}
 
 
 def create_limiter(redis_url: str = None, enabled: bool = True) -> Limiter:
@@ -99,6 +107,10 @@ def create_limiter(redis_url: str = None, enabled: bool = True) -> Limiter:
         key_func=get_identifier,
         default_limits=["100/minute"],
         storage_uri=storage_uri,
+        storage_options=_storage_options(redis_url),
+        # During a Redis failover each process counts for itself, instead of answering every
+        # rate-limited request with an error (#902).
+        in_memory_fallback_enabled=True,
         strategy="fixed-window",  # Can be: fixed-window, moving-window, or fixed-window-elastic-expiry
         enabled=True,
     )
@@ -132,7 +144,9 @@ def _get_auth_limiter() -> FixedWindowRateLimiter:
     """Return the shared limiter for auth endpoints (Redis when configured, else in-memory)."""
     global _auth_limiter
     if _auth_limiter is None:
-        _auth_limiter = FixedWindowRateLimiter(storage_from_string(settings.redis_url or "memory://"))
+        _auth_limiter = FixedWindowRateLimiter(
+            storage_from_string(settings.redis_url or "memory://", **_storage_options(settings.redis_url))
+        )
     return _auth_limiter
 
 

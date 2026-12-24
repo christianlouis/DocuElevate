@@ -52,6 +52,7 @@ nav:
       - Own Mail Address: howto/InboundMail.md
       - Your Address at Online Shops: howto/ShopMailAddress.md
       - Durable Bulk Uploads: BulkUploads.md
+      - Scan Apps and WebDAV: howto/ScanApps.md
       - Mobile Scanning: howto/MobileScanning.md
       - Missing Pages and Rescans: howto/MissingPagesAndRescans.md
       - Carve-out (copies per person): howto/CarveOut.md
