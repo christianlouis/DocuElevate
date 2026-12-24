@@ -84,7 +84,7 @@ class TestPage:
         assert "Set up a scanner" in html
         assert 'href="/setup/scanner"' in html
         assert "Connect a mailbox" in html
-        for text in ("Scan a stack", "Forward a mail", "ben@sonntag.example", "old@sonntag.example", "anna.sonntag"):
+        for text in ("Scan a stack", "Forward an email", "ben@sonntag.example", "old@sonntag.example", "anna.sonntag"):
             assert text not in html
 
     def test_with_a_mailbox_the_page_says_where_to_send_the_scan(self, client, db_session, tribe):
@@ -100,7 +100,7 @@ class TestPage:
         monkeypatch.setattr("app.services.inbound_addresses.shared_secret", lambda: "s" * 40)
         with signed_in(client, "anna"):
             html = client.get(PATH).text
-        assert "Your own mail address" in html
+        assert "Your own email address" in html
         assert 'href="/account/mail-address"' in html
 
         mailbox(db_session, "post@sonntag.example")

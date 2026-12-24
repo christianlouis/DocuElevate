@@ -27,6 +27,8 @@ from app.utils.vector_index import QdrantVectorIndex  # noqa: E402
 QUESTIONS = 50
 HITS = 10
 MIN_SHARE = 0.8
+# One document with millions of characters would hold up the drill for many minutes.
+MAX_CHARACTERS = 200_000
 # Measured in production on 2026-12-24: 124 million tokens in 219,643 chunks for 363.6 million characters,
 # with text-embedding-3-small, 600 tokens per chunk and 80 tokens of overlap.
 TOKENS_PER_CHARACTER = 0.341
@@ -54,20 +56,25 @@ def main(limit: int = 300, usd_per_million: float = 0.02) -> int:
     )[0]
     if not documents:
         sys.exit("The database has no documents with text")
-    ids = [row.id for row in db.query(FileRecord.id).filter(*has_text)]
+    ids = [
+        row.id for row in db.query(FileRecord.id).filter(*has_text, func.length(FileRecord.ocr_text) <= MAX_CHARACTERS)
+    ]
+    print(f"{documents - len(ids)} of {documents} documents are too long for the sample", flush=True)
     chosen = random.sample(ids, min(limit, len(ids)))
     index = QdrantVectorIndex()
 
     chunks = read = 0
     questions: list[tuple[int, str, str]] = []
     started = time.monotonic()
-    for file_id in chosen:
+    for number, file_id in enumerate(chosen, 1):
         record = db.get(FileRecord, file_id)
         chunks += index.index_document(record)
         read += len(record.ocr_text)
         if summary := summary_of(record):
             questions.append((file_id, record.owner_id, summary))
         db.expunge_all()
+        if number % 50 == 0:
+            print(f"  {number} documents, {chunks} chunks, {time.monotonic() - started:.0f} s", flush=True)
     seconds = max(time.monotonic() - started, 0.001)
 
     questions = questions[:QUESTIONS]

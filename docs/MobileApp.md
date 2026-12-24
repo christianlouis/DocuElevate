@@ -406,8 +406,9 @@ When a user selects a language on mobile the choice is:
 
 ### Adding a new language
 
-1. Create a new translation file in `mobile/src/i18n/` (e.g. `pt.json` for Portuguese)
-2. Copy the structure from `en.json` and translate all values
+1. Choose the language code, for example `pt` for Portuguese
+2. Create `mobile/src/i18n/pt.json` with `python scripts/translate_texts.py --mobile --languages pt --apply` (see
+   [Filling the Other Languages](InternationalizationGuide.md#filling-the-other-languages))
 3. Import the new file in `mobile/src/i18n/index.ts`
 4. Add it to the `translations` object and `getSupportedLanguages()` array
 

@@ -256,14 +256,64 @@ format_number(1234.56, "en")                # → "1,234.56"
    "du" instead of "Sie". A test fails when it is missing.
 3. Use `{{ _("your.new.key") }}` in templates or `translate("your.new.key", locale)` in Python
 
-That's it. An external automation script picks up new keys in `en.json` and propagates
-translations to all other language files. Apart from German, you never need to touch the
-non-English JSON files manually — the translate-and-sync pipeline takes care of it.
+That's it. The other languages are filled before a release with `scripts/translate_texts.py`, see the
+next section. Apart from German, you never need to touch the non-English JSON files manually.
 
-A synced file must not contain control characters (the remains of a broken `\u` escape, for
+A translation file must not contain control characters (the remains of a broken `\u` escape, for
 example "Bild wählen" followed by an invisible character and `06`). `tests/test_i18n.py` fails
-in CI when one arrives, so the sync cannot be merged with it. If a damaged text is there anyway,
-the app ignores it and shows the English one. Delete the damaged key and let the sync fill it again.
+in CI when one arrives, so it cannot be merged. If a damaged text is there anyway,
+the app ignores it and shows the English one. Delete the damaged key and run the script again.
+
+### Filling the Other Languages
+
+English and German are written by hand. All other languages are filled by a script in this repository.
+It does not run by itself: whoever cuts a minor or major release starts it before the release, so the
+time and the cost stay in our hands.
+
+```bash
+python scripts/translate_texts.py            # what is missing per language, and the cost; no AI call
+
+export TRANSLATION_API_KEY=...               # key for an OpenAI-compatible service
+export TRANSLATION_BASE_URL=https://...      # default: https://api.openai.com/v1
+python scripts/translate_texts.py --languages fr,nl --prefix front. --apply   # start with a slice
+python scripts/translate_texts.py --apply --max-cost 10                       # then everything
+pytest tests/test_i18n.py tests/test_translate_texts.py -q --no-cov
+```
+
+| Option | Meaning |
+|--------|---------|
+| `--languages fr,nl` | Only these languages. `en` and `de` are refused. |
+| `--prefix front.` | Only keys that start with this |
+| `--limit 50` | At most this many texts per language |
+| `--changed` | Also renew texts whose English original changed since the translation. Without it, existing translations are never touched. |
+| `--copies` | Also translate texts that somebody filled in with the English original. A text counts as a copy when the German one differs. |
+| `--mobile` | The texts of the iPhone app (`mobile/src/i18n/`) instead of the web pages. Default: the languages the app already has. |
+| `--max-cost 1` | Stop at this many US dollars (default 1). Start again to continue. |
+| `--model`, `--price IN OUT` | Another model and its price per million tokens |
+| `--workers 4` | Requests at the same time (default 4) |
+| `--check` | Exit with 1 while texts are missing |
+
+What the script takes care of:
+
+- It sends only the texts of `en.json` and `de.json` and existing translations, never documents.
+- It drops an answer that loses a placeholder, a line break or the names "DocuElevate" and "Tribe", or that is
+  damaged or written in another language. It asks once more for those texts; what still fails is listed and stays English.
+- It saves each finished batch, so an interrupted run continues where it stopped.
+- `translation_state.json` keeps a fingerprint of the English text behind each translation. `--changed` uses it.
+
+**Who notices when texts are missing:** nothing breaks, the page shows the English text. The first command above
+is part of the release steps in `AGENTS.md`, so the missing texts are seen before each minor and major release.
+
+**Filled so far (December 2026):** French, Spanish, Italian, Portuguese, Dutch, Polish, Czech, Danish, Swedish,
+Finnish, Ukrainian, Arabic and Korean are complete. The other languages show English where a text is missing.
+
+**Quality (December 2026):** the default model (`gpt-6-luna`) wrote the texts, and a stronger one
+(`gpt-6.3-astra`) rated 520 random texts from those 13 languages: 74 % can be published as they are, 20 % have a
+small flaw, and 5.6 % have a clear error, mostly a wrong meaning for a short label or grammar with numbers. The
+errors found were corrected. Nobody who speaks these languages has checked the rest. In a direct comparison
+`gpt-6.1-terra` was about as good at ten times the price.
+
+Before December 2026 a job outside this repository did this work. Its last run was on 2026-03-16.
 
 ### AI Fallback Translation
 
