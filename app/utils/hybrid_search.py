@@ -92,8 +92,8 @@ def _words(text: str) -> set[str]:
 def _cents(text: str) -> set[int]:
     """Read amounts in German and English notation, e.g. ``1.234,56``, ``1,234.56`` and ``89``."""
     amounts = set()
-    for number in _NUMBER_RE.findall(text):
-        number = number.strip(".,")
+    for found in _NUMBER_RE.findall(text):
+        number = found.strip(".,")
         if not number or len(number) > _MAX_AMOUNT_LENGTH:
             continue
         separator = max(number.rfind("."), number.rfind(","))
