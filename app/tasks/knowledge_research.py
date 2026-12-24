@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
+from sqlalchemy import func
 from sqlalchemy.exc import OperationalError
 
 from app.celery_app import celery
@@ -670,6 +671,7 @@ def _synthesize(
     model: str,
 ) -> dict[str, Any]:
     from app.api.knowledge import _cited_sources
+    from app.services.archive_questions import header_fields
     from app.utils.ai_provider import get_ai_provider
 
     synthesis_evidence, truncated = _bounded_synthesis_evidence(evidence)
@@ -682,6 +684,7 @@ def _synthesize(
             "title": records[file_id].document_title,
             "filename": records[file_id].original_filename,
             "source_url": f"/files/{file_id}",
+            **header_fields(records[file_id]),
             "match_source": "exhaustive_research",
         }
         for file_id in cited_document_ids
@@ -785,13 +788,16 @@ def run_knowledge_research(self: Any, job_id: str) -> dict[str, Any]:
             job.error = None
             db.commit()
             accessible_ids = [int(value) for value in json.loads(job.accessible_file_ids_json)]
-            # Owners may have turned AI processing off after the job was queued.
+            # Owners may have turned AI processing off or raised the protection level after the job was queued.
             from app.utils.ai_consent import ai_enabled_file_condition
+            from app.utils.protection import LEVEL_E
 
             allowed_ids = {
                 row[0]
                 for row in db.query(FileRecord.id).filter(
-                    FileRecord.id.in_(accessible_ids), ai_enabled_file_condition(db)
+                    FileRecord.id.in_(accessible_ids),
+                    func.coalesce(FileRecord.protection_level, "") != LEVEL_E,
+                    ai_enabled_file_condition(db),
                 )
             }
             accessible_ids = [file_id for file_id in accessible_ids if file_id in allowed_ids]

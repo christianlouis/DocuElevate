@@ -1,0 +1,48 @@
+{# Ask questions about the whole archive, new interface (#478). ask-archive.js fills the templates. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("ask_archive.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/next/ask-archive.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim">
+  <h1>{{ _("ask_archive.title") }}</h1>
+  {% if not ai_enabled %}
+  <p>{{ _("ask_archive.ai_off") }}</p>
+  <p><a class="primary" href="/account/privacy">{{ _("ask_archive.ai_settings") }}</a> <a class="textbtn" href="/files">{{ _("ask_archive.to_search") }}</a></p>
+  {% else %}
+  <p>{{ _("ask_archive.intro") }}</p>
+  <div id="ask-archive">
+    <div data-log aria-live="polite"></div>
+    <form data-form class="question">
+      <label for="ask-archive-question" class="sr-only">{{ _("ask_archive.label") }}</label>
+      <textarea id="ask-archive-question" name="question" rows="2" maxlength="4000" required placeholder="{{ _('ask_archive.placeholder') }}">{{ question }}</textarea>
+      <button type="submit" class="primary" data-send>{{ _("ask_archive.send") }}</button>
+      <button type="button" class="textbtn" data-new hidden>{{ ui.icon("undo", 20) }}{{ _("ask_archive.new") }}</button>
+    </form>
+    <div data-examples class="examples">
+      <h2>{{ _("ask_archive.examples") }}</h2>
+      {% for number in (1, 2, 3) %}
+      <button type="button" class="textbtn" data-example>{{ _("ask_archive.example_" ~ number) }}</button>
+      {% endfor %}
+    </div>
+    <p class="small">{{ _("ask_archive.privacy") }}</p>
+    <template data-turn>
+      <article class="turn-of-talk">
+        <h2 data-question></h2>
+        <p data-answer></p>
+        <button type="button" class="textbtn" data-stop hidden>{{ _("ask_archive.stop") }}</button>
+        <p class="small" data-note hidden></p>
+        <section data-sources hidden>
+          <h3>{{ _("ask_archive.sources") }}</h3>
+          <ol data-list></ol>
+        </section>
+      </article>
+    </template>
+    <template data-source>
+      <li><a class="row" target="_blank" rel="noopener"><span class="tag" data-number></span><span class="info"><strong data-title></strong><span data-details></span></span>{{ ui.icon("right", 18) }}</a></li>
+    </template>
+  </div>
+  {% include "components/ask_archive_texts.html" %}
+  {% endif %}
+</div>
+{% endblock %}
+{% block js %}{% if ai_enabled %}<script src="/static/js/ask-archive.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

@@ -292,10 +292,3 @@ class TestProfileAndAdminApi:
         assert exc.value.status_code == 403
         with patch("app.utils.user_scope.get_current_owner_id", return_value="other"):
             require_ai_for_request(req, db_session)
-
-    def test_knowledge_results_drop_owners_with_ai_off(self, db_session, owners):
-        from app.api.knowledge import _results_allowing_ai
-
-        results = [{"document_id": owners["a"]}, {"document_id": owners["b"]}, {"document_id": None}]
-        kept = _results_allowing_ai(db_session, results)
-        assert [r["document_id"] for r in kept] == [owners["b"]]

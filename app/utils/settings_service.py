@@ -3337,8 +3337,8 @@ SETTING_METADATA = {
     "feature_document_chat": {
         "category": "Feature Flags",
         "description": (
-            "Show the document chat and research mode on the search page. Plain search and the knowledge "
-            "search API are not affected. Default: False."
+            "Show the page /ask, where people ask questions about their whole archive. Each question costs AI "
+            "calls. Search and the knowledge search API are not affected. Default: False."
         ),
         "type": "boolean",
         "sensitive": False,

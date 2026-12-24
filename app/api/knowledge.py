@@ -5,7 +5,7 @@ import json
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -21,7 +21,8 @@ from app.database import get_db
 from app.models import FileRecord, FileShare, KnowledgeResearchJob
 from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_consent import ai_enabled_file_condition, ai_owner_scope, require_ai_for_request
-from app.utils.features import require_feature
+from app.utils.features import feature_availability, require_feature
+from app.utils.protection import LEVEL_E
 from app.utils.similarity import embedding_signature
 from app.utils.token_scopes import is_limited_token
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id
@@ -31,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 # Bump whenever retrieval, reduction, or synthesis semantics change so a
 # deployment cannot serve answers produced by an older research algorithm.
-_RESEARCH_CACHE_VERSION = 7
+_RESEARCH_CACHE_VERSION = 8
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -44,6 +45,8 @@ _RESEARCH_QUESTION_RE = re.compile(
 _METADATA_CANDIDATE_LIMIT = 250
 _METADATA_EXCERPT_CHARS = 2_400
 _RESEARCH_DOCUMENT_LIMIT = 50
+_RESEARCH_JOBS_AT_ONCE = 3
+_RESEARCH_LOST_AFTER = timedelta(minutes=15)
 _RAG_PROMPT_EXCERPT_BUDGET = 60_000
 _KEYWORD_SCOPE_BATCH_SIZE = 5_000
 _RESEARCH_QUERY_STOPWORDS = {
@@ -186,6 +189,8 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
         apply_owner_filter(
             db.query(FileRecord.id, FileRecord.filehash, func.length(FileRecord.ocr_text)).filter(
                 FileRecord.is_duplicate.is_(False),
+                FileRecord.superseded_at.is_(None),
+                func.coalesce(FileRecord.protection_level, "") != LEVEL_E,
                 ai_enabled_file_condition(db),
                 FileRecord.ocr_text.isnot(None),
                 func.length(func.trim(FileRecord.ocr_text)) > 0,
@@ -244,6 +249,24 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
     if active is not None:
         return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=_research_job_payload(active))
 
+    # Each job reads up to hundreds of documents with AI, so one account cannot start any number at once.
+    # A job older than its time limit was lost with its worker and must not block new ones.
+    running = (
+        db.query(KnowledgeResearchJob.id)
+        .filter(
+            KnowledgeResearchJob.owner_id == owner_id,
+            KnowledgeResearchJob.state.in_(("queued", "running")),
+            KnowledgeResearchJob.cancel_requested.is_(False),
+            KnowledgeResearchJob.created_at >= datetime.now(timezone.utc) - _RESEARCH_LOST_AFTER,
+        )
+        .count()
+    )
+    if running >= _RESEARCH_JOBS_AT_ONCE:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Other questions of this account are still being researched. Please wait for them.",
+        )
+
     job = KnowledgeResearchJob(
         id=str(uuid.uuid4()),
         owner_id=owner_id,
@@ -285,17 +308,6 @@ def _queue_research_job(request: Request, body: KnowledgeChatRequest, db: Sessio
             detail="Document research queue is unavailable",
         ) from exc
     return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=_research_job_payload(job))
-
-
-def _results_allowing_ai(db: Session, results: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Drop passages from documents whose owner has AI processing turned off (e.g. shared files)."""
-    ids = {int(result["document_id"]) for result in results if result.get("document_id") is not None}
-    if not ids:
-        return results
-    allowed = {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(ids), ai_enabled_file_condition(db))}
-    return [
-        result for result in results if result.get("document_id") is not None and int(result["document_id"]) in allowed
-    ]
 
 
 def _require_enabled() -> None:
@@ -714,6 +726,19 @@ def _rag_research_results(
     }
 
 
+def _header_lines(result: dict[str, Any]) -> str:
+    """Return the known header data of a source, one line each."""
+    lines = [
+        ("Date", result.get("date")),
+        ("Sender", result.get("sender")),
+        ("Recipient", result.get("recipient")),
+        ("Type", result.get("type")),
+        ("Amounts", "; ".join(result.get("amounts") or [])),
+        ("Summary", result.get("summary")),
+    ]
+    return "".join(f"{name}: {str(value)[:600]}\n" for name, value in lines if value)
+
+
 def _rag_messages(
     body: KnowledgeChatRequest,
     results: list[dict[str, Any]],
@@ -735,6 +760,7 @@ def _rag_messages(
             f"SOURCE [{number}]\n"
             f"Title: {label}\n"
             f"Filename: {result.get('filename') or ''}\n"
+            f"{_header_lines(result)}"
             f"Document URL: {result.get('source_url') or ''}\n"
             f"Excerpt:\n{excerpt}"
         )
@@ -750,7 +776,10 @@ def _rag_messages(
         "copies, and expense bundles that share dates, booking references, order numbers, or the same event. State "
         "what was counted and the deduplication key. "
         "Never describe a result as corpus-complete when COVERAGE says truncated=true; in that case use wording "
-        "such as 'at least' or 'among the retrieved evidence'. Answer in the user's language."
+        "such as 'at least' or 'among the retrieved evidence'. When the user wants to see documents, list each fitting "
+        "one on its own line with date, sender and amount, newest first, and leave out sources that do not fit. "
+        "Start with the answer itself, keep it short, and write plain text without Markdown. "
+        f"Today is {date.today().isoformat()}. Answer in the user's language."
     )
     messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
     messages.extend({"role": message.role, "content": message.content} for message in body.history[-12:])
@@ -789,37 +818,46 @@ def _cited_sources(answer: str, sources: list[dict[str, Any]]) -> list[dict[str,
 @router.post("/chat", dependencies=[Depends(require_feature("document_chat"))])
 @require_login
 def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSession) -> Any:
-    """Answer a question from owner-scoped document evidence with citations."""
+    """Answer a question from the documents the caller may open, with citations.
+
+    Documents whose owner objected to AI and documents of protection level E are never used.
+    """
+    from app.services.archive_questions import ANALYSIS, LOOKUP, QuestionPlan, find_evidence, plan_question
+    from app.utils.ai_provider import get_ai_provider
+
     require_ai_for_request(request, db)
     if _is_research_question(body.message):
         return _queue_research_job(request, body, db)
-    retrieval_query = _rag_retrieval_query(body)
-    search_result = _search_knowledge(
-        request,
-        KnowledgeSearchRequest(
-            query=retrieval_query,
-            limit=body.limit,
-            score_threshold=body.score_threshold,
-        ),
-        db,
-    )
-    results = _results_allowing_ai(db, search_result["results"])
-    coverage = {
-        "strategy": "focused_answer",
-        "evidence_documents": len(results),
-        "truncated": False,
-    }
+    available = feature_availability()
+    if not (available.search or available.similarity):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Search is switched off")
+
     model = settings.rag_chat_model or settings.ai_model or settings.openai_model
+    owner_id = get_current_owner_id(request)
+
+    def complete(messages: list[dict[str, str]], use_model: str = model) -> str:
+        db.rollback()  # gives the connection back while the AI works
+        with ai_owner_scope(owner_id):
+            return get_ai_provider().chat_completion(messages=messages, model=use_model, temperature=0)
+
+    plan = plan_question(
+        body.message,
+        [message.content for message in body.history if message.role == "user"],
+        QuestionPlan(LOOKUP, (_research_keyword_query(body.message),)),
+        lambda messages: complete(messages, settings.rag_query_planner_model or model),
+    )
+    if plan.kind == ANALYSIS:
+        return _queue_research_job(request, body, db)
+
+    evidence = find_evidence(request, db, plan, _rag_retrieval_query(body), body.limit, body.score_threshold)
+    results = evidence.results
     sources = [
         {
             "number": number,
-            "document_id": result["document_id"],
-            "title": result.get("title"),
-            "filename": result.get("filename"),
-            "source_url": result.get("source_url"),
-            "score": result.get("score"),
-            "match_source": result.get("match_source"),
-            "excerpt": str(result.get("text") or "")[:600],
+            **{key: result[key] for key in ("document_id", "title", "filename", "source_url", "date", "sender")},
+            "score": result["score"],
+            "match_source": result["match_source"],
+            "excerpt": str(result["text"] or "")[:600],
         }
         for number, result in enumerate(results, start=1)
     ]
@@ -829,18 +867,11 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
             "model": model,
             "retrieved_count": 0,
             "sources": [],
-            "coverage": coverage,
+            "coverage": evidence.coverage,
         }
 
     try:
-        from app.utils.ai_provider import get_ai_provider
-
-        with ai_owner_scope(get_current_owner_id(request)):
-            answer = get_ai_provider().chat_completion(
-                messages=_rag_messages(body, results, coverage),
-                model=model,
-                temperature=0,
-            )
+        answer = complete(_rag_messages(body, results, evidence.coverage))
     except Exception as exc:
         logger.exception("Document chat completion failed: %s", exc)
         raise HTTPException(
@@ -853,7 +884,7 @@ def chat_with_knowledge(request: Request, body: KnowledgeChatRequest, db: DbSess
         "model": model,
         "retrieved_count": len(results),
         "sources": _cited_sources(answer, sources),
-        "coverage": coverage,
+        "coverage": evidence.coverage,
     }
 
 

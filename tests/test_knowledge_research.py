@@ -11,7 +11,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.knowledge import _research_cache_is_complete, _research_job_payload
-from app.models import KnowledgeResearchJob
+from app.models import FileRecord, KnowledgeResearchJob
 from app.tasks.knowledge_research import (
     _bounded_synthesis_evidence,
     _candidate_ids,
@@ -613,7 +613,7 @@ def test_model_call_retries_transient_failures_without_unbounded_loop():
 
 
 def test_synthesis_returns_only_sources_cited_by_model():
-    record = SimpleNamespace(document_title="Invoice", original_filename="invoice.pdf")
+    record = FileRecord(id=7, document_title="Invoice", original_filename="invoice.pdf")
     prompts = []
 
     def complete(**kwargs):
@@ -644,7 +644,7 @@ def test_synthesis_returns_only_sources_cited_by_model():
 
 
 def test_synthesis_regenerates_answers_with_invented_citation_markers():
-    record = SimpleNamespace(document_title="Ticket", original_filename="ticket.pdf")
+    record = FileRecord(id=7, document_title="Ticket", original_filename="ticket.pdf")
     responses = iter(["Five trips plus another trip [0].", "Five proven trips [1]."])
     provider = SimpleNamespace(chat_completion=lambda **_kwargs: next(responses))
 

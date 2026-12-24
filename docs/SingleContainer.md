@@ -49,7 +49,7 @@ On start the container prints which features are on and off.
   with the same search term. The document list then looks for every word in name, title and recognised text
   directly in the database.
 - With `VECTOR_INDEX_ENABLED=false`, the similarity dashboard, similar documents, near-duplicate finder
-  and knowledge chat are hidden. Chat also requires `FEATURE_DOCUMENT_CHAT=true`.
+  are hidden. The page **Ask your archive** requires `FEATURE_DOCUMENT_CHAT=true` and at least one of the two indexes.
 - With an empty `GOTENBERG_URL`, open **Upload** and choose a PDF or a JPEG, PNG, TIFF, GIF, BMP or WebP image.
   The worker converts images to PDF locally with Pillow before OCR. Each page of a multipage TIFF
   becomes a separate page in the same PDF.

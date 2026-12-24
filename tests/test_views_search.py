@@ -37,27 +37,14 @@ class TestSearchPage:
         assert 'id="search-results"' in response.text
         assert "/api/search" in response.text
 
-    def test_search_page_without_vectors_keeps_keyword_search(self, client: TestClient) -> None:
-        """Omit knowledge controls and requests even when the chat feature itself is enabled."""
-        with patch("app.config.settings.vector_index_enabled", False):
-            response = client.get("/search")
-        assert response.status_code == 200
-        assert 'id="search-input"' in response.text
-        assert 'id="chat-mode-btn"' not in response.text
-        assert "knowledge-chat" not in response.text
-        assert "/api/knowledge/" not in response.text
-
-    @patch("app.config.settings.vector_index_enabled", True)
-    def test_search_page_contains_source_grounded_document_chat(self, client):
-        response = client.get("/search")
-        assert response.status_code == 200
-        text = response.text
-        assert 'id="chat-mode-btn"' in text
-        assert 'id="knowledge-chat-log"' in text
-        assert 'id="knowledge-chat-input"' in text
-        assert "/api/knowledge/chat" in text
-        assert "source.source_url" in text
-        assert "data.sources.length" in text
+    def test_search_page_leads_to_the_question_page(self, client: TestClient) -> None:
+        """What was typed goes along; without any index there is no page to link to."""
+        assert 'href="/ask?q=rent+2026"' in client.get("/search?q=rent 2026").text
+        with (
+            patch("app.config.settings.vector_index_enabled", False),
+            patch("app.config.settings.enable_search", False),
+        ):
+            assert "/ask" not in client.get("/search").text
 
     def test_search_page_query_too_long(self, client):
         """GET /search?q=<very long> returns 422 for exceeding max_length."""

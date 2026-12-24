@@ -58,6 +58,9 @@
     </nav>
     {% endif %}
   </div>
+  {% if archive_questions_enabled() %}
+  <p class="rare"><a class="textbtn" id="ask-archive-link" href="/ask{% if search %}?{{ {'q': search} | urlencode }}{% endif %}">{{ ui.icon("question", 20) }}{{ _("ask_archive.link") }}</a></p>
+  {% endif %}
   <p class="rare"><a class="textbtn" href="/files?ui=classic">{{ _("next.find.classic") }}</a></p>
 </div>
 {% endblock %}

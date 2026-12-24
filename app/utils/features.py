@@ -49,6 +49,12 @@ def feature_availability() -> FeatureAvailability:
     )
 
 
+def archive_questions_enabled() -> bool:
+    """Return whether people can ask questions about their archive: switched on, and there is an index to search."""
+    available = feature_availability()
+    return feature_enabled("document_chat") and (available.search or available.similarity)
+
+
 def feature_enabled(name: str) -> bool:
     """Return whether the optional feature *name* is switched on.
 

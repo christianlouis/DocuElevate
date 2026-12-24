@@ -600,3 +600,12 @@ were starred and labelled, and deleting the mailbox in DocuElevate left the acce
 **Prevention:** Such a mailbox starts switched off and is opened read-only (`MailRules` in `app/utils/mail_collect.py`).
 Deleting it ends the Google access unless Google Drive uses it too. An ended sign-in is not asked about again. The fake
 mailbox in `tests/test_mailbox_collect.py` fails on every command that could change something.
+
+## 2026-12-24 - Questions about the archive could read documents of protection level E (#478)
+**Vulnerability:** The document chat (off by default) and its research mode checked who may open a document and whether AI
+is allowed, but not the protection level. Text of level E documents, such as passwords, could go to the AI. One account
+could also queue any number of research runs.
+**Learning:** The levels were built for connected assistants. An older path to the same AI did not know about them.
+**Prevention:** Find documents for an AI answer with `find_evidence` (`app/services/archive_questions.py`), which uses the
+rules of `mcp_tools`. Research leaves level E out when it starts and again when it runs, and is limited to three at once.
+Tests in `tests/test_ask_archive.py`.
