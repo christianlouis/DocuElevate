@@ -378,7 +378,8 @@ Post-login, the same links are available in the **Profile** tab under the "Legal
 
 ## Localization (i18n)
 
-The mobile app supports five languages with automatic device-locale detection:
+The mobile app supports twelve languages (English, German and the ten
+[core languages](InternationalizationGuide.md#core-languages)) with automatic device-locale detection:
 
 | Language | Code | Status |
 |----------|------|--------|
@@ -387,6 +388,13 @@ The mobile app supports five languages with automatic device-locale detection:
 | Spanish (Español) | `es` | ✅ Complete |
 | French (Français) | `fr` | ✅ Complete |
 | Italian (Italiano) | `it` | ✅ Complete |
+| Portuguese (Português) | `pt` | ✅ Complete |
+| Dutch (Nederlands) | `nl` | ✅ Complete |
+| Polish (Polski) | `pl` | ✅ Complete |
+| Czech (Čeština) | `cs` | ✅ Complete |
+| Danish (Dansk) | `da` | ✅ Complete |
+| Swedish (Svenska) | `sv` | ✅ Complete |
+| Finnish (Suomi) | `fi` | ✅ Complete |
 
 ### How it works
 
@@ -406,11 +414,12 @@ When a user selects a language on mobile the choice is:
 
 ### Adding a new language
 
-1. Choose the language code, for example `pt` for Portuguese
-2. Create `mobile/src/i18n/pt.json` with `python scripts/translate_texts.py --mobile --languages pt --apply` (see
+1. Choose the language code, for example `ro` for Romanian
+2. Create `mobile/src/i18n/ro.json` with `python scripts/translate_texts.py --mobile --languages ro --apply` (see
    [Filling the Other Languages](InternationalizationGuide.md#filling-the-other-languages))
 3. Import the new file in `mobile/src/i18n/index.ts`
 4. Add it to the `translations` object and `getSupportedLanguages()` array
+5. Add the code to `test_iphone_app_texts_are_complete` in `tests/test_translate_texts.py`
 
 ## New Interface
 
@@ -442,7 +451,7 @@ sign-in. You do not have to finish the setup, and nothing is saved. Google and M
 
 The **Profile** tab includes a **Settings** section where users can:
 
-- **Change language**: Select from the supported languages (English, German, Spanish, French, Italian)
+- **Change language**: Select from the supported languages (see [Localization](#localization-i18n))
 - **Choose the Tribe to work in**, see [The Tribe You Work In](#the-tribe-you-work-in)
 - View server connection details
 - Access legal documents (Privacy Policy, Terms of Service, Imprint)
@@ -602,9 +611,7 @@ mobile/
     │   ├── index.ts             # i18n module (locale detection, t() function)
     │   ├── en.json              # English translations
     │   ├── de.json              # German translations
-    │   ├── es.json              # Spanish translations
-    │   ├── fr.json              # French translations
-    │   └── it.json              # Italian translations
+    │   └── cs, da, es, fi, fr, it, nl, pl, pt, sv.json  # Written by scripts/translate_texts.py
     ├── utils/
     │   ├── mimeTypes.ts         # MIME type mapping for file extensions
     │   └── normalizeUri.ts      # URI normalization for deduplication
