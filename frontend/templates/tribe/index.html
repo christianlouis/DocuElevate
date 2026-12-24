@@ -8,10 +8,22 @@
   <ul class="space-y-3">
     {% for tribe in tribes %}
     <li>
+      {% if not tribe.is_admin %}
+      <div class="rounded-lg bg-white p-4 shadow dark:bg-gray-800">
+        <p class="font-medium text-gray-900 dark:text-white">{{ tribe.name }}</p>
+        <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">{{ _("tribe_manage.routing_intro") }}</p>
+        <p class="mt-2 flex flex-wrap gap-4 text-sm">
+          <a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}/inbox">{{ _("tribe_inbox.title") }}</a>
+          <a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}/carveout">{{ _("carveout.profiles") }}</a>
+          <a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}/history">{{ _("tribe_history.title") }}</a>
+        </p>
+      </div>
+      {% else %}
       <a href="{{ base_path }}/{{ tribe.id }}" class="flex items-center justify-between rounded-lg bg-white p-4 shadow hover:shadow-md dark:bg-gray-800">
         <span class="font-medium text-gray-900 dark:text-white">{{ tribe.name }}</span>
         <i class="fas fa-chevron-right text-gray-400" aria-hidden="true"></i>
       </a>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

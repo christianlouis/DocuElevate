@@ -10,6 +10,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.32 (2026-12-24)
+
+### Features
+
+- Consent per destination, routing managers, preview and undo for Tribe post
+  ([#1890](https://github.com/christianlouis/DocuElevate/pull/1890),
+  [`a871ae4`](https://github.com/christianlouis/DocuElevate/commit/a871ae40eebdb6f6e2e88e7eb6a2ada0fdca649b))
+
+
+## v0.276.31 (2026-12-24)
+
+### Bug Fixes
+
+- **search**: Replace a document's vector chunks completely or not at all
+  ([#1893](https://github.com/christianlouis/DocuElevate/pull/1893),
+  [`6489e7f`](https://github.com/christianlouis/DocuElevate/commit/6489e7fc1abfa219cb5a389312ee1077dcd6581b))
+
+
+## v0.276.30 (2026-12-24)
+
+### Bug Fixes
+
+- **ui**: Repair damaged translations, plan names and month names
+  ([#1887](https://github.com/christianlouis/DocuElevate/pull/1887),
+  [`4d703f5`](https://github.com/christianlouis/DocuElevate/commit/4d703f5a68f7ac7c5e9a9b4a5fff1c44dc839edf))
+
+
 ## v0.276.29 (2026-12-24)
 
 ### Features

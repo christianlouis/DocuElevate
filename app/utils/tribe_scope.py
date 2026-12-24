@@ -113,3 +113,9 @@ def ensure_tribe_membership(
         db.add(membership)
         db.flush()
     return membership
+
+
+def in_shared_tribe(db: Session, user_id: str) -> bool:
+    """Whether *user_id* belongs to a Tribe other than their personal one."""
+    rows = db.query(TribeMembership.tribe_id, TribeMembership.tenant_id).filter(TribeMembership.user_id == user_id)
+    return any(tribe_id != personal_tribe_id(user_id, str(tenant_id)) for tribe_id, tenant_id in rows)

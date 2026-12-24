@@ -423,6 +423,9 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
             # and normal history, but remove events tied to the deleted vault.
             unowned_files = select(FileRecord.id).where(FileRecord.owner_id.is_(None))
             dependent_deleted += delete_password_logs(db, unowned_files)
+        from app.utils.tribe_history import forget_person
+
+        dependent_deleted += forget_person(db, owner_id)
         dependent_deleted += _delete_mapped_owner_rows(db, owner_id)
         db.query(LocalUser).filter(LocalUser.email == owner_id).delete(synchronize_session=False)
         tombstone.status = "deleted"

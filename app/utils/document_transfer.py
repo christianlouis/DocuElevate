@@ -239,7 +239,7 @@ def _deliver(db: Session, file_ids: list[int], target_id: str) -> int:
         if not path or not os.path.isfile(path):
             continue
         try:
-            send_to_user_destinations.delay(path, target_id, row.id)
+            send_to_user_destinations.delay(path, target_id, row.id, from_tribe=True)
             queued += 1
         except Exception as exc:  # noqa: BLE001 - the transfer stands, delivery can be repeated
             logger.warning("Could not queue delivery for transferred file_id=%s: %s", row.id, type(exc).__name__)

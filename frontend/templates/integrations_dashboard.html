@@ -863,6 +863,16 @@
           </div>
         </template>
 
+        <!-- Documents that come through the Tribe (#1146) -->
+        <template x-if="form.direction === 'DESTINATION' && sharedTribes.length">
+          <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
+            <label class="flex items-center gap-2 text-sm">
+              <input id="tribe-deliveries" type="checkbox" x-model="tribeDeliveries" aria-describedby="tribe-deliveries-hint" /> {{ _("integrations.tribe_consent_label") }}
+            </label>
+            <p id="tribe-deliveries-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.tribe_consent_hint") }}</p>
+          </div>
+        </template>
+
         <!-- Agent-readable companion files (#1578) -->
         <template x-if="form.direction === 'DESTINATION' && isSidecarType(form.integration_type) && !projectIds.length">
           <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
@@ -1629,6 +1639,8 @@ function integrationsDashboard() {
     },
     integrations: [],
     adminTribes: [],
+    sharedTribes: [],
+    tribeDeliveries: false,
     quota: {
       dest_count: {{ dest_count }},
       src_count: {{ src_count }},
@@ -1770,6 +1782,7 @@ function integrationsDashboard() {
         const resp = await fetch('/api/tribes', { headers: { 'Accept': 'application/json' } });
         if (resp.ok) {
           const tribes = await resp.json();
+          this.sharedTribes = tribes.filter(t => !t.personal);
           this.adminTribes = tribes.filter(t => t.role === 'admin' && !t.personal);
         }
       } catch (err) {
@@ -1933,6 +1946,7 @@ function integrationsDashboard() {
     // Rule for the kinds of documents a destination takes (#1605); types are edited as comma-separated text.
     loadDocumentRule(config) {
       const rule = config.document_rule || {};
+      this.tribeDeliveries = this.editingIntegration ? config.tribe_deliveries !== false : false;
       this.notes = Object.assign({ actions: false, summaries: false, folder: '', ai_text: 'off' }, config.notes || {});
       this.notesPlan = null;
       this.projectIds = (config.project_ids || []).map(String);
@@ -2059,6 +2073,8 @@ function integrationsDashboard() {
       const cfg = {...this.form.config};
       if (cfg.max_message_size_bytes == null || cfg.max_message_size_bytes === '') delete cfg.max_message_size_bytes;
       delete cfg.document_rule;
+      delete cfg.tribe_deliveries;  // left out when the question was not shown: the server keeps the stored answer
+      if (this.form.direction === 'DESTINATION' && this.sharedTribes.length) cfg.tribe_deliveries = this.tribeDeliveries;
       const rule = this.form.direction === 'DESTINATION' ? this.documentRulePayload() : null;
       if (rule) cfg.document_rule = rule;
       delete cfg.project_ids;

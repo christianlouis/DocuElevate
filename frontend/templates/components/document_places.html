@@ -9,6 +9,9 @@
     <span class="font-medium">{{ place.label }}</span>
     {% endif %}
     {% if place.paused %}<p class="text-gray-600">{{ _("places.paused") }}</p>{% endif %}
+    {% if not place.takes_tribe_mail %}
+    <p class="text-gray-600">{{ _("places.no_tribe_mail") }} <a href="/integrations#destinations" class="text-blue-600 hover:underline dark:text-blue-400">{{ _("places.allow_tribe_mail") }}</a></p>
+    {% endif %}
     {% if place.borrowed %}
     <p class="text-gray-600">
       {% if place.lender %}{{ _("places.borrowed", name=place.lender, provider=place.provider) }}{% else %}{{ _("places.borrowed_unknown", provider=place.provider) }}{% endif %}

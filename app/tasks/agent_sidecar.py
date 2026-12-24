@@ -33,7 +33,7 @@ from app.utils.agent_sidecar import (
     sidecar_name,
     withdrawn_sidecar,
 )
-from app.utils.destination_rules import blocking_rule
+from app.utils.destination_rules import blocking_rule, tribe_blocked
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
 from app.utils.logging import log_task_progress
@@ -200,7 +200,9 @@ def deliver_agent_sidecar(
 
             if not is_delivery_recipient(db, int(record.id), str(integration.owner_id)):
                 return {"status": "Skipped", "reason": "document does not belong to the destination owner"}
-        if not hidden and blocking_rule(raw_cfg, record) is not None:
+        if not hidden and (
+            blocking_rule(raw_cfg, record) is not None or tribe_blocked(raw_cfg, record, str(integration.owner_id))
+        ):
             return {"status": "Skipped", "reason": "rule"}
         itype = str(integration.integration_type)
         creds = _credentials(integration)

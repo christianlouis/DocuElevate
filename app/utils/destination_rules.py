@@ -27,7 +27,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.models import FileRecord
+from app.models import FileRecord, IntegrationDirection, UserIntegration
 from app.utils.i18n import translate
 from app.utils.protection import (
     AUTOMATIC_LEVELS,
@@ -43,6 +43,8 @@ from app.utils.protection import (
 
 RULE_KEY = "document_rule"
 LEVEL_KEY = "max_protection_level"
+#: The owner's yes or no to documents that come through their Tribe (#1146).
+TRIBE_KEY = "tribe_deliveries"
 #: Limits a destination can have. A limit of E would be no limit.
 LEVEL_LIMITS = AUTOMATIC_LEVELS
 MODES = ("block", "allow")
@@ -51,6 +53,7 @@ MAX_TYPE_LENGTH = 60
 #: What the rule reports when it is damaged or when nothing on an allow-list matches.
 INVALID = "invalid"
 NOT_LISTED = "not_listed"
+NO_TRIBE_CONSENT = "no_tribe_consent"
 _SKIP_PREFIX = "Skipped by rule: "
 _TYPE_PREFIX = "type "
 _LEVEL_PREFIX = "level "
@@ -178,6 +181,47 @@ def blocking_rule(config: Any, record: Any) -> str | None:
     return None if matched else NOT_LISTED
 
 
+def takes_tribe_mail(config: Any) -> bool:
+    """Whether the owner lets this destination receive documents that come through their Tribe (#1146).
+
+    Destinations from before the question existed have no answer and keep receiving; new ones are created with
+    ``False`` until the owner says yes.
+    """
+    return not isinstance(config, dict) or config.get(TRIBE_KEY, True) is True
+
+
+def tribe_blocked(config: Any, record: Any, owner_id: str | None) -> bool:
+    """Whether *record* reaches this destination only through the Tribe and its owner has not agreed to that.
+
+    That is a document of somebody else, or one from the Tribe's shared intake.
+    """
+    if record is None or takes_tribe_mail(config):
+        return False
+    return record.owner_id != owner_id or bool(getattr(record, "tribe_intake", False))
+
+
+def members_taking_tribe_mail(db: Session, user_ids: list[str]) -> set[str]:
+    """Return those of *user_ids* with at least one active destination that takes documents from the Tribe."""
+    from app.utils.project_delivery import everyday_destinations
+
+    rows = db.query(UserIntegration.owner_id, UserIntegration.config).filter(
+        UserIntegration.owner_id.in_(user_ids),
+        UserIntegration.direction == IntegrationDirection.DESTINATION,
+        UserIntegration.is_active.is_(True),
+        everyday_destinations(),
+    )
+    return {str(owner) for owner, raw in rows if takes_tribe_mail(parse_config(raw))}
+
+
+def parse_config(raw: Any) -> dict[str, Any]:
+    """Return the stored settings of a destination, or an empty dict when they are unreadable."""
+    try:
+        config = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    return config if isinstance(config, dict) else {}
+
+
 def skip_message(reason: str) -> str:
     """Return the text of the skipped delivery step; :func:`describe_skip` reads it back."""
     return f"{_SKIP_PREFIX}{reason}"
@@ -188,7 +232,7 @@ def describe_skip(message: str | None, locale: str | None) -> str | None:
     if not message or not message.startswith(_SKIP_PREFIX):
         return None
     reason = message.removeprefix(_SKIP_PREFIX)
-    if reason in (INVALID, NOT_LISTED, "not_in_project"):
+    if reason in (INVALID, NOT_LISTED, "not_in_project", NO_TRIBE_CONSENT):
         return translate(f"integrations.rule_skipped_{reason}", locale)
     if reason in GROUPS:
         return translate(

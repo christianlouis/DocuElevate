@@ -549,3 +549,11 @@ operator's app also copied the operator's client secret into the record of every
 **Prevention:** Folders are listed, created and chosen through `/api/integrations/{id}/folders` with the stored grant.
 The endpoints that took a token are gone. Someone else's account (#1596) is never opened. The operator's OneDrive secret
 is read from the settings at each use. Tests in `test_integration_folders.py`.
+
+## 2026-12-24 - Tribe post needs the consent of the person whose storage it goes to (#1146)
+**Vulnerability:** Any member could make documents arrive in another member's private storage: a sheet, a handover or the
+Tribe inbox was enough, and the owner of that storage could only delete the destination.
+**Learning:** Permission to distribute a document says nothing about permission to write into somebody's storage. The
+consent has to sit on the destination and be read right before the upload, otherwise waiting copies ignore a withdrawal.
+**Prevention:** `tribe_deliveries` in the destination's config, `tribe_blocked` in `app/utils/destination_rules.py`, checked
+in `upload_to_user_integration` and for companion files. New destinations start with no. Tests in `tests/test_tribe_routing.py`.

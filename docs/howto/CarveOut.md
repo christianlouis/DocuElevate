@@ -20,7 +20,8 @@ and choose **Carve-out**.
    decisions stay when you run the check again.
 4. **Deliver copies.** Sends every clear or confirmed document to each
    person's own destinations. Running it again sends nothing twice. Each person
-   needs at least one destination of their own.
+   needs at least one destination of their own that
+   [takes documents from the Tribe](DestinationRules.md#documents-from-your-tribe).
 5. **Report.** Shows per person what was delivered, what is waiting and what
    failed, with the reason. Download it as CSV. **Withdraw** marks a copy as
    withdrawn and stops further copies to that person; the file in their storage

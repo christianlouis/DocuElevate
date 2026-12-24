@@ -86,7 +86,11 @@ subsequent polls continue from Dropbox's change cursor.
 - Full OCR text is split into overlapping, token-aware chunks.
 - Every vector payload carries document ID, content hash, filename, title, MIME type,
   owner, chunk position, timestamp, and the cited text.
-- Replacement is idempotent and retains the old index if embedding generation fails.
+- Replacement is idempotent. New chunks are stored as pending, which every search
+  leaves out, and become visible together once all of them are stored. A failed or
+  interrupted job therefore keeps the old index.
+- When two jobs for one document overlap, the one that started last wins.
+- A document whose text was cleared loses its chunks.
 - An explicit corpus backfill and a health endpoint exist.
 - Qdrant is private to the cluster and protected by its own API key.
 - In multi-user mode, pre-ranking owner/share filters isolate tenants in the shared
