@@ -134,7 +134,6 @@ is.
 |---|---|---|---|
 | #1498 | App: crash and error reporting | Mobile | high |
 | #1510 | Acceptance test on the real scanner: separator sheets, stacks, large scans | Trennung | high |
-| #1935 | Write the concept for matters: what belongs together and how it ends | Vorgänge | high |
 | #1942 | Calculate deadlines by fixed rules and show how | Antworten | high |
 | #1955 | Find five test households and learn where they get stuck | Verbreiten | high |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | SaaS | medium |
@@ -209,26 +208,25 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Alltag
 
-Epic: #1930. Open: 1 in progress, 1 ready, 1 needs concept.
+Epic: #1930. Open: 1 ready, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1931 | Answer many similar questions in one step | in progress | high |
 | #1932 | Measure how often DocuElevate was right on real documents | ready | high |
 | #1933 | Count which optional features are used and propose what to switch off | needs concept | medium |
 
 ### Vorgänge
 
-Epic: #1934. Open: 1 ready, 4 blocked, 1 needs decision.
+Epic: #1934. Open: 1 in progress, 2 ready, 3 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1935 | Write the concept for matters: what belongs together and how it ends | in progress | high |
+| #1936 | Link letters of the same matter by their reference numbers | ready | high |
 | #1939 | Mark an invoice as paid when its payment is found in the bank statement | ready | high |
-| #1936 | Link letters of the same matter by their reference numbers | blocked | high |
 | #1937 | Show one page per matter with timeline, state and next step | blocked | high |
 | #1938 | Remind me when a reply has not arrived | blocked | medium |
 | #1940 | Show on a payment reminder whether the invoice was already paid | blocked | medium |
-| #1935 | Write the concept for matters: what belongs together and how it ends | needs decision | high |
 
 ### Vollständig
 
