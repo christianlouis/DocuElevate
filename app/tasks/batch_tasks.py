@@ -34,12 +34,13 @@ from datetime import datetime, timedelta, timezone
 from itertools import islice
 from pathlib import Path
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import (
+    DropboxImportObject,
     FileProcessingStep,
     FileRecord,
     InAppNotification,
@@ -50,6 +51,7 @@ from app.models import (
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
+from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PERMANENT_PDF_ERRORS
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
@@ -542,7 +544,19 @@ def prune_processing_logs(retention_days: int = _LOG_RETENTION_DAYS) -> dict:
 
     try:
         with SessionLocal() as db:
-            pl_deleted = db.query(ProcessingLog).filter(ProcessingLog.timestamp < cutoff).delete()
+            # The log links a Dropbox corpus document to its file until OCR, conversion and indexing are done.
+            unfinished = select(DropboxImportObject.task_id).where(
+                DropboxImportObject.task_id.isnot(None),
+                DropboxImportObject.state.notin_(("queued", "indexed", "duplicate", "skipped")),
+            )
+            pl_deleted = (
+                db.query(ProcessingLog)
+                .filter(
+                    ProcessingLog.timestamp < cutoff,
+                    or_(ProcessingLog.task_id.is_(None), ProcessingLog.task_id.notin_(unfinished)),
+                )
+                .delete(synchronize_session=False)
+            )
             al_deleted = db.query(SettingsAuditLog).filter(SettingsAuditLog.changed_at < cutoff).delete()
             db.commit()
 
@@ -683,6 +697,8 @@ def backfill_missing_metadata(batch_size: int = _METADATA_BACKFILL_BATCH_SIZE) -
                     )
                 )
                 .filter(~FileRecord.id.in_(db.query(in_progress_file_ids.c.file_id)))
+                # Without this, documents kept away from AI would fill every batch and block the others.
+                .filter(ai_enabled_file_condition(db))
                 .order_by(FileRecord.id)
                 .yield_per(100)
             )

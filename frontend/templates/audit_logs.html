@@ -78,9 +78,14 @@
   </section>
 
   <!-- Results summary -->
-  <div class="flex items-center justify-between mb-3 text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3 text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
     <span x-show="!loading" x-text="total + ' event' + (total !== 1 ? 's' : '') + ' found'"></span>
     <span x-show="loading"><i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>{{ _("common.loading") }}</span>
+    <span class="flex items-center gap-4" x-show="total > 0 && total <= {{ max_export_rows }}">
+      <a :href="exportUrl('csv')" download class="inline-flex min-h-[44px] items-center text-blue-600 hover:underline dark:text-blue-300">{{ _("audit.export_csv") }}</a>
+      <a :href="exportUrl('json')" download class="inline-flex min-h-[44px] items-center text-blue-600 hover:underline dark:text-blue-300">{{ _("audit.export_json") }}</a>
+    </span>
+    <span x-show="total > {{ max_export_rows }}">{{ _("audit.export_too_many") }}</span>
   </div>
 
   <!-- Table -->
@@ -163,14 +168,22 @@ function auditLogs() {
     get currentPage() { return Math.floor(this.filters.offset / this.filters.limit) + 1; },
     get totalPages() { return Math.max(1, Math.ceil(this.total / this.filters.limit)); },
 
+    filterParams() {
+      const params = new URLSearchParams();
+      ['action', 'user', 'severity', 'resource_type'].forEach((name) => {
+        if (this.filters[name]) params.set(name, this.filters[name]);
+      });
+      return params;
+    },
+    exportUrl(format) {
+      const params = this.filterParams();
+      params.set('format', format);
+      return '/api/audit-logs/export?' + params.toString();
+    },
     async fetchLogs() {
       this.loading = true;
       try {
-        const params = new URLSearchParams();
-        if (this.filters.action) params.set('action', this.filters.action);
-        if (this.filters.user) params.set('user', this.filters.user);
-        if (this.filters.severity) params.set('severity', this.filters.severity);
-        if (this.filters.resource_type) params.set('resource_type', this.filters.resource_type);
+        const params = this.filterParams();
         params.set('limit', this.filters.limit);
         params.set('offset', this.filters.offset);
 

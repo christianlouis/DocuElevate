@@ -13,7 +13,7 @@ from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
 from app.tasks.payment_matching import match_payments
 from app.tasks.retry_config import ProviderTaskWithRetry
 from app.utils import known_names, log_task_progress
-from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner
+from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner, set_task_ai
 from app.utils.ai_provider import OllamaProvider, get_ai_provider, is_ai_provider_configured
 from app.utils.ai_quality import (
     allow_unbound_document,
@@ -38,6 +38,7 @@ from app.utils.image_description import (
     needs_image_description,
     resolve_document_path,
 )
+from app.utils.intake_people import people_decide_ai
 from app.utils.metadata_prompt import (  # noqa: F401 - re-exported for existing callers and tests
     AI_JSON_MAX_ATTEMPTS,
     AI_JSON_REPAIR_PROMPT,
@@ -398,7 +399,11 @@ def extract_metadata_with_gpt(
         filename, cleaned_text = repair_text(filename, cleaned_text, file_id, task_id)
     # A disposable repair filename must never become the name used for delivery.
     embed_options = {"fallback_name": input_name} if os.path.basename(filename) != input_name else {}
-    ai_off_for_account = not ai_enabled_for_file(file_id)
+    # A waiting document of a Tribe's shared intake: the people it is for decide, and only its text names them.
+    people_allow = people_decide_ai(file_id, [cleaned_text])
+    if people_allow is not None:
+        set_task_ai(people_allow)
+    ai_off_for_account = not (ai_enabled_for_file(file_id) if people_allow is None else people_allow)
     choice = (
         (default_level(), None, None)
         if ai_off_for_account
@@ -412,7 +417,9 @@ def extract_metadata_with_gpt(
     level, own, observed = choice
     if ai_off_for_account or (own is None and not is_ai_provider_configured()):
         provider = (settings.ai_provider or "openai").lower()
-        if ai_off_for_account:
+        if people_allow is False:
+            message = "No AI: the recipient is not certain or does not allow it; continuing without extracted metadata"
+        elif ai_off_for_account:
             message = "AI processing is turned off for this account; continuing without extracted metadata"
         else:
             message = f"AI provider '{provider}' is not configured; continuing without extracted metadata"

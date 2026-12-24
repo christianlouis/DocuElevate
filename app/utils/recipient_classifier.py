@@ -81,6 +81,8 @@ class Result:
     confidence: float
     recipients: list[str]
     evidence: list[dict[str, str]]
+    #: Several people are named for certain and only the sharing needs a review (health, finance).
+    several_certain: bool = False
 
     def to_values(self) -> dict[str, Any]:
         """Return the column values for ``RecipientClassification``."""
@@ -192,7 +194,7 @@ def classify(text: str, profiles: list[Profile], document_type: str | None = Non
             exact = any(item["signal"] in ("email", "identifier") for item in evidence)
             return Result("auto", category, 0.95 if exact else 0.9, recipients, evidence)
         if category in ("health", "finance") and not household_hit:
-            return Result("review", category, 0.6, recipients, evidence)
+            return Result("review", category, 0.6, recipients, evidence, several_certain=True)
         return Result("shared", category, 0.85, recipients, evidence)
     if weak:
         recipients = sorted(weak)

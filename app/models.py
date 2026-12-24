@@ -152,8 +152,9 @@ class TribeSettings(Base):
     ``ai_default_enabled`` is the default for members without their own choice
     (NULL = instance default ``AI_PROCESSING_DEFAULT_ENABLED``). AI is opt-out, so
     the instance default is on. ``tribe_source_ai_policy`` decides AI for files
-    from the Tribe's shared sources: ``default_on`` (AI unless someone objected)
-    or ``all_consent`` (AI only when every member allows it).
+    from the Tribe's shared sources whose recipients are not certain: ``default_on``
+    (AI unless a person it may be for objected) or ``all_consent`` (no AI until the
+    recipients are known). Known recipients decide themselves: all must allow it.
 
     ``ai_key_*`` holds an AI key for the whole Tribe (#1431, step 3). Members
     without their own key use it instead of the instance key. ``ai_key_provider``
@@ -391,6 +392,9 @@ class FileRecord(Base):
     # Tribe inbox until a separator sheet or a Tribe admin names the people it is for.
     tribe_intake = Column(Boolean, nullable=False, default=False, server_default=sa_false())
     assignment_pending = Column(Boolean, nullable=False, default=False, server_default=sa_false(), index=True)
+    # Whether the text names the people a document of the shared intake is for: "clear" or "unclear",
+    # NULL = not checked yet. The people are in ``intake_people``; they decide about AI (#1431).
+    intake_people_state = Column(String(16), nullable=True)
 
     # Full OCR/extracted text for full-text search and RAG
     ocr_text = Column(Text, nullable=True)
@@ -589,6 +593,24 @@ class DocumentRecipient(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (UniqueConstraint("file_id", "user_id", name="uq_document_recipients_file_user"),)
+
+
+class IntakePerson(Base):
+    """A Tribe member a waiting document of the shared intake is, or may be, for (#1431).
+
+    Recognised without AI from the locally read text. It only decides whether the document may go to AI
+    (``FileRecord.intake_people_state`` says whether the people are certain). It never routes, shares or
+    delivers anything; that is what ``DocumentRecipient`` is for.
+    """
+
+    __tablename__ = "intake_people"
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (UniqueConstraint("file_id", "user_id", name="uq_intake_people_file_user"),)
 
 
 class RecipientProfile(Base):

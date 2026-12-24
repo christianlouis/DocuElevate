@@ -615,6 +615,7 @@ def test_stale_queued_text_record_is_reindexed_without_reingestion(db_session, t
         queued, gaps = _reconcile_stale_queued(
             db_session,
             integration,
+            created_before=datetime.now(timezone.utc) + timedelta(minutes=1),
             stale_before=datetime.now(timezone.utc) - timedelta(minutes=15),
             limit=10,
         )
@@ -677,6 +678,7 @@ def test_stale_queued_textless_record_moves_to_deferred_ocr(db_session, tmp_path
         queued, gaps = _reconcile_stale_queued(
             db_session,
             integration,
+            created_before=datetime.now(timezone.utc) + timedelta(minutes=1),
             stale_before=datetime.now(timezone.utc) - timedelta(minutes=15),
             limit=10,
         )
@@ -807,12 +809,14 @@ def test_stale_queued_unprocessed_file_is_requeued_once(db_session, tmp_path):
         first = _reconcile_stale_queued(
             db_session,
             integration,
+            created_before=datetime.now(timezone.utc) + timedelta(minutes=1),
             stale_before=datetime.now(timezone.utc) - timedelta(minutes=15),
             limit=10,
         )
         second = _reconcile_stale_queued(
             db_session,
             integration,
+            created_before=datetime.now(timezone.utc) + timedelta(minutes=1),
             stale_before=datetime.now(timezone.utc) - timedelta(minutes=15),
             limit=10,
         )
@@ -865,6 +869,7 @@ def test_stale_queued_missing_staging_file_is_reported_as_gap(db_session, tmp_pa
     queued, gaps = _reconcile_stale_queued(
         db_session,
         integration,
+        created_before=datetime.now(timezone.utc) + timedelta(minutes=1),
         stale_before=datetime.now(timezone.utc) - timedelta(minutes=15),
         limit=10,
     )
@@ -1028,3 +1033,235 @@ def test_deferred_ocr_backlog_waits_for_vector_index_retries(db_session):
         "resume_in_seconds": 13,
     }
     schedule.assert_called_once_with(job.id, countdown=13)
+
+
+# ---------------------------------------------------------------------------
+# Handoff, recovery and retries (#1091)
+# ---------------------------------------------------------------------------
+
+
+def _completed_job(db_session, integration) -> DropboxImportJob:
+    job = DropboxImportJob(
+        id="corpus-job",
+        integration_id=integration.id,
+        owner_id=integration.owner_id,
+        root_path="/Posteingang",
+        state="completed",
+        is_backfill=True,
+    )
+    db_session.add(job)
+    db_session.commit()
+    return job
+
+
+def _document(db_session, integration, path, state: str, *, text: str | None = None):
+    """Create one imported scan with its intake, ledger row and log."""
+    path.write_bytes(b"scan")
+    record = _file_record(db_session, path, filename=path.name)
+    record.ocr_text = text
+    task_id = f"task-{path.name}"
+    intake = DocumentIntake(
+        principal_id=integration.owner_id,
+        idempotency_key=f"dropbox:{path.name}",
+        source="dropbox-corpus",
+        original_filename=path.name,
+        task_id=task_id,
+        state=state,
+    )
+    db_session.add(intake)
+    db_session.flush()
+    imported = DropboxImportObject(
+        integration_id=integration.id,
+        dropbox_file_id=f"id:{path.name}",
+        revision="rev-1",
+        remote_path=f"/Posteingang/{path.name}",
+        intake_id=intake.id,
+        task_id=task_id,
+        state=state,
+    )
+    db_session.add(imported)
+    db_session.add(ProcessingLog(file_id=record.id, task_id=task_id, step_name="process_document", status="skipped"))
+    db_session.commit()
+    return record, imported
+
+
+def _backlog(db_session, tmp_path, *, ocr_error=None, index_error=None):
+    from app.tasks.dropbox_corpus_import import run_dropbox_corpus_ocr_backlog
+
+    with (
+        patch("app.tasks.dropbox_corpus_import.settings.workdir", str(tmp_path)),
+        patch("app.tasks.dropbox_corpus_import.settings.vector_index_enabled", True),
+        patch("app.tasks.dropbox_corpus_import.SessionLocal", return_value=nullcontext(db_session)),
+        patch("app.tasks.dropbox_corpus_import._pending_queue_depth", return_value=0),
+        patch("app.tasks.dropbox_corpus_import._mark_backlog_alive"),
+        patch("app.tasks.process_with_ocr.process_with_ocr.apply_async", side_effect=ocr_error) as ocr,
+        patch("app.tasks.vector_index.index_document_vectors.apply_async", side_effect=index_error) as index,
+        patch("app.tasks.dropbox_corpus_import.schedule_dropbox_corpus_ocr_backlog") as schedule,
+    ):
+        result = run_dropbox_corpus_ocr_backlog.run("corpus-job")
+    return SimpleNamespace(result=result, ocr=ocr, index=index, schedule=schedule)
+
+
+@pytest.mark.unit
+def test_backlog_hands_finished_ocr_text_to_the_index(db_session, tmp_path):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    record, imported = _document(db_session, integration, tmp_path / "a.pdf", "ocr_complete", text="Text")
+
+    run = _backlog(db_session, tmp_path)
+
+    run.index.assert_called_once_with(args=[record.id], kwargs={"source_task_id": "task-a.pdf"}, priority=9)
+    run.ocr.assert_not_called()
+    db_session.refresh(imported)
+    assert imported.state == "indexing"
+
+
+@pytest.mark.unit
+def test_backlog_keeps_ocr_text_when_the_index_queue_is_down(db_session, tmp_path):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", "ocr_complete", text="Text")
+
+    run = _backlog(db_session, tmp_path, index_error=OSError("broker down"))
+
+    db_session.refresh(imported)
+    assert imported.state == "ocr_complete"
+    run.schedule.assert_called_once()
+
+
+@pytest.mark.unit
+def test_backlog_reports_finished_ocr_without_text(db_session, tmp_path):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", "ocr_complete")
+
+    run = _backlog(db_session, tmp_path)
+
+    run.index.assert_not_called()
+    db_session.refresh(imported)
+    assert imported.state == "failed"
+    assert run.result["failed"] == 1
+
+
+@pytest.mark.unit
+def test_backlog_removes_the_staged_scan_when_the_ocr_queue_is_down(db_session, tmp_path):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", "needs_ocr")
+
+    run = _backlog(db_session, tmp_path, ocr_error=OSError("broker down"))
+
+    assert not list((tmp_path / "tmp").iterdir())
+    db_session.refresh(imported)
+    assert imported.state == "needs_ocr"
+    run.schedule.assert_called_once()
+
+
+@pytest.mark.unit
+def test_backlog_reports_a_scan_whose_original_is_gone(db_session, tmp_path):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", "needs_ocr")
+    (tmp_path / "a.pdf").unlink()
+
+    run = _backlog(db_session, tmp_path)
+
+    run.ocr.assert_not_called()
+    db_session.refresh(imported)
+    assert imported.state == "failed"
+    assert run.result["status"] == "completed_with_gaps"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(("claimed", "ready"), [("ocr_claimed", "ocr_queued"), ("indexing", "indexing")])
+def test_backlog_recovers_abandoned_claims(db_session, tmp_path, claimed, ready):
+    integration = _integration(db_session)
+    _completed_job(db_session, integration)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", claimed, text="Text")
+    db_session.query(DocumentIntake).update({DocumentIntake.updated_at: datetime(2020, 1, 1)})
+    db_session.commit()
+
+    run = _backlog(db_session, tmp_path)
+
+    assert run.ocr.call_count + run.index.call_count == 1
+    db_session.refresh(imported)
+    assert imported.state == ready
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("change", ["missing", "inactive", "other_owner", "running", "index_first_off"])
+def test_backlog_does_nothing_for_a_source_that_is_not_ready(db_session, tmp_path, change):
+    integration = _integration(db_session)
+    job = _completed_job(db_session, integration)
+    _document(db_session, integration, tmp_path / "a.pdf", "needs_ocr")
+    if change == "missing":
+        db_session.delete(job)
+    elif change == "inactive":
+        integration.is_active = False
+    elif change == "other_owner":
+        job.owner_id = "other@example.com"
+    elif change == "running":
+        job.state = "running"
+    else:
+        integration.config = "not json"
+    db_session.commit()
+
+    run = _backlog(db_session, tmp_path)
+
+    assert run.result["status"] in ("skipped", "waiting", "disabled")
+    run.ocr.assert_not_called()
+    run.schedule.assert_not_called()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("last_attempt", [False, True])
+def test_index_only_ocr_error_is_retried_and_then_final(db_session, tmp_path, last_attempt):
+    from app.tasks.process_with_ocr import process_with_ocr
+
+    integration = _integration(db_session)
+    (tmp_path / "tmp").mkdir()
+    staged = tmp_path / "tmp" / "scan.pdf"
+    record, imported = _document(db_session, integration, staged, "ocr_queued")
+    provider = Mock()
+    provider.name = "azure"
+    provider.process.side_effect = RuntimeError("service unavailable")
+
+    process_with_ocr.push_request(retries=process_with_ocr.max_retries if last_attempt else 0)
+    try:
+        with (
+            patch("app.tasks.process_with_ocr.settings.workdir", str(tmp_path)),
+            patch("app.tasks.process_with_ocr.SessionLocal", return_value=nullcontext(db_session)),
+            patch("app.tasks.process_with_ocr.get_ocr_providers", return_value=[provider]),
+            pytest.raises(RuntimeError),
+        ):
+            process_with_ocr.run("scan.pdf", file_id=record.id, index_only=True, source_task_id=imported.task_id)
+    finally:
+        process_with_ocr.pop_request()
+
+    db_session.refresh(imported)
+    assert imported.state == ("failed" if last_attempt else "ocr_retrying")
+    # The next attempt needs the staged scan; after the last one it is only clutter.
+    assert staged.exists() is not last_attempt
+
+
+@pytest.mark.unit
+def test_index_only_ocr_stops_when_the_document_was_deleted(db_session, tmp_path):
+    from app.tasks.process_with_ocr import _complete_index_only_ocr
+
+    integration = _integration(db_session)
+    _, imported = _document(db_session, integration, tmp_path / "a.pdf", "ocr_queued")
+    with (
+        patch("app.tasks.process_with_ocr.SessionLocal", return_value=nullcontext(db_session)),
+        pytest.raises(RuntimeError, match="disappeared"),
+    ):
+        _complete_index_only_ocr(
+            file_id=9999,
+            source_task_id=imported.task_id,
+            filename="a.pdf",
+            extracted_text="Text",
+            providers_used=[],
+            tmp_file_path=str(tmp_path / "a.pdf"),
+            searchable_pdf_path=None,
+        )
+    db_session.refresh(imported)
+    assert imported.state == "failed"

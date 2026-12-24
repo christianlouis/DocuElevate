@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import uuid
+from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -12,7 +13,7 @@ from threading import Event, Thread, local
 
 import redis
 from celery.result import AsyncResult
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
 from app.celery_app import celery
@@ -41,13 +42,22 @@ _OCR_CAPABLE_EXTENSIONS = frozenset(
 
 _CELERY_QUEUES = ("document_processor", "default", "celery")
 _REDIS_PRIORITY_SEPARATOR = "\x06\x16"
-_REDIS_PRIORITY_STEPS = range(10)
+# Kombu's own default, used only when the app does not configure priority steps.
+_KOMBU_PRIORITY_STEPS = (0, 3, 6, 9)
+_INSPECT_TIMEOUT_SECONDS = 1.0
 _METADATA_PROMPT_OUTPUT_HEADROOM = 1500
 _MAX_BUDGET_RECHECK_SECONDS = 15 * 60
 _PREFETCH_THREAD_STATE = local()
 _IMPORT_COORDINATOR_LOCK_TTL_SECONDS = 15 * 60
 _IMPORT_COORDINATOR_LOCK_RENEWAL_SECONDS = 60
 _IMPORT_COORDINATOR_RECOVERY_DELAY_SECONDS = 60
+# A failed import is picked up again by the watch cycle, but not every minute.
+_FAILED_IMPORT_RETRY_AFTER = timedelta(minutes=15)
+# How long a deferred-pass coordinator counts as alive after it scheduled itself.
+_BACKLOG_ALIVE_TTL_SECONDS = 60 * 60
+# Longer than the last Celery retry delay plus the hard time limit of one conversion.
+_STALE_CONVERSION_SECONDS = 30 * 60
+_CONVERTIBLE_EXTENSIONS = frozenset(ALLOWED_EXTENSIONS - _OCR_CAPABLE_EXTENSIONS - EINVOICE_EXTENSIONS)
 _RELEASE_IMPORT_LOCK_SCRIPT = """
 if redis.call("get", KEYS[1]) == ARGV[1] then
     return redis.call("del", KEYS[1])
@@ -74,6 +84,10 @@ class CorpusDailyBudgetReached(RuntimeError):
 
 class CorpusDailyBudgetUnavailable(RuntimeError):
     """Raised when an enabled cost guard cannot reserve tokens safely."""
+
+
+class DropboxImportBlocked(RuntimeError):
+    """Raised when an import cannot continue until a person changes something, such as the sign-in."""
 
 
 class CorpusCoordinatorLockLost(RuntimeError):
@@ -188,33 +202,58 @@ def _release_corpus_llm_tokens(reservation: tuple[date | None, int]) -> None:
         logger.warning("Could not release unused corpus LLM token reservation", exc_info=True)
 
 
-def _pending_queue_depth(*, exclude_current_delivery: bool = False) -> int | None:
-    """Return queued plus worker-reserved pipeline work, failing open on Redis errors."""
+def _pipeline_queue_keys() -> list[str]:
+    """Return every Redis list behind the pipeline queues, one per configured priority step."""
+    options = celery.conf.broker_transport_options or {}
+    steps = options.get("priority_steps") or _KOMBU_PRIORITY_STEPS
+    separator = options.get("sep") or _REDIS_PRIORITY_SEPARATOR
+    return [f"{queue}{separator}{step}" if step else queue for queue in _CELERY_QUEUES for step in steps]
+
+
+def _acknowledged_active_tasks() -> int:
+    """Count running pipeline tasks that Redis no longer knows because they were acknowledged on start.
+
+    Tasks with late acknowledgement stay in ``unacked`` while they run and are not counted here.
+    """
     try:
-        client = redis.Redis.from_url(
-            settings.redis_url,
-            socket_connect_timeout=2,
-            socket_timeout=2,
+        replies = celery.control.inspect(timeout=_INSPECT_TIMEOUT_SECONDS).active() or {}
+        return sum(
+            1
+            for tasks in replies.values()
+            for task in tasks or ()
+            if task.get("acknowledged") and (task.get("delivery_info") or {}).get("routing_key") in _CELERY_QUEUES
         )
-        queue_keys = (
-            queue if priority == 0 else f"{queue}{_REDIS_PRIORITY_SEPARATOR}{priority}"
-            for queue in _CELERY_QUEUES
-            for priority in _REDIS_PRIORITY_STEPS
-        )
-        queued = sum(int(client.llen(queue_key)) for queue_key in queue_keys)
-        # Kombu moves Redis messages into this hash as soon as a worker
-        # reserves them. Counting it closes the prefetch gap where the visible
-        # lists are empty while dozens of tasks are active or reserved.
-        in_flight = int(client.hlen("unacked"))
-        if exclude_current_delivery:
-            # The coordinator uses late ACKs for crash recovery, so its own
-            # delivery remains in ``unacked`` for the whole page run. It is
-            # control-plane work, not pipeline pressure.
-            in_flight = max(in_flight - 1, 0)
-        return queued + in_flight
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not inspect running tasks before corpus backfill", exc_info=True)
+        return 0
+
+
+def _pending_queue_depth(*, exclude_current_delivery: bool = False) -> int | None:
+    """Return queued, worker-reserved and running pipeline work, failing open on Redis errors."""
+    try:
+        with (
+            redis.Redis.from_url(settings.redis_url, socket_connect_timeout=2, socket_timeout=2) as client,
+            client.pipeline(transaction=False) as pipe,
+        ):
+            for queue_key in _pipeline_queue_keys():
+                pipe.llen(queue_key)
+            # Kombu moves Redis messages into this hash as soon as a worker
+            # reserves them. Counting it closes the prefetch gap where the visible
+            # lists are empty while dozens of tasks are active or reserved.
+            pipe.hlen("unacked")
+            *queued, in_flight = (int(value) for value in pipe.execute())
     except Exception:  # noqa: BLE001
         logger.warning("Could not inspect queue depth before corpus backfill", exc_info=True)
         return None
+    if exclude_current_delivery:
+        # The coordinator uses late ACKs for crash recovery, so its own
+        # delivery remains in ``unacked`` for the whole page run. It is
+        # control-plane work, not pipeline pressure.
+        in_flight = max(in_flight - 1, 0)
+    depth = sum(queued) + in_flight
+    if depth >= settings.corpus_backfill_queue_high_watermark:
+        return depth  # already over the limit, no need to ask the workers
+    return depth + _acknowledged_active_tasks()
 
 
 @lru_cache(maxsize=1)
@@ -302,6 +341,22 @@ def schedule_dropbox_corpus_ocr_backlog(job_id: str, *, countdown: int = 0) -> A
     )
 
 
+def _backlog_alive_key(job_id: str) -> str:
+    return f"docuelevate:dropbox-corpus-import:{job_id}:backlog"
+
+
+def _mark_backlog_alive(job_id: str, alive: bool) -> None:
+    """Remember that a deferred-pass coordinator is scheduled, so the watch cycle does not start a second one."""
+    try:
+        client = _get_import_coordinator_redis_client()
+        if alive:
+            client.set(_backlog_alive_key(job_id), "1", ex=_BACKLOG_ALIVE_TTL_SECONDS)
+        else:
+            client.delete(_backlog_alive_key(job_id))
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not record the corpus backlog coordinator state", exc_info=True)
+
+
 def _bounded_config_int(
     config: dict,
     key: str,
@@ -349,16 +404,52 @@ def _guard_owner_work(model, row_id, callback, db_session=None):
             return callback()
 
 
-def queue_dropbox_watch_sync(integration_id: int, db_session=None) -> dict:
+def queue_dropbox_watch_sync(
+    integration_id: int, db_session=None, *, retry_failed: bool = False, replaced_root: str | None = None
+) -> dict:
+    """Queue the next sync of a Dropbox watch source while its owner is active.
+
+    Args:
+        integration_id: The watch-folder integration.
+        db_session: Session to reuse; a new one is opened otherwise.
+        retry_failed: Try a failed import again at once, for example after a new sign-in.
+        replaced_root: Folder that was selected before; a sync of it that still runs is stopped.
+    """
     return _guard_owner_work(
         UserIntegration,
         integration_id,
-        lambda: _queue_dropbox_watch_sync(integration_id, db_session=db_session),
+        lambda: _queue_dropbox_watch_sync(
+            integration_id, db_session=db_session, retry_failed=retry_failed, replaced_root=replaced_root
+        ),
         db_session,
     )
 
 
-def _queue_dropbox_watch_sync(integration_id: int, db_session=None) -> dict:
+def _as_utc(value: datetime | None) -> datetime:
+    """Return *value* as an aware UTC time; SQLite hands out naive ones."""
+    if value is None:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _resume_failed_import(db, job: DropboxImportJob, *, retry_now: bool) -> dict:
+    """Continue the failed import *job* from its checkpoint, at most once per waiting time."""
+    if not retry_now and _as_utc(job.updated_at) > datetime.now(timezone.utc) - _FAILED_IMPORT_RETRY_AFTER:
+        return {"status": "failed", "job_id": job.id, "error": job.error}
+    try:
+        _load_page_entry_keys(job)
+    except RuntimeError:
+        # Already imported revisions are recognised by their ledger rows, so only the counters start again.
+        job.page_entry_keys = "[]"
+    job.state = "queued"
+    job.error = None
+    db.commit()
+    return {"status": "queued", "job_id": job.id, "mode": "resume"}
+
+
+def _queue_dropbox_watch_sync(
+    integration_id: int, db_session=None, *, retry_failed: bool = False, replaced_root: str | None = None
+) -> dict:
     """Queue the initial true-up or the next cursor-based delta for a watch source."""
     owns_session = db_session is None
     db = db_session or SessionLocal()
@@ -374,13 +465,23 @@ def _queue_dropbox_watch_sync(integration_id: int, db_session=None) -> dict:
             return {"status": "skipped", "detail": "Dropbox true-up is disabled"}
 
         root_path = str(config.get("folder_path") or "").strip()
+        if replaced_root and replaced_root != root_path:
+            # The person chose another folder: a sync of the old one must neither go on nor block the new one.
+            db.query(DropboxImportJob).filter(
+                DropboxImportJob.integration_id == integration.id,
+                DropboxImportJob.root_path == replaced_root,
+                DropboxImportJob.state.in_(("queued", "running")),
+            ).update({DropboxImportJob.state: "superseded"}, synchronize_session=False)
+            db.commit()
         if not root_path:
             return {"status": "skipped", "detail": "Dropbox folder has not been selected"}
 
         credentials = _decode(integration.credentials)
         try:
             resolve_dropbox_oauth_credentials(credentials)
-        except ValueError:
+        except ValueError as exc:
+            # These messages name the missing field, never its value.
+            logger.info("Dropbox true-up for integration %s is waiting for authorization: %s", integration.id, exc)
             return {"status": "skipped", "detail": "Dropbox authorization is incomplete"}
 
         active = (
@@ -394,42 +495,44 @@ def _queue_dropbox_watch_sync(integration_id: int, db_session=None) -> dict:
         if active:
             return {"status": "running", "job_id": active.id}
 
-        previous = (
-            db.query(DropboxImportJob)
-            .filter(
-                DropboxImportJob.integration_id == integration.id,
-                DropboxImportJob.root_path == root_path,
-                DropboxImportJob.state == "completed",
+        same_root = db.query(DropboxImportJob).filter(
+            DropboxImportJob.integration_id == integration.id,
+            DropboxImportJob.root_path == root_path,
+        )
+        newest_first = DropboxImportJob.created_at.desc()
+        completed = same_root.filter(DropboxImportJob.state == "completed").order_by(newest_first)
+        previous = completed.first()
+        backfill = completed.filter(DropboxImportJob.is_backfill.is_(True)).first()
+        if backfill and _index_first_enabled(integration):
+            # The regular watch poll is the durable recovery trigger if the coordinator was lost, and it
+            # starts the deferred passes when they are switched on after the true-up.
+            _ensure_deferred_backlog(db, backfill, integration.id, config)
+
+        failed = same_root.filter(DropboxImportJob.state == "failed").order_by(newest_first).first()
+        if failed and (previous is None or _as_utc(failed.created_at) >= _as_utc(previous.created_at)):
+            result = _resume_failed_import(db, failed, retry_now=retry_failed)
+            if result["status"] != "queued":
+                return result
+        else:
+            job = DropboxImportJob(
+                id=str(uuid.uuid4()),
+                integration_id=integration.id,
+                owner_id=integration.owner_id,
+                root_path=root_path,
+                # A completed recursive listing cursor becomes an incremental
+                # Dropbox change cursor for the next watch cycle.
+                cursor=previous.cursor if previous else None,
+                is_backfill=previous is None,
             )
-            .order_by(DropboxImportJob.created_at.desc())
-            .first()
-        )
-        if previous and _deferred_ocr_enabled(
-            config, index_only=previous.is_backfill and _index_first_enabled(integration)
-        ):
-            # The regular watch poll is the durable recovery trigger if the
-            # completion-to-coordinator broker publication was interrupted.
-            schedule_dropbox_corpus_ocr_backlog(previous.id)
-        job = DropboxImportJob(
-            id=str(uuid.uuid4()),
-            integration_id=integration.id,
-            owner_id=integration.owner_id,
-            root_path=root_path,
-            # A completed recursive listing cursor becomes an incremental
-            # Dropbox change cursor for the next watch cycle.
-            cursor=previous.cursor if previous else None,
-            is_backfill=previous is None,
-        )
-        db.add(job)
-        db.commit()
-        job_id = job.id
-        mode = "incremental" if job.cursor else "true-up"
+            db.add(job)
+            db.commit()
+            result = {"status": "queued", "job_id": job.id, "mode": "incremental" if job.cursor else "true-up"}
     finally:
         if owns_session:
             db.close()
 
-    schedule_dropbox_corpus_import(job_id)
-    return {"status": "queued", "job_id": job_id, "mode": mode}
+    schedule_dropbox_corpus_import(result["job_id"])
+    return result
 
 
 def _decode(stored: str | None) -> dict:
@@ -450,7 +553,8 @@ def _dropbox_client_from_stored_credentials(stored_credentials: str | None):
     try:
         app_key, app_secret, refresh_token = resolve_dropbox_oauth_credentials(credentials)
     except ValueError as exc:
-        raise RuntimeError("Dropbox source credentials are incomplete") from exc
+        logger.warning("Dropbox source credentials are incomplete: %s", exc)
+        raise DropboxImportBlocked("Dropbox source credentials are incomplete") from exc
     return dropbox.Dropbox(
         oauth2_refresh_token=refresh_token,
         app_key=app_key,
@@ -489,6 +593,66 @@ def _fail_import_job(db, job: DropboxImportJob, message: str) -> None:
     db.commit()
 
 
+def _advance_import_job(db, job: DropboxImportJob, state: str) -> bool:
+    """Commit the page progress and move *job* to *state*, unless it was replaced meanwhile."""
+    db.flush()
+    updated = (
+        db.query(DropboxImportJob)
+        .filter(DropboxImportJob.id == job.id, DropboxImportJob.state != "superseded")
+        .update({DropboxImportJob.state: state}, synchronize_session=False)
+    )
+    db.commit()
+    return bool(updated)
+
+
+def _import_job_superseded(db, job_id: str) -> bool:
+    """Return whether another folder was selected while this import runs."""
+    return db.query(DropboxImportJob.state).filter(DropboxImportJob.id == job_id).scalar() == "superseded"
+
+
+def _blocked_reason(exc: Exception) -> str | None:
+    """Return a safe message when trying again without a change by a person cannot help."""
+    from dropbox.exceptions import ApiError, AuthError
+
+    if isinstance(exc, DropboxImportBlocked):
+        return str(exc)
+    if isinstance(exc, AuthError):
+        return "Dropbox sign-in is no longer valid. Connect Dropbox again."
+    if isinstance(exc, ApiError) and callable(is_path := getattr(exc.error, "is_path", None)) and is_path() is True:
+        return "The selected Dropbox folder was not found or cannot be read."
+    return None
+
+
+def _cursor_was_reset(exc: Exception) -> bool:
+    """Return whether Dropbox asks for a new listing because the saved cursor expired."""
+    from dropbox.exceptions import ApiError
+
+    is_reset = getattr(exc.error, "is_reset", None) if isinstance(exc, ApiError) else None
+    return callable(is_reset) and is_reset() is True
+
+
+def _record_import_error(job_id: str, exc: Exception, *, final_attempt: bool) -> str | None:
+    """Keep an import from staying "running" for ever after an error.
+
+    Returns the reason when trying again cannot help, so that the caller ends the task without a retry.
+    """
+    blocked = _blocked_reason(exc)
+    reset = _cursor_was_reset(exc)
+    if not (blocked or reset or final_attempt):
+        return None
+    with SessionLocal() as db:
+        job = db.query(DropboxImportJob).filter(DropboxImportJob.id == job_id).first()
+        if job and job.state in ("queued", "running"):
+            if reset:
+                job.cursor = None
+                job.page_entry_keys = "[]"
+            if blocked or final_attempt:
+                job.state = "failed"
+                job.error = blocked or f"Import stopped after several attempts ({type(exc).__name__})"
+            db.commit()
+    return blocked
+
+
 def _configured_backfill_token_budget(integration: UserIntegration) -> int:
     """Return the operator-controlled budget; tenants cannot disable or raise it."""
     raw_budget = settings.corpus_backfill_daily_llm_token_budget
@@ -501,6 +665,15 @@ def _configured_backfill_token_budget(integration: UserIntegration) -> int:
     if budget < 0:
         raise CorpusDailyBudgetUnavailable("Negative corpus backfill token budgets are invalid")
     return budget
+
+
+def _source_config(integration: UserIntegration | None) -> dict:
+    """Return the source's non-secret settings, or nothing when they are not readable."""
+    try:
+        config = json.loads((integration.config if integration else None) or "{}")
+    except (json.JSONDecodeError, TypeError):
+        return {}
+    return config if isinstance(config, dict) else {}
 
 
 def _index_first_enabled(integration: UserIntegration) -> bool:
@@ -537,6 +710,17 @@ def _deferred_ocr_enabled(config: dict, *, index_only: bool) -> bool:
     value = config.get(
         "backfill_deferred_ocr_enabled",
         settings.corpus_backfill_deferred_ocr_enabled,
+    )
+    return value is True or str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _deferred_conversion_enabled(config: dict, *, index_only: bool) -> bool:
+    """Return whether an index-first source converts Office, text, HTML and Markdown files in a second pass."""
+    if not index_only or not (settings.gotenberg_url or "").strip():
+        return False
+    value = config.get(
+        "backfill_deferred_conversion_enabled",
+        settings.corpus_backfill_deferred_conversion_enabled,
     )
     return value is True or str(value).strip().lower() in {"1", "true", "yes", "on"}
 
@@ -771,11 +955,14 @@ def _run_dropbox_corpus_import_guarded(
         job = db.query(DropboxImportJob).filter(DropboxImportJob.id == job_id).first()
         if not job:
             return {"status": "skipped", "detail": "Import job not found"}
-        if job.state == "completed":
-            return {"status": "completed", "job_id": job.id}
+        if job.state in ("completed", "superseded"):
+            return {"status": job.state, "job_id": job.id}
+        if not (job.root_path or "").strip():
+            # An empty path is a missing choice, never the whole Dropbox account ("/" is).
+            raise DropboxImportBlocked("Dropbox folder has not been selected")
         integration = db.query(UserIntegration).filter(UserIntegration.id == job.integration_id).first()
         if not integration or not integration.is_active or integration.owner_id != job.owner_id:
-            raise RuntimeError("Dropbox source integration is missing, inactive, or has a different owner")
+            raise DropboxImportBlocked("Dropbox source integration is missing, inactive, or has a different owner")
 
         try:
             config = json.loads(integration.config or "{}")
@@ -792,10 +979,10 @@ def _run_dropbox_corpus_import_guarded(
         )
         queue_depth = _pending_queue_depth(exclude_current_delivery=True)
         if queue_depth is not None and queue_depth >= high_watermark:
-            job.state = "queued"
             job.error = f"Paused for queue backpressure at depth {queue_depth}"
             _ensure_import_coordinator_lock(lock_lost_event)
-            db.commit()
+            if not _advance_import_job(db, job, "queued"):
+                return {"status": "superseded", "job_id": job_id}
             delay = _bounded_config_int(
                 config,
                 "backfill_resume_delay_seconds",
@@ -811,16 +998,16 @@ def _run_dropbox_corpus_import_guarded(
                 "_schedule_resume_in_seconds": delay,
             }
 
-        job.state = "running"
         job.error = None
         _ensure_import_coordinator_lock(lock_lost_event)
-        db.commit()
+        if not _advance_import_job(db, job, "running"):
+            return {"status": "superseded", "job_id": job_id}
         client = _dropbox_client(integration)
         _ensure_import_coordinator_lock(lock_lost_event)
         if job.cursor:
             page = client.files_list_folder_continue(job.cursor)
         else:
-            root = "" if job.root_path in {"", "/"} else job.root_path
+            root = "" if job.root_path == "/" else job.root_path
             batch_size = _bounded_config_int(
                 config,
                 "backfill_batch_size",
@@ -890,6 +1077,8 @@ def _run_dropbox_corpus_import_guarded(
                     raise
                 if entry_key in committed_entry_keys:
                     continue
+                if _import_job_superseded(db, job_id):
+                    return {"status": "superseded", "job_id": job_id}
                 job.discovered += 1
                 prefetched_path = None
                 try:
@@ -914,12 +1103,16 @@ def _run_dropbox_corpus_import_guarded(
                     # Do not mark this revision failed or committed. Celery's
                     # retry must see it again after coordinator ownership is restored.
                     raise
+                except (DropboxImportBlocked, dropbox.exceptions.AuthError):
+                    # A revoked sign-in is not the fault of this file. Counting it as failed would burn the whole page.
+                    job.discovered -= 1
+                    raise
                 except CorpusDailyBudgetReached as exc:
                     job.discovered -= 1
-                    job.state = "queued"
                     job.error = str(exc)
                     _ensure_import_coordinator_lock(lock_lost_event)
-                    db.commit()
+                    if not _advance_import_job(db, job, "queued"):
+                        return {"status": "superseded", "job_id": job_id}
                     # Redis' default Celery visibility timeout is shorter than a
                     # possible wait to the next UTC day. Short rechecks avoid a
                     # long-lived ETA task being restored and delivered twice.
@@ -936,10 +1129,10 @@ def _run_dropbox_corpus_import_guarded(
                     }
                 except CorpusDailyBudgetUnavailable as exc:
                     job.discovered -= 1
-                    job.state = "queued"
                     job.error = str(exc)
                     _ensure_import_coordinator_lock(lock_lost_event)
-                    db.commit()
+                    if not _advance_import_job(db, job, "queued"):
+                        return {"status": "superseded", "job_id": job_id}
                     delay = _bounded_config_int(
                         config,
                         "backfill_resume_delay_seconds",
@@ -991,8 +1184,8 @@ def _run_dropbox_corpus_import_guarded(
         _ensure_import_coordinator_lock(lock_lost_event)
         job.cursor = page.cursor
         job.page_entry_keys = "[]"
-        job.state = "running" if page.has_more else "completed"
-        db.commit()
+        if not _advance_import_job(db, job, "running" if page.has_more else "completed"):
+            return {"status": "superseded", "job_id": job_id}
         result = {
             "status": job.state,
             "job_id": job.id,
@@ -1047,6 +1240,12 @@ def run_dropbox_corpus_import(self, job_id: str, recover_lock: bool = False) -> 
     renewal_thread.start()
     try:
         result = _run_dropbox_corpus_import(self, job_id, lock_lost_event=lock_lost)
+    except Exception as exc:
+        reason = _record_import_error(job_id, exc, final_attempt=self.request.retries >= self.max_retries)
+        if reason is None:
+            raise
+        logger.warning("Dropbox corpus import %s stopped: %s", job_id, reason)
+        return {"status": "failed", "job_id": job_id, "detail": reason}
     finally:
         renewal_stop.set()
         renewal_thread.join(timeout=5)
@@ -1092,7 +1291,38 @@ def _deferred_ocr_file_id(db, imported: DropboxImportObject) -> int | None:
         .order_by(ProcessingLog.timestamp.desc(), ProcessingLog.id.desc())
         .first()
     )
-    return int(row[0]) if row and row[0] is not None else None
+    if row and row[0] is not None:
+        return int(row[0])
+    return _file_id_without_log(db, imported)
+
+
+def _file_id_without_log(db, imported: DropboxImportObject) -> int | None:
+    """Find the document of an import whose processing log was already pruned.
+
+    Owner, name and age have to point to exactly one document; anything else stays a visible gap.
+    """
+    source = (
+        db.query(UserIntegration.owner_id, DocumentIntake.original_filename, DocumentIntake.created_at)
+        .select_from(UserIntegration)
+        .join(DocumentIntake, DocumentIntake.id == imported.intake_id)
+        .filter(UserIntegration.id == imported.integration_id)
+        .first()
+    )
+    if source is None:
+        return None
+    owner_id, filename, imported_at = source
+    matches = (
+        db.query(FileRecord.id)
+        .filter(
+            FileRecord.owner_id == owner_id,
+            FileRecord.original_filename == filename,
+            FileRecord.is_duplicate.is_(False),
+            FileRecord.created_at >= imported_at - timedelta(seconds=1),
+        )
+        .limit(2)
+        .all()
+    )
+    return int(matches[0][0]) if len(matches) == 1 else None
 
 
 def _claim_deferred_state(db, imported: DropboxImportObject, expected: str, claimed: str) -> bool:
@@ -1115,13 +1345,21 @@ def _claim_deferred_state(db, imported: DropboxImportObject, expected: str, clai
     return True
 
 
-def _recover_stale_deferred_claims(db, integration_id: int, *, stale_before: datetime) -> int:
+_STALE_CLAIMS = {
+    "ocr_claimed": "needs_ocr",
+    "indexing": "ocr_complete",
+    "requeue_claimed": "queued",
+    "conversion_claimed": "needs_conversion",
+}
+# A second delivery of the same conversion does nothing, so queueing it again is safe.
+_STALE_CONVERSIONS = dict.fromkeys(("conversion_queued", "converting", "conversion_retrying"), "needs_conversion")
+
+
+def _recover_stale_deferred_claims(
+    db, integration_id: int, *, stale_before: datetime, mappings: dict[str, str] | None = None
+) -> int:
     """Return abandoned coordinator claims to a recoverable durable state."""
-    mappings = {
-        "ocr_claimed": "needs_ocr",
-        "indexing": "ocr_complete",
-        "requeue_claimed": "queued",
-    }
+    mappings = _STALE_CLAIMS if mappings is None else mappings
     recovered = 0
     for claimed, ready in mappings.items():
         rows = (
@@ -1142,10 +1380,161 @@ def _recover_stale_deferred_claims(db, integration_id: int, *, stale_before: dat
     return recovered
 
 
+def _backfill_ended(job: DropboxImportJob) -> datetime:
+    """Return when the initial import ended, with a margin for its last page.
+
+    Later changes in the folder run through the normal pipeline and keep the ledger state ``queued``.
+    The deferred passes must leave them alone.
+    """
+    return _as_utc(job.updated_at) + timedelta(minutes=1)
+
+
+def _active_deferred_states(*, deferred_ocr: bool, deferred_conversion: bool) -> list[str]:
+    """Return the ledger states a deferred pass still has to move on."""
+    states = ["ocr_claimed", "ocr_queued", "ocr_retrying", "ocr_complete", "indexing", "index_retrying"]
+    if deferred_ocr:
+        states.append("needs_ocr")
+    if deferred_conversion:
+        states += ["needs_conversion", "conversion_claimed", *_STALE_CONVERSIONS]
+    return states
+
+
+def _has_deferred_work(db, integration_id: int, states: list[str]) -> bool:
+    return (
+        db.query(DropboxImportObject.id)
+        .filter(DropboxImportObject.integration_id == integration_id, DropboxImportObject.state.in_(states))
+        .first()
+        is not None
+    )
+
+
+def _ensure_deferred_backlog(db, job: DropboxImportJob, integration_id: int, config: dict) -> None:
+    """Start the deferred-pass coordinator when work is left and none is scheduled."""
+    deferred_conversion = _deferred_conversion_enabled(config, index_only=True)
+    if deferred_conversion:
+        _mark_convertible_objects(db, integration_id)
+    states = _active_deferred_states(
+        deferred_ocr=_deferred_ocr_enabled(config, index_only=True), deferred_conversion=deferred_conversion
+    )
+    if not _has_deferred_work(db, integration_id, states):
+        return
+    try:
+        if _get_import_coordinator_redis_client().exists(_backlog_alive_key(job.id)):
+            return
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not check for a corpus backlog coordinator; trying again later", exc_info=True)
+        return
+    _mark_backlog_alive(job.id, True)
+    schedule_dropbox_corpus_ocr_backlog(job.id)
+
+
+def _mark_convertible_objects(db, integration_id: int) -> int:
+    """Move documents that need a PDF first out of the OCR line; OCR providers cannot read them."""
+    rows = (
+        db.query(DropboxImportObject)
+        .filter(
+            DropboxImportObject.integration_id == integration_id,
+            DropboxImportObject.state == "needs_ocr",
+            or_(*(func.lower(DropboxImportObject.remote_path).like(f"%{ext}") for ext in _CONVERTIBLE_EXTENSIONS)),
+        )
+        .all()
+    )
+    for imported in rows:
+        _set_deferred_ocr_state(db, imported, "needs_conversion", "PDF conversion is required")
+    if rows:
+        db.commit()
+    return len(rows)
+
+
+def retry_failed_conversions(db, job: DropboxImportJob) -> int:
+    """Put documents whose conversion failed back in line and return how many there were.
+
+    Raises:
+        ValueError: If the import is not finished or its source does not convert documents.
+    """
+    integration = db.query(UserIntegration).filter(UserIntegration.id == job.integration_id).first()
+    index_only = bool(integration and job.is_backfill and _index_first_enabled(integration))
+    config = _source_config(integration)
+    if job.state != "completed" or not _deferred_conversion_enabled(config, index_only=index_only):
+        raise ValueError("The conversion pass is switched off or the initial import is not complete")
+    rows = (
+        db.query(DropboxImportObject)
+        .filter(
+            DropboxImportObject.integration_id == job.integration_id,
+            DropboxImportObject.state == "conversion_failed",
+        )
+        .all()
+    )
+    for imported in rows:
+        _set_deferred_ocr_state(db, imported, "needs_conversion")
+    db.commit()
+    _ensure_deferred_backlog(db, job, integration.id, config)
+    return len(rows)
+
+
+def corpus_reconciliation(db, integration_id: int) -> dict[str, dict]:
+    """Count the imported documents of a source by state, in total and per file extension."""
+    by_state: Counter[str] = Counter()
+    by_extension: dict[str, Counter[str]] = {}
+    rows = db.query(DropboxImportObject.remote_path, DropboxImportObject.state).filter(
+        DropboxImportObject.integration_id == integration_id
+    )
+    for remote_path, state in rows:
+        extension = os.path.splitext(remote_path)[1].lower() or "none"
+        by_state[state] += 1
+        by_extension.setdefault(extension, Counter())[state] += 1
+    return {
+        "by_state": dict(sorted(by_state.items())),
+        "by_extension": {ext: dict(sorted(states.items())) for ext, states in sorted(by_extension.items())},
+    }
+
+
+def _queue_conversions(db, integration: UserIntegration, *, limit: int) -> tuple[int, int]:
+    """Queue up to *limit* conversions and return how many were queued and how many cannot be converted."""
+    from app.tasks.corpus_conversion import convert_corpus_document
+
+    candidates = (
+        db.query(DropboxImportObject)
+        .filter(
+            DropboxImportObject.integration_id == integration.id,
+            DropboxImportObject.state == "needs_conversion",
+        )
+        .order_by(DropboxImportObject.imported_at, DropboxImportObject.id)
+        .limit(limit)
+        .all()
+    )
+    queued = failed = 0
+    for imported in candidates:
+        if not _claim_deferred_state(db, imported, "needs_conversion", "conversion_claimed"):
+            continue
+        file_id = _deferred_ocr_file_id(db, imported)
+        record = db.query(FileRecord).filter(FileRecord.id == file_id).first() if file_id else None
+        if not record or not record.original_file_path or not os.path.exists(record.original_file_path):
+            _set_deferred_ocr_state(db, imported, "conversion_failed", "Original corpus file is unavailable")
+            db.commit()
+            failed += 1
+            continue
+        # The worker only takes documents in this state, so it has to be durable before the task is sent.
+        _set_deferred_ocr_state(db, imported, "conversion_queued")
+        db.commit()
+        try:
+            convert_corpus_document.apply_async(
+                args=[record.id, imported.id],
+                priority=settings.corpus_backfill_task_priority,
+            )
+        except Exception as exc:
+            _set_deferred_ocr_state(db, imported, "needs_conversion", type(exc).__name__)
+            db.commit()
+            continue
+        queued += 1
+    return queued, failed
+
+
 def _reconcile_stale_queued(
     db,
     integration: UserIntegration,
     *,
+    created_before: datetime,
     stale_before: datetime,
     limit: int,
 ) -> tuple[int, int]:
@@ -1167,6 +1556,7 @@ def _reconcile_stale_queued(
             DropboxImportObject.state == "queued",
             DocumentIntake.state == "queued",
             DocumentIntake.updated_at < stale_before,
+            DocumentIntake.created_at < created_before,
         )
         .order_by(DocumentIntake.updated_at, DropboxImportObject.id)
         .limit(limit)
@@ -1266,6 +1656,8 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
         if not index_only:
             return {"status": "disabled", "job_id": job.id}
         deferred_ocr = _deferred_ocr_enabled(config, index_only=index_only)
+        deferred_conversion = _deferred_conversion_enabled(config, index_only=index_only)
+        backfill_ended = _backfill_ended(job)
 
         recheck_delay = _bounded_config_int(
             config,
@@ -1276,6 +1668,13 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
         now = datetime.now(timezone.utc)
         stale_claim_before = now - timedelta(seconds=max(300, recheck_delay * 10))
         _recover_stale_deferred_claims(db, integration.id, stale_before=stale_claim_before)
+        _recover_stale_deferred_claims(
+            db,
+            integration.id,
+            stale_before=now - timedelta(seconds=_STALE_CONVERSION_SECONDS),
+            mappings=_STALE_CONVERSIONS,
+        )
+        _mark_convertible_objects(db, integration.id)
         stale_queue_seconds = _bounded_config_int(
             config,
             "backfill_stale_queue_seconds",
@@ -1290,7 +1689,7 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
             minimum=1,
             maximum=settings.corpus_backfill_queue_high_watermark,
         )
-        queue_depth = _pending_queue_depth()
+        queue_depth = _pending_queue_depth(exclude_current_delivery=True)
         if queue_depth is not None and queue_depth >= high_watermark:
             should_recheck = True
             result: dict[str, object] = {
@@ -1311,6 +1710,7 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
             reconciled_queued, reconciled_gaps = _reconcile_stale_queued(
                 db,
                 integration,
+                created_before=backfill_ended,
                 stale_before=stale_queue_before,
                 limit=min(reconcile_batch_size, available_slots),
             )
@@ -1414,31 +1814,37 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
                     _set_deferred_ocr_state(db, imported, "needs_ocr", type(exc).__name__)
                     db.commit()
 
-            pending_states = [
-                "ocr_claimed",
-                "ocr_queued",
-                "ocr_retrying",
-                "ocr_complete",
-                "indexing",
-                "index_retrying",
-                "queued",
-                "requeue_claimed",
-            ]
-            if deferred_ocr:
-                pending_states.append("needs_ocr")
-            pending = (
+            if deferred_conversion:
+                converting, unavailable = _queue_conversions(
+                    db, integration, limit=max(0, min(batch_size, available_slots - (queued - reconciled_queued)))
+                )
+                queued += converting
+                failed += unavailable
+
+            pending = _has_deferred_work(
+                db,
+                integration.id,
+                [
+                    *_active_deferred_states(deferred_ocr=deferred_ocr, deferred_conversion=deferred_conversion),
+                    "requeue_claimed",
+                ],
+            ) or (
                 db.query(DropboxImportObject.id)
+                .outerjoin(DocumentIntake, DocumentIntake.id == DropboxImportObject.intake_id)
                 .filter(
                     DropboxImportObject.integration_id == integration.id,
-                    DropboxImportObject.state.in_(pending_states),
+                    DropboxImportObject.state == "queued",
+                    or_(DocumentIntake.id.is_(None), DocumentIntake.created_at < backfill_ended),
                 )
                 .first()
                 is not None
             )
             should_recheck = pending
-            gap_states = ["failed", "needs_conversion", "requeue_missing"]
+            gap_states = ["failed", "conversion_failed", "requeue_missing"]
             if not deferred_ocr:
                 gap_states.append("needs_ocr")
+            if not deferred_conversion:
+                gap_states.append("needs_conversion")
             gap_count = (
                 db.query(DropboxImportObject.id)
                 .filter(
@@ -1457,7 +1863,11 @@ def _run_dropbox_corpus_ocr_backlog(job_id: str) -> dict:
             }
             if gaps:
                 result["gaps"] = gaps
+            if not pending:
+                result["documents"] = corpus_reconciliation(db, integration.id)
+                logger.info("Dropbox corpus %s finished its deferred passes: %s", job.id, result["documents"])
 
+    _mark_backlog_alive(job_id, should_recheck)
     if should_recheck:
         schedule_dropbox_corpus_ocr_backlog(job_id, countdown=recheck_delay)
     return result

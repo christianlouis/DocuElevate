@@ -1,5 +1,6 @@
 """Deleted documents go to a trash and can be restored (#1706)."""
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FileRecord, TribeMembership
+from app.models import AuditLog, FileRecord, TribeMembership
 from app.utils import trash
 
 pytestmark = pytest.mark.integration
@@ -102,6 +103,10 @@ def test_delete_now_removes_the_row(client: TestClient, db_session: Session, tri
     assert client.post("/api/trash/delete", json={"file_ids": [tribe["alice"]]}).status_code == 200
     db_session.expire_all()
     assert trash.with_trashed(db_session.query(FileRecord)).filter_by(id=tribe["alice"]).first() is None
+    entries = db_session.query(AuditLog).order_by(AuditLog.id).all()
+    assert [(e.user, e.action) for e in entries] == [("alice", "document.trash"), ("alice", "document.delete")]
+    assert all(json.loads(e.details)["tribe_ids"] == ["family"] for e in entries)
+    assert all("alice.pdf" not in (e.details or "") for e in entries)
 
 
 def test_legal_hold_still_blocks_delete(client: TestClient, db_session: Session, tribe, monkeypatch):

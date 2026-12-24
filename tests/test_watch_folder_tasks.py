@@ -3958,6 +3958,24 @@ class TestPullUserIntegrationWatchFolders:
             if original_handler is not None:
                 _USER_WF_CLOUD_HANDLERS["dropbox"] = original_handler
 
+    @pytest.mark.parametrize("error", ["Dropbox sign-in is no longer valid. Connect Dropbox again.", None])
+    @patch("app.tasks.watch_folder_tasks._get_db_session")
+    @patch("app.tasks.watch_folder_tasks._load_cache", return_value={})
+    @patch("app.tasks.watch_folder_tasks._save_cache")
+    def test_dropbox_true_up_error_stays_visible(self, mock_save, mock_load, mock_session_factory, error):
+        """The poll must not wipe the reason why the last import stopped (#1078)."""
+        from app.tasks.watch_folder_tasks import _pull_user_integration_watch_folders
+
+        integration = MagicMock(id=32, owner_id="owner-dbx")
+        integration.config = '{"source_type": "dropbox", "folder_path": "/Inbox", "true_up_existing": true}'
+        mock_db = MagicMock()
+        mock_db.query.return_value.filter.return_value.all.return_value = [integration]
+        mock_session_factory.return_value = mock_db
+        queued = {"status": "failed", "error": error} if error else {"status": "running"}
+        with patch("app.tasks.dropbox_corpus_import.queue_dropbox_watch_sync", return_value=queued):
+            _pull_user_integration_watch_folders()
+        assert integration.last_error == error
+
     @patch("app.tasks.watch_folder_tasks._get_db_session")
     def test_unknown_source_type_skipped(self, mock_session_factory):
         """Unknown source_type should be skipped gracefully."""
@@ -4519,6 +4537,24 @@ class TestScanUserDropboxFolder:
                 owner_id="u1",
             )
         assert result == 0
+
+    @pytest.mark.parametrize(("folder", "listed"), [("/", ""), ("/inbox/", "/inbox")])
+    def test_folder_is_listed_the_way_dropbox_names_it(self, folder, listed):
+        """Dropbox rejects "/" for the top folder and expects an empty path."""
+        mock_dropbox_mod, _, _ = self._make_dropbox_mocks()
+        client = mock_dropbox_mod.Dropbox.return_value
+        client.files_list_folder.return_value = MagicMock(entries=[], has_more=False)
+        with patch.dict("sys.modules", {"dropbox": mock_dropbox_mod}):
+            from app.tasks.watch_folder_tasks import _scan_user_dropbox_folder
+
+            _scan_user_dropbox_folder(
+                cfg={"folder_path": folder},
+                creds={"refresh_token": "tok", "app_key": "ak", "app_secret": "as"},
+                cache={},
+                delete_after=False,
+                owner_id="u1",
+            )
+        client.files_list_folder.assert_called_once_with(listed, recursive=False)
 
     def test_returns_zero_when_auth_fails(self):
         """Dropbox constructor raising should return 0."""

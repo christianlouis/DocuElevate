@@ -10,6 +10,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.26 (2026-12-24)
+
+### Features
+
+- Let the recipients of shared documents decide about AI
+  ([#1885](https://github.com/christianlouis/DocuElevate/pull/1885),
+  [`211b374`](https://github.com/christianlouis/DocuElevate/commit/211b3744a407fb24d1c6909552aff2e9508a78b3))
+
+- **audit**: Export the audit log, finish processing follow-ups, update dependencies
+  ([#1883](https://github.com/christianlouis/DocuElevate/pull/1883),
+  [`d889073`](https://github.com/christianlouis/DocuElevate/commit/d8890734e1a4f6043d4b94d1357a89fcca32830d))
+
+- **import**: Index Office, text, HTML and Markdown files of a Dropbox corpus
+  ([#1888](https://github.com/christianlouis/DocuElevate/pull/1888),
+  [`aa0a015`](https://github.com/christianlouis/DocuElevate/commit/aa0a01510ef54de644998d9be689de8b424f798d))
+
+
+## v0.276.25 (2026-12-24)
+
+### Features
+
+- **payments**: Show open payment matches under "Needs you"
+  ([#1882](https://github.com/christianlouis/DocuElevate/pull/1882),
+  [`284a5b3`](https://github.com/christianlouis/DocuElevate/commit/284a5b39f71284cdcc6755e8bc029a715b189aad))
+
+
 ## v0.276.24 (2026-12-24)
 
 ### Features

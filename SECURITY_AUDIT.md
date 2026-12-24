@@ -46,6 +46,16 @@ This document tracks security vulnerabilities found in DocuElevate and their rem
 - [py-pdf/pypdf#1828](https://github.com/py-pdf/pypdf/pull/1828) - Fix implementation
 - [py-pdf/pypdf#969](https://github.com/py-pdf/pypdf/pull/969) - Issue introduction
 
+## Accepted Risks in the Base Image
+
+Checked on 2026-12-24 against `python:3.13.18-slim` (Debian 13, image of 2026-12-19). **Check again by 2027-06-30**, or
+when the base image moves to a new Debian release.
+
+| CVE | Package in the image | State |
+|---|---|---|
+| CVE-2026-57433 | `perl-base` 5.40.1-6+deb13u1 | Fixed in this version |
+| CVE-2026-50812, CVE-2026-50813 | `libsqlite3-0` 3.46.1-7+deb13u2 | Debian 13 has no fix and rates both as minor. Accepted: both need a crafted changeset for the SQLite Session Extension. DocuElevate never applies changesets, and Python's `sqlite3` module offers no function for it. |
+
 ## Bandit Security Scan Results (2026-02-07)
 
 **Scan Summary:**

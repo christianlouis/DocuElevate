@@ -114,9 +114,10 @@ Control how the `/processall` endpoint handles large batches of files to prevent
 | `CORPUS_BACKFILL_BATCH_SIZE` | Maximum provider entries requested per Dropbox corpus page. | `10` |
 | `CORPUS_BACKFILL_DOWNLOAD_CONCURRENCY` | Parallel Dropbox downloads for opt-in index-first initial backfills; bounded to 8. | `1` |
 | `CORPUS_BACKFILL_DEFERRED_OCR_ENABLED` | Run a low-priority OCR-only second pass for index-first documents without embedded text. | `false` |
-| `CORPUS_BACKFILL_OCR_BATCH_SIZE` | Maximum deferred OCR tasks queued per coordinator pass. | `2` |
+| `CORPUS_BACKFILL_DEFERRED_CONVERSION_ENABLED` | Convert Office, text, HTML and Markdown files of an index-first corpus to PDF in a low-priority second pass and index their text. Needs `GOTENBERG_URL`. | `false` |
+| `CORPUS_BACKFILL_OCR_BATCH_SIZE` | Maximum deferred OCR tasks queued per coordinator pass; the same limit applies to conversions. | `2` |
 | `CORPUS_BACKFILL_OCR_RECHECK_SECONDS` | Seconds between deferred OCR backlog capacity checks. | `30` |
-| `CORPUS_BACKFILL_QUEUE_HIGH_WATERMARK` | Pause corpus backfills at this queued plus worker-reserved Celery depth. | `50` |
+| `CORPUS_BACKFILL_QUEUE_HIGH_WATERMARK` | Pause corpus backfills at this number of queued, worker-reserved and running Celery tasks. | `50` |
 | `CORPUS_BACKFILL_RESUME_DELAY_SECONDS` | Seconds before a queue-limited backfill checks capacity again. | `30` |
 | `CORPUS_BACKFILL_TASK_PRIORITY` | Celery Redis priority for corpus coordinator tasks; `9` runs behind normal priority `0` work. | `9` |
 | `CORPUS_BACKFILL_DAILY_LLM_TOKEN_BUDGET` | Conservative database-backed UTC-day token budget for corpus imports only; survives broker restarts; `0` disables it. | `0` |
@@ -125,6 +126,7 @@ Control how the `/processall` endpoint handles large batches of files to prevent
 
 Dropbox Watch Folder integrations may override these defaults with
 `backfill_batch_size`, `backfill_download_concurrency`, `backfill_deferred_ocr_enabled`,
+`backfill_deferred_conversion_enabled`,
 `backfill_ocr_batch_size`, `backfill_ocr_recheck_seconds`, `backfill_queue_high_watermark`,
 and `backfill_resume_delay_seconds` in their database-backed integration config.
 The importer commits progress after every queued document and reuses the
@@ -876,7 +878,11 @@ LOG_SYSLOG_ENABLED=true
 
 ### Audit Logging
 
-DocuElevate provides comprehensive audit logging that records significant actions (logins, document CRUD, settings changes) to an append-only database table. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details.
+DocuElevate provides comprehensive audit logging that records significant actions to an append-only database table: sign-ins and sign-outs, API tokens (created, revoked, reactivated, deleted), documents moved to the trash, restored or deleted for good, workflow changes, and actions of the operator and of Tribe admins. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details. Entries name documents by their id, never by title or content.
+
+Settings changes have their own history under **Admin > Settings > Audit log**. What happened to a single document during processing and delivery is in its processing log.
+
+The operator can filter the entries under **Admin > Audit logs** and download the matching ones as CSV or JSON (`GET /api/audit-logs/export`, at most 100,000 entries per file).
 
 | **Variable**                   | **Description**                                                                                   | **Default** |
 |--------------------------------|---------------------------------------------------------------------------------------------------|-------------|
@@ -1301,6 +1307,7 @@ Other languages are translated **on the fly** via the AI provider and are not pe
 |------------------------------|-----------------------------------------------------------------------------------------------------------|-------------|
 | `DEFAULT_DOCUMENT_LANGUAGE`  | ISO 639-1 code for the default translation target (e.g. `en`, `de`, `fr`). Documents whose detected language differs are automatically translated into this language after processing. | `en`        |
 | `AUTO_TRANSLATE_ENABLED`     | Automatically translate processed documents into the default language. Set to `false` to save AI calls; on-demand translation (`/api/files/{id}/translate`) keeps working. | `false`     |
+| `AUTO_TRANSLATE_MAX_CHARS`   | Longest document text, in characters, that is translated automatically. Longer documents are skipped, and the reason is shown in the processing log. `0` means no limit. | `400000`    |
 
 Each user can override this global default in their profile (`UserProfile.default_document_language`).
 
@@ -1308,9 +1315,10 @@ Each user can override this global default in their profile (`UserProfile.defaul
 
 1. During metadata extraction the AI detects the document language (stored as `detected_language` on the file record).
 2. If the detected language differs from the default target language, a background Celery task (`translate_to_default_language`) translates the extracted text.
-3. The translated text is persisted in `default_language_text` and the target code in `default_language_code`.
-4. The file detail view shows both the original text and the default-language version.
-5. Users can also request on-the-fly translations to any language via the **Translate** dropdown.
+3. Long texts are translated in parts of up to 12,000 characters. If a part fails, the finished parts are kept and a retry continues there. The translation is only shown once all parts are done.
+4. The translated text is persisted in `default_language_text` and the target code in `default_language_code`.
+5. The file detail view shows both the original text and the default-language version.
+6. Users can also request on-the-fly translations to any language via the **Translate** dropdown.
 
 #### API Endpoints
 
@@ -1674,7 +1682,7 @@ When this cannot be read, the key without training is used. If a document is giv
 
 When a source that keeps its documents away from AI is deleted, its files stay blocked (`files.ai_source_locked`), so queued work and retries never fall back to the owner's choice.
 
-A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). Files from a Tribe source follow the Tribe's rule instead of the uploader's own choice: `default_on` sends them to AI unless the Tribe default is off; `all_consent` only when every member allows AI. Once recipient detection exists (#1143/#1144) the rule will look at the recognised recipients instead of all members. A source's own "never use AI" switch always wins. Documents from a Tribe source belong to the Tribe, not to the admin who set it up: a separator sheet for people gives them to those people, otherwise they wait in the Tribe inbox (`/tribe/<tribe_id>/inbox`) and go to the Tribe admins' destinations until an admin assigns them.
+A source can be bound to a Tribe under *Advanced options → Who is this source for?* (stored as `"scope": "tribe", "tribe_id": …`; only an admin of that Tribe can do this). For files from a Tribe source, the people a document is for decide about AI, not the admin who set the source up: AI is used only when every recipient allows it. The recipients come from the assignment (separator sheet, Tribe inbox) or are recognised from the text without AI (identity profiles, account names and learned numbers). When the text does not name them for certain, the Tribe's rule applies: `default_on` uses AI unless the Tribe default is off or a member the document may be for objected; `all_consent` uses no AI until a Tribe admin has assigned the document. Until the text is read, a document is only sent to AI or cloud OCR when no member objected and the rule is `default_on`; otherwise the local OCR reads it first. This also covers stacks before they are split. A document that was kept away from AI and is then assigned to somebody who allows it gets its metadata with the job `backfill-missing-metadata`. A source's own "never use AI" switch always wins. Documents from a Tribe source belong to the Tribe, not to the admin who set it up: a separator sheet for people gives them to those people, otherwise they wait in the Tribe inbox (`/tribe/<tribe_id>/inbox`) and go to the Tribe admins' destinations until an admin assigns them.
 
 ### Own AI key per account (bring your own key)
 

@@ -426,6 +426,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    auto_translate_max_chars: int = Field(
+        default=400_000,
+        ge=0,
+        description=(
+            "Longest document text, in characters, that is translated automatically. Longer documents are "
+            "skipped to limit AI cost. 0 means no limit. Env: AUTO_TRANSLATE_MAX_CHARS. Default: 400000."
+        ),
+    )
+
     # Authentication settings
     auth_enabled: bool = True  # Default to enabled
     admin_username: Optional[str] = None
@@ -1345,11 +1354,19 @@ class Settings(BaseSettings):
             "without embedded text. Metadata LLM and destination distribution remain skipped. Default: False."
         ),
     )
+    corpus_backfill_deferred_conversion_enabled: bool = Field(
+        default=False,
+        description=(
+            "Convert Office, text, HTML and Markdown files of an index-first corpus to PDF in a bounded second pass "
+            "and index their text. Needs Gotenberg. Metadata LLM and destination distribution remain skipped. "
+            "Default: False."
+        ),
+    )
     corpus_backfill_ocr_batch_size: int = Field(
         default=2,
         ge=1,
         le=100,
-        description="Maximum deferred corpus OCR tasks queued per coordinator pass. Default: 2.",
+        description="Maximum deferred corpus OCR tasks, and conversions, queued per coordinator pass. Default: 2.",
     )
     corpus_backfill_ocr_recheck_seconds: int = Field(
         default=30,
