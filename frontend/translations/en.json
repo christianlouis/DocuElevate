@@ -1067,6 +1067,7 @@
   "attention.cause_wrong_type_hint": "Unpack ZIP archives first. For XML, upload an e-invoice or a PDF copy.",
   "pdf.zip_instead_of_pdf": "This file is a ZIP archive, not a PDF. Unpack it and upload the documents inside.",
   "pdf.xml_instead_of_pdf": "This XML file is not a supported e-invoice. Upload a PDF or a valid e-invoice.",
+  "pdf.page_too_large": "A page of this PDF is too large for text recognition. The original file was kept. Split the page or save it in a smaller format, then upload it again.",
   "pdf.repaired_base64": "Decoded a base64-encoded PDF in the working copy.",
   "attention.cause_too_complex_title": "PDFs too complex to read",
   "attention.cause_too_complex_hint": "These PDFs are too complex to read safely. Trying again rarely helps. Print them to a new PDF and upload that.",

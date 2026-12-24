@@ -27,6 +27,7 @@ from app.utils.attention import (
 from app.utils.pdf_security import (
     ENCRYPTED_PDF_MESSAGE,
     INVALID_PDF_MESSAGE,
+    PAGE_TOO_LARGE_MESSAGE,
     PDF_PARSER_LIMIT_MESSAGE,
     XML_PDF_ERROR_CODE,
     XML_PDF_MESSAGE,
@@ -60,6 +61,7 @@ def test_cause_keys() -> None:
         (XML_PDF_ERROR_CODE, "wrong_type"),
         ("zip_payload", "wrong_type"),
         (PDF_PARSER_LIMIT_MESSAGE, "too_complex"),
+        (PAGE_TOO_LARGE_MESSAGE, "too_complex"),
         ("Input is PASSWORD-PROTECTED.", "password"),
         ("This PDF requires a password.", "password"),
         ("Password required!", "password"),

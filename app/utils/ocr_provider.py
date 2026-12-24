@@ -57,7 +57,10 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional,
 if TYPE_CHECKING:
     from app.utils.scan_archive import ScanArchive
 
+from PIL import Image, ImageChops
+
 from app.config import settings
+from app.utils.pdf_security import PAGE_TOO_LARGE_MESSAGE
 from app.utils.provider_limits import (
     ProviderRateLimited,
     acquire,
@@ -74,11 +77,78 @@ logger = logging.getLogger(__name__)
 #: well under Pillow's decompression-bomb limit (about 179 million pixels).
 MAX_RENDER_PIXELS = 50_000_000
 
+#: Longest side of an image that Tesseract accepts.
+TESSERACT_MAX_SIDE = 32_767
+
+#: A page beyond ``TESSERACT_MAX_SIDE`` is read in strips of at most this length ...
+STRIP_LENGTH = 8_000
+
+#: ... and each cut is made at the emptiest place within this last part of the strip.
+STRIP_CUT_WINDOW = 2_000
+
 _PAGE_SIZE_RE = re.compile(r"([\d.]+)\s*x\s*([\d.]+)\s*pts")
 
 
 class UnreadablePdfError(ValueError):
     """Raised when Poppler finds no page to render in a PDF."""
+
+
+class PageTooLargeError(ValueError):
+    """Raised when a page is too large to be rendered or read. Trying again gives the same result."""
+
+    def __init__(self) -> None:
+        """Use the one message that the scheduled reprocess job recognises."""
+        super().__init__(PAGE_TOO_LARGE_MESSAGE)
+
+
+def _emptiest_line(window: Image.Image) -> int:
+    """Return the row of *window* that is best suited for a cut.
+
+    That is the middle of the tallest block of rows with the least change from left to right:
+    the gap between two paragraphs, or between two lines of text.
+    """
+    grey = window.convert("L")
+    change = ImageChops.difference(grey.crop((1, 0, *grey.size)), grey.crop((0, 0, grey.width - 1, grey.height)))
+    # Mode "F" keeps the average exact; whole numbers would round a few letters down to "empty".
+    rows = change.convert("F").resize((1, grey.height), Image.Resampling.BOX)
+    levels = memoryview(rows.tobytes()).cast("f").tolist()
+    lowest = min(levels)
+    best_start = best_length = start = 0
+    for row, level in enumerate([*levels, float("inf")]):
+        if level > lowest:
+            if row - start > best_length:
+                best_start, best_length = start, row - start
+            start = row + 1
+    return best_start + best_length // 2
+
+
+def _page_strips(page: Any) -> Iterator[Any]:
+    """Yield *page* itself, or its parts in reading order when Tesseract refuses an image that long.
+
+    The parts do not overlap: each cut lies in the gap between two lines of text where there is one,
+    so no line is lost or read twice. A page that is too wide is cut from left to right in the same way.
+    """
+    if not isinstance(page, Image.Image) or max(page.size) <= TESSERACT_MAX_SIDE:
+        yield page
+        return
+    tall = page.height >= page.width
+    length = page.height if tall else page.width
+
+    def part(start: int, end: int) -> Image.Image:
+        return page.crop((0, start, page.width, end) if tall else (start, 0, end, page.height))
+
+    start = 0
+    while start < length:
+        end = min(start + STRIP_LENGTH, length)
+        if end < length:
+            window_start = end - STRIP_CUT_WINDOW
+            window = part(window_start, end)
+            if not tall:
+                window = window.transpose(Image.Transpose.TRANSPOSE)
+            end = window_start + max(1, _emptiest_line(window))
+        with part(start, end) as strip:
+            yield strip
+        start = end
 
 
 def _render_dpi(file_path: str, page_number: int, dpi: int) -> int:
@@ -123,6 +193,7 @@ def _iter_pdf_pages(convert_from_path: Callable[..., List[Any]], file_path: str,
 
     Raises:
         UnreadablePdfError: Poppler cannot count any page in the file.
+        PageTooLargeError: A page is too large even at the lowest DPI.
     """
     page_number = 1
     while True:
@@ -133,6 +204,8 @@ def _iter_pdf_pages(convert_from_path: Callable[..., List[Any]], file_path: str,
                 first_page=page_number,
                 last_page=page_number,
             )
+        except Image.DecompressionBombError as exc:
+            raise PageTooLargeError() from exc
         except Exception as exc:
             if page_number == 1 and type(exc).__name__ == "PDFPageCountError":
                 raise UnreadablePdfError(
@@ -641,35 +714,13 @@ class TesseractOCRProvider(OCRProvider):
         photos = PhotoFallback()
         with closing(_iter_pdf_pages(convert_from_path, file_path, dpi=300)) as pages:
             for i, page_img in enumerate(pages):
-                if archive is not None and archive.active:
-                    try:
-                        from app.utils.processing_budget import remaining_time
-
-                        # Ask the same Tesseract process for text and positions.
-                        page_text, tsv = pytesseract.run_and_get_multiple_output(
-                            page_img,
-                            extensions=["txt", "tsv"],
-                            lang=lang,
-                            timeout=remaining_time(archive.deadline),
-                        )
-                    except Exception:
+                page_texts: List[str] = []
+                for strip in _page_strips(page_img):
+                    if strip is not page_img and archive is not None:
+                        # The archive keeps positions per page, not per strip.
                         archive.close()
-                        page_text = pytesseract.image_to_string(page_img, lang=lang)
-                    else:
-                        try:
-                            archive.capture(page_img, page_text, tsv)
-                        except Exception:
-                            # The plain OCR result remains valid even when
-                            # positions are missing or an image cannot be saved.
-                            archive.close()
-                else:
-                    page_text = pytesseract.image_to_string(page_img, lang=lang)
-                photo_text = photos.read_again(page_img, page_text)
-                if photo_text is not None:
-                    page_text = photo_text
-                    if archive is not None:
-                        # The archive holds positions from Tesseract, which misread this page.
-                        archive.close()
+                    page_texts.append(self._read_image(pytesseract, strip, lang, archive, photos))
+                page_text = "\n".join(page_texts)
                 texts.append(page_text)
                 logger.debug(f"[TesseractOCR] Page {i + 1}: {len(page_text)} chars")
 
@@ -681,6 +732,47 @@ class TesseractOCRProvider(OCRProvider):
             text=extracted_text,
             metadata={"photo_pages": photos.replaced},
         )
+
+    @staticmethod
+    def _read_image(
+        pytesseract: Any, image: Any, lang: str, archive: Optional["ScanArchive"], photos: "PhotoFallback"
+    ) -> str:
+        """Return the text of one page, or of one strip of a very long page."""
+        try:
+            if archive is not None and archive.active:
+                try:
+                    from app.utils.processing_budget import remaining_time
+
+                    # Ask the same Tesseract process for text and positions.
+                    text, tsv = pytesseract.run_and_get_multiple_output(
+                        image,
+                        extensions=["txt", "tsv"],
+                        lang=lang,
+                        timeout=remaining_time(archive.deadline),
+                    )
+                except Exception:
+                    archive.close()
+                    text = pytesseract.image_to_string(image, lang=lang)
+                else:
+                    try:
+                        archive.capture(image, text, tsv)
+                    except Exception:
+                        # The plain OCR result remains valid even when
+                        # positions are missing or an image cannot be saved.
+                        archive.close()
+            else:
+                text = pytesseract.image_to_string(image, lang=lang)
+        except Exception as exc:
+            if "Image too large" in str(exc):
+                raise PageTooLargeError() from exc
+            raise
+        photo_text = photos.read_again(image, text)
+        if photo_text is None:
+            return text
+        if archive is not None:
+            # The archive holds positions from Tesseract, which misread this page.
+            archive.close()
+        return photo_text
 
 
 class PhotoFallback:

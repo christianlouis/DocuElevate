@@ -1062,6 +1062,7 @@
   "pdf_unlock.unreadable": "Das gespeicherte PDF konnte nicht gelesen werden.",
   "pdf_unlock.write_failed": "Die entsperrte Kopie konnte nicht gespeichert werden.",
   "attention.cause_damaged_title": "Beschädigte oder ungültige PDFs",
+  "pdf.page_too_large": "Eine Seite dieses PDFs ist zu groß für die Texterkennung. Die Originaldatei wurde behalten. Teile die Seite auf oder speichere sie in einem kleineren Format und lade sie dann erneut hoch.",
   "attention.cause_damaged_hint": "Diese Dateien sind unvollständig oder keine echten PDFs. Öffne die Originaldatei des Absenders und lade sie erneut hoch oder lösche den Eintrag.",
   "attention.cause_wrong_type_title": "Dateien, die fälschlich als PDF gekennzeichnet sind",
   "attention.cause_wrong_type_hint": "Entpacke ZIP-Archive zuerst. Lade bei XML-Dateien eine E-Rechnung oder eine PDF-Kopie hoch.",

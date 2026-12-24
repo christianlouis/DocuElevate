@@ -30,6 +30,7 @@ from app.utils.ai_quality import quality_kwargs
 from app.utils.i18n import translate
 from app.utils.ocr_provider import (
     OCRResult,
+    PageTooLargeError,
     TesseractOCRProvider,
     embed_text_layer,
     get_ocr_providers,
@@ -134,7 +135,7 @@ def _complete_index_only_ocr(
     }
 
 
-@celery.task(base=OcrTaskWithRetry, bind=True)
+@celery.task(base=OcrTaskWithRetry, bind=True, dont_autoretry_for=(PageTooLargeError,))
 def process_with_ocr(
     self,
     filename: str,
@@ -259,6 +260,8 @@ def process_with_ocr(
             )
             if quota_errors:
                 raise quota_errors[0]
+            if all(isinstance(exc, PageTooLargeError) for exc in provider_errors):
+                raise provider_errors[0]
             raise RuntimeError(f"All OCR providers failed for {filename}: {error_summary}")
 
         if errors:
@@ -509,7 +512,7 @@ def process_with_ocr(
             from app.tasks.vector_index import _set_source_state
 
             with SessionLocal() as db:
-                final_attempt = self.request.retries >= self.max_retries
+                final_attempt = isinstance(exc, PageTooLargeError) or self.request.retries >= self.max_retries
                 _set_source_state(
                     db,
                     source_task_id,
@@ -524,7 +527,8 @@ def process_with_ocr(
             task_id,
             "process_with_ocr",
             "failure",
-            f"OCR failed for {filename}",
+            # The scheduled reprocess job recognises a permanent failure by this message.
+            str(exc) if isinstance(exc, PageTooLargeError) else f"OCR failed for {filename}",
             file_id=file_id,
             detail=str(exc),
         )

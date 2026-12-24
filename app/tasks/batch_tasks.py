@@ -52,7 +52,7 @@ from app.models import (
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
 from app.utils.ai_consent import ai_enabled_file_condition
-from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PERMANENT_PDF_ERRORS
+from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PAGE_TOO_LARGE_MESSAGE, PERMANENT_PDF_ERRORS
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ _PROCESSING_STEPS = {
 #: Failures that the same input will always reproduce. Re-queuing them only
 #: repeats the error (and the user's failure notification), so the scheduled
 #: job leaves them to the user to unlock the PDF or upload a supported file.
-_PERMANENT_FAILURE_MESSAGES = (*PERMANENT_PDF_ERRORS.values(), ENCRYPTED_PDF_MESSAGE)
+_PERMANENT_FAILURE_MESSAGES = (*PERMANENT_PDF_ERRORS.values(), ENCRYPTED_PDF_MESSAGE, PAGE_TOO_LARGE_MESSAGE)
 
 #: Step name of the processing-log row written each time the scheduled job
 #: re-queues a file. It counts the automatic attempts per file.
@@ -247,8 +247,8 @@ def reprocess_failed_documents() -> dict:
 
     Only files that have at least one ``FileProcessingStep`` with
     ``status == "failure"`` are selected. Active jobs, password-protected PDFs,
-    PDFs that require a replacement source and files that were already
-    re-queued ``MAX_AUTO_REPROCESS_ATTEMPTS`` times are excluded.
+    PDFs that require a replacement source, PDFs with a page too large for
+    text recognition and files that were already re-queued ``MAX_AUTO_REPROCESS_ATTEMPTS`` times are excluded.
 
     Returns a summary dict with ``queued`` and ``skipped`` counts.
     """
@@ -280,7 +280,7 @@ def reprocess_failed_documents() -> dict:
                 db.query(FileProcessingStep.id)
                 .filter(
                     FileProcessingStep.file_id == FileRecord.id,
-                    FileProcessingStep.step_name.in_(("check_text", "extract_text")),
+                    FileProcessingStep.step_name.in_(("check_text", "extract_text", "process_with_ocr")),
                     FileProcessingStep.status == "failure",
                     FileProcessingStep.error_message.in_(_PERMANENT_FAILURE_MESSAGES),
                 )
