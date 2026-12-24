@@ -43,6 +43,9 @@ _STATEMENT_TYPES = (
     "rechnungsabschluss",
 )
 _IBAN = re.compile(r"\b([A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?)\b")
+#: A German IBAN from a scan, where 0 was read as O or 1 as I. The checksum decides whether it is one.
+_IBAN_SCANNED = re.compile(r"\b(DE[0-9OQDILSB]{2}(?: ?[0-9OQDILSB]{4}){4} ?[0-9OQDILSB]{2})\b")
+_READ_AS_LETTER = str.maketrans("OQDILSB", "0001158")
 #: "vom 01.11.2026 bis 30.11.2026" in the header says which month the statement is about.
 _PERIOD = re.compile(
     r"(?:vom|von|from)?\s*\d{1,2}\.\d{1,2}\.\d{2,4}\s*(?:bis|-|–|to)\s*(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b",
@@ -60,6 +63,9 @@ _KIND_WORDS = (
     ("savings", ("tagesgeld", "sparkonto", "festgeld", "savings")),
     ("payment_service", ("paypal", "klarna", "revolut", "wise ")),
 )
+_BUSINESS_WORDS = re.compile(
+    r"gesch(?:ä|ae)fts(?:giro)?konto|firmenkonto|business\s+(?:account|konto|giro)", re.IGNORECASE
+)
 
 
 @dataclass
@@ -72,6 +78,7 @@ class Proposal:
     number: str | None
     last4: str | None
     files: list[tuple[int, str | None]] = field(default_factory=list)
+    purpose: str = "private"
 
     def as_dict(self) -> dict[str, Any]:
         """Return the proposal without the full number."""
@@ -79,6 +86,7 @@ class Proposal:
         return {
             "institution": self.institution,
             "kind": self.kind,
+            "purpose": self.purpose,
             "number_masked": mask(self.last4),
             "documents": len(self.files),
             "months": months,
@@ -113,13 +121,18 @@ def _iban_valid(value: str) -> bool:
     return int(digits) % 97 == 1
 
 
+def _scanned_iban(value: str) -> str:
+    """Undo what text recognition does to a German IBAN: after the country code it has only digits."""
+    return value[:2] + value[2:].translate(_READ_AS_LETTER) if value.startswith("DE") else value
+
+
 def own_iban(text: str) -> str | None:
     """Return the statement's own IBAN: one labelled "IBAN" in the header, else the most frequent valid one."""
     upper = text.upper()
     found: list[tuple[int, str]] = []
-    for match in _IBAN.finditer(upper):
-        value = re.sub(r"[^A-Z0-9]", "", match.group(1))
-        if _iban_valid(value):
+    for match in [*_IBAN.finditer(upper), *_IBAN_SCANNED.finditer(upper)]:
+        value = _scanned_iban(re.sub(r"[^A-Z0-9]", "", match.group(1)))
+        if _iban_valid(value) and (match.start(), value) not in found:
             found.append((match.start(), value))
     if not found:
         return None
@@ -133,7 +146,8 @@ def own_iban(text: str) -> str | None:
 
 def card_last4(text: str) -> str | None:
     """Return the last four digits of a masked card number in the header, or None."""
-    head = text[:HEAD_CHARS].upper()
+    # The groups of an IBAN look like a card number, also when a scan is too poor for the IBAN itself.
+    head = _IBAN_SCANNED.sub(" ", text[:HEAD_CHARS].upper())
     match = _CARD.search(head) or _AMEX.search(head)
     return match.group(1) if match else None
 
@@ -147,6 +161,11 @@ def guess_kind(text: str, metadata: dict[str, Any]) -> str:
         if any(word in haystack for word in words):
             return kind
     return "current"
+
+
+def guess_purpose(text: str) -> str:
+    """Return ``business`` when the header calls the account a business account, else ``private``."""
+    return "business" if _BUSINESS_WORDS.search(text[:HEAD_CHARS]) else "private"
 
 
 def _month_of(year: int, month: int, day: int) -> str:
@@ -202,6 +221,8 @@ def detect(records: list[Any]) -> list[Proposal]:
             key, number = digest("card", f"{institution.lower()}:{last4}"), None
             kind = "credit_card" if kind == "current" else kind
         proposal = proposals.setdefault(key, Proposal(key, institution, kind, number, last4))
+        if guess_purpose(text) == "business":
+            proposal.purpose = "business"
         proposal.files.append((int(record.id), statement_month(record, metadata)))
     return list(proposals.values())
 
@@ -245,6 +266,7 @@ def apply_proposals(db: Session, owner_id: str, proposals: list[Proposal]) -> di
                 owner_id=owner_id,
                 institution=proposal.institution,
                 kind=proposal.kind,
+                purpose=proposal.purpose,
                 number_encrypted=encrypt_value(proposal.number) if proposal.number else None,
                 number_hash=proposal.key,
                 number_last4=proposal.last4,

@@ -20,7 +20,7 @@ from app.models import BankLine, FileRecord, FinancialAccount, FinancialAccountD
 from app.services.fints_client import Line
 from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.ai_provider import is_ai_provider_configured
-from app.utils.bank_statement_pdf import Statement, read_pdf
+from app.utils.bank_statement_pdf import Statement, read_pdf, read_recognised_text
 from app.utils.financial_accounts import number_key
 from app.utils.learned_identifiers import digest
 from app.utils.protection import LEVEL_E
@@ -35,6 +35,8 @@ QUEUED, READING = "queued", "reading"
 WAITING = (QUEUED, READING)
 LOST_AFTER = timedelta(minutes=20)
 MAX_UNREAD = 120
+#: Statements queued by one click; the button can be used again for the rest.
+MAX_STATEMENTS = 120
 
 
 def _identity(line: Line | BankLine) -> str:
@@ -143,6 +145,8 @@ def store_lines(
 def read_statement(db: Session, record: FileRecord, path: str) -> dict[str, Any]:
     """Read the lines of a filed statement PDF by rule and store them with the document as their source.
 
+    A scan has no text layer of its own, so its recognised text is tried when the PDF gives nothing.
+
     Args:
         db: Database session; the caller commits.
         record: The statement; it has to be linked to an account of its owner.
@@ -153,7 +157,28 @@ def read_statement(db: Session, record: FileRecord, path: str) -> dict[str, Any]
     """
     if statement_account(db, record) is None:
         return {"status": "not_linked", "new": 0}
-    return store_statement(db, record, read_pdf(path))
+    statement = read_pdf(path)
+    if not statement.blocks and record.ocr_text:
+        recognised = read_recognised_text(str(record.ocr_text))
+        if recognised.blocks or not statement.unproven:
+            statement = recognised
+    return store_statement(db, record, statement)
+
+
+def statements_to_read(db: Session, account: FinancialAccount) -> list[int]:
+    """Return the filed statements of *account* that no line comes from yet, newest first."""
+    done = db.query(BankLine.file_id).filter(BankLine.owner_id == account.owner_id, BankLine.file_id.isnot(None))
+    rows = (
+        db.query(FinancialAccountDocument.file_id)
+        .filter(
+            FinancialAccountDocument.account_id == account.id,
+            FinancialAccountDocument.owner_id == account.owner_id,
+            FinancialAccountDocument.file_id.notin_(done),
+        )
+        .order_by(FinancialAccountDocument.statement_month.desc(), FinancialAccountDocument.id.desc())
+        .limit(MAX_STATEMENTS)
+    )
+    return [int(row[0]) for row in rows]
 
 
 def statement_account(db: Session, record: FileRecord) -> FinancialAccount | None:

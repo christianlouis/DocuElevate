@@ -519,6 +519,11 @@ def embed_metadata_into_pdf(
                         except Exception as trans_exc:
                             logger.warning(f"[{task_id}] Could not queue translation task (non-fatal): {trans_exc}")
 
+        if metadata:
+            from app.tasks.bank_statements import link_statement_or_payment
+
+            link_statement_or_payment(file_id)
+
         # Persist the metadata into a JSON file with the same base name.
         # Include file path references for traceability
         logger.info(f"[{task_id}] Persisting metadata to JSON")

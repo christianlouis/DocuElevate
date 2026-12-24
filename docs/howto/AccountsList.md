@@ -9,15 +9,19 @@ Open **Konto → Konten und Karten** (`/account/financial-accounts`).
 
 1. Choose a period (default: the last 90 days) and click **Zeigen, was gefunden würde**. DocuElevate reads the statements you filed in
    that period and shows the accounts it found, with the number of statements and the months they cover. Nothing is
-   saved yet.
+   saved yet. An account that the statement itself calls a business account ("Geschäftskonto") is suggested with the
+   purpose *business*, every other one as private.
 2. Click **Als Vorschläge übernehmen** to store them. They appear as suggestions.
-3. For each suggestion, click **Bestätigen** or **Ignorieren**, or edit it.
+3. For each suggestion, click **Bestätigen** or **Ignorieren**, or edit it. Look at the purpose first: only business
+   accounts go into the package for the tax adviser with all their payments. Confirming reads the statements that are
+   already filed, without AI.
 
 How it works:
 
 - Only documents that the extraction classified as a statement (Kontoauszug, credit card statement, depot statement)
   are read, and only your own documents.
 - The account's own IBAN is taken from the statement header ("IBAN: …"). IBANs of people you paid are not used.
+- In a scan, letters that look like digits (O for 0) are corrected; the check digits of the IBAN decide.
 - Credit card statements usually show only the last four digits; the card is then identified by the issuer and
   those digits.
 - No AI call is made. Running the detection again does not create duplicates and keeps your confirmations.

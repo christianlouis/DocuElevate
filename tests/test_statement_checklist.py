@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import BankLine, FileRecord, FinancialAccount, FinancialAccountDocument, FinancialAccountMonth
-from app.tasks import extract_metadata_with_gpt as extraction
+from app.tasks import bank_statements
 from app.utils import receipt_session as rs
 from app.utils.financial_accounts import _sources, link_statement, number_key, statement_month, statement_source
 from app.utils.tribe_scope import ensure_document_scope
@@ -63,12 +63,12 @@ class TestChecklist:
         assert _states(db_session) == {"Haushalt": "filed", "Firma": "missing", "Sparen": "missing"}
 
     def test_filing_ticks_without_user_action(self, db_session: Session, accounts, monkeypatch):
-        """The step at the end of the extraction links the statement and queues reading its lines."""
+        """The step after the metadata is stored links the statement and queues reading its lines."""
         queued: list[int] = []
-        monkeypatch.setattr(extraction, "SessionLocal", lambda: db_session)
-        monkeypatch.setattr(extraction.read_bank_statement, "delay", queued.append)
+        monkeypatch.setattr(bank_statements, "SessionLocal", lambda: db_session)
+        monkeypatch.setattr(bank_statements.read_bank_statement, "delay", queued.append)
         file_id = _statement(db_session, IBANS["Firma"]).id
-        extraction._link_statement(file_id)
+        bank_statements.link_statement_or_payment(file_id)
         assert _states(db_session)["Firma"] == "filed" and queued == [file_id]
 
     def test_only_confirmed_accounts_with_a_rhythm(self, db_session: Session, accounts):

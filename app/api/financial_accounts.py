@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.auth import require_login
 from app.database import get_db
 from app.models import FinancialAccount, FinancialAccountDocument
+from app.services.bank_lines import statements_to_read
+from app.tasks.bank_statements import read_bank_statement
 from app.utils.encryption import encrypt_value
 from app.utils.financial_accounts import (
     apply_proposals,
@@ -167,12 +169,23 @@ def add_account(request: Request, body: AccountBody, db: DbSession) -> dict[str,
 @router.patch("/{account_id}")
 @require_login
 def update_account(request: Request, account_id: int, body: AccountBody, db: DbSession) -> dict[str, Any]:
-    """Confirm, ignore or correct an account."""
+    """Confirm, ignore or correct an account. Confirming reads its filed statements by rule, without AI."""
     owner = signed_in_owner(request)
     account = owned_account(db, owner, account_id)
+    was_confirmed = account.status == "confirmed"
     _apply(db, owner, account, body.model_dump(exclude_unset=True))
     db.commit()
+    if account.status == "confirmed" and not was_confirmed:
+        for file_id in statements_to_read(db, account):
+            read_bank_statement.delay(file_id)
     return account_view(db, account)
+
+
+def _unread_statements(db: Session, owner: str) -> set[int]:
+    accounts = db.query(FinancialAccount).filter(
+        FinancialAccount.owner_id == owner, FinancialAccount.status == "confirmed"
+    )
+    return {file_id for account in accounts for file_id in statements_to_read(db, account)}
 
 
 @router.post("/detect")
@@ -183,5 +196,8 @@ def detect_accounts(request: Request, body: DetectBody, db: DbSession) -> dict[s
     proposals = detect(candidate_files(db, owner, body.days))
     result: dict[str, Any] = {"dry_run": not body.apply, "proposals": [p.as_dict() for p in proposals]}
     if body.apply:
+        before = _unread_statements(db, owner)
         result.update(apply_proposals(db, owner, proposals))
+        for file_id in _unread_statements(db, owner) - before:
+            read_bank_statement.delay(file_id)
     return result

@@ -7,12 +7,10 @@ import os
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
-from app.models import FILE_SHARE_ROLE_EDITOR, BankLine, FileRecord, UserProfile
-from app.tasks.bank_statements import read_bank_statement
+from app.models import FILE_SHARE_ROLE_EDITOR, FileRecord, UserProfile
 from app.tasks.embed_metadata_into_pdf import embed_metadata_into_pdf
-from app.tasks.payment_matching import match_payments
 from app.tasks.retry_config import ProviderTaskWithRetry
-from app.utils import known_names, log_task_progress
+from app.utils import business_receipts, known_names, log_task_progress
 from app.utils.ai_consent import ai_enabled_for_file, current_ai_owner, set_task_ai
 from app.utils.ai_provider import OllamaProvider, get_ai_provider, is_ai_provider_configured
 from app.utils.ai_quality import (
@@ -30,7 +28,6 @@ from app.utils.document_facts import facts_allowed, parse_facts, replace_ai_fact
 from app.utils.einvoice import apply_to_metadata, extract_embedded_xml, parse_invoice
 from app.utils.file_metadata import preserve_edits, stored_metadata
 from app.utils.filename_utils import VALID_FILENAME_RE
-from app.utils.financial_accounts import link_statement
 from app.utils.i18n import translate
 from app.utils.image_description import (
     ImageDescription,
@@ -223,33 +220,6 @@ def _store_tax(file_id: int | None, metadata: dict, raw_tax: object) -> None:
                 replace_ai_items(db, record, suggestion, metadata)
     except Exception as exc:  # noqa: BLE001 - tax items are optional
         logger.warning("Could not store tax items for file %s (%s)", file_id, type(exc).__name__)
-
-
-def _link_statement(file_id: int | None) -> None:
-    """Tick a statement (#1630) and read its lines (#1632), or find the payment of a receipt (#1606).
-
-    Never stops the pipeline.
-    """
-    if file_id is None:
-        return
-    try:
-        with SessionLocal() as db:
-            record = db.get(FileRecord, file_id)
-            link = link_statement(db, record) if record is not None else None
-            db.commit()
-            has_lines = (
-                link is None
-                and record is not None
-                and record.owner_id is not None
-                and db.query(BankLine.id).filter(BankLine.owner_id == record.owner_id).first() is not None
-            )
-            owner = str(record.owner_id) if has_lines and record is not None else None
-        if link is not None:
-            read_bank_statement.delay(file_id)
-        elif owner is not None:
-            match_payments.delay(owner, file_id)
-    except Exception as exc:  # noqa: BLE001 - the document itself must go on
-        logger.warning("Could not link file %s to an account (%s)", file_id, type(exc).__name__)
 
 
 def _store_protection_level(file_id: int | None, metadata: dict, raw_level: object) -> None:
@@ -485,6 +455,7 @@ def extract_metadata_with_gpt(
             filing,
             corrections,
             known_names_section=names.prompt_section(metadata_text) if names else "",
+            business_section=business_receipts.prompt_section_for_file_id(file_id),
         )
         metadata: dict | None = None
         content = ""
@@ -588,7 +559,6 @@ def extract_metadata_with_gpt(
         _store_facts(file_id, metadata, raw_facts)
         _store_tax(file_id, metadata, raw_tax)
         _store_protection_level(file_id, metadata, raw_level)
-        _link_statement(file_id)
         _assign_projects(file_id, metadata, cleaned_text)
         logger.info(f"[{task_id}] Queueing metadata embedding task")
         log_task_progress(

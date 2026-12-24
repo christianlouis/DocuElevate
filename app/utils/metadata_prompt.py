@@ -39,18 +39,25 @@ AI_JSON_REPAIR_PROMPT = (
 _LEADING_DATE_RE = re.compile(
     r"^(?P<year>[0-9Xx]{4}|YYYY)-(?P<month>[0-9Xx]{2}|MM)-(?P<day>[0-9Xx]{2}|DD)(?P<sep>[_\-. ]+|$)"
 )
+_LOOSE_DATE_RE = re.compile(r"^(?P<year>\d{4})(?P<mark>[_.])(?P<month>\d{2})(?P=mark)(?P<day>\d{2})(?:[_\-. ]+|$)")
 # Years before this are treated as placeholders (e.g. "0000" or "0001"), not as real document dates.
 _MIN_PLAUSIBLE_YEAR = 1900
 
 
 def build_metadata_prompt(
-    text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = "", known_names_section: str = ""
+    text: str,
+    topics: list[str] | None = None,
+    filing: Any = None,
+    corrections: str = "",
+    known_names_section: str = "",
+    business_section: str = "",
 ) -> str:
     """Return the user prompt that asks the AI provider for document metadata as JSON.
 
     With *topics* (#1609) the model also picks one topic folder from that list. With *filing* (a
     :class:`app.utils.default_tree.FilingConfig` that is enabled, #1617) it also places the document in the
-    recommended structure.
+    recommended structure. *business_section* is the rule for self-employed people
+    (:mod:`app.utils.business_receipts`), empty for everybody else.
     """
     from app.utils.default_tree import prompt_rule as filing_rule
     from app.utils.topic_folders import prompt_rule
@@ -126,6 +133,7 @@ def build_metadata_prompt(
         "- **Tax**: The year is the year the cost or income belongs to (usually the invoice or statement year), "
         'never the scan date. When unsure, answer {"relevant": false}. Advertising and newsletters are never '
         "tax relevant. This is a hint for the reader, not tax advice.\n"
+        f"{business_section}"
         "- **Output Language**: Maintain the document's original language.\n"
         f"{corrections}{known_names_section}\n"
         f"Extracted text:\n{text}\n\n"
@@ -134,12 +142,20 @@ def build_metadata_prompt(
 
 
 def build_metadata_messages(
-    text: str, topics: list[str] | None = None, filing: Any = None, corrections: str = "", known_names_section: str = ""
+    text: str,
+    topics: list[str] | None = None,
+    filing: Any = None,
+    corrections: str = "",
+    known_names_section: str = "",
+    business_section: str = "",
 ) -> list[dict[str, str]]:
     """Build the extraction messages with optional corrections and existing names for this document."""
     return [
         {"role": "system", "content": METADATA_SYSTEM_PROMPT},
-        {"role": "user", "content": build_metadata_prompt(text, topics, filing, corrections, known_names_section)},
+        {
+            "role": "user",
+            "content": build_metadata_prompt(text, topics, filing, corrections, known_names_section, business_section),
+        },
     ]
 
 
@@ -216,6 +232,18 @@ def strip_placeholder_date(filename: str) -> str:
     return stripped[match.end() :].lstrip("_-. ")
 
 
+def hyphenate_date(filename: str) -> str:
+    """Write a date prefix with the hyphens the rest of the app expects: ``2026_10_20_Bill`` → ``2026-10-20_Bill``.
+
+    Some models write the date with underscores or dots. Without this, the document counts as undated.
+    """
+    match = _LOOSE_DATE_RE.match(filename.strip())
+    if match is None or _valid_date(match["year"], match["month"], match["day"]) is None:
+        return filename
+    rest = filename.strip()[match.end() :]
+    return f"{match['year']}-{match['month']}-{match['day']}" + (f"_{rest}" if rest else "")
+
+
 def date_supported_by_text(iso_date: str, text: str) -> bool:
     """Return True when the year of ``iso_date`` (``YYYY-MM-DD``) is evidenced in the document text.
 
@@ -250,6 +278,7 @@ def strip_unsupported_date(filename: str, text: str) -> str:
 def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dict[str, Any]:
     """Clean known model quirks from extracted metadata in place and return it.
 
+    * A date written with underscores or dots gets hyphens.
     * Placeholder or impossible dates such as ``0000-00-00`` are removed from the suggested filename.
     * When the document ``text`` is given, a date whose year the text does not contain is removed too,
       because the model invented it.
@@ -258,7 +287,7 @@ def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dic
     """
     suggested = metadata.get("filename")
     if isinstance(suggested, str) and suggested:
-        cleaned = strip_placeholder_date(suggested)
+        cleaned = strip_placeholder_date(hyphenate_date(suggested))
         if text and text.strip():
             cleaned = strip_unsupported_date(cleaned, text)
         metadata["filename"] = cleaned

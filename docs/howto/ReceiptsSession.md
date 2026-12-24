@@ -20,8 +20,8 @@ The page is **Tax folder → Receipts of the month** (`/receipts`, it opens the 
    A statement that arrives another way (mail, scanner, watch folder) is ticked by itself: DocuElevate recognises the
    account by its IBAN or card number and the month by the printed period. A statement dated on the first five days of a
    month counts for the month before.
-2. **Documents.** Everything that came in during the month (by intake date, not by document date), without duplicates
-   and replaced scans, in three groups:
+2. **Documents.** Everything that came in during the month (by intake date, not by document date), without duplicates,
+   replaced scans and stacks that were cut into their documents (you see the documents instead), in three groups:
    - **For tax**: documents with a tax entry, grouped by purpose (private, employee, business, rental). Each shows
      its suggestion and the reason. "Confirm all" confirms the suggested entries of one purpose; you can also
      confirm or reject each entry.

@@ -48,6 +48,7 @@ class Package:
     receipts: list[int] = field(default_factory=list)
     unpaid: list[int] = field(default_factory=list)
     statements: list[int] = field(default_factory=list)
+    copies: dict[int, int] = field(default_factory=dict)
 
 
 def _confirmed(db: Session, owner: str, year: int) -> list[int]:
@@ -125,6 +126,7 @@ def collect(db: Session, owner: str, year: int) -> Package:
         ):
             package.missing.append(line)
     package.unpaid = [file_id for file_id in package.receipts if file_id not in paid]
+    package.copies = pm.scanned_twice(db, owner, package.receipts)
     package.statements = _statements(db, owner, year, business)
     return package
 
@@ -190,6 +192,11 @@ def _index(package: Package, year: int, names: dict[int, str]) -> bytes:
         "Offene Punkte",
         f"   {len(package.missing)} Zahlungen ohne Beleg ({MISSING_CSV})",
         f"   {len(package.unpaid)} Belege ohne Zahlung auf diesen Konten ({UNPAID_CSV})",
+        *(
+            [f"   {len(package.copies)} Belege sind wohl doppelt vorhanden (Hinweis in {UNPAID_CSV})"]
+            if package.copies
+            else []
+        ),
         "",
         "Dateien",
         f"   {PAYMENTS_CSV}: alle Zahlungen mit dem Namen der Belegdatei",
@@ -235,6 +242,10 @@ def build(db: Session, export: TaxExport) -> int:
             found = [views[f]["title"] if f not in names else names[f] for f in package.files_of[int(line.id)]]
             return ", ".join(found)
 
+        def hint(file_id: int) -> str:
+            first = package.copies.get(file_id)
+            return f"Wohl doppelt: {names.get(first) or views[first]['title']}" if first in views else ""
+
         missing = {int(line.id) for line in package.missing}
         archive.writestr(
             PAYMENTS_CSV,
@@ -252,10 +263,10 @@ def build(db: Session, export: TaxExport) -> int:
         archive.writestr(
             UNPAID_CSV,
             _csv(
-                ["Belegdatum", "Absender", "Titel", "Betrag EUR", "Datei"],
+                ["Belegdatum", "Absender", "Titel", "Betrag EUR", "Datei", "Hinweis"],
                 [
                     [views[f]["date"] or "", views[f]["sender"], views[f]["title"],
-                     _Amount(money_text(views[f]["amount_cents"])), names.get(f, "")]
+                     _Amount(money_text(views[f]["amount_cents"])), names.get(f, ""), hint(f)]
                     for f in package.unpaid if f in views
                 ],
             ),

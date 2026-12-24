@@ -100,6 +100,16 @@ def test_ten_documents_in_groups_with_suggestions(month: Session) -> None:
     assert data["summary"]["to_confirm"] == 4 and data["state"] == "open"
 
 
+def test_a_stack_that_was_cut_is_left_out_and_unread_parts_are_open(month: Session) -> None:
+    stack = _doc(month, "STAPEL", processed=False)
+    part = _doc(month, "TEIL", processed=False, split_parent_id=stack.id)
+    part.ai_metadata = json.dumps({"scan_cleanup_copy": "x.pdf"})
+    month.commit()
+    data = rs.session(month, _own(month), "alice", MONTH)
+    assert data["summary"]["documents"] == 11
+    assert [d["title"] for d in data["unclear"]] == ["OHNEZWECK", "FOTO.pdf", "TEIL.pdf"]
+
+
 def test_confirm_group_and_user_decision_survives_extraction(month: Session) -> None:
     changed, files = rs.confirm_group(month, _own(month), MONTH, "business", lambda record: True)
     assert changed == 2 and len(files) == 2
