@@ -5,6 +5,7 @@ import os
 import socket
 
 from app.config import settings
+from app.utils.log_safety import silent_apprise_setup
 from app.utils.s3_config import is_valid_s3_endpoint
 
 logger = logging.getLogger(__name__)
@@ -253,12 +254,15 @@ def validate_notification_config() -> list[str]:
 
             a = apprise.Apprise()
 
-            for url in settings.notification_urls:
+            # The issues are logged and shown, so they name the position and never the address.
+            for position, url in enumerate(settings.notification_urls, start=1):
                 try:
-                    if not a.add(url):
-                        issues.append(f"Invalid notification URL format: {url}")
+                    with silent_apprise_setup():
+                        added = a.add(url)
+                    if not added:
+                        issues.append(f"Invalid notification URL format: address no. {position}")
                 except Exception as e:
-                    issues.append(f"Error with notification URL: {str(e)}")
+                    issues.append(f"Error with notification URL no. {position}: {type(e).__name__}")
 
         except ImportError:
             issues.append("Apprise module not installed")

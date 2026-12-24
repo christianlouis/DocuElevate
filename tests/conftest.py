@@ -6,6 +6,7 @@ import os
 import sqlite3
 import tempfile
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Dict, Generator, Optional
 from unittest.mock import Mock, patch
 
@@ -220,6 +221,14 @@ def _optional_features_on(monkeypatch):
 
     for name in OPTIONAL_FEATURE_SETTINGS:
         monkeypatch.setattr(settings, name, True)
+
+
+@pytest.fixture(autouse=True)
+def _own_translation_locks(monkeypatch, test_workdir):
+    """Keep translation lock files apart: parallel test processes all use file id 1 (#1913)."""
+    from app.services import translation_file_lock
+
+    monkeypatch.setattr(translation_file_lock, "settings", SimpleNamespace(workdir=test_workdir))
 
 
 @pytest.fixture

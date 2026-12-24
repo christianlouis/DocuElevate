@@ -15,13 +15,24 @@ pytestmark = pytest.mark.unit
     [
         ("0000-00-00_Notiz", None, ("Notiz", "placeholder")),
         ("2023-10-01_AGB", "Allgemeine Geschäftsbedingungen", ("AGB", "not_in_text")),
-        ("2023-10-01_AGB", None, None),
+        ("2023-10-01_AGB", None, ("AGB", "default_date")),
+        ("2023-10-01_AGB", "Copyright 2023", ("AGB", "default_date")),
+        ("2023-10-01_AGB", "Stand: 1. Oktober 2023", None),
+        ("2023-10-01_AGB", "October 1, 2023", None),
+        ("2023-10-01_AGB", "11.10.2023", ("AGB", "default_date")),
+        ("2023-10-02_AGB", None, None),
+        ("2688-11-14_Lieferschein", "Datum 14.11.2688", ("Lieferschein", "future")),
         ("2023-10-01_AGB", "Stand: 01.10.2023", None),
         ("AGB", "Allgemeine Geschäftsbedingungen", None),
     ],
 )
 def test_corrected_filename(filename, text, expected):
     assert corrected_filename(filename, text) == expected
+
+
+def test_the_uploaded_name_can_confirm_the_default_date():
+    assert corrected_filename("2023-10-01_Foto", None, "IMG_20231001_101500.jpg") is None
+    assert corrected_filename("2023-10-01_Foto", None, "IMG_0042.jpg") == ("Foto", "default_date")
 
 
 def _add(db, idx, metadata, text):

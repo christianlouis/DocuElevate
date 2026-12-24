@@ -5,7 +5,6 @@ from unittest.mock import patch
 import pytest
 
 from app.utils.notification import (
-    _mask_sensitive_url,
     notify_celery_failure,
     notify_credential_failure,
     notify_file_processed,
@@ -13,38 +12,6 @@ from app.utils.notification import (
     notify_startup,
     send_notification,
 )
-
-
-@pytest.mark.unit
-class TestMaskSensitiveUrl:
-    """Tests for _mask_sensitive_url function."""
-
-    def test_masks_basic_auth_credentials(self):
-        """Test masking of basic auth credentials in URL."""
-        url = "smtp://user:mypassword@smtp.example.com:587"
-        result = _mask_sensitive_url(url)
-        assert "mypassword" not in result
-        assert "user" in result
-        assert "****" in result
-
-    def test_masks_discord_webhook(self):
-        """Test masking of Discord webhook URL."""
-        url = "discord://webhook_id/webhook_token"
-        result = _mask_sensitive_url(url)
-        assert "webhook_token" not in result
-
-    def test_masks_telegram_bot_token(self):
-        """Test masking of Telegram bot token."""
-        url = "tgram://bot_token/chat_id"
-        result = _mask_sensitive_url(url)
-        assert "chat_id" not in result
-
-    def test_masks_query_param_tokens(self):
-        """Test masking of token query parameters."""
-        url = "https://example.com/api?token=secret123&key=apikey456"
-        result = _mask_sensitive_url(url)
-        assert "secret123" not in result
-        assert "apikey456" not in result
 
 
 @pytest.mark.unit

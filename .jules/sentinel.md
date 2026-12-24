@@ -1,3 +1,8 @@
+## 2026-12-24 - Pushover address in the start-up log (#1915)
+**Vulnerability:** At start-up every notification address went through a list of patterns that hide tokens. Pushover (`pover://user@token`) matched none of them and was logged in full, on the API and in the workers. The configuration check logged a wrong address as it was, and Apprise's own warnings quote tokens.
+**Learning:** A mask that knows some formats lets every other one through. Log lines from INFO up also reach Sentry as breadcrumbs.
+**Prevention:** Log the name of the service, never a masked address. Read addresses inside `silent_apprise_setup()` (`app/utils/log_safety.py`). Test: `TestNotificationAddressesStayOutOfLogs`.
+
 ## 2026-12-22 - Dropbox app secret passed through the browser (#1729, CodeQL 356)
 **Vulnerability:** The setup page wrote the app secret to `sessionStorage` and posted it back from the callback page, the
 admin page rendered the stored secret and refresh token, and the sign-in had no `state`, so a foreign code could be

@@ -285,6 +285,10 @@ the fix. It is a dry run by default and prints counts and example file ids. `--a
 `ai_metadata.filename` and keeps the old value in `filename_before_date_check`; `--revert` restores it. Only
 the database changes: files already delivered to storage destinations keep their names.
 
+The command is stricter with `2023-10-01`, the default that `gpt-4o-mini` wrote into undated documents: this date stays
+only when the text or the name of the uploaded file contains that very day. Documents without text are checked too.
+Dates after the next year (expiry dates, misread years) are removed here and from new extractions.
+
 ## Tax relevance
 
 Cases with `expected.tax` (`{"relevant": true, "year": 2026, "category": "donations"}` or `{"relevant": false}`) are scored apart from the plain fields. A document counts as found only when category and year both match. The report shows precision and recall per category. The dataset has 12 relevant cases across the categories and 4 that are not relevant.
