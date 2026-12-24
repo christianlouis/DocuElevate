@@ -1,0 +1,65 @@
+{
+  "about": "Ten invented matters and two traps for the rules of #1935. Every name, number and address is made up. 'expected' lists, letter by letter, what DocuElevate does when it arrives: none, start (a matter with the letters named in 'with'), join, ask or copy.",
+  "matters": [
+    {"id": 1, "name": "Invoice, second scan, payment reminder", "letters": [
+      {"id": "1a", "owner": "anna", "date": "2026-03-02", "sender": "Malerbetrieb Pinselwerk GmbH", "type": "Rechnung", "amount_cents": 48000, "text": "Rechnung\nRechnungsnummer: RE-2026-00471\nKundennummer: 88120\nBetrag 480,00 EUR"},
+      {"id": "1b", "owner": "anna", "date": "2026-03-02", "sender": "Malerbetrieb Pinselwerk GmbH", "type": "Rechnung", "amount_cents": 48000, "text": "Rechnung\nRechnungsnummer: RE-2026-00471\nKundennummer: 88120\nBetrag 480,00 EUR"},
+      {"id": "1c", "owner": "anna", "date": "2026-04-07", "sender": "Malerbetrieb Pinselwerk", "type": "Mahnung", "amount_cents": 48500, "text": "Zahlungserinnerung zu Rechnung Nr. RE 2026/00471\nOffener Betrag 480,00 EUR, Mahngebühr 5,00 EUR"}],
+      "expected": {"1a": {"do": "none"}, "1b": {"do": "copy"}, "1c": {"do": "start", "with": ["1a"]}}},
+    {"id": 2, "name": "Invoice goes to a debt collector", "letters": [
+      {"id": "2a", "owner": "anna", "date": "2026-02-10", "sender": "Fitnessstudio Kraftraum GmbH", "type": "Rechnung", "amount_cents": 5990, "text": "Rechnungs-Nr.: 7710032\nMonatsbeitrag 59,90 EUR"},
+      {"id": "2b", "owner": "anna", "date": "2026-05-20", "sender": "Nordlicht Inkasso GmbH", "type": "Inkassoschreiben", "amount_cents": 10440, "text": "Unsere Auftraggeberin: Fitnessstudio Kraftraum GmbH\nRechnungsnummer 7710032\nUnser Aktenzeichen: NI-554421/26\nGesamtforderung 104,40 EUR"},
+      {"id": "2c", "owner": "anna", "date": "2026-06-11", "sender": "Nordlicht Inkasso GmbH", "type": "Inkassoschreiben", "amount_cents": 11240, "text": "Aktenzeichen NI-554421/26\nLetzte Aufforderung"}],
+      "expected": {"2a": {"do": "none"}, "2b": {"do": "ask", "with": ["2a"]}, "2c": {"do": "start", "with": ["2b"]}}},
+    {"id": 3, "name": "Two senders use the same invoice number", "letters": [
+      {"id": "3a", "owner": "anna", "date": "2026-01-12", "sender": "Optik Klarblick", "type": "Rechnung", "amount_cents": 18900, "text": "Rechnungsnummer: 2026-1001\nBrille 189,00 EUR"},
+      {"id": "3b", "owner": "anna", "date": "2026-01-20", "sender": "Fahrradladen Speiche", "type": "Rechnung", "amount_cents": 7450, "text": "Rechnungsnummer: 2026-1001\nInspektion 74,50 EUR"}],
+      "expected": {"3a": {"do": "none"}, "3b": {"do": "none"}}},
+    {"id": 4, "name": "Regular bills with lasting numbers", "letters": [
+      {"id": "4a", "owner": "anna", "date": "2026-01-05", "sender": "Telefon Sued AG", "type": "Rechnung", "amount_cents": 3995, "text": "Kundennummer: 4455667788\nRechnungsnummer: 90010011"},
+      {"id": "4b", "owner": "anna", "date": "2026-02-05", "sender": "Telefon Sued AG", "type": "Rechnung", "amount_cents": 3995, "text": "Kundennummer: 4455667788\nRechnungsnummer: 90010578"},
+      {"id": "4c", "owner": "anna", "date": "2025-01-15", "sender": "Stadt Beispielhausen", "type": "Grundsteuerbescheid", "amount_cents": 41200, "text": "Kassenzeichen: 5.0100.123456.7"},
+      {"id": "4d", "owner": "anna", "date": "2026-01-14", "sender": "Stadt Beispielhausen", "type": "Grundsteuerbescheid", "amount_cents": 43800, "text": "Kassenzeichen: 5.0100.123456.7"}],
+      "expected": {"4a": {"do": "none"}, "4b": {"do": "none"}, "4c": {"do": "none"}, "4d": {"do": "none"}}},
+    {"id": 5, "name": "Insurance claim with three letters", "letters": [
+      {"id": "5a", "owner": "anna", "date": "2026-07-01", "sender": "Musterschutz Versicherung AG", "type": "Schadenbestaetigung", "text": "Versicherungsnummer: 12-3456789-0\nSchadennummer: S-26-778812\nWir haben Ihre Meldung erhalten."},
+      {"id": "5b", "owner": "anna", "date": "2026-07-15", "sender": "Musterschutz Versicherung", "type": "Rueckfrage", "text": "Schaden-Nr. S 26 778812\nBitte senden Sie uns die Reparaturrechnung bis zum 01.08.2026."},
+      {"id": "5c", "owner": "anna", "date": "2026-08-20", "sender": "Musterschutz Versicherung AG", "type": "Abrechnung", "amount_cents": 82000, "text": "Schadennummer S-26-778812\nWir zahlen 820,00 EUR."}],
+      "expected": {"5a": {"do": "none"}, "5b": {"do": "start", "with": ["5a"]}, "5c": {"do": "join", "with": ["5a", "5b"]}}},
+    {"id": 6, "name": "Tax assessment, objection, reply", "letters": [
+      {"id": "6a", "owner": "anna", "date": "2026-05-04", "sender": "Finanzamt Beispielhausen", "type": "Steuerbescheid", "amount_cents": 31000, "text": "Bescheid fuer 2025 ueber Einkommensteuer\nSteuernummer: 123/456/78901"},
+      {"id": "6b", "owner": "anna", "date": "2026-05-18", "sender": "Anna Beispiel", "receiver": "Finanzamt Beispielhausen", "direction": "out", "reply_to": "6a", "type": "Einspruch", "text": "Einspruch gegen den Bescheid fuer 2025\nSteuernummer: 123/456/78901"},
+      {"id": "6c", "owner": "anna", "date": "2026-07-30", "sender": "Finanzamt Beispielhausen", "type": "Behoerdenschreiben", "text": "Ihr Einspruch vom 18.05.2026\nSteuernummer: 123/456/78901"},
+      {"id": "6d", "owner": "anna", "date": "2026-08-03", "sender": "Finanzamt Beispielhausen", "type": "Vorauszahlungsbescheid", "amount_cents": 20000, "text": "Bescheid ueber Vorauszahlungen\nSteuernummer: 123/456/78901"}],
+      "expected": {"6a": {"do": "none"}, "6b": {"do": "start", "with": ["6a"]}, "6c": {"do": "none", "hint": true}, "6d": {"do": "none", "hint": true}}},
+    {"id": 7, "name": "An authority uses its file number again after a long time", "letters": [
+      {"id": "7a", "owner": "anna", "date": "2025-02-03", "sender": "Bauamt Beispielhausen", "type": "Bescheid", "text": "Aktenzeichen: 63-1/2025-0042\nGenehmigung Gartenhaus"},
+      {"id": "7b", "owner": "anna", "date": "2026-04-13", "sender": "Bauamt Beispielhausen", "type": "Behoerdenschreiben", "text": "Az.: 63-1/2025-0042\nAnkuendigung einer Ortsbesichtigung"}],
+      "expected": {"7a": {"do": "none"}, "7b": {"do": "ask", "with": ["7a"]}}},
+    {"id": 8, "name": "One reminder for two invoices", "letters": [
+      {"id": "8a", "owner": "anna", "date": "2026-02-02", "sender": "Zahnarztpraxis Dr. Muster", "type": "Rechnung", "amount_cents": 12050, "text": "Rechnungsnummer: 260201-17"},
+      {"id": "8b", "owner": "anna", "date": "2026-03-03", "sender": "Zahnarztpraxis Dr. Muster", "type": "Rechnung", "amount_cents": 8800, "text": "Rechnungsnummer: 260301-09"},
+      {"id": "8c", "owner": "anna", "date": "2026-04-20", "sender": "Zahnarztpraxis Dr. Muster", "type": "Mahnung", "amount_cents": 20850, "text": "Offen sind:\nRechnungsnummer 260201-17 vom 02.02.2026\nRechnungsnummer 260301-09 vom 03.03.2026"}],
+      "expected": {"8a": {"do": "none"}, "8b": {"do": "none"}, "8c": {"do": "start", "with": ["8a", "8b"]}}},
+    {"id": 9, "name": "Two people of one Tribe get letters about one claim", "letters": [
+      {"id": "9a", "owner": "anna", "date": "2026-09-01", "sender": "Autoschutz Direkt", "type": "Schadenbestaetigung", "text": "Schadennummer: K-990077-26"},
+      {"id": "9b", "owner": "ben", "date": "2026-09-02", "sender": "Autoschutz Direkt", "type": "Zeugenfragebogen", "text": "Schadennummer: K-990077-26"}],
+      "expected": {"9a": {"do": "none"}, "9b": {"do": "none"}}},
+    {"id": 10, "name": "Online order with a return", "letters": [
+      {"id": "10a", "owner": "anna", "date": "2026-10-01", "sender": "Schuhversand Laufgut", "type": "Bestellbestaetigung", "text": "Bestellnummer: 302-5567781"},
+      {"id": "10b", "owner": "anna", "date": "2026-10-03", "sender": "Schuhversand Laufgut", "type": "Rechnung", "amount_cents": 8995, "text": "Bestellnummer: 302-5567781\nRechnungsnummer: LG-448120"},
+      {"id": "10c", "owner": "anna", "date": "2026-10-19", "sender": "Schuhversand Laufgut", "type": "Gutschrift", "amount_cents": 8995, "text": "Gutschrift zu Rechnungsnummer LG-448120\nBestellnummer: 302-5567781"},
+      {"id": "10d", "owner": "anna", "date": "2026-10-25", "sender": "Schuhversand Laufgut", "type": "Information", "text": "Ihre Erstattung zu Bestellnummer 302-5567781 ist unterwegs."}],
+      "expected": {"10a": {"do": "none"}, "10b": {"do": "none"}, "10c": {"do": "start", "with": ["10b"]}, "10d": {"do": "join", "with": ["10b", "10c"]}}}
+  ],
+  "traps": [
+    {"id": "t1", "name": "An invoice number that is also a date in the next letter", "letters": [
+      {"id": "t1a", "owner": "anna", "date": "2026-01-01", "sender": "Hausmeisterdienst Besen", "type": "Rechnung", "amount_cents": 5000, "text": "Rechnungsnummer: 20260101"},
+      {"id": "t1b", "owner": "anna", "date": "2026-02-01", "sender": "Hausmeisterdienst Besen", "type": "Rechnung", "amount_cents": 5200, "text": "Rechnungsnummer: 20260201\nLeistung vom 2026-01-01"}],
+      "expected": {"t1a": {"do": "none"}, "t1b": {"do": "none"}}},
+    {"id": "t2", "name": "A tax number that is also printed as the file number", "letters": [
+      {"id": "t2a", "owner": "anna", "date": "2026-01-02", "sender": "Finanzamt Musterstadt", "type": "Bescheid", "text": "Aktenzeichen: 987/654/32101\nSteuernummer: 987/654/32101"},
+      {"id": "t2b", "owner": "anna", "date": "2026-03-02", "sender": "Finanzamt Musterstadt", "type": "Bescheid", "text": "Aktenzeichen: 987/654/32101\nSteuernummer: 987/654/32101"}],
+      "expected": {"t2a": {"do": "none"}, "t2b": {"do": "none"}}}
+  ]
+}
