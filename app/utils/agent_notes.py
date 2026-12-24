@@ -361,7 +361,7 @@ def _contract_note(
 
 def contract_notes(db: Session, owner_id: str, cfg: dict[str, Any], locale: str | None) -> list[Note]:
     """One note per contract of the owner, suggested contracts included (the header says so)."""
-    query = db.query(Contract)
+    query = db.query(Contract).filter(Contract.status != "dismissed")
     if settings.multi_user_enabled:
         query = query.filter(Contract.owner_id == owner_id)
     contracts = query.order_by(Contract.id).all()
