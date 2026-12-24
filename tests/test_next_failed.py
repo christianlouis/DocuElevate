@@ -197,6 +197,9 @@ def test_trying_again_and_leaving_in_the_browser(client, db_session, tribe, brow
         assert page.get_by_text("Everything worked").is_visible()
         page.locator("header a[href='/']").first.click()
         page.wait_for_url(address + "/")
+        page.wait_for_load_state("networkidle")
+    # Only now: the page after this one still loads, and its requests use the same database session as this test.
+    with signed_in(client, "anna"):
         assert {_state(db_session, one, place) for one in (second, third)} == {"skipped"}
         # The trash keeps the letter, so this is not the end either.
         assert "Broken" in client.get("/api/trash").text

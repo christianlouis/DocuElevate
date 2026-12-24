@@ -869,6 +869,25 @@ def restore_check_command(
     ctx.exit({DIFFERENT: 1, TIME_GAP: 3}.get(report.outcome, 0))
 
 
+@cli.command("restore-originals", help=translate("cli.originals_help"))
+@click.option("--apply", "apply_changes", is_flag=True, help=translate("cli.originals_apply"))
+@click.pass_context
+def restore_originals_command(ctx: click.Context, apply_changes: bool) -> None:
+    """Fetch missing originals from their external copies (#1829). Exit code 1: some could not be restored."""
+    from app.utils.original_copy import restore_missing
+
+    result = restore_missing(apply=apply_changes)
+    if ctx.obj["fmt"] == "json":
+        _output({"applied": apply_changes, **result}, "json")
+    else:
+        _print_table(
+            [{translate("cli.relink_result"): k, translate("cli.mislabelled_count"): v} for k, v in result.items()]
+        )
+        if not apply_changes:
+            click.echo(translate("cli.originals_dry_run"))
+    ctx.exit(1 if result["failed"] else 0)
+
+
 @cli.command("emergency-login", help=translate("cli.emergency_help"))
 @click.option("--account", help=translate("cli.emergency_account"))
 @click.option("--yes", is_flag=True, allow_from_autoenv=False, help=translate("cli.emergency_yes"))

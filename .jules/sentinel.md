@@ -577,3 +577,11 @@ count failures per account and rest after five; recovery codes have 80 random bi
 Passkeys need the device's check of the person and are bound to the configured address, never to the `Host` header. Every
 change needs the password and a browser session. Deleting an account must call `second_factor.remove_all`, because SQLite
 gives ids away again. Tests in `tests/test_second_factor.py`.
+
+## 2026-12-24 - Signed-in mailboxes were read completely and at once (#1536)
+**Vulnerability:** After a Google or Microsoft sign-in the whole mailbox was read without a further question, Gmail mails
+were starred and labelled, and deleting the mailbox in DocuElevate left the access at Google in place.
+**Learning:** The sign-in grants more than the person has in mind. What is read has to be shown and chosen first.
+**Prevention:** Such a mailbox starts switched off and is opened read-only (`MailRules` in `app/utils/mail_collect.py`).
+Deleting it ends the Google access unless Google Drive uses it too. An ended sign-in is not asked about again. The fake
+mailbox in `tests/test_mailbox_collect.py` fails on every command that could change something.

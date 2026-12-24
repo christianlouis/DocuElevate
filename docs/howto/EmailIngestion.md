@@ -113,6 +113,14 @@ Custom profiles are created via the UI or the `/api/imap-profiles/` API.
 
 ---
 
+### Personal Mailboxes (Gmail, Microsoft)
+
+Mailboxes connected with **Connect Gmail** or **Connect Microsoft mailbox** follow their own rules: all file types from
+the last 30 days on, a preview before anything is collected, and a careful choice of text files and pictures. See the
+[User guide](../UserGuide.md#per-user-imap-accounts-email-ingestion-dashboard).
+
+---
+
 ## Setting Up Your Scanner/Device
 
 ### HP Printers – Scan to Email
