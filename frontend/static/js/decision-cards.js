@@ -145,6 +145,9 @@
       part(card, 'result').textContent = answer.confirmation;
       showRest(card, texts.stillOpen, answer.failed);
       undo.hidden = !answer.done.length;
+      // Scans are split after a moment; from then on there is nothing to take back.
+      clearTimeout(card.undoEnds);
+      if (answer.undo_seconds) card.undoEnds = setTimeout(() => { undo.hidden = true; }, answer.undo_seconds * 1000);
       count(answer.failed.length);
     });
     if (worked) return;
@@ -155,6 +158,7 @@
   async function takeGroupBack(card) {
     const undo = card.querySelector('[data-undo]');
     undo.disabled = true;
+    clearTimeout(card.undoEnds);
     const worked = await track(async () => {
       const answer = await sendGroup('undo', { item_ids: card.answered });
       part(card, 'result').textContent = answer.confirmation;

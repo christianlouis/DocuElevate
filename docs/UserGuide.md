@@ -679,6 +679,8 @@ When a scan looks like several documents, DocuElevate proposes where to split it
 3. If the proposal is far off, click **Recalculate** and say whether you want fewer or more parts.
 4. Click **Split into … documents** and confirm. Each part becomes a new document that is processed, filed and delivered like any new one. The whole scan stays; delete it yourself once the parts look right.
 
+If you answer the question about a scan with **Split is right** (on a card, in the app or with the link in the mail), it is split as proposed a minute later. Until then you can take the answer back. An assistant that answers for you only leaves a note; the scan is not split.
+
 **Don't split** keeps the scan in one piece, **Later** puts it aside. Pages marked "Left out" are separator sheets or blank pages; open one and click **Keep this page** if it belongs to a document. Split scans and their documents are listed under **Split**.
 
 **Invite people into your Tribe.** A Tribe admin sends the invitation under **Manage Tribe → Invite**. The link opens a page that says who invites into which Tribe. After signing in, the invitation is accepted by itself.

@@ -2,11 +2,12 @@
 
 import json
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import pytest
 
 from app.config import settings
-from app.models import AttentionItem, DocumentReviewItem, FileRecord
+from app.models import AttentionItem, DocumentReviewItem, DocumentSplitProposal, FileRecord
 from app.utils import attention_items as ai
 from app.utils import question_groups as groups
 from tests.browser import launch_browser
@@ -31,6 +32,16 @@ def _review(db, title, owner="anna", sender: str | None = "Stadtwerke", date="20
     db.add(DocumentReviewItem(file_id=letter, reason="x", status="pending", created_by="system"))
     db.commit()
     return int(ai.produce_pending_review(db, db.get(FileRecord, letter)).id)
+
+
+def _scan(db, title, sender="Stadtwerke") -> int:
+    letter = make_letter(db, "anna", title, ai_metadata=json.dumps({"absender": sender}), protection_level="A")
+    parts = [{"start_page": 0, "end_page": 1}, {"start_page": 2, "end_page": 4}]
+    row = {"status": "needs_review", "detector_version": 1, "page_count": 5, "part_count": 2}
+    db.add(DocumentSplitProposal(file_id=letter, parts=json.dumps({"parts": parts}), **row))
+    item = ai.produce_split(db, letter)
+    db.commit()
+    return int(item.id)
 
 
 def _states(db, ids) -> list[str]:
@@ -201,6 +212,18 @@ def page(client, browser):
         yield page
         assert problems == []
         context.close()
+
+
+def test_undo_goes_away_when_the_scans_are_split(page, db_session, monkeypatch):
+    ids = [_scan(db_session, title) for title in ("First", "Second")]
+    monkeypatch.setattr("app.utils.split_start.undo_seconds", lambda: 1)
+    page.goto(CARDS)
+    card = page.locator("[data-group]")
+    with patch("app.tasks.split_on_ingest.split_incoming_document.apply_async") as queue:
+        card.locator('[data-answer="correct"]').click()
+        card.get_by_text("Scans split in a minute: 2").wait_for()
+    assert queue.call_count == 2 and _states(db_session, ids) == ["answered"] * 2
+    card.locator("[data-undo]").wait_for(state="hidden")
 
 
 def test_the_group_is_answered_with_one_click_and_reopened(page, db_session):

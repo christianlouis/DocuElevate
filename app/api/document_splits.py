@@ -2,8 +2,9 @@
 
 The dry run, the per-file check, a verdict, a changed division and a
 recalculation write to ``document_split_proposals`` and nowhere else. Only
-``POST /document-splits/{file_id}/apply`` creates documents: a person asks for
-it, one scan at a time, and the scan itself stays as it is.
+``POST /document-splits/{file_id}/apply`` and the answer "Split is right" to the
+question about a scan (:mod:`app.utils.split_start`) create documents: a person
+asks for it, and the scan itself stays as it is.
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ from app.utils.split_edit import (
     recalc_pending,
     set_person_parts,
 )
+from app.utils.split_start import queue_split, start_split
 from app.utils.stack_letters import stack_letters
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import apply_owner_filter, get_current_owner_id, has_file_role
@@ -489,7 +491,6 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     Each part becomes a new document of the scan's owner and goes through the normal processing and
     delivery. The scan stays as it is. A second call for the same scan is refused.
     """
-    from app.tasks.split_on_ingest import split_incoming_document
     from app.utils.attention_items import KIND_SPLIT, close_for_file
 
     row, record, user_id = _reviewable(db, request, file_id, lock=True)
@@ -501,41 +502,14 @@ def apply_split(request: Request, file_id: int, body: SplitPartsRequest, db: DbS
     if len(body.parts) < 2:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="A split needs two or more parts")
     _set_parts(row, body)
-    db.flush()  # before the UPDATE below, or the commit would write the old status over it
-    data = load_data(row)
-    data.pop("apply_failed", None)
-    data.pop("recalc", None)
-    data["ingest"] = {
-        "manual": True,
-        "owner_id": record.owner_id,
-        "source_integration_id": record.source_integration_id,
-        "parts": [],
-    }
-    # Only one request may move the proposal on, so the scan is split once.
-    changed = (
-        db.query(DocumentSplitProposal)
-        .filter(DocumentSplitProposal.id == row.id, DocumentSplitProposal.status.notin_(LOCKED_STATUSES))
-        .update(
-            {
-                DocumentSplitProposal.status: "applying",
-                DocumentSplitProposal.parts: json.dumps(data),
-                DocumentSplitProposal.review: "correct",
-                DocumentSplitProposal.reviewed_by: user_id,
-                DocumentSplitProposal.reviewed_at: datetime.now(timezone.utc),
-            },
-            synchronize_session=False,
-        )
-    )
-    if not changed:
+    ingest = start_split(db, row, record, user_id)
+    if ingest is None:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This scan is already being split")
     close_for_file(db, KIND_SPLIT, file_id, actor=user_id, channel="web")
     db.commit()
     db.refresh(row)
-    try:
-        split_incoming_document.delay(file_id)
-    except Exception as exc:  # noqa: BLE001 - the request is stored; resume_stalled_splits picks it up
-        logger.warning("Could not queue the split of file_id=%s yet: %s", file_id, type(exc).__name__)
+    queue_split(file_id, ingest)
     logger.info("Split by hand queued: file_id=%s parts=%s", file_id, len(body.parts))
     return _review_item(row, record, True, True)
 
