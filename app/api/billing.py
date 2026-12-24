@@ -29,6 +29,7 @@ from app.auth import require_login
 from app.config import settings
 from app.database import get_db
 from app.models import SubscriptionPlan, Tribe, TribeSubscription, UserProfile
+from app.services.referrals import note_payment
 from app.utils import tribe_subscriptions
 from app.utils.branding import register_brand
 from app.utils.i18n import translate as _translate
@@ -321,6 +322,7 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)) -> dic
     - ``checkout.session.completed``    — activate subscription after payment
     - ``customer.subscription.updated`` — sync tier change
     - ``customer.subscription.deleted`` — downgrade to free on cancellation
+    - ``invoice.paid``                  — first payment of somebody who was recommended
     - ``invoice.payment_failed``        — log failed payment
     """
     if not settings.stripe_secret_key:
@@ -671,6 +673,8 @@ def _handle_stripe_event(db: Session, event: Any) -> None:
         _on_subscription_updated(db, data_obj)
     elif etype == "customer.subscription.deleted":
         _on_subscription_deleted(db, data_obj)
+    elif etype == "invoice.paid":
+        note_payment(db, data_obj)  # a first payment may earn somebody a free month
     elif etype == "invoice.payment_failed":
         customer_id = data_obj.get("customer", "") if isinstance(data_obj, dict) else getattr(data_obj, "customer", "")
         logger.warning("Stripe invoice payment failed for customer %s", customer_id)

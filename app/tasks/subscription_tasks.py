@@ -72,3 +72,15 @@ def advance_tribe_trials() -> dict[str, int]:
         result = run_daily(db)
     logger.info("Tribe trials: %d reminder(s), %d ended", result["reminded"], result["ended"])
     return result
+
+
+@celery.task(name="app.tasks.subscription_tasks.give_referral_months", soft_time_limit=240, time_limit=300)
+def give_referral_months() -> dict[str, int]:
+    """Give the free months for recommendations that are due. Idempotent."""
+    from app.database import SessionLocal
+    from app.services.referrals import give_months
+
+    with SessionLocal() as db:
+        result = give_months(db)
+    logger.info("Free months: %(given)d given, %(waiting)d waiting, %(void)d without a subscription", result)
+    return result
