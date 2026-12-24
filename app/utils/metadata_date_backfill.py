@@ -39,7 +39,7 @@ from app.utils.metadata_prompt import (
 logger = logging.getLogger(__name__)
 
 BACKUP_KEY = "filename_before_date_check"
-# The training cut-off that gpt-4o-mini wrote into documents without a date.
+# The training cut-off that the former default model wrote into documents without a date.
 DEFAULT_DATE = "2023-10-01"
 
 
