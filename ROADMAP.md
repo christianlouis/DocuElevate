@@ -56,7 +56,7 @@ A hosted offer sells operation, not locked features.
 |---|---|---|---|
 | **1.0** | Familienpost | Mail arrives safely, stacks are split, incomplete scans are noticed, and every document reaches the right person. Two family members have received their documents out of the shared history. One household has run all its mail through it for a month. | Kernjob, Trennung, Alltag |
 | **Major candidates** | named when they ship | A whole new aspect of the product is finished: one large milestone complete, with the Definition of Done met. Whichever is finished first becomes 2.0, the next one 3.0, and so on. | Vorgänge, SaaS; also Belege und Steuer, Kontext für Agenten and Selbstbetrieb, which are built except for a few open issues |
-| Minor | no names | A smaller milestone, or a part of a large one that users notice | Antworten, Vollständig, Geld zurück, Verbreiten; also Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche |
+| Minor | no names | A smaller milestone, or a part of a large one that users notice | Vollständig, Antworten, Geld zurück, Verbreiten; also Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche |
 
 Only 1.0 has a fixed number and name. The maintainer decided on 2026-12-20
 that a major release stands for a whole new aspect that is completely done,
@@ -76,7 +76,8 @@ the PR before it is cut:
 
 Proposed on 2026-12-24, after a comparison with other products and a check of
 the code. The maintainer chose `Vorgänge` as the stage after 1.0 on the same
-day. The order of the stages 3 to 6 is still a proposal.
+day and liked `Vollständig` as well, so it comes next. The order of the stages
+4 to 6 is still a proposal.
 
 Most of what the roadmap of 2026-12-20 asked for is built. The biggest gap is
 now **proof in daily use**, not another feature. After that, a letter should
@@ -86,8 +87,8 @@ end in a finished matter and not in a folder.
 |---|---|---|---|
 | 1 | `Alltag` | All mail of a household runs through DocuElevate for a month, and nobody cleans up behind it | #1930 |
 | 2 | `Vorgänge` | Invoice, reminder and reply form one matter with a state and a next step | #1934 |
-| 3 | `Antworten` | Draft, check and send the reply; the proof lands in the matter | #1941 |
-| 4 | `Vollständig` | DocuElevate notices what did not arrive and knows where the paper is | #1946 |
+| 3 | `Vollständig` | DocuElevate notices what did not arrive and knows where the paper is | #1946 |
+| 4 | `Antworten` | Draft, check and send the reply; the proof lands in the matter | #1941 |
 | 5 | `Geld zurück` | No invoice that somebody else pays back is forgotten. Starts with a decision | #1952 |
 | 6 | `Verbreiten` | Other households use DocuElevate. Starts after 1.0 | #1954 |
 
@@ -188,13 +189,13 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 1 in progress, 2 ready.
+Open: 3 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
-| #1914 | Keep the original when an old document is processed again | ready | medium |
-| #1913 | Stop the translation tests from failing by chance in parallel runs | ready | low |
+| #1914 | Keep the original when an old document is processed again | in progress | medium |
+| #1913 | Stop the translation tests from failing by chance in parallel runs | in progress | low |
 
 ### Trennung
 
@@ -228,17 +229,6 @@ Epic: #1934. Open: 1 ready, 4 blocked, 1 needs concept.
 | #1940 | Show on a payment reminder whether the invoice was already paid | blocked | medium |
 | #1935 | Write the concept for matters: what belongs together and how it ends | needs concept | high |
 
-### Antworten
-
-Epic: #1941. Open: 2 blocked, 1 needs decision, 1 needs concept.
-
-| Issue | What | Status | Priority |
-|---|---|---|---|
-| #1944 | Collect the documents a letter asks for and attach them to the reply | blocked | medium |
-| #1945 | File a sent letter and its proof in the matter | blocked | medium |
-| #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
-| #1943 | Draft a reply, a cancellation or an objection from a letter | needs concept | high |
-
 ### Vollständig
 
 Epic: #1946. Open: 2 blocked, 2 needs decision, 1 needs concept.
@@ -250,6 +240,17 @@ Epic: #1946. Open: 2 blocked, 2 needs decision, 1 needs concept.
 | #1949 | Put a number on paper originals that are kept | needs decision | medium |
 | #1950 | Advise whether a paper original should be kept | needs decision | medium |
 | #1947 | Learn regular mail and notice when it is missing | needs concept | high |
+
+### Antworten
+
+Epic: #1941. Open: 2 blocked, 1 needs decision, 1 needs concept.
+
+| Issue | What | Status | Priority |
+|---|---|---|---|
+| #1944 | Collect the documents a letter asks for and attach them to the reply | blocked | medium |
+| #1945 | File a sent letter and its proof in the matter | blocked | medium |
+| #1942 | Calculate deadlines by fixed rules and show how | needs decision | high |
+| #1943 | Draft a reply, a cancellation or an objection from a letter | needs concept | high |
 
 ### Geld zurück
 
@@ -271,14 +272,14 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 3 in progress, 1 ready.
+Open: 4 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | in progress | high |
 | #1829 | Shorten the loss window for files from a day to minutes | in progress | high |
 | #1826 | Leave database dumps and temporary files out of the file backup | in progress | medium |
-| #1915 | Notification credentials (Pushover) appear unmasked in the start-up log | ready | medium |
+| #1915 | Notification credentials (Pushover) appear unmasked in the start-up log | in progress | medium |
 
 ### Kontext für Agenten
 

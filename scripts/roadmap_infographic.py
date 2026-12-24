@@ -70,21 +70,21 @@ MILESTONES: list[tuple[str, str, int, dict[str, tuple[str, str, str]]]] = [
         },
     ),
     (
-        "Antworten",
-        "minor",
-        1,
-        {
-            "en": ("Replies", "Draft, check and send,", "with the proof filed"),
-            "de": ("Antworten", "Entwerfen, prüfen, verschicken,", "der Nachweis liegt dabei"),
-        },
-    ),
-    (
         "Vollständig",
         "minor",
         1,
         {
             "en": ("Complete", "Notice what did not arrive", "and where the paper is"),
             "de": ("Vollständig", "Merken, was nicht gekommen ist,", "und wo das Papier liegt"),
+        },
+    ),
+    (
+        "Antworten",
+        "minor",
+        1,
+        {
+            "en": ("Replies", "Draft, check and send,", "with the proof filed"),
+            "de": ("Antworten", "Entwerfen, prüfen, verschicken,", "der Nachweis liegt dabei"),
         },
     ),
     (

@@ -13,19 +13,19 @@ milestone of the same name; the order of work and the reasons are in
 |---|---|---|---|
 | 1.0 | Familienpost | Kernjob, Trennung, Alltag | In work |
 | Major candidates | named when they ship | Vorgänge, SaaS, and Belege und Steuer, Kontext für Agenten, Selbstbetrieb. Each is a whole new aspect; the one that is completely done first becomes 2.0, the next 3.0 | The last three are built except for a few open issues. Vorgänge: planned. SaaS: waits for the legal texts |
-| Minor | no names | Antworten, Vollständig, Geld zurück, Verbreiten, Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche, and noticeable parts of a major candidate | In work |
+| Minor | no names | Vollständig, Antworten, Geld zurück, Verbreiten, Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche, and noticeable parts of a major candidate | In work |
 
 ## The next stages
 
-Stage 2 after 1.0 was decided on 2026-12-24; the order of the stages 3 to 6 is
-a proposal.
+Decided on 2026-12-24: stage 2 comes after 1.0. Stage 3 follows it, and the order
+of the stages 4 to 6 is a proposal.
 
 | Stage | Milestone | Release | Outcome | Done when |
 |---|---|---|---|---|
 | 1 | `Alltag` | 1.0 | DocuElevate carries the whole mail of a real household | One month without a lost document; the share of documents that needed no correction is measured on real mail (#1932); unused features are off by default (epic #1930) |
 | 2 | `Vorgänge` | major candidate | Letters that belong together form one matter with a timeline, a state and a next step | Ten real matters are put together correctly (epic #1934) |
-| 3 | `Antworten` | minor | A letter can be answered from DocuElevate, with proof | One real contract was cancelled this way (epic #1941) |
-| 4 | `Vollständig` | minor | DocuElevate notices what did not arrive and knows where the paper is | One really missing document was found with the list (epic #1946) |
+| 3 | `Vollständig` | minor | DocuElevate notices what did not arrive and knows where the paper is | One really missing document was found with the list (epic #1946) |
+| 4 | `Antworten` | minor | A letter can be answered from DocuElevate, with proof | One real contract was cancelled this way (epic #1941) |
 | 5 | `Geld zurück` | minor | Refunds are tracked from the invoice to the money | Decision made (#1953); if yes, one real refund tracked (epic #1952) |
 | 6 | `Verbreiten` | minor | Other households use DocuElevate | Five other households still use it after four weeks (epic #1954) |
 
