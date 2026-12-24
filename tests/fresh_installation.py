@@ -75,8 +75,11 @@ def _wait_until_ready(address: str, web: subprocess.Popen, log: Path) -> None:
 
 
 @contextmanager
-def fresh_installation(folder: Path) -> Iterator[str]:
-    """Yield the address of an installation at home that nobody has used yet. *folder* must be empty."""
+def fresh_installation(folder: Path, **settings: str) -> Iterator[str]:
+    """Yield the address of an installation at home that nobody has used yet. *folder* must be empty.
+
+    *settings* are environment variables that replace or add to those of an installation at home.
+    """
     port = _free_port()
     address = f"http://127.0.0.1:{port}"
     workdir = folder / "workdir"
@@ -104,6 +107,7 @@ def fresh_installation(folder: Path) -> Iterator[str]:
             "HOME_MODE": "true",
             "DOCUELEVATE_EDITION": "lite",
         }
+        environment |= settings
         python = [sys.executable, "-m"]
         prepare = "import app.models\nfrom app.database import init_db\ninit_db()"
         subprocess.run([sys.executable, "-c", prepare], cwd=workdir, env=environment, check=True, timeout=120)  # noqa: S603

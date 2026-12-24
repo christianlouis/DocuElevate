@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set classic_frame = true %}
+{% block title %}{{ _("storage_sign_in.title", provider=provider) }}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto max-w-2xl px-4 py-8">
+  <div class="rounded-lg bg-white p-6 shadow-md dark:bg-gray-800">
+    <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ _("storage_sign_in.title", provider=provider) }}</h1>
+    <p id="sign-in-status" class="mt-3 text-gray-700 dark:text-gray-200" role="status">{{ _("storage_sign_in.saving") }}</p>
+    <div id="sign-in-problem" class="mt-3 hidden text-gray-700 dark:text-gray-200" role="alert">
+      <p>{{ _("storage_sign_in.reason_failed", provider=provider) }}</p>
+      {% if not integration_id %}<p id="sign-in-detail" class="mt-2 text-sm text-gray-500 dark:text-gray-400"></p>{% endif %}
+    </div>
+    <a id="sign-in-back" href="{{ back_url }}" class="mt-6 hidden items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2" style="min-height:44px;">{{ _("integrations.back_to_onboarding") }}</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// The server checks the state, exchanges the code and saves the credentials. No token comes back to this page.
+(async function () {
+  const show = (id, visible) => document.getElementById(id).classList.toggle('hidden', !visible);
+  const form = new FormData();
+  for (const [name, value] of Object.entries({{ fields | tojson }})) form.append(name, value);
+  let data = {};
+  try {
+    const response = await fetch({{ exchange_url | tojson }}, { method: 'POST', body: form });
+    data = await response.json().catch(() => ({}));
+    if (!response.ok || data.status !== 'success') throw new Error('sign-in failed');
+    window.location.replace({{ next_url | tojson }});
+  } catch {
+    show('sign-in-status', false);
+    show('sign-in-problem', true);
+    show('sign-in-back', true);
+    document.getElementById('sign-in-back').classList.add('inline-flex');
+    const detail = document.getElementById('sign-in-detail');
+    if (detail && typeof data.detail === 'string') detail.textContent = data.detail;
+  }
+})();
+</script>
+{% endblock %}

@@ -168,7 +168,7 @@ class TestNothingSecretInTheBrowser:
         assert "stored-refresh" not in page
         assert "Already saved. Leave empty to keep it." in page
 
-    @pytest.mark.parametrize("name", ["dropbox.html", "dropbox_callback.html"])
+    @pytest.mark.parametrize("name", ["dropbox.html", "storage_sign_in.html"])
     def test_pages_use_no_browser_storage(self, name):
         source = (TEMPLATES / name).read_text(encoding="utf-8")
         assert "sessionStorage" not in source

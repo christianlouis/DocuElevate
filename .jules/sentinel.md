@@ -609,3 +609,15 @@ could also queue any number of research runs.
 **Prevention:** Find documents for an AI answer with `find_evidence` (`app/services/archive_questions.py`), which uses the
 rules of `mcp_tools`. Research leaves level E out when it starts and again when it runs, and is limited to three at once.
 Tests in `tests/test_ask_archive.py`.
+
+## 2026-12-24 - Ways around a closed sign-up and a switched-off account (#1507)
+**Vulnerability:** With sign-up switched off, a Google or other provider sign-in still created an account for anybody.
+A password reset or a new confirmation mail switched an account on again that the operator had switched off. The link in
+the confirmation mail signed in whoever opened it, also long after the account was confirmed, and links in these mails
+were built from the `Host` header of the request.
+**Learning:** "Sign-up is off" was only checked on the form. `is_active=False` means two things: waiting for the
+confirmation, or switched off by the operator.
+**Prevention:** Every way to a new account asks `app/utils/signup.py`; `ALLOW_SOCIAL_SIGNUP` closes provider sign-ins for
+new people. `_switched_off` in `app/api/local_auth.py` tells the two meanings apart. A confirmation link works once and
+ends in `finish_local_login`, which keeps the second step. Mail links use `PUBLIC_BASE_URL` first. Tests in
+`tests/test_trial_signup.py`.

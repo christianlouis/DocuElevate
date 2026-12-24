@@ -15,6 +15,7 @@ from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
     KIND_DELIVERY,
+    KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_MAIL,
     KIND_REVIEW,
@@ -39,6 +40,7 @@ LIST_PATHS = {
     KIND_FACT_DUE: "/upcoming",
     KIND_AGENT_QUESTION: "/attention/questions",
     KIND_MAIL: MAIL_ADDRESS_PATH,
+    KIND_EMERGENCY: "/account/emergency-folder",
 }
 """Where the same kind of question can be worked through as a list."""
 

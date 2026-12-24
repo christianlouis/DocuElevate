@@ -8,16 +8,18 @@ import secrets
 import urllib.parse
 
 from fastapi import Query, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy.orm import Session
 
 from app.auth import require_admin_when_auth_enabled
 from app.models import UserIntegration
+from app.services.trial_journey import after_sign_in, switch_on_after_sign_in
 from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.encryption import encrypt_value
 from app.utils.oauth_helper import exchange_oauth_token
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, settings, templates
+from app.views.storage_sign_in import failed_page, refused_reason
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -139,35 +141,19 @@ async def google_drive_callback(
     Now automatically exchanges the code for a token and saves it to the configuration.
     """
     pending = request.session.get("google_drive_oauth")
+    integration_id = (pending or {}).get("integration_id")
 
-    if error:
+    def failed(reason: str, status_code: int = 200) -> Response:
         request.session.pop("google_drive_oauth", None)
-        safe_error = (
-            "Google authorization was cancelled." if error == "access_denied" else "Google authorization failed."
-        )
-        return templates.TemplateResponse("google_drive_callback_error.html", {"request": request, "error": safe_error})
+        return failed_page(request, db, "Google Drive", reason, integration_id=integration_id, status_code=status_code)
 
-    if not code:
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "No authorization code received from Google"},
-        )
-
+    if error or not code:
+        return failed(refused_reason(error or ""))
     if not pending:
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "No pending Google Drive authorization was found."},
-            status_code=400,
-        )
-
+        return failed("expired", 400)
     expected_state = pending.get("state", "")
     if not state or not secrets.compare_digest(state, expected_state):
-        request.session.pop("google_drive_oauth", None)
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "OAuth state validation failed. Please start authorization again."},
-            status_code=400,
-        )
+        return failed("expired", 400)
 
     owner_id = get_current_owner_id(request)
     integration = (
@@ -179,20 +165,10 @@ async def google_drive_callback(
         .first()
     )
     if not integration:
-        request.session.pop("google_drive_oauth", None)
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "The Google Drive integration no longer exists."},
-            status_code=404,
-        )
+        return failed("gone", 404)
     if is_borrowed_for(db, integration, owner_id):
         # Someone else's account (#1596): only that person or a shared Tribe admin may sign it in again.
-        request.session.pop("google_drive_oauth", None)
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "This connection uses someone else's account. Ask a Tribe admin."},
-            status_code=403,
-        )
+        return failed("borrowed", 403)
 
     try:
         token_data = exchange_oauth_token(
@@ -213,6 +189,7 @@ async def google_drive_callback(
             "scope": token_data.get("scope") or pending["scope"],
             "token_uri": "https://oauth2.googleapis.com/token",
         }
+        switch_on_after_sign_in(integration)
         integration.credentials = encrypt_value(json.dumps(credentials))
         integration.last_error = None
         db.commit()
@@ -220,15 +197,11 @@ async def google_drive_callback(
     except Exception:
         db.rollback()
         logger.exception("Google Drive OAuth callback failed for integration %s", integration.id)
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "Google authorization could not be completed."},
-            status_code=502,
-        )
+        return failed("failed", 502)
     finally:
         request.session.pop("google_drive_oauth", None)
 
-    return RedirectResponse(url=f"/integrations/{integration.id}/folder", status_code=303)
+    return RedirectResponse(url=after_sign_in(db, owner_id, int(integration.id)), status_code=303)
 
 
 @router.get("/google-drive-auth-start")
@@ -254,11 +227,7 @@ async def google_drive_auth_start(
 
     scope = GOOGLE_DRIVE_FILE_SCOPE
     if not settings.google_drive_client_id or not settings.google_drive_client_secret:
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "Google Drive app credentials are not configured by the operator."},
-            status_code=503,
-        )
+        return failed_page(request, db, "Google Drive", "not_set_up", integration_id=integration_id, status_code=503)
 
     owner_id = get_current_owner_id(request)
     integration = (
@@ -267,11 +236,7 @@ async def google_drive_auth_start(
         .first()
     )
     if not integration:
-        return templates.TemplateResponse(
-            "google_drive_callback_error.html",
-            {"request": request, "error": "Google Drive integration not found."},
-            status_code=404,
-        )
+        return failed_page(request, db, "Google Drive", "gone", integration_id=integration_id, status_code=404)
 
     cfg = json.loads(integration.config or "{}")
     is_source = integration.direction == "SOURCE" or cfg.get("source_type") == "google_drive"

@@ -39,6 +39,7 @@ nav:
   - How-To Guides:
       - Overview: HowToGuides.md
       - Guided Setup: howto/GuidedSetup.md
+      - Sign-up with a Trial: howto/SignUpWithTrial.md
       - The New Interface: howto/NewInterface.md
       - Your Own AI (Ollama): howto/LocalAI.md
       - Which Scanner?: howto/ScannerRecommendations.md
@@ -64,6 +65,7 @@ nav:
       - Notes for a Second Brain: howto/NotesForSecondBrain.md
       - Ask Your Archive: howto/AskYourArchive.md
       - Protection Levels: howto/ProtectionLevels.md
+      - Emergency Folder: howto/EmergencyFolder.md
       - Receipts to Tax Software: howto/ReceiptInbox.md
       - Your First Month as a Self-Employed User: howto/FirstMonthSelfEmployed.md
       - Accounts List: howto/AccountsList.md

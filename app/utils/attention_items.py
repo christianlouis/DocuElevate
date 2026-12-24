@@ -24,6 +24,7 @@ from app.models import (
     DocumentFact,
     DocumentReviewItem,
     DocumentSplitProposal,
+    EmergencyContact,
     FileRecord,
     InboundAddress,
     InboundMail,
@@ -43,7 +44,17 @@ KIND_DELIVERY = "delivery"
 KIND_FACT_DUE = "fact_due"
 KIND_AGENT_QUESTION = "agent_question"
 KIND_MAIL = "mail"
-KINDS = (KIND_REVIEW, KIND_SPLIT, KIND_ASSIGN, KIND_DELIVERY, KIND_FACT_DUE, KIND_AGENT_QUESTION, KIND_MAIL)
+KIND_EMERGENCY = "emergency"
+KINDS = (
+    KIND_REVIEW,
+    KIND_SPLIT,
+    KIND_ASSIGN,
+    KIND_DELIVERY,
+    KIND_FACT_DUE,
+    KIND_AGENT_QUESTION,
+    KIND_MAIL,
+    KIND_EMERGENCY,
+)
 
 STATE_OPEN = "open"
 STATE_ANSWERED = "answered"
@@ -189,7 +200,10 @@ def describe(
         text = translate(key, locale)
         options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
     if hide_title:
-        return _t("question.mail_hidden" if item.kind == KIND_MAIL else "question.hidden", locale), options
+        hidden = {KIND_MAIL: "question.mail_hidden", KIND_EMERGENCY: "question.emergency_hidden"}
+        return _t(hidden.get(str(item.kind), "question.hidden"), locale), options
+    if item.kind == KIND_EMERGENCY:
+        return _t("question.emergency", locale, name=context_of(item).get("name", "")), options
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if item.kind == KIND_AGENT_QUESTION or record is None:
         return str(item.question), options
@@ -210,6 +224,8 @@ def web_url(item: AttentionItem) -> str:
         return "/attention/questions"
     if item.kind == KIND_MAIL:
         return "/account/mail-address"
+    if item.kind == KIND_EMERGENCY:
+        return "/account/emergency-folder"
     if item.kind == KIND_SPLIT:
         return "/files/splits"
     if item.file_id:
@@ -490,6 +506,28 @@ def produce_mail(db: Session, mail: InboundMail, address: InboundAddress) -> Att
     return item
 
 
+def produce_emergency(db: Session, contact: EmergencyContact) -> AttentionItem:
+    """A trusted person asked for the emergency folder (#1543). One item per request; the caller commits.
+
+    The only answer besides the page is to refuse: opening the folder early needs a sign-in. Assistants may not answer.
+    """
+    item = AttentionItem(
+        kind=KIND_EMERGENCY,
+        owner_id=contact.owner_id,
+        question=_t("question.emergency", name=contact.name)[:MAX_QUESTION],
+        options=json.dumps([_option("emergency_refuse"), _option(OPEN_WEB)]),
+        answerable_by=json.dumps(BY_OWNER),
+        agent_may_answer=False,
+        context=json.dumps({"contact_id": contact.id, "name": contact.name}),
+        due_at=contact.opens_at,
+        state=STATE_OPEN,
+    )
+    db.add(item)
+    db.flush()
+    attention_events.announce_created(db, item)
+    return item
+
+
 def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bool = True) -> int:
     """Open an item for every open fact due within the next week. Idempotent; commits. Returns the count.
 
@@ -728,7 +766,11 @@ def answer_question(
 
 def _postpone(item: AttentionItem, days: int) -> dict[str, Any]:
     """Hide the question for *days* and keep it open; it comes back marked as still open."""
-    item.snooze_until = item.resurface_at = _now() + dt.timedelta(days=days)
+    until = _now() + dt.timedelta(days=days)
+    if item.kind == KIND_EMERGENCY and item.due_at is not None:
+        # The waiting period runs on, so the question is back while there is still a day to refuse.
+        until = max(_now(), min(until, _aware(item.due_at) - dt.timedelta(days=1)))
+    item.snooze_until = item.resurface_at = until
     return {"keep_open": True, "snooze_until": item.snooze_until.isoformat()}
 
 
@@ -852,6 +894,18 @@ def _act_mail(db: Session, item: AttentionItem, key: str, actor: str | None, cha
     return {"after_commit": lambda: enqueue(mail_id)}
 
 
+def _act_emergency(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """Refuse a trusted person's request."""
+    from app.services.emergency_folder import WAITING_STATES, refuse, tell_refused
+
+    contact = db.get(EmergencyContact, context_of(item).get("contact_id") or 0)
+    if contact is None or contact.attention_item_id != item.id:
+        raise NotFound(item.id)
+    if not refuse(db, contact, from_states=WAITING_STATES):
+        raise AlreadyAnswered("no longer waiting")
+    return {"after_commit": lambda: tell_refused(db, contact)}
+
+
 _ACTIONS = {
     KIND_REVIEW: _act_review,
     KIND_SPLIT: _act_split,
@@ -860,6 +914,7 @@ _ACTIONS = {
     KIND_FACT_DUE: _act_fact,
     KIND_AGENT_QUESTION: _act_agent,
     KIND_MAIL: _act_mail,
+    KIND_EMERGENCY: _act_emergency,
 }
 
 

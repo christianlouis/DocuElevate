@@ -44,6 +44,7 @@ class StartContext:
         review: Own documents waiting for review.
         questions: Open questions of connected assistants (#1563).
         mails: Mails from unknown senders that wait for a decision (#1557).
+        emergency: Requests of trusted people for the emergency folder that are waiting (#1543).
         copies_paused: Own mail addresses whose copies stopped after failures (#1634).
         payments: Year to number of payments whose suggested receipt waits for a yes (#1806).
         paused: Own destinations that are paused.
@@ -62,6 +63,7 @@ class StartContext:
     review: int = 0
     questions: int = 0
     mails: int = 0
+    emergency: int = 0
     copies_paused: int = 0
     payments: dict[int, int] = field(default_factory=dict)
     paused: int = 0
@@ -144,6 +146,13 @@ def _setup_path(ctx: StartContext) -> str:
 
 
 START_TASKS: tuple[StartTask, ...] = (
+    StartTask(
+        "emergency",
+        "fas fa-life-ring",
+        lambda ctx: ctx.emergency > 0,
+        lambda _ctx: "/account/emergency-folder",
+        count=lambda ctx: ctx.emergency,
+    ),
     StartTask(
         "scan",
         "fas fa-print",

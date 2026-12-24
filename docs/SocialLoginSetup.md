@@ -19,6 +19,8 @@ DocuElevate supports five social login providers, plus additional SSO options:
 
 Each provider is **independently enabled** — you can use one, several, or all of them at the same time. Social login works alongside any other DocuElevate authentication method (simple auth, OIDC/Authentik, local signup).
 
+The first sign-in with a provider creates an account. To allow only people who have one, set `ALLOW_SOCIAL_SIGNUP=false`.
+
 > **Tip:** You can also configure providers through the admin **Connections** page at `/admin/connections`, which provides a wizard-like interface for setting up authentication services.
 
 ## Prerequisites

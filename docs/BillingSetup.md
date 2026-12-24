@@ -20,14 +20,14 @@ This guide covers how to configure Stripe billing and local user sign-up in Docu
 
 By default, user accounts are created by an administrator. To allow users to self-register with an email address and password, set `ALLOW_LOCAL_SIGNUP=true`.
 
-> **Note:** SMTP is **optional** for local sign-up. When SMTP is configured, new accounts require email verification before they can log in. Without SMTP, accounts are activated immediately upon registration — useful for self-hosted deployments without email infrastructure.
+> **Note:** Sign-up needs working SMTP and `MULTI_USER_ENABLED=true`. Without mail delivery nobody can confirm an address, so no account is created. See [Sign-up with a trial](howto/SignUpWithTrial.md) for the whole journey, invitation codes and how to close sign-up.
 
 ### Configuration
 
 ```bash
 ALLOW_LOCAL_SIGNUP=true
 
-# SMTP (optional — enables email verification and password reset)
+# SMTP (required for sign-up and password reset)
 EMAIL_HOST=smtp.example.com
 EMAIL_PORT=587
 EMAIL_USERNAME=noreply@example.com
@@ -38,16 +38,10 @@ EMAIL_SENDER=DocuElevate <noreply@example.com>
 
 ### Sign-up Flow
 
-**With SMTP configured (recommended):**
 1. User visits `/signup` and fills out the registration form.
-2. DocuElevate sends a verification email with a 24-hour token link.
-3. User clicks the link — their account is activated and they are signed in.
-4. First-time users are redirected to the onboarding wizard.
-
-**Without SMTP:**
-1. User visits `/signup` and fills out the registration form.
-2. Account is activated immediately — no email verification required.
-3. User is redirected to the login page to sign in straight away.
+2. DocuElevate sends a verification email with a 24-hour link, in the language of the page.
+3. User clicks the link — their account is activated and they are signed in. The link works once.
+4. First-time users are redirected to the first setup. With `TRIBE_BILLING_ENABLED` their trial starts here.
 
 ### Admin-Created Accounts
 
@@ -256,6 +250,8 @@ With `TRIBE_BILLING_ENABLED=true` the subscription belongs to a Tribe (see [Subs
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `ALLOW_LOCAL_SIGNUP` | bool | `false` | Allow users to self-register with email/password |
+| `ALLOW_SOCIAL_SIGNUP` | bool | `true` | Allow the first sign-in with a provider to create an account |
+| `SIGNUP_INVITE_CODES` | string | — | Comma-separated invitation codes that new accounts need |
 | `STRIPE_SECRET_KEY` | string | — | Stripe API secret key |
 | `STRIPE_PUBLISHABLE_KEY` | string | — | Stripe API publishable key |
 | `STRIPE_WEBHOOK_SECRET` | string | — | Webhook signing secret from Stripe Dashboard. Required for the webhook: without it, `/api/billing/webhook` returns `503` |

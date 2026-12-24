@@ -251,6 +251,7 @@ button above the page) leads to its sections:
 | **Devices** | `/account/devices` | Phones and tablets connected through the mobile app |
 | **API tokens** | `/account/api-tokens` | Tokens for scripts and other tools |
 | **Shared links** | `/account/shared-links` | Links you created to share single documents |
+| **Emergency folder** | `/account/emergency-folder` | Documents a trusted person may open in an emergency, after a waiting period ([guide](howto/EmergencyFolder.md)) |
 | **Plan** | `/account/plan` | Your plan, usage and upgrades; shown only when the instance sells plans |
 | **Delete account** | `/account/delete` | Delete your account after typing the confirmation phrase |
 

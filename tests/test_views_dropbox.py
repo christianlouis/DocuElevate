@@ -33,8 +33,8 @@ class TestDropboxViews:
         response = client.get("/dropbox-callback?code=test_code")
         assert response.status_code == 200
         body = response.text
-        # The folder is chosen on its own page, which never gets a token (#1040).
-        assert "/integrations/${encodeURIComponent(data.integration_id)}/folder" in body
+        # The next page never gets a token (#1040). Without a personal connection it is the operator's page.
+        assert 'window.location.replace("/admin/status")' in body
         assert "access_token" not in body
 
     def test_dropbox_watch_folder_path_is_optional_before_oauth(self, client):
