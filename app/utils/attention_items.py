@@ -16,7 +16,7 @@ import logging
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Query, Session
+from sqlalchemy.orm import Query, Session, defer
 
 from app.config import settings
 from app.models import (
@@ -127,7 +127,7 @@ def _t(key: str, locale: str | None = None, **kwargs: Any) -> str:
     return translate(f"attention_items.{key}", locale, **kwargs)
 
 
-def _title(record: FileRecord) -> str:
+def document_name(record: FileRecord) -> str:
     """The document's title for a question: title or file name, never its text."""
     title = str(record.document_title or record.original_filename or f"#{record.id}").strip()
     return title[:120]
@@ -210,7 +210,7 @@ def describe(
     record = db.get(FileRecord, item.file_id) if item.file_id else None
     if item.kind == KIND_AGENT_QUESTION or record is None:
         return str(item.question), options
-    values = {"title": _title(record)}
+    values = {"title": document_name(record)}
     if item.kind == KIND_FACT_DUE:
         fact = db.get(DocumentFact, context_of(item).get("fact_id"))
         if fact is None:
@@ -363,7 +363,7 @@ def produce_review(db: Session, record: FileRecord, review_item: DocumentReviewI
         owner_id=record.owner_id,
         tribe_id=record.tribe_id,
         file_id=int(record.id),
-        question=_t("question.review", title=_title(record)),
+        question=_t("question.review", title=document_name(record)),
         options=[_option("ok"), _option(OPEN_WEB)],
         context={"review_item_id": review_item.id} if review_item.id else None,
     )
@@ -395,7 +395,7 @@ def produce_split(db: Session, file_id: int) -> AttentionItem | None:
         owner_id=record.owner_id,
         tribe_id=record.tribe_id,
         file_id=file_id,
-        question=_t("question.split", title=_title(record)),
+        question=_t("question.split", title=document_name(record)),
         options=[_option("correct"), _option("wrong"), _option("later")],
     )
 
@@ -427,7 +427,7 @@ def produce_assign(db: Session, record: FileRecord) -> AttentionItem | None:
         owner_id=record.owner_id,
         tribe_id=record.tribe_id,
         file_id=int(record.id),
-        question=_t("question.assign_person", title=_title(record)),
+        question=_t("question.assign_person", title=document_name(record)),
         options=[*options, _option(OPEN_WEB)],
         answerable_by=BY_TRIBE_ADMIN,
         context={"candidates": candidates},
@@ -458,7 +458,7 @@ def produce_delivery(db: Session, file_id: int, step_name: str) -> AttentionItem
         owner_id=record.owner_id,
         tribe_id=record.tribe_id,
         file_id=file_id,
-        question=_t("question.delivery", title=_title(record)),
+        question=_t("question.delivery", title=document_name(record)),
         options=[_option("retry"), _option(OPEN_WEB)],
         context={"steps": steps},
     )
@@ -474,7 +474,7 @@ def produce_fact_due(db: Session, fact: DocumentFact, record: FileRecord) -> Att
         owner_id=fact.owner_id or record.owner_id,
         tribe_id=record.tribe_id,
         file_id=int(record.id),
-        question=_t("question.fact_due", label=label, title=_title(record)),
+        question=_t("question.fact_due", label=label, title=document_name(record)),
         options=[_option("done"), _option("remind_3d")],
         context={"fact_id": fact.id},
         due_at=due_at,
@@ -693,7 +693,8 @@ def visible_items(
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
     # Loads the documents into the session, for the callers that name them; those in the trash are not among them.
     wanted = {i.file_id for i in items if i.file_id}
-    records = db.query(FileRecord).filter(FileRecord.id.in_(wanted)).all() if wanted else []
+    query_files = db.query(FileRecord).options(defer(FileRecord.ocr_text)).filter(FileRecord.id.in_(wanted))
+    records = query_files.all() if wanted else []
     there = {record.id for record in records}
     items = [i for i in items if not i.file_id or i.file_id in there]
     return sorted(
@@ -1015,3 +1016,5 @@ def _undo_fact(db: Session, item: AttentionItem) -> bool:
 
 _POSTPONING = frozenset({*LATER_DAYS, "remind_3d"})
 _UNDO = {KIND_REVIEW: _undo_review, KIND_SPLIT: _undo_split, KIND_FACT_DUE: _undo_fact}
+#: Kinds whose every answer can be taken back, so that many may be answered at once (#1931).
+REVERSIBLE_KINDS = frozenset(_UNDO)

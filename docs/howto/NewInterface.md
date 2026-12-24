@@ -42,6 +42,18 @@ question, two to four answers and one sentence about what each answer does. Some
 - Tap an answer: the card closes and shows your choice. **Undo** takes it back within ten seconds.
 - Not now? Skip the card until tomorrow, for three days or for a week. Nothing happens to the letter meanwhile.
 
+### Answer many at once
+
+Several questions about letters from the same sender share one card, for example "Is the information for these 12
+documents from Stadtwerke right?".
+
+- One tap answers all ticked documents. Open the list to look at single ones or to remove a tick.
+- A document without a date, or one that was hard to read, starts without a tick, and the list says why.
+- **Undo** takes all of these answers back, until you leave the page.
+- If something did not work, the card names the documents that are still open.
+
+You find this for details to check, for stacks and for dates that are due. Everything else is asked one by one.
+
 In the classic interface the cards are under **Decide one by one** on the card **Check documents**.
 
 ## Find a letter and pass it on

@@ -99,6 +99,10 @@ Recalculating a proposal and the lists of earlier decisions exist only on the cl
   recommendation with its reason. It uses no AI. A new kind of question needs a builder there; a test checks this.
 - The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
   the person follows a link or leaves the page. A failed answer opens the card again.
+- Questions of the same owner, kind, answers and sender share one card (`app/utils/question_groups.py`, #1931), at most
+  200 of them. Only kinds whose answers can be taken back form groups: details to check, stacks and due dates. A
+  document whose own card would recommend a closer look starts without a tick. The answer of a group is sent at once,
+  and **Undo** reopens the questions on the server. Cards with a due date come first, then the largest groups.
 - Who a letter is for, stacks and failed filing keep their own pages on the start page, because these can do more. They
   are among the cards as well.
 

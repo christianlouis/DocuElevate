@@ -911,6 +911,13 @@ and cannot list the questions.
 Questions of assistants also take `"text"`, the person's own words (`answer_key` `own_words` without one of the
 options), and `answer_key` `dismiss`. Assistants answer over [MCP](MCP.md).
 
+**POST** `/api/attention/item-groups/answer` with `{"item_ids": [1, 2, 3], "answer_key": "ok"}` gives up to 200
+questions the same answer; each one is checked and answered on its own (#1931). It returns `done` and `settled` (ids;
+settled means answered somewhere else before), `failed` (`id` and `title` of the questions that stay open; the title is
+empty when the question is not yours) and `confirmation`. Only kinds whose answers can be taken back are accepted:
+`review`, `split` and `fact_due`. **POST** `/api/attention/item-groups/undo` with `{"item_ids": [...]}` opens them
+again and returns the same fields. API tokens with limited scopes cannot use either route.
+
 **POST** `/api/attention/missing-page/{file_id}/keep` settles "a page is missing" for one of your own letters, so
 that nobody asks again. **GET** `/api/attention/letters/{file_id}/mark` returns where the words that point to a person
 stand on the first page (`left`, `top`, `width`, `height` in percent). Both serve the question page of the

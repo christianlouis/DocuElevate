@@ -1,15 +1,17 @@
 """Decision cards: every open question on one card, answered with one tap, in both interfaces.
 
 The browser sends an answer only when the time to take it back is over, because some answers hand a letter over, file
-it or let a sender in. See ``frontend/static/js/decision-cards.js``.
+it or let a sender in. See ``frontend/static/js/decision-cards.js``. Similar questions share one card (#1931); its answer
+is sent at once, because all of them can be reopened afterwards.
 """
 
 from collections import Counter
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
+from app.models import AttentionItem, FileRecord
 from app.utils.attention_feed import feed_entry, in_order
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
@@ -22,11 +24,17 @@ from app.utils.attention_items import (
     KIND_SPLIT,
     KINDS,
     OPEN_WEB,
+    describe,
+    document_name,
+    later_options,
     visible_items,
+    web_url,
     without_later,
 )
+from app.utils.decision_cards import group_card_details, sender_of
 from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, translate
+from app.utils.question_groups import group_items, senders
 from app.utils.user_scope import get_current_owner_id
 from app.views.start_tasks import DECISIONS_PATH as CARDS_PATH
 from app.views.start_tasks import MAIL_ADDRESS_PATH
@@ -45,6 +53,11 @@ LIST_PATHS = {
 """Where the same kind of question can be worked through as a list."""
 
 
+def _look(kind: str, file_id: int, url: str) -> str:
+    """Return the page that shows the document of a question; the page of the stacks can open the right one."""
+    return f"{url}?scan={file_id}" if kind == KIND_SPLIT else f"/files/{file_id}"
+
+
 def _card(entry: dict[str, Any], locale: str) -> dict[str, Any]:
     """Return what the template shows of one question."""
     options = without_later(entry["options"])
@@ -52,27 +65,76 @@ def _card(entry: dict[str, Any], locale: str) -> dict[str, Any]:
         if option["key"] == OPEN_WEB:
             option["label"] = translate(f"decision_cards.open.{entry['kind']}", locale)
             option["href"] = entry["url"]
-    # The page of the stacks can open the one the question is about.
-    look = f"{entry['url']}?scan={entry['file_id']}" if entry["kind"] == KIND_SPLIT else f"/files/{entry['file_id']}"
     # Whoever gives a letter to somebody may not be able to open it.
     can_look = bool(entry["file_id"]) and entry["kind"] != KIND_ASSIGN
-    return {**entry, "options": options, "look": look if can_look else None}
+    return {
+        **entry,
+        "options": options,
+        "look": _look(entry["kind"], entry["file_id"], entry["url"]) if can_look else None,
+    }
+
+
+def _group_card(db: Session, items: list[AttentionItem], locale: str) -> dict[str, Any]:
+    """Return what the template shows of many similar questions.
+
+    A document that would be recommended for a closer look on its own card starts without a tick.
+    """
+    first, kind = items[0], str(items[0].kind)
+    query = db.query(FileRecord).options(defer(FileRecord.ocr_text))
+    records = {int(record.id): record for record in query.filter(FileRecord.id.in_([i.file_id for i in items]))}
+    rows = []
+    for item, details in zip(items, group_card_details(db, items, records, locale), strict=True):
+        record = records.get(int(item.file_id or 0))
+        if record is None:
+            continue  # went to the trash a moment ago
+        rows.append(
+            {
+                "id": item.id,
+                "title": document_name(record),
+                "background": details.background,
+                "note": details.reason,
+                "ticked": details.recommended != OPEN_WEB,
+                "look": _look(kind, int(record.id), web_url(item)),
+            }
+        )
+    options = [option for option in without_later(describe(db, first, locale)[1]) if option["key"] != OPEN_WEB]
+    sender = next((name for record in records.values() if (name := sender_of(record))), "")
+    return {
+        "id": first.id,
+        "kind": kind,
+        "rows": rows,
+        "ticked": sum(row["ticked"] for row in rows),
+        "question": translate(f"decision_cards.group.question_{kind}", locale, count=len(rows), sender=sender[:80]),
+        "options": [
+            {**option, "consequence": translate(f"decision_cards.group.{option['key']}", locale)} for option in options
+        ],
+        "later": later_options(locale),
+    }
+
+
+def _by_weight(groups: list[list[AttentionItem]], first: int | None) -> list[list[AttentionItem]]:
+    """Sort the cards: the question *first*, then what is due soon, then those that settle the most at once."""
+    return sorted(groups, key=lambda g: (g[0].id != first, g[0].due_at is None, -len(g) if g[0].due_at is None else 0))
 
 
 def decisions_context(db: Session, request: Request, kind: str | None, first: int | None) -> dict[str, Any]:
     """Return the first cards, optionally of one *kind* only or with the question *first* before all others."""
     locale = detect_language(request)
-    items = visible_items(db, get_current_owner_id(request))
+    items = visible_items(db, get_current_owner_id(request), limit=None)
     kind = kind if kind in KINDS else None
     chosen = [item for item in items if kind is None or item.kind == kind]
     counts = Counter(str(item.kind) for item in items)
-    shown = in_order(chosen, oldest=False, first=first)[:CARDS_AT_ONCE]
+    groups = group_items(in_order(chosen, oldest=False, first=first), senders(db, chosen), alone=first)
+    shown = _by_weight(groups, first)[:CARDS_AT_ONCE]
     list_path = LIST_PATHS.get(kind or "")
     if kind == KIND_FACT_DUE and not feature_enabled("tax_and_deadlines"):
         list_path = None
     return {
         "request": request,
-        "cards": [_card(feed_entry(db, item, locale), locale) for item in shown],
+        "cards": [
+            _group_card(db, group, locale) if len(group) > 1 else _card(feed_entry(db, group[0], locale), locale)
+            for group in shown
+        ],
         "total": len(chosen),
         "others": len(items) - counts[kind] if kind else 0,
         "kind": kind,
