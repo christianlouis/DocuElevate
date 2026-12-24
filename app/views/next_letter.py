@@ -157,6 +157,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "file": record,
         "fields": _fields(db, record, detect_language(request)),
         "can_edit": can_edit,
+        "can_send_letter": role == "owner" and bool(record.processed_file_path),
         "person": None if record.assignment_pending else by_id.get(record.owner_id),
         "copies": _copies(db, record, people, role == "owner"),
         "receivers": _receivers(record, people) if may_give and not record.assignment_pending else [],

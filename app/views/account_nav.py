@@ -85,6 +85,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
             AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
+            AccountNavItem("letters", "/account/letters", "fas fa-envelope"),
             AccountNavItem("places", "/account/places", "fas fa-location-dot"),
             AccountNavItem("topic_folders", "/account/topic-folders", "fas fa-folder-tree"),
             AccountNavItem("context", "/account/context", "fas fa-address-card"),

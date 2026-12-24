@@ -1,0 +1,172 @@
+// Printed letters: the access page (/account/letters) and the form that sends one document (/files/<id>/letter).
+const letterLanguage = () => document.documentElement.lang || undefined;
+
+function letterMoney(cents) {
+  return new Intl.NumberFormat(letterLanguage(), { style: 'currency', currency: 'EUR' }).format(cents / 100);
+}
+
+// Answers of the server; an Error carries the text for the person when the server gave one.
+async function letterCall(method, path, body) {
+  const options = { method, cache: 'no-store' };
+  if (body) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) {
+    const problem = new Error('refused');
+    problem.text = typeof data.detail === 'string' ? data.detail : '';
+    throw problem;
+  }
+  return data;
+}
+
+function letterAccount() {
+  return {
+    connected: false, loaded: false, busy: false, letters: [], status: '', error: '', credit: '', problem: '',
+    form: { username: '', live: false, sender: { name: '', street: '', zip: '', city: '' } },
+
+    async init() {
+      await this.run(async () => {
+        const [account, letters] = await Promise.all([
+          letterCall('GET', '/api/letters/account'), letterCall('GET', '/api/letters'),
+        ]);
+        this.show(account);
+        this.letters = letters;
+        this.loaded = true;
+      });
+    },
+
+    show(account) {
+      this.connected = account.connected === true;
+      this.problem = account.problem || '';
+      this.credit = Number.isInteger(account.balance_cents)
+        ? this.$refs.messages.dataset.credit.replace('{amount}', letterMoney(account.balance_cents)) : '';
+      if (this.connected) {
+        this.form = { username: account.username, live: account.live, sender: { ...account.sender } };
+      }
+    },
+
+    async run(action) {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = this.status = '';
+      try {
+        await action();
+      } catch (problem) {
+        this.error = problem.text || this.$refs.messages.dataset.error;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    async save() {
+      await this.run(async () => {
+        const body = { ...this.form };
+        if (this.$refs.key.value) body.apikey = this.$refs.key.value;
+        this.show(await letterCall('PUT', '/api/letters/account', body));
+        this.$refs.key.value = '';
+        this.status = this.$refs.messages.dataset.saved;
+      });
+    },
+
+    async disconnect() {
+      await this.run(async () => {
+        await letterCall('DELETE', '/api/letters/account');
+        this.show({ connected: false });
+        this.form.live = false;
+        this.status = this.$refs.messages.dataset.removed;
+      });
+    },
+
+    async cancel(letter) {
+      await this.run(async () => {
+        const changed = await letterCall('POST', `/api/letters/${letter.id}/cancel`);
+        this.letters = this.letters.map((one) => (one.id === changed.id ? changed : one));
+        this.status = this.$refs.messages.dataset.cancelled;
+      });
+    },
+
+    state(letter) {
+      return JSON.parse(this.$refs.words.dataset.states)[letter.status] || '';
+    },
+
+    problemOf(letter) {
+      return JSON.parse(this.$refs.words.dataset.errors)[letter.error] || '';
+    },
+
+    details(letter) {
+      const cents = letter.charged_cents ?? letter.price_cents;
+      return [
+        letter.sent_at ? new Intl.DateTimeFormat(letterLanguage(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(letter.sent_at)) : '',
+        this.$refs.messages.dataset.pages.replace('{count}', letter.pages),
+        !letter.test && Number.isInteger(cents) ? letterMoney(cents) : '',
+      ].filter(Boolean).join(' · ');
+    },
+  };
+}
+
+function letterForm(fileId) {
+  return {
+    step: 'address', busy: false, error: '', letter: null, result: '',
+    form: {
+      recipient: { name: '', extra: '', street: '', zip: '', city: '', country: '' },
+      cover: true, color: false, duplex: true, registered: '',
+    },
+
+    async prepare() {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        this.letter = await letterCall('POST', `/api/files/${fileId}/letters`, this.form);
+        this.step = 'check';
+        this.$nextTick(() => this.$refs.send.focus());
+      } catch (problem) {
+        this.error = problem.text || this.$refs.messages.dataset.error;
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    sheets() {
+      return this.$refs.messages.dataset.sheets.replace('{count}', this.letter.sheets);
+    },
+
+    sendLabel() {
+      return this.$refs.messages.dataset.send.replace('{price}', letterMoney(this.letter.price_cents));
+    },
+
+    back() {
+      this.step = 'address';
+      this.error = '';
+    },
+
+    async send() {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        const sent = await letterCall('POST', `/api/letters/${this.letter.id}/send`);
+        this.finish(JSON.parse(this.$refs.done.dataset.states)[sent.status] || '');
+      } catch (problem) {
+        if (problem.text) {
+          this.back();
+          this.error = problem.text;
+        } else {
+          // No answer from DocuElevate: the letter may be on its way. The list knows, a second try could cost twice.
+          this.finish(this.$refs.messages.dataset.lost);
+        }
+      } finally {
+        this.busy = false;
+      }
+    },
+
+    finish(text) {
+      this.result = text;
+      this.step = 'done';
+      this.$nextTick(() => this.$refs.done.focus());
+    },
+  };
+}
