@@ -267,10 +267,12 @@ def prepare_imap_attachment(
     is_pdf,
     background=False,
     inbound_mail_id=None,
+    ai_off=False,
 ):
     """Persist an immutable staged attachment and enqueue its intake ID.
 
     Publication may be repeated safely; the consumer claims the database row.
+    ``ai_off`` keeps the document away from AI for good, because its mailbox is set that way.
     """
     owner = owner_id or settings.default_owner_id or None
     principal = str(owner or "legacy")
@@ -292,6 +294,8 @@ def prepare_imap_attachment(
     }
     if inbound_mail_id is not None:
         metadata["inbound_mail_id"] = inbound_mail_id
+    if ai_off:
+        metadata["ai_off"] = True
     with SessionLocal() as db, _owner_lifecycle_lock(db, owner):
         if owner:
             # Authorization must precede any durable or filesystem staging.
@@ -473,6 +477,7 @@ def process_imap_intake(self, intake_id, dispatch_token=None):
                     source_integration_id=source_id,
                     **scope,
                     is_duplicate=False,
+                    ai_source_locked=bool(metadata.get("ai_off")),
                 )
                 db.add(record)
                 db.flush()

@@ -247,8 +247,13 @@ In the Google Cloud console:
   Publishing the app *In production* without verification lifts the 7-day limit for up to 100 users, who see an
   "unverified app" warning when they sign in.
 - **A public hosted instance** must pass Google's restricted-scope verification, including a yearly security
-  assessment, before it can offer Gmail sign-in to everyone.
+  assessment, before it can offer Gmail sign-in to everyone. Price lists of approved assessors start at about
+  540 USD for the usual level (Tier 2, as of December 2026), and Google says the review can take several weeks.
 - Users can always use an app password instead (Google account → Security → 2-Step Verification → App passwords).
+
+DocuElevate opens these mailboxes read-only and changes nothing in them, although the scope would allow it. After the
+sign-in the user sees a preview and has to switch the mailbox on, see the
+[User guide](UserGuide.md#per-user-imap-accounts-email-ingestion-dashboard).
 
 Tokens are stored encrypted and refreshed before they expire. When Google refuses a refresh, the mailbox shows
 "Google sign-in has expired" and is skipped until the user signs in again.

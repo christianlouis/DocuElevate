@@ -287,7 +287,7 @@ class TestOAuthApi:
                 follow_redirects=False,
             )
         assert cb.status_code == 303
-        assert cb.headers["location"] == "/imap-accounts?oauth=connected"
+        assert cb.headers["location"].startswith("/imap-accounts?oauth=choose&choose=")
 
         acct = session.query(UserImapAccount).one()
         assert acct.owner_id == _OWNER
@@ -532,7 +532,7 @@ class TestGmailOAuth:
                 params={"state": state, "code": "abc"},
                 follow_redirects=False,
             )
-        assert cb.headers["location"] == "/imap-accounts?oauth=connected"
+        assert cb.headers["location"].startswith("/imap-accounts?oauth=choose&choose=")
         assert post.call_args.args[0] == mail_oauth.GOOGLE_TOKEN_URL
         acct = session.query(UserImapAccount).one()
         assert acct.auth_type == mail_oauth.AUTH_GOOGLE

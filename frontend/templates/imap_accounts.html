@@ -195,7 +195,20 @@
                       <i class="fab fa-google mr-1" aria-hidden="true"></i>{{ _("imap_oauth.signed_in_google") }}
                     </span>
                   </template>
-                  <template x-if="!acct.is_active">
+                  <template x-if="acct.needs_choice">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-amber-50 text-amber-800">
+                      <i class="fas fa-hand-pointer mr-1" aria-hidden="true"></i>{{ _("mailbox_collect.waiting") }}
+                    </span>
+                  </template>
+                  <template x-if="acct.collect_since">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                      <i class="fas fa-paperclip mr-1" aria-hidden="true"></i><span x-text="collectText.since.replace('{date}', formatDay(acct.collect_since))"></span>
+                    </span>
+                  </template>
+                  <template x-if="acct.auth_type !== 'password' && !acct.ai_processing">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{{ _("mailbox_collect.ai_off") }}</span>
+                  </template>
+                  <template x-if="!acct.is_active && !acct.needs_choice">
                     <span class="inline-flex items-center px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">
                       <i class="fas fa-pause mr-1" aria-hidden="true"></i>Paused
                     </span>
@@ -230,7 +243,15 @@
             </div>
 
             <!-- Actions -->
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <template x-if="acct.needs_choice && !acct.last_error">
+                <button
+                  type="button"
+                  @click="openPreview(acct)"
+                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded bg-blue-600 hover:bg-blue-700 text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  style="min-height:36px;"
+                >{{ _("mailbox_collect.open_preview") }}</button>
+              </template>
               <template x-if="acct.auth_type === 'oauth_microsoft' && acct.last_error">
                 <button
                   type="button"
@@ -450,13 +471,17 @@
           <input type="checkbox" x-model="form.use_ssl" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-sm text-gray-700 dark:text-gray-200">Use SSL/TLS</span>
         </label>
-        <label class="flex items-center gap-2 cursor-pointer select-none">
+        <label class="flex items-center gap-2 cursor-pointer select-none" x-show="!isUntouched">
           <input type="checkbox" x-model="form.delete_after_process" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-sm text-gray-700 dark:text-gray-200">Delete emails after processing</span>
         </label>
         <label class="flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" x-model="form.is_active" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
           <span class="text-sm text-gray-700 dark:text-gray-200">Active (poll this mailbox)</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer select-none" x-show="isOAuth">
+          <input type="checkbox" x-model="form.ai_processing" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+          <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("mailbox_collect.ai_label") }}</span>
         </label>
       </div>
 
@@ -472,7 +497,7 @@
             class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white text-sm"
             aria-describedby="acct-profile-hint"
           >
-            <option :value="null">Use global default</option>
+            <option :value="null" x-text="isUntouched ? collectText.all_types : 'Use global default'"></option>
             <template x-for="profile in profiles" :key="profile.id">
               <option :value="profile.id" x-text="profile.name + (profile.is_builtin ? '' : ' (custom)')"></option>
             </template>
@@ -561,6 +586,71 @@
         </div>
       </div>
     </form>
+  </div>
+</div>
+
+<!-- ── What a connected mailbox would bring in (#1536) ─────────────────────── -->
+<div
+  x-show="previewOpen"
+  x-transition
+  class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="preview-title"
+  @keydown.escape.window="closePreview()"
+  style="display:none;"
+>
+  <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col" @click.stop>
+    <div class="px-6 pt-6 pb-3">
+      <h2 id="preview-title" class="text-lg font-semibold text-gray-900 dark:text-white">{{ _("mailbox_collect.title") }}</h2>
+      <p class="text-sm text-gray-600 dark:text-gray-300 mt-1" x-text="previewAccount ? previewAccount.username : ''"></p>
+    </div>
+    <div class="px-6 overflow-y-auto flex-1" aria-live="polite">
+      <template x-if="previewLoading">
+        <p class="py-8 text-center text-gray-500 dark:text-gray-400"><i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>{{ _("mailbox_collect.loading") }}</p>
+      </template>
+      <template x-if="previewError">
+        <p class="py-4 text-sm text-red-700 dark:text-red-300" role="alert" x-text="previewError"></p>
+      </template>
+      <template x-if="preview">
+        <div>
+          <p class="font-medium text-gray-900 dark:text-white" x-text="previewSummary()"></p>
+          <p class="text-sm text-amber-800 dark:text-amber-300 mt-1" x-show="!preview.complete" x-text="collectText.partial.replace('{checked}', preview.checked).replace('{mails}', preview.mails)"></p>
+          <ul class="mt-3 divide-y divide-gray-100 dark:divide-gray-700">
+            <template x-for="(doc, index) in preview.documents" :key="index">
+              <li class="py-2">
+                <p class="text-sm font-medium text-gray-900 dark:text-white break-words" x-text="doc.filename"></p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 break-words"><span x-text="doc.sender"></span> · <span x-text="formatDay(doc.date)"></span> · <span x-text="doc.subject"></span></p>
+              </li>
+            </template>
+          </ul>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-2" x-show="preview.count > preview.documents.length" x-text="collectText.more.replace('{count}', preview.count - preview.documents.length)"></p>
+          <div class="mt-3 text-sm text-gray-600 dark:text-gray-300" x-show="leftOut() > 0">
+            <p x-text="collectText.left_out.replace('{count}', leftOut())"></p>
+            <details x-show="preview.left_out_texts.length > 0" class="mt-1">
+              <summary class="cursor-pointer underline">{{ _("mailbox_collect.left_out_texts") }}</summary>
+              <ul class="mt-1 list-disc pl-5">
+                <template x-for="(doc, index) in preview.left_out_texts" :key="index">
+                  <li class="break-words"><span x-text="doc.filename"></span> · <span x-text="doc.sender"></span></li>
+                </template>
+              </ul>
+            </details>
+          </div>
+        </div>
+      </template>
+    </div>
+    <div class="px-6 py-4 border-t border-gray-100 dark:border-gray-700">
+      <p class="text-sm text-gray-600 dark:text-gray-300">{{ _("mailbox_collect.promise") }}</p>
+      <label class="flex items-center gap-2 mt-3 cursor-pointer">
+        <input type="checkbox" x-model="previewAi" class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+        <span class="text-sm text-gray-700 dark:text-gray-200">{{ _("mailbox_collect.ai_label") }}</span>
+      </label>
+      <div class="flex flex-wrap justify-end gap-2 mt-4">
+        <button type="button" @click="closePreview()" class="px-4 py-2 text-sm font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500" style="min-height:44px;">{{ _("mailbox_collect.later") }}</button>
+        <button type="button" x-show="previewError" @click="openPreview(previewAccount)" class="px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-700 text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" style="min-height:44px;">{{ _("mailbox_collect.retry") }}</button>
+        <button type="button" x-show="preview" @click="startCollecting()" :disabled="collecting" class="px-4 py-2 text-sm font-medium rounded bg-blue-600 hover:bg-blue-700 text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50" style="min-height:44px;">{{ _("mailbox_collect.start") }}</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -895,7 +985,7 @@ function imapAccountsApp() {
     // Account modal state
     modalOpen: false,
     editingAccount: null,
-    form: { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, profile_id: null },
+    form: { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, profile_id: null },
     showPassword: false,
     saving: false,
     testing: false,
@@ -909,6 +999,28 @@ function imapAccountsApp() {
 
     // Test (saved account) state
     testingId: null,
+
+    // What a connected mailbox would bring in (#1536)
+    previewOpen: false,
+    previewAccount: null,
+    previewLoading: false,
+    previewError: null,
+    preview: null,
+    previewAi: true,
+    collecting: false,
+    collectText: {
+      since: {{ _("mailbox_collect.since")|tojson }},
+      all_types: {{ _("mailbox_collect.all_types")|tojson }},
+      found: {{ _("mailbox_collect.found")|tojson }},
+      found_one: {{ _("mailbox_collect.found_one")|tojson }},
+      found_none: {{ _("mailbox_collect.found_none")|tojson }},
+      partial: {{ _("mailbox_collect.partial")|tojson }},
+      more: {{ _("mailbox_collect.more")|tojson }},
+      left_out: {{ _("mailbox_collect.left_out")|tojson }},
+      failed: {{ _("mailbox_collect.preview_failed")|tojson }},
+      start_failed: {{ _("mailbox_collect.start_failed")|tojson }},
+      started: {{ _("mailbox_collect.started")|tojson }},
+    },
 
     // Sign in with Microsoft or Google (#1704, #1705)
     connecting: false,
@@ -942,15 +1054,94 @@ function imapAccountsApp() {
       return !!(this.editingAccount && this.editingAccount.auth_type && this.editingAccount.auth_type !== 'password');
     },
 
+    // A mailbox connected by signing in is never changed, so nothing about deleting is offered for it.
+    get isUntouched() {
+      return this.isOAuth && !!(this.editingAccount.collect_since || this.editingAccount.needs_choice);
+    },
+
     init() {
       // Data is server-rendered; only the result of a mailbox sign-in comes back in the URL.
       const params = new URLSearchParams(window.location.search);
       const result = params.get('oauth');
+      if (result === 'choose') {
+        const chosen = this.accounts.find(a => a.needs_choice && String(a.id) === params.get('choose'));
+        window.history.replaceState({}, '', window.location.pathname);
+        if (chosen) this.openPreview(chosen);
+        return;
+      }
       if (result && Object.prototype.hasOwnProperty.call(this.oauthMessages, result)) {
         this.showAlert(result === 'connected' ? 'success' : 'error', {{ _("imap_oauth.title")|tojson }}, this.oauthMessages[result]);
         params.delete('oauth');
         const query = params.toString();
         window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
+      }
+    },
+
+    formatDay(iso) {
+      const day = iso ? new Date(iso) : null;
+      return day && !Number.isNaN(day.getTime()) ? day.toLocaleDateString(document.documentElement.lang || undefined) : '';
+    },
+
+    previewSummary() {
+      const { count, days } = this.preview;
+      const text = count === 0 ? this.collectText.found_none : count === 1 ? this.collectText.found_one : this.collectText.found;
+      return text.replace('{count}', count).replace('{days}', days);
+    },
+
+    leftOut() {
+      return this.preview ? Object.values(this.preview.left_out).reduce((sum, value) => sum + value, 0) : 0;
+    },
+
+    async openPreview(acct) {
+      this.previewAccount = acct;
+      this.previewAi = acct.ai_processing;
+      this.preview = null;
+      this.previewError = null;
+      this.previewLoading = true;
+      this.previewOpen = true;
+      let found = null;
+      let problem = null;
+      try {
+        const resp = await fetch(`/api/imap-accounts/${acct.id}/preview`, {
+          method: 'POST',
+          headers: { 'X-CSRF-Token': getCsrfToken() },
+        });
+        const data = await resp.json();
+        if (resp.ok) found = data;
+        else problem = data.detail || this.collectText.failed;
+      } catch (err) {
+        problem = this.collectText.failed;
+      }
+      if (this.previewAccount !== acct) return;  // closed, or another mailbox was opened meanwhile
+      this.preview = found;
+      this.previewError = problem;
+      this.previewLoading = false;
+    },
+
+    closePreview() {
+      this.previewOpen = false;
+      this.previewAccount = null;
+      this.previewLoading = false;
+    },
+
+    async startCollecting() {
+      this.collecting = true;
+      try {
+        const resp = await fetch(`/api/imap-accounts/${this.previewAccount.id}/collect`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken() },
+          body: JSON.stringify({ ai_processing: this.previewAi }),
+        });
+        if (!resp.ok) throw new Error('collect');
+        const data = await resp.json();
+        const idx = this.accounts.findIndex(a => a.id === data.id);
+        if (idx !== -1) this.accounts.splice(idx, 1, data);
+        this.closePreview();
+        this.showAlert('success', data.name, this.collectText.started);
+      } catch (err) {
+        this.previewError = this.collectText.start_failed;
+      } finally {
+        this.collecting = false;
       }
     },
 
@@ -1017,7 +1208,7 @@ function imapAccountsApp() {
 
     openCreateModal() {
       this.editingAccount = null;
-      this.form = { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, profile_id: null };
+      this.form = { name: '', host: '', port: 993, username: '', password: '', use_ssl: true, delete_after_process: false, is_active: true, ai_processing: true, profile_id: null };
       this.showPassword = false;
       this.testResult = null;
       this.formError = null;
@@ -1035,6 +1226,7 @@ function imapAccountsApp() {
         use_ssl: acct.use_ssl,
         delete_after_process: acct.delete_after_process,
         is_active: acct.is_active,
+        ai_processing: acct.ai_processing,
         profile_id: acct.profile_id || null,
       };
       this.showPassword = false;
@@ -1063,6 +1255,8 @@ function imapAccountsApp() {
         if (this.isOAuth) {
           for (const key of ['host', 'port', 'username', 'password', 'use_ssl']) delete payload[key];
         }
+        else delete payload.ai_processing;
+        if (this.isUntouched) delete payload.delete_after_process;
         // Normalise profile_id: empty string → null
         if (payload.profile_id === '' || payload.profile_id === 0) payload.profile_id = null;
         let resp;

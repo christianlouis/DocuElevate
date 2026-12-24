@@ -50,6 +50,7 @@ GOOGLE_IMAP_PORT = 993
 # IMAP needs the full Gmail scope, which Google classes as "restricted" (see docs/GoogleDriveSetup.md).
 GOOGLE_SCOPES = "https://mail.google.com/ openid email"
 GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # nosec B105 - endpoint URL, not a secret
 
 
@@ -311,6 +312,12 @@ def expired_message(provider: str) -> str:
     return f"{label} sign-in has expired. Sign in to the mailbox again."
 
 
+def sign_in_expired(account: Any) -> bool:
+    """Return True when the provider ended the sign-in, so the mailbox rests until the person signs in again."""
+    provider = provider_for(getattr(account, "auth_type", None))
+    return provider is not None and account.last_error == expired_message(provider.key)
+
+
 def _jwt_claims(token: str) -> dict[str, Any]:
     """Read the claims of an ID token received directly from the token endpoint over TLS.
 
@@ -477,6 +484,22 @@ def _refresh(provider: str, refresh_token: str) -> dict[str, Any]:
             "scope": MICROSOFT_SCOPES,
         },
     )
+
+
+def revoke_google(refresh_token: str | None) -> bool:
+    """Ask Google to end the access this token stands for. Never raises: the stored token is deleted either way."""
+    token = decrypt_value(refresh_token) if refresh_token else None
+    if not token:
+        return False
+    try:
+        response = requests.post(GOOGLE_REVOKE_URL, data={"token": token}, timeout=settings.http_request_timeout)
+    except requests.exceptions.RequestException as exc:
+        logger.warning("Google could not be told to end mailbox access: %s", type(exc).__name__)
+        return False
+    if response.status_code != 200:
+        logger.warning("Google did not confirm the end of mailbox access: status=%s", response.status_code)
+        return False
+    return True
 
 
 def account_secret(account: Any, db: Any | None = None) -> str | XOAuth2Credential | None:

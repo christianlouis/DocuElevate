@@ -26,6 +26,7 @@ from app.models import (
     UserProfile,
     UserSession,
 )
+from app.services import passkeys, second_factor
 
 logger = logging.getLogger(__name__)
 
@@ -224,6 +225,8 @@ def account_detail(db: Session, user_id: str, now: datetime | None = None) -> di
         "display_name": (profile.display_name if profile else None) or (local.display_name if local else None),
         "sign_in_method": "local" if local is not None else "oauth",
         "local_user_id": local.id if local is not None else None,
+        "second_factor": second_factor.is_on(db, int(local.id)) if local is not None else None,
+        "passkeys": len(passkeys.of_user(db, int(local.id))) if local is not None else None,
         "local_active": bool(local.is_active) if local is not None else None,
         "is_admin": bool(local.is_admin) if local is not None else None,
         "last_sign_in": _iso(last_sign_in),

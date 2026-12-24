@@ -10,6 +10,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.44 (2026-12-24)
+
+### Documentation
+
+- **changelog**: Update changelog [skip ci]
+  ([`87bdda2`](https://github.com/christianlouis/DocuElevate/commit/87bdda270521b342885dc4427e6413ec1190744f))
+
+- **restore**: Record the drill of search by meaning in a restored copy
+  ([#1907](https://github.com/christianlouis/DocuElevate/pull/1907),
+  [`7a32a5b`](https://github.com/christianlouis/DocuElevate/commit/7a32a5b0e7525a61cd4ef92fdc87724a35700cea))
+
+### Features
+
+- **i18n**: Fill the other languages with a script and clean up the texts
+  ([#1902](https://github.com/christianlouis/DocuElevate/pull/1902),
+  [`30e9e4c`](https://github.com/christianlouis/DocuElevate/commit/30e9e4c336cce2712961d56b7979bdfab7883f71))
+
+
+## Unreleased
+
+### Documentation
+
+- **restore**: Record the drill of search by meaning in a restored copy
+  ([#1907](https://github.com/christianlouis/DocuElevate/pull/1907),
+  [`7a32a5b`](https://github.com/christianlouis/DocuElevate/commit/7a32a5b0e7525a61cd4ef92fdc87724a35700cea))
+
+
+## v0.276.43 (2026-12-24)
+
+### Features
+
+- **auth**: Sign in with a passkey and protect the password with a second step
+  ([#1910](https://github.com/christianlouis/DocuElevate/pull/1910),
+  [`69ef896`](https://github.com/christianlouis/DocuElevate/commit/69ef896c3de83ad4649b3d3c305631499b4be159))
+
+
+## v0.276.42 (2026-12-24)
+
+### Features
+
+- **backup**: Copy each new original to external storage right after intake
+  ([#1904](https://github.com/christianlouis/DocuElevate/pull/1904),
+  [`05db695`](https://github.com/christianlouis/DocuElevate/commit/05db6959c273b86d84cf5c3a766a5c5d9a66e9b9))
+
+- **mail**: Collect documents from Google and Microsoft mailboxes after a preview
+  ([#1906](https://github.com/christianlouis/DocuElevate/pull/1906),
+  [`c74922e`](https://github.com/christianlouis/DocuElevate/commit/c74922ee692e518a2c44257dfd1e6a4d838547be))
+
+
+## v0.276.41 (2026-12-24)
+
+### Features
+
+- **auth**: Connect Google and other sign-ins to the own account
+  ([#1905](https://github.com/christianlouis/DocuElevate/pull/1905),
+  [`97ae592`](https://github.com/christianlouis/DocuElevate/commit/97ae59258fc958f8a7da37e6c05186cf743faca9))
+
+
 ## v0.276.40 (2026-12-24)
 
 ### Features

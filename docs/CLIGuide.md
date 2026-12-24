@@ -13,8 +13,8 @@ from a terminal, shell script, or CI/CD pipeline.  It is ideal for:
 ## Installation
 
 The CLI is included in the standard DocuElevate package.  After installing the
-Python package (e.g. inside the Docker image or a virtualenv), the `docuelevate`
-command is available:
+Python package (e.g. in a virtualenv), the `docuelevate` command is available. The
+Docker image has no such command: use `python -m app.cli` there, with the same arguments.
 
 ```bash
 pip install docuelevate          # or: pip install -e . inside the repo
@@ -325,8 +325,8 @@ Admins who sign in through single sign-on have no password in DocuElevate. When 
 copy, run this operator command in a shell of the application (for example `docker compose exec api …`):
 
 ```bash
-docuelevate emergency-login                       # lists the admins, changes nothing
-docuelevate emergency-login --account ACCOUNT     # asks, then prints a one-time password
+python -m app.cli emergency-login                       # lists the admins, changes nothing
+python -m app.cli emergency-login --account ACCOUNT     # asks, then prints a one-time password
 ```
 
 Open `/login?message=Emergency+sign-in`, then sign in with the account id and the password.
@@ -340,13 +340,27 @@ Open `/login?message=Emergency+sign-in`, then sign in with the account id and th
 - The list shows accounts that signed in as admin before. An account with a complimentary plan appears there as well, so
   check the name before you confirm.
 
+### `restore-originals` — Fetch missing originals from their external copies
+
+Needs `ORIGINAL_COPY_DESTINATION` to have been on when the documents arrived. Run it on a host with the application's
+settings and work directory, after the database and the last file backup are back.
+
+```bash
+docuelevate restore-originals            # dry run: how many originals are missing on disk
+docuelevate restore-originals --apply    # download them
+```
+
+Existing files are never touched, and a download with a wrong checksum is thrown away. Exit code 1 means that some could
+not be restored; the log names their document ids. Only originals come back. Reprocess those documents to get the
+processed file again.
+
 ### `restore-check` — Check whether a restored database and its files belong together
 
 A database backup is one moment. A file backup reads for minutes or hours. Run this operator command in the restored,
 isolated copy before you trust it. It only reads.
 
 ```bash
-docuelevate --format json restore-check \
+python -m app.cli --format json restore-check \
   --database-at 2026-12-22T02:55:00+00:00 \
   --files-from 2026-12-22T02:00:00+00:00 --files-until 2026-12-22T02:50:00+00:00 \
   --workdir /restored --expected-documents 41520

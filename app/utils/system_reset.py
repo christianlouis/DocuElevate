@@ -138,6 +138,10 @@ def _wipe_database(db: Session) -> dict[str, int]:
         FileRecord,
         InAppNotification,
         LocalUser,
+        LocalUserPasskey,
+        LocalUserRecoveryCode,
+        LocalUserTotp,
+        LoginTicket,
         McpOAuthClient,
         McpOAuthGrant,
         MobileDevice,
@@ -186,6 +190,10 @@ def _wipe_database(db: Session) -> dict[str, int]:
         ("mcp_oauth_grants", McpOAuthGrant),
         ("mcp_oauth_clients", McpOAuthClient),
         ("user_profiles", UserProfile),
+        ("login_tickets", LoginTicket),
+        ("local_user_passkeys", LocalUserPasskey),
+        ("local_user_recovery_codes", LocalUserRecoveryCode),
+        ("local_user_totp", LocalUserTotp),
         ("local_users", LocalUser),
     ]
 

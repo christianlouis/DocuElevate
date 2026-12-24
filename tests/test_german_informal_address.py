@@ -27,8 +27,6 @@ FORMAL_ADDRESS = re.compile(r"\b(Sie|Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\b")
 ALLOWED_PHRASES: dict[str, tuple[str, ...]] = {
     # "Sie" = the cookies ("They are widely used ...").
     "cookie_policy.s1_p1": ("Sie werden häufig verwendet",),
-    # "Sie" = the privacy rules ("They never change owner, pipeline, ...").
-    "privacy_rules.boundary_body": ("Sie ändern niemals",),
     # "Sie" = the destructive actions ("They cannot be undone.").
     "system_reset.danger_desc": ("Sie können nicht rückgängig gemacht werden",),
 }

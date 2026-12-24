@@ -101,7 +101,7 @@ class Walk:
         if self.new:
             self.page.locator('[data-field="copy"]').click()
             self.page.get_by_role("button", name="Give it to Ben").click()
-            self.page.get_by_text("The letter now also lies with Ben.").wait_for()
+            self.page.get_by_text("Ben now also has the letter.").wait_for()
         else:
             self.open(f"/account/shared-links?file_id={letter}")
             with self.page.expect_response(lambda answer: answer.status == 201 and "/shared-links" in answer.url):
