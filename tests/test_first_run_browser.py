@@ -70,7 +70,11 @@ class Person:
         self.page.get_by_role("button", name=_text(key)).locator("visible=true").click()
 
     def call(self, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
-        """Send a request from the open page, with its session and its protection against forged requests."""
+        """Send a request with the session of the browser, a change also with the page's protection against forgery."""
+        if method == "GET":
+            # Not from inside the page: the upload page moves on by itself, which would break the request off.
+            answer = self.page.context.request.get(self.address + path)
+            return answer.status, answer.json() if "json" in answer.headers.get("content-type", "") else {}
         return tuple(
             self.page.evaluate(
                 """async ([method, path, body]) => {

@@ -84,6 +84,10 @@ class TestDetection:
         openai = rows[1]
         assert openai["source"] == "operator" and openai["location"] == "USA" and openai["url"] == ""
 
+    def test_cloudflare_only_while_it_sends_copies(self):
+        with patch("app.services.mail_copies.available", return_value=True):
+            assert _names() == ["OpenAI", "Cloudflare"]
+
     def test_invalid_extras_are_ignored(self):
         assert _names(data_processors_extra="{not json") == ["OpenAI"]
         assert _names(data_processors_extra='{"name": "x"}') == ["OpenAI"]
