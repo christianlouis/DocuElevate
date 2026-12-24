@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import ApiToken
+from app.utils.audit_service import record_change
 from app.utils.token_scopes import ALL, MAX_SCOPED_DAYS, parse_scopes, validate_scopes
 from app.utils.user_scope import get_current_owner_id
 
@@ -166,6 +167,7 @@ class TokenCreatedResponse(TokenResponse):
 
 @router.post("/", status_code=status.HTTP_201_CREATED, response_model=TokenCreatedResponse)
 async def create_token(
+    request: Request,
     body: TokenCreate,
     owner_id: CurrentOwner,
     db: DbSession,
@@ -209,6 +211,14 @@ async def create_token(
         raise
 
     logger.info("API token created: id=%s owner=%s name=%r scopes=%s", db_token.id, owner_id, body.name, scopes)
+    record_change(
+        db,
+        request,
+        action="api_token.create",
+        resource_type="api_token",
+        resource_id=db_token.id,
+        details={"scopes": scopes},
+    )
 
     return {
         "id": db_token.id,
@@ -288,6 +298,7 @@ async def list_mobile_tokens(
 
 @router.delete("/{token_id}", status_code=status.HTTP_200_OK)
 async def revoke_or_delete_token(
+    request: Request,
     token_id: int,
     owner_id: CurrentOwner,
     db: DbSession,
@@ -313,6 +324,7 @@ async def revoke_or_delete_token(
             db.rollback()
             raise
         logger.info("API token revoked: id=%s owner=%s", token_id, owner_id)
+        record_change(db, request, action="api_token.revoke", resource_type="api_token", resource_id=token_id)
         return {"detail": "Token revoked"}
 
     # Hard-delete an already-revoked token.
@@ -323,11 +335,13 @@ async def revoke_or_delete_token(
         db.rollback()
         raise
     logger.info("API token permanently deleted: id=%s owner=%s", token_id, owner_id)
+    record_change(db, request, action="api_token.delete", resource_type="api_token", resource_id=token_id)
     return {"detail": "Token deleted"}
 
 
 @router.post("/{token_id}/reactivate", status_code=status.HTTP_200_OK, response_model=TokenResponse)
 async def reactivate_token(
+    request: Request,
     token_id: int,
     owner_id: CurrentOwner,
     db: DbSession,
@@ -356,4 +370,5 @@ async def reactivate_token(
         raise
 
     logger.info("API token reactivated: id=%s owner=%s", token_id, owner_id)
+    record_change(db, request, action="api_token.reactivate", resource_type="api_token", resource_id=token_id)
     return _token_to_dict(db_token)

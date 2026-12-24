@@ -7,6 +7,7 @@ import logging
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.api.audit_logs import MAX_EXPORT_ROWS
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 from app.views.settings import require_admin_access
 
@@ -36,6 +37,7 @@ async def audit_logs_page(request: Request, db: Session = Depends(get_db)):
                 "app_version": settings.version,
                 "siem_enabled": siem_enabled,
                 "siem_transport": siem_transport,
+                "max_export_rows": MAX_EXPORT_ROWS,
             },
         )
     except Exception as e:

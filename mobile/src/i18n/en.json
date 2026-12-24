@@ -379,6 +379,8 @@
     "ask_paused_text": "Reconnect: {count}",
     "ask_setup": "Create your own account",
     "ask_setup_text": "You still use the first password.",
+    "ask_payments": "Do payment and receipt belong together?",
+    "ask_payments_text": "Suggestions for {year}: {count}",
     "left": "{count} questions left",
     "last": "The last question",
     "why_name_in_address": "The address says “{value}”.",

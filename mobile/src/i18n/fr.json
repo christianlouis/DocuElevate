@@ -316,6 +316,8 @@
     "ask_paused_text": "À reconnecter : {count}",
     "ask_setup": "Crée ton propre compte",
     "ask_setup_text": "Tu utilises encore le mot de passe initial.",
+    "ask_payments": "Le paiement et le reçu vont-ils ensemble ?",
+    "ask_payments_text": "Suggestions pour {year} : {count}",
     "left": "Encore {count} questions",
     "last": "La dernière question",
     "why_name_in_address": "L’adresse indique « {value} ».",

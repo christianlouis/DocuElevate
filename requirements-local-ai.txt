@@ -1,4 +1,4 @@
 # Optional: local CPU embeddings (EMBEDDING_PROVIDER=local, see docs/SingleContainer.md)
 # and local text recognition for photos (OCR_PHOTO_FALLBACK, OCR_PROVIDERS=rapidocr).
 # Included in the lite image. The tokenizer ("tokenizers") already comes with LiteLLM; numpy comes with onnxruntime.
-onnxruntime>=1.20,<2
+onnxruntime>=1.32.0,<2

@@ -513,6 +513,15 @@ are sent after the commit only, without document text, and do not name sensitive
 `questions:answer` opens one route, and a token that may ask questions cannot answer those of assistants. Tests in
 `test_attention_events.py`.
 
+## 2026-12-24 - AI for shared intakes follows the recipients (#1431)
+**Vulnerability:** Whether a document of a Tribe's shared source went to AI was decided by the Tribe default alone. A member
+who had switched AI off could still have letters addressed to them sent to an AI provider or to cloud OCR.
+**Learning:** For a shared source, neither the uploader nor the Tribe can consent for the recipient, and the recipient is
+only known after the text was read. A decision taken once at task start is too early.
+**Prevention:** `app/utils/intake_people.py` recognises the recipients from locally read text, without AI, before the first
+AI call. `ai_enabled_for_file` and `ai_enabled_file_condition` then ask those people. While the recipient is open and the
+answer could depend on them, AI and cloud OCR stay off. Tests in `test_tribe_ai_settings.py`.
+
 ## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
 **Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have
 got through, because Cloudflare reports its SPF, DKIM and DMARC results only in `Authentication-Results`, and a sender can

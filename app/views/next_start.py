@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import AttentionItem, FileRecord, IntegrationDirection, UserIntegration
 from app.services.mail_copies import paused_query
+from app.services.payment_matching import open_suggestions
 from app.utils.attention_items import (
     KIND_AGENT_QUESTION,
     KIND_ASSIGN,
@@ -26,6 +27,7 @@ from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
 from app.views.next_ask import ASK_PATH
+from app.views.start_tasks import PAYMENTS_PATH
 
 QUESTION_ORDER = (KIND_ASSIGN, KIND_SPLIT, KIND_REVIEW, KIND_AGENT_QUESTION, KIND_FACT_DUE, KIND_DELIVERY)
 """Kinds of questions in the order of their cards."""
@@ -97,14 +99,16 @@ def _open_work(
             },
         )
 
-    def add(key: str, count: int, path: str) -> None:
+    def add(key: str, count: int, path: str, title: str = "") -> None:
         nonlocal total
         if count:
             total += count
-            cards.append({"key": key, "path": path, "file_id": None, "title": "", "count": count, "more": 0})
+            cards.append({"key": key, "path": path, "file_id": None, "title": title, "count": count, "more": 0})
 
     add("failed", attention_counts(db, request, owner_id)["failed"], "/attention/failed")
     if owner_id:
+        for year, count in open_suggestions(db, owner_id).items():  # one card per year (#1806)
+            add("payments", count, f"{PAYMENTS_PATH}/{year}", str(year))
         paused = db.query(UserIntegration.id).filter(
             UserIntegration.owner_id == owner_id,
             UserIntegration.direction == IntegrationDirection.DESTINATION,

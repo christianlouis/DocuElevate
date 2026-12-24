@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.25 (2026-12-24)
+
+### Features
+
+- **payments**: Show open payment matches under "Needs you"
+  ([#1882](https://github.com/christianlouis/DocuElevate/pull/1882),
+  [`284a5b3`](https://github.com/christianlouis/DocuElevate/commit/284a5b39f71284cdcc6755e8bc029a715b189aad))
+
+
 ## v0.276.24 (2026-12-24)
 
 ### Features

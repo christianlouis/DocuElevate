@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any, cast
 
+from sqlalchemy import func
 from sqlalchemy.orm import Query, Session, load_only
 
 from app.models import (
@@ -370,6 +371,26 @@ def business_items(db: Session, owner: str, year: int) -> dict[int, list[TaxItem
             int(r[0]) for r in own_receipts(db, owner).filter(FileRecord.id.in_(ids)).with_entities(FileRecord.id)
         }
     return {file_id: rows for file_id, rows in found.items() if file_id in receipts}
+
+
+def open_suggestions(db: Session, owner: str) -> dict[int, int]:
+    """How many payments of each year wait for a yes or no, newest year first; the same ones :func:`overview` lists."""
+    receipts = own_receipts(db, owner).with_entities(FileRecord.id)
+    links = db.query(PaymentLink.line_id).filter(PaymentLink.owner_id == owner, PaymentLink.file_id.in_(receipts))
+    year = func.extract("year", BankLine.booking_date)
+    rows = (
+        db.query(year, func.count(BankLine.id))
+        .join(FinancialAccount, FinancialAccount.id == BankLine.account_id)
+        .filter(
+            BankLine.owner_id == owner,
+            FinancialAccount.owner_id == owner,
+            FinancialAccount.status != "ignored",
+            BankLine.id.in_(links.filter(PaymentLink.status == SUGGESTED)),
+            BankLine.id.notin_(links.filter(PaymentLink.status == LINKED)),
+        )
+        .group_by(year)
+    )
+    return dict(sorted(((int(found), int(count)) for found, count in rows), reverse=True))
 
 
 def overview(db: Session, owner: str, year: int, month: str | None = None) -> dict[str, Any]:

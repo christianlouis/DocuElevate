@@ -221,6 +221,32 @@ class TestTranslateToDefaultLanguageTask:
         mock_provider_fn.assert_not_called()
 
     @pytest.mark.unit
+    @pytest.mark.parametrize(("limit", "skipped"), [(10, True), (0, False), (10_000, False)])
+    def test_text_over_the_limit_is_skipped_without_ai_call(
+        self, monkeypatch, db_session, file_with_ocr, limit, skipped
+    ):
+        """The per-document ceiling stops long texts; 0 switches the ceiling off."""
+        from app.config import settings
+        from app.tasks.translate_to_default_language import translate_to_default_language
+
+        monkeypatch.setattr(settings, "auto_translate_max_chars", limit)
+        provider = MagicMock()
+        provider.chat_completion.return_value = "Translated"
+        with (
+            patch("app.tasks.translate_to_default_language.get_ai_provider", return_value=provider),
+            patch("app.tasks.translate_to_default_language.SessionLocal", return_value=db_session),
+            patch("app.tasks.translate_to_default_language.log_task_progress") as progress,
+        ):
+            result = translate_to_default_language.run(file_with_ocr.id, file_with_ocr.ocr_text, "de")
+
+        if skipped:
+            assert result == {"status": "skipped", "reason": "text_too_long"}
+            assert progress.call_args.args[2] == "skipped"
+        else:
+            assert result["status"] == "success"
+        assert provider.chat_completion.called is not skipped
+
+    @pytest.mark.unit
     def test_transient_database_failure_is_not_recorded_as_terminal_failure(self, db_session, file_with_ocr):
         """A temporary PostgreSQL outage is retried, not written as terminal failure progress."""
         from app.tasks.translate_to_default_language import translate_to_default_language
@@ -298,8 +324,13 @@ class TestTranslateToDefaultLanguageTask:
             ctx.__exit__ = MagicMock(return_value=False)
             ctx.get_bind.return_value = db_session.get_bind()
             session_cls.return_value = ctx
-            with pytest.raises(RuntimeError):
+            with (
+                patch("app.tasks.translate_to_default_language.log_task_progress") as progress,
+                pytest.raises(RuntimeError),
+            ):
                 translate_to_default_language.run(file_with_ocr.id, source, "de")
+            assert progress.call_args.args[2] == "failure"
+            assert progress.call_args.args[3].startswith("Partial: 1 of 4 parts translated")
 
             db_session.refresh(file_with_ocr)
             checkpoint = json.loads(file_with_ocr.translation_checkpoint)

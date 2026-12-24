@@ -142,6 +142,7 @@ celery.conf.task_routes = {
     "split_incoming_document": {"queue": "document_processor"},
     "apply_document_merge": {"queue": "document_processor"},
     "run_fact_backfill": {"queue": "document_processor"},
+    "convert_corpus_document": {"queue": "document_processor"},
     "check_page_completeness": {"queue": "document_processor"},
     "resume_stalled_splits": {"queue": "default"},
     "app.tasks.*": {"queue": "document_processor"},
