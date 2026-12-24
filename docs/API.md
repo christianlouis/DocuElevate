@@ -269,7 +269,7 @@ the collection's global point count through the status endpoint.
 | `POST` | `/api/knowledge/chat` | Answer from accessible document evidence and return numbered sources plus retrieval coverage |
 | `GET` | `/api/knowledge/documents/{file_id}` | Return authoritative OCR text and metadata for a cited document |
 | `POST` | `/api/knowledge/documents/{file_id}/index` | Rebuild one accessible document's chunks |
-| `POST` | `/api/knowledge/reindex?limit=1000` | Queue an idempotent accessible-corpus backfill |
+| `POST` | `/api/knowledge/reindex?limit=1000` | Rebuild the chunks of the accessible documents in the background |
 | `GET` | `/api/knowledge/status` | Return index health without exposing credentials |
 
 ```bash
@@ -278,6 +278,13 @@ curl -X POST "https://<preprod-host>/api/knowledge/search" \
   -H "Content-Type: application/json" \
   -d '{"query":"When does the insurance contract renew?","limit":5,"score_threshold":0.25}'
 ```
+
+`POST /api/knowledge/reindex` takes the accessible documents with text in the order of
+their IDs. `limit` defaults to 1,000 and may be at most 100,000, so pass
+`?limit=100000` to rebuild a larger archive completely. The request only starts a
+background task. It queues 200 documents every 30 seconds with the lowest priority, so
+new documents are processed first. `documents_queued` is the number of documents the
+task will work through.
 
 Each result contains a `document_id`, score, cited `text`, chunk position, source
 filename/title, and `source_url`. Use the cited-document endpoint only when the full

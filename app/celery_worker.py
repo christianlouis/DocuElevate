@@ -113,7 +113,11 @@ from app.tasks.upload_to_user_integration import upload_to_user_integration  # n
 from app.tasks.upload_to_webdav import upload_to_webdav  # noqa: F401
 from app.tasks.upload_with_rclone import send_to_all_rclone_destinations, upload_with_rclone  # noqa: F401
 from app.tasks.uptime_kuma_tasks import ping_uptime_kuma  # noqa: F401
-from app.tasks.vector_index import index_document_vectors, reindex_document_vectors  # noqa: F401
+from app.tasks.vector_index import (  # noqa: F401
+    index_document_vectors,
+    queue_vector_reindex,
+    reindex_document_vectors,
+)
 from app.tasks.watch_folder_tasks import scan_all_watch_folders  # noqa: F401
 from app.tasks.webhook_tasks import deliver_webhook_task  # noqa: F401
 

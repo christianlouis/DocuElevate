@@ -55,6 +55,7 @@ import json
 import logging
 import os
 import subprocess  # nosec B404
+import time
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -1388,15 +1389,19 @@ def _upload_vector_database(
         raise ValueError("Vector database destination requires a file_id")
 
     from app.models import FileRecord
-    from app.utils.vector_index import QdrantVectorIndex
+    from app.tasks.vector_index import index_source
+    from app.utils.vector_index import IndexSource
 
+    started_at = time.time()
     with SessionLocal() as db:
         record = db.query(FileRecord).filter(FileRecord.id == file_id).first()
         if record is None:
             raise ValueError(f"FileRecord {file_id} not found")
         if settings.multi_user_enabled and record.owner_id != integration_owner_id:
             raise ValueError("Vector destination owner does not match the document owner")
-        count = QdrantVectorIndex().index_document(record)
+        source = IndexSource.from_record(record)
+    # The session is closed: embedding and storing can take minutes.
+    count, _gone = index_source(source, started_at=started_at)
 
     logger.info("[%s] Indexed %d Qdrant chunks for file %s", task_id, count, file_id)
     return {

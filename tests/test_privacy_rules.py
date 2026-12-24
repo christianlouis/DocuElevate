@@ -295,7 +295,7 @@ def test_index_first_vector_write_sees_committed_private_flag(db_session, monkey
     db_session.commit()
     observed: dict[str, bool] = {}
 
-    def capture_index(file_record):
+    def capture_index(file_record, **_kwargs):
         observed["is_private"] = file_record.is_private
         return 1
 

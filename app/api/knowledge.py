@@ -35,7 +35,7 @@ _RESEARCH_CACHE_VERSION = 7
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 DbSession = Annotated[Session, Depends(get_db)]
 
-_SEARCH_TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+_SEARCH_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _RESEARCH_QUESTION_RE = re.compile(
     r"\b(wie oft|wie viele|teuerst\w*|höchst\w*|größt\w*|über die jahre|im verlauf|trend|how many|how often|"
     r"most expensive|highest|largest|biggest|over (?:the )?(?:years|time))\b",
@@ -944,19 +944,25 @@ def reindex_knowledge(
     db: DbSession,
     limit: int = Query(1000, ge=1, le=100000),
 ) -> dict[str, Any]:
-    """Queue accessible OCR-backed documents for idempotent indexing."""
+    """Queue accessible OCR-backed documents for idempotent indexing.
+
+    The request only hands the list of documents to a background task, which
+    queues them page by page.
+    """
     _require_enabled()
     require_ai_for_request(request, db)
     query = (
-        db.query(FileRecord).filter(FileRecord.ocr_text.isnot(None), FileRecord.ocr_text != "").order_by(FileRecord.id)
+        db.query(FileRecord.id)
+        .filter(FileRecord.ocr_text.isnot(None), FileRecord.ocr_text != "")
+        .order_by(FileRecord.id)
     )
-    records = apply_owner_filter(query, request).limit(limit).all()
+    file_ids = [row[0] for row in apply_owner_filter(query, request).limit(limit).all()]
 
-    from app.tasks.vector_index import index_document_vectors
+    from app.tasks.vector_index import queue_vector_reindex
 
-    for record in records:
-        index_document_vectors.delay(record.id)
-    return {"status": "queued", "documents_queued": len(records)}
+    if file_ids:
+        queue_vector_reindex.delay(file_ids)
+    return {"status": "queued", "documents_queued": len(file_ids)}
 
 
 @router.get("/status")
