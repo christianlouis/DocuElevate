@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.71 (2026-12-24)
+
+### Features
+
+- File documents in Box and Azure Storage
+  ([#1978](https://github.com/christianlouis/DocuElevate/pull/1978),
+  [`dab8db9`](https://github.com/christianlouis/DocuElevate/commit/dab8db9bbf6da02cacd43507a44d4b8eaf22cd56))
+
+
 ## v0.276.70 (2026-12-24)
 
 ### Bug Fixes
