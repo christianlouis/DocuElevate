@@ -22,6 +22,20 @@ If you scanned an invoice twice, only the first scan takes part (same invoice nu
 stays under *Business receipts without a payment* until you reject its tax entry. A receipt in another currency has no
 amount in euros; link it by hand.
 
+## Paid invoices are done by themselves
+
+When a payment is linked, or you say yes to a suggestion or link it by hand, DocuElevate marks the payment of that
+invoice as done under **What is coming up** and closes its question. The document then says *Paid on … according to the
+bank statement*. Only you see this line, not the members of your Tribe.
+
+This happens only when the invoice names exactly one payment and the same amount in the same currency left your account.
+These stay open: part payments, invoices with several instalments, one payment for several invoices, and money that came
+in. A mere suggestion changes nothing.
+
+**Undo** at the payment opens the reminder again. If you marked the payment as done yourself, it stays done. You can also
+open it again at the document; the link to the payment then stays. Payments that were linked before this was added
+change nothing.
+
 ## The lists
 
 - **Do these belong together?** Suggestions that wait for your yes or no.

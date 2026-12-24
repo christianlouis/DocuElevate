@@ -12,6 +12,7 @@
         <span class="ml-1 font-semibold" x-show="fact.amount_cents !== null" x-text="amount(fact)"></span>
       </p>
       <p class="text-xs text-gray-500" x-show="fact.status !== 'open'" x-text="fact.status === 'done' ? '{{ _('upcoming.state_done') }}' : '{{ _('upcoming.state_dismissed') }}'"></p>
+      <p class="text-xs text-gray-500" x-show="fact.paid_on" x-text="paid(fact, $el.dataset.text)" data-text="{{ _('upcoming.paid_on') }}"></p>
       {% if show_document %}
       <p class="text-xs text-gray-600">
         <a class="text-blue-600 hover:underline dark:text-blue-400" :href="'/files/' + fact.document.id" x-text="fact.document.title"></a>

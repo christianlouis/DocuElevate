@@ -28,6 +28,7 @@
     <section class="facts" id="letter-facts" data-fresh>
       <h1>{% if can_edit %}<button type="button" class="edit-title" data-field="title" data-edit="{{ fields.title.edit }}" data-stored="{{ fields.title.stored }}">{{ fields.title.shown }}<span class="sr-only">{{ _("next.letter.change") }}</span>{{ ui.icon("pen", 20) }}</button>{% else %}{{ fields.title.shown }}{% endif %}</h1>
       {% if state %}<p class="state">{{ _("next.letter.state_" ~ state) }}{% if state != "reading" %} <a href="?ui=classic">{{ _("next.letter.state_more") }}</a>{% endif %}</p>{% endif %}
+      {% if paid_on %}<p class="state">{{ _("upcoming.paid_on", date=format_date_l10n(paid_on)) }}. <a href="/payments/{{ paid_on.year }}">{{ _("next.letter.paid_more") }}</a></p>{% endif %}
       {% if question %}<a class="warning" href="{{ ask_path }}?kind={{ question }}">{{ ui.icon("question") }}{{ _("next.start.ask.assign_person") if question == "who" else _("next.letter.page_missing") }}{{ ui.icon("next") }}</a>{% endif %}
       <div class="fields">
         {{ line("sender", _("next.letter.sender"), fields.sender.shown, more={"data-edit": fields.sender.edit, "data-stored": fields.sender.stored}) }}
