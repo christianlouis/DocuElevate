@@ -27,19 +27,19 @@ DocuElevate supports two distinct Dropbox OAuth flows:
 End users authorize their own Dropbox integration from the **Integrations** dashboard:
 
 1. Navigate to `/integrations` and add a Dropbox destination (or a Watch Folder with `source_type = dropbox`).
-2. Enter the non-secret integration settings and choose **Save & connect Dropbox**.
-4. If the administrator has configured system-wide Dropbox app credentials (`DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET`) and enabled `DROPBOX_ALLOW_GLOBAL_CREDENTIALS_FOR_INTEGRATIONS`, the wizard uses that app — no need to register a Dropbox app per user.
-5. Authorize access in Dropbox; the refresh token is automatically saved to your personal integration record.
-6. Use the interactive **folder browser** to navigate through any subpath and select the source or target folder. You can create a new folder in the currently open location and select it immediately; no path memorization is required.
-7. Save the folder selection to return to `/integrations`. Re-authorization remains available via **Re-Authorize**.
+2. Enter the non-secret integration settings and choose **Save and connect Dropbox**.
+3. If the administrator has configured system-wide Dropbox app credentials (`DROPBOX_APP_KEY` / `DROPBOX_APP_SECRET`) and enabled `DROPBOX_ALLOW_GLOBAL_CREDENTIALS_FOR_INTEGRATIONS`, the wizard uses that app — no need to register a Dropbox app per user.
+4. Authorize access in Dropbox; the refresh token is automatically saved to your personal integration record.
+5. The page **Choose a folder** opens. Go to any subfolder, or create a new one where you are, and choose **Use this folder**.
+6. To change the folder later, use **Choose folder** in the list. If the sign-in has expired or was withdrawn, that page says so and leads back to the sign-in; **Re-Authorize** does the same. The connection test appears once the account is connected.
 
-For an existing archive, enable **True up existing corpus** on the Dropbox-backed
+For an existing archive, enable **Import what is already there** on the Dropbox-backed
 Watch Folder. DocuElevate performs one recursive import of the selected folder and
 all subfolders, records Dropbox file IDs and revisions, then reuses Dropbox's change
 cursor for later watch cycles. Watch Folder sources fail closed: source deletion is
 possible only when `preserve_source_files=false` **and**
 `delete_after_process=true`. Missing `preserve_source_files` is treated as protected.
-The UI defaults to **Quelldateien NICHT LÖSCHEN!** and shows a prominent red alarm
+The UI defaults to **Do NOT delete source files** and shows a prominent red alarm
 on every source card where deletion is actually enabled.
 
 > **Note:** The renewable user grant is stored encrypted per integration. In shared-app mode, the operator App Key and App Secret remain in operator configuration and are not copied into the user's database record. Workers resolve both parts at execution time, so authorization changes do not require a restart.

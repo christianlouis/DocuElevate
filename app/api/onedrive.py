@@ -88,8 +88,9 @@ async def exchange_onedrive_token(
     ):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OneDrive OAuth transaction mismatch")
 
-    client_id = pending.get("client_id")
-    client_secret = pending.get("client_secret")
+    use_operator_app = bool(pending.get("use_operator_app"))
+    client_id = settings.onedrive_client_id if use_operator_app else pending.get("client_id")
+    client_secret = settings.onedrive_client_secret if use_operator_app else pending.get("client_secret")
     redirect_uri = pending.get("redirect_uri")
     tenant_id = pending.get("tenant_id")
     if integration_id is not None:
@@ -124,18 +125,17 @@ async def exchange_onedrive_token(
     token_data = exchange_oauth_token(provider_name="OneDrive", token_url=token_url, payload=payload)
     request.session.pop("onedrive_oauth", None)
 
-    # Return just what's needed by the frontend
     if integration_id is not None:
-        integration.credentials = encrypt_value(
-            json.dumps(
-                {
-                    "client_id": client_id,
-                    "client_secret": client_secret,
-                    "refresh_token": token_data["refresh_token"],
-                    "tenant_id": tenant_id,
-                }
-            )
+        # The operator's app credentials stay in the settings; only the person's own app is stored with the grant.
+        app_credentials: dict[str, object] = (
+            {"use_global_app_secret": True}
+            if use_operator_app
+            else {"client_id": client_id, "client_secret": client_secret}
         )
+        integration.credentials = encrypt_value(
+            json.dumps({**app_credentials, "refresh_token": token_data["refresh_token"], "tenant_id": tenant_id})
+        )
+        integration.last_error = None
         db.commit()
     else:
         user = request.session.get("user", {})
@@ -157,12 +157,8 @@ async def exchange_onedrive_token(
                 )
         update_env_file({key.upper(): value for key, value in values.items() if value is not None})
         notify_settings_updated()
-    return {
-        "status": "success",
-        # The short-lived access token is needed only to browse a newly
-        # authorized personal integration. Refresh and client credentials stay server-side.
-        "access_token": token_data.get("access_token", "") if integration_id is not None else "",
-    }
+    # No token leaves the server. The folder is chosen afterwards with ``/integrations/{id}/folders``.
+    return {"status": "success", "integration_id": integration_id}
 
 
 @router.get("/onedrive/test-token", dependencies=[Depends(require_admin_when_auth_enabled)])
@@ -286,99 +282,6 @@ async def test_onedrive_token(request: Request):
     except Exception as e:
         logger.exception(f"Unexpected error testing OneDrive token: {str(e)}")
         return {"status": "error", "message": f"Connection error: {str(e)}"}
-
-
-@router.post("/onedrive/list-folders")
-@require_login
-async def list_onedrive_folders(
-    request: Request,
-    access_token: Annotated[str, Form(...)],
-    path: Annotated[str, Form()] = "",
-):
-    """
-    List folders in a OneDrive account for the directory selector.
-
-    Accepts an OAuth access token (short-lived) and a path to list.
-    Returns a flat list of folder entries under the given path.
-    """
-    try:
-        folder_path = path.strip().strip("/")
-
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-        }
-
-        # Build the Graph API URL for listing children
-        if not folder_path or folder_path == "root":
-            url = "https://graph.microsoft.com/v1.0/me/drive/root/children"
-        else:
-            url = f"https://graph.microsoft.com/v1.0/me/drive/root:/{folder_path}:/children"
-
-        # Only request folders and minimal fields
-        params = {
-            "$filter": "folder ne null",
-            "$select": "name,id,parentReference,folder",
-            "$top": "200",
-        }
-
-        request_kwargs = {"headers": headers, "params": params, "timeout": settings.http_request_timeout}
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url, **request_kwargs)
-
-        if response.status_code == 401:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token is invalid or expired. Please re-authorize.",
-            )
-
-        if response.status_code != 200:
-            logger.error(f"OneDrive list children failed: {response.status_code} {response.text}")
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Failed to list OneDrive folders: {response.text}",
-            )
-
-        data = response.json()
-        folders = []
-        for item in data.get("value", []):
-            if "folder" in item:
-                parent_path = ""
-                if item.get("parentReference", {}).get("path"):
-                    # parentReference.path looks like /drive/root:/some/path
-                    raw_parent = item["parentReference"]["path"]
-                    prefix = "/drive/root:"
-                    if raw_parent.startswith(prefix):
-                        parent_path = raw_parent[len(prefix) :]
-                    elif raw_parent == "/drive/root":
-                        parent_path = ""
-
-                item_path = f"{parent_path}/{item['name']}" if parent_path else f"/{item['name']}"
-
-                folders.append(
-                    {
-                        "name": item["name"],
-                        "path": item_path,
-                        "id": item.get("id", ""),
-                        "child_count": item.get("folder", {}).get("childCount", 0),
-                    }
-                )
-
-        # Sort folders alphabetically
-        folders.sort(key=lambda f: f["name"].lower())
-
-        return {
-            "folders": folders,
-            "path": f"/{folder_path}" if folder_path else "/",
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception(f"Error listing OneDrive folders: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list folders: {str(e)}",
-        )
 
 
 def format_time_remaining(time_delta):

@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 pytest.importorskip("playwright.sync_api")
 from playwright.sync_api import Route, expect, sync_playwright
 
-_CONNECT = "Connect Dropbox to test this Watch Folder."
 _SUCCESS = "Dropbox folder is accessible."
 
 
@@ -65,8 +64,9 @@ def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
         page.goto("http://localhost/integrations")
         page.locator("#cookieNoticeAccept").click()
 
-        page.get_by_role("button", name="Test connection for Pending").click()
-        expect(page.get_by_role("alert").filter(has_text=_CONNECT)).to_be_visible()
+        # There is nothing to test before the sign-in (#1040).
+        expect(page.get_by_role("button", name="Test connection for Pending")).to_be_hidden()
+        expect(page.get_by_role("link", name="Authorize Pending")).to_be_visible()
         dropbox.assert_not_called()
 
         page.get_by_role("button", name="Test connection for Receipts").click()
@@ -102,8 +102,8 @@ def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
         dialog.locator("#intg-direction").select_option("SOURCE")
         dialog.locator("#intg-type").select_option("WATCH_FOLDER")
         dialog.locator("#wf-source-type").select_option("dropbox")
-        test_button.click()
-        expect(dialog.get_by_role("status")).to_contain_text(_CONNECT)
+        expect(test_button).to_be_hidden()
+        expect(dialog.get_by_role("button", name="Save and connect Dropbox")).to_be_visible()
         dialog.locator("#wf-source-type").select_option("s3")
         expect(dialog.get_by_role("status")).to_have_count(0)
         test_button.click()

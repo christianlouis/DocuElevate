@@ -85,7 +85,7 @@ class TestDropboxSignIn:
         assert "own-secret" not in str(store.data)  # encrypted at rest
 
         finished = _finish(client, state)
-        assert finished.json() == {"status": "success", "integration_id": row.id, "access_token": "short-lived"}
+        assert finished.json() == {"status": "success", "integration_id": row.id}
         assert exchange.call_args.kwargs["payload"]["client_secret"] == "own-secret"
         db_session.refresh(row)
         assert json.loads(decrypt_value(row.credentials)) == {**OWN_APP, "refresh_token": "new-refresh"}

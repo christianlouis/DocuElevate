@@ -211,7 +211,7 @@
                 <div class="min-w-0 flex-1">
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white truncate" x-text="intg.name"></h3>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-300" x-text="intg.integration_type === 'MAIL_ADDRESS' ? typeLabel('MAIL_ADDRESS') : intg.integration_type"></span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-300" x-text="typeLabel(intg.integration_type)"></span>
                     <span
                       class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
                       :class="intg.is_active ? 'bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'"
@@ -253,13 +253,13 @@
                   <template x-if="sourceDeletionEnabled(intg)">
                     <div class="mt-2 flex items-center gap-2 rounded-md border-2 border-red-700 bg-red-100 px-3 py-2 text-sm font-extrabold uppercase tracking-wide text-red-900" role="alert">
                       <i class="fas fa-exclamation-triangle text-xl" aria-hidden="true"></i>
-                      <span>ACHTUNG: QUELLDATEIEN WERDEN NACH DEM IMPORT GELÖSCHT</span>
+                      <span>{{ _("connections.sources_deleted_warning") }}</span>
                     </div>
                   </template>
                   <template x-if="sourceDeletionProtectionDisabled(intg) && !sourceDeletionEnabled(intg)">
                     <div class="mt-2 flex items-center gap-2 rounded-md border border-amber-500 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900" role="status">
                       <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
-                      <span>Löschschutz deaktiviert; automatisches Löschen ist derzeit nicht aktiv.</span>
+                      <span>{{ _("connections.sources_unprotected_notice") }}</span>
                     </div>
                   </template>
                 </div>
@@ -285,7 +285,18 @@
                     <span x-text="intg.has_credentials ? '{{ _('integrations.authorize_reauth') }}' : '{{ _('integrations.authorize_btn') }}'"></span>
                   </a>
                 </template>
+                <template x-if="canChooseFolder(intg)">
+                  <a
+                    :href="`/integrations/${intg.id}/folder`"
+                    class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    style="min-height:36px;"
+                    :aria-label="`${integrationI18n.chooseFolder} ${intg.name}`"
+                  >
+                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>{{ _("folder_picker.choose") }}
+                  </a>
+                </template>
                 <button
+                  x-show="!isOAuthType(intg) || intg.has_credentials"
                   type="button"
                   @click="testSavedIntegration(intg)"
                   :disabled="testingId === intg.id"
@@ -344,7 +355,7 @@
                 <div class="min-w-0 flex-1">
                   <h3 class="text-base font-semibold text-gray-900 dark:text-white truncate" x-text="intg.name"></h3>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300" x-text="intg.integration_type"></span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300" x-text="typeLabel(intg.integration_type)"></span>
                     <span
                       class="ml-2 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium"
                       :class="intg.is_active ? 'bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'"
@@ -377,7 +388,18 @@
                     <span x-text="intg.has_credentials ? '{{ _('integrations.authorize_reauth') }}' : '{{ _('integrations.authorize_btn') }}'"></span>
                   </a>
                 </template>
+                <template x-if="canChooseFolder(intg)">
+                  <a
+                    :href="`/integrations/${intg.id}/folder`"
+                    class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    style="min-height:36px;"
+                    :aria-label="`${integrationI18n.chooseFolder} ${intg.name}`"
+                  >
+                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>{{ _("folder_picker.choose") }}
+                  </a>
+                </template>
                 <button
+                  x-show="!isOAuthType(intg) || intg.has_credentials"
                   type="button"
                   @click="testSavedIntegration(intg)"
                   :disabled="testingId === intg.id"
@@ -683,15 +705,24 @@
         <!-- Dropbox / Google Drive / OneDrive (OAuth) fields -->
         <template x-if="form.integration_type === 'DROPBOX' || form.integration_type === 'GOOGLE_DRIVE' || form.integration_type === 'ONEDRIVE'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="typeLabel(form.integration_type) + ' Settings'"></p>
-            <div>
-              <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
-              <input id="oauth-folder" type="text" x-model="form.config.folder" placeholder="/DocuElevate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
-            </div>
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="typeLabel(form.integration_type)"></p>
+            <template x-if="form.integration_type === 'DROPBOX'">
+              <div>
+                <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
+                <input id="oauth-folder" type="text" x-model="form.config.folder" placeholder="/DocuElevate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
+              </div>
+            </template>
+            <template x-if="form.integration_type === 'ONEDRIVE'">
+              <div>
+                <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
+                <input id="oauth-folder" type="text" x-model="form.config.folder_path" placeholder="/DocuElevate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                {% with field="form.config.folder_path" %}{% include "components/folder_template_help.html" %}{% endwith %}
+              </div>
+            </template>
             <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
-              <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
-              Saving opens Dropbox so you can authorize this integration with your own account. The renewable grant is stored in your personal integration record; app credentials remain operator-managed.
+              <i class="fas fa-key mr-1" aria-hidden="true"></i>
+              <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
             </div>
           </div>
         </template>
@@ -1030,14 +1061,14 @@
               <div class="space-y-3">
                 <div>
                   <label for="wf-dbx-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
-                  <input id="wf-dbx-folder" type="text" x-model="form.config.folder_path" placeholder="Select after Dropbox authorization" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Optional before sign-in. After Dropbox authorization, browse your account and select the source folder.</p>
+                  <input id="wf-dbx-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
                 </div>
                 <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
                   <input type="checkbox" x-model="form.config.true_up_existing" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                   <span>
-                    <strong>True up existing corpus</strong><br />
-                    <span class="text-xs text-gray-500 dark:text-gray-400">Import every existing document recursively, including subfolders, then continue from Dropbox's change cursor.</span>
+                    <strong>{{ _("connections.true_up_title") }}</strong><br />
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.true_up_hint") }}</span>
                   </span>
                 </label>
                 <template x-if="form.config.true_up_existing">
@@ -1052,20 +1083,20 @@
                     <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
                       <input type="checkbox" x-model="form.config.backfill_token_budget_enabled" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
                       <span>
-                        <strong>Daily LLM token budget</strong><br />
-                        <span class="text-xs text-gray-500 dark:text-gray-400">Pause only this initial corpus backfill at the configured daily limit. Normal uploads and later watch updates are unaffected.</span>
+                        <strong>{{ _("connections.token_budget_title") }}</strong><br />
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_hint") }}</span>
                       </span>
                     </label>
                     <div>
-                      <label for="wf-dbx-token-budget" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Tokens per UTC day</label>
+                      <label for="wf-dbx-token-budget" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.token_budget_label") }}</label>
                       <input id="wf-dbx-token-budget" type="number" min="0" step="1000" x-model.number="form.config.backfill_daily_llm_token_budget" :disabled="!form.config.backfill_token_budget_enabled" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-gray-700 dark:text-white text-sm" />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Turn the switch off or enter 0 to disable the budget. Changes are read from the database without restarting the app or worker.</p>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_off_hint") }}</p>
                     </div>
                   </div>
                 </template>
                 <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
                   <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                  Saving opens Dropbox so you can authorize this source with your own account. Only your renewable grant is stored; App Key and App Secret remain operator-managed.
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
                 </div>
               </div>
             </template>
@@ -1073,14 +1104,25 @@
             <!-- Google Drive fields -->
             <template x-if="form.config.source_type === 'google_drive'">
               <div class="space-y-3">
-                <div>
-                  <label for="wf-gd-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Folder ID <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-gd-folder" type="text" x-model="form.config.folder_id" placeholder="1ABCdef..." required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
                 </div>
-                <div>
-                  <label for="wf-gd-creds" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Service Account JSON <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <textarea id="wf-gd-creds" x-model="form.credentials.credentials_json" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm font-mono"></textarea>
-                </div>
+                <details>
+                  <summary class="cursor-pointer text-sm text-gray-600 dark:text-gray-300">{{ _("connections.google_manual_title") }}</summary>
+                  <div class="mt-3 space-y-3">
+                    <div>
+                      <label for="wf-gd-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_folder_id_label") }}</label>
+                      <input id="wf-gd-folder" type="text" x-model="form.config.folder_id" @input="delete form.config.folder_path" placeholder="1ABCdef..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
+                    </div>
+                    <div>
+                      <label for="wf-gd-creds" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_service_account_label") }}</label>
+                      <textarea id="wf-gd-creds" x-model="form.credentials.credentials_json" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm font-mono"></textarea>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.google_service_account_hint") }}</p>
+                    </div>
+                  </div>
+                </details>
               </div>
             </template>
 
@@ -1088,22 +1130,13 @@
             <template x-if="form.config.source_type === 'onedrive'">
               <div class="space-y-3">
                 <div>
-                  <label for="wf-od-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-od-folder" type="text" x-model="form.config.folder_path" placeholder="/Documents/Inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                  <label for="wf-od-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
+                  <input id="wf-od-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
                 </div>
-                <div>
-                  <label for="wf-od-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Refresh Token <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-od-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.refresh_token" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label for="wf-od-cid" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Client ID <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-od-cid" type="text" x-model="form.credentials.client_id" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                  </div>
-                  <div>
-                    <label for="wf-od-cs" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Client Secret <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-od-cs" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.client_secret" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  </div>
+                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
                 </div>
               </div>
             </template>
@@ -1161,8 +1194,8 @@
               <label class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200 cursor-pointer">
                 <input type="checkbox" x-model="form.config.preserve_source_files" class="mt-0.5 rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
                 <span>
-                  <strong>Quelldateien NICHT LÖSCHEN!</strong><br />
-                  <span class="text-xs">Globaler Sicherheitsschalter für lokale und Cloud-Watch-Folder. Standard: aktiv.</span>
+                  <strong>{{ _("connections.keep_sources_title") }}</strong><br />
+                  <span class="text-xs">{{ _("connections.keep_sources_hint") }}</span>
                 </span>
               </label>
               <template x-if="form.config.preserve_source_files === false">
@@ -1398,7 +1431,7 @@ print(response.json())</code></pre>
         <!-- Actions -->
         <div class="flex justify-between items-center pt-2 border-t border-gray-200 dark:border-gray-700">
           <button
-            x-show="form.integration_type === 'WATCH_FOLDER' || !needsDropboxAuthorization()"
+            x-show="!needsCloudAuthorization()"
             type="button"
             @click="testFromForm()"
             :disabled="testing || !form.integration_type"
@@ -1431,7 +1464,7 @@ print(response.json())</code></pre>
               <template x-if="saving">
                 <i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
               </template>
-              <span x-text="needsDropboxAuthorization() ? 'Save & connect Dropbox' : (editingIntegration ? '{{ _('common.update') }}' : '{{ _('common.save') }}')"></span>
+              <span x-text="needsCloudAuthorization() ? cloudText(integrationI18n.cloudSaveConnect) : (editingIntegration ? '{{ _('common.update') }}' : '{{ _('common.save') }}')"></span>
             </button>
           </div>
         </div>
@@ -1502,6 +1535,10 @@ const integrationI18n = {
   receiptWould: {{ _("integrations.receipt_inbox_would") | tojson }},
   receiptQueued: {{ _("integrations.receipt_inbox_queued") | tojson }},
   authorize: {{ _("integrations.authorize_btn") | tojson }},
+  chooseFolder: {{ _("folder_picker.choose_for") | tojson }},
+  cloudSaveConnect: {{ _("connections.cloud_save_connect", provider="__PROVIDER__") | tojson }},
+  cloudConnectHint: {{ _("connections.cloud_connect_hint", provider="__PROVIDER__") | tojson }},
+  cloudConnectedHint: {{ _("connections.cloud_connected_hint", provider="__PROVIDER__") | tojson }},
   reauthorize: {{ _("integrations.authorize_reauth") | tojson }},
   fingerprintTitle: {{ _("integrations.fingerprint_title") | tojson }},
   fingerprintEdit: {{ _("integrations.fingerprint_edit") | tojson }},
@@ -1540,7 +1577,7 @@ function integrationsDashboard() {
   const TYPE_LABELS = {
     IMAP: 'IMAP Email',
     MAIL_ADDRESS: {{ _("account.nav.mail_address") | tojson }},
-    WATCH_FOLDER: 'Watch Folder',
+    WATCH_FOLDER: {{ _("connections.type_watch_folder") | tojson }},
     WEBHOOK: 'Webhook',
     S3: 'Amazon S3',
     DROPBOX: 'Dropbox',
@@ -1554,7 +1591,7 @@ function integrationsDashboard() {
     PAPERLESS: 'Paperless NGX',
     NOTION: 'Notion',
     RCLONE: 'Rclone',
-    VECTOR_DATABASE: 'Qdrant / Vector Database',
+    VECTOR_DATABASE: {{ _("connections.type_vector_database") | tojson }},
   };
 
   const TYPE_ICONS = {
@@ -1690,11 +1727,15 @@ function integrationsDashboard() {
       return this._watchFolderOAuthSource(intg) !== null;
     },
 
-    isDropboxBackedForm() {
-      return this.form.integration_type === 'DROPBOX' || (
-        this.form.integration_type === 'WATCH_FOLDER' &&
-        ((this.form.config || {}).source_type || '').toLowerCase() === 'dropbox'
-      );
+    // The folder is chosen in the connected account itself (#1040).
+    canChooseFolder(intg) {
+      return this.isOAuthType(intg) && intg.has_credentials && !intg.credentials_borrowed;
+    },
+
+    cloudText(text) {
+      const src = this._watchFolderOAuthSource(this.form) || this.form.integration_type.toLowerCase();
+      const names = { dropbox: 'Dropbox', google_drive: 'Google Drive', onedrive: 'OneDrive' };
+      return text.replace('__PROVIDER__', names[src] || '');
     },
 
     sourceDeletionProtectionDisabled(intg) {
@@ -1707,8 +1748,10 @@ function integrationsDashboard() {
         intg.config.delete_after_process === true;
     },
 
-    needsDropboxAuthorization() {
-      return this.isDropboxBackedForm() && !(this.editingIntegration && this.editingIntegration.has_credentials);
+    needsCloudAuthorization() {
+      if (!this.isOAuthType(this.form)) return false;
+      if ((this.form.credentials || {}).credentials_json) return false;
+      return !(this.editingIntegration && this.editingIntegration.has_credentials);
     },
 
     oauthLink(intg) {
@@ -1831,8 +1874,13 @@ function integrationsDashboard() {
       } else if (this.form.integration_type === 'FTP' || this.form.integration_type === 'SFTP') {
         this.form.config = { host: '', port: this.form.integration_type === 'SFTP' ? 22 : 21, folder: DEFAULT_STORAGE_PATH };
         this.form.credentials = { username: '', password: '' };
-      } else if (this.form.integration_type === 'DROPBOX' || this.form.integration_type === 'GOOGLE_DRIVE' || this.form.integration_type === 'ONEDRIVE') {
-        this.form.config = { folder: DEFAULT_STORAGE_PATH };
+      } else if (OAUTH_TYPES.has(this.form.integration_type)) {
+        // Each provider has its own key. Google Drive names a folder by its id, chosen after the sign-in.
+        this.form.config = {
+          DROPBOX: { folder: DEFAULT_STORAGE_PATH },
+          ONEDRIVE: { folder_path: DEFAULT_STORAGE_PATH },
+          GOOGLE_DRIVE: { folder_id: '' },
+        }[this.form.integration_type];
         this.form.credentials = {};
       } else if (this.form.integration_type === 'EMAIL') {
         this.form.config = { recipient: '', size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
@@ -1884,8 +1932,7 @@ function integrationsDashboard() {
         this.form.config = { source_type: st, folder_id: '', preserve_source_files: preserve, delete_after_process: dap };
         this.form.credentials = { credentials_json: '' };
       } else if (st === 'onedrive') {
-        this.form.config = { source_type: st, folder_path: DEFAULT_STORAGE_PATH, preserve_source_files: preserve, delete_after_process: dap };
-        this.form.credentials = { refresh_token: '', client_id: '', client_secret: '' };
+        this.form.config = { source_type: st, folder_path: '', preserve_source_files: preserve, delete_after_process: dap };
       } else if (st === 'nextcloud') {
         this.form.config = { source_type: st, url: '', folder_path: DEFAULT_STORAGE_PATH, preserve_source_files: preserve, delete_after_process: dap };
         this.form.credentials = { username: '', password: '' };
@@ -2172,7 +2219,7 @@ function integrationsDashboard() {
           this.formError = data.detail || 'Failed to save integration.';
           return;
         }
-        const shouldAuthorizeDropbox = this.needsDropboxAuthorization();
+        const shouldAuthorize = this.needsCloudAuthorization();
         // Update local list
         if (this.editingIntegration) {
           const idx = this.integrations.findIndex(i => i.id === data.id);
@@ -2181,8 +2228,8 @@ function integrationsDashboard() {
           this.integrations.push(data);
           this._recalcQuota();
         }
-        if (shouldAuthorizeDropbox) {
-          window.location.href = `/dropbox-setup?integration_id=${encodeURIComponent(data.id)}`;
+        if (shouldAuthorize) {
+          window.location.href = `${this.oauthLink(data)}?integration_id=${encodeURIComponent(data.id)}`;
           return;
         }
         const wasEditing = Boolean(this.editingIntegration);

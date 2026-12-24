@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _("folder_picker.title") }} – DocuElevate{% endblock %}
+
+{% block content %}
+<div class="container mx-auto max-w-2xl px-4 py-8">
+  <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ _("folder_picker.title") }}</h1>
+  <p class="mt-2 text-gray-600 dark:text-gray-300">
+    {{ _("folder_picker.source_intro" if is_source else "folder_picker.destination_intro", name=integration_name, provider=provider_name) }}
+  </p>
+
+  <div
+    id="folder-picker"
+    data-integration-id="{{ integration_id }}"
+    class="mt-6 rounded-lg bg-white p-6 shadow dark:bg-gray-800"
+  >
+    <div id="folder-problem" class="hidden mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+      <p id="folder-problem-text"></p>
+      <div class="mt-3 flex flex-wrap gap-3">
+        <span id="folder-sign-in-box" class="hidden">
+        <a id="folder-sign-in" href="{{ sign_in_url }}" class="inline-flex items-center rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" style="min-height:44px;">
+          {{ _("folder_picker.sign_in_again", provider=provider_name) }}
+        </a>
+        </span>
+        <span id="folder-retry-box" class="hidden">
+        <button id="folder-retry" type="button" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" style="min-height:44px;">
+          {{ _("folder_picker.retry") }}
+        </button>
+        </span>
+      </div>
+    </div>
+
+    <div id="folder-browser">
+      <nav aria-label="{{ _("folder_picker.path_label") }}">
+        <ol id="folder-trail" class="flex flex-wrap items-center gap-1 text-sm"></ol>
+      </nav>
+      <p id="folder-status" class="mt-3 text-sm text-gray-500 dark:text-gray-400" role="status">{{ _("folder_picker.loading") }}</p>
+      <ul id="folder-list" class="mt-2 max-h-80 overflow-y-auto divide-y divide-gray-100 rounded-md border border-gray-200 dark:divide-gray-700 dark:border-gray-700" aria-label="{{ _("folder_picker.list_label") }}"></ul>
+      <p id="folder-note" class="hidden mt-3 text-sm text-gray-600 dark:text-gray-300"></p>
+
+      <form id="folder-new" class="hidden mt-4 flex flex-wrap items-end gap-2">
+        <div class="min-w-0 flex-1">
+          <label for="folder-new-name" class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("folder_picker.new") }}</label>
+          <input id="folder-new-name" type="text" maxlength="255" autocomplete="off" required placeholder="{{ _("folder_picker.new_name") }}" class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white" style="min-height:44px;" />
+        </div>
+        <button type="submit" class="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" style="min-height:44px;">{{ _("folder_picker.create") }}</button>
+      </form>
+
+      <div class="mt-6 border-t border-gray-200 pt-4 dark:border-gray-700">
+        <p class="break-words text-sm text-gray-700 dark:text-gray-200">
+          {{ _("folder_picker.selected") }} <strong id="folder-selected"></strong>
+        </p>
+        <button id="folder-save" type="button" disabled class="mt-3 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50" style="min-height:44px;">{{ _("folder_picker.use") }}</button>
+      </div>
+    </div>
+    <a href="/integrations" class="mt-4 inline-flex items-center text-sm text-indigo-600 underline hover:text-indigo-800 dark:text-indigo-300" style="min-height:44px;">{{ _("folder_picker.keep") }}</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.folderPickerTexts = {
+  top: {{ _("folder_picker.top") | tojson }},
+  loading: {{ _("folder_picker.loading") | tojson }},
+  empty: {{ _("folder_picker.empty") | tojson }},
+  truncated: {{ _("folder_picker.truncated") | tojson }},
+  ownOnly: {{ _("folder_picker.own_only") | tojson }},
+  readOnly: {{ _("folder_picker.read_only", provider=provider_name) | tojson }},
+  use: {{ _("folder_picker.use") | tojson }},
+  saving: {{ _("folder_picker.saving") | tojson }},
+  unknown: {{ _("folder_picker.error_unknown") | tojson }}
+};
+</script>
+<script src="/static/js/folder-picker.js"></script>
+{% endblock %}
