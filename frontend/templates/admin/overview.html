@@ -65,6 +65,7 @@
       <p x-show="!attention && !loading" x-cloak class="text-sm text-gray-500">{{ _("admin.overview.unavailable") }}</p>
       <ul class="divide-y divide-gray-100">
         {% for key, href, icon in [
+          ("emergency_logins", "/admin/audit-logs", "fas fa-user-shield"),
           ("failed_documents", "/files?status=failed", "fas fa-circle-xmark"),
           ("delivery_incomplete", "/files?status=delivery_incomplete", "fas fa-truck"),
           ("paused_destinations", "/admin/connections", "fas fa-plug-circle-xmark"),

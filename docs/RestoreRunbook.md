@@ -53,7 +53,6 @@ Run it once before the first drill.
 | Gap | Issue |
 | --- | --- |
 | Half of the file backup is database dumps and temporary files, which doubles the restore time | #1826 |
-| No admin login without single sign-on | #1827 |
 | Search by meaning (Qdrant) was not rebuilt | #1828 |
 | Files can be up to a day old | #1829 |
 | The full volume was not restored, only the file list was checked completely | #1826 (halves the size first) |
@@ -251,6 +250,24 @@ The first script checks blocked connections, stored credentials, sign-in with a 
 the document list, ten random documents (checksum of the original, last page of the PDF) and the search. It
 sets a throwaway password for a local account in the copy, because single sign-on is not reachable there.
 A running installation fills the index by itself with the task `sync_search_index`.
+
+### Sign in as admin without single sign-on
+
+The restored copy cannot reach the sign-in service, and after a real disaster that service may be down too. Create a
+one-time password for an existing admin in a shell of the application:
+
+```bash
+$T exec drill-api -c api -- docuelevate emergency-login                       # lists the admins
+$T exec -it drill-api -c api -- docuelevate emergency-login --account ACCOUNT
+$T port-forward pod/drill-api 8000:8000
+```
+
+Open `http://localhost:8000/login?message=Emergency+sign-in` in Chrome or Firefox and sign in with the account id and
+that password. The `message` in the address matters: without it the page goes straight to single sign-on when
+`SSO_AUTO_LOGIN` is on. The copy shows the same documents as production, because the account stays the same. See the
+[CLI guide](CLIGuide.md) for the limits of this password.
+
+### Compare the sample
 
 Then compare all records of the sample with the restored files. The times come from the record in step 4:
 

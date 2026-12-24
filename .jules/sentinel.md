@@ -512,3 +512,12 @@ need a click and the page's CSRF token, check owner, blocked accounts and deleti
 are sent after the commit only, without document text, and do not name sensitive documents. The scope
 `questions:answer` opens one route, and a token that may ask questions cannot answer those of assistants. Tests in
 `test_attention_events.py`.
+
+## 2026-12-24 - Emergency sign-in for the operator (#1827)
+**Vulnerability:** By design a password now exists that gives admin rights without single sign-on.
+**Learning:** An emergency entrance must not be usable by anybody who could not get in anyway. A prepared emergency account
+would be a permanent password; a row in the database would end up in every backup.
+**Prevention:** Only `docuelevate emergency-login`, run in a shell of the application, creates the password. It works once for
+15 minutes and one named admin. Redis holds a keyed hash signed with `SESSION_SECRET`, so write access to Redis is not enough.
+The claim is one DELETE, the account is checked again, the session ends after 8 hours and no app token is issued. Without an
+audit record there is neither a password nor a sign-in. Tests in `test_emergency_login.py`.
