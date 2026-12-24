@@ -243,7 +243,7 @@ Format dates, times, and numbers according to locale conventions:
 # In Python
 from app.utils.i18n import format_date, format_number
 
-format_date(date(2025, 3, 15), "de")      # → "15. March 2025"
+format_date(date(2025, 3, 15), "de")      # → "15. März 2025"
 format_date(date(2025, 3, 15), "de", short=True)  # → "15.03.2025"
 format_number(1234567, "de")                # → "1.234.567"
 format_number(1234.56, "en")                # → "1,234.56"
@@ -257,6 +257,11 @@ format_number(1234.56, "en")                # → "1,234.56"
 That's it. An external automation script picks up new keys in `en.json` and propagates
 translations to all other language files. You never need to touch the non-English JSON
 files manually — the translate-and-sync pipeline takes care of it.
+
+A synced file must not contain control characters (the remains of a broken `\u` escape, for
+example "Bild wählen" followed by an invisible character and `06`). `tests/test_i18n.py` fails
+in CI when one arrives, so the sync cannot be merged with it. If a damaged text is there anyway,
+the app ignores it and shows the English one. Delete the damaged key and let the sync fill it again.
 
 ### AI Fallback Translation
 
@@ -285,7 +290,8 @@ The AI fallback:
    ```python
    {"code": "ja", "name": "Japanese", "native": "日本語", "flag": "🇯🇵"},
    ```
-4. Add locale formatting rules to `_LOCALE_FORMATS` in the same file
+4. Add locale formatting rules to `_LOCALE_FORMATS` in the same file, and the month names to
+   `app/utils/month_names.py`
 5. Create a database migration if needed (the `preferred_language` column
    already accepts any string up to 10 characters)
 

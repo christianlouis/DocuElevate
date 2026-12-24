@@ -627,9 +627,9 @@ class TestOnboardingPage:
                     "app.views.onboarding.get_all_tiers",
                     return_value=[
                         {
-                            "id": "free",
-                            "name": "Free",
-                            "tagline": "Try DocuElevate free — no credit card needed",
+                            "id": "solo",
+                            "name": "Solo",
+                            "tagline": "For one person who wants their paperwork in order",
                         }
                     ],
                 ),
@@ -649,9 +649,9 @@ class TestOnboardingPage:
             assert context["instance_label"] == "DocuElevate"
             assert context["tiers"] == [
                 {
-                    "id": "free",
-                    "name": "Free",
-                    "tagline": "Try DocuElevate free — no credit card needed",
+                    "id": "solo",
+                    "name": "Solo",
+                    "tagline": "For one person who wants their paperwork in order",
                     "localize_name": True,
                     "localize_tagline": True,
                 }
@@ -782,10 +782,12 @@ def test_review_step_is_truthful_and_optional_steps_can_be_reopened():
 @pytest.mark.unit
 def test_onboarding_copy_is_complete_in_english_and_german():
     """Every onboarding translation used by the journey has en/de copy."""
+    from app.utils.subscription import TIER_ORDER
+
     template = (_REPO_ROOT / "frontend/templates/onboarding.html").read_text(encoding="utf-8")
     keys = set(re.findall(r'["\'](onboarding\.[a-z0-9_]+)["\']', template))
     keys.discard("onboarding.tier_")  # Dynamic prefix used with the finite tier IDs below.
-    for tier_id in ("free", "starter", "professional", "business"):
+    for tier_id in TIER_ORDER:
         keys.add(f"onboarding.tier_{tier_id}_name")
         keys.add(f"onboarding.tier_{tier_id}_tagline")
 
