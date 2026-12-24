@@ -3,6 +3,7 @@
 import datetime as dt
 import json
 from email import message_from_string
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models import FileProcessingStep, FileRecord, IntegrationDirection, IntegrationType, TaxItem, UserIntegration
+from app.tasks.upload_to_user_integration import DestinationSizeLimitError
 from app.utils import receipt_inbox
 from app.utils.receipt_inbox import (
     DEFAULT_PATTERN,
@@ -340,3 +342,40 @@ def test_skipped_delivery_counts_as_resolved() -> None:
     from app.utils.delivery_status import _RESOLVED
 
     assert "skipped" in _RESOLVED
+
+
+def test_programs_have_hints_in_english_and_german() -> None:
+    folder = Path(__file__).parent.parent / "frontend" / "translations"
+    for locale in ("en", "de"):
+        texts = json.loads((folder / f"{locale}.json").read_text(encoding="utf-8"))
+        for program in receipt_inbox.PROGRAMS:
+            assert texts[f"integrations.receipt_program_{program.key}"]
+            assert program.help_url.startswith("https://")
+            assert not program.recipient or valid_recipient(program.recipient)
+
+
+def test_saving_refuses_an_unknown_program(owner_client) -> None:
+    config = {"host": "93.184.216.34", "sender": "a@example.test", "recipient": "b@example.test", "receipt_inbox": True}
+    body = {"direction": "DESTINATION", "integration_type": "EMAIL", "name": "Receipts"}
+    client = owner_client("alice")
+    answer = client.post("/api/integrations/", json={**body, "config": {**config, "receipt_program": "nope"}})
+    assert answer.status_code == 400
+    answer = client.post("/api/integrations/", json={**body, "config": {**config, "receipt_program": "sevdesk"}})
+    assert answer.status_code == 201
+    assert answer.json()["config"]["receipt_program"] == "sevdesk"
+
+
+@pytest.mark.parametrize(("size", "sent"), [(9_990_000, True), (10_400_000, False)])
+def test_ten_megabytes_are_the_limit_of_buchhaltungsbutler(db_session: Session, tmp_path, size, sent) -> None:
+    program = next(p for p in receipt_inbox.PROGRAMS if p.key == "buchhaltungsbutler")
+    record = _file(db_session, tmp_path)
+    Path(record.local_filename).write_bytes(b"%PDF-1.4 " + b"x" * size)
+    _item(db_session, record)
+    inbox = _inbox(db_session, max_message_size_bytes=program.max_message_size_bytes)
+    server = _smtp()
+    if sent:
+        _run(db_session, record, inbox, server)
+    else:
+        with pytest.raises(DestinationSizeLimitError):
+            _run(db_session, record, inbox, server)
+    assert server.sendmail.called is sent

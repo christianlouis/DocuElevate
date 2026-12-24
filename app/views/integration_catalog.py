@@ -14,9 +14,10 @@ from typing import Any
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType
+from app.utils.receipt_inbox import PROGRAMS
 
 #: Order of the groups in the filter; the texts are ``integration_catalog.group_<name>``.
-GROUPS = ("intake", "cloud", "server", "apps")
+GROUPS = ("intake", "cloud", "server", "accounting", "apps")
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,8 @@ class CatalogEntry:
     #: Words people search for that appear neither in the name nor in the sentence.
     keywords: str = ""
     preset: Mapping[str, Any] = field(default_factory=dict)
+    #: Services that work alike share their texts; ``{name}`` in them stands for the label.
+    text_key: str = ""
 
 
 _SOURCE = IntegrationDirection.SOURCE
@@ -67,6 +70,13 @@ CATALOG: tuple[CatalogEntry, ...] = (
                  keywords="api webhook n8n zapier make http"),
     CatalogEntry("vector_database", IntegrationType.VECTOR_DATABASE, "apps", "fas fa-database text-purple-500",
                  keywords="qdrant vector rag ai ki"),
+    # Tax and accounting programs take receipts by mail. A new one is added in ``receipt_inbox.PROGRAMS``.
+    *(
+        CatalogEntry(f"receipts_{program.key}", IntegrationType.EMAIL, "accounting", "fas fa-receipt text-indigo-500",
+                     program.label, keywords="mail beleg belege buchhaltung steuer receipt accounting tax",
+                     preset={"receipt_inbox": True, "receipt_program": program.key}, text_key="receipts")
+        for program in PROGRAMS
+    ),
 )  # fmt: skip
 
 
@@ -80,6 +90,11 @@ def catalog_for_page(translate: Callable[[str], str]) -> list[dict[str, Any]]:
         for entry in CATALOG
         if entry.integration_type != IntegrationType.VECTOR_DATABASE or settings.vector_index_enabled
     ]
+
+    def text(entry: CatalogEntry, suffix: str = "") -> str:
+        found = translate(f"integration_catalog.{entry.text_key or entry.key}{suffix}")
+        return found.replace("{name}", entry.label or "")
+
     return [
         {
             "key": entry.key,
@@ -87,9 +102,9 @@ def catalog_for_page(translate: Callable[[str], str]) -> list[dict[str, Any]]:
             "direction": entry.direction,
             "group": entry.group,
             "icon": entry.icon,
-            "label": entry.label or translate(f"integration_catalog.{entry.key}_label"),
-            "text": translate(f"integration_catalog.{entry.key}"),
-            "need": translate(f"integration_catalog.{entry.key}_need"),
+            "label": entry.label or text(entry, "_label"),
+            "text": text(entry),
+            "need": text(entry, "_need"),
             "keywords": entry.keywords,
             "preset": dict(entry.preset),
         }

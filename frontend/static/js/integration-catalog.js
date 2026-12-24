@@ -34,7 +34,7 @@
     const config = integration.config || {};
     const source = config.source_type && config.source_type !== 'local'
       ? labels[String(config.source_type).toUpperCase()] || '' : '';
-    const account = config.url ? hostOf(config.url) : config.host || config.bucket || config.recipient || '';
+    const account = config.url ? hostOf(config.url) : config.recipient || config.host || config.bucket || '';
     const folder = config.folder || config.folder_path || config.folder_prefix || config.prefix || '';
     return [source, account, folder].filter((part) => typeof part === 'string' && part).join(' · ');
   }
