@@ -84,6 +84,21 @@ def test_field_bonuses(query, fields, bonus):
 
 
 @pytest.mark.unit
+def test_amounts_are_read_in_both_notations():
+    assert hybrid_search._cents("1.234,56") == hybrid_search._cents("1,234.56") == {123456}
+    assert hybrid_search._cents("1.234 and 89, 7.5") == {123400, 8900, 750}
+    assert hybrid_search._cents("... , .") == set()
+
+
+@pytest.mark.security
+def test_hostile_text_is_handled_quickly():
+    started = time.monotonic()
+    assert hybrid_search._cents("1" * 200_000 + "." + "1," * 100_000) == set()
+    assert hybrid_search._has_quoted_phrase("„" * 200_000) is False
+    assert time.monotonic() - started < 1
+
+
+@pytest.mark.unit
 def test_recency_is_off_by_default_and_prefers_newer_documents_when_on():
     now = datetime(2026, 12, 24, tzinfo=timezone.utc)
     fields = {1: DocumentFields(created_at=now - timedelta(days=3650)), 2: DocumentFields(created_at=now)}
@@ -102,6 +117,8 @@ def test_recency_is_off_by_default_and_prefers_newer_documents_when_on():
         ("always", "car insurance", "created_at", True, "sorted"),
         ("always", 'the "motor policy" letter', "relevance", True, "quoted"),
         ("always", "der „Bescheid 2025“ vom Amt", "relevance", True, "quoted"),
+        ("always", "the “motor policy” letter", "relevance", True, "quoted"),
+        ("always", '15" monitor', "relevance", True, None),
         ("always", "car insurance", "relevance", False, "ai_disabled"),
     ],
 )

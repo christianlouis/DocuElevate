@@ -49,8 +49,9 @@ _CACHED_VECTORS = 1000
 _FIELD_WINDOW = 200
 
 _WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
-_NUMBER_RE = re.compile(r"\d(?:[\d.,]*\d)?")
-_QUOTED_RE = re.compile(r"\"[^\"]+\"|„[^“”]+[“”]|“[^”]+”")
+_NUMBER_RE = re.compile(r"[\d.,]+")
+# Longer digit runs are account numbers and the like, not amounts.
+_MAX_AMOUNT_LENGTH = 20
 
 
 @dataclass
@@ -92,10 +93,25 @@ def _cents(text: str) -> set[int]:
     """Read amounts in German and English notation, e.g. ``1.234,56``, ``1,234.56`` and ``89``."""
     amounts = set()
     for number in _NUMBER_RE.findall(text):
-        match = re.fullmatch(r"(.*)[.,](\d{1,2})", number)
-        whole, decimals = (match.group(1), match.group(2).ljust(2, "0")) if match else (number, "00")
-        amounts.add(int(re.sub(r"\D", "", whole) + decimals))
+        number = number.strip(".,")
+        if not number or len(number) > _MAX_AMOUNT_LENGTH:
+            continue
+        separator = max(number.rfind("."), number.rfind(","))
+        decimals = number[separator + 1 :] if separator >= 0 else ""
+        if 1 <= len(decimals) <= 2:
+            whole = number[:separator]
+        else:
+            whole, decimals = number, ""
+        amounts.add(int(whole.replace(".", "").replace(",", "") + decimals.ljust(2, "0")))
     return amounts
+
+
+def _has_quoted_phrase(query: str) -> bool:
+    """Whether the query contains a phrase in straight, English or German quotation marks."""
+    if query.count('"') >= 2:
+        return True
+    start = min((position for mark in "„“" if (position := query.find(mark)) >= 0), default=-1)
+    return start >= 0 and any(mark in query[start + 1 :] for mark in "“”")
 
 
 def _compact(text: str) -> str:
@@ -258,7 +274,7 @@ def keyword_only_reason(query: str, sort_by: str, *, ai_enabled: bool) -> str | 
         return "disabled"
     if sort_by != "relevance":
         return "sorted"
-    if _QUOTED_RE.search(query):
+    if _has_quoted_phrase(query):
         return "quoted"
     return None if ai_enabled else "ai_disabled"
 
