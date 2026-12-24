@@ -588,7 +588,7 @@ def _estimated_backup_bytes(db: object, backup_type: str) -> int:
         query = db.query(BackupRecord).filter(BackupRecord.status == "ok", BackupRecord.local_path.isnot(None))
         if restrict_to_tier:
             query = query.filter(BackupRecord.backup_type == backup_type)
-        rec = query.order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).first()
+        rec = query.order_by(*BackupRecord.newest_first()).first()
         size = getattr(rec, "size_bytes", 0) if rec is not None else 0
         if isinstance(size, (int, float)) and size > 0:
             # Leave headroom for normal database growth and gzip ratio changes.
@@ -631,7 +631,7 @@ def _apply_storage_budget(
         records = (
             db.query(BackupRecord)
             .filter(BackupRecord.status == "ok", BackupRecord.local_path.isnot(None))
-            .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
+            .order_by(*BackupRecord.newest_first())
             .all()
         )
         tiers = {rec.id: rec.backup_type for rec in records}
@@ -1041,7 +1041,7 @@ def _apply_retention(backup_type: str, db: object) -> None:
             BackupRecord.status == "ok",
             BackupRecord.local_path.isnot(None),
         )
-        .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
+        .order_by(*BackupRecord.newest_first())
         .all()
     )
 
@@ -1094,7 +1094,7 @@ def _prune_remote_backups(backup_type: str, db: object) -> None:
             BackupRecord.status == "ok",
             BackupRecord.remote_path.isnot(None),
         )
-        .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
+        .order_by(*BackupRecord.newest_first())
         .all()
     )
 
@@ -1474,7 +1474,7 @@ def _select_restore_candidate(db: Session, record_id: int | None) -> SimpleNames
         query = query.filter(BackupRecord.id == record_id)
     else:
         query = query.filter(BackupRecord.filename.like(f"%{_archive_ext_for_backend(_db_backend())}"))
-    rec = query.order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).first()
+    rec = query.order_by(*BackupRecord.newest_first()).first()
     snapshot = (
         SimpleNamespace(id=rec.id, local_path=rec.local_path, checksum=rec.checksum, filename=rec.filename)
         if rec is not None

@@ -22,9 +22,7 @@ router = APIRouter()
 async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
     """Backup management dashboard – admin only."""
     try:
-        records = (
-            db.query(BackupRecord).order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).limit(500).all()
-        )
+        records = db.query(BackupRecord).order_by(*BackupRecord.newest_first()).limit(500).all()
 
         # Summarise counts per tier
         counts: dict[str, int] = {"hourly": 0, "daily": 0, "weekly": 0}
@@ -46,6 +44,8 @@ async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
             last_verification is not None and last_verification.verification_status == "passed"
         )
 
+        from app.utils.original_copy import copy_status
+
         return templates.TemplateResponse(
             "backup.html",
             {
@@ -57,6 +57,7 @@ async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
                 "backup_restore_verification_enabled": verification_enabled,
                 "backup_restore_verification_healthy": verification_healthy,
                 "backup_remote_destination": getattr(settings, "backup_remote_destination", None),
+                "original_copies": copy_status(db),
                 "backup_retain_hourly": getattr(settings, "backup_retain_hourly", 96),
                 "backup_retain_daily": getattr(settings, "backup_retain_daily", 21),
                 "backup_retain_weekly": getattr(settings, "backup_retain_weekly", 13),

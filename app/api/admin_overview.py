@@ -55,7 +55,7 @@ def _health(db: Session) -> dict[str, Any]:
 
     celery_stats = _get_celery_inspect_stats()
     last_backup = (
-        db.query(BackupRecord).filter(BackupRecord.status == "ok").order_by(BackupRecord.created_at.desc()).first()
+        db.query(BackupRecord).filter(BackupRecord.status == "ok").order_by(*BackupRecord.newest_first()).first()
     )
     return {
         "workers_online": celery_stats.get("workers_online", 0),

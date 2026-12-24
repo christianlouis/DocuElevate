@@ -48,7 +48,7 @@ async def list_backups(
     db: Session = Depends(get_db),
 ) -> list[dict]:
     """Return all backup records, newest first."""
-    records = db.query(BackupRecord).order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).all()
+    records = db.query(BackupRecord).order_by(*BackupRecord.newest_first()).all()
     return [
         {
             "id": r.id,
@@ -77,15 +77,12 @@ async def backup_storage(_admin: AdminUser, db: Session = Depends(get_db)) -> di
     from app.tasks.backup_tasks import backup_storage_status
 
     last_failure = (
-        db.query(BackupRecord)
-        .filter(BackupRecord.status == "failed")
-        .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
-        .first()
+        db.query(BackupRecord).filter(BackupRecord.status == "failed").order_by(*BackupRecord.newest_first()).first()
     )
     last_verification = (
         db.query(BackupRecord)
         .filter(BackupRecord.verification_status.isnot(None))
-        .order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc())
+        .order_by(*BackupRecord.newest_first())
         .first()
     )
     verification_enabled = getattr(settings, "backup_restore_verification_enabled", False) is True
