@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.32 (2026-12-24)
+
+### Features
+
+- Consent per destination, routing managers, preview and undo for Tribe post
+  ([#1890](https://github.com/christianlouis/DocuElevate/pull/1890),
+  [`a871ae4`](https://github.com/christianlouis/DocuElevate/commit/a871ae40eebdb6f6e2e88e7eb6a2ada0fdca649b))
+
+
 ## v0.276.31 (2026-12-24)
 
 ### Bug Fixes
