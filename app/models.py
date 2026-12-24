@@ -3395,6 +3395,28 @@ class ArchiveSortRun(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class OriginalCopy(Base):
+    """The external copy of a document's original (#1829).
+
+    The row outlives the document: it is what tells the sweep to remove the external object as well. That is why there
+    is no foreign key, and why the column is not called ``file_id``: deleting an account empties every table that has a
+    ``file_id``, and the object would stay in the external storage with nobody knowing about it.
+    """
+
+    __tablename__ = "original_copies"
+
+    id = Column(Integer, primary_key=True)
+    document_id = Column(Integer, nullable=False, unique=True, index=True)
+    #: The local file the copy was made from; differs from the document's path after its original was replaced.
+    source_path = Column(String(1024), nullable=False)
+    destination = Column(String(20), nullable=False)  # s3 | s3_secondary
+    bucket = Column(String(255), nullable=False)
+    object_key = Column(String(1024), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    copied_at = Column(DateTime(timezone=True), nullable=False)
+
+
 class ArchiveSortItem(Base):
     """One file of an archive sort run: copy *source_path* to *target_path*; the original is never touched."""
 

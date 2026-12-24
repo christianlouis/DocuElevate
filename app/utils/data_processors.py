@@ -192,6 +192,18 @@ def list_data_processors() -> list[dict[str, Any]]:
     detected.extend(_ocr_entries())
     if getattr(settings, "sentry_dsn", None):
         detected.append(_entry("sentry", "processors.purpose_sentry", "processors.data_sentry", ai=False))
+    from app.utils.original_copy import provider_name
+
+    if copy_provider := provider_name():
+        detected.append(
+            _entry(
+                "original_copy",
+                "processors.purpose_original_copy",
+                "processors.data_original_copy",
+                ai=False,
+                name=copy_provider,
+            )
+        )
     if getattr(settings, "enable_banking_enabled", False):
         detected.append(
             _entry(

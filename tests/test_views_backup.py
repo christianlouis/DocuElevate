@@ -11,6 +11,13 @@ from fastapi.responses import RedirectResponse
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _no_original_copies():
+    """The handler tests use a mock database; the numbers are tested in test_original_copy.py."""
+    with patch("app.utils.original_copy.copy_status", return_value={}):
+        yield
+
+
 @pytest.mark.unit
 class TestBackupDashboard:
     """Unit tests for the backup_dashboard view handler."""
