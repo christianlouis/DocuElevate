@@ -41,6 +41,11 @@ AGENT_READ_ONLY = ("read", "tax:read", "profile:read", "questions:write")
 #: The app of a Tribe member without a login (#1626). Nobody can choose it when creating a token, so it is not in
 #: SCOPES; see :data:`APP_ROUTES` for what it opens.
 APP = "app"
+#: A scan app or scanner that only brings documents (#1737). Created on the page "Scan apps", so not in SCOPES. It
+#: opens :data:`SCAN_PATH` and nothing else, which is why it needs no lifetime.
+SCAN = "scan"
+#: The WebDAV inbox and the Paperless-compatible interface. Neither gives access to existing documents.
+SCAN_PATH = re.compile(r"/(dav|paperless/api)(/.*)?", re.DOTALL)
 #: Longest lifetime of a token with limited scopes.
 MAX_SCOPED_DAYS = 365
 #: Marker for routes every token may call (e.g. "which scopes do I have").
@@ -190,6 +195,8 @@ def token_allows(scopes: list[str], method: str, path: str) -> bool:
     """Return whether a token with *scopes* may call *method* *path*."""
     if ALL in scopes or (APP in scopes and _app_allows(method, path)):
         return True
+    if SCAN_PATH.fullmatch(path):
+        return SCAN in scopes or "upload" in scopes
     needed = required_scope(method, path)
     if needed is None:
         return False

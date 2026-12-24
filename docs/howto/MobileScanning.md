@@ -28,7 +28,10 @@ See the [Browser Extension guide](../BrowserExtension.md) for installation and s
 
 ## Option 3: Mobile Scanning Apps
 
-These apps provide superior document capture (auto perspective correction, multi-page, etc.) and can send directly to DocuElevate.
+Apps that can save to **WebDAV** or upload to **Paperless-ngx** send directly to DocuElevate, without a cloud storage in
+between: see [Scan apps and WebDAV](ScanApps.md). For all others, use a cloud folder:
+
+These apps provide superior document capture (auto perspective correction, multi-page, etc.).
 
 ### Microsoft Lens (iOS / Android)
 
