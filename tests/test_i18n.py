@@ -10,11 +10,15 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
+from app.utils import i18n
 from app.utils.i18n import (
+    _LOCALE_FORMATS,
+    DAMAGED_TEXT,
     DEFAULT_LANGUAGE,
     SUPPORTED_LANGUAGE_CODES,
     SUPPORTED_LANGUAGES,
     _parse_accept_language,
+    _without_damaged_texts,
     detect_language,
     format_date,
     format_datetime,
@@ -24,6 +28,7 @@ from app.utils.i18n import (
     reload_translations,
     translate,
 )
+from app.utils.month_names import MONTH_NAMES
 
 # ---------------------------------------------------------------------------
 # Translation file integrity
@@ -55,6 +60,34 @@ class TestTranslationFiles:
             data = json.loads(filepath.read_text(encoding="utf-8"))
             assert isinstance(data, dict), f"{lang['code']}.json must be a dict"
             assert len(data) > 0, f"{lang['code']}.json must not be empty"
+
+    @pytest.mark.unit
+    def test_no_text_contains_control_characters(self) -> None:
+        """A broken escape in the sync once left texts like "Bild wählen" + U+0002 + "06" (#1864)."""
+        translations_dir = Path(__file__).resolve().parent.parent / "frontend" / "translations"
+        damaged = [
+            f"{path.name}: {key}"
+            for path in sorted(translations_dir.glob("*.json"))
+            for key, value in json.loads(path.read_text(encoding="utf-8")).items()
+            if isinstance(value, str) and DAMAGED_TEXT.search(value)
+        ]
+        assert not damaged, f"{len(damaged)} damaged texts, for example {damaged[:10]}"
+
+    @pytest.mark.unit
+    def test_damaged_text_falls_back_to_english(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        (tmp_path / "en.json").write_text(json.dumps({"a": "Choose image…", "b": "Save"}), encoding="utf-8")
+        (tmp_path / "de.json").write_text(json.dumps({"a": "Bild wählen\x0206", "b": "Speichern"}), encoding="utf-8")
+        monkeypatch.setattr(i18n, "_TRANSLATIONS_DIR", tmp_path)
+        try:
+            assert translate("a", "de") == "Choose image…"
+            assert translate("b", "de") == "Speichern"
+        finally:
+            reload_translations()
+
+    @pytest.mark.unit
+    def test_line_breaks_are_not_damage(self) -> None:
+        texts = {"a": "one\ntwo\r\nthree\tfour"}
+        assert _without_damaged_texts(texts, "de") == texts
 
 
 # ---------------------------------------------------------------------------
@@ -227,8 +260,33 @@ class TestL10nFormatters:
     def test_format_date_german(self) -> None:
         d = date(2025, 3, 15)
         result = format_date(d, "de")
-        assert "15." in result
-        assert "2025" in result
+        assert result == "15. März 2025"
+
+    @pytest.mark.unit
+    def test_german_month_name_with_and_without_time(self) -> None:
+        moment = datetime(2026, 12, 24, 9, 5)
+        assert format_date(moment, "de") == "24. Dezember 2026"
+        assert format_datetime(moment, "de") == "24. Dezember 2026 09:05"
+
+    @pytest.mark.unit
+    @pytest.mark.parametrize("code", sorted(SUPPORTED_LANGUAGE_CODES - {"en"}))
+    def test_month_names_are_in_the_language_of_the_page(self, code: str) -> None:
+        """Every language brings its own twelve names; some equal the English ones ("April"), never all of them."""
+        rules = _LOCALE_FORMATS[code]
+        assert ("%B" in rules["date"]) == ("%B" in rules["datetime"]) == (code in MONTH_NAMES)
+        if code not in MONTH_NAMES:
+            return
+        names = MONTH_NAMES[code]
+        assert len(set(names)) == 12
+        assert sum(name == english for name, english in zip(names, MONTH_NAMES["en"], strict=True)) <= 5
+        for month, name in enumerate(names, start=1):
+            assert name in format_date(date(2026, month, 24), code)
+            assert name in format_datetime(datetime(2026, month, 24, 9, 5), code)
+
+    @pytest.mark.unit
+    def test_catalan_month_brings_its_own_preposition(self) -> None:
+        assert format_date(date(2026, 4, 24), "ca") == "24 d’abril de 2026"
+        assert format_date(date(2026, 12, 24), "ca") == "24 de desembre de 2026"
 
     @pytest.mark.unit
     def test_format_date_short(self) -> None:
