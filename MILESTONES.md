@@ -1,6 +1,6 @@
 # DocuElevate Milestones
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-24
 
 A milestone is an outcome a user can notice. Scope lives in the GitHub
 milestone of the same name; the order of work and the reasons are in
@@ -11,11 +11,27 @@ milestone of the same name; the order of work and the reasons are in
 
 | Release | Name | Milestones | Status |
 |---|---|---|---|
-| 1.0 | Familienpost | Kernjob, Trennung | In work |
-| Major candidates | named when they ship | Belege und Steuer, Kontext für Agenten, Selbstbetrieb, SaaS. Each is a whole new aspect; the one that is completely done first becomes 2.0, the next 3.0 | Selbstbetrieb: the one-container image is being built. SaaS: not started on purpose |
-| Minor | no names | Mitglieder an Bord, Ohne Login, Nach dem Ablegen, Mobile, Einstieg, Oberfläche, and noticeable parts of a major candidate | In work |
+| 1.0 | Familienpost | Kernjob, Trennung, Alltag | In work |
+| Major candidates | named when they ship | Vorgänge, SaaS, and Belege und Steuer, Kontext für Agenten, Selbstbetrieb. Each is a whole new aspect; the one that is completely done first becomes 2.0, the next 3.0 | The last three are built except for a few open issues. Vorgänge: planned. SaaS: waits for the legal texts |
+| Minor | no names | Vollständig, Antworten, Geld zurück, Verbreiten, Mitglieder an Bord, Ohne Login, Mobile, Einstieg, Neue Oberfläche, and noticeable parts of a major candidate | In work |
 
-## Milestones in working order
+## The next stages
+
+Decided on 2026-12-24: stage 2 comes after 1.0. Stage 3 follows it, and the order
+of the stages 4 to 6 is a proposal.
+
+| Stage | Milestone | Release | Outcome | Done when |
+|---|---|---|---|---|
+| 1 | `Alltag` | 1.0 | DocuElevate carries the whole mail of a real household | One month without a lost document; the share of documents that needed no correction is measured on real mail (#1932); unused features are off by default (epic #1930) |
+| 2 | `Vorgänge` | major candidate | Letters that belong together form one matter with a timeline, a state and a next step | Ten real matters are put together correctly (epic #1934) |
+| 3 | `Vollständig` | minor | DocuElevate notices what did not arrive and knows where the paper is | One really missing document was found with the list (epic #1946) |
+| 4 | `Antworten` | minor | A letter can be answered from DocuElevate, with proof | One real contract was cancelled this way (epic #1941) |
+| 5 | `Geld zurück` | minor | Refunds are tracked from the invoice to the money | Decision made (#1953); if yes, one real refund tracked (epic #1952) |
+| 6 | `Verbreiten` | minor | Other households use DocuElevate | Five other households still use it after four weeks (epic #1954) |
+
+## Earlier milestones
+
+Open issues in these milestones are finished before a new stage starts.
 
 | Order | Milestone | Release | Outcome | Done when |
 |---|---|---|---|---|
@@ -26,14 +42,13 @@ milestone of the same name; the order of work and the reasons are in
 | 5 | `Belege und Steuer` | major candidate | A person with unsorted receipts, a rented property or several kinds of income gets a filing structure that tools and a tax adviser can work on directly. DocuElevate prepares the structure; it does not do the tax return | Recommended filing tree (#1617); an unsorted archive sorted as copies (#1610); monthly receipts session (#1620); property year file for external tools (#1621); accounts list and monthly fetch checklist (#1629, #1630); bank lines from PDF and CSV (#1632); tax adviser package (#1606, #1618) (epic #1624) |
 | 6 | `Mitglieder an Bord` | minor | An invited Tribe member gets from the invitation mail to their own documents in a few minutes | Invitation works for a profile that already receives documents; welcome shows only what is theirs; folder templates exist (epic #1603) |
 | 7 | `Ohne Login` | minor | Answer what DocuElevate asks without opening the app | One question model (#1585); signed answer links; daily mail; push actions (epic #1591) |
-| 8 | `Nach dem Ablegen` | minor | A filed letter is not forgotten: deadlines, payments, tax, contracts | E-invoices as plain XML (#1559); payment QR code (#1527); contracts overview (#1531) |
-| 9 | `Mobile` | minor | The app shows what needs the user and lets them fix it | Crash reporting live (#1498); iOS certificate renewed before 2027-03-14 (#1512) |
-| 10 | `Einstieg` | minor | From sign-up or download to the first filed letter in ten minutes | Own mail address without a mail server (#1557); one measured quality figure (#1535); front page and README tell the story (#1537) |
-| 11 | `Oberfläche` | minor | Slim UI, account area and admin area | Remaining admin pages moved and settings grouped (epic #1416) |
-| 12 | `SaaS` | major candidate | A Tribe can sign up, try for 30 days, pay and leave | Subscription per Tribe, trial, Stripe in EUR, legal pages, launch checklist (epic #1501) |
+| 8 | `Mobile` | minor | The app shows what needs the user and lets them fix it | Crash reporting live (#1498); iOS certificate renewed before 2027-03-14 (#1512) |
+| 9 | `Einstieg` | minor | From sign-up or download to the first filed letter in ten minutes | Own mail address without a mail server (#1557); one measured quality figure (#1535); front page and README tell the story (#1537) |
+| 10 | `Neue Oberfläche` | minor | A simple second interface, switchable with a way back | Compared with the classic one and rolled out (#1760, epic #1761) |
+| 11 | `SaaS` | major candidate | A Tribe can sign up, try for 30 days, pay and leave | Subscription per Tribe, trial, Stripe in EUR, legal pages, launch checklist (epic #1501) |
 | – | `Später` | none | Parked work, kept and not deleted | – |
 
-Closed milestones: `Arbeitslisten` (2026-12-19), and the planning tracks of
+Closed milestones: `Arbeitslisten` (2026-12-19), `Oberfläche`, `Nach dem Ablegen`, and the planning tracks of
 early 2026 (Clarity, Conductor, Signal, v1.0.0 Enterprise Edition, v2.x,
 v3.0.0 Constellation), whose open issues were moved into the milestones above.
 
