@@ -1652,3 +1652,55 @@ class TestRedeliveryAfterWorkerLoss:
         result = self._run(db_session, tmp_path, source, redelivered=True, **self.OPTIONS)
 
         assert result["status"] == "duplicate_file"
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+@pytest.mark.parametrize("same_file", [True, False])
+@pytest.mark.parametrize("stored_path", [None, "gone.pdf"])
+def test_reprocessing_stores_a_missing_original(db_session, tmp_path, monkeypatch, same_file, stored_path):
+    """An old record without an original gets one, but only from the identical file (#1914)."""
+    from pypdf import PdfWriter
+
+    from app.config import settings
+    from app.utils import hash_file
+
+    monkeypatch.setattr(settings, "workdir", str(tmp_path))
+    source = tmp_path / "tmp" / "old-copy.pdf"
+    source.parent.mkdir()
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    writer.write(source)
+    stored_path = stored_path and str(tmp_path / "original" / stored_path)
+    record = FileRecord(
+        filehash=hash_file(source) if same_file else "0" * 64,
+        original_filename="letter.pdf",
+        local_filename=str(source),
+        original_file_path=stored_path,
+        file_size=source.stat().st_size,
+        mime_type="application/pdf",
+    )
+    db_session.add(record)
+    db_session.commit()
+    file_id, expected = record.id, source.read_bytes()
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as sessions,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.process_with_ocr"),
+        patch("app.tasks.process_document.clean_scan_pages"),
+        patch("app.tasks.process_document.extract_metadata_with_gpt"),
+    ):
+        sessions.return_value.__enter__.return_value = db_session
+        sessions.return_value.__exit__.return_value = None
+        process_document.run(str(source), file_id=file_id)
+
+    record = db_session.get(FileRecord, file_id)
+    assert record.local_filename != str(source)  # the working copy, removed after processing
+    stored = list((tmp_path / "original").glob("*"))
+    if same_file:
+        assert [str(path) for path in stored] == [record.original_file_path]
+        assert stored[0].read_bytes() == expected
+    else:
+        assert stored == []
+        assert record.original_file_path == stored_path

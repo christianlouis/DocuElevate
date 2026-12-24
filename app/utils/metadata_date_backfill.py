@@ -3,7 +3,8 @@
 Older extractions wrote a default date (mostly ``2023-10-01``) or a placeholder (``0000-00-00``) into the
 suggested filename of documents that have no date. New extractions drop such dates
 (:func:`app.utils.metadata_prompt.normalize_metadata`); this maintenance command applies the same rule to the
-stored ``files.ai_metadata``.
+stored ``files.ai_metadata``. The default date ``2023-10-01`` is checked more strictly: it stays only when the
+document's text or the name it arrived with contains this very day (#1604).
 
 * Dry run by default: it only counts and lists affected file ids.
 * ``--apply`` rewrites the metadata and keeps the old value in ``filename_before_date_check``.
@@ -25,9 +26,12 @@ from collections.abc import Iterator
 from typing import Any
 
 from app.utils.metadata_prompt import (
+    contains_date,
     date_supported_by_text,
     filename_date,
     has_placeholder_date,
+    in_far_future,
+    strip_date,
     strip_placeholder_date,
     strip_unsupported_date,
 )
@@ -35,19 +39,27 @@ from app.utils.metadata_prompt import (
 logger = logging.getLogger(__name__)
 
 BACKUP_KEY = "filename_before_date_check"
+# The training cut-off that gpt-4o-mini wrote into documents without a date.
+DEFAULT_DATE = "2023-10-01"
 
 
-def corrected_filename(filename: str, text: str | None) -> tuple[str, str] | None:
+def corrected_filename(filename: str, text: str | None, arrived_as: str | None = None) -> tuple[str, str] | None:
     """Return ``(new_filename, reason)`` when the filename's date must go, else None.
 
     ``reason`` is ``"placeholder"`` for dates like ``0000-00-00`` and ``"not_in_text"`` for a real-looking date
-    whose year the document text does not contain. Without text, only placeholders are judged.
+    whose year the document text does not contain. ``"default_date"`` is the known default that neither the text
+    nor *arrived_as*, the name of the uploaded file, confirms. ``"future"`` is a year no document can carry yet.
+    Any other date is left alone when there is no text to check it against.
     """
     if has_placeholder_date(filename):
         return strip_placeholder_date(filename), "placeholder"
     iso_date = filename_date(filename)
     if iso_date and text and text.strip() and not date_supported_by_text(iso_date, text):
         return strip_unsupported_date(filename, text), "not_in_text"
+    if iso_date == DEFAULT_DATE and not contains_date(iso_date, f"{text or ''}\n{arrived_as or ''}"):
+        return strip_date(filename), "default_date"
+    if iso_date and in_far_future(iso_date):
+        return strip_date(filename), "future"
     return None
 
 
@@ -100,7 +112,7 @@ def run(db: Any, *, apply: bool = False, revert: bool = False, batch_size: int =
             filename = metadata.get("filename")
             if not isinstance(filename, str) or BACKUP_KEY in metadata:
                 continue
-            result = corrected_filename(filename, record.ocr_text)
+            result = corrected_filename(filename, record.ocr_text, record.original_filename)
             if result is None:
                 continue
             new_filename, reason = result

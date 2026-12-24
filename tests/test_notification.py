@@ -8,122 +8,43 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-_TEST_CREDENTIAL_URL = "https://user:password@example.com/notify"  # noqa: S105
-_TEST_QUERY_URL = "https://example.com/api?key=secret1&password=secret2&public=visible"  # noqa: S105
-
 
 @pytest.mark.unit
-class TestNotificationUrlMasking:
-    """Test URL masking for security"""
+class TestNotificationAddressesStayOutOfLogs:
+    """The start-up log names the service and never a part of its address (#1915)."""
 
-    def test_mask_sensitive_url_basic_auth(self):
-        """Test masking of basic auth URLs"""
-        from app.utils.notification import _mask_sensitive_url
+    TOKEN = "azGDORePK8gMaC0QOYAMyEEuzJnyUi"
+    USER = "uQiRzpo4DXghDmr9QzzfQu27cmVRsG"
 
-        url = _TEST_CREDENTIAL_URL
-        masked = _mask_sensitive_url(url)
+    @pytest.mark.parametrize(
+        ("url", "expected"),
+        [
+            (f"pover://{USER}@{TOKEN}", "Added notification service: Pushover"),
+            (f"discord://123456789012345678/{TOKEN}", "Added notification service: Discord"),
+            (f"mailto://{USER}:{TOKEN}@gmail.com", "Added notification service: Email"),
+            # Apprise quotes the wrong token in its own warning.
+            (f"pover://{TOKEN}", "Notification address no. 1 is not valid"),
+            (f"nosuchservice://{USER}/{TOKEN}", "Notification address no. 1 is not valid"),
+        ],
+    )
+    def test_no_part_of_an_address_is_logged(self, url, expected, caplog, monkeypatch):
+        from app.utils import notification
+        from app.utils.config_validator import validators
 
-        # Password should be masked
-        assert "password" not in masked
-        assert "****" in masked
-        assert "user" in masked
-        assert "example.com" in masked
+        monkeypatch.setattr(notification, "_apprise", None)
+        with (
+            patch("app.utils.notification.settings", MagicMock(notification_urls=[url])),
+            patch.object(validators, "settings", MagicMock(notification_urls=[url])),
+            caplog.at_level("DEBUG"),
+        ):
+            notification.init_apprise()
+            issues = validators.validate_notification_config()
 
-    def test_mask_sensitive_url_discord(self):
-        """Test masking of Discord webhook URLs"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = "discord://webhook_id/webhook_token/channel_id"
-        masked = _mask_sensitive_url(url)
-
-        # Token should be masked
-        assert "webhook_token" not in masked
-        assert "****" in masked
-        assert "discord://" in masked
-
-    def test_mask_sensitive_url_telegram(self):
-        """Test masking of Telegram URLs"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = "tgram://bot_token/chat_id"
-        masked = _mask_sensitive_url(url)
-
-        # Bot token should be masked
-        assert "bot_token" not in masked or "****" in masked
-        assert "tgram://" in masked
-
-    def test_mask_sensitive_url_with_token_parameter(self):
-        """Test masking of URLs with token query parameters"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = "https://example.com/notify?token=secret_token_123&other=value"
-        masked = _mask_sensitive_url(url)
-
-        # Token value should be masked
-        assert "secret_token_123" not in masked
-        assert "token=****" in masked or "****" in masked
-        assert "other=value" in masked
-
-    def test_mask_sensitive_url_with_api_key(self):
-        """Test masking of URLs with api_key parameter"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = "https://example.com/api?api_key=my_api_key_here"
-        masked = _mask_sensitive_url(url)
-
-        # API key should be masked
-        assert "my_api_key_here" not in masked
-        assert "****" in masked
-
-    def test_mask_sensitive_url_with_multiple_params(self):
-        """Test masking with multiple sensitive parameters"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = _TEST_QUERY_URL
-        masked = _mask_sensitive_url(url)
-
-        # Sensitive params should be masked
-        assert "secret1" not in masked
-        assert "secret2" not in masked
-        assert "****" in masked
-        assert "public=visible" in masked
-
-    def test_mask_sensitive_url_no_sensitive_data(self):
-        """Test masking of URLs without sensitive data"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = "https://example.com/notify?id=123&name=test"
-        masked = _mask_sensitive_url(url)
-
-        # Should return similar URL (no masking needed)
-        assert "example.com" in masked
-        assert "id=123" in masked or "****" not in masked or "****" in masked
-
-    def test_mask_sensitive_url_empty_string(self):
-        """Test masking of empty string"""
-        from app.utils.notification import _mask_sensitive_url
-
-        url = ""
-        masked = _mask_sensitive_url(url)
-
-        assert masked == ""
-
-    def test_mask_sensitive_url_various_formats(self):
-        """Test masking with various URL formats"""
-        from app.utils.notification import _mask_sensitive_url
-
-        test_urls = [
-            "mailto://user:password@gmail.com",
-            "slack://token@workspace",
-            "https://api.example.com?secret=hidden",
-        ]
-
-        for url in test_urls:
-            masked = _mask_sensitive_url(url)
-            # All should return strings
-            assert isinstance(masked, str)
-            # Most should have masking applied
-            assert len(masked) > 0
+        assert expected in caplog.text
+        assert bool(issues) == expected.startswith("Notification address")
+        for part in (self.TOKEN, self.USER, "123456789012345678", "gmail.com"):
+            assert part not in caplog.text
+            assert part not in str(issues)
 
 
 @pytest.mark.unit

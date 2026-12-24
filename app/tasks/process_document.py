@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from pypdf.errors import DeprecationError, FileNotDecryptedError, LimitReachedError, PdfReadError
@@ -63,6 +64,7 @@ from app.utils.pdf_security import (
     protection_summary,
 )
 from app.utils.pdf_unlock import UNLOCKED_SUFFIX, try_saved_passwords
+from app.utils.relink_files import archive_original
 from app.utils.routing_engine import evaluate_pre_processing_routing_rules
 from app.utils.step_manager import initialize_file_steps
 from app.utils.text_quality import check_text_quality, detect_pdf_text_source
@@ -643,6 +645,19 @@ def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     return {**scope, **inherited}
 
 
+def _archive_missing_original(record: FileRecord, source: str) -> str | None:
+    """Store *source* as the original of a reprocessed record that has none (#1914).
+
+    Old records only point to a temporary copy, which is removed after processing. An input with another hash,
+    such as a converted or unlocked PDF, is not the original and is never stored as one.
+    """
+    if record.original_file_path and os.path.exists(record.original_file_path):
+        return None
+    if hash_file(source) != record.filehash:
+        return None
+    return str(archive_original(Path(source), record))
+
+
 @celery.task(base=BaseTaskWithRetry, bind=True)
 def process_document(
     self,
@@ -985,6 +1000,25 @@ def process_document(
 
             # Update the DB with original_file_path
             new_record.original_file_path = original_file_path
+        elif archived := _archive_missing_original(new_record, original_local_file):
+            logger.info(f"[{task_id}] Reprocessing: stored the missing original at {archived}")
+            new_record.original_file_path = archived
+            log_task_progress(
+                task_id,
+                "save_original",
+                "success",
+                f"Original saved: {os.path.basename(archived)}",
+                file_id=new_record.id,
+            )
+        elif not new_record.original_file_path:
+            logger.warning(f"[{task_id}] Reprocessing: no original stored and the input is not the original")
+            log_task_progress(
+                task_id,
+                "save_original",
+                "skipped",
+                "Reprocessing: the input is not the original file, nothing stored",
+                file_id=new_record.id,
+            )
         else:
             # Reprocessing - original should already exist
             logger.info(f"[{task_id}] Reprocessing: original file already saved at {new_record.original_file_path}")

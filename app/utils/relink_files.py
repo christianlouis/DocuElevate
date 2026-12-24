@@ -105,7 +105,7 @@ class _Finder:
         return next((path for path in self._index().get(row.file_size, []) if _matches(path, row)), None)
 
 
-def _archive(source: Path, row: Row[Any]) -> Path:
+def archive_original(source: Path, row: Row[Any] | FileRecord) -> Path:
     """Copy *source* into the archive of originals and verify the copy."""
     folder = Path(settings.workdir) / "original"
     folder.mkdir(parents=True, exist_ok=True)
@@ -135,7 +135,7 @@ def _link(source: Path, row: Row[Any], owner: str) -> tuple[Path, bool] | None:
             or not has_file_role(record, owner, db, minimum_role="owner")
         ):
             return None
-    target = _archive(source, row)
+    target = archive_original(source, row)
     linked = False
     try:
         with database.SessionLocal() as db:

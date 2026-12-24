@@ -41,6 +41,12 @@ _LEADING_DATE_RE = re.compile(
 )
 # Years before this are treated as placeholders (e.g. "0000" or "0001"), not as real document dates.
 _MIN_PLAUSIBLE_YEAR = 1900
+_MONTHS_DE = (
+    "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"
+)  # fmt: skip
+_MONTHS_EN = (
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"
+)  # fmt: skip
 
 
 def build_metadata_prompt(
@@ -232,6 +238,34 @@ def date_supported_by_text(iso_date: str, text: str) -> bool:
     return re.search(numeric_date, text) is not None
 
 
+def contains_date(iso_date: str, text: str) -> bool:
+    """Return True when *text* holds this very day, in digits or with a German or English month name."""
+    day = dt.date.fromisoformat(iso_date)
+    year = rf"(?:{day.year}|{day.year % 100:02d})"
+    d, m = rf"0?{day.day}", rf"0?{day.month}"
+    names = "|".join({_MONTHS_DE[day.month - 1], _MONTHS_EN[day.month - 1], _MONTHS_EN[day.month - 1][:3]})
+    patterns = (
+        rf"{day.year}[-./_ ]?{day.month:02d}[-./_ ]?{day.day:02d}",
+        rf"{d}[-./_]\s?{m}[-./_]\s?{year}",
+        rf"{m}/{d}/{year}",
+        rf"{d}\.?(?:st|nd|rd|th)?\s+(?:{names})\.?,?\s+{day.year}",
+        rf"(?:{names})\.?\s+{d}(?:st|nd|rd|th)?,?\s+{day.year}",
+    )
+    return re.search(rf"(?<!\d)(?:{'|'.join(patterns)})(?!\d)", text, re.IGNORECASE) is not None
+
+
+def in_far_future(iso_date: str) -> bool:
+    """Return True for a year after the next one: an expiry date or a misread year, not the date of a document."""
+    return int(iso_date[:4]) > dt.date.today().year + 1
+
+
+def strip_date(filename: str) -> str:
+    """Remove the date prefix from a suggested filename."""
+    stripped = filename.strip()
+    match = _LEADING_DATE_RE.match(stripped)
+    return stripped[match.end() :].lstrip("_-. ") if match else filename
+
+
 def strip_unsupported_date(filename: str, text: str) -> str:
     """Remove a real-looking date prefix whose year does not occur in the document text.
 
@@ -241,10 +275,7 @@ def strip_unsupported_date(filename: str, text: str) -> str:
     iso_date = filename_date(stripped)
     if iso_date is None or date_supported_by_text(iso_date, text):
         return filename
-    match = _LEADING_DATE_RE.match(stripped)
-    if match is None:  # pragma: no cover - filename_date() already matched
-        return filename
-    return stripped[match.end() :].lstrip("_-. ")
+    return strip_date(stripped)
 
 
 def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dict[str, Any]:
@@ -253,6 +284,7 @@ def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dic
     * Placeholder or impossible dates such as ``0000-00-00`` are removed from the suggested filename.
     * When the document ``text`` is given, a date whose year the text does not contain is removed too,
       because the model invented it.
+    * A date after the next year is removed: it is an expiry date or a misread year.
 
     A document without a trustworthy date is then filed under its title alone instead of under a fake date.
     """
@@ -261,5 +293,8 @@ def normalize_metadata(metadata: dict[str, Any], text: str | None = None) -> dic
         cleaned = strip_placeholder_date(suggested)
         if text and text.strip():
             cleaned = strip_unsupported_date(cleaned, text)
+        iso_date = filename_date(cleaned)
+        if iso_date and in_far_future(iso_date):
+            cleaned = strip_date(cleaned)
         metadata["filename"] = cleaned
     return metadata

@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 import apprise
 
 from app.config import settings
+from app.utils.log_safety import silent_apprise_setup
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +34,17 @@ def init_apprise() -> apprise.Apprise:
 
         # Add all configured notification services
         if settings.notification_urls:
-            for url in settings.notification_urls:
+            for position, url in enumerate(settings.notification_urls, start=1):
+                known = len(_notification_servers(_apprise))
                 try:
-                    _apprise.add(url)
-                    logger.info(f"Added notification service: {_mask_sensitive_url(url)}")
+                    with silent_apprise_setup():
+                        _apprise.add(url)
+                    # Log only the service: any part of an address can be a token (Pushover, Slack, ntfy).
+                    added = _notification_servers(_apprise)[known:]
+                    for server in added:
+                        logger.info("Added notification service: %s", _notification_service_name(server))
+                    if not added:
+                        logger.error("Notification address no. %d is not valid and is ignored", position)
                 except Exception as exc:
                     logger.error(
                         "Failed to add a configured notification service (%s)",
@@ -46,19 +54,6 @@ def init_apprise() -> apprise.Apprise:
             logger.warning("No notification services configured")
 
     return _apprise
-
-
-def _mask_sensitive_url(url: str) -> str:
-    """Mask sensitive parts of notification URLs for logging"""
-    # Simple masking for common URL formats with credentials
-    import re
-
-    # Match patterns like user:pass@host or token in URL parameters
-    masked = re.sub(r"://([^:]+):([^@]+)@", r"://\1:****@", url)
-    masked = re.sub(r"(discord://)[^/]+/[^/]+", r"\1webhook_id/****", masked)
-    masked = re.sub(r"(tgram://)[^/]+/[^/]+", r"\1bot_token/****", masked)
-    masked = re.sub(r"([?&](token|key|api_key|password|secret)=)([^&]+)", r"\1****", masked)
-    return masked
 
 
 def send_notification(

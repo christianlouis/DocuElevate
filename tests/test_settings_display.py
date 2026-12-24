@@ -205,7 +205,6 @@ class TestDumpAllSettingsNotificationUrls:
         with (
             patch("app.utils.config_validator.settings_display.settings") as patched_settings,
             patch("app.utils.config_validator.settings_display.logger"),
-            patch("app.utils.notification._mask_sensitive_url", return_value="masked_url", create=True),
         ):
             patched_settings.notification_urls = ["https://hooks.slack.com/services/secret/url"]
             patched_settings.model_computed_fields = {}
@@ -223,7 +222,6 @@ class TestDumpAllSettingsNotificationUrls:
 
         with (
             patch("app.utils.config_validator.settings_display.settings") as patched_settings,
-            patch("app.utils.notification._mask_sensitive_url", return_value="masked", create=True),
         ):
             patched_settings.notification_urls = "https://hooks.slack.com/secret"
             patched_settings.model_computed_fields = {}
