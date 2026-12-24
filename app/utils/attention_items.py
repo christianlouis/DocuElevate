@@ -56,6 +56,9 @@ KINDS = (
     KIND_EMERGENCY,
 )
 
+#: How many open questions a page loads at most.
+MAX_VISIBLE = 500
+
 STATE_OPEN = "open"
 STATE_ANSWERED = "answered"
 STATE_EXPIRED = "expired"
@@ -663,10 +666,13 @@ def can_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
     return False
 
 
-def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = None) -> list[AttentionItem]:
+def visible_items(
+    db: Session, actor: str | None, *, now: dt.datetime | None = None, limit: int | None = MAX_VISIBLE
+) -> list[AttentionItem]:
     """Open items *actor* may answer; snoozed items stay hidden until their date, items of trashed documents too.
 
-    Soonest due first, then those that came back unanswered (#1635), then the newest.
+    Soonest due first, then those that came back unanswered (#1635), then the newest. A page needs no more than
+    *limit* of them; ``None`` returns all, for whoever says how many there are.
     """
     now = now or _now()
     query = db.query(AttentionItem).filter(AttentionItem.state == STATE_OPEN)
@@ -679,7 +685,11 @@ def visible_items(db: Session, actor: str | None, *, now: dt.datetime | None = N
         ]
         own = AttentionItem.owner_id == actor
         query = query.filter(own | AttentionItem.tribe_id.in_(admin_tribes)) if admin_tribes else query.filter(own)
-    items = [i for i in query.order_by(AttentionItem.id.desc()).limit(500).all() if can_answer(db, i, actor)]
+    items = [
+        i
+        for i in query.order_by(AttentionItem.due_at.is_(None), AttentionItem.id.desc()).limit(limit)
+        if can_answer(db, i, actor)
+    ]
     items = [i for i in items if not i.snooze_until or _aware(i.snooze_until) <= now]
     # Loads the documents into the session, for the callers that name them; those in the trash are not among them.
     wanted = {i.file_id for i in items if i.file_id}
