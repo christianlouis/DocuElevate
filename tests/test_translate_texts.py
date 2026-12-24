@@ -231,3 +231,35 @@ def test_files_of_the_repository_keep_their_format() -> None:
         path = script.TRANSLATIONS / name
         raw = path.read_text(encoding="utf-8")
         assert json.dumps(json.loads(raw), ensure_ascii=False, indent=2) + "\n" == raw
+
+
+@pytest.mark.unit
+def test_english_copies_are_only_open_on_request() -> None:
+    """A text filled in with the English original counts as open with copies=True, unless German is equal too."""
+    english = {"a.save": "Save", "a.name": "DocuElevate"}
+    german = {"a.save": "Speichern", "a.name": "DocuElevate"}
+    assert script.open_keys(english, dict(english), {}, german) == []
+    assert script.open_keys(english, dict(english), {}, german, copies=True) == ["a.save"]
+
+
+@pytest.mark.unit
+def test_files_of_the_iphone_app_keep_their_sections(tmp_path: Path) -> None:
+    """The app keeps one object per section; new texts land there in the order of en.json."""
+    script.save(tmp_path / "en.json", {"tabs": {"files": "Files", "upload": "Upload"}, "qr": {"cancel": "Cancel"}})
+    script.save(tmp_path / "fr.json", {"tabs": {"upload": "Envoyer"}})
+    english = script.load_texts(tmp_path / "en.json")
+    script.store(tmp_path, english, {"fr": {"qr.cancel": "Annuler", "tabs.files": "Fichiers"}})
+    french = script.load(tmp_path / "fr.json")
+    assert french == {"tabs": {"files": "Fichiers", "upload": "Envoyer"}, "qr": {"cancel": "Annuler"}}
+    assert list(french["tabs"]) == ["files", "upload"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("code", ["de", "es", "fr", "it"])
+def test_iphone_app_texts_are_complete(code: str) -> None:
+    """Every text of the iPhone app exists in every language it offers, with the same placeholders."""
+    english = script.load_texts(script.MOBILE_TRANSLATIONS / "en.json")
+    translated = script.load_texts(script.MOBILE_TRANSLATIONS / f"{code}.json")
+    assert set(english) == set(translated)
+    problems = {key: script.find_problem(text, translated[key]) for key, text in english.items()}
+    assert not {key: problem for key, problem in problems.items() if problem}

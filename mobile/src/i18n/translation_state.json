@@ -145,7 +145,13 @@
     "next.tribe_alone_text": "61b738fd9b2d63950a5a22b1b87d71eb",
     "next.tribe_you": "2f42560ef5401cbf55847b22cff66f1a",
     "next.interface_text": "d908d4fc458befb235a0bd7ca86aed2c",
-    "next.crashed_text": "1a5c816b3ae08757f8813c2d8774d377"
+    "next.crashed_text": "1a5c816b3ae08757f8813c2d8774d377",
+    "welcome.description": "8d477aec5288af1e4485a5db89e0d7d5",
+    "onboarding.space": "22d586d14a12eac00c712e3ee4bc7d3d",
+    "onboarding.personal": "88464961a843dde894f0174d2877fd96",
+    "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
+    "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -280,7 +286,13 @@
     "metadata.rejected": "5c3de1fb137b370d3b57c7d6877cdf35",
     "metadata.load_failed": "9c4a9bcaa38b080983458a8629480c65",
     "metadata.save_failed": "a12e52958332b1209dc030a3ea323a4c",
-    "metadata.more_on_web": "a6249d81ac836cc3b2d01cff8cc8a2c8"
+    "metadata.more_on_web": "a6249d81ac836cc3b2d01cff8cc8a2c8",
+    "welcome.description": "8d477aec5288af1e4485a5db89e0d7d5",
+    "onboarding.space": "22d586d14a12eac00c712e3ee4bc7d3d",
+    "onboarding.personal": "88464961a843dde894f0174d2877fd96",
+    "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
+    "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -414,6 +426,12 @@
     "metadata.rejected": "5c3de1fb137b370d3b57c7d6877cdf35",
     "metadata.load_failed": "9c4a9bcaa38b080983458a8629480c65",
     "metadata.save_failed": "a12e52958332b1209dc030a3ea323a4c",
-    "metadata.more_on_web": "a6249d81ac836cc3b2d01cff8cc8a2c8"
+    "metadata.more_on_web": "a6249d81ac836cc3b2d01cff8cc8a2c8",
+    "welcome.description": "8d477aec5288af1e4485a5db89e0d7d5",
+    "onboarding.space": "22d586d14a12eac00c712e3ee4bc7d3d",
+    "onboarding.personal": "88464961a843dde894f0174d2877fd96",
+    "onboarding.shared": "e3cfa157297f7cf9852d7e290da2ef7d",
+    "onboarding.space_name": "291ceb8ab02c438f300d5bc4396bfc5b",
+    "next.ask_paused": "01ff73105cdc0b46a692a917c686f7c3"
   }
 }

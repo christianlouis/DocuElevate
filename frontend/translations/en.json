@@ -937,7 +937,7 @@
   "error.500_debug_info": "Show Debug Info",
   "error.500_description": "Our servers encountered a mishap and need a moment.",
   "error.500_heading": "Oops! Something Went Wrong.",
-  "error.500_home": "Go Home",
+  "error.500_home": "Go to the start page",
   "error.500_img_alt": "Illustration of a server error",
   "error.500_message1": "Our servers encountered a mishap and need a moment. Maybe the hamsters spilled their coffee?",
   "error.500_message2": "We're already on it—sorting files, rebooting servers, and recalibrating flux capacitors.",
