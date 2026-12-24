@@ -47,7 +47,7 @@ You do not have to finish; every stack that is in is one less in May.
 |---|---|
 | receipts, statements and lists in one file | [Package for the tax adviser](PaymentsAndReceipts.md#package-for-the-tax-adviser) |
 | receipts in DATEV Unternehmen online | [Receipts for DATEV](DatevExport.md); not yet tested with a real import, so try one month first |
-| receipts in WISO Steuer or Lexware Office | [Receipt inbox by mail](ReceiptInbox.md) |
+| receipts in WISO Steuer, Lexware Office, sevdesk, FastBill or BuchhaltungsButler | [Receipt inbox by mail](ReceiptInbox.md) |
 | paper | [Print a year as a binder](YearBinder.md) |
 
 Ask your adviser which one fits before you prepare a whole year.

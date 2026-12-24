@@ -1,4 +1,4 @@
-"""Receipt inbox by mail (#1649): send confirmed tax receipts to WISO Steuer-Box, Lexware Office and similar inboxes.
+"""Receipt inbox by mail (#1649): send confirmed tax receipts to WISO Steuer-Box, Lexware Office, sevdesk and others.
 
 A mail destination with ``receipt_inbox: true`` in its config sends nothing at intake. A document is sent when one
 of its tax entries is confirmed, once per document and destination, with a telling attachment name built from
@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from email.utils import parseaddr
 from typing import Any
@@ -25,12 +26,57 @@ logger = logging.getLogger(__name__)
 
 CONFIG_KEY = "receipt_inbox"
 PATTERN_KEY = "attachment_name"
+#: Which program the inbox belongs to; only the form uses it, sending is the same for all.
+PROGRAM_KEY = "receipt_program"
 DEFAULT_PATTERN = "{date}_{sender}_{amount}_{category}.pdf"
 PLACEHOLDERS = ("date", "sender", "amount", "category", "year", "title")
 #: Status of a skipped intake delivery; delivery status treats "skipped" as resolved, not failed or waiting.
 SKIPPED_REASON = "Skipped by rule: only confirmed tax receipts go to this receipt inbox"
 #: Most documents one bulk send may queue.
 MAX_BULK = 500
+
+
+def _message_limit(file_bytes: int) -> int:
+    """Return the size of a mail whose Base64 attachment has *file_bytes* (57 bytes become a line of 78)."""
+    return file_bytes * 78 // 57
+
+
+@dataclass(frozen=True)
+class ReceiptProgram:
+    """What the form fills in and explains for one tax or accounting program."""
+
+    key: str
+    label: str
+    help_url: str
+    #: Set when every customer sends to the same address; the program then knows them by the sender.
+    recipient: str = ""
+    recipient_example: str = ""
+    max_message_size_bytes: int | None = None
+
+
+#: Checked against the providers' own help pages on 2026-12-24. Hints: ``integrations.receipt_program_<key>``.
+PROGRAMS = (
+    ReceiptProgram("wiso", "WISO Steuer-Box", "https://www.buhl.de/steuer/so-funktionierts/steuer-box/"),
+    ReceiptProgram(
+        "lexware",
+        "Lexware Office",
+        "https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten",
+    ),
+    ReceiptProgram(
+        "sevdesk",
+        "sevdesk",
+        "https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen",
+        recipient="autobox@sevdesk.email",
+    ),
+    ReceiptProgram("fastbill", "FastBill", "https://support.fastbill.com/hc/de/articles/225474647-Belege-erfassen"),
+    ReceiptProgram(
+        "buchhaltungsbutler",
+        "BuchhaltungsButler",
+        "https://wissen.buchhaltungsbutler.de/hc/de/articles/11443147763101-Belege-hochladen-und-verarbeiten",
+        recipient_example="...@belege.buchhaltungsbutler.de",
+        max_message_size_bytes=_message_limit(10_000_000),
+    ),
+)
 
 _PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
 _UNKNOWN = {"", "unknown", "unbekannt", "none", "null"}
@@ -39,6 +85,16 @@ _UNKNOWN = {"", "unknown", "unbekannt", "none", "null"}
 def is_receipt_inbox(cfg: dict[str, Any] | None) -> bool:
     """Return whether a mail destination config is a receipt inbox."""
     return bool(cfg) and cfg.get(CONFIG_KEY) is True
+
+
+def program_presets() -> list[dict[str, Any]]:
+    """Return the known programs as plain data for the form."""
+    return [{**asdict(program), "hint_key": f"integrations.receipt_program_{program.key}"} for program in PROGRAMS]
+
+
+def valid_program(value: Any) -> bool:
+    """Return whether *value* names a known program (empty: any other program)."""
+    return value in (None, "") or any(value == program.key for program in PROGRAMS)
 
 
 def valid_recipient(value: Any) -> bool:
