@@ -121,6 +121,7 @@ celery.conf.task_routes = {
     "app.tasks.payment_matching.match_payments": {"queue": "document_processor"},
     "app.tasks.bank_consents.*": {"queue": "default"},
     "app.tasks.letters.refresh_letters": {"queue": "upload_maintenance"},
+    "app.tasks.box_sign_in.renew_box_sign_ins": {"queue": "upload_maintenance"},
     # Health checks must remain timely while historical documents drain.
     "app.tasks.monitor_stalled_steps.monitor_stalled_steps": {"queue": "upload_maintenance"},
     "app.tasks.attention_digest.send_attention_digests": {"queue": "upload_maintenance"},

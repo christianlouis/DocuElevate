@@ -36,7 +36,9 @@ PROVIDER_NAMES: dict[str, str] = {
     IntegrationType.GOOGLE_DRIVE: "Google Drive",
     IntegrationType.ONEDRIVE: "OneDrive",
     IntegrationType.SHAREPOINT: "SharePoint",
+    IntegrationType.BOX: "Box",
     IntegrationType.S3: "Amazon S3",
+    IntegrationType.AZURE_STORAGE: "Azure Storage",
     IntegrationType.NEXTCLOUD: "Nextcloud",
     IntegrationType.WEBDAV: "WebDAV",
     IntegrationType.FTP: "FTP",
@@ -129,6 +131,8 @@ def describe_destination(
             url = f"https://drive.google.com/drive/folders/{folder_id}"
     elif itype == IntegrationType.S3:
         segments.insert(0, str(cfg.get("bucket") or ""))
+    elif itype == IntegrationType.AZURE_STORAGE:
+        segments.insert(0, str(cfg.get("container") or ""))
     elif itype == IntegrationType.SHAREPOINT:
         segments.insert(0, str(cfg.get("document_library") or "Documents"))
     elif itype in (IntegrationType.WEBDAV, IntegrationType.NEXTCLOUD, IntegrationType.OUTGOING_WEBHOOK):

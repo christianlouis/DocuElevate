@@ -403,7 +403,7 @@ The page lists what you have set up at the top and the services you can add belo
 3. Open **More settings** for everything optional, such as rules, companion files or size limits.
 4. Click **Test Connection** to check your entries, then **Save**.
 
-You can set up the same service more than once, for example for two accounts. Dropbox, Google Drive and OneDrive ask you to sign in after saving.
+You can set up the same service more than once, for example for two accounts. Dropbox, Google Drive, OneDrive and Box ask you to sign in after saving. Box is listed once the operator has set it up ([guide](BoxSetup.md)); for Azure Storage see [this guide](AzureStorageSetup.md).
 
 **Managing what you have set up:**
 - Below each name you see where the documents go, for example the server and the folder.

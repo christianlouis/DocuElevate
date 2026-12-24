@@ -26,7 +26,20 @@ SIDECAR_FORMAT = 1
 
 #: Destination types that store files in folders and can take a companion file.
 SIDECAR_TYPES: frozenset[str] = frozenset(
-    {"DROPBOX", "WEBDAV", "NEXTCLOUD", "FTP", "SFTP", "RCLONE", "ICLOUD", "S3", "ONEDRIVE", "SHAREPOINT"}
+    {
+        "DROPBOX",
+        "WEBDAV",
+        "NEXTCLOUD",
+        "FTP",
+        "SFTP",
+        "RCLONE",
+        "ICLOUD",
+        "S3",
+        "ONEDRIVE",
+        "SHAREPOINT",
+        "BOX",
+        "AZURE_STORAGE",
+    }
 )
 
 #: Config key of the per-destination switch. Missing means "never decided": off, with a one-time hint.

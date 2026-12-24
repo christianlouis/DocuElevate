@@ -108,7 +108,7 @@ def build_destination_link(itype: str, cfg: dict[str, Any], result: Any) -> str 
     link: Any = None
     if itype == IntegrationType.GOOGLE_DRIVE:
         link = result.get("web_link")
-    elif itype in (IntegrationType.ONEDRIVE, IntegrationType.SHAREPOINT):
+    elif itype in (IntegrationType.ONEDRIVE, IntegrationType.SHAREPOINT, IntegrationType.BOX):
         link = result.get("web_url")
     elif itype == IntegrationType.NOTION:
         link = result.get("notion_url")

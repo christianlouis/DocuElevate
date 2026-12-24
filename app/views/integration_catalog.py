@@ -14,6 +14,7 @@ from typing import Any
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType
+from app.utils.box_client import box_configured
 from app.utils.receipt_inbox import PROGRAMS
 
 #: Order of the groups in the filter; the texts are ``integration_catalog.group_<name>``.
@@ -52,8 +53,11 @@ CATALOG: tuple[CatalogEntry, ...] = (
                  "Google Drive", keywords="gdrive google workspace"),
     CatalogEntry("onedrive", IntegrationType.ONEDRIVE, "cloud", "fab fa-microsoft text-blue-500", "OneDrive",
                  keywords="microsoft 365 office"),
+    CatalogEntry("box", IntegrationType.BOX, "cloud", "fas fa-box text-blue-600", "Box", keywords="box.com"),
     CatalogEntry("s3", IntegrationType.S3, "cloud", "fab fa-aws text-orange-500", "Amazon S3",
                  keywords="aws bucket minio hetzner wasabi backblaze object storage"),
+    CatalogEntry("azure_storage", IntegrationType.AZURE_STORAGE, "cloud", "fas fa-database text-blue-500",
+                 "Azure Storage", keywords="microsoft blob container object storage"),
     CatalogEntry("nextcloud", IntegrationType.NEXTCLOUD, "server", "fas fa-cloud text-blue-500", "Nextcloud",
                  keywords="owncloud"),
     CatalogEntry("webdav", IntegrationType.WEBDAV, "server", "fas fa-globe text-gray-500", "WebDAV",
@@ -83,13 +87,14 @@ CATALOG: tuple[CatalogEntry, ...] = (
 def catalog_for_page(translate: Callable[[str], str]) -> list[dict[str, Any]]:
     """Return the services in the language of the page, sorted by group and then as listed.
 
-    The document search needs an index run by the operator, so it is left out where none is switched on.
+    The document search needs an index and Box an app, both set up by the operator. Without them they are left out.
     """
-    entries = [
-        entry
-        for entry in CATALOG
-        if entry.integration_type != IntegrationType.VECTOR_DATABASE or settings.vector_index_enabled
-    ]
+    missing = set()
+    if not settings.vector_index_enabled:
+        missing.add(IntegrationType.VECTOR_DATABASE)
+    if not box_configured():
+        missing.add(IntegrationType.BOX)
+    entries = [entry for entry in CATALOG if entry.integration_type not in missing]
 
     def text(entry: CatalogEntry, suffix: str = "") -> str:
         found = translate(f"integration_catalog.{entry.text_key or entry.key}{suffix}")

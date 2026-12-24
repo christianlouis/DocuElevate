@@ -28,6 +28,14 @@ GOOGLE_DRIVE
 ONEDRIVE    credentials = {"client_id", "client_secret", "refresh_token"}
             config      = {"folder_path", "tenant_id"}
 
+BOX         credentials = {"refresh_token", "access_token", "expires_at"}; written and
+            renewed only by :mod:`app.utils.box_client`
+            config      = {"folder_path"}
+
+AZURE_STORAGE
+            credentials = {"access_key"}   (account key or shared access signature)
+            config      = {"account_name", "container", "folder_prefix"}
+
 WEBDAV /
 NEXTCLOUD   credentials = {"username", "password"}
             config      = {"url", "folder"}
@@ -72,6 +80,7 @@ from app.tasks.retry_config import UploadTaskWithRetry
 from app.tasks.upload_to_notion import NotionPageCreationUncertain, NotionWorkspaceLimitError, upload_to_notion
 from app.utils import destination_health
 from app.utils.agent_sidecar import SIDECAR_TYPES, sidecar_enabled
+from app.utils.box_client import BoxClient, bound_credentials
 from app.utils.branding import instance_brand
 from app.utils.destination_links import build_destination_link, record_destination_link
 from app.utils.destination_rules import NO_TRIBE_CONSENT, blocking_rule, skip_message, tribe_blocked
@@ -408,6 +417,23 @@ def _upload_onedrive(
 
     logger.info("[%s] OneDrive upload complete: %s/%s", task_id, folder_path, filename)
     return {"status": "Completed", "onedrive_folder": folder_path, "filename": filename, "web_url": web_url}
+
+
+def _upload_box(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
+    """Upload *file_path* to the person's own Box account."""
+    client = BoxClient(creds)
+    file_id = client.upload(client.ensure_folder(cfg.get("folder_path")), file_path)
+    logger.info("[%s] Box upload complete: file %s", task_id, file_id)
+    return {"status": "Completed", "box_file_id": file_id, "web_url": f"https://app.box.com/file/{file_id}"}
+
+
+def _upload_azure_storage(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
+    """Upload *file_path* to a container of an Azure storage account."""
+    from app.utils.azure_storage import upload_file
+
+    name = upload_file(file_path, cfg, creds)
+    logger.info("[%s] Azure Storage upload complete: %s", task_id, name)
+    return {"status": "Completed", "azure_blob": name}
 
 
 def _create_webdav_folders(base_url: str, folder: str, auth: tuple[str, str], verify_ssl: bool) -> None:
@@ -1446,6 +1472,8 @@ _UPLOAD_HANDLERS = {
     IntegrationType.S3: _upload_s3,
     IntegrationType.GOOGLE_DRIVE: _upload_google_drive,
     IntegrationType.ONEDRIVE: _upload_onedrive,
+    IntegrationType.BOX: _upload_box,
+    IntegrationType.AZURE_STORAGE: _upload_azure_storage,
     IntegrationType.WEBDAV: _upload_webdav,
     IntegrationType.NEXTCLOUD: _upload_nextcloud,
     IntegrationType.FTP: _upload_ftp,
@@ -1642,6 +1670,7 @@ def upload_to_user_integration(
             creds: dict[str, Any] = json.loads(raw_creds) if raw_creds else {}
         except json.JSONDecodeError as exc:
             raise ValueError(f"Integration {integration_id} has invalid JSON in credentials: {exc}") from exc
+        creds = bound_credentials(itype, integration_id, creds)
 
         cfg = _effective_size_config(cfg, file_record)
         # Fill folder templates such as /Posteingang/{Eingangsjahr}ff for this file (#1599).

@@ -35,22 +35,29 @@ def test_every_type_with_a_form_is_offered_once_per_key():
 
 @pytest.mark.unit
 @pytest.mark.parametrize("locale", ["en", "de"])
-def test_every_service_has_its_texts(locale):
+def test_every_service_has_its_texts(locale, monkeypatch):
+    for name, value in (("vector_index_enabled", True), ("box_client_id", "app"), ("box_client_secret", "secret")):
+        monkeypatch.setattr(settings, name, value)
     texts = json.loads((_ROOT / f"frontend/translations/{locale}.json").read_text(encoding="utf-8"))
-    for service in catalog_for_page(texts.__getitem__):
+    services = catalog_for_page(texts.__getitem__)
+    assert len(services) == len(CATALOG)
+    for service in services:
         assert service["label"] and service["text"] and service["need"]
     assert all(texts[f"integration_catalog.group_{group}"] for group in GROUPS)
 
 
 @pytest.mark.unit
-def test_document_search_is_offered_only_where_the_operator_runs_an_index(monkeypatch):
+def test_services_that_need_the_operator_are_offered_once_set_up(monkeypatch):
     def keys() -> set[str]:
         return {service["key"] for service in catalog_for_page(str)}
 
     monkeypatch.setattr(settings, "vector_index_enabled", False)
-    assert "vector_database" not in keys()
+    monkeypatch.setattr(settings, "box_client_id", None)
+    assert not {"vector_database", "box"} & keys()
     monkeypatch.setattr(settings, "vector_index_enabled", True)
-    assert "vector_database" in keys()
+    monkeypatch.setattr(settings, "box_client_id", "app")
+    monkeypatch.setattr(settings, "box_client_secret", "secret")
+    assert {"vector_database", "box"} <= keys()
 
 
 @pytest.mark.unit

@@ -368,6 +368,36 @@
           </div>
         </template>
 
+        <!-- Azure Storage fields -->
+        <template x-if="form.integration_type === 'AZURE_STORAGE'">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <div>
+              <label for="azure-account" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("azure_storage.account_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="azure-account" type="text" x-model="form.config.account_name" placeholder="mystorageaccount" pattern="[a-z0-9]{3,24}" required autocapitalize="none" spellcheck="false" aria-describedby="azure-account-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p id="azure-account-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("azure_storage.account_hint") }}</p>
+            </div>
+            <div>
+              <label for="azure-container" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("azure_storage.container_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="azure-container" type="text" x-model="form.config.container" placeholder="documents" required autocapitalize="none" spellcheck="false" aria-describedby="azure-container-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p id="azure-container-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("azure_storage.container_hint") }}</p>
+            </div>
+            <div>
+              <label for="azure-prefix" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
+              <input id="azure-prefix" type="text" x-model="form.config.folder_prefix" placeholder="documents" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              {% with field="form.config.folder_prefix" %}{% include "components/folder_template_help.html" %}{% endwith %}
+            </div>
+            <div>
+              <label for="azure-key" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("azure_storage.access_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="azure-key" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.access_key" :required="!editingIntegration" autocomplete="off" aria-describedby="azure-key-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p id="azure-key-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("azure_storage.access_hint") }} <span x-show="editingIntegration">{{ _("azure_storage.access_keep") }}</span></p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+              <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              {{ _("integrations.show_secrets") }}
+            </label>
+          </div>
+        </template>
+
         <!-- WebDAV / Nextcloud fields -->
         <template x-if="form.integration_type === 'WEBDAV' || form.integration_type === 'NEXTCLOUD'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
@@ -428,8 +458,8 @@
           </div>
         </template>
 
-        <!-- Dropbox / Google Drive / OneDrive (OAuth) fields -->
-        <template x-if="form.integration_type === 'DROPBOX' || form.integration_type === 'GOOGLE_DRIVE' || form.integration_type === 'ONEDRIVE'">
+        <!-- Dropbox / Google Drive / OneDrive / Box (OAuth) fields -->
+        <template x-if="isOAuthDestination()">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
             <template x-if="form.integration_type === 'DROPBOX'">
               <div>
@@ -438,7 +468,7 @@
                 {% with field="form.config.folder" %}{% include "components/folder_template_help.html" %}{% endwith %}
               </div>
             </template>
-            <template x-if="form.integration_type === 'ONEDRIVE'">
+            <template x-if="form.integration_type === 'ONEDRIVE' || form.integration_type === 'BOX'">
               <div>
                 <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
                 <input id="oauth-folder" type="text" x-model="form.config.folder_path" placeholder="/DocuElevate" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
@@ -1320,7 +1350,7 @@ const webhookI18n = {
   resendDone: {{ _("outgoing_webhook.resend_done") | tojson }},
   actionFailed: {{ _("outgoing_webhook.action_failed") | tojson }}
 };
-const FOLDER_CHECK_TYPES = ['DROPBOX', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'S3', 'SFTP'];
+const FOLDER_CHECK_TYPES = ['DROPBOX', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'S3', 'SFTP', 'BOX', 'AZURE_STORAGE'];
 const integrationI18n = {
   setUp: {{ _("integration_catalog.set_up_name", name="__name__") | tojson }},
   unchanged: {{ _("integration_catalog.unchanged") | tojson }},
@@ -1370,7 +1400,7 @@ const integrationI18n = {
 function integrationsDashboard() {
   const DEFAULT_STORAGE_PATH = {{ default_storage_path | tojson }};
   // Destinations that can take an agent-readable companion file next to each PDF (#1578).
-  const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT'];
+  const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT', 'BOX', 'AZURE_STORAGE'];
   // Default attachment name of a receipt inbox (#1649).
   const RECEIPT_PATTERN = '{date}_{sender}_{amount}_{category}.pdf';
   const RECEIPT_PROGRAMS = {{ receipt_programs | tojson }};
@@ -1378,8 +1408,8 @@ function integrationsDashboard() {
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
   const CATALOG = {{ catalog | tojson }};
-  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS', 'OUTGOING_WEBHOOK']);
-  const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE']);
+  const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX', 'AZURE_STORAGE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS', 'OUTGOING_WEBHOOK']);
+  const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX']);
 
   const TYPE_LABELS = {
     IMAP: {{ _("integration_catalog.imap_label") | tojson }},
@@ -1390,6 +1420,8 @@ function integrationsDashboard() {
     DROPBOX: 'Dropbox',
     GOOGLE_DRIVE: 'Google Drive',
     ONEDRIVE: 'OneDrive',
+    BOX: 'Box',
+    AZURE_STORAGE: 'Azure Storage',
     WEBDAV: 'WebDAV',
     NEXTCLOUD: 'Nextcloud',
     FTP: 'FTP',
@@ -1543,11 +1575,13 @@ function integrationsDashboard() {
     },
 
     isOAuthType(intg) {
-      // Direct OAuth types: DROPBOX, GOOGLE_DRIVE, ONEDRIVE
+      // Direct OAuth types: DROPBOX, GOOGLE_DRIVE, ONEDRIVE, BOX
       if (OAUTH_TYPES.has(intg.integration_type)) return true;
       // WATCH_FOLDER with an OAuth-backed source type
       return this._watchFolderOAuthSource(intg) !== null;
     },
+
+    isOAuthDestination() { return OAUTH_TYPES.has(this.form.integration_type); },
 
     // The folder is chosen in the connected account itself (#1040).
     canChooseFolder(intg) {
@@ -1556,7 +1590,7 @@ function integrationsDashboard() {
 
     cloudText(text) {
       const src = this._watchFolderOAuthSource(this.form) || this.form.integration_type.toLowerCase();
-      const names = { dropbox: 'Dropbox', google_drive: 'Google Drive', onedrive: 'OneDrive' };
+      const names = { dropbox: 'Dropbox', google_drive: 'Google Drive', onedrive: 'OneDrive', box: 'Box' };
       return text.replace('__PROVIDER__', names[src] || '');
     },
 
@@ -1581,6 +1615,7 @@ function integrationsDashboard() {
       if (t === 'DROPBOX') return '/dropbox-setup';
       if (t === 'GOOGLE_DRIVE') return '/google-drive-setup';
       if (t === 'ONEDRIVE') return '/onedrive-setup';
+      if (t === 'BOX') return '/box-setup';
       const src = this._watchFolderOAuthSource(intg);
       if (src === 'dropbox') return '/dropbox-setup';
       if (src === 'onedrive') return '/onedrive-setup';
@@ -1683,6 +1718,9 @@ function integrationsDashboard() {
       } else if (this.form.integration_type === 'S3') {
         this.form.config = { bucket: '', region: 'us-east-1', folder_prefix: DEFAULT_STORAGE_PATH.replace(/^\//, '') + '/', endpoint_url: '' };
         this.form.credentials = { access_key_id: '', secret_access_key: '' };
+      } else if (this.form.integration_type === 'AZURE_STORAGE') {
+        this.form.config = { account_name: '', container: '', folder_prefix: DEFAULT_STORAGE_PATH.replace(/^\//, '') };
+        this.form.credentials = { access_key: '' };
       } else if (this.form.integration_type === 'WEBDAV' || this.form.integration_type === 'NEXTCLOUD') {
         this.form.config = { url: '', folder: DEFAULT_STORAGE_PATH };
         this.form.credentials = { username: '', password: '' };
@@ -1694,6 +1732,7 @@ function integrationsDashboard() {
         this.form.config = {
           DROPBOX: { folder: DEFAULT_STORAGE_PATH },
           ONEDRIVE: { folder_path: DEFAULT_STORAGE_PATH },
+          BOX: { folder_path: DEFAULT_STORAGE_PATH },
           GOOGLE_DRIVE: { folder_id: '' },
         }[this.form.integration_type];
         this.form.credentials = {};
@@ -2128,7 +2167,7 @@ function integrationsDashboard() {
           payload.credentials = null;
         }
         // Test with the stored password when the form does not hold a new one.
-        if (['FTP', 'SFTP'].includes(this.form.integration_type) && saved?.has_credentials &&
+        if (['FTP', 'SFTP', 'AZURE_STORAGE'].includes(this.form.integration_type) && saved?.has_credentials &&
             !Object.values(this.form.credentials).some(Boolean)) {
           payload.integration_id = saved.id;
           payload.credentials = null;
