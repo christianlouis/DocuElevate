@@ -446,6 +446,28 @@ class TestBackupTaskHelpers:
         assert (tmp_path / "backup_hourly_new.db.gz").exists()
         assert (tmp_path / "backup_daily_new.db.gz").exists()
 
+    def test_backup_without_a_time_is_never_the_newest(self, db_session):
+        """PostgreSQL sorts NULL first when descending, SQLite last, so the order names the case itself."""
+        from sqlalchemy.dialects import postgresql
+
+        for number, created in enumerate((None, datetime(2026, 12, 24, tzinfo=timezone.utc), None), start=1):
+            db_session.add(
+                BackupRecord(id=number, filename=str(number), backup_type="hourly", status="ok", created_at=created)
+            )
+        db_session.commit()
+        db_session.query(BackupRecord).filter(BackupRecord.id != 2).update({"created_at": None})
+
+        query = db_session.query(BackupRecord.id).order_by(*BackupRecord.newest_first())
+        assert [row.id for row in query] == [2, 3, 1]
+        sql = str(query.statement.compile(dialect=postgresql.dialect()))
+        assert "ORDER BY backup_records.created_at IS NULL, backup_records.created_at DESC" in sql
+
+    def test_nothing_sorts_backups_by_their_bare_time(self):
+        """One forgotten place is enough to delete fresh backups again."""
+        app_folder = Path(__file__).parents[1] / "app"
+        found = [path.name for path in app_folder.rglob("*.py") if "BackupRecord.created_at.desc()" in path.read_text()]
+        assert found == []
+
     def test_storage_budget_refuses_to_delete_last_snapshot_per_tier(self, tmp_path, db_session):
         """Capacity failure is explicit when only protected recovery points remain."""
         from app.tasks.backup_tasks import _apply_storage_budget
