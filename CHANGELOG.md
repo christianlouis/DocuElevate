@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.24 (2026-12-24)
+
+### Features
+
+- **mail**: Receive documents by mail through Cloudflare Email Workers
+  ([#1881](https://github.com/christianlouis/DocuElevate/pull/1881),
+  [`dc4fd71`](https://github.com/christianlouis/DocuElevate/commit/dc4fd71381933d4bd32159364d1ea690bc60e4a4))
+
+
 ## v0.276.23 (2026-12-24)
 
 ### Bug Fixes
