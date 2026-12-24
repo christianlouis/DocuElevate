@@ -1,9 +1,11 @@
 {# Open questions as cards: one question, what is known, two to four answers with what each does, one of them maybe
    recommended with a reason. Used by both interfaces, so it brings its own styles (decision-cards.css) and script
-   (decision-cards.js). Context: app/views/decisions.py. #}
+   (decision-cards.js). A card with card.rows stands for many similar questions (#1931). Context: app/views/decisions.py. #}
 <div class="decisions" id="decisions" data-total="{{ total }}" data-left="{{ _('decision_cards.left') }}" data-left-one="{{ _('decision_cards.left_one') }}"
      data-chosen="{{ _('decision_cards.chosen') }}" data-skipped="{{ _('decision_cards.skipped') }}" data-saving="{{ _('decision_cards.saving') }}"
-     data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}">
+     data-settled="{{ _('decision_cards.settled') }}" data-failed="{{ _('decision_cards.failed') }}"
+     data-ticked="{{ _('decision_cards.group.ticked') }}" data-sending="{{ _('decision_cards.group.sending') }}" data-not-ticked="{{ _('decision_cards.group.not_ticked') }}"
+     data-still-open="{{ _('decision_cards.group.still_open') }}" data-stays-answered="{{ _('decision_cards.group.stays_answered') }}" data-undo-failed="{{ _('decision_cards.group.undo_failed') }}">
   <header class="decisions-head">
     <h1 tabindex="-1">{{ _("decision_cards.title") }}</h1>
     <p id="decisions-left" role="status">{% if total == 1 %}{{ _("decision_cards.left_one") }}{% elif total %}{{ _("decision_cards.left", count=total) }}{% endif %}</p>
@@ -12,7 +14,7 @@
 
   {% for card in cards %}
   {% set id = "decision-" ~ card.id %}
-  <article class="decision" data-item="{{ card.id }}" aria-labelledby="{{ id }}">
+  <article class="decision" {% if card.rows %}data-group{% else %}data-item="{{ card.id }}"{% endif %} aria-labelledby="{{ id }}">
     <div class="decision-open">
       <div class="decision-top">
         <div class="decision-words">
@@ -28,6 +30,24 @@
         <a class="decision-page" href="{{ card.look }}" tabindex="-1" aria-hidden="true"><img src="/api/files/{{ card.file_id }}/pages/1/thumbnail?width=240" alt="" width="84" height="119" loading="lazy" decoding="async"></a>
         {% endif %}
       </div>
+
+      {% if card.rows %}
+      <details class="decision-group"{% if card.ticked < card.rows|length %} open{% endif %}>
+        <summary>{{ _("decision_cards.group.ticked", ticked=card.ticked, count=card.rows|length) }}</summary>
+        <label class="decision-row"><input type="checkbox" data-all><span>{{ _("decision_cards.group.all") }}</span></label>
+        <ul>
+          {% for row in card.rows %}
+          <li>
+            <label class="decision-row"><input type="checkbox" value="{{ row.id }}" autocomplete="off"{% if row.ticked %} checked{% endif %}>
+              <span><span class="decision-title">{{ row.title }}</span>
+                {% if row.background %}<span class="decision-effect">{{ row.background }}</span>{% endif %}
+                {% if row.note %}<span class="decision-effect">{{ row.note }}</span>{% endif %}</span></label>
+            <a class="decision-link" href="{{ row.look }}" aria-label="{{ _('decision_cards.group.look', title=row.title) }}">{{ _("decision_cards.group.look_short") }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
 
       <ul class="decision-options">
         {% for option in card.options %}
@@ -64,7 +84,8 @@
 
     <div class="decision-done" hidden>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
-      <div><p class="decision-was">{{ card.question }}</p><p class="decision-choice"></p><p class="decision-result" role="status"></p></div>
+      <div><p class="decision-was">{{ card.question }}</p><p class="decision-choice"></p><p class="decision-result" role="status"></p>
+        {% if card.rows %}<div class="decision-rest" hidden><p class="decision-rest-words"></p><ul class="decision-rest-list"></ul></div><p class="decision-unticked" hidden></p>{% endif %}</div>
       <button type="button" data-undo>{{ _("decision_cards.undo") }}</button>
     </div>
   </article>

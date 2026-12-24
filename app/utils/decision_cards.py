@@ -89,22 +89,39 @@ def _amount(cents: Any, currency: Any, locale: str | None) -> str | None:
     return f"{format_number(cents / 100, locale or 'en')} {currency or 'EUR'}"
 
 
+def sender_of(record: Any) -> str | None:
+    """Return who sent the document, from its stored details."""
+    details = metadata_of(record)
+    return clean_value(details.get("absender")) or clean_value(details.get("sender"))
+
+
+def _pending_reasons(db: Session, file_ids: list[int]) -> dict[int, set[str]]:
+    """Return why each document waits for a check."""
+    reasons: dict[int, set[str]] = {}
+    for row in db.query(DocumentReviewItem.file_id, DocumentReviewItem.reason).filter(
+        DocumentReviewItem.file_id.in_(file_ids), DocumentReviewItem.status == "pending"
+    ):
+        reasons.setdefault(int(row.file_id), set()).add(str(row.reason))
+    return reasons
+
+
 def _review(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
+    reasons = _pending_reasons(db, [int(record.id)]).get(int(record.id), set()) if record is not None else set()
+    return _review_card(record, reasons, locale)
+
+
+def _review_card(record: FileRecord | None, reasons: set[str], locale: str | None) -> CardDetails:
     card = CardDetails(consequences={key: _say(f"review.{key}", locale) for key in ("ok", OPEN_WEB)})
     if record is None:
         return card
     details = metadata_of(record)
-    sender = clean_value(details.get("absender")) or clean_value(details.get("sender"))
+    sender = sender_of(record)
     date = _date(details.get("date"), locale)
     card.background = _line(
         _say("sender", locale, value=sender[:80]) if sender else None,
         _say("date", locale, value=date) if date else None,
         (clean_value(details.get("document_type")) or "")[:60],
     )
-    reasons = {
-        str(row.reason)
-        for row in db.query(DocumentReviewItem.reason).filter_by(file_id=record.id, status="pending").all()
-    }
     missing = (
         "unreadable"
         if REASON_UNREADABLE in reasons
@@ -265,3 +282,16 @@ _BUILDERS = {
 def card_details(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
     """Return the extra words of the card for *item*. The reader must be somebody who may answer it."""
     return _BUILDERS[str(item.kind)](db, item, record, locale)
+
+
+def group_card_details(
+    db: Session, items: list[AttentionItem], records: dict[int, FileRecord], locale: str | None
+) -> list[CardDetails]:
+    """Return the extra words of each of *items*, which are all of one kind, with few queries for many reviews."""
+    if items[0].kind != KIND_REVIEW:
+        return [card_details(db, item, records.get(int(item.file_id or 0)), locale) for item in items]
+    reasons = _pending_reasons(db, list(records))
+    return [
+        _review_card(records.get(file_id), reasons.get(file_id, set()), locale)
+        for file_id in (int(item.file_id or 0) for item in items)
+    ]

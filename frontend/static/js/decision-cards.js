@@ -1,5 +1,6 @@
 // Decision cards (components/decision_cards.html). A tap closes the card and shows the choice. The answer is sent when
 // the time to take it back is over, or when the person leaves the page, because some answers cannot be fetched back.
+// A card for many similar questions sends at once: all of them can be opened again on the server.
 (function () {
   'use strict';
 
@@ -22,21 +23,25 @@
     by('decisions-none').hidden = Boolean(open) || left > 0;
   }
 
-  /** Close the card with the choice on it, or open it again. */
-  function settle(card, settled) {
+  /** Close the card with the choice on it, or open it again. *size* is how many questions that settles or opens. */
+  function settle(card, settled, size = 1) {
     card.classList.toggle('is-settled', settled);
     part(card, 'open').hidden = settled;
     part(card, 'done').hidden = !settled;
-    count(settled ? -1 : 1);
+    count(settled ? -size : size);
   }
 
-  async function post(answer, keepalive) {
+  function request(path, body, keepalive) {
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     if (csrf) headers['X-CSRF-Token'] = csrf;
-    const response = await fetch(`/api/attention/items/${answer.item}/answer`, {
-      method: 'POST', headers, credentials: 'same-origin', keepalive, body: JSON.stringify(answer.body),
+    return fetch(`/api/attention/${path}`, {
+      method: 'POST', headers, credentials: 'same-origin', keepalive, body: JSON.stringify(body),
     });
+  }
+
+  async function post(answer, keepalive) {
+    const response = await request(`items/${answer.item}/answer`, answer.body, keepalive);
     // Settled somewhere else meanwhile, for example in the app: the card is done here as well.
     if (response.status === 404 || response.status === 409) return texts.settled;
     if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
@@ -56,9 +61,7 @@
         return true;
       } catch {
         settle(card, false);
-        const error = part(card, 'error');
-        error.textContent = texts.failed;
-        error.hidden = false;
+        fail(card);
         return false;
       } finally {
         sending.delete(run);
@@ -67,6 +70,119 @@
     sending.add(run);
     return run;
   }
+
+  const focusNext = () => {
+    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) :is(a, h2)');
+    next?.focus({ preventScroll: true });
+  };
+
+  function fail(card) {
+    const error = part(card, 'error');
+    error.textContent = texts.failed;
+    error.hidden = false;
+  }
+
+  // -- many similar questions on one card --------------------------------------
+
+  const boxes = (card) => [...card.querySelectorAll('.decision-group li input')];
+
+  /** Say how many are ticked; without one there is nothing to answer. */
+  function showTicks(card) {
+    const all = boxes(card);
+    const ticked = all.filter((box) => box.checked).length;
+    card.querySelector('.decision-group summary').textContent = texts.ticked.replace('{ticked}', ticked).replace('{count}', all.length);
+    const every = card.querySelector('[data-all]');
+    every.checked = ticked === all.length;
+    every.indeterminate = ticked > 0 && ticked < all.length;
+    card.querySelectorAll('[data-answer]').forEach((button) => { button.disabled = !ticked; });
+  }
+
+  /** Name the questions the server did not change. */
+  function showRest(card, words, failed) {
+    const rest = part(card, 'rest');
+    rest.hidden = !failed.length;
+    rest.querySelector('p').textContent = words;
+    rest.querySelector('ul').replaceChildren(...failed.map(({ id, title }) => {
+      const line = document.createElement('li');
+      const row = boxes(card).find((box) => box.value === String(id))?.closest('li');
+      line.textContent = title || row?.querySelector('.decision-title').textContent || '';
+      return line;
+    }));
+  }
+
+  /** Run *work* for a card so that links wait for it. Resolves to whether it worked. */
+  function track(work) {
+    const run = work().then(() => true, () => false).finally(() => sending.delete(run));
+    sending.add(run);
+    return run;
+  }
+
+  async function sendGroup(path, body) {
+    const response = await request(`item-groups/${path}`, body, true);
+    if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+    return response.json();
+  }
+
+  async function chooseGroup(card, answerKey, words) {
+    const ids = boxes(card).filter((box) => box.checked).map((box) => Number(box.value));
+    if (!ids.length || card.classList.contains('is-settled')) return;
+    const undo = card.querySelector('[data-undo]');
+    const unticked = part(card, 'unticked');
+    const open = boxes(card).length - ids.length;
+    undo.hidden = true;
+    part(card, 'error').hidden = true;
+    part(card, 'choice').textContent = words;
+    part(card, 'result').textContent = texts.sending;
+    unticked.textContent = texts.notTicked.replace('{count}', open);
+    unticked.hidden = !open;
+    showRest(card, '', []);
+    settle(card, true, ids.length);
+    focusNext();
+    const worked = await track(async () => {
+      const answer = await sendGroup('answer', { item_ids: ids, answer_key: answerKey });
+      card.answered = answer.done;
+      card.gone = answer.settled;
+      part(card, 'result').textContent = answer.confirmation;
+      showRest(card, texts.stillOpen, answer.failed);
+      undo.hidden = !answer.done.length;
+      count(answer.failed.length);
+    });
+    if (worked) return;
+    settle(card, false, ids.length);
+    fail(card);
+  }
+
+  async function takeGroupBack(card) {
+    const undo = card.querySelector('[data-undo]');
+    undo.disabled = true;
+    const worked = await track(async () => {
+      const answer = await sendGroup('undo', { item_ids: card.answered });
+      part(card, 'result').textContent = answer.confirmation;
+      showRest(card, texts.staysAnswered, answer.failed);
+      if (!answer.done.length) {
+        undo.hidden = true;
+        return;
+      }
+      // What stays answered is no longer part of the card.
+      const gone = new Set([...card.gone, ...card.answered.filter((id) => !answer.done.includes(id))].map(String));
+      boxes(card).forEach((box) => { if (gone.has(box.value)) box.closest('li').remove(); });
+      settle(card, false, answer.done.length);
+      showTicks(card);
+      card.querySelector('h2').focus({ preventScroll: true });
+    });
+    undo.disabled = false;
+    if (!worked) part(card, 'result').textContent = texts.undoFailed;
+  }
+
+  page.addEventListener('change', (event) => {
+    const card = event.target.closest('[data-group]');
+    if (!card || event.target.type !== 'checkbox') return;
+    if ('all' in event.target.dataset) boxes(card).forEach((box) => { box.checked = event.target.checked; });
+    showTicks(card);
+  });
+  page.querySelectorAll('[data-group]').forEach(showTicks);
+
+  // -- one question on one card ------------------------------------------------
 
   function choose(card, body, words) {
     if (card.classList.contains('is-settled')) return;
@@ -84,8 +200,7 @@
     answer.timer = setTimeout(due, UNDO_MS);
     waiting.set(card, answer);
     settle(card, true);
-    const next = page.querySelector('.decision:not(.is-settled) h2') || page.querySelector('.decisions-end:not([hidden]) :is(a, h2)');
-    next?.focus({ preventScroll: true });
+    focusNext();
   }
 
   function takeBack(card) {
@@ -101,10 +216,13 @@
     const button = event.target.closest('button');
     const card = button?.closest('.decision');
     if (!card) return;
-    if ('undo' in button.dataset) takeBack(card);
+    const group = 'group' in card.dataset;
+    if ('undo' in button.dataset) (group ? takeGroupBack : takeBack)(card);
     else if (button.dataset.answer) {
       const pattern = 'skip' in button.dataset ? texts.skipped : texts.chosen;
-      choose(card, { answer_key: button.dataset.answer }, pattern.replace('{answer}', () => button.dataset.label));
+      const words = pattern.replace('{answer}', () => button.dataset.label);
+      if (group) chooseGroup(card, button.dataset.answer, words);
+      else choose(card, { answer_key: button.dataset.answer }, words);
     }
   });
 

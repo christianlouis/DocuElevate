@@ -51,6 +51,20 @@ html.dark .decisions {
 .decisions .decision-why { margin-top: 12px; font-size: 15px; overflow-wrap: anywhere; }
 .decision-why strong { color: var(--d-ink); }
 
+.decision-group { margin-bottom: 14px; }
+.decision-group summary { min-height: 44px; padding: 10px 0; color: var(--d-link); font-weight: 600; cursor: pointer; }
+.decision-group ul { overflow-y: auto; max-height: 420px; margin: 0; padding: 0; border-top: 1.5px solid var(--d-line); list-style: none; }
+.decision-group li { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--d-line); }
+.decisions .decision-row { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; min-height: 44px; margin: 0; padding: 10px 4px; color: var(--d-ink); font-size: 16px; font-weight: 400; cursor: pointer; }
+.decisions .decision-row input { flex: none; width: 22px; min-height: 0; height: 22px; margin: 0; accent-color: var(--d-fill); }
+.decision-row input:focus-visible { outline: 3px solid var(--d-link); outline-offset: 2px; }
+.decision-row > span { min-width: 0; overflow-wrap: anywhere; }
+.decision-title { display: block; font-weight: 600; }
+.decision-group .decision-link { flex: none; }
+.decision-option:disabled, .decision-skip button:disabled { opacity: .5; cursor: not-allowed; }
+.decision-rest { margin-top: 6px; }
+.decision-rest ul { overflow-y: auto; max-height: 200px; margin: 4px 0 0; padding-left: 20px; color: var(--d-ink); font-size: 15px; list-style: disc; overflow-wrap: anywhere; }
+
 .decision-own { margin-top: 8px; }
 .decision-own summary { display: flex; align-items: center; min-height: 44px; color: var(--d-link); font-weight: 600; cursor: pointer; }
 .decision-own label { display: block; margin: 0 0 6px; color: var(--d-muted); font-size: 15px; }

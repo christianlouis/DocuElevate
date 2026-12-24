@@ -262,7 +262,8 @@ def _state(db, item_id: int) -> tuple:
 
 
 def test_an_answer_can_be_taken_back_and_is_sent_after_that(visit, db_session):
-    first, second = _review(db_session).id, _review(db_session, "Second").id
+    first = _review(db_session).id
+    second = _review(db_session, "Second", details={**DETAILS, "absender": "Somebody else"}).id  # not one group
     page = visit()
     card = page.locator(f'[data-item="{first}"]')
     card.locator('[data-answer="ok"]').click()
