@@ -10,11 +10,11 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { themed, useColors } from "../context/BrandContext";
 import { ChoiceRow } from "../components/FormControls";
 import { useInterface } from "../context/InterfaceContext";
 import { t, useLocale } from "../i18n";
@@ -22,7 +22,7 @@ import api from "../services/api";
 import { UNDO_MS } from "../utils/pendingAnswer";
 import { answers, listenForFailures, type Answer } from "./answers";
 import type { Mark, PageQuestion, Person, Question, QuestionsData, WhoQuestion } from "./types";
-import { Button, counted, guarded, LoadError, Loading, palette, Paper, personColor, useScreenData } from "./ui";
+import { Button, counted, guarded, LoadError, Loading, Paper, personColor, useScreenData } from "./ui";
 
 function headingOf(question: Question): string {
   if (question.kind === "who") return t("next.ask_assign_person");
@@ -42,6 +42,8 @@ function AskScreen() {
 }
 
 function Questions({ data, reload }: { data: QuestionsData; reload: () => Promise<void> }) {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { home } = useInterface();
   const insets = useSafeAreaInsets();
@@ -211,6 +213,7 @@ function OpenLetter({ fileId, children }: { fileId: number; children: React.Reac
 }
 
 function WhoDesk({ question }: { question: WhoQuestion }) {
+  const styles = useStyles();
   const [mark, setMark] = useState<Mark | null>(null);
   const printed = question.reasons.some((reason) => reason.value);
   useEffect(() => {
@@ -242,6 +245,7 @@ function WhoDesk({ question }: { question: WhoQuestion }) {
 
 /** The gap lies between the pages next to it; when nobody knows where it is, after the first ones. */
 function PageDesk({ question }: { question: PageQuestion }) {
+  const styles = useStyles();
   const { pages, missing_page: missing, file_id: fileId } = question;
   const place = missing ? Math.min(missing, pages + 1) : Math.min(pages, 2) + 1;
   const before = place > 1 ? place - 1 : null;
@@ -277,6 +281,8 @@ function Word({ text, label, color, size, onPress }: {
   size: number;
   onPress: () => void;
 }) {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const { paper, ink } = color ? personColor(color) : { paper: palette.yellow, ink: palette.ink };
   return (
     <Pressable style={styles.word} onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? text}>
@@ -298,6 +304,7 @@ function WhoAnswers({ question, give, openOthers }: {
   give: (question: WhoQuestion, people: Person[]) => void;
   openOthers: () => void;
 }) {
+  const styles = useStyles();
   const shown = question.likely.length ? question.likely : question.members;
   const why = question.reasons.map((one) => t(`next.why_${one.signal}`, { value: one.value, name: one.name }));
   const longest = Math.max(...shown.map((person) => person.name.length), 0);
@@ -331,6 +338,7 @@ function Others({ question, close, give }: {
   close: () => void;
   give: (people: Person[], everyone: boolean) => void;
 }) {
+  const styles = useStyles();
   // In the order of the taps: the letter belongs to the first person.
   const [chosen, setChosen] = useState<Person[]>([]);
   const insets = useSafeAreaInsets();
@@ -364,7 +372,7 @@ function Others({ question, close, give }: {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ next: palette }) => ({
   screen: { flex: 1, backgroundColor: "#fff" },
   content: { paddingBottom: 120 },
   desk: { height: 300, backgroundColor: palette.yellow, alignItems: "center", overflow: "hidden", paddingTop: 18 },
@@ -415,6 +423,6 @@ const styles = StyleSheet.create({
   sheet: { gap: 12, padding: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26, backgroundColor: "#fff" },
   sheetTitle: { color: palette.ink, fontSize: 24, fontWeight: "700", letterSpacing: -0.6 },
   people: { maxHeight: 300 },
-});
+}));
 
 export default guarded("ask", AskScreen);

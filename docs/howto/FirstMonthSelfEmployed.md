@@ -23,6 +23,8 @@ your DocuElevate.
 
 - File one statement of each account you use for your work, then let DocuElevate
   [learn your accounts](AccountsList.md) from them. Mark which accounts are for business.
+  An account that calls itself "Geschäftskonto" in the statement is suggested as one. Confirming an account reads its
+  filed statements, scanned ones too.
 - Get the transactions in: from the statement PDFs or a CSV file ([how](BankLines.md)), or directly
   [from the bank](BankConnections.md). DocuElevate only reads from the bank.
 

@@ -2,7 +2,7 @@
 
 DocuElevate can appear under your own name, with your logo, your colours and your font. The operator sets the look of
 the whole installation. The admins of a Tribe can give their Tribe a look of its own on top of it; other Tribes do not
-notice. Both work in the classic and in the new interface, in light and dark mode, and in the mails.
+notice. Both work in the classic and in the new interface, in light and dark mode, in the mails and in the iPhone app.
 
 ## Where to set it
 
@@ -42,6 +42,16 @@ Tribes".
 While an own colour, font or corner style is set, the design under **Account → Profile** cannot be chosen. Light and dark
 can.
 
+## In the iPhone app
+
+After signing in, the app shows the name, the logo and the colours of the person's look: in the header, on the profile
+page, on buttons and links and in its texts. It follows the Tribe chosen in the app. Push notifications start with the
+name, for example "Acme Archive: Documents need you"; they follow the Tribe chosen for the account.
+
+The app keeps the look on the phone, so it is there without a connection, and removes it at sign-out. The sign-in screens
+always show DocuElevate, because the app does not know yet who is signing in. The icon and the name on the home screen,
+the share extension and the fonts and corners of the app also stay, because they are part of the app itself.
+
 ## People who are not signed in
 
 Visitors see the operator's look. The operator can allow **Show it to people who are not signed in**. Then a Tribe's look
@@ -57,7 +67,7 @@ Tribes on your installation.
 ## What stays
 
 - The links to the licence and the attributions, and the pages about the DocuElevate project itself.
-- The iPhone app and the browser extension keep the DocuElevate look.
+- The browser extension keeps the DocuElevate look, and so does everything around the iPhone app that is named above.
 - The setting `UI_THEME` still decides the look where no own colours are set.
 
 ## For developers
@@ -68,5 +78,8 @@ Tribes on your installation.
   id that changes with every upload.
 - API: `/api/admin/branding` and `/api/tribes/{tribe_id}/branding` (`GET`, `PUT`, `POST …/preview`,
   `POST` and `DELETE …/files/{logo|logo_dark|icon|font}`).
+- `GET /api/branding` answers `name`, `logo_url` and `colors` for the signed-in person, each `null` where the built-in look
+  applies. The iPhone app reads it (`mobile/src/context/BrandContext.tsx`). Screens there take their colours from
+  `themed()` or `useColors()` instead of fixed values.
 - Templates use `brand` (`brand.name`, `brand.logo_url`, `brand.themed`) and the filter `brand_title`.
   Use CSS variables instead of fixed colours, and `calc(8px * var(--round, 1))` for corners in the new interface.

@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.61 (2026-12-24)
+
+### Features
+
+- **mobile**: Show the own look of a Tribe and ask for the invitation code
+  ([#1962](https://github.com/christianlouis/DocuElevate/pull/1962),
+  [`ac935b4`](https://github.com/christianlouis/DocuElevate/commit/ac935b46aa336da10e75e94cba9b2f9ef6430c85))
+
+
+## v0.276.60 (2026-12-24)
+
+### Bug Fixes
+
+- **receipts**: Get a mixed stack of receipts through to the tax adviser package
+  ([#1963](https://github.com/christianlouis/DocuElevate/pull/1963),
+  [`93a552b`](https://github.com/christianlouis/DocuElevate/commit/93a552bb97ec9bce247bec569549df77298fbd6b))
+
+
+## v0.276.59 (2026-12-24)
+
+### Features
+
+- **billing**: A free month for recommending DocuElevate, switched off
+  ([#1961](https://github.com/christianlouis/DocuElevate/pull/1961),
+  [`360cdfb`](https://github.com/christianlouis/DocuElevate/commit/360cdfb1b528cf2ee36312333c48912d1d8fc034))
+
+
+## v0.276.58 (2026-12-24)
+
+### Bug Fixes
+
+- **attention**: Count every open question in the daily mail
+  ([#1958](https://github.com/christianlouis/DocuElevate/pull/1958),
+  [`b4e43e9`](https://github.com/christianlouis/DocuElevate/commit/b4e43e9bf7e1b38d2a4c1ff23355d47b6e4dc545))
+
+
 ## v0.276.57 (2026-12-24)
 
 ### Features

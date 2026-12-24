@@ -1,4 +1,4 @@
-/** Colours and shared pieces of the new screens (#1759).  The look follows frontend/static/next/app.css. */
+/** Shared pieces of the new screens (#1759).  Their colours are in src/utils/brand.ts. */
 
 import { Ionicons } from "@expo/vector-icons";
 import * as Sentry from "@sentry/react-native";
@@ -14,6 +14,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { themed, useColors } from "../context/BrandContext";
 import { useTribes } from "../context/TribeContext";
 import { useAuth } from "../context/AuthContext";
 import { interfaceGuard, useInterface } from "../context/InterfaceContext";
@@ -21,20 +22,6 @@ import { t } from "../i18n";
 import api from "../services/api";
 import { ApiError } from "../services/apiError";
 import { userMessage } from "../utils/errors";
-
-export const palette = {
-  ink: "#102543",
-  muted: "#4a5e78",
-  line: "#dce5ef",
-  edge: "#8096b3",
-  pale: "#edf5ff",
-  sky: "#dcf1ff",
-  skyText: "#365575",
-  blue: "#174ed7",
-  yellow: "#ffcc39",
-  danger: "#a3271c",
-  white: "#ffffff",
-};
 
 /** Paper and ink of every person colour; the same values as app/utils/tribe_colors.py, plus the darker inside. */
 const PERSON_COLORS: Record<string, { paper: string; ink: string; inside: string }> = {
@@ -150,6 +137,8 @@ export function useScreenData<Data>(load: () => Promise<Data>) {
 }
 
 export function Loading() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   return (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={palette.blue} accessibilityLabel={t("common.loading")} />
@@ -158,6 +147,7 @@ export function Loading() {
 }
 
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const styles = useStyles();
   return (
     <View style={styles.center}>
       <Text style={styles.errorText}>{message}</Text>
@@ -171,6 +161,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
 // ---------------------------------------------------------------------------
 
 export function Button({ title, onPress, quiet }: { title: string; onPress: () => void; quiet?: boolean }) {
+  const styles = useStyles();
   return (
     <Pressable style={[styles.button, quiet && styles.quiet]} onPress={onPress} accessibilityRole="button">
       <Text style={[styles.buttonText, quiet && styles.quietText]}>{title}</Text>
@@ -179,6 +170,7 @@ export function Button({ title, onPress, quiet }: { title: string; onPress: () =
 }
 
 export function Avatar({ name, color, size = 34 }: { name: string; color: string; size?: number }) {
+  const styles = useStyles();
   const { paper, ink } = personColor(color);
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: paper }]}>
@@ -203,6 +195,7 @@ export function Paper({
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }) {
+  const styles = useStyles();
   const [source, setSource] = useState<{ uri: string; headers: Record<string, string> } | null>(null);
   useEffect(() => {
     let current = true;
@@ -223,6 +216,7 @@ export function Paper({
 
 /** Opens the profile; it stands where the web interface has the account menu. */
 export function ProfileButton() {
+  const styles = useStyles();
   const router = useRouter();
   const { user } = useAuth();
   return (
@@ -238,6 +232,8 @@ export function ProfileButton() {
 }
 
 export function BackButton() {
+  const styles = useStyles();
+  const { next: palette } = useColors();
   const router = useRouter();
   const { home } = useInterface();
   return (
@@ -252,7 +248,7 @@ export function BackButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ next: palette }) => ({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 32, backgroundColor: "#fff" },
   errorText: { color: palette.ink, fontSize: 17, lineHeight: 24, textAlign: "center" },
   button: {
@@ -278,4 +274,4 @@ const styles = StyleSheet.create({
     borderColor: palette.line,
   },
   profile: { minWidth: 44, minHeight: 44, marginHorizontal: 10, alignItems: "center", justifyContent: "center" },
-});
+}));

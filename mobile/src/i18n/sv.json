@@ -178,7 +178,9 @@
     "back_login": "Tillbaka till inloggning",
     "capabilities_failed": "Kunde inte läsa in serverinställningarna. Kontrollera serveradressen och försök igen.",
     "disabled": "Det går inte att registrera sig på den här servern.",
-    "smtp_unavailable": "Det går inte att registrera sig eftersom e-post inte är konfigurerad."
+    "smtp_unavailable": "Det går inte att registrera sig eftersom e-post inte är konfigurerad.",
+    "invite_code": "Inbjudningskod",
+    "invite_code_hint": "Just nu behöver du en kod för att skapa ett konto. Ange den du har fått."
   },
   "onboarding": {
     "title": "Konfigurera ditt konto",

@@ -30,7 +30,7 @@ from app.services import payment_matching as pm
 from app.tasks.payment_matching import match_payments
 from app.utils.encryption import encrypt_value
 from app.utils.learned_identifiers import digest
-from app.utils.payment_rules import Payment, Receipt, match, similar, words
+from app.utils.payment_rules import Payment, Receipt, copies, match, similar, words
 from app.utils.tax_folder import create_export, run_export
 from app.utils.tribe_scope import ensure_document_scope
 from tests.next_pages import signed_in
@@ -126,6 +126,14 @@ class TestRules:
     def test_refused_pairs_do_not_come_back(self):
         receipts = [_receipt(1, "2026-03-01", 4990, names=("Schulze",))]
         assert _result([_pay(7, "2026-03-02", -4990, name="Schulze")], receipts, {(7, 1)}) == []
+
+    def test_second_scan_of_an_invoice_does_not_make_it_doubtful(self):
+        receipts = [_receipt(n, "2026-03-01", 4990, numbers=("RE-2026-0815",)) for n in (1, 2)]
+        assert _result([_pay(7, "2026-03-20", -4990, text="RE-2026-0815")], receipts) == [(7, 1, "reference", True)]
+        assert copies(receipts) == {2: 1}
+        customer = [_receipt(n, "2026-03-01", 4990, numbers=(f"RE-2026-081{n}", "KD-7700451")) for n in (1, 2)]
+        assert copies(customer) == {}  # two invoices for one customer number
+        assert copies([_receipt(n, "2026-03-01", 4990) for n in (1, 2)]) == {}  # two tickets without a number
 
     def test_words(self):
         assert words("Bäcker & Söhne GmbH") == {"baecker", "soehne"}
@@ -292,6 +300,31 @@ class TestMatching:
         assert pm.run(db_session, "alice", int(new.id)) == {"linked": 0, "suggested": 1}
         assert _pairs(db_session, "suggested") == {(tine["missing"].id, new.id)}
 
+    def test_the_last_part_of_a_delivery_finds_the_payment_for_both(self, db_session: Session, tine, tmp_path):
+        paid = _line(db_session, tine["shop"], "2026-09-09", -4539, "Versandhaus Schnell", "Bestellung 302")
+        first = _document(db_session, "alice", tmp_path, "Teil1", "2026-09-04", "Versandhaus Schnell", 2990)
+        assert pm.run(db_session, "alice", int(first.id))["suggested"] == 1  # only the taxi: no sum yet
+        assert paid.id not in {line for line, _ in _pairs(db_session, "suggested")}
+        second = _document(db_session, "alice", tmp_path, "Teil2", "2026-09-05", "Versandhaus Schnell", 1549)
+        pm.run(db_session, "alice", int(second.id))
+        assert {(paid.id, first.id), (paid.id, second.id)} <= _pairs(db_session, "suggested")
+
+    def test_credit_note_that_names_two_numbers(self, db_session: Session, tine, tmp_path):
+        back = _line(db_session, tine["shop"], "2026-09-11", 8900, "Fotoladen", "Gutschrift GS-2026-0091")
+        note = _document(db_session, "alice", tmp_path, "Gutschrift", "2026-09-06", "Fotoladen", 8900,
+                         number="GS-2026-0091; Bezug: RE-2026-0815")  # fmt: skip
+        pm.run(db_session, "alice", int(note.id))
+        assert (back.id, note.id) in _pairs(db_session, "linked")
+
+    def test_receipt_in_another_currency_can_be_chosen(self, db_session: Session, tine, tmp_path):
+        paid = _line(db_session, tine["shop"], "2026-09-17", -4512, "PRESETHUB INC AUSTIN", "USD 49,00")
+        dollars = _document(db_session, "alice", tmp_path, "Presets", "2026-09-16", "PresetHub", 1)
+        db_session.query(TaxItem).filter(TaxItem.file_id == dollars.id).one().amount_cents = None
+        db_session.flush()
+        pm.run(db_session, "alice")
+        assert paid.id not in {line for state in ("linked", "suggested") for line, _ in _pairs(db_session, state)}
+        assert [c["file_id"] for c in pm.candidates(db_session, paid)] == [dollars.id]
+
     def test_undone_links_stay_undone(self, db_session: Session, tine):
         pm.run(db_session, "alice")
         assert pm.undo(db_session, tine["number"]) == 1
@@ -388,6 +421,16 @@ class TestPackage:
         assert {row[2] for row in unpaid[1:]} == {"Barkauf", "Taxi"}
         assert index.count(b"/Type /Page ") == 1
         assert "5 bestätigte geschäftliche Belege, davon 5 als Datei".encode("cp1252") in index  # not the copy
+
+    def test_an_invoice_scanned_twice_is_marked(self, db_session: Session, tine, tmp_path):
+        twin = _document(db_session, "alice", tmp_path, "Nochmal", "2026-03-01", "Fotoladen", 11900,
+                         number="RE-2026-0815")  # fmt: skip
+        pm.run(db_session, "alice")
+        db_session.commit()
+        with self._build(db_session, tmp_path) as archive:
+            rows = {row[2]: row[5] for row in _csv(archive, "Belege_ohne_Zahlung.csv")[1:]}
+        assert rows["Nochmal"] == "Wohl doppelt: Belege/2026-03/Kamera.pdf" and rows["Barkauf"] == ""
+        assert adviser_package.collect(db_session, "alice", 2026).copies == {twin.id: tine["camera"].id}
 
     def test_no_receipt_needed_is_not_missing(self, db_session: Session, tine):
         tine["missing"].no_receipt_needed = True

@@ -105,12 +105,15 @@ def send_push_to_owner(
 ) -> None:
     """Look up all active push tokens for *owner_id* and send them a notification.
 
+    The title starts with the own name of the receiver's instance or Tribe, if there is one.
+
     Nothing is sent to people who switched push off, or during their quiet hours (#1587).
 
     This function is safe to call from Celery task workers.  Database errors
     and push failures are logged but never raised so that the caller task is
     not retried due to a notification failure.
     """
+    from app.utils.branding import brand_for_owner
     from app.utils.notification_plan import may_push
 
     db = SessionLocal()
@@ -127,6 +130,7 @@ def send_push_to_owner(
             .all()
         )
         tokens = [d.push_token for d in devices if d.push_token]
+        brand = brand_for_owner(db, owner_id)
     except Exception:
         logger.exception("Failed to query mobile devices for owner_id=%s", owner_id)
         return
@@ -138,4 +142,6 @@ def send_push_to_owner(
         return
 
     logger.info("Sending push notification to %d device(s) for owner_id=%s", len(tokens), owner_id)
+    if brand.named:
+        title = f"{brand.name}: {title}"
     send_expo_push_notification(tokens=tokens, title=title, body=body, data=data, category_id=category_id)

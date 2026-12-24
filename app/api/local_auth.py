@@ -28,7 +28,7 @@ from app.config import settings
 from app.database import get_db
 from app.middleware.rate_limit import check_auth_rate_limit, require_auth_rate_limit
 from app.models import LocalUser, UserProfile
-from app.services import tribe_invitations
+from app.services import referrals, tribe_invitations
 from app.utils import signup as signup_rules
 from app.utils.branding import register_brand
 from app.utils.i18n import detect_language
@@ -174,6 +174,7 @@ def _signup_page(request: Request, db: Session, problem: str | None = None, stat
         can_sign_up=bool(settings.email_host),
         state="closed" if not is_open else "code" if needs_code else "form",
         code_problem=problem,
+        recommended=referrals.came_through_link(request),
         social_providers=SOCIAL_PROVIDERS if settings.allow_social_signup else {},
     )
     page.status_code = status_code
@@ -343,6 +344,7 @@ async def signup(request: Request, body: SignupBody, db: DbSession) -> dict[str,
             privacy_accepted_at=now,
         )
         db.add(profile)
+        referrals.note_new_account(request, db, str(body.email), str(body.email))
 
         # Flush to the DB so constraint violations (duplicate key etc.) surface NOW,
         # before we attempt to send the email. We do NOT commit yet — the commit only

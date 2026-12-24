@@ -15,12 +15,13 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { BrandMark } from "../components/BrandMark";
+import { themed, useBrand } from "../context/BrandContext";
 import { TribeSelector } from "../components/TribeChoice";
 import { useAuth } from "../context/AuthContext";
 import { useInterface } from "../context/InterfaceContext";
@@ -33,6 +34,8 @@ import { WEB_LINKS, webUrl } from "../utils/webLinks";
 const DEFAULT_SERVER_URL = "https://app.docuelevate.org";
 
 export default function ProfileScreen() {
+  const styles = useStyles();
+  const { name, logoUri, colors: { accent } } = useBrand();
   const { user, signOut, baseUrl } = useAuth();
   const { lang, setLang } = useLocale();
   const { name: interfaceName, switchable, choose } = useInterface();
@@ -126,6 +129,12 @@ export default function ProfileScreen() {
   return (
     <>
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      {(name || logoUri) && (
+        <View style={styles.brand}>
+          <BrandMark color="#111827" />
+        </View>
+      )}
+
       {/* Avatar + name */}
       <View style={styles.profileCard}>
         {user.avatar_url ? (
@@ -234,7 +243,7 @@ export default function ProfileScreen() {
               value={interfaceName === "next"}
               onValueChange={(value) => void handleInterface(value)}
               disabled={switching}
-              trackColor={{ true: "#1e40af" }}
+              trackColor={{ true: accent }}
               accessibilityLabel={t("next.interface")}
             />
           </View>
@@ -297,7 +306,7 @@ export default function ProfileScreen() {
         </Pressable>
       </View>
 
-      {/* App version */}
+      {/* App version; the app itself keeps its name, like "About" on the web */}
       <Text
         style={styles.versionText}
         onLongPress={process.env.EXPO_PUBLIC_SENTRY_DSN?.trim() ? sendTestError : undefined}
@@ -320,7 +329,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent, accentTint }) => ({
   scroll: { flex: 1, backgroundColor: "#f9fafb" },
   content: { padding: 20, paddingBottom: 40 },
   center: {
@@ -329,6 +338,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#f9fafb",
   },
+  brand: { alignItems: "center", marginBottom: 16 },
   interfaceRow: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 60, marginTop: 16 },
   interfaceText: { flex: 1 },
   settingHint: { color: "#4b5563", fontSize: 14, lineHeight: 19, marginTop: 2 },
@@ -352,7 +362,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   avatarPlaceholder: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -369,8 +379,8 @@ const styles = StyleSheet.create({
   },
   email: { fontSize: 14, color: "#6b7280", marginBottom: 6 },
   adminBadge: {
-    backgroundColor: "#dbeafe",
-    color: "#1e40af",
+    backgroundColor: accentTint,
+    color: accent,
     fontSize: 11,
     fontWeight: "700",
     paddingHorizontal: 10,
@@ -427,7 +437,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 15,
-    color: "#1e40af",
+    color: accent,
   },
   signOutButton: {
     backgroundColor: "#fee2e2",
@@ -464,7 +474,7 @@ const styles = StyleSheet.create({
   confirmInput: { borderWidth: 1, borderColor: "#d1d5db", borderRadius: 8, padding: 12, marginBottom: 8, minHeight: 48 },
   errorText: { color: "#b91c1c", marginBottom: 10 },
   cancelButton: { alignItems: "center", padding: 14, marginTop: 4, minHeight: 48 },
-  cancelButtonText: { color: "#1e40af", fontSize: 15, fontWeight: "600" },
+  cancelButtonText: { color: accent, fontSize: 15, fontWeight: "600" },
   versionText: {
     fontSize: 12,
     color: "#9ca3af",
@@ -493,8 +503,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   languageChipActive: {
-    backgroundColor: "#dbeafe",
-    borderColor: "#1e40af",
+    backgroundColor: accentTint,
+    borderColor: accent,
   },
   languageChipText: {
     fontSize: 13,
@@ -502,7 +512,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   languageChipTextActive: {
-    color: "#1e40af",
+    color: accent,
     fontWeight: "700",
   },
-});
+}));

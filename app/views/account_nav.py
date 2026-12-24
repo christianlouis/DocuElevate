@@ -43,6 +43,13 @@ def mail_address_available() -> bool:
     return available()
 
 
+def referrals_available() -> bool:
+    """Return whether people can recommend DocuElevate for a free month."""
+    from app.services.referrals import program_open
+
+    return program_open()
+
+
 def logins_available() -> bool:
     """Return whether people can connect a sign-in with Google and the like to their account."""
     from app import auth
@@ -120,6 +127,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
                 enabled=feature_switch("sharing"),
             ),
             AccountNavItem("plan", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
+            AccountNavItem("recommend", "/account/recommend", "fas fa-gift", enabled=referrals_available),
         ),
     ),
     AccountNavGroup(

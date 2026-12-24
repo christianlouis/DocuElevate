@@ -10,6 +10,7 @@ import { AppState } from "react-native";
 import { useLocale } from "../i18n";
 import api from "../services/api";
 import { NO_CHOICE, type TribeChoice } from "../utils/tribes";
+import { useBrand } from "./BrandContext";
 
 interface TribeState extends TribeChoice {
   /** Choose a Tribe, null for all, here and on the web. Throws when the server cannot be reached. */
@@ -22,6 +23,7 @@ const TribeContext = createContext<TribeState>({ ...NO_CHOICE, choose: async () 
 
 export function TribeProvider({ ownerId, children }: { ownerId: string | null; children: React.ReactNode }) {
   const { lang } = useLocale();
+  const { follow } = useBrand();
   const [choice, setChoice] = useState<TribeChoice>(NO_CHOICE);
   // Only the answer to the newest question counts.
   const asked = useRef(0);
@@ -37,20 +39,24 @@ export function TribeProvider({ ownerId, children }: { ownerId: string | null; c
     const question = ++asked.current;
     return api.getTribeChoice(lang).then(
       (answer) => {
-        if (question === asked.current) show(answer);
+        if (question !== asked.current) return;
+        show(answer);
+        follow(answer.chosen?.id ?? null);
       },
       // No connection: what is on the screen stays valid, because every request names it.
       () => undefined
     );
-  }, [ownerId, lang, show]);
+  }, [ownerId, lang, show, follow]);
 
   const choose = useCallback(
     async (id: string | null) => {
       const question = ++asked.current;
       const answer = await api.chooseTribe(id, lang);
-      if (question === asked.current) show(answer);
+      if (question !== asked.current) return;
+      show(answer);
+      follow(answer.chosen?.id ?? null);
     },
-    [lang, show]
+    [lang, show, follow]
   );
 
   useEffect(() => {

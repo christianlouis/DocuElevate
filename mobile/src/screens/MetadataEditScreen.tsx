@@ -10,8 +10,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Sharing from "expo-sharing";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
+import { themed, useColors } from "../context/BrandContext";
 import MetadataForm from "../components/MetadataForm";
 import { ErrorBox, PrimaryButton, colors } from "../components/FormControls";
 import { useAttention } from "../context/AttentionContext";
@@ -23,6 +24,8 @@ import { userMessage } from "../utils/errors";
 import { buildPatch, fieldsFromDocument, isIsoDate, type MetadataFields } from "../utils/metadata";
 
 export default function MetadataEditScreen() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { id, item } = useLocalSearchParams<{ id: string; item?: string }>();
   const router = useRouter();
   const { refresh } = useAttention();
@@ -109,7 +112,7 @@ export default function MetadataEditScreen() {
   if (!fields || !initial) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={accent} />
       </View>
     );
   }
@@ -119,7 +122,7 @@ export default function MetadataEditScreen() {
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Pressable style={styles.back} onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t("common.back")}>
-        <Ionicons name="arrow-back" size={20} color={colors.primary} />
+        <Ionicons name="arrow-back" size={20} color={accent} />
         <Text style={styles.backText}>{itemId ? t("attention.review") : t("metadata.edit")}</Text>
       </Pressable>
       <Text style={styles.fileName} numberOfLines={2}>
@@ -143,7 +146,7 @@ export default function MetadataEditScreen() {
           onPress={() => void Sharing.shareAsync(docUri.uri, { mimeType: docUri.mimeType }).catch(() => undefined)}
           accessibilityRole="button"
         >
-          <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+          <Ionicons name="document-text-outline" size={18} color={accent} />
           <Text style={styles.linkText}>{t("file_detail.open_document")}</Text>
         </Pressable>
       ) : null}
@@ -181,13 +184,13 @@ export default function MetadataEditScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   scroll: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, paddingBottom: 48, gap: 14 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: colors.background },
   errorText: { color: colors.text, fontSize: 15, textAlign: "center", marginBottom: 16 },
   back: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 6 },
-  backText: { fontSize: 15, color: colors.primary, fontWeight: "600" },
+  backText: { fontSize: 15, color: accent, fontWeight: "600" },
   fileName: { fontSize: 13, color: colors.textMuted },
   preview: { height: 280, borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: colors.border },
   webview: { flex: 1 },
@@ -204,5 +207,5 @@ const styles = StyleSheet.create({
   },
   secondaryText: { color: colors.text, fontWeight: "600", fontSize: 16 },
   link: { minHeight: 44, alignItems: "center", justifyContent: "center" },
-  linkText: { color: colors.primary, fontSize: 14, textDecorationLine: "underline" },
-});
+  linkText: { color: accent, fontSize: 14, textDecorationLine: "underline" },
+}));

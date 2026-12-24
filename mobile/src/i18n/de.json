@@ -178,7 +178,9 @@
     "back_login": "Zur Anmeldung",
     "capabilities_failed": "Die Servereinstellungen konnten nicht geladen werden. Prüf die Serveradresse und versuch es erneut.",
     "disabled": "Auf diesem Server kannst du dich nicht registrieren.",
-    "smtp_unavailable": "Die Registrierung ist nicht möglich, weil auf dem Server kein E-Mail-Versand eingerichtet ist."
+    "smtp_unavailable": "Die Registrierung ist nicht möglich, weil auf dem Server kein E-Mail-Versand eingerichtet ist.",
+    "invite_code": "Einladungscode",
+    "invite_code_hint": "Für ein neues Konto brauchst du zurzeit einen Einladungscode. Gib den Code ein, den du bekommen hast."
   },
   "onboarding": {
     "title": "Dein Konto einrichten",

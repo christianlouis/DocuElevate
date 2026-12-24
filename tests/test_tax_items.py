@@ -71,6 +71,14 @@ def test_parse_ignores_newsletters_and_bad_amounts() -> None:
     assert parse_tax(_raw(amount_cents=-5), today=TODAY)["amount_cents"] is None
 
 
+def test_parse_purpose_and_statements() -> None:
+    assert parse_tax(_raw(category="travel", purpose="business"), today=TODAY)["purpose"] == "business"
+    assert parse_tax(_raw(purpose="rental"), today=TODAY)["purpose"] is None  # only the person knows the property
+    statement = {"kommunikationsart": "Kontoauszug"}
+    assert parse_tax(_raw(category="business_expense"), statement, TODAY) is None
+    assert parse_tax(_raw(category="capital_income"), statement, TODAY) is not None
+
+
 def test_certain_documents_are_confirmed_and_others_only_suggested(db_session: Session) -> None:
     record = _file(db_session)
     replace_ai_items(db_session, record, parse_tax(_raw(), today=TODAY), {"document_type": "Invoice"})

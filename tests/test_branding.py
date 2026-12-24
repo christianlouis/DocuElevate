@@ -13,9 +13,20 @@ import pytest
 from itsdangerous import TimestampSigner
 from PIL import Image
 
+from app.api.api_tokens import hash_token
 from app.config import settings
-from app.models import Branding, BrandingFile, Tenant, Tribe, TribeInvitation, TribeMembership, UserProfile
-from app.utils import branding
+from app.models import (
+    ApiToken,
+    Branding,
+    BrandingFile,
+    MobileDevice,
+    Tenant,
+    Tribe,
+    TribeInvitation,
+    TribeMembership,
+    UserProfile,
+)
+from app.utils import branding, push_notification
 from app.utils.brand_colors import color_variables, contrast, is_readable, readable
 from app.utils.branding import Look, load_brand, make_brand
 from app.utils.product_name import current_name, rename, rename_title
@@ -479,3 +490,76 @@ class TestMails:
         db_session.commit()
         name = "Acme Archive" if public else "DocuElevate"
         assert self._send("New@example.com")[0]["Subject"] == f"Your {name} account"
+
+
+@pytest.mark.integration
+class TestApp:
+    """The look in the iPhone app and in its notifications (#1928)."""
+
+    NOTHING = {"name": None, "logo_url": None, "colors": None}
+
+    @pytest.fixture(autouse=True)
+    def _own_look(self, client, db_session, tribes, monkeypatch):
+        monkeypatch.setattr(settings, "multi_user_enabled", True)
+        _store(db_session, "acme", **ACME, logo_id="a" * 32)
+        client.cookies.clear()
+        self.client, self.db = client, db_session
+
+    def _look(self, name: str, tribe: str | None = None, scopes: str = '["*"]') -> dict:
+        plain = f"de_{name}-{tribe}-{scopes}"
+        self.db.add(
+            ApiToken(owner_id=name, name="app", token_hash=hash_token(plain), token_prefix=plain[:12], scopes=scopes)
+        )
+        self.db.commit()
+        headers = {"Authorization": f"Bearer {plain}"} | ({"X-DocuElevate-Tribe": tribe} if tribe else {})
+        answer = self.client.get("/api/branding", headers=headers)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    def test_only_members_of_the_tribe_get_its_look(self):
+        look = self._look("bert")
+        assert look["name"] == "Acme Archive"
+        assert look["logo_url"] == "/branding/" + "a" * 32
+        assert look["colors"]["accent"] == "#7c2d12"
+        assert all(re.fullmatch("#[0-9a-f]{6}", color) for color in look["colors"].values())
+        assert self._look("carla") == self.NOTHING
+        assert self._look("carla", "acme") == self.NOTHING  # naming a Tribe of others does not open it
+
+    def test_follows_the_tribe_on_the_screens(self):
+        assert self._look("dora") == self.NOTHING
+        assert self._look("dora", "acme")["name"] == "Acme Archive"
+        assert self._look("dora", "bolt") == self.NOTHING
+
+    def test_the_screens_count_and_not_the_choice_on_the_web(self):
+        self.db.add(UserProfile(user_id="dora", active_tribe_id="acme"))
+        self.db.commit()
+        assert self._look("dora", "bolt") == self.NOTHING
+
+    def test_app_of_a_member_without_a_login(self):
+        assert self._look("bert", scopes='["app"]')["name"] == "Acme Archive"
+
+    def test_font_alone_leaves_the_colours_of_the_app(self):
+        _store(self.db, "bolt", font="inter")
+        assert self._look("carla") == self.NOTHING
+
+    def test_without_sign_in(self):
+        assert self.client.get("/api/branding").status_code == 401
+
+    def _push(self, owner: str, title: str = "Documents need you") -> str:
+        self.db.add(MobileDevice(owner_id=owner, platform="ios", push_token="ExponentPushToken[x]", is_active=True))
+        self.db.commit()
+        session = MagicMock(wraps=self.db, close=MagicMock())
+        with (
+            patch.object(push_notification, "SessionLocal", return_value=session),
+            patch.object(push_notification, "send_expo_push_notification") as send,
+        ):
+            push_notification.send_push_to_owner(owner, title, "text")
+        return send.call_args.kwargs["title"]
+
+    def test_notification_carries_the_name_of_the_receiver(self):
+        assert self._push("bert") == "Acme Archive: Documents need you"
+        assert self._push("carla") == "Documents need you"
+
+    def test_notification_goes_out_without_a_look(self):
+        with patch.object(branding, "load_brand", side_effect=RuntimeError):
+            assert self._push("bert") == "Documents need you"

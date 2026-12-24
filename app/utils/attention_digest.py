@@ -82,7 +82,7 @@ def _people(db: Session, today: dt.date) -> list[str]:
 
 
 def _items_for(db: Session, owner_id: str, now: dt.datetime) -> list[AttentionItem]:
-    items = visible_items(db, owner_id, now=now)
+    items = visible_items(db, owner_id, now=now, limit=None)
     if not settings.multi_user_enabled:
         items = [item for item in items if item.owner_id == owner_id]
     return items

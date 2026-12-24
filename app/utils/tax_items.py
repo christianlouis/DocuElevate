@@ -15,13 +15,16 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.models import DocumentRecipient, FileRecord, TaxItem
-from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, normalize_category
+from app.utils.tax_categories import MAX_YEAR, MIN_YEAR, certain_category, default_purpose, normalize_category
 
 logger = logging.getLogger(__name__)
 
 STATUSES = ("suggested", "confirmed", "rejected")
 MAX_AMOUNT_CENTS = 10**10
 NO_TAX_COMMUNICATION = {"werbung", "newsletter"}
+STATEMENT = "kontoauszug"
+#: What the model may say about the purpose; a rented property is named by the person.
+MODEL_PURPOSES = ("private", "business")
 
 
 def _int(value: Any) -> int | None:
@@ -37,10 +40,11 @@ def parse_tax(raw: Any, metadata: dict[str, Any] | None = None, today: dt.date |
     """Return the validated suggestion of a model answer, or ``None`` when the document is not tax relevant.
 
     The year must be plausible and not in the future, and the category must be a known key.  Advertising and
-    newsletters are never tax relevant.
+    newsletters are never tax relevant, and a bank statement is no expense of its own: its payments have receipts.
     """
     metadata = metadata or {}
-    if str(metadata.get("kommunikationsart") or "").strip().lower() in NO_TAX_COMMUNICATION:
+    kind = str(metadata.get("kommunikationsart") or "").strip().lower()
+    if kind in NO_TAX_COMMUNICATION:
         return None
     if not isinstance(raw, dict) or raw.get("relevant") is not True:
         return None
@@ -49,8 +53,9 @@ def parse_tax(raw: Any, metadata: dict[str, Any] | None = None, today: dt.date |
     if year is None or not (MIN_YEAR <= year <= min(MAX_YEAR, today.year)):
         return None
     category = normalize_category(raw.get("category"))
-    if category is None:
+    if category is None or (kind == STATEMENT and category in ("business_expense", "travel", "other")):
         return None
+    purpose = raw.get("purpose")
     cents = _int(raw.get("amount_cents"))
     if cents is not None and not (0 <= cents <= MAX_AMOUNT_CENTS):
         cents = None
@@ -59,6 +64,7 @@ def parse_tax(raw: Any, metadata: dict[str, Any] | None = None, today: dt.date |
     return {
         "tax_year": year,
         "category": category,
+        "purpose": purpose if purpose in MODEL_PURPOSES else None,
         "amount_cents": cents,
         "confidence": min(max(confidence, 0), 100) if confidence is not None else None,
         "note": " ".join(note.split())[:300] if isinstance(note, str) and note.strip() else None,
@@ -110,6 +116,8 @@ def replace_ai_items(
                 person_owner_id=person,
                 tax_year=suggestion["tax_year"],
                 category=category,
+                # The category usually says what it is for. It stays a suggestion until the person confirms it.
+                purpose=suggestion.get("purpose") or default_purpose(category),
                 amount_cents=suggestion["amount_cents"],
                 note=suggestion["note"],
                 confidence=suggestion["confidence"],

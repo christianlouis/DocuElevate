@@ -10,7 +10,10 @@ invited into a Tribe skip it, because everything is set up for them.
 
 1. **Where are your documents today?** On paper, in mails, in a cloud folder, as photos. Choose everything that fits.
 2. **How should new mail come in?** The scanner sends a mail, the scanner saves to a folder, or only the phone.
-3. **Are you self-employed?** Then private and business documents can be kept apart.
+3. **Are you self-employed?** Then private and business documents can be kept apart, and the AI suggests the purpose
+   *business* for receipts you usually need for work: fuel, parking, hotel, office supplies, phone, software and so on.
+   For that, the AI is told that you are self-employed and the name in your profile, so that it can tell an invoice you
+   wrote from one you got. You confirm or reject each suggestion.
 4. **How would you like to file?** *One folder per year* puts everything of a year together. *Year and permanent file*
    keeps contracts together and sorts the rest by year and topic. Only this one separates private from business. The
    preview uses your own newest documents where you have some.

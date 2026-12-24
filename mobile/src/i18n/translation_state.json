@@ -155,7 +155,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "es": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -300,7 +302,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "it": {
     "upload.share_confirm_title": "0844741f703f55d2a96a448c137b78c5",
@@ -444,7 +448,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "pt": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -850,7 +856,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "nl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1256,7 +1264,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "pl": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -1662,7 +1672,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "cs": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2068,7 +2080,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "da": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2474,7 +2488,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "sv": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -2880,7 +2896,9 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   },
   "fi": {
     "common.retry": "6327b4e59f58137083214a1fec358855",
@@ -3286,6 +3304,8 @@
     "onboarding.signed_in_as": "3186388880fec257a796631d35b7f960",
     "onboarding.change_account": "09a44db2c3474e1c934d9534dc210b6b",
     "attention.recommended": "654866693fd91ce8e9764a218f569918",
-    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd"
+    "attention.why": "7b43499aa1f7fc800b9e366e9d8becdd",
+    "signup.invite_code": "da03cf8f94622b646ef5c78fefda0363",
+    "signup.invite_code_hint": "97a130e4481ea2d8ee6f8c584c8575ae"
   }
 }

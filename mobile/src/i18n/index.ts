@@ -25,6 +25,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import React from "react";
 
+import { rename } from "../utils/brand";
 import cs from "./cs.json";
 import da from "./da.json";
 import de from "./de.json";
@@ -71,6 +72,9 @@ function detectLanguage(): string {
 
 let currentLanguage: string = detectLanguage();
 
+/** What the product is called in the look of the signed-in person (#1928); null keeps the texts as they are. */
+let productName: string | null = null;
+
 // ---------------------------------------------------------------------------
 // Plain-function public API (framework-agnostic)
 // ---------------------------------------------------------------------------
@@ -93,6 +97,8 @@ export function t(key: string, params?: Record<string, string>): string {
     translations[currentLanguage]?.[section]?.[subKey] ??
     translations.en?.[section]?.[subKey] ??
     key;
+  // Before the gaps are filled: the name of a document stays as it is.
+  value = rename(value, productName);
 
   if (params) {
     for (const [k, v] of Object.entries(params)) {
@@ -154,6 +160,8 @@ interface LocaleContextValue {
    * triggers a re-render of every `useLocale()` consumer.
    */
   setLang: (code: string) => Promise<void>;
+  /** Call the product by this name in every text, null for its own name. The look decides, see BrandContext. */
+  setProductName: (name: string | null) => void;
 }
 
 const LocaleContext = React.createContext<LocaleContextValue>({
@@ -162,6 +170,7 @@ const LocaleContext = React.createContext<LocaleContextValue>({
   setLang: async (code: string) => {
     setLanguage(code);
   },
+  setProductName: () => {},
 });
 
 /**
@@ -201,7 +210,15 @@ export function LocaleProvider({ children }: { children: React.ReactNode }): Rea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // setLangState is a React state setter – its identity is guaranteed stable
 
-  const value = React.useMemo(() => ({ lang, setLang }), [lang, setLang]);
+  const [name, setName] = React.useState(productName);
+  const setProductName = React.useCallback((next: string | null) => {
+    productName = next;
+    setName(next);
+  }, []);
+
+  // A new object for a new name, so that everything that shows texts is drawn again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const value = React.useMemo(() => ({ lang, setLang, setProductName }), [lang, setLang, setProductName, name]);
 
   return React.createElement(LocaleContext.Provider, { value }, children);
 }

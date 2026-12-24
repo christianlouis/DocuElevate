@@ -546,6 +546,13 @@ class Settings(BaseSettings):
             "Needs multi-user mode; has no effect in home mode. Default: False."
         ),
     )
+    referral_program_enabled: bool = Field(
+        default=False,
+        description=(
+            "Recommend DocuElevate: people get a link of their own, and when somebody who signed up through it pays, "
+            "the Tribe of the person who recommended gets one month free. Needs TRIBE_BILLING_ENABLED. Default: False."
+        ),
+    )
     usage_ai_prices: str | None = Field(
         default=None,
         description=(

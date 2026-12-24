@@ -21,6 +21,7 @@ import React, { useEffect } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
+import { BrandProvider, themed, useColors } from "../src/context/BrandContext";
 import { InterfaceProvider, useInterface } from "../src/context/InterfaceContext";
 import { ShareProvider, useShare } from "../src/context/ShareContext";
 import { LocaleProvider, useLocale, isLanguageSupported, t } from "../src/i18n";
@@ -90,6 +91,8 @@ function makeUrlHandler(addPendingFile: (f: { uri: string; filename: string; mim
 // ---------------------------------------------------------------------------
 
 function AuthGuard() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { isLoading, isAuthenticated, user, signOut } = useAuth();
   const { addPendingFile } = useShare();
   const { ready: interfaceReady, home } = useInterface();
@@ -179,7 +182,7 @@ function AuthGuard() {
             <Pressable style={styles.secondaryButton} onPress={() => void signOut()} accessibilityRole="button">
               <Text style={styles.secondaryButtonText}>{t("signup.back_login")}</Text>
             </Pressable>
-          </> : <><ActivityIndicator size="large" color="#1e40af" /><Text style={styles.loadingText}>{t("common.loading")}</Text></>}
+          </> : <><ActivityIndicator size="large" color={accent} /><Text style={styles.loadingText}>{t("common.loading")}</Text></>}
         </View>
       )}
     </View>
@@ -198,9 +201,11 @@ function RootLayout() {
       <LocaleProvider>
         <ShareProvider>
           <AuthProvider>
-            <InterfaceProvider>
-              <AuthGuard />
-            </InterfaceProvider>
+            <BrandProvider>
+              <InterfaceProvider>
+                <AuthGuard />
+              </InterfaceProvider>
+            </BrandProvider>
           </AuthProvider>
         </ShareProvider>
       </LocaleProvider>
@@ -208,7 +213,7 @@ function RootLayout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent }) => ({
   loading: {
     flex: 1,
     alignItems: "center",
@@ -228,7 +233,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   primaryButton: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 10,
     minHeight: 48,
     minWidth: 200,
@@ -238,5 +243,5 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: { color: "#ffffff", fontSize: 15, fontWeight: "600" },
   secondaryButton: { minHeight: 44, paddingHorizontal: 24, alignItems: "center", justifyContent: "center" },
-  secondaryButtonText: { color: "#1e40af", fontSize: 15 },
-});
+  secondaryButtonText: { color: accent, fontSize: 15 },
+}));

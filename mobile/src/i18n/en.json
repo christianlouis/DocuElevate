@@ -178,7 +178,9 @@
     "back_login": "Back to sign in",
     "capabilities_failed": "Could not load server settings. Check the server address and try again.",
     "disabled": "Sign-up is unavailable on this server.",
-    "smtp_unavailable": "Sign-up is unavailable because email is not configured."
+    "smtp_unavailable": "Sign-up is unavailable because email is not configured.",
+    "invite_code": "Invitation code",
+    "invite_code_hint": "You need a code for a new account at the moment. Enter the one you were given."
   },
   "onboarding": {
     "title": "Set up your account",

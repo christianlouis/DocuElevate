@@ -21,11 +21,11 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from "react-native";
 import { WebView } from "react-native-webview";
+import { themed, useColors } from "../context/BrandContext";
 import type { FileDestination, FileDetail } from "../services/api";
 import api from "../services/api";
 import { downloadDocumentFile } from "../services/documentFile";
@@ -131,6 +131,8 @@ function openDestination(url: string): void {
 // ---------------------------------------------------------------------------
 
 export default function FileDetailScreen() {
+  const styles = useStyles();
+  const { accent } = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const [detail, setDetail] = useState<FileDetail | null>(null);
@@ -219,7 +221,7 @@ export default function FileDetailScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#1e40af" />
+        <ActivityIndicator size="large" color={accent} />
       </View>
     );
   }
@@ -270,7 +272,7 @@ export default function FileDetailScreen() {
           accessibilityRole="button"
           accessibilityLabel={t("file_detail.back")}
         >
-          <Ionicons name="arrow-back" size={20} color="#1e40af" />
+          <Ionicons name="arrow-back" size={20} color={accent} />
           <Text style={styles.backLabel}>{t("file_detail.back")}</Text>
         </Pressable>
 
@@ -322,9 +324,9 @@ export default function FileDetailScreen() {
                 accessibilityLabel={t("file_detail.share_document")}
               >
                 {downloading === "share" ? (
-                  <ActivityIndicator color="#1e40af" size="small" />
+                  <ActivityIndicator color={accent} size="small" />
                 ) : (
-                  <Ionicons name="share-outline" size={18} color="#1e40af" />
+                  <Ionicons name="share-outline" size={18} color={accent} />
                 )}
                 <Text style={styles.secondaryButtonText}>{t("file_detail.share_document")}</Text>
               </Pressable>
@@ -338,7 +340,7 @@ export default function FileDetailScreen() {
             accessibilityRole="button"
             accessibilityLabel={t("metadata.edit")}
           >
-            <Ionicons name="create-outline" size={18} color="#1e40af" />
+            <Ionicons name="create-outline" size={18} color={accent} />
             <Text style={styles.secondaryButtonText}>{t("metadata.edit")}</Text>
           </Pressable>
         </View>
@@ -366,7 +368,7 @@ export default function FileDetailScreen() {
                   </View>
                   <Ionicons name={icon.name} size={16} color={icon.color} />
                   <Text style={[styles.destStatus, { color: icon.color }]}>{destinationStatusText(dest)}</Text>
-                  {url ? <Ionicons name="open-outline" size={18} color="#1e40af" style={{ marginLeft: 8 }} /> : null}
+                  {url ? <Ionicons name="open-outline" size={18} color={accent} style={{ marginLeft: 8 }} /> : null}
                 </>
               );
               const rowStyle = [styles.destRow, !isLast && styles.logEntryBorder];
@@ -508,7 +510,7 @@ export default function FileDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel={t("file_detail.share_document")}
             >
-              <Ionicons name="share-outline" size={22} color="#1e40af" />
+              <Ionicons name="share-outline" size={22} color={accent} />
             </Pressable>
           </View>
           {viewerUri ? (
@@ -532,6 +534,7 @@ export default function FileDetailScreen() {
 // ---------------------------------------------------------------------------
 
 function MetaRow({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.metaRow}>
       <Text style={styles.metaLabel}>{label}</Text>
@@ -546,7 +549,7 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 // Styles
 // ---------------------------------------------------------------------------
 
-const styles = StyleSheet.create({
+const useStyles = themed(({ accent, accentSoft }) => ({
   scroll: { flex: 1, backgroundColor: "#f9fafb" },
   content: { padding: 16, paddingBottom: 40 },
   center: {
@@ -558,7 +561,7 @@ const styles = StyleSheet.create({
   },
   errorText: { color: "#dc2626", fontSize: 15, textAlign: "center", marginBottom: 16 },
   retryButton: {
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 8,
     paddingHorizontal: 24,
     paddingVertical: 10,
@@ -575,7 +578,7 @@ const styles = StyleSheet.create({
   },
   backLabel: {
     fontSize: 15,
-    color: "#1e40af",
+    color: accent,
     fontWeight: "600",
     marginLeft: 6,
   },
@@ -614,7 +617,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#1e40af",
+    backgroundColor: accent,
     borderRadius: 10,
     minHeight: 44,
     paddingHorizontal: 12,
@@ -626,12 +629,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#1e40af",
+    borderColor: accent,
     borderRadius: 10,
     minHeight: 44,
     paddingHorizontal: 14,
   },
-  secondaryButtonText: { color: "#1e40af", fontWeight: "600", fontSize: 15 },
+  secondaryButtonText: { color: accent, fontWeight: "600", fontSize: 15 },
   buttonDisabled: { opacity: 0.6 },
   hint: { fontSize: 12, color: "#6b7280", marginTop: 8 },
   metaGrid: { marginTop: 12 },
@@ -652,14 +655,14 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
-  tag: { backgroundColor: "#eff6ff", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { fontSize: 12, color: "#1e40af" },
+  tag: { backgroundColor: accentSoft, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
+  tagText: { fontSize: 12, color: accent },
   bodyText: { fontSize: 14, color: "#374151", lineHeight: 20 },
   linkButton: { paddingVertical: 8, alignSelf: "flex-start" },
-  linkText: { color: "#1e40af", fontWeight: "600", fontSize: 15 },
+  linkText: { color: accent, fontWeight: "600", fontSize: 15 },
   destRow: { flexDirection: "row", alignItems: "center", paddingVertical: 10, gap: 4 },
   destLabel: { fontSize: 14, fontWeight: "600", color: "#111827" },
-  destLabelLink: { color: "#1e40af" },
+  destLabelLink: { color: accent },
   rowPressed: { opacity: 0.6 },
   destError: { fontSize: 12, color: "#dc2626", marginTop: 2 },
   destStatus: { fontSize: 12, fontWeight: "600", marginLeft: 4 },
@@ -696,4 +699,4 @@ const styles = StyleSheet.create({
   },
   viewerHeaderButton: { minWidth: 60, minHeight: 44, justifyContent: "center", alignItems: "center" },
   viewerTitle: { flex: 1, textAlign: "center", fontSize: 15, fontWeight: "600", color: "#111827" },
-});
+}));
