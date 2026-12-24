@@ -22,9 +22,7 @@ router = APIRouter()
 async def backup_dashboard(request: Request, db: Session = Depends(get_db)):
     """Backup management dashboard – admin only."""
     try:
-        records = (
-            db.query(BackupRecord).order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).limit(500).all()
-        )
+        records = db.query(BackupRecord).order_by(*BackupRecord.newest_first()).limit(500).all()
 
         # Summarise counts per tier
         counts: dict[str, int] = {"hourly": 0, "daily": 0, "weekly": 0}

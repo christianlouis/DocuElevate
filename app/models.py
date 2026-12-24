@@ -1,6 +1,7 @@
 # app/models.py
 
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -2212,6 +2213,15 @@ class BackupRecord(Base):
     remote_path = Column(String(1024), nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    @classmethod
+    def newest_first(cls) -> tuple[Any, ...]:
+        """Order for every query that decides which backup is the newest or may go.
+
+        Old rows can lack ``created_at`` (#1747). PostgreSQL sorts those before all others when descending, so they
+        passed for the newest backups, and the clean-up deleted each fresh dump instead of the oldest one.
+        """
+        return cls.created_at.is_(None), cls.created_at.desc(), cls.id.desc()
 
 
 # ---------------------------------------------------------------------------

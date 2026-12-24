@@ -353,7 +353,8 @@ celery.conf.beat_schedule = {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour="2", minute="30"),
             "kwargs": {"backup_type": "daily"},
-            "options": {"expires": 3600},
+            # An hourly dump of a large database can block the worker for over an hour.
+            "options": {"expires": 6 * 3600},
         }
         if settings.backup_enabled
         else None
@@ -365,7 +366,8 @@ celery.conf.beat_schedule = {
             "task": "app.tasks.backup_tasks.create_backup",
             "schedule": crontab(hour="3", minute="10", day_of_week="0"),
             "kwargs": {"backup_type": "weekly"},
-            "options": {"expires": 3600},
+            # An hourly dump of a large database can block the worker for over an hour.
+            "options": {"expires": 6 * 3600},
         }
         if settings.backup_enabled
         else None
