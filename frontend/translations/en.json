@@ -6786,5 +6786,6 @@
   "letters.error_expired": "Preview and price are older than an hour. Have them shown again.",
   "letters.error_changed": "The document or your settings have changed. Have the letter shown again.",
   "letters.error_price_changed": "The price has changed. Have the letter shown again.",
-  "letters.error_too_late": "It is too late to take this letter back."
+  "letters.error_too_late": "It is too late to take this letter back.",
+  "letters.error_preview": "This server cannot draw the preview because poppler is missing."
 }

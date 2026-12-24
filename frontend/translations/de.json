@@ -6790,5 +6790,6 @@
   "letters.error_expired": "Vorschau und Preis sind älter als eine Stunde. Lass sie dir neu anzeigen.",
   "letters.error_changed": "Das Dokument oder deine Einstellungen haben sich geändert. Lass dir den Brief neu anzeigen.",
   "letters.error_price_changed": "Der Preis hat sich geändert. Lass dir den Brief neu anzeigen.",
-  "letters.error_too_late": "Für das Zurückholen ist es zu spät."
+  "letters.error_too_late": "Für das Zurückholen ist es zu spät.",
+  "letters.error_preview": "Dieser Server kann die Vorschau nicht zeichnen, weil Poppler fehlt."
 }

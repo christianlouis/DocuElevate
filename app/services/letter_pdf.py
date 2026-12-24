@@ -5,11 +5,14 @@ The same input always gives the same bytes. That lets the sending step check tha
 
 import base64
 import io
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from app.utils.einvoice_pdf import FONT
+
+logger = logging.getLogger(__name__)
 
 A4_POINTS = (595.276, 841.89)
 #: Sheets that fit into one envelope at the Deutsche Post (94 at 80 g).
@@ -147,10 +150,14 @@ def sheets(pages: int, duplex: bool) -> int:
 def first_page_image(pdf: bytes) -> str:
     """Return the first page as a ``data:`` image with the address window marked."""
     from pdf2image import convert_from_bytes
+    from pdf2image.exceptions import PDFInfoNotInstalledError
     from PIL import ImageDraw
 
     try:
         image = convert_from_bytes(pdf, dpi=_PREVIEW_DPI, first_page=1, last_page=1, timeout=30)[0].convert("RGB")
+    except PDFInfoNotInstalledError as exc:
+        logger.error("Letters need poppler (pdfinfo, pdftoppm) on this server")
+        raise LetterError("preview") from exc
     except Exception as exc:  # noqa: BLE001 - poppler reports a broken page in many ways
         raise LetterError("pdf") from exc
     left, top, width, height = (round(value / 25.4 * _PREVIEW_DPI) for value in WINDOW_MM)

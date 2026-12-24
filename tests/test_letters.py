@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -16,6 +17,8 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi.testclient import TestClient
+from pdf2image.exceptions import PDFInfoNotInstalledError
+from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from sqlalchemy.orm import Session
 
@@ -103,6 +106,10 @@ def service(monkeypatch: pytest.MonkeyPatch) -> Service:
     fake = Service()
     monkeypatch.setattr(letterxpress.requests, "request", fake.request)
     monkeypatch.setattr(settings, "multi_user_enabled", True)
+    # poppler is not installed in CI; test_preview_marks_the_window runs the real one.
+    monkeypatch.setattr(
+        "pdf2image.convert_from_bytes", lambda *_args, **_options: [Image.new("RGB", (661, 935), "white")]
+    )
     return fake
 
 
@@ -194,6 +201,24 @@ def test_what_cannot_be_printed_is_refused(tmp_path: Path, monkeypatch: pytest.M
     with pytest.raises(LetterError) as problem:
         _build(_pdf(tmp_path / "a.pdf"))
     assert problem.value.key == "too_large"
+
+
+@pytest.mark.skipif(shutil.which("pdftoppm") is None, reason="poppler is not installed")
+def test_preview_marks_the_window(tmp_path: Path) -> None:
+    data = letter_pdf.first_page_image(_build(_pdf(tmp_path / "a.pdf"))[0])
+    image = Image.open(io.BytesIO(base64.b64decode(data.split(",", 1)[1])))
+    left, top, _, _ = (round(value / 25.4 * 80) for value in letter_pdf.WINDOW_MM)
+    assert image.size == pytest.approx((661, 935), abs=2) and image.getpixel((left, top)) == (37, 99, 235)
+
+
+def test_missing_poppler_is_not_blamed_on_the_document(monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(*_args, **_options):
+        raise PDFInfoNotInstalledError
+
+    monkeypatch.setattr("pdf2image.convert_from_bytes", missing)
+    with pytest.raises(LetterError) as problem:
+        letter_pdf.first_page_image(b"")
+    assert problem.value.key == "preview"
 
 
 def test_country_is_the_last_line_in_capitals() -> None:
