@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.38 (2026-12-24)
+
+### Bug Fixes
+
+- **ui**: Add the 386 missing German texts and require German with English
+  ([#1901](https://github.com/christianlouis/DocuElevate/pull/1901),
+  [`ba8131f`](https://github.com/christianlouis/DocuElevate/commit/ba8131f886787cb060b09914a80cff5d8e3194a4))
+
+
 ## v0.276.37 (2026-12-24)
 
 ### Continuous Integration
