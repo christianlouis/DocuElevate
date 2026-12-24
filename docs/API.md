@@ -2248,6 +2248,21 @@ once.
 All of them answer 404 for another user's webhook. Payload, signature and retries:
 [Send Documents to Any Service](howto/OutgoingWebhook.md).
 
+### Printed letters
+
+Letters cost money, so these endpoints need a full sign-in or a token without limits. See
+[Send a Document as a Printed Letter](howto/SendLetters.md).
+
+- `GET`, `PUT` and `DELETE /api/letters/account`: access to LetterXpress with `username`, `apikey`, `sender` (`name`,
+  `street`, `zip`, `city`) and `live`. With `"live": false`, the default, nothing is printed. The key is never returned.
+- `POST /api/files/{id}/letters` with `recipient` (`name`, `extra`, `street`, `zip`, `city`, `country`), `cover`, `color`,
+  `duplex` and `registered` (`""`, `drop` or `hand`) returns `id`, `price_cents`, `sheets` and a picture of the first
+  page. Nothing is sent.
+- `POST /api/letters/{id}/send` sends exactly this letter, once, within one hour. Status `unclear` means that the service
+  did not answer. Do not prepare the letter again then; the state follows by itself.
+- `POST /api/letters/{id}/cancel` takes a letter back within 15 minutes.
+- `GET /api/letters` returns the latest 100 letters.
+
 ### Companion files for AI assistants
 
 Folder destinations (Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, S3, OneDrive, SharePoint) take

@@ -53,6 +53,7 @@
       {% if place.outdated %}<p class="state">{{ _("next.letter.outdated") }} <button type="button" class="textbtn" data-refile>{{ _("next.letter.refile") }}</button></p>{% endif %}
       <div class="actions">
         <a class="outline" href="/api/files/{{ file.id }}/download?version={{ 'processed' if file.processed_file_path else 'original' }}">{{ _("next.letter.download") }}</a>
+        {% if can_send_letter %}<a class="textbtn" href="/files/{{ file.id }}/letter">{{ _("letters.send_link") }}</a>{% endif %}
         <a class="textbtn" href="?ui=classic">{{ _("next.letter.classic") }}</a>
       </div>
     </section>

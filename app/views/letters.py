@@ -1,0 +1,36 @@
+"""Pages for printed letters: the access with the list of letters, and the form that sends one document."""
+
+from fastapi import Depends, Request
+from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
+
+from app.api.letters import own_document
+from app.database import get_db
+from app.services.letters import account_of
+from app.utils.user_scope import get_current_owner_id
+from app.views.base import APIRouter, require_login, templates
+
+router = APIRouter()
+
+
+@router.get("/account/letters", include_in_schema=False)
+@require_login
+def letters_page(request: Request) -> HTMLResponse:
+    """Render the access and the list; both come from ``/api/letters``."""
+    return templates.TemplateResponse("account/letters.html", {"request": request})
+
+
+@router.get("/files/{file_id}/letter", include_in_schema=False)
+@require_login
+def letter_form_page(request: Request, file_id: int, db: Session = Depends(get_db)) -> HTMLResponse:
+    """Render the form that sends one document as a letter."""
+    record = own_document(request, db, file_id)
+    account = account_of(db, get_current_owner_id(request) or "default")
+    context = {
+        "request": request,
+        "file": record,
+        "title": record.document_title or record.original_filename,
+        "connected": account is not None,
+        "live": bool(account and account.live),
+    }
+    return templates.TemplateResponse("letter_form.html", context)
