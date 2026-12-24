@@ -61,6 +61,18 @@ celery.conf.broker_transport_options = {
     "priority_steps": list(range(10)),
 }
 
+# A Redis server or proxy that vanishes with its host leaves connections that look
+# open. Without these limits, publishing a task waits for an answer forever (#902).
+# The worker's own waiting connection is watched by kombu's health check.
+if is_redis_backend(settings.effective_celery_broker_url):
+    celery.conf.broker_transport_options.update(
+        {"socket_connect_timeout": 5, "socket_timeout": 30, "socket_keepalive": True}
+    )
+if is_redis_backend(settings.effective_celery_result_backend):
+    celery.conf.redis_socket_connect_timeout = 5
+    celery.conf.redis_socket_timeout = 30
+    celery.conf.redis_socket_keepalive = True
+
 # Set the default queue and routing so that tasks are enqueued on "document_processor"
 celery.conf.task_default_queue = "document_processor"
 celery.conf.task_routes = {

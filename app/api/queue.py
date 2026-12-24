@@ -89,7 +89,9 @@ def read_queue_depths() -> dict[str, Any]:
     names = _queue_names_for_monitoring()
     lengths: dict[str, int | None] = {name: None for name in names}
     try:
-        redis_client = redis.Redis.from_url(settings.effective_celery_broker_url, decode_responses=True)
+        redis_client = redis.Redis.from_url(
+            settings.effective_celery_broker_url, decode_responses=True, socket_connect_timeout=2, socket_timeout=5
+        )
         try:
             for name in names:
                 lengths[name] = _get_redis_queue_length(redis_client, name)

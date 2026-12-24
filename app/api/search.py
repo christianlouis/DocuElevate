@@ -11,7 +11,7 @@ for RAG (Retrieval Augmented Generation) chatbot workflows.
 import logging
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.auth import get_admin_user, require_login
@@ -173,4 +173,11 @@ def search_api(
         page=page,
         per_page=per_page,
     )
+    if result.get("unavailable"):
+        # An empty list would read as "you have no such document".
+        raise HTTPException(
+            status_code=503,
+            detail="Search is temporarily unavailable. Please try again in a moment.",
+            headers={"Retry-After": "60"},
+        )
     return result if reason is None else {**result, "mode": "keyword", "keyword_only_reason": reason}

@@ -69,10 +69,21 @@ class TestCeleryAppConfig:
         """Redis priority lists must be consumed from priority 0 through 9."""
         from app.celery_app import celery
 
-        assert celery.conf.broker_transport_options == {
-            "queue_order_strategy": "priority",
-            "priority_steps": list(range(10)),
-        }
+        options = celery.conf.broker_transport_options
+        assert options["queue_order_strategy"] == "priority"
+        assert options["priority_steps"] == list(range(10))
+
+    def test_redis_connections_do_not_wait_forever_for_a_lost_server(self):
+        """A Redis host that vanishes must not block publishing or reading results (#902)."""
+        from app.celery_app import celery
+
+        options = celery.conf.broker_transport_options
+        assert options["socket_timeout"] == 30
+        assert options["socket_connect_timeout"] == 5
+        assert options["socket_keepalive"] is True
+        assert celery.backend.connparams["socket_timeout"] == 30
+        assert celery.backend.connparams["socket_connect_timeout"] == 5
+        assert celery.backend.connparams["socket_keepalive"] is True
 
     @patch("app.celery_app.assert_redis_backend_writable")
     def test_worker_preflight_checks_result_backend_before_start(self, mock_check):
