@@ -15,8 +15,8 @@ Open **Integrations**, edit a destination and tick **Agent-readable companion fi
 
 - New folder destinations have it on.
 - Existing destinations stay off. The integrations list asks once: **Turn on** or **No thanks**.
-- Folder destinations are Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, Amazon S3, OneDrive and
-  SharePoint. Email, Notion, Paperless, Google Drive and the vector database get no companion file.
+- Folder destinations are Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, Amazon S3, Azure Storage,
+  OneDrive, Box and SharePoint. Email, Notion, Paperless, Google Drive and the vector database get no companion file.
 
 The companion file is sent after the PDF arrived. If it fails, the PDF delivery still counts as done; the document
 page shows the failed step `agent_sidecar_<id>`.

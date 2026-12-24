@@ -407,6 +407,8 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 4. Fill in the type-specific fields — the form adapts dynamically based on your choice:
    - **IMAP** — host, port, username, password, SSL toggle, delete after processing, Gmail labels & star toggle
    - **S3** — bucket, region, access key, secret key
+   - **Azure Storage** — storage account, container, folder, access key or shared access signature ([guide](AzureStorageSetup.md))
+   - **Box** — folder, then sign in at Box; offered once the operator has set up Box ([guide](BoxSetup.md))
    - **WebDAV / Nextcloud** — URL, folder, username, password
    - **FTP / SFTP** — host, port, remote path, username, password
    - **Dropbox / Google Drive / OneDrive / SharePoint** — folder path, with a link to the OAuth setup page

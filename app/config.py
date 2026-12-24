@@ -1042,6 +1042,10 @@ class Settings(BaseSettings):
     onedrive_refresh_token: Optional[str] = None  # Required for personal accounts
     onedrive_folder_path: Optional[str] = None
 
+    # Box: the app people sign in with to connect their own Box account
+    box_client_id: Optional[str] = None
+    box_client_secret: Optional[str] = None
+
     # SharePoint settings
     sharepoint_client_id: Optional[str] = None
     sharepoint_client_secret: Optional[str] = None

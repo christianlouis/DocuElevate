@@ -1,9 +1,9 @@
-"""Browse, create and choose folders in a connected cloud account: one contract for Dropbox, Google Drive and OneDrive.
+"""Browse, create and choose folders in a connected cloud account: one contract for every provider.
 
 Everything runs on the server with the encrypted grant stored in the integration. No access token reaches the
 browser, and each call renews its access itself, so neither the web app nor a worker needs a restart.
 
-A folder is named by an opaque reference: the path in Dropbox and OneDrive, the file id in Google Drive, where two
+A folder is named by an opaque reference: the path in Dropbox, OneDrive and Box, the file id in Google Drive, where two
 folders can share a name and a path is therefore not stable. The empty reference is the top of the account.
 """
 
@@ -12,6 +12,8 @@ from __future__ import annotations
 import logging
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
@@ -21,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.utils.box_client import BoxClient, BoxError, BoxSignInError, bound_credentials
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.onedrive_credentials import OneDriveSignInError, renew_onedrive_access
 
@@ -417,29 +420,97 @@ class OneDriveAccount(FolderAccount):
         return {"folder_path": path or "/"}
 
 
+class BoxAccount(FolderAccount):
+    """Box: folders are named by their path, because the upload creates a missing folder by its path."""
+
+    def sign_in(self, integration_id: int, db: Session) -> None:
+        """Take the access of this integration's own grant."""
+        with self._errors():
+            self._client = BoxClient(bound_credentials(IntegrationType.BOX, integration_id, None), db)
+
+    @staticmethod
+    @contextmanager
+    def _errors() -> Iterator[None]:
+        """Turn the errors of the client into the ones people are told about."""
+        try:
+            yield
+        except BoxSignInError as exc:
+            raise CloudFolderError("expired" if exc.expired else "app") from exc
+        except requests.RequestException as exc:
+            raise CloudFolderError("unreachable") from exc
+        except BoxError as exc:
+            status = exc.response.status_code if exc.response is not None else 0
+            if status == 429 or status >= 500:
+                raise CloudFolderError("unreachable") from exc
+            known = {400: "invalid_name", 401: "expired", 404: "not_found"}
+            raise CloudFolderError(known.get(status, "denied")) from exc
+
+    def _find(self, ref: str) -> tuple[str, list[CloudFolder]]:
+        """Return Box's id of the folder and the way down to it."""
+        with self._errors():
+            found = self._client.find(_clean_path(ref))
+        if found is None:
+            raise CloudFolderError("not_found")
+        return found[-1][0] if found else "0", _path_trail("".join(f"/{name}" for _, name in found))
+
+    def saved_ref(self) -> str:
+        """Return the stored path."""
+        return str(self.config.get("folder_path") or "")
+
+    def trail(self, ref: str) -> list[CloudFolder]:
+        """Return the path of an existing folder in the spelling Box shows."""
+        return self._find(ref)[1]
+
+    def children(self, ref: str) -> tuple[list[CloudFolder], bool]:
+        """List the folders in *ref*."""
+        folder_id, trail = self._find(ref)
+        path = trail[-1].path if trail else ""
+        with self._errors():
+            found, cut = self._client.folders(folder_id)
+        return [CloudFolder(f"{path}/{name}", name, f"{path}/{name}") for _, name in found], cut
+
+    def create(self, parent: str, name: str) -> CloudFolder:
+        """Create a folder; a conflict is reported."""
+        folder_id, trail = self._find(parent)
+        with self._errors():
+            created, _ = self._client.create_folder(folder_id, name)
+        if not created:
+            raise CloudFolderError("name_taken")
+        path = f"{trail[-1].path if trail else ''}/{name}"
+        return CloudFolder(path, name, path)
+
+    def folder_config(self, ref: str, path: str) -> dict[str, Any]:
+        """Keep the path the upload uses."""
+        return {"folder_path": path or "/"}
+
+
 _ACCOUNTS: dict[str, type[FolderAccount]] = {
     "dropbox": DropboxAccount,
     "google_drive": GoogleDriveAccount,
     "onedrive": OneDriveAccount,
+    "box": BoxAccount,
 }
 _DESTINATIONS = {
     IntegrationType.DROPBOX: "dropbox",
     IntegrationType.GOOGLE_DRIVE: "google_drive",
     IntegrationType.ONEDRIVE: "onedrive",
+    IntegrationType.BOX: "box",
 }
 #: The page that starts the sign-in, per provider.
 SIGN_IN_PAGES = {
     "dropbox": "/dropbox-setup",
     "google_drive": "/google-drive-setup",
     "onedrive": "/onedrive-setup",
+    "box": "/box-setup",
 }
 
 
 def folder_provider(integration: UserIntegration, config: dict[str, Any]) -> str | None:
-    """Return ``dropbox``, ``google_drive`` or ``onedrive`` when folders of this integration can be browsed."""
+    """Return ``dropbox``, ``google_drive``, ``onedrive`` or ``box`` when folders of this integration can be browsed."""
     if integration.integration_type == IntegrationType.WATCH_FOLDER:
         source = str(config.get("source_type") or "").lower()
-        return source if source in _ACCOUNTS else None
+        # Box can be a destination, but not yet a source.
+        return source if source in _ACCOUNTS and source != "box" else None
     return _DESTINATIONS.get(integration.integration_type)
 
 

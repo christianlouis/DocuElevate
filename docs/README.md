@@ -25,7 +25,9 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
   - [Dropbox Setup](DropboxSetup.md) - How to set up Dropbox integration
   - [OneDrive Setup](OneDriveSetup.md) - How to set up Microsoft OneDrive/Graph integration
   - [SharePoint Setup](SharePointSetup.md) - How to set up Microsoft SharePoint Online integration
+  - [Box Setup](BoxSetup.md) - How to register the Box app and connect a Box account
   - [Amazon S3 Setup](AmazonS3Setup.md) - How to set up Amazon S3 integration
+  - [Azure Storage Setup](AzureStorageSetup.md) - How to file documents in an Azure storage account
   - [Authentication Setup](AuthenticationSetup.md) - How to set up user authentication
   - [Notifications Setup](NotificationsSetup.md) - How to set up system notifications
 

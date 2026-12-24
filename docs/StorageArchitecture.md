@@ -340,6 +340,8 @@ in task messages or logs.
 |-----------------|--------------|
 | `DROPBOX`       | Dropbox SDK, OAuth refresh-token flow |
 | `S3`            | boto3 `upload_file`, per-user access key |
+| `AZURE_STORAGE` | `azure-storage-blob`, per-user access key or shared access signature |
+| `BOX`           | Box API, per-user sign-in through the app of the operator |
 | `GOOGLE_DRIVE`  | Google Drive API v3, OAuth or service account |
 | `ONEDRIVE`      | Microsoft Graph API, MSAL confidential-client |
 | `SHAREPOINT`    | Microsoft Graph API, site/drive resolution + chunked upload |
