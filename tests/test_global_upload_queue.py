@@ -101,6 +101,6 @@ def test_queue_panel_follows_the_language_of_the_page(monkeypatch):
 
     assert "Upload files" in english and "Clear local queue" in english
     assert not re.search(r"[äöüßÄÖÜ]|Datei|nicht|Lokale|upload_queue\.", english)
-    assert "Dateien hochladen" in german and "Lokale Queue leeren" in german
+    assert "Dateien hochladen" in german and "Lokale Warteschlange leeren" in german
     assert english_texts["remove"] == "Remove"
     assert german_texts["remove"] == "Entfernen"

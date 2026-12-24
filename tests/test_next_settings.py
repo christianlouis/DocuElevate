@@ -141,9 +141,9 @@ def test_settings_say_what_applies(client, db_session, tribe, monkeypatch):
         "Annas Dropbox",
         "For 2 people",
         "Anna, anna@home.example",
-        "One mail a day at 06:00, only when a question is open<",
+        "One email a day at 06:00, only when a question is open<",
         "New interface, dark",
-        "1 rule makes letters private by itself",
+        "1 rule automatically makes letters private",
         "Does not read your letters",
         "2 are active",
         'href="/account/api-tokens"',
@@ -174,14 +174,14 @@ def test_a_stopped_storage_is_told_to_its_owner_and_the_admins_only(client, db_s
     bens = _storage(db_session, "ben", "Bens OneDrive", "ONEDRIVE", **paused)
     _storage(db_session, "zoe", "Zoes Dropbox", **paused)
     _waiting(db_session, "ben", bens, 3)
-    sentence = "takes nothing at the moment: the sign-in has expired."
+    sentence = "is not accepting documents at the moment: the sign-in has expired."
 
     settings_page, out = _open(client, "/account"), _open(client, "/account/post-out")
     for html in (settings_page, out):
         assert f"Bens OneDrive of Ben {sentence}" in html
         assert "Zoes" not in html
         assert "token-123" not in html
-    assert "3 letters wait and go out by themselves afterwards." in out
+    assert "3 letters are waiting and will be filed automatically when the pause ends." in out
     assert "Ben has to take care of it." in out
     assert "Fix it" not in out
 
@@ -192,7 +192,7 @@ def test_a_stopped_storage_is_told_to_its_owner_and_the_admins_only(client, db_s
     # Ben is not an admin: what stops at Anna's is hers.
     _storage(db_session, "anna", "Annas Dropbox", **paused)
     assert "Annas" not in _open(client, "/account/post-out", user="ben")
-    assert "2 storages take nothing at the moment." in _open(client, "/account")
+    assert "2 storage destinations are not accepting documents at the moment." in _open(client, "/account")
 
 
 def test_borrowed_storage_names_the_person_who_can_fix_it(client, db_session, tribe):
@@ -236,7 +236,7 @@ def test_post_in_shows_the_last_arrival(client, db_session, tribe):
     assert html.count("<strong>Annas iPhone</strong>") == 1
     assert "secret-user" not in html
     assert "Bens folder" not in html
-    assert "Your own mail address" not in html  # she has one
+    assert "Your own email address" not in html  # she has one
 
 
 def test_post_out_shows_the_last_delivery(client, db_session, tribe):
