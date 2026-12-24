@@ -33,6 +33,7 @@ SCOPE_ENDPOINTS = [
     ("tax:write", "POST", "/api/files/7/tax-items"),
     ("profile:read", "GET", "/api/account/context"),
     ("profile:write", "PUT", "/api/account/context"),
+    ("payments:read", "GET", "/api/payments/2026/missing"),
     ("questions:answer", "POST", "/api/attention/items/7/answer"),
     ("upload", "POST", "/api/ui-upload"),
     ("upload", "PUT", "/api/receipt-months/2026-11/accounts/7"),
