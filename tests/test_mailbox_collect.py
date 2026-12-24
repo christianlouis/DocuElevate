@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.config import settings
 from app.database import Base, get_db
 from app.models import ImapPipelineCursor, ImapScanCursor, UserImapAccount, UserIntegration
 from app.services.mailbox_preview import MailboxUnavailable, preview_mailbox
@@ -593,6 +594,10 @@ class TestApi:
 
 @pytest.mark.integration
 class TestDisconnect:
+    @pytest.fixture(autouse=True)
+    def _no_drive_of_the_instance(self, monkeypatch):
+        monkeypatch.setattr(settings, "google_drive_refresh_token", "")
+
     def _delete(self, api, account, status=200):
         with patch("app.utils.mail_oauth.requests.post", return_value=MagicMock(status_code=status)) as post:
             assert api.client.delete(f"/api/imap-accounts/{account.id}").status_code == 204
@@ -616,6 +621,10 @@ class TestDisconnect:
         session.commit()
         self._delete(api, account).assert_not_called()
         assert session.query(UserImapAccount).count() == 0
+
+    def test_google_drive_of_the_instance_keeps_working(self, api, session, monkeypatch):
+        monkeypatch.setattr(settings, "google_drive_refresh_token", "drive")
+        self._delete(api, _account(session)).assert_not_called()
 
     def test_microsoft_has_nothing_to_end(self, api, session):
         self._delete(api, _account(session, auth=mail_oauth.AUTH_MICROSOFT)).assert_not_called()
