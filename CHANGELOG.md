@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Continuous Integration
+
+- **mobile**: Warn before the iOS distribution certificate expires
+  ([#1898](https://github.com/christianlouis/DocuElevate/pull/1898),
+  [`332e357`](https://github.com/christianlouis/DocuElevate/commit/332e35765111a0df401f28390b30cd00882e294b))
+
+
+## v0.276.36 (2026-12-24)
+
+### Features
+
+- **ui**: Add a page for self-employed people
+  ([#1899](https://github.com/christianlouis/DocuElevate/pull/1899),
+  [`479e42b`](https://github.com/christianlouis/DocuElevate/commit/479e42b985976054efff607546fbf2edbd42f1d1))
+
+
 ## v0.276.35 (2026-12-24)
 
 ### Features
