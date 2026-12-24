@@ -93,6 +93,13 @@ translator for strings that haven't been manually translated yet.
 > and Central Asian languages. **Tier 6** covers African languages. **Tier 7**
 > covers constructed languages.
 
+### Core Languages
+
+Besides English and German, ten languages are kept complete on the web and in the iPhone app: French, Spanish,
+Italian, Portuguese, Dutch, Polish, Czech, Danish, Swedish and Finnish (`fr,es,it,pt,nl,pl,cs,da,sv,fi`). Fill them
+before every minor or major release, see [Filling the Other Languages](#filling-the-other-languages). The other
+languages may show single texts in English.
+
 ## How Language Is Detected
 
 DocuElevate resolves the display language in the following priority order:
