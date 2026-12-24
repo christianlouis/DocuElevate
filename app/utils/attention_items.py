@@ -350,6 +350,24 @@ def close_for_file(
         return 0
 
 
+def reopen_fact_due(db: Session, fact: DocumentFact, channel: str) -> bool:
+    """Ask the question about *fact* again that *channel* closed, unless one is open already; the caller commits."""
+    rows = (
+        db.query(AttentionItem)
+        .filter(AttentionItem.kind == KIND_FACT_DUE, AttentionItem.file_id == fact.file_id)
+        .order_by(AttentionItem.id.desc())
+        .all()
+    )
+    mine = [item for item in rows if context_of(item).get("fact_id") == fact.id]
+    closed = next((item for item in mine if item.state == STATE_ANSWERED and item.answered_via == channel), None)
+    if closed is None or any(item.state == STATE_OPEN and item.owner_id == closed.owner_id for item in rows):
+        return False
+    closed.state = STATE_OPEN
+    closed.answer_key = closed.answered_by = closed.answered_via = closed.answered_at = None
+    attention_events.announce_created(db, closed)
+    return True
+
+
 # ---------------------------------------------------------------------------
 # Producers (one per kind)
 # ---------------------------------------------------------------------------

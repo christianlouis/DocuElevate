@@ -30,6 +30,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import ORMExecuteState as _ORMExecuteState
 from sqlalchemy.orm import Session as _SaSession
+from sqlalchemy.orm import validates as _validates
 from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
 
 from app.database import Base
@@ -1478,6 +1479,16 @@ class DocumentFact(Base):
     reminded_1d = Column(DateTime(timezone=True), nullable=True)
     reminded_due = Column(DateTime(timezone=True), nullable=True)
     reminded_overdue = Column(DateTime(timezone=True), nullable=True)
+    # Set while a payment in the bank statement closed this fact (#1939): its booking date, and its ``bank_lines.id``
+    # so that undoing the link opens only what this payment closed. No foreign key: the date outlives the line.
+    paid_on = Column(Date, nullable=True)
+    paid_line_id = Column(Integer, nullable=True)
+
+    @_validates("status")
+    def _status_changed(self, _key: str, value: str) -> str:
+        """Whoever changes the status takes over from the payment that closed the fact."""
+        self.paid_on = self.paid_line_id = None
+        return value
 
 
 class FactBackfillJob(Base):

@@ -26,12 +26,14 @@ from app.models import (
     PaymentLink,
     TaxItem,
 )
-from app.utils.document_facts import valid_iban
+from app.utils.attention_items import KIND_FACT_DUE, close_for_file, reopen_fact_due
+from app.utils.document_facts import only_payment, valid_iban
 from app.utils.encryption import decrypt_value
 from app.utils.financial_accounts import mask
 from app.utils.learned_identifiers import digest
 from app.utils.paperless_fields import document_date
 from app.utils.payment_rules import SUM_DAYS, Payment, Receipt, copies, match, similar, words
+from app.utils.upcoming import invalidate_upcoming_counts
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,8 @@ LINKED = "linked"
 SUGGESTED = "suggested"
 REJECTED = "rejected"
 BUSINESS = "business"
+#: ``answered_via`` of a question that a payment closed.
+CHANNEL = "payment"
 MAX_ROWS = 2000
 MAX_CANDIDATES = 10
 CANDIDATE_DAYS = 90
@@ -214,8 +218,44 @@ def _live_links(db: Session, owner: str) -> Query:
     )
 
 
+def _close_fact(db: Session, line: BankLine, file_id: int) -> None:
+    """Mark the payment of a document done because *line* paid it, and close its question (#1939).
+
+    Only money that left the account counts, with the same amount and currency.  A document that names several
+    payments stays open, also when only one of them is still open: nobody knows which instalment this was.
+    """
+    fact = only_payment(db, file_id)
+    if fact is None or fact.amount_cents is None or int(fact.amount_cents) != -int(line.amount_cents):
+        return
+    if str(fact.currency or "EUR") != str(line.currency):
+        return
+    payments = db.query(DocumentFact.id).filter(
+        DocumentFact.file_id == file_id, DocumentFact.kind == "payment_due", DocumentFact.status != "dismissed"
+    )
+    if payments.count() != 1:
+        return
+    fact.status = "done"  # first: a change of the status clears the two columns below
+    fact.resolved_at = dt.datetime.now(dt.timezone.utc)
+    fact.paid_on, fact.paid_line_id = line.booking_date, line.id
+    close_for_file(db, KIND_FACT_DUE, file_id, channel=CHANNEL, match={"fact_id": fact.id})
+    invalidate_upcoming_counts(cast("str | None", fact.owner_id))
+
+
+def _open_facts(db: Session, line: BankLine, file_ids: Iterable[int]) -> None:
+    """Open the payments again that *line* closed; what a person closed or changed since stays as it is."""
+    facts = db.query(DocumentFact).filter(
+        DocumentFact.file_id.in_(set(file_ids)), DocumentFact.paid_line_id == line.id, DocumentFact.status == "done"
+    )
+    for fact in facts.all():
+        fact.status, fact.resolved_at = "open", None
+        reopen_fact_due(db, fact, CHANNEL)
+        invalidate_upcoming_counts(cast("str | None", fact.owner_id))
+
+
 def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
     """Match what has no receipt yet; the caller commits.  Can run as often as you like.
+
+    A certain match also closes the payment reminder of the document.
 
     Args:
         db: Database session.
@@ -262,6 +302,8 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
     wanted = {(m.payment_id, m.receipt_id): m for m in match(payments, receipts, refused)}
     # Suggestions are worked out anew; one that no longer fits goes away.
     seen = {p.id for p in payments}
+    by_id = {int(line.id): line for line in rows}
+    paid: list[tuple[int, int]] = []
     for link in links:
         if link.status != SUGGESTED:
             continue
@@ -269,6 +311,8 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
         if again is not None:
             link.status, link.rule = (LINKED if again.certain else SUGGESTED), again.rule
             counts[str(link.status)] += 1
+            if again.certain:
+                paid.append((again.payment_id, again.receipt_id))
         elif amounts is None or (int(link.line_id) in seen and link.rule != "sum"):
             db.delete(link)
     for found in wanted.values():
@@ -283,6 +327,11 @@ def run(db: Session, owner: str, file_id: int | None = None) -> dict[str, int]:
             )
         )
         counts[status] += 1
+        if found.certain:
+            paid.append((found.payment_id, found.receipt_id))
+    db.flush()
+    for line_id, paid_file in paid:
+        _close_fact(db, by_id[line_id], paid_file)
     db.flush()
     return counts
 
@@ -319,6 +368,9 @@ def link(db: Session, line: BankLine, file_ids: list[int]) -> None:
         db.add(row)
     line.no_receipt_needed = False
     db.flush()
+    for file_id in sorted(wanted):
+        _close_fact(db, line, file_id)
+    db.flush()
 
 
 def accept(db: Session, line: BankLine) -> int:
@@ -327,22 +379,26 @@ def accept(db: Session, line: BankLine) -> int:
     changed = 0
     for row in rows.all():
         row.status = LINKED
+        _close_fact(db, line, int(row.file_id))
         changed += 1
     db.flush()
     return changed
 
 
 def undo(db: Session, line: BankLine, file_id: int | None = None) -> int:
-    """Refuse the suggestions or undo the links of a line; these pairs are not proposed again."""
+    """Refuse the suggestions or undo the links of a line; these pairs are not proposed again.
+
+    Payment reminders that this line closed are open again.
+    """
     rows = db.query(PaymentLink).filter(PaymentLink.line_id == line.id, PaymentLink.status != REJECTED)
     if file_id is not None:
         rows = rows.filter(PaymentLink.file_id == file_id)
-    changed = 0
-    for row in rows.all():
+    refused = rows.all()
+    for row in refused:
         row.status = REJECTED
-        changed += 1
+    _open_facts(db, line, [int(row.file_id) for row in refused])
     db.flush()
-    return changed
+    return len(refused)
 
 
 def candidates(db: Session, line: BankLine) -> list[dict[str, Any]]:
