@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.57 (2026-12-24)
+
+### Features
+
+- **branding**: Own logo, name, colours and font per instance and per Tribe
+  ([#1924](https://github.com/christianlouis/DocuElevate/pull/1924),
+  [`01c17b6`](https://github.com/christianlouis/DocuElevate/commit/01c17b6976f98561e4c9f23f83b19eaa2b6e90c0))
+
+
 ## v0.276.56 (2026-12-24)
 
 ### Features
