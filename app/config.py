@@ -709,6 +709,21 @@ class Settings(BaseSettings):
             "Default: False (registration disabled — admin creates users manually)."
         ),
     )
+    allow_social_signup: bool = Field(
+        default=True,
+        description=(
+            "Create an account for people who sign in with Google, Microsoft, Apple or another provider for the "
+            "first time. Off: only existing accounts, connected sign-ins and invited people get in. "
+            "Sign-in through Authentik/OIDC is not affected. Default: True."
+        ),
+    )
+    signup_invite_codes: Optional[str] = Field(
+        default=None,
+        description=(
+            "Comma-separated invitation codes. When set, a new account needs one of them, with a password or with a "
+            "provider such as Google. People with an open Tribe invitation need none. Default: empty (no code)."
+        ),
+    )
 
     # Stripe billing
     stripe_secret_key: Optional[str] = None

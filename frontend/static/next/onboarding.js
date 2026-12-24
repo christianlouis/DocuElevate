@@ -39,14 +39,39 @@
     show(form);
   }
 
-  async function finish(fields) {
-    const answer = await post('/api/onboarding/complete', {
-      accept_terms: fields.accepted === 'on',
-      accept_privacy: fields.accepted === 'on',
-      terms_version: fields.terms_version || '',
-      privacy_version: fields.privacy_version || '',
-    });
-    location.assign(answer.redirect_url || '/');
+  /** The consent of a step. Without the box nothing is sent, because the account has given it before. */
+  const consent = (form, fields) => (form.elements.accepted ? {
+    accept_terms: fields.accepted === 'on',
+    accept_privacy: fields.accepted === 'on',
+    terms_version: fields.terms_version,
+    privacy_version: fields.privacy_version,
+  } : {});
+
+  async function finish(form, fields, target) {
+    const next = ['upload', 'start'].includes(fields.next_step) ? fields.next_step : null;
+    const answer = await post('/api/onboarding/complete', { ...consent(form, fields), next_step: next });
+    location.assign(target || answer.redirect_url || '/');
+  }
+
+  const newestFile = async () => (await api('/api/files?per_page=1')).files?.[0]?.id || 0;
+
+  /** The first letter comes by mail: show the own address and go on by itself when the letter is there. */
+  async function waitForMail(form, fields) {
+    const box = document.getElementById('first-mail');
+    const before = await newestFile();
+    if (!box.dataset.address) {
+      box.dataset.address = (await post('/api/mail-address', { name: box.dataset.name, with_secret: true })).address;
+    }
+    box.querySelector('code').textContent = box.dataset.address;
+    box.hidden = false;
+    box.focus();
+    const look = async () => {
+      if (box.hidden) return;
+      const newest = await newestFile().catch(() => before);
+      if (newest <= before) return void setTimeout(look, 4000);
+      await finish(form, fields, `/files/${newest}/process?onboarding=first-document`).catch((error) => say(form, reason(form, error)));
+    };
+    setTimeout(look, 4000);
   }
 
   /** What a step does before the next one. Returns the topic for the progress, or false to stay. */
@@ -71,8 +96,12 @@
       return Number(form.dataset.present) > 0 ? { completed_topic: 'intake' } : { skipped_topic: 'intake' };
     },
     async 'step-profile'(form, fields) {
-      await post(form.dataset.save, { tribe_name: null, ...fields });
-      return {};
+      await post(form.dataset.save, { tribe_name: null, ...fields, ...consent(form, fields) });
+      if (!('reload' in form.dataset)) return {};
+      // The plans of the next step depend on the Tribe.
+      await post('/api/onboarding/progress', { current_step: Number(steps[steps.indexOf(form) + 1].dataset.step) });
+      location.reload();
+      return false;
     },
     async 'step-plan'(form, fields) {
       if (!fields.subscription_tier) return {}; // nothing chosen: the account keeps the plan it has
@@ -88,7 +117,10 @@
     const fields = Object.fromEntries(new FormData(form));
     const next = steps[steps.indexOf(form) + 1];
     if (!next && fields.destination === 'now') return location.assign('/integrations?onboarding=destination');
-    if (!next) return finish(fields);
+    if (!next && fields.next_step === 'mail') {
+      return document.getElementById('first-mail').hidden ? waitForMail(form, fields) : finish(form, { ...fields, next_step: 'start' });
+    }
+    if (!next) return finish(form, fields);
     let topic = {};
     if (before[form.id]) topic = await before[form.id](form, fields);
     else if (form.dataset.topic) topic = { [Number(form.dataset.present) ? 'completed_topic' : 'skipped_topic']: form.dataset.topic };
@@ -117,6 +149,12 @@
   });
 
   document.addEventListener('click', (event) => {
+    const storage = event.target.closest('[data-connect]');
+    if (storage) {
+      const form = storage.closest('form');
+      run(form, async () => location.assign((await post('/api/onboarding/destination', { provider: storage.dataset.connect })).url));
+      return;
+    }
     if (!event.target.closest('[data-back]')) return;
     const form = event.target.closest('form');
     run(form, () => go(steps[steps.indexOf(form) - 1]));
@@ -135,6 +173,7 @@
     for (const price of form.querySelectorAll('[data-cycle]')) price.hidden = price.dataset.cycle !== cycle;
   }
   document.addEventListener('change', (event) => {
+    if (event.target.name === 'next_step') document.getElementById('first-mail')?.setAttribute('hidden', '');
     if (event.target.form?.matches('[data-step]')) fit(event.target.form);
   });
   steps.forEach(fit);

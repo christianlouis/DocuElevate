@@ -141,7 +141,7 @@
     el('problem').classList.add('hidden');
     try {
       await api('/folder', send('PUT', { folder: current.ref }));
-      window.location.href = '/integrations';
+      window.location.href = root.dataset.return || '/integrations';
     } catch (problem) {
       button.disabled = false;
       button.textContent = texts.use;

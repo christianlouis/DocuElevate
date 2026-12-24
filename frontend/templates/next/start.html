@@ -50,4 +50,20 @@
   {% endfor %}
 </section>
 {% endif %}
+{% if checklist %}
+<section class="setup" id="setup-checklist" aria-labelledby="setup-title">
+  <h2 id="setup-title">{{ _("index.checklist_title") }}</h2>
+  <p>{{ _("index.checklist_progress", done=checklist.done_count, total=checklist.total) }}</p>
+  <ul>
+    {% for step in checklist.steps %}
+    <li{% if step.done %} class="finished"{% endif %}>
+      {% if step.done %}<span class="row"><span class="symbol">{{ ui.icon("check", 24) }}</span>{{ ui.info(_("index.checklist_" ~ step.key), _("index.checklist_done")) }}</span>
+      {% else %}{{ ui.row(step.href, {"source": "mail", "destination": "folder", "upload": "plus"}.get(step.key, "page"), _("index.checklist_" ~ step.key)) }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <button type="button" class="link" data-dismiss>{{ _("index.checklist_dismiss") }}</button>
+</section>
+{% endif %}
 {% endblock %}
+{% block js %}{% if checklist %}<script src="/static/next/start.js?v={{ version | urlencode }}" defer></script>{% endif %}{% endblock %}

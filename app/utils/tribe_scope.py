@@ -34,6 +34,12 @@ def shared_tribe_id(name: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"docuelevate:shared-tribe:{tenant_id}:{normalized_name}"))
 
 
+def new_tribe_id(db: Session, name: str, tenant_id: str = DEFAULT_TENANT_ID) -> str:
+    """Return the id for a new shared Tribe. A renamed Tribe keeps the id of its first name, so it can be taken."""
+    tribe_id = shared_tribe_id(name, tenant_id)
+    return str(uuid.uuid4()) if db.get(Tribe, tribe_id) is not None else tribe_id
+
+
 def tribe_display_name(tribe: Tribe, user_id: str, locale: str) -> str:
     """Return the name *user_id* should read. The stored name of a personal Tribe contains the full email address."""
     if tribe.id == personal_tribe_id(user_id, str(tribe.tenant_id)):

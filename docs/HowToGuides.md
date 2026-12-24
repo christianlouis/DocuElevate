@@ -29,6 +29,7 @@ Choose the method that matches your hardware or workflow:
 |-------|-------------|
 | [Email Ingestion](howto/EmailIngestion.md) | Route documents sent as email attachments into DocuElevate automatically |
 | [Answer Questions from Your Own Channel](howto/AnswerFromYourOwnChannel.md) | Get open questions in n8n, Home Assistant or a script and send the answer back |
+| [Sign-up with a Trial](howto/SignUpWithTrial.md) | From "create account" to the first document, and how an operator opens, limits or closes sign-up |
 | [Own Mail Address (Postmark, Cloudflare, Amazon SES, SendGrid, Mailgun)](howto/InboundMail.md) | Give every user an address for their documents, without a mail server or a mailbox to poll |
 | [DocuElevate Address at Online Shops](howto/ShopMailAddress.md) | Give shops a DocuElevate address: invoices become documents, and a copy of every mail reaches your own mailbox |
 | [Mobile Scanning](howto/MobileScanning.md) | Use iOS/Android apps to capture and upload documents from your phone |

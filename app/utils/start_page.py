@@ -262,6 +262,17 @@ def _checklist(
     }
 
 
+def setup_checklist(db: Session, request: Request, owner_id: str) -> dict[str, Any] | None:
+    """Return the setup checklist by itself, or ``None`` when it was hidden or everything is done."""
+    profile = db.query(UserProfile).filter(UserProfile.user_id == owner_id).first()
+    state = load_checklist_state(profile)
+    if state["dismissed"]:
+        return None
+    newest = _newest_document_id(db, request, owner_id)
+    checklist = _checklist(db, owner_id, _own_integrations(db, owner_id), state, newest is not None, newest, 0, profile)
+    return checklist if checklist["show"] else None
+
+
 def _upcoming(db: Session, request: Request, owner_id: str | None) -> int:
     """Count open facts that are overdue or due soon; a failure here never breaks the start page."""
     from app.utils.upcoming import upcoming_count

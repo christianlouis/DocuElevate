@@ -5,6 +5,19 @@
 {% block title %}{{ _("auth.signup_title") }}{% endblock %}
 
 {% block content %}
+{% if state == "closed" %}
+<h1>{{ _("auth.signup_closed_title") }}</h1>
+<p>{{ _("auth.signup_closed_text") }}</p>
+{% elif state == "code" %}
+<h1>{{ _("auth.signup_code_title") }}</h1>
+<p>{{ _("auth.signup_code_text") }}</p>
+{% if code_problem %}<p class="problem" role="alert">{{ _(code_problem) }}</p>{% endif %}
+<form method="post" action="/signup/code">
+  {{ form.csrf() }}
+  {{ form.field("code", _("auth.signup_code_label"), autocomplete="off", autocapitalize="none", maxlength=255) }}
+  <button type="submit" class="primary">{{ _("onboarding.continue") }}</button>
+</form>
+{% else %}
 <h1>{{ _("auth.signup_heading") }}</h1>
 {% if can_sign_up %}
 <form method="post" data-send="/api/auth/signup" data-same="password password_confirm" data-mismatch="{{ _('auth.signup_passwords_mismatch') }}" data-failed="{{ _('auth.signup_registration_failed') }}" data-detail>
@@ -22,6 +35,13 @@
 </form>
 {% else %}
 <p class="problem" role="alert">{{ _("auth.signup_unavailable") }}</p>
+{% endif %}
+{% if social_providers %}
+<p class="or">{{ _("auth.or_continue_with") }}</p>
+{% for key, provider in social_providers.items() %}
+<a class="outline" href="/social-login/{{ key }}">{{ _("auth.signup_with", provider=provider.name) }}</a>
+{% endfor %}
+{% endif %}
 {% endif %}
 <p class="links">{{ _("auth.already_have_account") }} <a href="/login">{{ _("auth.sign_in") }}</a></p>
 {% endblock %}

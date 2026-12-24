@@ -329,6 +329,26 @@ def move_solo_package(db: Session, owner_id: str, tribe_id: str) -> None:
     db.flush()
 
 
+def take_package_back(db: Session, owner_id: str, tribe_id: str) -> None:
+    """Undo :func:`move_solo_package` for a Tribe its founder gives up again. The caller commits.
+
+    The trial keeps its end date and shrinks to the plan a new account starts with.
+    """
+    package = get_subscription(db, tribe_id)
+    if package is None:
+        return
+    _tenant_id, personal = ensure_personal_scope(db, owner_id)
+    if get_subscription(db, personal) is not None:
+        return
+    if package.status == TRIAL:
+        package.plan_id = first_plan_id(offered_plan_ids(db))
+    db.query(FileRecord).filter(FileRecord.billing_tribe_id == tribe_id).update(
+        {FileRecord.billing_tribe_id: personal}, synchronize_session=False
+    )
+    package.tribe_id = personal
+    db.flush()
+
+
 def change_plan(db: Session, subscription: TribeSubscription, plan_id: str) -> None:
     """Switch the plan while nothing is paid yet. The caller commits.
 

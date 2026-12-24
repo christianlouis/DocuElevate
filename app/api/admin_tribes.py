@@ -31,7 +31,7 @@ from app.models import (
     TribeSettings,
     UserProfile,
 )
-from app.utils.tribe_scope import canonical_tribe_name, personal_tribe_id, shared_tribe_id
+from app.utils.tribe_scope import canonical_tribe_name, new_tribe_id, personal_tribe_id
 from app.utils.tribe_subscriptions import (
     describe,
     get_subscription,
@@ -161,14 +161,14 @@ def create_shared_tribe(request: Request, body: TribeCreate, admin: AdminUser, d
     if admin_user_id not in _known_user_ids(db):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown account")
 
-    tribe_id = shared_tribe_id(name, DEFAULT_TENANT_ID)
     existing_names = {
         canonical_tribe_name(t.name)
         for t in db.query(Tribe).filter(Tribe.tenant_id == DEFAULT_TENANT_ID).all()
         if t.name
     }
-    if db.get(Tribe, tribe_id) is not None or canonical_tribe_name(name) in existing_names:
+    if canonical_tribe_name(name) in existing_names:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A Tribe with this name already exists")
+    tribe_id = new_tribe_id(db, name)
 
     if db.get(Tenant, DEFAULT_TENANT_ID) is None:
         db.add(Tenant(id=DEFAULT_TENANT_ID, name="Default tenant"))

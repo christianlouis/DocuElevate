@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ ui_theme | default('docuelevate') }}">
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}">
 <head>
     <script>
       (function () {
@@ -26,16 +26,22 @@
             </div>
         </div>
 
-        <h1 class="text-2xl font-bold text-gray-800 mb-2">{{ _("auth.verify_email_heading") }}</h1>
+        <h1 class="text-2xl font-bold text-gray-800 mb-2">{{ _("auth.verify_link_expired_title") if expired else _("auth.verify_email_heading") }}</h1>
         <p class="text-gray-600 mb-6">
-            {{ _("auth.verify_email_message") }}
+            {{ _("auth.verify_link_expired") if expired else _("auth.verify_email_message") }}
         </p>
+        {% if not expired %}
         <p class="text-sm text-gray-500 mb-8">
             {{ _("auth.verify_email_expiry") }}
         </p>
+        {% endif %}
 
         <div
             x-data="{ email: '', loading: false, message: '', error: '' }"
+            data-missing="{{ _('auth.verify_email_resend_placeholder') }}"
+            data-sent="{{ _('next.visitor.sent_again') }}"
+            data-failed="{{ _('auth.verify_email_resend_failed') }}"
+            data-network="{{ _('auth.signup_network_error') }}"
             class="border-t border-gray-100 pt-6"
         >
             <p class="text-sm text-gray-600 mb-3">{{ _("auth.verify_email_resend_prompt") }}</p>
@@ -53,8 +59,9 @@
 
             <form
                 @submit.prevent="async () => {
+                    const texts = $root.dataset;
                     error = ''; message = '';
-                    if (!email) { error = 'Please enter your email address.'; return; }
+                    if (!email) { error = texts.missing; return; }
                     loading = true;
                     try {
                         const resp = await fetch('/api/auth/resend-verification', {
@@ -63,12 +70,12 @@
                             body: JSON.stringify({ email })
                         });
                         if (resp.ok) {
-                            message = 'Verification email resent. Please check your inbox.';
+                            message = texts.sent;
                         } else {
-                            error = 'Something went wrong. Please try again.';
+                            error = texts.failed;
                         }
                     } catch(e) {
-                        error = 'Network error. Please try again.';
+                        error = texts.network;
                     } finally {
                         loading = false;
                     }

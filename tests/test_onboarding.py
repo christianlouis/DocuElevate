@@ -8,6 +8,8 @@ Covers:
 - POST /api/onboarding/complete (marks onboarding_completed=True)
 """
 
+from unittest.mock import patch
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -408,10 +410,11 @@ class TestOnboardingAPI:
         )
         ob_session.commit()
 
-        response = ob_client_authed.post(
-            "/api/onboarding/profile",
-            json={"space_mode": "shared", "tribe_name": requested_name},
-        )
+        with patch("app.api.onboarding.new_tribe_id", return_value=shared_tribe_id(requested_name)):
+            response = ob_client_authed.post(
+                "/api/onboarding/profile",
+                json={"space_mode": "shared", "tribe_name": requested_name},
+            )
 
         assert response.status_code == 409
         assert "invitation" in response.json()["detail"]
