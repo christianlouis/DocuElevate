@@ -2091,8 +2091,9 @@ person edited keep their values.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. |
+| `GET /api/contracts?status=open` | The caller's contracts (`open` = suggested and active, or `suggested`, `active`, `ended`, `dismissed`, `all`), `monthly_total_cents` of active contracts (periods `month`, `quarter`, `half_year`, `year` normalised to a month) and the next three cancel-by dates. `one_off` marks a suggestion that looks like a ticket or voucher, `same_as` names the contract a row probably repeats. |
 | `PATCH /api/contracts/{id}` | Confirm (`status: active`), end (`ended`) or edit provider, price, period and dates. A changed price keeps the old one in the history. The cancel-by date of an active contract appears in "Coming up" as a fact on its newest document. |
+| `POST /api/contracts/dismiss` | Body `{"ids": [n, …]}`: take suggestions that are no contracts off the list. `PATCH` with `status: suggested` puts one back. |
 | `POST /api/contracts/{id}/merge` | Body `{"other_id": n}`: move the other contract's documents and price history into this one. |
 
 Every endpoint works on the caller's own contracts; another user's get `404`. The page is `/contracts`, linked
