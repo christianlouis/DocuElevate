@@ -135,7 +135,7 @@ def _full(day: str) -> date | None:
         return None
 
 
-def _last_day(text: str) -> date | None:
+def statement_end(text: str) -> date | None:
     """Return the end of the statement period: "vom … bis …", else the latest date printed anywhere up to today."""
     periods = [end for _, end in _PERIOD.findall(text)]
     if periods:
@@ -302,7 +302,7 @@ def read_text(text: str) -> Statement:
     result = Statement()
     if not booked:
         return result
-    last = _last_day(text)
+    last = statement_end(text)
     names = _named_ibans(rows)
     position = 0
     while position < len(balances):

@@ -4464,6 +4464,11 @@ Only the account's owner; everybody else gets `404`.
 - `DELETE /api/financial-accounts/{id}/csv-mapping` forgets the remembered columns.
 - `POST /api/financial-accounts/{id}/read-statements` queues the filed statement PDFs that were not read yet (`202`,
   `queued`).
+- `lines` also returns `unread`, the filed statements without transactions: `file_id`, `title`, `month`, `ai` (`yes`,
+  `off`, `protected`) and `state` (`waiting`, `unproven`, `no_lines`, `too_long`, `off`, `failed` or null).
+- `POST /api/financial-accounts/{id}/statements/{file_id}/read-with-ai` has one of them read with AI (`202`). Lines are
+  stored only if the balances prove them. `409` says why it cannot start: `not_confirmed`, `has_lines`, `protected`
+  or `ai_off`.
 
 See [howto/BankLines.md](howto/BankLines.md).
 

@@ -11,21 +11,30 @@ import hashlib
 import json
 import logging
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, cast
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.models import BankLine, FileRecord, FinancialAccount, FinancialAccountDocument
 from app.services.fints_client import Line
-from app.utils.bank_statement_pdf import read_pdf
+from app.utils.ai_consent import ai_enabled_file_condition
+from app.utils.ai_provider import is_ai_provider_configured
+from app.utils.bank_statement_pdf import Statement, read_pdf
 from app.utils.financial_accounts import number_key
 from app.utils.learned_identifiers import digest
+from app.utils.protection import LEVEL_E
+from app.utils.user_ai import effective_ai_config
 
 logger = logging.getLogger(__name__)
 
 #: How far apart booking and value date can be when two sources name different days for one payment.
 DATE_SLACK_DAYS = 10
+#: States of a statement that the AI still works on, and how long that can take.
+QUEUED, READING = "queued", "reading"
+WAITING = (QUEUED, READING)
+LOST_AFTER = timedelta(minutes=20)
+MAX_UNREAD = 120
 
 
 def _identity(line: Line | BankLine) -> str:
@@ -142,11 +151,25 @@ def read_statement(db: Session, record: FileRecord, path: str) -> dict[str, Any]
     Returns:
         ``status`` (``read``, ``no_lines``, ``unproven`` or ``not_linked``) and the number of ``new`` lines.
     """
+    if statement_account(db, record) is None:
+        return {"status": "not_linked", "new": 0}
+    return store_statement(db, record, read_pdf(path))
+
+
+def statement_account(db: Session, record: FileRecord) -> FinancialAccount | None:
+    """Return the owner's confirmed account that the document is a statement of."""
     link = db.query(FinancialAccountDocument).filter(FinancialAccountDocument.file_id == record.id).first()
     linked = db.get(FinancialAccount, link.account_id) if link else None
     if linked is None or linked.owner_id != record.owner_id or linked.status != "confirmed":
+        return None
+    return linked
+
+
+def store_statement(db: Session, record: FileRecord, statement: Statement) -> dict[str, Any]:
+    """Store what was read from *record* in the owner's confirmed accounts; the result is that of read_statement."""
+    linked = statement_account(db, record)
+    if linked is None:
         return {"status": "not_linked", "new": 0}
-    statement = read_pdf(path)
     new = stored = 0
     for block in statement.blocks:
         account: FinancialAccount | None = linked
@@ -172,6 +195,72 @@ def read_statement(db: Session, record: FileRecord, path: str) -> dict[str, Any]
             stored += 1
     status = "read" if stored else "unproven" if statement.unproven else "no_lines"
     return {"status": status, "new": new}
+
+
+# --- Reading with AI, one statement at a time and only after a click (#1804) ---------------------------------------
+
+
+def has_lines(db: Session, record: FileRecord) -> bool:
+    """Whether transactions of this statement are known."""
+    return db.query(BankLine.id).filter(BankLine.file_id == record.id).first() is not None
+
+
+def is_waiting(link: FinancialAccountDocument, now: datetime | None = None) -> bool:
+    """Whether the AI is at it. A run that was lost counts as over after a while, so the button works again."""
+    if link.ai_state not in WAITING or link.ai_asked_at is None:
+        return False
+    asked = cast(datetime, link.ai_asked_at)
+    asked = asked if asked.tzinfo else asked.replace(tzinfo=timezone.utc)
+    return (now or datetime.now(timezone.utc)) - asked < LOST_AFTER
+
+
+def ai_is_set_up(db: Session, account: FinancialAccount) -> bool:
+    """Whether there is an AI to ask: the instance's, or the person's or their Tribe's own key."""
+    if is_ai_provider_configured():
+        return True
+    try:
+        return effective_ai_config(str(account.owner_id), db=db) is not None
+    except RuntimeError:  # an own key that cannot be read
+        return False
+
+
+def unread_statements(db: Session, account: FinancialAccount) -> list[dict[str, Any]]:
+    """Return the account's statements without transactions, newest first, and whether AI may read each of them.
+
+    ``ai`` is ``yes``, ``off`` (the choice of the person, the Tribe or the source, or no AI is set up) or
+    ``protected`` (level E); ``state`` is ``waiting``, the reason why the last try gave nothing, or None.
+    """
+    rows = (
+        db.query(FinancialAccountDocument, FileRecord, ai_enabled_file_condition(db).label("allowed"))
+        .join(FileRecord, FileRecord.id == FinancialAccountDocument.file_id)
+        .options(
+            load_only(
+                FileRecord.id, FileRecord.document_title, FileRecord.original_filename, FileRecord.protection_level
+            )
+        )
+        .filter(
+            FinancialAccountDocument.account_id == account.id,
+            FinancialAccountDocument.owner_id == account.owner_id,
+            FileRecord.owner_id == account.owner_id,
+            FileRecord.id.notin_(
+                db.query(BankLine.file_id).filter(BankLine.owner_id == account.owner_id, BankLine.file_id.isnot(None))
+            ),
+        )
+        .order_by(FinancialAccountDocument.statement_month.desc(), FinancialAccountDocument.id.desc())
+        .limit(MAX_UNREAD)
+        .all()
+    )
+    ready = bool(rows) and ai_is_set_up(db, account)
+    return [
+        {
+            "file_id": record.id,
+            "title": record.document_title or record.original_filename or f"#{record.id}",
+            "month": link.statement_month,
+            "ai": "protected" if record.protection_level == LEVEL_E else "yes" if ready and allowed else "off",
+            "state": "waiting" if is_waiting(link) else "failed" if link.ai_state in WAITING else link.ai_state,
+        }
+        for link, record, allowed in rows
+    ]
 
 
 # --- Views -------------------------------------------------------------------------------------------------------

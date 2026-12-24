@@ -6,6 +6,7 @@ sent to a destination.  The uploaded export itself is not kept.
 
 import json
 import logging
+from datetime import datetime, timezone
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -15,12 +16,14 @@ from starlette.concurrency import run_in_threadpool
 from app.api.financial_accounts import account_view, owned_account, signed_in_owner
 from app.auth import require_login
 from app.database import get_db
-from app.models import BankLine, FinancialAccountDocument
+from app.models import BankLine, FileRecord, FinancialAccountDocument
 from app.services import bank_lines
-from app.tasks.bank_statements import read_bank_statement
+from app.tasks.bank_statements import read_bank_statement, read_bank_statement_with_ai
 from app.tasks.payment_matching import match_payments
 from app.utils import bank_import
+from app.utils.ai_consent import ai_enabled_for_file
 from app.utils.financial_accounts import number_key
+from app.utils.protection import LEVEL_E
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/financial-accounts", tags=["financial-accounts"])
@@ -39,7 +42,10 @@ def list_lines(
     db: DbSession,
     month: Annotated[str | None, Query(pattern=r"^(19|20|21)\d\d-(0[1-9]|1[0-2])$")] = None,
 ) -> dict[str, Any]:
-    """Return the account, the months that have lines and the lines of one month (default: the newest)."""
+    """Return the account, the months that have lines, the lines of one month (default: the newest) and ``unread``.
+
+    ``unread`` are the filed statements without transactions, with ``ai`` (may AI read it) and ``state`` (#1804).
+    """
     account = owned_account(db, signed_in_owner(request), account_id)
     months = bank_lines.months_with_lines(db, account)
     chosen = month or (months[0] if months else None)
@@ -48,6 +54,7 @@ def list_lines(
         "months": months,
         "month": chosen,
         "lines": bank_lines.lines_of_month(db, account, chosen) if chosen else [],
+        "unread": bank_lines.unread_statements(db, account),
     }
 
 
@@ -163,3 +170,43 @@ def read_statements(request: Request, account_id: int, db: DbSession) -> dict[st
     for file_id in ids:
         read_bank_statement.delay(file_id)
     return {"queued": len(ids)}
+
+
+@router.post("/{account_id}/statements/{file_id}/read-with-ai", status_code=202)
+@require_login
+def read_statement_with_ai(request: Request, account_id: int, file_id: int, db: DbSession) -> dict[str, str]:
+    """Have one statement without transactions read with AI (#1804). Nothing else ever starts this.
+
+    The fixed rules try once more first. What the AI returns is stored only if the balances prove it. ``409`` names
+    why it cannot start: ``not_confirmed``, ``has_lines``, ``protected`` or ``ai_off``.
+    """
+    account = owned_account(db, signed_in_owner(request), account_id)
+    link = (
+        db.query(FinancialAccountDocument)
+        .filter(
+            FinancialAccountDocument.account_id == account.id,
+            FinancialAccountDocument.owner_id == account.owner_id,
+            FinancialAccountDocument.file_id == file_id,
+        )
+        .with_for_update()
+        .first()
+    )
+    record = db.query(FileRecord).filter(FileRecord.id == file_id, FileRecord.owner_id == account.owner_id).first()
+    if link is None or record is None:
+        raise HTTPException(status_code=404, detail="Statement not found")
+    problem = None
+    if account.status != "confirmed":
+        problem = "not_confirmed"
+    elif bank_lines.has_lines(db, record):
+        problem = "has_lines"
+    elif record.protection_level == LEVEL_E:
+        problem = "protected"
+    elif not ai_enabled_for_file(file_id, db=db) or not bank_lines.ai_is_set_up(db, account):
+        problem = "ai_off"
+    if problem:
+        raise HTTPException(status_code=409, detail=problem)
+    if not bank_lines.is_waiting(link):  # a second click does not pay twice
+        link.ai_state, link.ai_asked_at = bank_lines.QUEUED, datetime.now(timezone.utc)
+        db.commit()
+        read_bank_statement_with_ai.delay(file_id)
+    return {"status": "queued"}
