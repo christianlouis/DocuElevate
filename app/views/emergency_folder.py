@@ -30,8 +30,10 @@ from app.utils.notification_plan import language_of
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 
 logger = logging.getLogger(__name__)
-router = APIRouter(dependencies=[Depends(require_feature("sharing"))])
-public_router = APIRouter(dependencies=[Depends(require_feature("sharing")), Depends(require_answer_link_rate_limit)])
+router = APIRouter(dependencies=[Depends(require_feature("emergency_folder"))])
+public_router = APIRouter(
+    dependencies=[Depends(require_feature("emergency_folder")), Depends(require_answer_link_rate_limit)]
+)
 install_access_log_filter()
 
 _HEADERS = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex"}

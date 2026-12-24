@@ -1561,7 +1561,7 @@ class Settings(BaseSettings):
     )
 
     # ── Optional features (app/utils/features.py) ─────────────────────────────
-    # Rarely used features are off on a fresh install. While a feature is off, its
+    # Rarely used features are off on a fresh install (only the emergency folder is on). While a feature is off, its
     # menu entries are hidden and its pages and API routes answer 404; code and data
     # stay, so an operator can switch it back on at any time.
     feature_document_chat: bool = Field(
@@ -1584,6 +1584,13 @@ class Settings(BaseSettings):
         description=(
             "Enable sharing documents with named users and public shared links. "
             "Handing documents to a Tribe member is not affected."
+        ),
+    )
+    feature_emergency_folder: bool = Field(
+        default=True,
+        description=(
+            "Let people name trusted persons who may open chosen documents after a waiting period "
+            "(/account/emergency-folder). Nothing is shared or sent until somebody names a person."
         ),
     )
     feature_saved_searches: bool = Field(

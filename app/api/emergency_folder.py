@@ -24,7 +24,7 @@ from app.utils.user_scope import get_current_owner_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(
-    prefix="/emergency-folder", tags=["emergency-folder"], dependencies=[Depends(require_feature("sharing"))]
+    prefix="/emergency-folder", tags=["emergency-folder"], dependencies=[Depends(require_feature("emergency_folder"))]
 )
 DbSession = Annotated[Session, Depends(get_db)]
 

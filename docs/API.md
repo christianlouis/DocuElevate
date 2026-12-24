@@ -4475,7 +4475,7 @@ Returns who a document is shared with.  Accessible to any user with at least `vi
 ## Emergency folder
 
 Documents that trusted people may open after a waiting period (#1543). See the [guide](howto/EmergencyFolder.md). All
-calls work on the caller's own folder and answer `404` while `FEATURE_SHARING` is off. Only the owner in person can
+calls work on the caller's own folder and answer `404` while `FEATURE_EMERGENCY_FOLDER` is off. Only the owner in person can
 change something or answer a request: assistants and restricted API tokens are refused.
 
 - **GET** `/api/emergency-folder`: documents, trusted people with their state, waiting period and note

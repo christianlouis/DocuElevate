@@ -114,6 +114,7 @@ SECTIONS: tuple[SettingsSection, ...] = (
             "feature_comments_annotations",
             "home_mode",
             "feature_sharing",
+            "feature_emergency_folder",
             "feature_saved_searches",
             "feature_graphql",
             "feature_user_pipelines",
