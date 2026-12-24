@@ -529,7 +529,10 @@ def _learn(db: Session, project: Project, records: list[FileRecord], marks: list
 
 def _is_contract_number(db: Session, owner_id: str, key: str) -> bool:
     return (
-        db.query(Contract.id).filter(Contract.owner_id == owner_id, Contract.reference_key == key).first() is not None
+        db.query(Contract.id)
+        .filter(Contract.owner_id == owner_id, Contract.reference_key == key, Contract.status != "dismissed")
+        .first()
+        is not None
     )
 
 
