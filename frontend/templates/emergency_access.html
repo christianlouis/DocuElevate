@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="{{ current_locale | default('en') }}" data-theme="{{ ui_theme | default('docuelevate') }}">
+<head>
+    <script>
+      (function () {
+        var t = localStorage.getItem('uiTheme');
+        if (t && /^(docuelevate|calm|paper|precision|classic)$/.test(t)) document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>DocuElevate - {{ _("emergency_page.title") }}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+{% set button = "flex w-full items-center justify-center rounded-md px-4 py-3 text-base font-medium break-words focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" %}
+{% set primary = button ~ " bg-blue-600 text-white hover:bg-blue-700" %}
+{% set secondary = button ~ " border border-gray-300 bg-white text-gray-800 hover:bg-gray-50" %}
+{% macro action(path, label, style) %}
+<form method="post" action="/emergency/{{ token }}/{{ path }}" class="mt-6">
+  <input type="hidden" name="csrf_token" value="{{ proof }}">
+  <button type="submit" class="{{ style }}">{{ label }}</button>
+</form>
+{% endmacro %}
+<body class="bg-gray-100 flex min-h-screen flex-col items-center justify-center px-4 py-8">
+    <main class="w-full {{ 'max-w-2xl' if state == 'documents' else 'max-w-md' }} overflow-hidden rounded-lg bg-white p-8 shadow-lg">
+        <img src="/static/images/logo_writing.svg" alt="{{ _('auth.logo_alt') }}" class="mx-auto mb-6 h-12">
+        {% if state == "closed" %}
+        <h1 class="mb-3 text-2xl font-bold text-gray-800">{{ _("emergency_page.closed_title") }}</h1>
+        <p class="text-gray-700">{{ _("emergency_page.closed_text") }}</p>
+        {% else %}
+        <h1 class="mb-4 break-words text-2xl font-bold text-gray-800">{{ _("emergency_page.of", owner=owner) }}</h1>
+        {% if state == "ask" %}
+        <p class="mb-3 break-words text-gray-700">{{ _("emergency_page.ask_text", owner=owner) }}</p>
+        <p class="break-words text-gray-700">{{ _("emergency_page.ask_wait", owner=owner, days=days) }}</p>
+        {{ action("ask", _("emergency_page.ask"), primary) }}
+        {% elif state == "requested" %}
+        <p class="break-words text-gray-700" role="status">{{ _("emergency_page.requested_text", owner=owner) }}</p>
+        {{ action("withdraw", _("emergency_page.withdraw"), secondary) }}
+        {% elif state == "waiting" %}
+        <p class="break-words text-gray-700" role="status">{{ _("emergency_page.waiting_text", owner=owner, date=date, email=email) }}</p>
+        {{ action("withdraw", _("emergency_page.withdraw"), secondary) }}
+        {% elif state == "refused" %}
+        <p class="break-words text-gray-700" role="status">{{ _("emergency_page.refused_text", owner=owner, again=again) }}</p>
+        {% elif state == "open" %}
+        <p class="break-words text-gray-700" role="status">{{ _("emergency_page.open_text", until=until, email=email) }}</p>
+        {% if can_resend %}{{ action("resend", _("emergency_page.resend"), secondary) }}
+        {% else %}<p class="mt-3 text-sm text-gray-600">{{ _("emergency_page.resend_wait") }}</p>{% endif %}
+        {% elif state == "documents" %}
+        <p class="mb-6 text-gray-700">{{ _("emergency_page.documents_until", until=until) }}</p>
+        {% if note %}
+        <section class="mb-6 rounded-md bg-blue-50 p-4 text-blue-900">
+          <h2 class="mb-1 break-words font-semibold">{{ _("emergency_page.note", owner=owner) }}</h2>
+          <p class="whitespace-pre-line break-words">{{ note }}</p>
+        </section>
+        {% endif %}
+        <h2 class="mb-2 text-lg font-semibold text-gray-800">{{ _("emergency_page.documents") }}</h2>
+        {% if papers %}
+        <ul class="divide-y divide-gray-200">
+          {% for paper in papers %}
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span class="min-w-0 flex-1 break-words text-gray-800">{{ paper.title }}{% if paper.sender %}<span class="block text-sm text-gray-600">{{ paper.sender }}</span>{% endif %}</span>
+            <span class="flex gap-4">
+              <a href="/emergency/{{ token }}/files/{{ paper.id }}" target="_blank" rel="noopener noreferrer" aria-label="{{ _('emergency_page.view') }}: {{ paper.title }}" class="py-2 text-blue-700 underline">{{ _("emergency_page.view") }}</a>
+              <a href="/emergency/{{ token }}/files/{{ paper.id }}?download=true" aria-label="{{ _('emergency_page.download') }}: {{ paper.title }}" class="py-2 text-blue-700 underline">{{ _("emergency_page.download") }}</a>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-gray-700">{{ _("emergency_page.none") }}</p>
+        {% endif %}
+        {% endif %}
+        {% endif %}
+    </main>
+</body>
+</html>

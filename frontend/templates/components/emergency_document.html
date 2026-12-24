@@ -1,0 +1,8 @@
+{# Whether the document is in the emergency folder (#1543), owner only. Needs file and /static/js/emergency-document.js. #}
+<div id="emergency-document" class="flex flex-wrap items-center gap-2 text-sm text-gray-800"
+     data-file-id="{{ file.id }}" data-inside="{{ _("emergency.file_inside") }}" data-outside="{{ _("emergency.file_outside") }}"
+     data-add="{{ _("emergency.add") }}" data-remove="{{ _("emergency.remove") }}" data-failed="{{ _("emergency.failed") }}">
+  <a href="/account/emergency-folder" class="text-blue-600 hover:underline" data-state></a>
+  <button type="button" class="rounded border border-gray-300 bg-white px-2 py-0.5 text-gray-900" data-toggle hidden></button>
+  <span role="alert" class="text-red-800" data-error></span>
+</div>

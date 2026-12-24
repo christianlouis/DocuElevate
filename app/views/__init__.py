@@ -21,6 +21,8 @@ from app.views.db_wizard import router as db_wizard_router
 from app.views.demo import router as demo_router  # Public demo (#1534)
 from app.views.devices import router as devices_router  # Mobile devices dashboard
 from app.views.dropbox import router as dropbox_router
+from app.views.emergency_folder import public_router as emergency_access_router  # Trusted people (#1543)
+from app.views.emergency_folder import router as emergency_folder_router
 from app.views.filemanager import router as filemanager_router
 from app.views.financial_accounts import router as financial_accounts_router  # Accounts list (#1629)
 
@@ -116,6 +118,8 @@ router.include_router(audit_logs_router)  # Comprehensive audit log viewer
 router.include_router(webhooks_router)  # Outbound webhook management dashboard
 router.include_router(scanner_setup_router)  # Scanner setup guide (/setup/scanner)
 router.include_router(calendar_feed_router)  # /calendar/<token>.ics and /account/calendar
+router.include_router(emergency_folder_router)  # /account/emergency-folder (#1543)
+router.include_router(emergency_access_router)  # /emergency/<token>
 router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
 router.include_router(context_profile_router)  # /account/context (#1579)
 router.include_router(projects_router)  # /projects (#1564)

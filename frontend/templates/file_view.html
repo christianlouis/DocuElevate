@@ -7,6 +7,7 @@
   <script src="/static/js/metadata-form.js"></script>
   <script src="/static/js/protection-level.js"></script>
   <script src="/static/js/file-projects.js"></script>
+  <script src="/static/js/emergency-document.js"></script>
   <!-- PDF.js library (Apache 2.0 License - compatible) -->
   <script src="/static/vendor/pdfjs/3.11.174/pdf.min.js"></script>
   <script>
@@ -312,6 +313,14 @@
           <span class="info-key">{{ _("projects.title") }}</span>
           <span class="info-val" style="font-family:inherit;word-break:normal;">
             {% include "components/file_projects.html" %}
+          </span>
+        </div>
+        {% endif %}
+        {% if current_user_role == "owner" and feature_enabled("sharing") %}
+        <div class="info-row">
+          <span class="info-key">{{ _("emergency.file_label") }}</span>
+          <span class="info-val" style="font-family:inherit;word-break:normal;">
+            {% include "components/emergency_document.html" %}
           </span>
         </div>
         {% endif %}
