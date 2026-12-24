@@ -3350,6 +3350,17 @@ is stored server-side; the plaintext is returned exactly once at creation time.
 
 Usage tracking records when each token was last used and from which IP address.
 
+### Scan apps
+
+Upload-only passwords for `/dav` (WebDAV) and `/paperless` (the upload part of the Paperless-ngx API), see
+[Scan apps and WebDAV](howto/ScanApps.md). Tokens with the scope `upload` or `*` work at both addresses too.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/scan-apps` | Addresses to enter and the caller's connections, without passwords |
+| `POST` | `/api/scan-apps` | Create a connection (`{"name": "Phone"}`); the `password` is returned only here. 409 beyond 20 connections |
+| `DELETE` | `/api/scan-apps/{id}` | Remove a connection; it stops working at once |
+
 ### Token scopes
 
 A token can be limited to what an agent needs (#1580). Without `scopes` a token
