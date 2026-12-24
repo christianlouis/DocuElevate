@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from app.config import settings
+from app.config import Settings, settings
 from app.middleware.csrf import EMERGENCY_PATH
 from app.models import (
     AttentionItem,
@@ -31,6 +31,7 @@ from app.utils.attention_events import _payload
 from app.utils.attention_items import AlreadyAnswered, NotAllowed, answer_question, describe, visible_items
 from app.utils.document_transfer import transfer
 from app.utils.log_masking import mask_feed_path
+from app.views.account_nav import ACCOUNT_AREA_NAV
 from tests.test_attention_items import _file, db  # noqa: F401 - db is a fixture
 from tests.test_branding import _fresh_look  # noqa: F401 - forgets the look after each test
 
@@ -43,7 +44,8 @@ def _settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(settings, "public_base_url", "http://localhost")
     monkeypatch.setattr(settings, "session_secret", "0123456789abcdef0123456789abcdef")
     monkeypatch.setattr(settings, "email_host", "mail.example.org")
-    monkeypatch.setattr(settings, "feature_sharing", True)
+    # The production setup: sharing is off, the emergency folder works without it.
+    monkeypatch.setattr(settings, "feature_sharing", False)
     monkeypatch.setattr(settings, "rate_limiting_enabled", False)
     monkeypatch.setattr(settings, "workdir", str(tmp_path))
 
@@ -302,10 +304,20 @@ def test_blocked_owner_and_switched_off_feature(client: TestClient, db: Session,
     assert client.get(f"/emergency/{access}").status_code == client.get(f"/emergency/{token}").status_code == 404
     profile.is_blocked = False
     db.commit()
-    monkeypatch.setattr(settings, "feature_sharing", False)
+    monkeypatch.setattr(settings, "feature_emergency_folder", False)
     assert client.get(f"/emergency/{access}").status_code == client.get(API).status_code == 404
     assert client.get("/account/emergency-folder").status_code == 404
     assert advance_emergency_folders.run() == {}
+
+
+def test_emergency_folder_is_on_by_default_and_in_the_menu_without_sharing(monkeypatch) -> None:
+    monkeypatch.delenv("FEATURE_EMERGENCY_FOLDER", raising=False)
+    assert Settings().feature_emergency_folder is True
+    entries = {item.key: item for section in ACCOUNT_AREA_NAV for item in section.items}
+    assert entries["emergency_folder"].enabled() is True
+    assert entries["shared_links"].enabled() is False
+    monkeypatch.setattr(settings, "feature_emergency_folder", False)
+    assert entries["emergency_folder"].enabled() is False
 
 
 def test_forged_form_and_unknown_link(client: TestClient, db: Session, person, mails) -> None:  # noqa: F811

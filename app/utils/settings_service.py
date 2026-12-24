@@ -3386,6 +3386,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "feature_emergency_folder": {
+        "category": "Feature Flags",
+        "description": (
+            "Let people name trusted persons who may open chosen documents after a waiting period "
+            "(/account/emergency-folder). Does not depend on sharing. While it is off, no folder opens. Default: True."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "feature_saved_searches": {
         "category": "Feature Flags",
         "description": ("Enable saved searches on the search page. Default: False."),

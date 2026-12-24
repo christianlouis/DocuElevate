@@ -124,7 +124,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
                 "emergency_folder",
                 "/account/emergency-folder",
                 "fas fa-life-ring",
-                enabled=feature_switch("sharing"),
+                enabled=feature_switch("emergency_folder"),
             ),
             AccountNavItem("plan", "/account/plan", "fas fa-layer-group", enabled=billing_configured),
             AccountNavItem("recommend", "/account/recommend", "fas fa-gift", enabled=referrals_available),

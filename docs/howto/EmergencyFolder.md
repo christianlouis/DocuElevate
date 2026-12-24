@@ -41,7 +41,7 @@ remove the person: the link then stops working at once. You can also open the fo
 
 ## For operators
 
-- The emergency folder belongs to the feature switch `FEATURE_SHARING`. While it is off, the page and all links answer
-  with "not found", and no folder opens.
+- The emergency folder has its own switch `FEATURE_EMERGENCY_FOLDER`, which is on by default. `FEATURE_SHARING` does not
+  matter for it. While the switch is off, the page and all links answer with "not found", and no folder opens.
 - It needs outgoing mail (`EMAIL_HOST` and the settings next to it) and a correct `PUBLIC_BASE_URL`.
 - The task `advance_emergency_folders` runs every 10 minutes. A Celery worker and beat must be running.
