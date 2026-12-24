@@ -17,12 +17,14 @@ from sqlalchemy.orm import Session
 from app.models import (
     AttentionItem,
     DocumentFact,
+    DocumentReference,
     DocumentReviewItem,
     DocumentSplitProposal,
     EmergencyContact,
     FileProcessingStep,
     FileRecord,
     InboundMail,
+    Matter,
     UserIntegration,
     UserProfile,
 )
@@ -34,10 +36,12 @@ from app.utils.attention_items import (
     KIND_EMERGENCY,
     KIND_FACT_DUE,
     KIND_MAIL,
+    KIND_MATTER,
     KIND_REVIEW,
     KIND_SPLIT,
     OPEN_WEB,
     context_of,
+    document_name,
     options_of,
 )
 from app.utils.default_tree import REVIEW_REASON as REASON_NO_DATE
@@ -232,6 +236,31 @@ def _emergency(db: Session, item: AttentionItem, record: FileRecord | None, loca
     return card
 
 
+def _matter(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
+    """A letter that may belong to an earlier one (#1936). No recommendation: the rules were not certain."""
+    card = CardDetails(consequences={key: _say(f"matter.{key}", locale) for key in ("matter_yes", "matter_no")})
+    context = context_of(item)
+    for number, matter_id in enumerate(context.get("matters") or [], start=1):
+        matter = db.get(Matter, matter_id)
+        if matter is not None:
+            card.consequences[f"matter_{number}"] = _say("matter.join", locale, title=str(matter.title)[:120])
+    other = db.get(FileRecord, context.get("other") or 0)
+    if other is not None:
+        date = _date(metadata_of(other).get("date"), locale)
+        numbers = db.query(DocumentReference.value).filter(
+            DocumentReference.file_id == item.file_id, DocumentReference.value_key.in_(context.get("keys") or [])
+        )
+        card.background = _line(
+            _say("matter.earlier", locale, title=document_name(other)),
+            sender_of(other),
+            _say("date", locale, value=date) if date else None,
+            _say("matter.number", locale, value=", ".join(str(value) for (value,) in numbers))
+            if numbers.count()
+            else None,
+        )
+    return card
+
+
 def tax_consequence(decision: dict[str, Any], locale: str | None) -> str:
     """Say what an answer of an assistant's question does to the tax entry it is about."""
     if not decision.get("counts"):
@@ -276,6 +305,7 @@ _BUILDERS = {
     KIND_AGENT_QUESTION: _agent_question,
     KIND_MAIL: _mail,
     KIND_EMERGENCY: _emergency,
+    KIND_MATTER: _matter,
 }
 
 

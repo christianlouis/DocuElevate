@@ -7159,5 +7159,20 @@
   "referral.given_body": "Someone you recommended DocuElevate to has stayed. Thank you! Your plan gets one month on top at no cost.",
   "referral.signup_note": "You came through a personal recommendation. If you pay for a plan after the trial, the person who recommended us gets one month free. They do not learn who you are, only that an account was created and whether it has a paid plan.",
   "referral.plan_hint": "One month free for every recommendation that stays.",
-  "referral.plan_link": "Recommend DocuElevate"
+  "referral.plan_link": "Recommend DocuElevate",
+  "attention_items.question.matter": "Does \"{title}\" belong to an earlier letter?",
+  "attention_items.question.matter_named": "Do \"{title}\" and \"{other}\" belong together?",
+  "attention_items.question.matter_which": "Which matter does \"{title}\" belong to?",
+  "attention_items.option.matter_yes": "Yes, they belong together",
+  "attention_items.option.matter_no": "No",
+  "attention_items.matter_number": "Matter {number}",
+  "attention_feed.matter": "Done, the letters are in one matter.",
+  "attention_feed.matter_no": "Noted. This letter stays on its own.",
+  "decision_cards.matter.matter_yes": "Both letters are kept together in one matter. They stay where they are filed.",
+  "decision_cards.matter.matter_no": "The letters stay apart. DocuElevate does not ask about this number again.",
+  "decision_cards.matter.join": "The letter joins the matter \"{title}\".",
+  "decision_cards.matter.earlier": "Earlier letter: \"{title}\"",
+  "decision_cards.matter.number": "Same number: {value}",
+  "next.start.ask.matter": "Do these letters belong together?",
+  "matters.setting_backfill": "Allow linking older letters that share a number into matters from the command line"
 }

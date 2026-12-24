@@ -1560,6 +1560,88 @@ class ContractPrice(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class Matter(Base):
+    """Letters about one thing that ends, such as an invoice and its reminder, or a claim (#1934, #1936).
+
+    ``state`` is ``open``, ``waiting`` (for a reply, until ``waiting_until``) or ``done``; ``done_reason`` is ``paid``,
+    ``quiet`` or ``user``. ``state_source`` and ``title_source`` say whether a rule or the person set the value last.
+    Only the owner changes a matter; others see it when they may see every letter in it.
+    """
+
+    __tablename__ = "matters"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String(255), nullable=True, index=True)
+    title = Column(String(300), nullable=False)
+    title_source = Column(String(4), nullable=False, default="rule", server_default="rule")
+    counterparty = Column(String(200), nullable=True)
+    counterparty_key = Column(String(200), nullable=True, index=True)
+    state = Column(String(8), nullable=False, default="open", server_default="open", index=True)
+    state_source = Column(String(4), nullable=False, default="rule", server_default="rule")
+    #: When the state last changed. A matter that a person opened again stays open for 90 days from here.
+    state_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    waiting_until = Column(Date, nullable=True)
+    done_reason = Column(String(8), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class MatterDocument(Base):
+    """A letter in a matter (#1936). A letter is ``linked`` to one matter at most.
+
+    ``rejected`` keeps in mind that a person took the letter out. Rows with ``source`` = ``user`` are never changed by
+    a rule. ``reason`` is JSON with the rule and the shared numbers; ``direction`` is ``in`` or ``out``.
+    """
+
+    __tablename__ = "matter_documents"
+    __table_args__ = (
+        UniqueConstraint("matter_id", "file_id", name="uq_matter_documents_matter_file"),
+        Index(
+            "uq_matter_documents_linked_file",
+            "file_id",
+            unique=True,
+            postgresql_where=text("status = 'linked'"),
+            sqlite_where=text("status = 'linked'"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    matter_id = Column(Integer, ForeignKey("matters.id", ondelete="CASCADE"), nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(8), nullable=False, default="linked", server_default="linked")
+    source = Column(String(4), nullable=False, default="rule", server_default="rule")
+    reason = Column(Text, nullable=True)
+    direction = Column(String(3), nullable=False, default="in", server_default="in")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class DocumentReference(Base):
+    """An invoice, claim, case or order number on a letter (#1936), as printed and normalised for comparison.
+
+    ``counterparty`` and ``letter_date`` are kept here because letters of one stack are processed side by side, before
+    their details are stored with the document. ``state`` is ``refused`` once a person said that this number does not
+    connect the letter, and ``waiting`` while its question has to wait because five others are open.
+    """
+
+    __tablename__ = "document_references"
+    __table_args__ = (
+        UniqueConstraint("file_id", "value_key", name="uq_document_references_file_value"),
+        Index("ix_document_references_owner_value", "owner_id", "value_key"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="CASCADE"), nullable=False, index=True)
+    owner_id = Column(String(255), nullable=True)
+    kind = Column(String(8), nullable=False)
+    value = Column(String(200), nullable=False)
+    value_key = Column(String(40), nullable=False)
+    counterparty = Column(String(200), nullable=True)
+    letter_date = Column(Date, nullable=True)
+    state = Column(String(8), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class TaxItem(Base):
     """A document that belongs in the income tax return of a year (#1529).
 

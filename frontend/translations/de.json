@@ -7163,5 +7163,20 @@
   "referral.given_body": "Jemand, dem du DocuElevate empfohlen hast, ist geblieben. Danke! Dein Tarif bekommt einen Monat kostenlos dazu.",
   "referral.signup_note": "Du kommst über eine persönliche Empfehlung. Wenn du nach der Testphase einen Tarif bezahlst, bekommt die Person, die uns empfohlen hat, einen Monat gratis. Dabei bleibt geheim, wer du bist. Zu sehen ist nur, dass ein Konto angelegt wurde und ob es einen bezahlten Tarif hat.",
   "referral.plan_hint": "Ein Monat gratis für jede Empfehlung, die bleibt.",
-  "referral.plan_link": "DocuElevate empfehlen"
+  "referral.plan_link": "DocuElevate empfehlen",
+  "attention_items.question.matter": "Gehört „{title}“ zu einem früheren Brief?",
+  "attention_items.question.matter_named": "Gehören „{title}“ und „{other}“ zusammen?",
+  "attention_items.question.matter_which": "Zu welchem Vorgang gehört „{title}“?",
+  "attention_items.option.matter_yes": "Ja, gehört zusammen",
+  "attention_items.option.matter_no": "Nein",
+  "attention_items.matter_number": "Vorgang {number}",
+  "attention_feed.matter": "Erledigt, die Briefe liegen in einem Vorgang.",
+  "attention_feed.matter_no": "Notiert. Dieser Brief bleibt für sich.",
+  "decision_cards.matter.matter_yes": "Beide Briefe kommen in einen Vorgang. Abgelegt bleiben sie, wo sie sind.",
+  "decision_cards.matter.matter_no": "Die Briefe bleiben getrennt. Nach dieser Nummer fragt DocuElevate nicht noch einmal.",
+  "decision_cards.matter.join": "Der Brief kommt zum Vorgang „{title}“.",
+  "decision_cards.matter.earlier": "Früherer Brief: „{title}“",
+  "decision_cards.matter.number": "Gleiche Nummer: {value}",
+  "next.start.ask.matter": "Gehören diese Briefe zusammen?",
+  "matters.setting_backfill": "Erlauben, dass ältere Briefe mit gleicher Nummer über die Befehlszeile zu Vorgängen verbunden werden"
 }

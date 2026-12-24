@@ -28,6 +28,8 @@ from app.models import (
     FileRecord,
     InboundAddress,
     InboundMail,
+    Matter,
+    MatterDocument,
     TribeMembership,
     UserProfile,
 )
@@ -45,6 +47,7 @@ KIND_FACT_DUE = "fact_due"
 KIND_AGENT_QUESTION = "agent_question"
 KIND_MAIL = "mail"
 KIND_EMERGENCY = "emergency"
+KIND_MATTER = "matter"
 KINDS = (
     KIND_REVIEW,
     KIND_SPLIT,
@@ -54,6 +57,7 @@ KINDS = (
     KIND_AGENT_QUESTION,
     KIND_MAIL,
     KIND_EMERGENCY,
+    KIND_MATTER,
 )
 
 #: How many open questions a page loads at most.
@@ -202,6 +206,8 @@ def describe(
         key = f"attention_items.option.{option['key']}"
         text = translate(key, locale)
         options.append({"key": option["key"], "label": option.get("label", "") if text == key else text})
+    if item.kind == KIND_MATTER:
+        options = _name_matters(db, item, options, locale, hide_title=hide_title)
     if hide_title:
         hidden = {KIND_MAIL: "question.mail_hidden", KIND_EMERGENCY: "question.emergency_hidden"}
         return _t(hidden.get(str(item.kind), "question.hidden"), locale), options
@@ -216,7 +222,38 @@ def describe(
         if fact is None:
             return str(item.question), options
         values["label"] = str(fact.label or "")[:80]
+    if item.kind == KIND_MATTER:
+        if context_of(item).get("matters"):
+            return _t("question.matter_which", locale, **values), options
+        other = db.get(FileRecord, context_of(item).get("other") or 0)
+        if other is not None and not is_sensitive(other):
+            return _t("question.matter_named", locale, **values, other=document_name(other)), options
     return _t(f"question.{item.kind}", locale, **values), options
+
+
+def _name_matters(
+    db: Session, item: AttentionItem, options: list[dict[str, str]], locale: str | None, *, hide_title: bool
+) -> list[dict[str, str]]:
+    """Put the titles of the matters on the answers; a matter with a sensitive letter only gets its number."""
+    named = []
+    for option in options:
+        label = option["label"]
+        matter = db.get(Matter, _chosen_matter(item, option["key"]) or 0)
+        if matter is not None:
+            label = _t("matter_number", locale, number=option["key"].removeprefix("matter_"))
+            letters = db.query(FileRecord).join(MatterDocument, MatterDocument.file_id == FileRecord.id)
+            letters = letters.options(defer(FileRecord.ocr_text)).filter(MatterDocument.matter_id == matter.id)
+            if not hide_title and not any(is_sensitive(letter) for letter in letters):
+                label = str(matter.title)[:80]
+        named.append({**option, "label": label})
+    return named
+
+
+def _chosen_matter(item: AttentionItem, key: str) -> int | None:
+    """Return the id of the matter behind an answer such as ``matter_2``."""
+    number = key.removeprefix("matter_")
+    matters = context_of(item).get("matters") or []
+    return int(matters[int(number) - 1]) if number.isdigit() and 0 < int(number) <= len(matters) else None
 
 
 def web_url(item: AttentionItem) -> str:
@@ -529,6 +566,29 @@ def produce_emergency(db: Session, contact: EmergencyContact) -> AttentionItem:
     db.flush()
     attention_events.announce_created(db, item)
     return item
+
+
+def produce_matter(db: Session, record: FileRecord, context: dict[str, Any]) -> AttentionItem:
+    """A letter may belong to an earlier one (#1936). The caller commits.
+
+    The stored question and answers do not name the earlier letter or its matter, because they also go to webhooks and
+    may be sensitive although this letter is not. :func:`describe` adds the names where they may be shown.
+    """
+    matters = context.get("matters") or []
+    if matters:
+        options = [_option(f"matter_{n}", label=_t("matter_number", number=n)) for n in range(1, len(matters) + 1)]
+    else:
+        options = [_option("matter_yes")]
+    return open_item(
+        db,
+        kind=KIND_MATTER,
+        owner_id=record.owner_id,
+        tribe_id=record.tribe_id,
+        file_id=int(record.id),
+        question=_t("question.matter_which" if matters else "question.matter", title=document_name(record)),
+        options=[*options, _option("matter_no")],
+        context=context,
+    )
 
 
 def produce_due_facts(db: Session, today: dt.date | None = None, *, announce: bool = True) -> int:
@@ -917,6 +977,30 @@ def _act_emergency(db: Session, item: AttentionItem, key: str, actor: str | None
     return {"after_commit": lambda: tell_refused(db, contact)}
 
 
+def _act_matter(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
+    """Put the letter together with the earlier one or into the chosen matter, or remember the no."""
+    from app.services.matters import bring_together, move, refuse
+
+    record = _file_of(db, item)
+    context = context_of(item)
+    if record.owner_id != item.owner_id:
+        raise NotFound(item.id)
+    if key == "matter_no":
+        refuse(db, record, context.get("keys") or [])
+        return {}
+    if key == "matter_yes":
+        other = db.get(FileRecord, context.get("other") or 0)
+        if other is None or other.owner_id != record.owner_id:
+            raise NotFound(item.id)
+        bring_together(db, record, other)
+        return {}
+    matter = db.get(Matter, _chosen_matter(item, key) or 0)
+    if matter is None or matter.owner_id != record.owner_id:
+        raise NotFound(item.id)
+    move(db, record, matter)
+    return {}
+
+
 _ACTIONS = {
     KIND_REVIEW: _act_review,
     KIND_SPLIT: _act_split,
@@ -926,6 +1010,7 @@ _ACTIONS = {
     KIND_AGENT_QUESTION: _act_agent,
     KIND_MAIL: _act_mail,
     KIND_EMERGENCY: _act_emergency,
+    KIND_MATTER: _act_matter,
 }
 
 

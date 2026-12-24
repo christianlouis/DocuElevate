@@ -1095,6 +1095,33 @@ def accounts_detect_command(ctx: click.Context, owner: str, days: int, apply_: b
     _output(result, "json")
 
 
+@cli.command("matters-link")
+@click.option("--owner", required=True, help="Account whose own older letters should be linked.")
+@click.option("--days", type=click.IntRange(min=1, max=36500), default=90, show_default=True)
+@click.option("--apply", "apply_", is_flag=True, help="Link the letters (default: only show what would happen).")
+@click.pass_context
+def matters_link_command(ctx: click.Context, owner: str, days: int, apply_: bool) -> None:
+    """Link older letters that share a number into matters (#1936). A trial run unless --apply is given; no AI."""
+    import datetime as dt
+
+    from fastapi import Request
+
+    from app.config import settings
+    from app.database import SessionLocal
+    from app.services.matters import link_older
+    from app.utils.user_scope import get_current_owner_id
+
+    token = _get_token(ctx)
+    request = Request({"type": "http", "headers": [(b"authorization", f"Bearer {token}".encode())], "session": {}})
+    if get_current_owner_id(request) != owner:
+        raise click.ClickException("The API token must belong to the requested account.")
+    if apply_ and not settings.matters_backfill_enabled:
+        raise click.ClickException("Switch MATTERS_BACKFILL_ENABLED on first.")
+    since = dt.date.today() - dt.timedelta(days=days)
+    with SessionLocal() as db:
+        _output(link_older(db, owner if settings.multi_user_enabled else None, since=since, apply=apply_), "json")
+
+
 @cli.command("metadata-pilot")
 @click.option("--limit", type=click.IntRange(min=1, max=1000), default=200, show_default=True)
 @click.option("--max-usd", type=click.FloatRange(min=0.01, max=50), required=True, help="Hard ceiling for all calls.")

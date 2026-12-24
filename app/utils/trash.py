@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Query, Session
 
 from app.config import settings
-from app.models import INCLUDE_TRASHED, EmergencyDocument, FileRecord
+from app.models import INCLUDE_TRASHED, DocumentReference, EmergencyDocument, FileRecord, MatterDocument
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +126,8 @@ def delete_permanently(db: Session, records: list[FileRecord]) -> list[int]:
     mail_files = drop_originals_of_files(db, ids)
     # Not left to the foreign key: SQLite does not enforce it and gives ids out again, and a new document must never
     # take the place of a deleted one in the emergency folder.
-    db.query(EmergencyDocument).filter(EmergencyDocument.file_id.in_(ids)).delete(synchronize_session=False)
+    for table in (EmergencyDocument, MatterDocument, DocumentReference):
+        db.query(table).filter(table.file_id.in_(ids)).delete(synchronize_session=False)
     for record in records:
         db.delete(record)
     db.commit()

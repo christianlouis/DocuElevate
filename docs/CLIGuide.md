@@ -319,6 +319,18 @@ record is listed under `not_queued` and stays linked. Reprocess it from the file
 Relinked documents were delivered when they were uploaded, so automatic processing does not deliver them again and
 sends no completion message, no review push and no webhook. This also applies when you reprocess them later.
 
+### `matters-link` — Link older letters that share a number
+
+Links the letters of one account that arrived in the last days into [matters](howto/Matters.md). It uses no AI. Run it on
+a host with the application's database settings; the API token must belong to the account.
+
+```bash
+docuelevate matters-link --owner ACCOUNT --days 90           # shows what would happen, changes nothing
+docuelevate matters-link --owner ACCOUNT --days 90 --apply   # links them; needs MATTERS_BACKFILL_ENABLED=true
+```
+
+The result lists the counts and each matter with its letters. It can be repeated: letters already in a matter stay there.
+
 ### `emergency-login` — Sign in as admin while single sign-on is unreachable
 
 Admins who sign in through single sign-on have no password in DocuElevate. When that service is down, or in a restored

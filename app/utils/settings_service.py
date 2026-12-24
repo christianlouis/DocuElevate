@@ -3059,6 +3059,15 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "matters_backfill_enabled": {
+        "category": "Processing",
+        "description_key": "matters.setting_backfill",
+        "description": "Allow linking older letters that share a number into matters from the command line",
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "project_ai_enabled": {
         "category": "Processing",
         "description_key": "projects.setting_ai",

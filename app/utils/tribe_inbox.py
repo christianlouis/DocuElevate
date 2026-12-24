@@ -181,6 +181,7 @@ def assign(
     *evidence* says what it rests on; both go to the Tribe's history (#1146).
     The caller commits.
     """
+    from app.services.matters import follow_owner
     from app.utils.tribe_history import record_assignment
 
     tribe_members = members(db, record.tribe_id)
@@ -202,6 +203,7 @@ def assign(
     for person in targets:
         if person != record.owner_id:
             add_recipient(db, record.id, person, record.tribe_id, reason, sheet_id)
+    follow_owner(db, record)  # its person is known now
     return targets
 
 

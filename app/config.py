@@ -1130,6 +1130,13 @@ class Settings(BaseSettings):
             "No AI is used, and a project only exists after the person confirms it."
         ),
     )
+    matters_backfill_enabled: bool = Field(
+        default=False,
+        description=(
+            "Allow `docuelevate matters-link --apply` to link older letters that share a number into matters (#1936). "
+            "Reads stored text only and uses no AI. The trial run without --apply always works."
+        ),
+    )
     project_ai_enabled: bool = Field(
         default=False,
         description=(

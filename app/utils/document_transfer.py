@@ -38,6 +38,7 @@ from app.models import (
     TribeMembership,
     UserProfile,
 )
+from app.services.matters import follow_owner
 from app.utils.file_privacy import apply_privacy_decision, queue_privacy_reconciliation
 from app.utils.processing_logs import delete_password_logs
 
@@ -150,6 +151,7 @@ def transfer(
             db.query(TaxItem).filter(TaxItem.file_id == record.id, TaxItem.person_owner_id == old_owner).update(
                 {TaxItem.person_owner_id: target_id}, synchronize_session=False
             )
+        follow_owner(db, record)  # out of the old owner's matter, into one of the new owner
         result.moved_ids.append(int(record.id))
 
     # Shares and links were the old owner's decisions; the new owner starts clean.
