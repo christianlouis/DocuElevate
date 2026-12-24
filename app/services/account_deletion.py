@@ -427,6 +427,10 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
 
         dependent_deleted += forget_person(db, owner_id)
         dependent_deleted += _delete_mapped_owner_rows(db, owner_id)
+        from app.services.second_factor import remove_all
+
+        for (local_user_id,) in db.query(LocalUser.id).filter(LocalUser.email == owner_id).all():
+            remove_all(db, local_user_id)
         db.query(LocalUser).filter(LocalUser.email == owner_id).delete(synchronize_session=False)
         tombstone.status = "deleted"
         tombstone.error = None

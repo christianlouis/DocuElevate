@@ -25,6 +25,15 @@
   {{ form.field("password", _("auth.password_label"), "password", autocomplete="current-password") }}
   <button type="submit" class="{{ 'outline' if app_code_login else 'primary' }}">{{ _("auth.sign_in") }}</button>
 </form>
+{% if passkey_login %}
+<form method="post" action="/login/passkey" data-passkey-login hidden>
+  {{ form.csrf() }}
+  <input type="hidden" name="credential">
+  <button type="submit" class="outline">{{ _("auth.passkey_sign_in") }}</button>
+  <p class="problem" role="alert" data-passkey-problem hidden>{{ _("auth.passkey_failed") }}</p>
+</form>
+<script src="/static/js/passkey.js" defer></script>
+{% endif %}
 <p class="links"><a href="/forgot-password">{{ _("auth.forgot_password") }}</a><a href="/forgot-username">{{ _("auth.forgot_username") }}</a></p>
 
 {% if show_oauth or social_providers %}

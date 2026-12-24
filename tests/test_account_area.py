@@ -31,6 +31,7 @@ _GUARDED_VIEWS = [
     ("app.views.account", "post_out", "/account/post-out"),
     ("app.views.profile", "profile_page", "/account/profile"),
     ("app.views.privacy_rules", "privacy_rules_page", "/account/privacy"),
+    ("app.views.account", "security_page", "/account/security"),
     ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),
     ("app.views.account", "separator_sheets_page", "/account/separator-sheets"),
     ("app.views.tribes", "tribes_page", "/account/tribes"),

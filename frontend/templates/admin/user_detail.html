@@ -40,6 +40,20 @@
     <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
       <dt class="text-gray-500">{{ _("admin_user_detail.sign_in_method") }}</dt>
       <dd class="text-gray-900">{{ _("admin_user_detail.method_" ~ a.sign_in_method) }}</dd>
+      {% if a.local_user_id is not none %}
+      <dt class="text-gray-500">{{ _("admin_user_detail.second_factor") }}</dt>
+      <dd class="text-gray-900">
+        {{ _("admin_user_detail.second_factor_on") if a.second_factor else _("admin_user_detail.second_factor_off") }}
+        {% if a.second_factor or a.passkeys %}
+        <button type="button" class="js-revoke ml-2 text-xs font-medium text-red-600 hover:text-red-800"
+                data-url="/api/admin/users/local/{{ a.local_user_id }}/reset-second-factor"
+                data-confirm="{{ _('admin_user_detail.second_factor_reset_confirm') }}"
+                data-failed="{{ _('admin_user_detail.second_factor_reset_failed') }}">{{ _("admin_user_detail.second_factor_reset") }}</button>
+        {% endif %}
+      </dd>
+      <dt class="text-gray-500">{{ _("admin_user_detail.passkeys") }}</dt>
+      <dd class="text-gray-900">{{ a.passkeys }}</dd>
+      {% endif %}
       <dt class="text-gray-500">{{ _("admin_user_detail.last_sign_in") }}</dt>
       <dd class="text-gray-900">{{ when(a.last_sign_in) }}</dd>
       <dt class="text-gray-500">{{ _("admin_user_detail.last_upload") }}</dt>
@@ -155,7 +169,7 @@
   };
   document.querySelectorAll(".js-revoke").forEach(function (button) {
     button.addEventListener("click", function () {
-      if (!window.confirm(texts.confirm)) { return; }
+      if (!window.confirm(button.dataset.confirm || texts.confirm)) { return; }
       button.disabled = true;
       var token = document.querySelector('meta[name="csrf-token"]');
       fetch(button.dataset.url, {
@@ -167,7 +181,7 @@
         window.location.reload();
       }).catch(function () {
         button.disabled = false;
-        alertBox.textContent = texts.failed;
+        alertBox.textContent = button.dataset.failed || texts.failed;
         alertBox.className = "mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700";
       });
     });

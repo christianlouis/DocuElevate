@@ -557,3 +557,14 @@ Tribe inbox was enough, and the owner of that storage could only delete the dest
 consent has to sit on the destination and be read right before the upload, otherwise waiting copies ignore a withdrawal.
 **Prevention:** `tribe_deliveries` in the destination's config, `tribe_blocked` in `app/utils/destination_rules.py`, checked
 in `upload_to_user_integration` and for companion files. New destinations start with no. Tests in `tests/test_tribe_routing.py`.
+
+## 2026-12-24 - Second factor and passkeys for local accounts (#1710)
+**Vulnerability:** A local account was protected by its password alone, so a guessed or reused password opened everything.
+**Learning:** The session cookie is signed, but the browser keeps it. State that must work only once (a passkey challenge,
+a password that waits for its second step, a count of wrong codes) can be replayed from an old cookie. A limit per
+sign-in is not enough either: whoever knows the password can start new sign-ins and guess on.
+**Prevention:** `login_tickets` holds these steps in the database and uses them up in one statement. Authenticator codes
+count failures per account and rest after five; recovery codes have 80 random bits, are stored hashed and work once.
+Passkeys need the device's check of the person and are bound to the configured address, never to the `Host` header. Every
+change needs the password and a browser session. Deleting an account must call `second_factor.remove_all`, because SQLite
+gives ids away again. Tests in `tests/test_second_factor.py`.

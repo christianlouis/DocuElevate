@@ -32,6 +32,7 @@ from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
 from app.views.invite import router as invite_router  # Tribe invitation page (#1594)
 from app.views.license_routes import router as license_router  # Add the license router
+from app.views.login_steps import router as login_steps_router  # Second step and passkey sign-in (#1710)
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
 from app.views.merge_review import router as merge_review_router  # Merge proposals of single-page scans
 from app.views.next_components import router as next_components_router  # Parts of the new interface (#1750)
@@ -123,6 +124,7 @@ router.include_router(upcoming_router)  # What is coming up (/upcoming)
 router.include_router(guided_setup_router)  # Guided setup (/setup/guided)
 router.include_router(setup_hub_router)  # Setup hub (/setup/overview)
 router.include_router(help_router)  # Built-in help / How-To docs
+router.include_router(login_steps_router)  # Second step and passkey sign-in (#1710)
 router.include_router(devices_router)  # Mobile devices dashboard
 router.include_router(account_router)  # Account area entry and redirects from former addresses
 router.include_router(next_components_router)  # Overview of the new interface's components
