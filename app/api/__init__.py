@@ -48,6 +48,7 @@ from app.api.imap_accounts import router as imap_accounts_router
 from app.api.imap_profiles import router as imap_profiles_router
 from app.api.inbound_mail import router as inbound_mail_router
 from app.api.intake import router as intake_router
+from app.api.integration_folders import router as integration_folders_router
 from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
 from app.api.logs import router as logs_router
@@ -170,6 +171,7 @@ router.include_router(routing_rules_router, dependencies=[Depends(require_admin_
 router.include_router(imap_accounts_router)
 router.include_router(imap_profiles_router)
 router.include_router(integrations_router)
+router.include_router(integration_folders_router)
 router.include_router(intake_router)
 router.include_router(bulk_upload_router)
 router.include_router(notifications_router)

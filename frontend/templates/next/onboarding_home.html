@@ -57,6 +57,14 @@
     {% else %}
     {{ first.head(number, steps | length, _("next.first.letter_heading"), _("next.first.letter_text")) }}
     <p>{{ _("onboarding.home_document_formats_office") if office_conversion else _("onboarding.home_document_formats") }}</p>
+    <h2>{{ _("onboarding.home_destination_heading") }}</h2>
+    <p>{{ _("onboarding.home_destination_text") }}</p>
+    <p class="note" data-connected hidden>{{ _("onboarding.home_destination_ready") }}</p>
+    <fieldset data-unconnected>
+      <legend class="sr-only">{{ _("onboarding.home_destination_heading") }}</legend>
+      {{ form.option("destination", "later", _("onboarding.home_destination_later_title"), _("onboarding.home_destination_later_text"), checked=True) }}
+      {{ form.option("destination", "now", _("onboarding.home_destination_now_title"), _("onboarding.home_destination_now_text")) }}
+    </fieldset>
     {{ first.buttons(number > first_step, _("next.first.add_letter")) }}
     {% endif %}
   </form>

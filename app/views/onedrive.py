@@ -164,6 +164,7 @@ async def onedrive_auth_start(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A stable authenticated user is required")
     if bool(client_id) != bool(client_secret):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Both OneDrive client fields are required")
+    use_operator_app = False
     if integration_id is not None:
         integration = (
             db.query(UserIntegration)
@@ -173,6 +174,7 @@ async def onedrive_auth_start(
         if not integration:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
         if not client_id or not client_secret:
+            use_operator_app = True
             client_id = settings.onedrive_client_id
             client_secret = settings.onedrive_client_secret
     else:
@@ -191,7 +193,9 @@ async def onedrive_auth_start(
                 "integration_id": integration_id,
                 "owner_id": owner_id,
                 "client_id": client_id,
-                "client_secret": client_secret,
+                # The operator's secret is read from the settings again, never copied.
+                "client_secret": None if use_operator_app else client_secret,
+                "use_operator_app": use_operator_app,
                 "redirect_uri": redirect_uri,
                 "tenant_id": tenant_id,
                 "folder_path": folder_path,

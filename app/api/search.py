@@ -14,16 +14,17 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from app.auth import require_login
+from app.auth import get_admin_user, require_login
 from app.config import settings
 from app.database import get_db
 from app.models import FileRecord
 from app.utils.active_tribe import apply_tribe_view
 from app.utils.agent_access import token_withholds_content
-from app.utils.hybrid_search import hybrid_rank, semantic_candidates
+from app.utils.ai_consent import ai_enabled_for_owner
+from app.utils.hybrid_search import keyword_only_reason, ranked_search
 from app.utils.meilisearch_client import search_documents
 from app.utils.token_scopes import is_limited_token
-from app.utils.user_scope import apply_owner_filter
+from app.utils.user_scope import apply_owner_filter, get_current_owner_id
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +53,10 @@ def search_api(
     sort_order: Literal["asc", "desc"] = Query("desc", description="Result sort direction"),
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
-    mode: Literal["keyword", "semantic", "hybrid"] = Query("keyword", description="Ranking strategy"),
-    debug_ranking: bool = Query(False, description="Include ranking score components"),
+    mode: Literal["keyword", "semantic", "hybrid"] | None = Query(
+        None, description="Ranking strategy; without it the operator's setting HYBRID_SEARCH_MODE decides"
+    ),
+    debug_ranking: bool = Query(False, description="Administrators only: show the parts of each score"),
     db: Session = Depends(get_db),
 ):
     """Search documents by full text, metadata, and tags.
@@ -62,7 +65,7 @@ def search_api(
     - Document title and filename
     - OCR / extracted text
     - Tags, sender, recipient, document type
-    - Correspondent and reference number
+    - Correspondent
 
     Results are ranked by Meilisearch relevance and include highlighted
     snippets showing where the query terms matched.
@@ -77,6 +80,8 @@ def search_api(
     - text_quality: Filter by OCR text quality (no_text, low, medium, high)
     - date_from: Unix timestamp lower bound
     - date_to: Unix timestamp upper bound
+    - mode: keyword, semantic (by meaning) or hybrid (both combined)
+    - debug_ranking: Show administrators why a document got its place
     - page: Page number (default: 1)
     - per_page: Results per page (default: 20, max: 100)
 
@@ -129,40 +134,43 @@ def search_api(
             if not token_withholds_content(request, row)
         ]
 
+    filters = {
+        "mime_type": mime_type,
+        "document_type": document_type,
+        "language": language,
+        "tags": tags,
+        "sender": sender,
+        "text_quality": text_quality,
+        "date_from": date_from,
+        "date_to": date_to,
+    }
+    wanted = mode or ("hybrid" if settings.hybrid_search_mode == "always" else "keyword")
+    reason = None
+    if wanted != "keyword":
+        reason = keyword_only_reason(q, sort_by, ai_enabled=ai_enabled_for_owner(get_current_owner_id(request), db=db))
+        if reason is None:
+            ranked = ranked_search(
+                db,
+                request,
+                q,
+                semantic_only=wanted == "semantic",
+                accessible_file_ids=accessible_file_ids,
+                filters=filters,
+                page=page,
+                per_page=per_page,
+                debug=debug_ranking and (not settings.auth_enabled or get_admin_user(request) is not None),
+            )
+            if ranked is not None:
+                return ranked
+            reason = "unavailable"
+
     result = search_documents(
         q,
         file_ids=accessible_file_ids,
-        mime_type=mime_type,
-        document_type=document_type,
-        language=language,
-        tags=tags,
-        sender=sender,
-        text_quality=text_quality,
-        date_from=date_from,
-        date_to=date_to,
+        **filters,
         sort_by=sort_by,
         sort_order=sort_order,
         page=page,
         per_page=per_page,
     )
-
-    if mode == "keyword":
-        return result
-
-    semantic = semantic_candidates(db, request, q, mime_type=mime_type)
-    if accessible_file_ids is not None:
-        allowed = set(accessible_file_ids)
-        semantic = [item for item in semantic if item["file_id"] in allowed]
-    ranked = semantic if mode == "semantic" else hybrid_rank(result["results"], semantic)
-    start = (page - 1) * per_page
-    page_results = ranked[start : start + per_page]
-    if not debug_ranking:
-        for item in page_results:
-            item.pop("ranking_components", None)
-    return {
-        **result,
-        "results": page_results,
-        "total": len(ranked),
-        "pages": (len(ranked) + per_page - 1) // per_page,
-        "mode": mode,
-    }
+    return result if reason is None else {**result, "mode": "keyword", "keyword_only_reason": reason}

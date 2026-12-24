@@ -173,8 +173,8 @@ async def exchange_dropbox_token(
 ):
     """Finish a sign-in started with ``/dropbox/auth-start`` and save the credentials on the server.
 
-    The answer never contains the refresh token or the app secret. For a personal
-    integration it holds the short-lived access token the folder browser needs.
+    The answer never contains a token or the app secret. The folder of a personal
+    integration is chosen afterwards with ``/integrations/{id}/folders``.
     """
     started = request.session.get("dropbox_oauth") or {}
     pending = _consume_dropbox_oauth(request, state)
@@ -223,7 +223,7 @@ async def exchange_dropbox_token(
             else {"refresh_token": refresh_token, "app_key": app_key, "app_secret": app_secret}
         )
         update_integration(integration.id, request, IntegrationUpdate(credentials=credentials), db, owner_id)
-        return {"status": "success", "integration_id": integration.id, "access_token": token_data["access_token"]}
+        return {"status": "success", "integration_id": integration.id}
 
     values = {
         "dropbox_refresh_token": refresh_token,
@@ -393,162 +393,6 @@ async def test_dropbox_token(request: Request):
     except Exception as e:
         logger.exception(f"Unexpected error testing Dropbox token: {str(e)}")
         return {"status": "error", "message": f"Connection error: {str(e)}"}
-
-
-@router.post("/dropbox/list-folders")
-@require_login
-async def list_dropbox_folders(
-    request: Request,
-    access_token: Annotated[str, Form(...)],
-    path: Annotated[str, Form()] = "",
-):
-    """
-    List folders in a Dropbox account for the directory selector.
-
-    Accepts an OAuth access token (short-lived) and a path to list.
-    Returns a flat list of folder entries under the given path.
-    """
-    try:
-        # Normalize path: Dropbox API uses "" for root, otherwise "/path"
-        folder_path = path.strip()
-        if folder_path == "/":
-            folder_path = ""
-        elif folder_path and not folder_path.startswith("/"):
-            folder_path = f"/{folder_path}"
-
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-            "Content-Type": "application/json",
-        }
-
-        payload = {
-            "path": folder_path,
-            "recursive": False,
-            "include_deleted": False,
-            "include_has_explicit_shared_members": False,
-            "include_mounted_folders": True,
-        }
-
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                "https://api.dropboxapi.com/2/files/list_folder",
-                headers=headers,
-                json=payload,
-                timeout=settings.http_request_timeout,
-            )
-
-        if response.status_code == 401:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token is invalid or expired. Please re-authorize.",
-            )
-
-        if response.status_code != 200:
-            logger.error(f"Dropbox list_folder failed: {response.status_code} {response.text}")
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail=f"Failed to list Dropbox folders: {response.text}",
-            )
-
-        data = response.json()
-        folders = []
-        for entry in data.get("entries", []):
-            if entry.get(".tag") == "folder":
-                folders.append(
-                    {
-                        "name": entry["name"],
-                        "path": entry["path_display"],
-                        "id": entry.get("id", ""),
-                    }
-                )
-
-        # Sort folders alphabetically
-        folders.sort(key=lambda f: f["name"].lower())
-
-        return {
-            "folders": folders,
-            "path": folder_path or "/",
-            "has_more": data.get("has_more", False),
-        }
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception(f"Error listing Dropbox folders: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list folders: {str(e)}",
-        )
-
-
-@router.post("/dropbox/create-folder")
-@require_login
-async def create_dropbox_folder(
-    request: Request,
-    access_token: Annotated[str, Form(...)],
-    parent_path: Annotated[str, Form()] = "",
-    name: Annotated[str, Form()] = "",
-):
-    """Create a Dropbox folder below the currently browsed parent path."""
-    folder_name = name.strip()
-    if not folder_name or folder_name in {".", ".."} or any(char in folder_name for char in ("/", "\\", "\x00")):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Folder name must not be empty or contain path separators",
-        )
-
-    parent = parent_path.strip().rstrip("/")
-    if parent == "/":
-        parent = ""
-    elif parent and not parent.startswith("/"):
-        parent = f"/{parent}"
-    path = f"{parent}/{folder_name}"
-
-    headers = {
-        "Authorization": f"Bearer {access_token}",
-        "Content-Type": "application/json",
-    }
-    payload = {"path": path, "autorename": False}
-
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                "https://api.dropboxapi.com/2/files/create_folder_v2",
-                headers=headers,
-                json=payload,
-                timeout=settings.http_request_timeout,
-            )
-        if response.status_code == 401:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Access token is invalid or expired. Please re-authorize.",
-            )
-        if response.status_code == 409:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="A folder with this name already exists at the selected location",
-            )
-        if response.status_code != 200:
-            logger.warning("Dropbox create_folder failed with status %s", response.status_code)
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Dropbox could not create the folder",
-            )
-
-        metadata = response.json().get("metadata", {})
-        return {
-            "name": metadata.get("name", folder_name),
-            "path": metadata.get("path_display", path),
-            "id": metadata.get("id", ""),
-        }
-    except HTTPException:
-        raise
-    except Exception as exc:
-        logger.exception("Error creating Dropbox folder: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create Dropbox folder",
-        ) from exc
 
 
 @router.post("/dropbox/save-settings")

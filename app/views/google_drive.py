@@ -228,7 +228,7 @@ async def google_drive_callback(
     finally:
         request.session.pop("google_drive_oauth", None)
 
-    return RedirectResponse(url="/integrations?oauth=google-drive-connected", status_code=303)
+    return RedirectResponse(url=f"/integrations/{integration.id}/folder", status_code=303)
 
 
 @router.get("/google-drive-auth-start")

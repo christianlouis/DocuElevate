@@ -211,7 +211,7 @@ class TestOnedriveViews:
                     data={"code": "code", "redirect_uri": "ignored", "tenant_id": "ignored", "state": state},
                 )
         assert response.status_code == 200
-        assert response.json() == {"status": "success", "access_token": ""}
+        assert response.json() == {"status": "success", "integration_id": None}
         assert exchange.call_args.kwargs["payload"]["client_id"] == "chosen-client"
         assert exchange.call_args.kwargs["payload"]["client_secret"] == "chosen-secret"
 

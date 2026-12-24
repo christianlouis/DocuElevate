@@ -105,6 +105,16 @@ first 1,000 accessible documents. While a document is indexed again, search keep
 showing its previous chunks until the new ones are complete. The Qdrant API key, intake secret, and bridge token
 must each be distinct from database, session, OpenAI, and OAuth client secrets.
 
+### Search ranking
+
+Combines keyword search with search by meaning. See [How search results are ranked](SearchRanking.md).
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `HYBRID_SEARCH_MODE` | `off`, `on_request` (only for requests with `mode=hybrid` or `mode=semantic`) or `always`. Every combined search computes one embedding of the query. | `on_request` |
+| `HYBRID_SEARCH_SEMANTIC_WEIGHT` | Share of the meaning from 0 to 1; the rest is for the keywords. | `0.45` |
+| `HYBRID_SEARCH_RECENCY_WEIGHT` | Bonus for recently added documents from 0 to 1; halves with every year of age. | `0` |
+
 ### Batch Processing Settings
 
 Control how the `/processall` endpoint handles large batches of files to prevent overwhelming downstream APIs.

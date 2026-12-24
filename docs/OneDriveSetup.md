@@ -28,13 +28,17 @@ End users authorize their own OneDrive integration from the **Integrations** das
 
 1. Navigate to `/integrations` and click **+ Add Destination** (or **+ Add Source** for Watch Folder).
 2. Create a OneDrive destination integration (or a Watch Folder with `source_type = onedrive`).
-3. Click the **Authorize** button next to the integration — it links directly to the OAuth wizard pre-loaded with your integration's configuration.
+3. Choose **Save and connect OneDrive**. The sign-in page for this integration opens.
 4. If the administrator has configured system-wide OneDrive app credentials (`ONEDRIVE_CLIENT_ID` / `ONEDRIVE_CLIENT_SECRET`), the wizard defaults to using them — no need to register your own Azure AD app. Uncheck the toggle to use custom credentials if needed.
 5. Click **Start Authentication Flow**, authorize access via Microsoft, and the refresh token is automatically saved to your personal integration record.
-6. After authorization, an interactive **folder browser** lets you select the target folder directly from your OneDrive — no need to manually type folder paths.
-7. The page redirects to `/integrations` on success. Re-authorization is available at any time via the **Re-Authorize** button.
+6. The page **Choose a folder** opens. Go to any subfolder, or create a new one where you are, and choose **Use this folder**.
+7. To change the folder later, use **Choose folder** in the list. If the sign-in has expired or was withdrawn, that page leads back to it, as does **Re-Authorize**.
 
 > **Note:** Your credentials are stored encrypted per-integration and are never mixed with other users' data. Each user can have multiple OneDrive integrations with independent tokens.
+> A sign-in through the operator's app stores only the user's grant; the client secret stays in the operator's
+> configuration and can be renewed there without a new sign-in. Integrations connected before this rule keep their copy
+> until they are authorized again. Microsoft ends a refresh token after 90 days, so DocuElevate stores the new one it
+> gets with every use.
 
 ## Using the System-Level Auth Wizard (Admin)
 

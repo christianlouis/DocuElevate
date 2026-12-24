@@ -281,10 +281,13 @@ class OneDriveHandler(Handler):
     def _headers(self) -> dict[str, str]:
         import msal
 
+        from app.utils.onedrive_credentials import onedrive_tenant, resolve_onedrive_app
+
+        client_id, client_secret = resolve_onedrive_app(self.creds)
         app = msal.ConfidentialClientApplication(
-            client_id=self.creds.get("client_id") or "",
-            client_credential=self.creds.get("client_secret") or "",
-            authority=f"https://login.microsoftonline.com/{self.cfg.get('tenant_id') or 'common'}",
+            client_id=client_id,
+            client_credential=client_secret,
+            authority=f"https://login.microsoftonline.com/{onedrive_tenant(self.cfg, self.creds)}",
         )
         scopes = ["https://graph.microsoft.com/.default"]
         if self.creds.get("refresh_token"):

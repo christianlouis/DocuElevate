@@ -3700,6 +3700,38 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": True,
     },
+    "hybrid_search_mode": {
+        "category": "Core",
+        "description": (
+            "Combine keyword search with search by meaning: off, on_request (only for requests with mode=hybrid or "
+            "mode=semantic) or always. Every combined search computes one embedding of the query. Default: on_request."
+        ),
+        "type": "string",
+        "options": ["off", "on_request", "always"],
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "hybrid_search_semantic_weight": {
+        "category": "Core",
+        "description": "Share of the meaning in the combined ranking, from 0 to 1. The rest is for the keywords.",
+        "type": "float",
+        "min": 0,
+        "max": 1,
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
+    "hybrid_search_recency_weight": {
+        "category": "Core",
+        "description": "Bonus for recently added documents in the combined ranking, from 0 (off) to 1.",
+        "type": "float",
+        "min": 0,
+        "max": 1,
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "meilisearch_index_name": {
         "category": "Core",
         "description": "Name of the Meilisearch index for documents. Default: documents.",

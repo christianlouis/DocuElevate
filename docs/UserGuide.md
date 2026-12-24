@@ -442,8 +442,8 @@ Watch folders allow DocuElevate to automatically monitor directories for new fil
 #### Test a Watch Folder
 
 1. Open **Integrations** and choose **Test** on the source card, or **Test Connection** while editing a Watch Folder.
-2. If prompted to connect Dropbox, choose **Save & connect Dropbox**, authorize your account and select a folder.
-   Testing before selecting a folder checks the account only. Test again after selection to verify folder access.
+2. For Dropbox, Google Drive and OneDrive the test appears once the account is connected: choose **Save and connect**,
+   sign in and choose a folder. **Choose folder** in the list opens the same page later.
 3. If the test fails, complete missing settings, reconnect an expired account, or check the folder and its permissions.
    For an unreachable provider, check the address and network. Ask your administrator about blocked private hosts.
 
@@ -750,9 +750,10 @@ For a more focused content-finding experience, use the **Search** page (`/search
 5. Use pagination to browse through large result sets
 
 API clients can choose `mode=keyword`, `mode=semantic`, or `mode=hybrid` on
-`GET /api/search`. Hybrid mode combines Meilisearch relevance with cached
-document-embedding similarity. Administrators can request `debug_ranking=true`
-to inspect the keyword and semantic rank components behind each result.
+`GET /api/search`. Hybrid mode also finds documents that say the same in other words.
+The operator can make it the standard for everybody, and administrators can request
+`debug_ranking=true` to see why a document got its place. See
+[How search results are ranked](SearchRanking.md).
 
 Search results also support bulk actions. Select individual documents on the current page, or use **Select all matching** to select every document returned by the current query and filters across all result pages. You can then reprocess or delete the selection in one action. Reprocessing progress is saved in the browser and restored when you return to or reload the Search page, so a long-running operation is not lost when the page is closed.
 

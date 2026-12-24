@@ -26,7 +26,9 @@ x-docuelevate-service: &docuelevate-service
     VECTOR_INDEX_COLLECTION: docuelevate_documents
     AUTH_ENABLED: "true"
     MULTI_USER_ENABLED: "true"
-    ALLOW_LOCAL_SIGNUP: "true"
+    ALLOW_LOCAL_SIGNUP: ${ALLOW_LOCAL_SIGNUP:-true}
+    # For an installation at home, put HOME_MODE=true into .env: a short first setup without plans or prices.
+    HOME_MODE: ${HOME_MODE:-false}
     UNOWNED_DOCS_VISIBLE_TO_ALL: "false"
     EXTERNAL_HOSTNAME: localhost:${DOCUELEVATE_PORT:-8000}
     PUBLIC_BASE_URL: http://localhost:${DOCUELEVATE_PORT:-8000}

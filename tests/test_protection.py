@@ -334,9 +334,11 @@ def test_limited_token_cannot_probe_the_text(client, db_session, token, monkeypa
     hidden, shown = add_file(db_session, level=level), add_file(db_session, level="B")
     search = MagicMock(return_value={"results": [], "total": 0, "page": 1, "pages": 0, "query": "x"})
     monkeypatch.setattr("app.api.search.search_documents", search)
-    monkeypatch.setattr("app.api.search.semantic_candidates", lambda *a, **k: [{"file_id": hidden.id}])
+    monkeypatch.setattr("app.utils.hybrid_search.semantic_candidates", lambda *a, **k: [(hidden.id, 0.9)])
     limited = token("read")
-    assert client.get("/api/search?q=diagnosis&mode=semantic", headers=limited).json()["results"] == []
+    found = client.get("/api/search?q=diagnosis&mode=semantic", headers=limited).json()
+    assert (found["mode"], found["results"]) == ("semantic", [])
+    client.get("/api/search?q=diagnosis", headers=limited)
     assert search.call_args.kwargs["file_ids"] == [shown.id]
     client.get("/api/search?q=diagnosis", headers=token("read", "read_sensitive"))
     assert search.call_args.kwargs["file_ids"] == [hidden.id, shown.id]

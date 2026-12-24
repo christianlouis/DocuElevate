@@ -1,5 +1,6 @@
 """A small in-memory Qdrant for tests: the requests DocuElevate sends, with real filter semantics."""
 
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlsplit
@@ -36,7 +37,8 @@ def matches_filter(query_filter: dict[str, Any] | None, payload: dict[str, Any])
 class FakeQdrant:
     """Takes the place of ``QdrantVectorIndex._request``."""
 
-    def __init__(self) -> None:
+    def __init__(self, score: Callable[[list[float], list[float]], float] = lambda _query, _vector: 0.9) -> None:
+        self.score = score
         self.points: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str, dict[str, Any] | None]] = []
 
@@ -58,7 +60,12 @@ class FakeQdrant:
             for point in self._select(body):
                 point["payload"].update((body or {})["payload"])
         elif path.endswith("/points/query"):
-            result = {"points": [{"score": 0.9, "payload": point["payload"]} for point in self._select(body)]}
+            query = (body or {})["query"]
+            hits = [
+                {"score": self.score(query, point["vector"]), "payload": point["payload"]}
+                for point in self._select(body)
+            ]
+            result = {"points": sorted(hits, key=lambda hit: -hit["score"])}
         return SimpleNamespace(status_code=200, json=lambda: {"result": result})
 
     def _select(self, body: dict[str, Any] | None) -> list[dict[str, Any]]:

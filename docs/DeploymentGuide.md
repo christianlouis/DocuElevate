@@ -92,6 +92,23 @@ COMPOSE_PROJECT_NAME=docuelevate-canary-preprod \
 docker-compose down --volumes --remove-orphans
 ```
 
+#### At home: the short setup
+
+Do you run DocuElevate for yourself and the people you live with? Then add these lines to `.env` before the first start:
+
+```dotenv
+HOME_MODE=true
+ALLOW_LOCAL_SIGNUP=false
+```
+
+The first sign-in then asks for four things only: your own account, AI (or no AI), a scanner or folder (or neither), and
+the first document. Nobody sees plans, prices or plan limits, and visitors go straight to the sign-in page.
+The second line closes open registration, so only people you invite get an account.
+
+Leave both out when you run DocuElevate for other people or for customers. `HOME_MODE` is off by default in Docker Compose, and
+on in the [one-container install](SingleContainer.md). You can switch it later: change the lines and run
+`docker-compose up -d` again. No documents or accounts change.
+
 See the [Configuration Guide](ConfigurationGuide.md) for all optional settings.
 
 ### Step 3: Run with Docker Compose

@@ -33,10 +33,9 @@ class TestDropboxViews:
         response = client.get("/dropbox-callback?code=test_code")
         assert response.status_code == 200
         body = response.text
-        assert "Select Folder" in body
-        assert "New folder here" in body
-        assert "/api/dropbox/create-folder" in body
-        assert "initFolderBrowser(data.access_token, data.integration_id)" in body
+        # The folder is chosen on its own page, which never gets a token (#1040).
+        assert "/integrations/${encodeURIComponent(data.integration_id)}/folder" in body
+        assert "access_token" not in body
 
     def test_dropbox_watch_folder_path_is_optional_before_oauth(self, client):
         response = client.get("/integrations")
@@ -45,9 +44,9 @@ class TestDropboxViews:
         assert tag is not None
         assert " required" not in tag.group(0)
         assert 'aria-required="true"' not in tag.group(0)
-        assert "Optional before sign-in" in response.text
+        assert "You can leave this empty and choose the folder after signing in." in response.text
         assert 'id="wf-dbx-token-budget"' in response.text
-        assert "Normal uploads and later watch updates are unaffected" in response.text
+        assert "Normal uploads and later changes are not affected." in response.text
         assert "DEFAULT_BACKFILL_TOKEN_BUDGET" in response.text
 
     def test_dropbox_setup_page_with_unknown_integration_id(self, client):
