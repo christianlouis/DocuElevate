@@ -103,6 +103,7 @@ celery.conf.task_routes = {
     "app.tasks.agent_sidecar.deliver_context_file": {"queue": settings.celery_upload_queue},
     "app.tasks.agent_sidecar.write_property_index": {"queue": settings.celery_upload_queue},
     "app.tasks.bank_statements.read_bank_statement": {"queue": "document_processor"},
+    "app.tasks.bank_statements.read_bank_statement_with_ai": {"queue": "document_processor"},
     "app.tasks.payment_matching.match_payments": {"queue": "document_processor"},
     "app.tasks.bank_consents.*": {"queue": "default"},
     # Health checks must remain timely while historical documents drain.
@@ -142,6 +143,7 @@ celery.conf.task_routes = {
     "split_incoming_document": {"queue": "document_processor"},
     "apply_document_merge": {"queue": "document_processor"},
     "run_fact_backfill": {"queue": "document_processor"},
+    "convert_corpus_document": {"queue": "document_processor"},
     "check_page_completeness": {"queue": "document_processor"},
     "resume_stalled_splits": {"queue": "default"},
     "app.tasks.*": {"queue": "document_processor"},

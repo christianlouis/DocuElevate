@@ -3317,6 +3317,10 @@ class FinancialAccountDocument(Base):
     statement_month = Column(String(7), nullable=True)
     #: The person chose the month themselves (#1630); a later detection keeps it.
     month_by_user = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    #: Reading with AI, only after a click (#1804): ``queued``, ``reading``, or why it gave nothing (``unproven``,
+    #: ``no_lines``, ``too_long``, ``off``, ``failed``). NULL: never asked for, or the lines are there.
+    ai_state = Column(String(12), nullable=True)
+    ai_asked_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 

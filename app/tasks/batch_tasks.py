@@ -34,12 +34,13 @@ from datetime import datetime, timedelta, timezone
 from itertools import islice
 from pathlib import Path
 
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 
 from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import (
+    DropboxImportObject,
     FileProcessingStep,
     FileRecord,
     InAppNotification,
@@ -543,7 +544,19 @@ def prune_processing_logs(retention_days: int = _LOG_RETENTION_DAYS) -> dict:
 
     try:
         with SessionLocal() as db:
-            pl_deleted = db.query(ProcessingLog).filter(ProcessingLog.timestamp < cutoff).delete()
+            # The log links a Dropbox corpus document to its file until OCR, conversion and indexing are done.
+            unfinished = select(DropboxImportObject.task_id).where(
+                DropboxImportObject.task_id.isnot(None),
+                DropboxImportObject.state.notin_(("queued", "indexed", "duplicate", "skipped")),
+            )
+            pl_deleted = (
+                db.query(ProcessingLog)
+                .filter(
+                    ProcessingLog.timestamp < cutoff,
+                    or_(ProcessingLog.task_id.is_(None), ProcessingLog.task_id.notin_(unfinished)),
+                )
+                .delete(synchronize_session=False)
+            )
             al_deleted = db.query(SettingsAuditLog).filter(SettingsAuditLog.changed_at < cutoff).delete()
             db.commit()
 

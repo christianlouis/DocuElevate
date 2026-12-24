@@ -9,13 +9,20 @@
   "read_queued": _("bank_lines.read_queued"), "read_nothing": _("bank_lines.read_nothing"),
   "preview": _("bank_lines.preview"), "preview_pending": _("bank_lines.preview_pending"),
   "preview_unreadable": _("bank_lines.preview_unreadable"), "imported": _("bank_lines.imported"),
+  "ai_button": _("bank_lines.ai_button"), "ai_done": _("bank_lines.ai_done"),
+  "ai_states": {"waiting": _("bank_lines.ai_state.waiting"), "unproven": _("bank_lines.ai_state.unproven"),
+                "no_lines": _("bank_lines.ai_state.no_lines"), "too_long": _("bank_lines.ai_state.too_long"),
+                "failed": _("bank_lines.ai_state.failed"), "off": _("bank_lines.ai_state.off"),
+                "ai_off": _("bank_lines.ai_state.off"), "ai_protected": _("bank_lines.ai_state.protected")},
   "sources": {"fints": _("bank_lines.source.fints"), "csv": _("bank_lines.source.csv"), "camt": _("bank_lines.source.camt"),
               "mt940": _("bank_lines.source.mt940"), "pdf": _("bank_lines.source.pdf"),
               "eb": _("bank_lines.source.eb")},
   "errors": {"empty": _("bank_lines.error.empty"), "too_large": _("bank_lines.error.too_large"),
              "not_an_export": _("bank_lines.error.not_an_export"), "unknown_format": _("bank_lines.error.unknown_format"),
              "no_lines": _("bank_lines.error.no_lines"), "mapping_incomplete": _("bank_lines.error.mapping_incomplete"),
-             "other_account": _("bank_lines.error.other_account"), "other": _("bank_lines.error.other")}
+             "other_account": _("bank_lines.error.other_account"), "not_confirmed": _("bank_lines.error.not_confirmed"), "has_lines": _("bank_lines.error.has_lines"),
+             "protected": _("bank_lines.ai_state.protected"), "ai_off": _("bank_lines.ai_state.off"),
+             "other": _("bank_lines.error.other")}
 } %}
 <script src="/static/js/financial-account.js"></script>
 <div class="max-w-4xl" x-data="financialAccount({{ account_id }}, {{ labels | tojson | forceescape }})">
@@ -69,6 +76,22 @@
     {% call ui.card(_("bank_lines.read_title")) %}
       <p class="mb-3 text-sm text-gray-600">{{ _("bank_lines.read_help") }}</p>
       {{ ui.button(_("bank_lines.read_button"), variant="secondary", attrs={"@click": "readStatements()", ":disabled": "busy"}) }}
+      <div class="mt-4 border-t border-gray-200 pt-3" x-show="unread.length" x-cloak>
+        <h3 class="text-sm font-semibold text-gray-900">{{ _("bank_lines.unread_title") }}</h3>
+        <p class="mt-1 text-sm text-gray-600">{{ _("bank_lines.ai_help") }}</p>
+        <ul class="mt-2 max-h-96 divide-y divide-gray-100 overflow-y-auto rounded border border-gray-200">
+          <template x-for="s in unread" :key="s.file_id">
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+              <span class="w-16 text-gray-600" x-text="s.month || ''"></span>
+              <a class="min-w-0 flex-1 break-words text-blue-600 hover:underline" :href="'/files/' + s.file_id" x-text="s.title"></a>
+              <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-900 disabled:opacity-50"
+                      x-show="s.ai === 'yes' && s.state !== 'waiting'" :disabled="busy" @click="readWithAi(s)"
+                      :aria-label="labels.ai_button + ': ' + s.title" x-text="labels.ai_button"></button>
+              <span class="basis-full text-xs text-gray-600" x-show="s.state || s.ai !== 'yes'" x-text="labels.ai_states[s.state] || labels.ai_states['ai_' + s.ai] || ''"></span>
+            </li>
+          </template>
+        </ul>
+      </div>
     {% endcall %}
 
     {% call ui.card(_("bank_lines.import_title")) %}

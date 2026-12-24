@@ -1354,11 +1354,19 @@ class Settings(BaseSettings):
             "without embedded text. Metadata LLM and destination distribution remain skipped. Default: False."
         ),
     )
+    corpus_backfill_deferred_conversion_enabled: bool = Field(
+        default=False,
+        description=(
+            "Convert Office, text, HTML and Markdown files of an index-first corpus to PDF in a bounded second pass "
+            "and index their text. Needs Gotenberg. Metadata LLM and destination distribution remain skipped. "
+            "Default: False."
+        ),
+    )
     corpus_backfill_ocr_batch_size: int = Field(
         default=2,
         ge=1,
         le=100,
-        description="Maximum deferred corpus OCR tasks queued per coordinator pass. Default: 2.",
+        description="Maximum deferred corpus OCR tasks, and conversions, queued per coordinator pass. Default: 2.",
     )
     corpus_backfill_ocr_recheck_seconds: int = Field(
         default=30,

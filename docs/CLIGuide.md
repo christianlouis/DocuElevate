@@ -319,6 +319,27 @@ record is listed under `not_queued` and stays linked. Reprocess it from the file
 Relinked documents were delivered when they were uploaded, so automatic processing does not deliver them again and
 sends no completion message, no review push and no webhook. This also applies when you reprocess them later.
 
+### `emergency-login` — Sign in as admin while single sign-on is unreachable
+
+Admins who sign in through single sign-on have no password in DocuElevate. When that service is down, or in a restored
+copy, run this operator command in a shell of the application (for example `docker compose exec api …`):
+
+```bash
+docuelevate emergency-login                       # lists the admins, changes nothing
+docuelevate emergency-login --account ACCOUNT     # asks, then prints a one-time password
+```
+
+Open `/login?message=Emergency+sign-in`, then sign in with the account id and the password.
+
+- The password works once, within 15 minutes, for this account only. The session ends after 8 hours.
+- The account keeps its documents and settings. The app on a phone cannot be connected with this password.
+- Creating and using it are both recorded in the audit log as critical, the admin overview shows them for 7 days, and
+  using it sends a message to the notification targets in `NOTIFICATION_URLS`.
+- Without a shell there is no way to get such a password. It needs `SESSION_SECRET` and Redis, and it is never stored in
+  the database or in a backup.
+- The list shows accounts that signed in as admin before. An account with a complimentary plan appears there as well, so
+  check the name before you confirm.
+
 ### `restore-check` — Check whether a restored database and its files belong together
 
 A database backup is one moment. A file backup reads for minutes or hours. Run this operator command in the restored,

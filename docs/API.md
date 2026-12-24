@@ -220,7 +220,14 @@ curl -X POST "https://<preprod-host>/api/dropbox-imports/" \
 ```
 
 Poll `GET /api/dropbox-imports/{job_id}` for `discovered`, `downloaded`, `queued`,
-`skipped`, `failed`, and checkpoint state.
+`skipped`, `failed`, and checkpoint state. `documents` counts the imported files of the
+source by ledger state, in total (`by_state`) and per file extension (`by_extension`).
+A `root_path` or a selected folder is required; `"/"` means the whole account.
+
+An import whose sign-in was revoked, or whose folder is gone, ends as `failed` with the
+reason in `error`. The watch cycle continues it from its checkpoint every 15 minutes, and
+at once after a new sign-in or folder choice. Choosing another folder ends a running
+import of the old one (`superseded`).
 
 The regular integration model can drive the same process. Create a `WATCH_FOLDER`
 source with `source_type: "dropbox"`, `folder_path`, `recursive: true`, and
@@ -230,9 +237,18 @@ later cycles reuse the completed Dropbox cursor and fetch only changes.
 For a RAG-first historical import, set `backfill_index_first_enabled: true`.
 Setting `backfill_deferred_ocr_enabled: true` additionally starts a bounded OCR-only
 second pass after the initial Dropbox listing completes. Documents move through
-`needs_ocr`, `ocr_queued`, `indexing`, and `indexed`; non-PDF office documents
-remain explicitly marked `needs_conversion` for the conversion pass. This path
-deliberately skips metadata extraction and normal storage destinations.
+`needs_ocr`, `ocr_queued`, `indexing`, and `indexed`. This path deliberately skips
+metadata extraction and normal storage destinations.
+
+Office, text, HTML and Markdown files wait as `needs_conversion`. Set
+`backfill_deferred_conversion_enabled: true` (or the operator setting
+`CORPUS_BACKFILL_DEFERRED_CONVERSION_ENABLED`) to convert them to PDF with Gotenberg,
+read their text and index it. They move through `conversion_queued`, `converting`,
+`indexing`, and `indexed`. A converted document without text goes to the OCR pass when
+that is on. The pass also starts for a true-up that finished before it was switched on.
+A document that cannot be converted ends as `conversion_failed` with the reason in its
+intake record. `POST /api/dropbox-imports/{job_id}/retry-conversions` tries those again.
+Neither the Dropbox file nor the stored original is changed.
 
 Qdrant is available as the `VECTOR_DATABASE` destination type. It uses the
 operator-managed vector-index connection, so the user integration needs only
@@ -4472,6 +4488,11 @@ Only the account's owner; everybody else gets `404`.
 - `DELETE /api/financial-accounts/{id}/csv-mapping` forgets the remembered columns.
 - `POST /api/financial-accounts/{id}/read-statements` queues the filed statement PDFs that were not read yet (`202`,
   `queued`).
+- `lines` also returns `unread`, the filed statements without transactions: `file_id`, `title`, `month`, `ai` (`yes`,
+  `off`, `protected`) and `state` (`waiting`, `unproven`, `no_lines`, `too_long`, `off`, `failed` or null).
+- `POST /api/financial-accounts/{id}/statements/{file_id}/read-with-ai` has one of them read with AI (`202`). Lines are
+  stored only if the balances prove them. `409` says why it cannot start: `not_confirmed`, `has_lines`, `protected`
+  or `ai_off`.
 
 See [howto/BankLines.md](howto/BankLines.md).
 
