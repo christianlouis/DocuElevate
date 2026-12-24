@@ -6,6 +6,8 @@ the REST API endpoints, and the admin viewer page.
 """
 
 import base64
+import csv
+import io
 import json
 import socket
 from datetime import datetime, timezone
@@ -629,6 +631,75 @@ class TestAuditLogAPI:
         assert resp.status_code == 200
         data = resp.json()
         assert data["total"] == 1
+
+    def test_export_csv_guards_formulas_and_keeps_filters(self, client, db_session):
+        """The CSV holds only matching rows, and no cell can run as a spreadsheet formula."""
+        db_session.add(AuditLog(user="=cmd()", action="login", severity="info", details='{"method": "ä"}'))
+        db_session.add(AuditLog(user="b", action="logout", severity="info"))
+        db_session.commit()
+
+        resp = client.get("/api/audit-logs/export?action=login")
+
+        assert resp.status_code == 200
+        assert "attachment" in resp.headers["content-disposition"]
+        rows = list(csv.DictReader(io.StringIO(resp.text.lstrip("\ufeff"))))
+        assert [(r["user"], r["action"]) for r in rows] == [("'=cmd()", "login")]
+        assert json.loads(rows[0]["details"]) == {"method": "ä"}
+        assert db_session.query(AuditLog).filter(AuditLog.action == "audit_log.export").count() == 1
+
+    def test_export_json(self, client, db_session):
+        db_session.add(AuditLog(user="a", action="login", severity="info"))
+        db_session.commit()
+
+        resp = client.get("/api/audit-logs/export?format=json")
+
+        assert [r["action"] for r in resp.json()] == ["login"]
+
+    def test_export_refuses_instead_of_cutting_short(self, client, db_session):
+        db_session.add_all([AuditLog(user="a", action="login", severity="info") for _ in range(3)])
+        db_session.commit()
+
+        with patch("app.api.audit_logs.MAX_EXPORT_ROWS", 2):
+            assert client.get("/api/audit-logs/export").status_code == 413
+
+    def test_non_admin_cannot_export(self, client):
+        from app.api.audit_logs import _require_admin
+        from app.main import app as fastapi_app
+
+        fastapi_app.dependency_overrides.pop(_require_admin, None)
+        try:
+            response = client.get("/api/audit-logs/export")
+        finally:
+            fastapi_app.dependency_overrides[_require_admin] = lambda: {"is_admin": True}
+        assert response.status_code == 403
+
+    def test_changes_to_tokens_and_workflows_are_recorded(self, client, db_session):
+        """Creating and revoking leaves a trail without the token or its name."""
+        from app.api.api_tokens import _get_owner_id
+        from app.main import app as fastapi_app
+
+        fastapi_app.dependency_overrides[_get_owner_id] = lambda: "alice"
+        try:
+            token = client.post("/api/api-tokens/", json={"name": "secret name"}).json()
+            client.delete(f"/api/api-tokens/{token['id']}")
+        finally:
+            fastapi_app.dependency_overrides.pop(_get_owner_id, None)
+        pipeline = client.post("/api/pipelines", json={"name": "My workflow"}).json()
+        client.delete(f"/api/pipelines/{pipeline['id']}")
+
+        entries = db_session.query(AuditLog).order_by(AuditLog.id).all()
+        assert [e.action for e in entries] == [
+            "api_token.create",
+            "api_token.revoke",
+            "pipeline.create",
+            "pipeline.delete",
+        ]
+        assert all("secret name" not in (e.details or "") and token["token"] not in (e.details or "") for e in entries)
+
+    def test_failed_audit_write_does_not_undo_the_change(self, client, db_session):
+        with patch("app.utils.audit_service.record_event", side_effect=RuntimeError("db")):
+            resp = client.post("/api/pipelines", json={"name": "Stays"})
+        assert resp.status_code == 201
 
     def test_list_distinct_actions(self, client, db_session):
         """GET /api/audit-logs/actions returns distinct action values."""

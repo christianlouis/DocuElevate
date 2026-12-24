@@ -1372,7 +1372,7 @@ def process_document(
                 log_task_progress(
                     task_id,
                     "check_text_quality",
-                    "success",
+                    "warning",
                     f"Poor embedded text detected (score={quality_result.quality_score}/100); queued OCR comparison",
                     file_id=file_id,
                     detail=detail_msg,

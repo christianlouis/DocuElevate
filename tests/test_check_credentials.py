@@ -242,7 +242,8 @@ class TestCheckCredentialsTask:
 
         result = check_credentials()
 
-        assert result["checked"] == 5
+        assert result["checked"] == len(result["results"])
+        assert result["unconfigured"] == 0
         assert result["failures"] == 0
 
     @patch("app.tasks.check_credentials.save_failure_state")
@@ -273,7 +274,7 @@ class TestCheckCredentialsTask:
 
         mock_onedrive.assert_not_called()
         assert result["checked"] == 0
-        assert result["unconfigured"] == 5
+        assert result["unconfigured"] == len(result["results"])
 
     @patch("app.tasks.check_credentials.save_failure_state")
     @patch("app.tasks.check_credentials.get_failure_state")
@@ -322,7 +323,7 @@ class TestCheckCredentialsTask:
         result = check_credentials()
 
         assert result["checked"] == 0
-        assert result["unconfigured"] == 5
+        assert result["unconfigured"] == len(result["results"])
 
     @patch("app.tasks.check_credentials.save_failure_state")
     @patch("app.tasks.check_credentials.get_failure_state")

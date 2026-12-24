@@ -102,6 +102,14 @@ def _checkpoint_for(
     }
 
 
+def _partial_progress(translated_chunks: list[str | None], total: int) -> str:
+    """Describe a translation that stopped midway, or return an empty string when no part was finished."""
+    done = sum(1 for chunk in translated_chunks if chunk)
+    if not done:
+        return ""
+    return f"Partial: {done} of {total} parts translated, a retry continues there. "
+
+
 def _resolve_default_language(owner_id: str | None) -> str:
     """Return the default document language for the given owner.
 
@@ -187,10 +195,23 @@ def translate_to_default_language(
         )
         return {"status": "skipped", "reason": "empty_source_text"}
 
+    max_chars = settings.auto_translate_max_chars
+    if max_chars and len(extracted_text) > max_chars:
+        log_task_progress(
+            task_id,
+            "translate_to_default_language",
+            "skipped",
+            f"Text is too long for automatic translation ({len(extracted_text)} of at most {max_chars} characters)",
+            file_id=file_id,
+        )
+        return {"status": "skipped", "reason": "text_too_long"}
+
     lock_db = None
     lock_context = None
     lock_acquired = False
     lock_session_factory = None
+    chunks: list[str] = []
+    translated_chunks: list[str | None] = []
     try:
         model = settings.ai_model or settings.openai_model
         chunks = _split_translation_text(extracted_text)
@@ -347,7 +368,7 @@ def translate_to_default_language(
             task_id,
             "translate_to_default_language",
             "failure",
-            f"Exception: {exc}",
+            f"{_partial_progress(translated_chunks, len(chunks))}Exception: {exc}",
             file_id=file_id,
         )
         raise

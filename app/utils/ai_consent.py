@@ -16,8 +16,17 @@ came in through such a source get no AI processing, whatever their owner chose.
 
 Tribes (#1431): an account without its own choice follows its Tribe's default
 (``TribeSettings.ai_default_enabled``), then the instance default. A source with
-``"scope": "tribe"`` is a shared intake of that Tribe; the Tribe admin's policy
-(``default_on`` or ``all_consent``) decides AI for its files.
+``"scope": "tribe"`` is a shared intake of that Tribe. For its files the people a
+document is for decide, not the admin who set the source up:
+
+* Assigned documents (sheet, inbox, learned number): every recipient must allow AI.
+* Waiting documents whose text names the people for certain: the same.
+* Waiting documents that name nobody for certain: the Tribe admin's policy
+  decides. ``default_on`` uses AI unless a person the text may be about objected,
+  ``all_consent`` keeps them away from AI until somebody assigned them.
+
+The people are recognised from locally read text (:mod:`app.utils.intake_people`).
+Before that, a document only goes to AI when the answer cannot depend on them.
 
 Two layers enforce the switch:
 
@@ -38,7 +47,7 @@ import contextvars
 import inspect
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from app.config import settings
@@ -48,6 +57,13 @@ logger = logging.getLogger(__name__)
 
 # Cloud OCR engines. Tesseract and EasyOCR run locally and stay allowed.
 CLOUD_OCR_PROVIDERS = frozenset({"azure", "mistral", "google_docai", "aws_textract"})
+
+# AI rule of a Tribe for its shared sources (``TribeSettings.tribe_source_ai_policy``).
+POLICY_DEFAULT_ON = "default_on"
+POLICY_ALL_CONSENT = "all_consent"
+# ``FileRecord.intake_people_state``; NULL means the text was not checked yet.
+PEOPLE_CLEAR = "clear"
+PEOPLE_UNCLEAR = "unclear"
 
 _ai_blocked: contextvars.ContextVar[bool] = contextvars.ContextVar("docuelevate_ai_blocked", default=False)
 # Account whose documents the current task or request works on (for its own AI key, see app.utils.user_ai).
@@ -116,28 +132,58 @@ def _load_config(raw_config: Any) -> dict:
     return config if isinstance(config, dict) else {}
 
 
+def _tribe_policy(tribe_id: str, db: Any) -> str:
+    from app.models import TribeSettings
+
+    value = db.query(TribeSettings.tribe_source_ai_policy).filter(TribeSettings.tribe_id == tribe_id).scalar()
+    return str(value or POLICY_DEFAULT_ON)
+
+
 def tribe_source_decision(tribe_id: str, db: Any) -> bool:
-    """Return whether files from a shared source of *tribe_id* may go to AI.
+    """Return whether a file from a shared source of *tribe_id* may go to AI before anybody knows whom it is for.
 
-    Until recipient detection (#1143/#1144) names the people a document is for,
-    every recipient is unknown: ``default_on`` follows the Tribe default,
-    ``all_consent`` needs every member of the Tribe to allow AI.
+    ``default_on``: only when the Tribe default is on and no member objected, because then the answer is the
+    same for every recipient. ``all_consent``: never, the recipients have to be known first.
     """
-    from app.models import TribeMembership, TribeSettings
+    from app.models import TribeMembership, UserProfile
 
-    settings_row = db.query(TribeSettings).filter(TribeSettings.tribe_id == tribe_id).first()
-    policy = getattr(settings_row, "tribe_source_ai_policy", None) or "default_on"
-    if policy == "all_consent":
-        members = [row[0] for row in db.query(TribeMembership.user_id).filter(TribeMembership.tribe_id == tribe_id)]
-        return bool(members) and all(ai_enabled_for_owner(m, db=db, tribe_id=tribe_id) for m in members)
-    return tribe_ai_default(tribe_id, db=db)
+    if _tribe_policy(tribe_id, db) == POLICY_ALL_CONSENT or not tribe_ai_default(tribe_id, db=db):
+        return False
+    objection = (
+        db.query(TribeMembership.id)
+        .join(UserProfile, UserProfile.user_id == TribeMembership.user_id)
+        .filter(TribeMembership.tribe_id == tribe_id, UserProfile.ai_processing_enabled.is_(False))
+        .first()
+    )
+    return objection is None
+
+
+def _intake_decision(record: Any, db: Any) -> bool:
+    """Return whether a document of a Tribe's shared intake may go to AI (its people decide, see the module text)."""
+    from app.models import DocumentRecipient, IntakePerson
+
+    tribe_id = str(record.tribe_id)
+    if not record.assignment_pending:
+        people = [row[0] for row in db.query(DocumentRecipient.user_id).filter(DocumentRecipient.file_id == record.id)]
+        return all(ai_enabled_for_owner(p, db=db, tribe_id=tribe_id) for p in [record.owner_id, *people])
+    if record.intake_people_state is None:
+        return tribe_source_decision(tribe_id, db)
+    if record.intake_people_state != PEOPLE_CLEAR and (
+        _tribe_policy(tribe_id, db) == POLICY_ALL_CONSENT or not tribe_ai_default(tribe_id, db=db)
+    ):
+        return False
+    people = [row[0] for row in db.query(IntakePerson.user_id).filter(IntakePerson.file_id == record.id)]
+    if record.intake_people_state == PEOPLE_CLEAR and not people:
+        return False  # the recognised person's row is gone: nobody is left who could allow it
+    return all(ai_enabled_for_owner(p, db=db, tribe_id=tribe_id) for p in people)
 
 
 def source_decision(source_integration_id: int | None, db: Any = None) -> bool | None:
     """Return the source's own AI decision, or ``None`` when the owner's choice applies.
 
     ``False``: the source is set to never use AI (or its config cannot be read).
-    ``True``/``False`` for a Tribe source: the Tribe's policy decides.
+    ``True``/``False`` for a Tribe source: the answer before the recipients are known
+    (:func:`tribe_source_decision`); :func:`ai_enabled_for_file` looks at the recipients.
     ``None``: no source or a user source, so the file owner's choice applies.
     """
     if source_integration_id is None:
@@ -164,6 +210,19 @@ def source_decision(source_integration_id: int | None, db: Any = None) -> bool |
             type(exc).__name__,
         )
         return False
+
+
+def source_switched_off(source_integration_id: int | None, db: Any) -> bool:
+    """Return True when the source itself never uses AI, or when its config cannot be read."""
+    if source_integration_id is None:
+        return False
+    from app.models import UserIntegration
+
+    raw = db.query(UserIntegration.config).filter(UserIntegration.id == source_integration_id).scalar()
+    try:
+        return _load_config(raw).get("ai_processing") is False
+    except (TypeError, ValueError):
+        return True
 
 
 def source_allows_ai(source_integration_id: int | None, db: Any = None) -> bool:
@@ -209,33 +268,59 @@ def _source_decisions(db: Any) -> dict[int, bool]:
     return decisions
 
 
+def _sources_switched_off(db: Any) -> list[int]:
+    """Return the sources that never use AI themselves (own switch, or a config that cannot be read)."""
+    from app.models import UserIntegration
+
+    off: list[int] = []
+    for source_id, raw in db.query(UserIntegration.id, UserIntegration.config).filter(
+        UserIntegration.direction == "SOURCE"
+    ):
+        try:
+            if _load_config(raw).get("ai_processing") is False:
+                off.append(source_id)
+        except (TypeError, ValueError):
+            off.append(source_id)
+    return off
+
+
 def ai_enabled_for_file(file_id: int | None, db: Any = None) -> bool:
-    """Return whether AI processing is allowed for *file_id* (source, owner and Tribe settings)."""
+    """Return whether AI processing is allowed for *file_id* (source, recipients or owner, Tribe settings)."""
     if file_id is None:
         return not ai_blocked()
+    try:
+        return bool(_session_call(db, lambda s: _file_decision(s, file_id)))
+    except Exception as exc:  # noqa: BLE001 - fail closed
+        logger.warning(
+            "Could not read the AI settings of file_id=%s, treating AI as off: %s", file_id, type(exc).__name__
+        )
+        return False
+
+
+def _file_decision(db: Any, file_id: int) -> bool:
     from app.models import FileRecord
 
-    try:
-        row = _session_call(
-            db,
-            lambda s: (
-                s.query(
-                    FileRecord.owner_id,
-                    FileRecord.source_integration_id,
-                    FileRecord.tribe_id,
-                    FileRecord.ai_source_locked,
-                )
-                .filter(FileRecord.id == file_id)
-                .first()
-            ),
+    row = (
+        db.query(
+            FileRecord.id,
+            FileRecord.owner_id,
+            FileRecord.source_integration_id,
+            FileRecord.tribe_id,
+            FileRecord.ai_source_locked,
+            FileRecord.tribe_intake,
+            FileRecord.assignment_pending,
+            FileRecord.intake_people_state,
         )
-    except Exception as exc:  # noqa: BLE001 - fail closed
-        logger.warning("Could not read the owner of file_id=%s, treating AI as off: %s", file_id, type(exc).__name__)
+        .filter(FileRecord.id == file_id)
+        .first()
+    )
+    if row is None:
+        return ai_allowed_for(None, None, None, db=db)
+    if row.ai_source_locked:
         return False
-    owner_id, source_id, tribe_id, locked = row if row is not None else (None, None, None, False)
-    if locked:
-        return False
-    return ai_allowed_for(owner_id, source_id, tribe_id, db=db)
+    if row.tribe_intake:
+        return not source_switched_off(row.source_integration_id, db) and _intake_decision(row, db)
+    return ai_allowed_for(row.owner_id, row.source_integration_id, row.tribe_id, db=db)
 
 
 def lock_files_of_source(source_integration_id: int, db: Any) -> int:
@@ -244,8 +329,10 @@ def lock_files_of_source(source_integration_id: int, db: Any) -> int:
     Deleting a source sets ``source_integration_id`` of its files to NULL, which
     would let queued or retried work fall back to the owner's choice. When the
     source keeps documents away from AI (its own switch, or its Tribe's policy),
-    its files are marked ``ai_source_locked`` in the same transaction. Fails
-    closed: when the decision cannot be read, the files are locked.
+    its files are marked ``ai_source_locked`` in the same transaction. Documents
+    of a Tribe's intake need the lock only for the source's own switch: the
+    Tribe's rule and their recipients stay with them. Fails closed: when the
+    decision cannot be read, the files are locked.
 
     Returns the number of files that were locked. Does not commit.
     """
@@ -253,15 +340,17 @@ def lock_files_of_source(source_integration_id: int, db: Any) -> int:
 
     try:
         decision = source_decision(source_integration_id, db=db)
+        switched_off = source_switched_off(source_integration_id, db)
     except Exception:  # noqa: BLE001 - fail closed (source_decision already fails closed)
-        decision = False
+        decision, switched_off = False, True
     if decision is not False:
         return 0
-    count = (
-        db.query(FileRecord)
-        .filter(FileRecord.source_integration_id == source_integration_id, FileRecord.ai_source_locked.is_(False))
-        .update({FileRecord.ai_source_locked: True}, synchronize_session=False)
+    files = db.query(FileRecord).filter(
+        FileRecord.source_integration_id == source_integration_id, FileRecord.ai_source_locked.is_(False)
     )
+    if not switched_off:
+        files = files.filter(FileRecord.tribe_intake.is_(False))
+    count = files.update({FileRecord.ai_source_locked: True}, synchronize_session=False)
     logger.info("Kept the AI block of source %s on %d file(s) before deleting it", source_integration_id, count)
     return int(count or 0)
 
@@ -269,17 +358,22 @@ def lock_files_of_source(source_integration_id: int, db: Any) -> int:
 def ai_enabled_file_condition(db: Any = None) -> Any:
     """Return a SQLAlchemy condition on ``FileRecord`` that keeps only files that may go to AI.
 
-    Mirrors :func:`ai_enabled_for_file`: a source decision wins, otherwise the
-    owner's choice, otherwise the Tribe default, otherwise the instance default.
+    Mirrors :func:`ai_enabled_for_file`: the recipients decide for documents of a
+    Tribe's shared intake; for all others a source decision wins, otherwise the
+    owner's choice, the Tribe default and the instance default.
     """
-    from sqlalchemy import and_, false, not_, or_, select
+    from sqlalchemy import and_, false, not_, or_, select, true
 
-    from app.models import FileRecord, TribeSettings, UserProfile
+    from app.models import DocumentRecipient, FileRecord, IntakePerson, TribeMembership, TribeSettings, UserProfile
 
     try:
         decisions = _session_call(db, _source_decisions)
+        switched_off = _session_call(db, _sources_switched_off)
         tribe_rows = _session_call(
-            db, lambda s: s.query(TribeSettings.tribe_id, TribeSettings.ai_default_enabled).all()
+            db,
+            lambda s: s.query(
+                TribeSettings.tribe_id, TribeSettings.ai_default_enabled, TribeSettings.tribe_source_ai_policy
+            ).all(),
         )
     except Exception as exc:  # noqa: BLE001 - fail closed
         logger.warning("Could not read the AI settings of sources, treating AI as off: %s", type(exc).__name__)
@@ -287,16 +381,18 @@ def ai_enabled_file_condition(db: Any = None) -> Any:
 
     explicit_on = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(True))
     explicit_off = select(UserProfile.user_id).where(UserProfile.ai_processing_enabled.is_(False))
+    default_ok: Any
     if default_ai_enabled():
-        tribes_off = [tribe for tribe, value in tribe_rows if value is False]
-        default_ok = FileRecord.tribe_id.not_in(tribes_off) if tribes_off else None
+        default_ok = FileRecord.tribe_id.not_in([row[0] for row in tribe_rows if row[1] is False])
     else:
-        tribes_on = [tribe for tribe, value in tribe_rows if value is True]
-        default_ok = FileRecord.tribe_id.in_(tribes_on)
-    no_choice = or_(FileRecord.owner_id.is_(None), FileRecord.owner_id.not_in(explicit_off))
-    owner_condition = or_(
-        FileRecord.owner_id.in_(explicit_on), no_choice if default_ok is None else and_(no_choice, default_ok)
-    )
+        default_ok = FileRecord.tribe_id.in_([row[0] for row in tribe_rows if row[1] is True])
+
+    def allows(user_column: Any) -> Any:
+        """The person in *user_column* allows AI: own choice, else the default of the document's Tribe."""
+        no_choice = or_(user_column.is_(None), user_column.not_in(explicit_off))
+        return or_(user_column.in_(explicit_on), and_(no_choice, default_ok))
+
+    owner_condition = allows(FileRecord.owner_id)
 
     blocked = [source_id for source_id, allowed in decisions.items() if not allowed]
     allowed = [source_id for source_id, value in decisions.items() if value]
@@ -308,7 +404,50 @@ def ai_enabled_file_condition(db: Any = None) -> Any:
             or_(FileRecord.source_integration_id.is_(None), not_(FileRecord.source_integration_id.in_(blocked))),
             conditions,
         )
-    return and_(FileRecord.ai_source_locked.is_not(True), conditions)
+
+    def nobody_objects(model: Any) -> Any:
+        """No person recorded for the document in *model* keeps it away from AI."""
+        return ~(select(model.id).where(model.file_id == FileRecord.id, not_(allows(model.user_id))).exists())
+
+    consent_tribes = [row[0] for row in tribe_rows if row[2] == POLICY_ALL_CONSENT]
+    tribe_rule = and_(FileRecord.tribe_id.not_in(consent_tribes), default_ok)
+    tribes_with_objection = (
+        select(TribeMembership.tribe_id)
+        .join(UserProfile, UserProfile.user_id == TribeMembership.user_id)
+        .where(UserProfile.ai_processing_enabled.is_(False))
+    )
+    has_people = select(IntakePerson.id).where(IntakePerson.file_id == FileRecord.id).exists()
+    waiting = or_(
+        and_(FileRecord.intake_people_state.is_(None), tribe_rule, FileRecord.tribe_id.not_in(tribes_with_objection)),
+        and_(FileRecord.intake_people_state == PEOPLE_CLEAR, has_people, nobody_objects(IntakePerson)),
+        and_(FileRecord.intake_people_state == PEOPLE_UNCLEAR, tribe_rule, nobody_objects(IntakePerson)),
+    )
+    intake = or_(
+        and_(FileRecord.assignment_pending.is_(False), owner_condition, nobody_objects(DocumentRecipient)),
+        and_(FileRecord.assignment_pending.is_(True), waiting),
+    )
+    source_on: Any = true()
+    if switched_off:
+        source_on = or_(
+            FileRecord.source_integration_id.is_(None), FileRecord.source_integration_id.not_in(switched_off)
+        )
+    return and_(
+        FileRecord.ai_source_locked.is_not(True),
+        or_(
+            and_(FileRecord.tribe_intake.is_(False), conditions),
+            and_(FileRecord.tribe_intake.is_(True), source_on, intake),
+        ),
+    )
+
+
+def files_allowing_ai(file_ids: Iterable[int], db: Any) -> set[int]:
+    """Return which of *file_ids* may go to AI, with one query."""
+    from app.models import FileRecord
+
+    ids = list(file_ids)
+    if not ids:
+        return set()
+    return {row[0] for row in db.query(FileRecord.id).filter(FileRecord.id.in_(ids), ai_enabled_file_condition(db))}
 
 
 def require_ai_for_request(request: Any, db: Any = None) -> None:
@@ -472,6 +611,19 @@ def _on_task_postrun(task_id: str | None = None, **_: Any) -> None:
             _ai_file.reset(file_token)
         except ValueError:
             _ai_file.set(None)
+
+
+def set_task_ai(allowed: bool) -> None:
+    """Allow or block AI for the rest of the running task.
+
+    The guard decides when a task starts. A task that then finds out whom a shared document is for corrects
+    that here, before its AI step. The guard's cleanup after the task undoes the change.
+    """
+    from celery import current_task
+
+    task_id = getattr(getattr(current_task, "request", None), "id", None)
+    if task_id and allowed == _ai_blocked.get():
+        _task_tokens.setdefault(task_id, _ai_blocked.set(not allowed))
 
 
 def install_celery_guard() -> None:

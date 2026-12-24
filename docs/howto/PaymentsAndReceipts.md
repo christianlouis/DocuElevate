@@ -27,6 +27,9 @@ A pair you refused or undid is not proposed again; you can still link it by hand
   still missing.
 - **Matched** and **No receipt needed**, each with undo.
 
+While suggestions wait for your yes or no, the start page shows one entry per year with their number, also in the
+iPhone app. It leads to this page and goes away when you have decided the last one. There is no push or mail for it.
+
 The [monthly session](ReceiptsSession.md) shows how many are open for that month.
 
 ## Package for the tax adviser

@@ -502,6 +502,15 @@ off. It also travels through mail servers, so its content is readable by others.
 the mail off, needs a click and the page's CSRF token, and is masked in logs like every `/a/` path. A push holds counts only.
 Tests in `test_attention_digest.py`.
 
+## 2026-12-24 - Emergency sign-in for the operator (#1827)
+**Vulnerability:** By design a password now exists that gives admin rights without single sign-on.
+**Learning:** An emergency entrance must not be usable by anybody who could not get in anyway. A prepared emergency account
+would be a permanent password; a row in the database would end up in every backup.
+**Prevention:** Only `docuelevate emergency-login`, run in a shell of the application, creates the password. It works once for
+15 minutes and one named admin. Redis holds a keyed hash signed with `SESSION_SECRET`, so write access to Redis is not enough.
+The claim is one DELETE, the account is checked again, the session ends after 8 hours and no app token is issued. Without an
+audit record there is neither a password nor a sign-in. Tests in `test_emergency_login.py`.
+
 ## 2026-12-23 - Answering from the calendar and from other tools (#1589)
 **Vulnerability:** By design the calendar feed, so far read-only, now carries one link per date that ticks it off without
 a sign-in, and questions leave DocuElevate in webhooks.
@@ -513,14 +522,14 @@ are sent after the commit only, without document text, and do not name sensitive
 `questions:answer` opens one route, and a token that may ask questions cannot answer those of assistants. Tests in
 `test_attention_events.py`.
 
-## 2026-12-24 - Emergency sign-in for the operator (#1827)
-**Vulnerability:** By design a password now exists that gives admin rights without single sign-on.
-**Learning:** An emergency entrance must not be usable by anybody who could not get in anyway. A prepared emergency account
-would be a permanent password; a row in the database would end up in every backup.
-**Prevention:** Only `docuelevate emergency-login`, run in a shell of the application, creates the password. It works once for
-15 minutes and one named admin. Redis holds a keyed hash signed with `SESSION_SECRET`, so write access to Redis is not enough.
-The claim is one DELETE, the account is checked again, the session ends after 8 hours and no app token is issued. Without an
-audit record there is neither a password nor a sign-in. Tests in `test_emergency_login.py`.
+## 2026-12-24 - AI for shared intakes follows the recipients (#1431)
+**Vulnerability:** Whether a document of a Tribe's shared source went to AI was decided by the Tribe default alone. A member
+who had switched AI off could still have letters addressed to them sent to an AI provider or to cloud OCR.
+**Learning:** For a shared source, neither the uploader nor the Tribe can consent for the recipient, and the recipient is
+only known after the text was read. A decision taken once at task start is too early.
+**Prevention:** `app/utils/intake_people.py` recognises the recipients from locally read text, without AI, before the first
+AI call. `ai_enabled_for_file` and `ai_enabled_file_condition` then ask those people. While the recipient is open and the
+answer could depend on them, AI and cloud OCR stay off. Tests in `test_tribe_ai_settings.py`.
 
 ## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
 **Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have

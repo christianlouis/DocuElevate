@@ -50,6 +50,7 @@ from app.models import (
 )
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.services.account_lifecycle_lock import account_lifecycle_lock
+from app.utils.ai_consent import ai_enabled_file_condition
 from app.utils.pdf_security import ENCRYPTED_PDF_MESSAGE, PERMANENT_PDF_ERRORS
 from app.utils.text_repair import REPAIR_FIELDS, public_metadata
 
@@ -683,6 +684,8 @@ def backfill_missing_metadata(batch_size: int = _METADATA_BACKFILL_BATCH_SIZE) -
                     )
                 )
                 .filter(~FileRecord.id.in_(db.query(in_progress_file_ids.c.file_id)))
+                # Without this, documents kept away from AI would fill every batch and block the others.
+                .filter(ai_enabled_file_condition(db))
                 .order_by(FileRecord.id)
                 .yield_per(100)
             )
