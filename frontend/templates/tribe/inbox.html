@@ -4,7 +4,7 @@
 {% block content %}
 {% import "components/ui.html" as ui %}
 <div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="tribeInbox()" x-init="load()">
-  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ base_path }}/{{ tribe.id }}">← {{ tribe.name }}</a></p>
+  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ back_path }}">← {{ tribe.name }}</a></p>
   {{ ui.page_header(_("tribe_inbox.title"), subtitle=_("tribe_inbox.intro"), icon="fas fa-inbox") }}
   <p role="status" x-show="notice" x-text="notice" :class="noticeError ? 'text-red-700' : 'text-gray-700'" class="mb-4 text-sm" x-cloak></p>
 
@@ -15,7 +15,8 @@
       <template x-for="item in items" :key="item.file_id">
         <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <a class="font-medium text-blue-700 hover:underline" :href="'/files/' + item.file_id" x-text="item.title || ('#' + item.file_id)"></a>
+            <a class="font-medium text-blue-700 hover:underline" x-show="item.can_open" :href="'/files/' + item.file_id" x-text="item.title || ('#' + item.file_id)"></a>
+            <span class="font-medium text-gray-900" x-show="!item.can_open" x-text="item.title || ('#' + item.file_id)"></span>
             <p class="text-gray-500" x-text="item.created_at ? new Date(item.created_at).toLocaleString() : ''"></p>
             <p class="text-gray-700" x-show="item.suggestion">
               <span>{{ _("tribe_inbox.suggestion") }}</span>: <strong x-text="item.suggestion"></strong>

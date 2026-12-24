@@ -383,6 +383,33 @@ def _validate_folder_template(
         ) from exc
 
 
+def _with_tribe_consent(
+    direction: str, config: dict[str, Any] | None, locale: str | None, previous: dict[str, Any] | None = None
+) -> dict[str, Any] | None:
+    """Return *config* with the owner's answer whether documents from the Tribe may arrive here (#1146).
+
+    A new destination says no until the owner says yes. An update that leaves the answer out keeps the stored
+    one, so an older client cannot open a destination by accident.
+    """
+    from app.utils.destination_rules import TRIBE_KEY
+
+    if direction != IntegrationDirection.DESTINATION:
+        if config and TRIBE_KEY in config:
+            return {key: value for key, value in config.items() if key != TRIBE_KEY}
+        return config
+    answer = (config or {}).get(TRIBE_KEY)
+    if answer is not None and not isinstance(answer, bool):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=translate("integrations.tribe_consent_invalid", locale)
+        )
+    result = {key: value for key, value in (config or {}).items() if key != TRIBE_KEY}
+    if answer is None:
+        answer = False if previous is None else previous.get(TRIBE_KEY)
+    if answer is not None:
+        result[TRIBE_KEY] = answer
+    return result
+
+
 def _checked_document_rule(direction: str, config: dict[str, Any] | None, locale: str | None) -> dict[str, Any] | None:
     """Return *config* with checked limits for document kinds and levels (#1605); empty ones are dropped."""
     from app.utils.destination_rules import LEVEL_KEY, LEVEL_LIMITS, RULE_KEY, DocumentRuleError, clean_rule
@@ -642,6 +669,7 @@ def create_integration(
         # New destinations write agent-readable companion files unless the caller says otherwise (#1578).
         config = dict(config or {})
         config.setdefault(SIDECAR_CONFIG_KEY, True)
+    config = _with_tribe_consent(body.direction, config, detect_language(request))
 
     integration = UserIntegration(
         owner_id=owner_id,
@@ -757,7 +785,9 @@ def update_integration(
         checked = _checked_notes(
             str(integration.direction), str(integration.integration_type), checked, locale, previous_config
         )
-        integration.config = json.dumps(_checked_projects(db, owner_id, str(integration.direction), checked, locale))
+        checked = _checked_projects(db, owner_id, str(integration.direction), checked, locale)
+        checked = _with_tribe_consent(str(integration.direction), checked, locale, previous_config)
+        integration.config = json.dumps(checked)
     if body.credentials is not None:
         integration.credentials = _encode_credentials(body.credentials)
     if body.is_active is not None:

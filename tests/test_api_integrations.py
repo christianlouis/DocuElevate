@@ -215,6 +215,8 @@ class TestCreateIntegration:
         }
         created = int_client.post("/api/integrations/", json={**_NOTION_DESTINATION, "config": config})
         assert created.status_code == 201
+        # A new destination takes nothing from the Tribe until its owner says so (#1146).
+        config["tribe_deliveries"] = False
         assert created.json()["config"] == config
         path = f"/api/integrations/{created.json()['id']}"
         invalid = {**config, "attach_pdf": False, "size_policy": "stop"}
@@ -508,7 +510,8 @@ class TestIntegrationCredentialIsolation:
 
         assert response.status_code == 200
         assert "notion-secret" not in response.text
-        mock_test.assert_called_once_with(_NOTION_DESTINATION["config"], {"api_token": "notion-secret"})
+        config = {**_NOTION_DESTINATION["config"], "tribe_deliveries": False}
+        mock_test.assert_called_once_with(config, {"api_token": "notion-secret"})
 
 
 @pytest.mark.unit

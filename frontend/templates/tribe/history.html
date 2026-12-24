@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}{{ tribe.name }} · {{ _("tribe_history.title") }}{% endblock %}
+{% block head_extra %}<style>[x-cloak] { display: none !important; }</style>{% endblock %}
+{% block content %}
+{% import "components/ui.html" as ui %}
+<div class="mx-auto w-full max-w-5xl px-4 py-6" x-data="tribeHistory()" x-init="load()">
+  <p class="mb-2 text-sm"><a class="text-blue-700 hover:underline" href="{{ back_path }}">← {{ tribe.name }}</a></p>
+  {{ ui.page_header(_("tribe_history.title"), subtitle=_("tribe_history.intro"), icon="fas fa-clock-rotate-left") }}
+  <p role="status" x-show="notice" x-text="notice" :class="noticeError ? 'text-red-700' : 'text-gray-700'" class="mb-4 text-sm" x-cloak></p>
+
+  {% call ui.card() %}
+    <p x-show="loaded && !items.length" class="text-sm text-gray-500" x-cloak>{{ _("tribe_history.empty") }}</p>
+    <ul class="divide-y divide-gray-100 text-sm">
+      <template x-for="item in items" :key="item.id">
+        <li class="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <p class="font-medium text-gray-900" x-text="title(item)"></p>
+            <p class="break-words text-gray-700" x-text="details(item)"></p>
+            <p class="text-gray-500" x-text="new Date(item.created_at).toLocaleString() + ' · ' + (item.actor || i18n.automatic)"></p>
+          </div>
+          <div class="shrink-0">
+            <span class="text-gray-500" x-show="item.undone">{{ _("tribe_history.undone") }}</span>
+            <button type="button" class="text-blue-700 hover:underline disabled:opacity-50" x-show="item.can_undo" @click="undo(item)" :disabled="busy">{{ _("tribe_history.undo") }}</button>
+          </div>
+        </li>
+      </template>
+    </ul>
+    <button type="button" class="mt-3 text-sm text-blue-700 hover:underline" x-show="items.length < total" @click="more()" :disabled="busy" x-cloak>{{ _("tribe_history.more") }}</button>
+  {% endcall %}
+</div>
+<script>
+function tribeHistory() {
+  const api = '/api/tribes/' + encodeURIComponent({{ tribe.id | tojson }}) + '/carveout/history';
+  const i18n = {{ {"failed": _("tribe_manage.failed"), "automatic": _("tribe_history.automatic"), "done": _("tribe_history.undo_done"),
+                    "confirm": _("tribe_history.undo_confirm"), "undoOf": _("tribe_history.undo_of"),
+                    "rules": _("tribe_history.rules", id="{id}"), "everything": _("tribe_history.no_rules")} | tojson }};
+  const actions = {{ {"profile_created": _("tribe_history.action_profile_created"), "profile_updated": _("tribe_history.action_profile_updated"),
+                       "profile_deleted": _("tribe_history.action_profile_deleted"), "ai_policy": _("tribe_history.action_ai_policy"),
+                       "number_forgotten": _("tribe_history.action_number_forgotten"), "number_restored": _("tribe_history.action_number_restored"),
+                       "role": _("tribe_history.action_role"), "assigned": _("tribe_history.action_assigned")} | tojson }};
+  const values = {{ {"default_on": _("tribe_manage.policy_default_on"), "all_consent": _("tribe_manage.policy_all_consent"),
+                      "member": _("tribe_manage.role_member"), "routing_manager": _("tribe_manage.role_routing_manager"), "admin": _("tribe_manage.role_admin"),
+                      "separator_sheet": _("tribe_history.reason_sheet"), "learned_identifier": _("tribe_history.reason_number"),
+                      "tribe_assignment": _("tribe_history.reason_person")} | tojson }};
+  const lists = ['names', 'aliases', 'emails', 'identifiers', 'addresses', 'member_ids'];
+  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const flat = (state) => (state ? lists.flatMap(k => state[k] || []) : []);
+  return {
+    items: [], total: 0, loaded: false, busy: false, notice: '', noticeError: false, i18n,
+    say(text, isError) { this.notice = text; this.noticeError = !!isError; },
+    title(item) { return (item.undoes ? i18n.undoOf + ' ' : '') + (actions[item.action] || item.action) + ' · #' + item.id; },
+    details(item) {
+      const before = item.before, after = item.after, state = after || before || {};
+      if (item.action.startsWith('profile_')) {
+        if (!before || !after) return [state.label, ...flat(state)].join(', ');
+        const old = [before.label, ...flat(before)], now = [after.label, ...flat(after)];
+        const parts = [...now.filter(v => !old.includes(v)).map(v => '+ ' + v), ...old.filter(v => !now.includes(v)).map(v => '− ' + v)];
+        return [after.label, ...parts].join(', ');
+      }
+      if (item.action === 'ai_policy') return values[before.policy] + ' → ' + values[after.policy];
+      if (item.action === 'role') return after.user_id + ': ' + values[before.role] + ' → ' + values[after.role];
+      if (item.action === 'assigned') {
+        const rules = after.rules_version ? i18n.rules.replace('{id}', after.rules_version) : i18n.everything;
+        return '#' + item.target_id + ' → ' + after.recipients.join(', ') + ' · ' + [values[after.reason] || after.reason, ...after.evidence].join(', ') + ' · ' + rules;
+      }
+      return [state.user_id, state.hint].filter(Boolean).join(' · ');
+    },
+    async request(url, options) {
+      const response = await fetch(url, Object.assign({ credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf() } }, options || {}));
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.detail === 'string' ? data.detail : i18n.failed);
+      }
+      return response.json();
+    },
+    async load() {
+      try {
+        const data = await this.request(api);
+        this.items = data.items; this.total = data.total; this.loaded = true;
+      } catch (err) { this.say(err.message || i18n.failed, true); }
+    },
+    async more() {
+      this.busy = true;
+      try { this.items = this.items.concat((await this.request(api + '?offset=' + this.items.length)).items); }
+      catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
+    },
+    async undo(item) {
+      if (this.busy || !window.confirm(i18n.confirm)) return;
+      this.busy = true;
+      try { await this.request(api + '/' + item.id + '/undo', { method: 'POST' }); await this.load(); this.say(i18n.done); }
+      catch (err) { this.say(err.message || i18n.failed, true); } finally { this.busy = false; }
+    },
+  };
+}
+</script>
+{% endblock %}

@@ -23,6 +23,7 @@ from app.tasks.upload_to_sftp import upload_to_sftp
 from app.tasks.upload_to_sharepoint import upload_to_sharepoint
 from app.tasks.upload_to_webdav import upload_to_webdav
 from app.utils.config_validator import get_provider_status
+from app.utils.destination_rules import parse_config, takes_tribe_mail
 from app.utils.logging import log_task_progress
 from app.utils.project_delivery import everyday_destinations, queue_for_files
 from app.utils.s3_config import is_valid_s3_endpoint
@@ -472,7 +473,9 @@ def send_to_all_destinations(self, file_path: str, use_validator=True, file_id: 
 
 
 @celery.task(base=BaseTaskWithRetry, bind=True)
-def send_to_user_destinations(self, file_path: str, owner_id: str, file_id: int | None = None):
+def send_to_user_destinations(
+    self, file_path: str, owner_id: str, file_id: int | None = None, from_tribe: bool = False
+):
     """Dispatch uploads to all active DESTINATION UserIntegrations for *owner_id*.
 
     This is the user-specific counterpart of :func:`send_to_all_destinations`.
@@ -490,6 +493,8 @@ def send_to_user_destinations(self, file_path: str, owner_id: str, file_id: int 
         file_path: Absolute path to the processed document file.
         owner_id: The stable user identifier from ``FileRecord.owner_id``.
         file_id: Optional ``FileRecord.id`` used for progress logging.
+        from_tribe: Another member just gave the document to *owner_id*; only destinations that take
+            documents from the Tribe get it (#1146).
 
     Returns:
         A dict summarising how many integrations were queued.
@@ -526,7 +531,11 @@ def send_to_user_destinations(self, file_path: str, owner_id: str, file_id: int 
             .all()
         )
         # Snapshot the IDs so we don't keep the session open
-        integration_ids = [(i.id, i.name, i.integration_type) for i in integrations]
+        integration_ids = [
+            (i.id, i.name, i.integration_type)
+            for i in integrations
+            if not from_tribe or takes_tribe_mail(parse_config(i.config))
+        ]
 
     queued = 0
     task_results: dict[str, str] = {}

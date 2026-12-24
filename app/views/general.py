@@ -85,7 +85,7 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
     from app.utils.start_page import build_start_page, empty_start_page, own_files
     from app.utils.tribe_inbox import pending_inbox_counts
     from app.views.start_tasks import StartContext, build_start_tasks
-    from app.views.tribe_manage import managed_tribes
+    from app.views.tribe_manage import routed_tribes
 
     # Admin status goes through get_current_user() so a revoked session cannot
     # keep the admin card.
@@ -116,9 +116,11 @@ async def serve_index(request: Request, db: Session = Depends(get_db)):
             system_destinations=integration_counts["storage_targets"],
         )
         if owner_id:
-            tribes = managed_tribes(db, owner_id)
+            tribes = routed_tribes(db, owner_id)
             inbox = pending_inbox_counts(db, [tribe["id"] for tribe in tribes])
             tribes = [{**tribe, "inbox": inbox.get(tribe["id"], 0)} for tribe in tribes]
+            # Whoever only distributes post has nothing to do there while the inbox is empty.
+            tribes = [tribe for tribe in tribes if tribe["is_admin"] or tribe["inbox"]]
             years = len(fixed_years(db, owner_id, today))
             payments = open_suggestions(db, owner_id)
     except Exception as e:

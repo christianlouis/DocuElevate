@@ -12,6 +12,7 @@ from fastapi import Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from app.api.tribes import ROUTING_ROLES
 from app.models import Tribe, TribeMembership
 from app.utils.tribe_colors import TRIBE_COLORS
 from app.utils.tribe_scope import personal_tribe_id
@@ -29,16 +30,25 @@ TRIBE_MANAGE_PATH = "/tribe"
 
 def managed_tribes(db: Session, owner_id: str) -> list[dict]:
     """Return the shared Tribes *owner_id* administers (personal Tribes are left out)."""
+    return [{"id": t["id"], "name": t["name"]} for t in _tribes_with_role(db, owner_id, ("admin",))]
+
+
+def routed_tribes(db: Session, owner_id: str) -> list[dict]:
+    """Return the shared Tribes whose post *owner_id* may distribute, as admin or routing manager (#1146)."""
+    return _tribes_with_role(db, owner_id, ROUTING_ROLES)
+
+
+def _tribes_with_role(db: Session, owner_id: str, roles: tuple[str, ...]) -> list[dict]:
     rows = (
         db.query(TribeMembership, Tribe)
         .join(Tribe, Tribe.id == TribeMembership.tribe_id)
-        .filter(TribeMembership.user_id == owner_id, TribeMembership.role == "admin")
+        .filter(TribeMembership.user_id == owner_id, TribeMembership.role.in_(roles))
         .order_by(Tribe.name.asc())
         .all()
     )
     return [
-        {"id": tribe.id, "name": tribe.name}
-        for _membership, tribe in rows
+        {"id": tribe.id, "name": tribe.name, "is_admin": membership.role == "admin"}
+        for membership, tribe in rows
         if tribe.id != personal_tribe_id(owner_id, tribe.tenant_id)
     ]
 
@@ -54,10 +64,13 @@ def _document_limit(db: Session, tribe_id: str) -> int:
 @router.get(TRIBE_MANAGE_PATH)
 @require_login
 async def tribe_manage_home(request: Request, db: Session = Depends(get_db)):
-    """Open the only managed Tribe directly, or list them when there are several or none."""
+    """Open the only managed Tribe directly, or list them.
+
+    Somebody who only distributes post always gets the list, with the pages open to them.
+    """
     owner_id = get_current_owner_id(request)
-    tribes = managed_tribes(db, owner_id) if owner_id else []
-    if len(tribes) == 1:
+    tribes = routed_tribes(db, owner_id) if owner_id else []
+    if len(tribes) == 1 and tribes[0]["is_admin"]:
         return RedirectResponse(url=f"{TRIBE_MANAGE_PATH}/{tribes[0]['id']}", status_code=302)
     return templates.TemplateResponse(
         "tribe/index.html",
@@ -91,31 +104,41 @@ async def tribe_manage_page(request: Request, tribe_id: str, db: Session = Depen
     )
 
 
-@router.get(TRIBE_MANAGE_PATH + "/{tribe_id}/carveout")
-@require_login
-async def tribe_carveout_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
-    """Recipient profiles and the carve-out dry run of one Tribe (#1143, #1145); Tribe admins only."""
+def _routing_page(request: Request, tribe_id: str, db: Session, template: str):
+    """Render a page for those who may distribute the Tribe's post; everyone else goes back to the list."""
     owner_id = get_current_owner_id(request)
-    tribes = managed_tribes(db, owner_id) if owner_id else []
+    tribes = routed_tribes(db, owner_id) if owner_id else []
     current = next((t for t in tribes if t["id"] == tribe_id), None)
     if current is None:
         return RedirectResponse(url=TRIBE_MANAGE_PATH, status_code=302)
     return templates.TemplateResponse(
-        "tribe/carveout.html",
-        {"request": request, "app_version": settings.version, "tribe": current, "base_path": TRIBE_MANAGE_PATH},
+        template,
+        {
+            "request": request,
+            "app_version": settings.version,
+            "tribe": current,
+            "base_path": TRIBE_MANAGE_PATH,
+            "back_path": f"{TRIBE_MANAGE_PATH}/{current['id']}" if current["is_admin"] else TRIBE_MANAGE_PATH,
+        },
     )
+
+
+@router.get(TRIBE_MANAGE_PATH + "/{tribe_id}/carveout")
+@require_login
+async def tribe_carveout_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
+    """Recipient profiles (admins and routing managers) and the carve-out (admins only), #1143, #1145."""
+    return _routing_page(request, tribe_id, db, "tribe/carveout.html")
 
 
 @router.get(TRIBE_MANAGE_PATH + "/{tribe_id}/inbox")
 @require_login
 async def tribe_inbox_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
-    """Documents of the Tribe's shared sources that wait for an assignment; Tribe admins only."""
-    owner_id = get_current_owner_id(request)
-    tribes = managed_tribes(db, owner_id) if owner_id else []
-    current = next((t for t in tribes if t["id"] == tribe_id), None)
-    if current is None:
-        return RedirectResponse(url=TRIBE_MANAGE_PATH, status_code=302)
-    return templates.TemplateResponse(
-        "tribe/inbox.html",
-        {"request": request, "app_version": settings.version, "tribe": current, "base_path": TRIBE_MANAGE_PATH},
-    )
+    """Documents of the Tribe's shared sources that wait for an assignment."""
+    return _routing_page(request, tribe_id, db, "tribe/inbox.html")
+
+
+@router.get(TRIBE_MANAGE_PATH + "/{tribe_id}/history")
+@require_login
+async def tribe_history_page(request: Request, tribe_id: str, db: Session = Depends(get_db)):
+    """What was changed or decided about the Tribe's shared post, with undo (#1146)."""
+    return _routing_page(request, tribe_id, db, "tribe/history.html")

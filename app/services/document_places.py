@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.utils.borrowed_credentials import lender_name
+from app.utils.destination_rules import takes_tribe_mail
 from app.utils.folder_template import (
     FOLDER_KEYS,
     PLACEHOLDERS,
@@ -25,6 +26,7 @@ from app.utils.folder_template import (
     resolve_folder_template,
 )
 from app.utils.project_delivery import everyday_destinations
+from app.utils.tribe_scope import in_shared_tribe
 
 SEPARATOR = " › "
 
@@ -63,6 +65,7 @@ class DocumentPlace:
         borrowed: The folder is in someone else's account.
         lender: Display name of that person, if known.
         paused: Deliveries to this destination are paused.
+        takes_tribe_mail: Documents that come through the Tribe may arrive here (#1146).
     """
 
     provider: str
@@ -71,6 +74,7 @@ class DocumentPlace:
     borrowed: bool = False
     lender: str | None = None
     paused: bool = False
+    takes_tribe_mail: bool = True
 
 
 def _fixed_segments(folder: str, now: datetime | None) -> list[str]:
@@ -156,6 +160,7 @@ def places_for(db: Session, owner_id: str | None) -> list[DocumentPlace]:
         .order_by(UserIntegration.id)
         .all()
     )
+    in_tribe = in_shared_tribe(db, owner_id)
     places: list[DocumentPlace] = []
     for row in rows:
         try:
@@ -175,6 +180,8 @@ def places_for(db: Session, owner_id: str | None) -> list[DocumentPlace]:
                 borrowed=borrowed,
                 lender=lender_name(db, row) if borrowed else None,
                 paused=row.paused_at is not None,
+                # Only worth a line for somebody who shares a Tribe with others.
+                takes_tribe_mail=not in_tribe or takes_tribe_mail(config),
             )
         )
     return places
