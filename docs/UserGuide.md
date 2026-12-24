@@ -69,6 +69,20 @@ The main menu has three entries:
   The cards for sources, storage destinations and email import say how many you have set up and how many
   need attention (switched on but failing or paused); the card leads straight to that list
 
+### Before you sign in
+
+On a hosted service with user accounts, the start page tells visitors what DocuElevate does. Some parts depend on how the
+instance is set up:
+
+| Part | Shown |
+|---|---|
+| **Try the demo** | on a demo instance (`DEMO_MODE`) |
+| **Create an account** | while registration is open (`ALLOW_LOCAL_SIGNUP`). It says "Start free for 30 days" when new accounts start with a trial (`TRIBE_BILLING_ENABLED`); the number comes from the plan |
+| **What it costs** | when a payment provider is set up (`STRIPE_SECRET_KEY`); the prices come from the plan catalogue |
+| **Your own AI key** | while accounts may use one (`AI_BYOK_ENABLED`) |
+
+An installation at home (`HOME_MODE`) skips this page and opens the sign-in page.
+
 ### Start page
 
 The start page greets you with "Hello <name>, what do you want to do today?" and shows only task cards.

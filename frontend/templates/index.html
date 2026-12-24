@@ -1,142 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{% if multi_user_enabled and not is_logged_in %}{{ _("index.page_title_public") }}{% else %}{{ _("index.page_title_dashboard") }}{% endif %}{% endblock %}
+{% block title %}{% if public_start %}{{ _("front.page_title") }}{% else %}{{ _("index.page_title_dashboard") }}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="{% if multi_user_enabled and not is_logged_in %}bg-gray-50 min-h-screen{% else %}container mx-auto max-w-6xl px-4 py-8{% endif %}">
+<div class="{% if public_start %}bg-gray-50 min-h-screen{% else %}container mx-auto max-w-6xl px-4 py-8{% endif %}">
 
-{% if multi_user_enabled and not is_logged_in %}
-{# ══════════════════════════════════════════════════════════════════════════ #}
-{# PUBLIC LANDING PAGE (multi-user, visitor not signed in)                  #}
-{# ══════════════════════════════════════════════════════════════════════════ #}
-
-  <!-- Hero -->
-  <div class="bg-blue-600 text-white py-16 px-4">
-    <div class="max-w-6xl mx-auto grid items-center gap-10 text-center lg:grid-cols-2 lg:text-left">
-      <div>
-      <span class="inline-block bg-white/20 text-white text-xs font-semibold uppercase tracking-widest px-3 py-1 rounded-full mb-4">
-        {{ _("index.badge_intelligent") }}
-      </span>
-      <h1 class="text-4xl sm:text-5xl font-extrabold mb-4 leading-tight">
-        {{ _("index.hero_heading") }}
-      </h1>
-      <p class="text-indigo-100 text-lg max-w-2xl mx-auto mb-8 lg:mx-0">
-        {{ _("index.hero_description") }}
-      </p>
-      <div class="flex flex-wrap justify-center gap-4 lg:justify-start">
-        {% if allow_signup %}
-        <a href="/signup"
-           class="bg-white text-indigo-700 hover:bg-indigo-50 font-bold py-3 px-8 rounded-xl shadow-lg transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-user-plus mr-2" aria-hidden="true"></i> {{ _("index.hero_signup") }}
-        </a>
-        {% else %}
-        <a href="/login"
-           class="bg-white text-indigo-700 hover:bg-indigo-50 font-bold py-3 px-8 rounded-xl shadow-lg transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-sign-in-alt mr-2" aria-hidden="true"></i> {{ _("index.hero_login") }}
-        </a>
-        {% endif %}
-        <a href="/pricing"
-           class="bg-transparent border-2 border-white text-white hover:bg-white hover:text-indigo-700 font-bold py-3 px-8 rounded-xl transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-tags mr-2" aria-hidden="true"></i> {{ _("index.hero_pricing") }}
-        </a>
-      </div>
-      </div>
-      <img src="/static/images/art/hero.webp" alt="" width="1080" height="720" class="brand-art h-auto w-full rounded-lg shadow-lg">
-    </div>
-  </div>
-
-  <!-- Feature grid -->
-  <div class="max-w-6xl mx-auto px-4 py-16">
-    <h2 class="text-2xl font-bold text-center text-gray-800 mb-10">{{ _("index.feature_section_title") }}</h2>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-file-alt text-blue-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_ocr") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_ocr_desc") }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-indigo-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-brain text-indigo-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_ai") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_ai_desc") }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-cloud-upload-alt text-green-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_cloud") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_cloud_desc") }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-yellow-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-mail-bulk text-yellow-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_email") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_email_desc") }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-purple-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-search text-purple-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_search") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_search_desc") }}</p>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-2xl shadow p-6 flex gap-4">
-        <div class="h-12 w-12 rounded-xl bg-pink-100 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-project-diagram text-pink-600 text-xl" aria-hidden="true"></i>
-        </div>
-        <div>
-          <h3 class="font-semibold text-gray-800 mb-1">{{ _("index.feature_pipelines") }}</h3>
-          <p class="text-gray-500 text-sm">{{ _("index.feature_pipelines_desc") }}</p>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- CTA banner -->
-  <div class="bg-indigo-700 text-white py-14 px-4">
-    <div class="max-w-2xl mx-auto text-center">
-      <h2 class="text-3xl font-extrabold mb-4">{{ _("index.cta_heading") }}</h2>
-      <p class="text-indigo-200 mb-8">{{ _("index.cta_description") }}</p>
-      <div class="flex flex-wrap justify-center gap-4">
-        {% if allow_signup %}
-        <a href="/signup"
-           class="bg-white text-indigo-700 hover:bg-indigo-50 font-bold py-3 px-8 rounded-xl shadow-lg transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-rocket mr-2" aria-hidden="true"></i> {{ _("index.cta_signup") }}
-        </a>
-        {% else %}
-        <a href="/login"
-           class="bg-white text-indigo-700 hover:bg-indigo-50 font-bold py-3 px-8 rounded-xl shadow-lg transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-sign-in-alt mr-2" aria-hidden="true"></i> {{ _("index.hero_login") }}
-        </a>
-        {% endif %}
-        <a href="/pricing"
-           class="bg-transparent border-2 border-white text-white hover:bg-white hover:text-indigo-700 font-bold py-3 px-8 rounded-xl transition duration-200 flex items-center min-h-[44px]">
-          <i class="fas fa-tags mr-2" aria-hidden="true"></i> {{ _("index.cta_pricing") }}
-        </a>
-      </div>
-    </div>
-  </div>
-
+{% if public_start %}
+{% include "components/public_start.html" %}
 {% else %}
 {# ══════════════════════════════════════════════════════════════════════════ #}
 {# START PAGE of a signed-in user (#1623): "What do you want to do today?"  #}
@@ -234,13 +103,13 @@
     {% endfor %}
   </div>
 
-{% endif %}{# end public landing / start page #}
+{% endif %}{# end public start page / start page #}
 
 </div>
 {% endblock %}
 
 {% block scripts %}
-{% if not (multi_user_enabled and not is_logged_in) %}
+{% if not public_start %}
 <script src="/static/js/start-page.js"></script>
 {% endif %}
 {% endblock %}
