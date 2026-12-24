@@ -5557,6 +5557,8 @@
   "account.nav.mail_address": "Mailadresse",
   "start.task.mails": "Wartende Post prüfen",
   "start.task.mails_desc": "An deiner Dokumentenadresse ist Post von unbekannten Absendern angekommen.",
+  "start.task.payments": "Zahlungen und Belege {year}",
+  "start.task.payments_desc": "Gehört das zusammen? Vorgeschlagene Belege warten auf dein Ja oder Nein.",
   "attention_items.question.mail_unknown_sender": "Post von {sender} ist an deiner Dokumentenadresse angekommen: „{title}“. Annehmen?",
   "attention_items.question.mail_suspicious": "Von {sender} ist eine Mail angekommen, die nach Spam oder einem gefälschten Absender aussieht: „{title}“. Annehmen?",
   "attention_items.mail_unknown_sender": "einem unbekannten Absender",
