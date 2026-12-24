@@ -11,7 +11,13 @@ from app.utils.ai_quality import quality_info
 from app.utils.delivery_status import STATUS_DELIVERY_INCOMPLETE
 from app.utils.document_summary import destination_label
 from app.utils.file_queries import apply_status_filter
-from app.utils.pdf_security import XML_PDF_ERROR_CODE, XML_PDF_MESSAGE, ZIP_PDF_ERROR_CODE, ZIP_PDF_MESSAGE
+from app.utils.pdf_security import (
+    PAGE_TOO_LARGE_MESSAGE,
+    XML_PDF_ERROR_CODE,
+    XML_PDF_MESSAGE,
+    ZIP_PDF_ERROR_CODE,
+    ZIP_PDF_MESSAGE,
+)
 from app.utils.start_page import own_files
 
 FAILED_LIST_LIMIT = 500
@@ -29,7 +35,7 @@ DELIVERY_CAUSES = ("too_large", "sign_in", "unreachable", CAUSE_OTHER)
 
 _PROCESSING_MARKERS = {
     CAUSE_PASSWORD: ("password-protected", "requires a password", "password required", "encrypted_pdf"),
-    CAUSE_TOO_COMPLEX: ("parser safety limit", "pdf_parser_limit"),
+    CAUSE_TOO_COMPLEX: ("parser safety limit", "pdf_parser_limit", PAGE_TOO_LARGE_MESSAGE.casefold()),
     CAUSE_WRONG_TYPE: (
         ZIP_PDF_ERROR_CODE,
         XML_PDF_ERROR_CODE,
