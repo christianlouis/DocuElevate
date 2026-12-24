@@ -38,6 +38,13 @@ def mail_address_available() -> bool:
     return available()
 
 
+def logins_available() -> bool:
+    """Return whether people can connect a sign-in with Google and the like to their account."""
+    from app import auth
+
+    return bool(settings.auth_enabled and auth.SOCIAL_PROVIDERS)
+
+
 @dataclass(frozen=True)
 class AccountNavItem:
     """One section of the account area.
@@ -68,6 +75,7 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
         "main",
         (
             AccountNavItem("profile", "/account/profile", "fas fa-user-circle"),
+            AccountNavItem("logins", "/account/logins", "fas fa-right-to-bracket", enabled=logins_available),
             AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),
