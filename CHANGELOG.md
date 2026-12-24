@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.41 (2026-12-24)
+
+### Features
+
+- **auth**: Connect Google and other sign-ins to the own account
+  ([#1905](https://github.com/christianlouis/DocuElevate/pull/1905),
+  [`97ae592`](https://github.com/christianlouis/DocuElevate/commit/97ae59258fc958f8a7da37e6c05186cf743faca9))
+
+
 ## v0.276.40 (2026-12-24)
 
 ### Features
