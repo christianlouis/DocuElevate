@@ -12,10 +12,16 @@ see it, the operator has not switched it on (`FEATURE_DOCUMENT_CHAT`, see the
 |---|---|
 | One fact | When can I cancel my car insurance? |
 | A list | Which invoices over 500 euros did I get last month? |
+| What is due | Which deadlines do I have in January? |
 | A sum or a comparison | How much did I pay for electricity over the years? |
 
 Name a sender, a period or an amount if you know one. DocuElevate then looks only at the documents that fit. The period
 is the date of the document or, when none was recognised, the day it arrived.
+
+A question about what is due uses the open entries of **What is coming up**, so entries you ticked off are left out. Only
+your own documents count there. When nothing is noted for the period, the texts are searched instead.
+
+When several documents fit equally well, the newer ones are read first.
 
 For a sum or a comparison many documents are read. That can take a few minutes; the page shows how far it is, and
 **Stop** ends it.

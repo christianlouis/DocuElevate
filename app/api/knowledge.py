@@ -129,7 +129,7 @@ class KnowledgeChatMessage(BaseModel):
 class KnowledgeChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
     history: list[KnowledgeChatMessage] = Field(default_factory=list, max_length=20)
-    limit: int = Field(default=8, ge=1, le=20)
+    limit: int = Field(default=20, ge=1, le=20)
     score_threshold: float | None = Field(default=0.25, ge=0.0, le=1.0)
 
 
@@ -734,6 +734,7 @@ def _header_lines(result: dict[str, Any]) -> str:
         ("Recipient", result.get("recipient")),
         ("Type", result.get("type")),
         ("Amounts", "; ".join(result.get("amounts") or [])),
+        ("Deadlines", " | ".join(result.get("deadlines") or [])),
         ("Summary", result.get("summary")),
     ]
     return "".join(f"{name}: {str(value)[:600]}\n" for name, value in lines if value)
@@ -778,8 +779,14 @@ def _rag_messages(
         "Never describe a result as corpus-complete when COVERAGE says truncated=true; in that case use wording "
         "such as 'at least' or 'among the retrieved evidence'. When the user wants to see documents, list each fitting "
         "one on its own line with date, sender and amount, newest first, and leave out sources that do not fit. "
+        "When asked what is due, list each deadline of the period on its own line with date, what to do and amount, "
+        "soonest first; dates that ask nothing of the user, such as new laws or terms, are no deadlines. "
+        "For questions about the present, go by the newest document. A contract in an older document may have ended, and "
+        "general terms count only for the company that wrote them: name company and date, and when the sources show "
+        "several contracts, say which is which. "
         "Start with the answer itself, keep it short, and write plain text without Markdown. "
-        f"Today is {date.today().isoformat()}. Answer in the user's language."
+        f"Today is {date.today().isoformat()}. Answer in the user's language. "
+        "In German address the user with 'du', never with 'Sie'."
     )
     messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
     messages.extend({"role": message.role, "content": message.content} for message in body.history[-12:])
