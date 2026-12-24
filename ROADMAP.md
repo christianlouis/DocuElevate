@@ -342,20 +342,19 @@ Epic: #1761. Open: 1 in progress, 1 blocked.
 
 ### SaaS
 
-Epic: #1501. Open: 1 ready, 2 blocked, 1 needs decision.
+Epic: #1501. Open: 2 blocked, 1 needs decision.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1927 | Invitation code in the sign-up of the iPhone app | ready | low |
 | #1298 | Hosted SaaS MVP release readiness and launch notes | blocked | medium |
 | #1508 | Stripe go-live: EUR prices with VAT, test-mode run, webhook checks | blocked | medium |
 | #1509 | Legal for the hosted offer: terms, data processing agreement, imprint, withdrawal | needs decision | medium |
 
 ### Später
 
-Open: 1 in progress, 1 ready, 2 needs concept, 1 parked.
+Open: 1 in progress, 2 needs concept, 1 parked.
 
-#902, #1297, #1544, #1647, #1928
+#902, #1297, #1544, #1647
 <!-- /generated:milestones -->
 
 ## Already done
