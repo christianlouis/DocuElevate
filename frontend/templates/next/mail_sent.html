@@ -5,10 +5,15 @@
 {% block title %}{{ _("auth.verify_email_heading") }}{% endblock %}
 
 {% block content %}
+{% if expired %}
+<h1>{{ _("auth.verify_link_expired_title") }}</h1>
+<p>{{ _("auth.verify_link_expired") }}</p>
+{% else %}
 <h1>{{ _("auth.verify_email_heading") }}</h1>
 <p>{{ _("auth.verify_email_message") }}</p>
 <p>{{ _("auth.verify_email_expiry") }}</p>
 <h2>{{ _("auth.verify_email_resend_prompt") }}</h2>
+{% endif %}
 <form method="post" data-send="/api/auth/resend-verification" data-done="again">
   {{ form.problem() }}
   {{ form.field("email", _("auth.verify_email_resend_label"), "email", autocomplete="email") }}

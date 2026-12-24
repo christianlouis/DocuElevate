@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.api.local_auth import CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION
 from app.database import get_db
 from app.models import DEFAULT_TENANT_ID, Tribe, TribeMembership, UserIntegration, UserProfile
+from app.services import trial_journey, tribe_invitations
 from app.services.setup_interview import GUIDED_SETUP_PATH
 from app.services.tribe_invitations import tribe_joined_as_guest
 from app.utils.features import home_mode, legal_pages_enabled
@@ -28,8 +29,8 @@ from app.utils.tribe_scope import (
     canonical_tribe_name,
     ensure_personal_scope,
     ensure_tribe_membership,
+    new_tribe_id,
     personal_tribe_id,
-    shared_tribe_id,
     tribe_display_name,
 )
 from app.utils.tribe_subscriptions import PlanChangeError, billing_subscription, change_plan, move_solo_package
@@ -72,15 +73,28 @@ class ProfileBody(BaseModel):
     contact_email: str | None = Field(default=None, max_length=255)
     space_mode: Literal["personal", "shared"] = "personal"
     tribe_name: str | None = Field(default=None, max_length=255)
+    # People who came with a provider sign-in accept the terms in this first step (#1507).
+    accept_terms: bool | None = None
+    accept_privacy: bool | None = None
+    terms_version: str = Field(default="", max_length=64)
+    privacy_version: str = Field(default="", max_length=64)
 
 
 class OnboardingConsentBody(BaseModel):
-    """Current legal acknowledgements required before onboarding completion."""
+    """Current legal acknowledgements, required before onboarding completion unless they are recorded already."""
 
-    accept_terms: bool
-    accept_privacy: bool
-    terms_version: str = Field(max_length=64)
-    privacy_version: str = Field(max_length=64)
+    accept_terms: bool = False
+    accept_privacy: bool = False
+    terms_version: str = Field(default="", max_length=64)
+    privacy_version: str = Field(default="", max_length=64)
+    next_step: Literal["upload", "start"] | None = None
+    """Where the person wants to go after a trial's setup: add the first document, or the start page."""
+
+
+class DestinationBody(BaseModel):
+    """The storage a person wants to connect with one click."""
+
+    provider: Literal["dropbox", "google_drive", "onedrive"]
 
 
 class PlanBody(BaseModel):
@@ -170,6 +184,32 @@ def _update_start_checklist(profile: UserProfile, key: Literal["dismissed", "res
     journey[CHECKLIST_STATE_KEY] = state
     profile.onboarding_journey_state = json.dumps(journey, separators=(",", ":"))
     return state
+
+
+def consent_recorded(profile: UserProfile | None) -> bool:
+    """Return whether *profile* accepted the current terms and privacy notice."""
+    return (
+        profile is not None
+        and profile.terms_accepted_version == CURRENT_TERMS_VERSION
+        and profile.privacy_accepted_version == CURRENT_PRIVACY_VERSION
+    )
+
+
+def _record_consent(profile: UserProfile, body: ProfileBody | OnboardingConsentBody) -> None:
+    """Store the consent in *body* on *profile*. The caller commits.
+
+    Raises:
+        HTTPException: 422 when a consent is missing or names another version than the current one.
+    """
+    if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
+        raise HTTPException(status_code=422, detail="Current terms must be accepted")
+    if not body.accept_privacy or body.privacy_version != CURRENT_PRIVACY_VERSION:
+        raise HTTPException(status_code=422, detail="Current privacy notice must be acknowledged")
+    now = datetime.now(tz=timezone.utc)
+    profile.terms_accepted_version = body.terms_version
+    profile.terms_accepted_at = now
+    profile.privacy_accepted_version = body.privacy_version
+    profile.privacy_accepted_at = now
 
 
 def _get_or_create_profile(db: Session, user_id: str) -> UserProfile:
@@ -354,6 +394,9 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
                 )
 
     profile = _get_or_create_profile(db, user_id)
+    journey = _journey_state(profile)
+    if body.accept_terms is not None:
+        _record_consent(profile, body)
 
     if body.display_name is not None:
         profile.display_name = body.display_name
@@ -361,9 +404,17 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
         profile.contact_email = body.contact_email
 
     ensure_personal_scope(db, user_id)
+    # Going back in the setup changes the Tribe founded a moment ago instead of founding another one.
+    founded = trial_journey.founded_tribe(db, profile, journey)
+    if founded is not None and body.space_mode == "personal":
+        trial_journey.give_up_tribe(db, user_id, founded)
+        journey.pop(trial_journey.FOUNDED_KEY, None)
+    elif founded is not None and shared_tribe in (None, founded):
+        founded.name = shared_name
+        shared_tribe = founded
     if body.space_mode == "shared" and shared_tribe is None:
         shared_tribe = Tribe(
-            id=shared_tribe_id(shared_name),
+            id=new_tribe_id(db, shared_name),
             tenant_id=DEFAULT_TENANT_ID,
             name=shared_name,
         )
@@ -371,6 +422,7 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
             with db.begin_nested():
                 db.add(shared_tribe)
                 db.flush()
+            journey[trial_journey.FOUNDED_KEY] = shared_tribe.id
         except IntegrityError as exc:
             raise HTTPException(
                 status_code=409,
@@ -386,7 +438,6 @@ def save_profile(request: Request, body: ProfileBody, db: DbSession) -> dict[str
         )
         move_solo_package(db, user_id, str(shared_tribe.id))
 
-    journey = _journey_state(profile)
     journey["space_mode"] = body.space_mode
     journey["selected_tribe_id"] = (
         shared_tribe.id if body.space_mode == "shared" and shared_tribe is not None else personal_tribe_id(user_id)
@@ -488,6 +539,13 @@ def save_storage(request: Request, body: StorageBody, db: DbSession) -> dict[str
     return _profile_to_dict(profile)
 
 
+@router.post("/destination", summary="Start connecting a storage with one click")
+async def connect_destination(request: Request, body: DestinationBody, db: DbSession) -> dict[str, str]:
+    """Return the address of the provider's sign-in. The storage is switched on when the sign-in worked."""
+    user_id = _get_current_user_id(request)
+    return {"url": await trial_journey.start_sign_in(request, db, user_id, body.provider)}
+
+
 @router.post("/complete", summary="Mark onboarding as completed")
 def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSession) -> dict[str, Any]:
     """Set onboarding_completed=True, record the completion timestamp, and return the post-onboarding redirect URL.
@@ -504,18 +562,11 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
     # The setup at home shows no terms, also not with open registration, so nothing is asked or recorded there.
     # The welcome of an invited person shows them whenever this installation has them.
     consent_required = legal_pages_enabled() and (invited or not home_mode())
-    if consent_required:
-        if not body.accept_terms or body.terms_version != CURRENT_TERMS_VERSION:
-            raise HTTPException(status_code=422, detail="Current terms must be accepted")
-        if not body.accept_privacy or body.privacy_version != CURRENT_PRIVACY_VERSION:
-            raise HTTPException(status_code=422, detail="Current privacy notice must be acknowledged")
     profile = _get_or_create_profile(db, user_id)
     now = datetime.now(tz=timezone.utc)
-    if consent_required:
-        profile.terms_accepted_version = body.terms_version
-        profile.terms_accepted_at = now
-        profile.privacy_accepted_version = body.privacy_version
-        profile.privacy_accepted_at = now
+    # Sign-up with a password and the first step of a trial record it already (#1507).
+    if consent_required and not consent_recorded(profile):
+        _record_consent(profile, body)
     profile.onboarding_completed = True
     profile.onboarding_completed_at = now
     profile.onboarding_current_step = 8
@@ -538,5 +589,7 @@ def complete_onboarding(request: Request, body: OnboardingConsentBody, db: DbSes
             redirect_url = "/upload?onboarding=first-document"
         else:
             redirect_url = GUIDED_SETUP_PATH
+    if body.next_step and not invited and tribe_invitations.INVITE_PATH not in redirect_url:
+        redirect_url = "/" if body.next_step == "start" else "/upload?onboarding=first-document"
     logger.info("Onboarding: completed for user %s, redirecting to %s", user_id, redirect_url)
     return {"success": True, "redirect_url": redirect_url}

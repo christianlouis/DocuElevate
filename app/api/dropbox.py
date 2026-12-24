@@ -16,6 +16,7 @@ from app.auth import get_current_user, require_admin_when_auth_enabled, require_
 from app.config import settings
 from app.database import get_db
 from app.models import UserIntegration
+from app.services.trial_journey import waits_for_sign_in
 from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.oauth_helper import exchange_oauth_token
 from app.utils.oauth_transactions import OAuthTransactionUnavailable, consume_pending_oauth, store_pending_oauth
@@ -222,7 +223,8 @@ async def exchange_dropbox_token(
             if pending.get("use_operator_app")
             else {"refresh_token": refresh_token, "app_key": app_key, "app_secret": app_secret}
         )
-        update_integration(integration.id, request, IntegrationUpdate(credentials=credentials), db, owner_id)
+        update = IntegrationUpdate(credentials=credentials, is_active=True if waits_for_sign_in(integration) else None)
+        update_integration(integration.id, request, update, db, owner_id)
         return {"status": "success", "integration_id": integration.id}
 
     values = {

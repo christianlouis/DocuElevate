@@ -22,11 +22,29 @@
                      alt="{{ _('auth.logo_alt') }}"
                      class="h-12 sm:h-16">
             </div>
-            <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">{{ _("auth.signup_heading") }}</h1>
+            <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">{{ _("auth.signup_closed_title") if state == "closed" else _("auth.signup_code_title") if state == "code" else _("auth.signup_heading") }}</h1>
             <p class="text-center text-gray-500 text-sm mb-6">
                 {{ _("auth.already_have_account") }}
                 <a href="/login" class="text-blue-600 hover:text-blue-500 font-medium">{{ _("auth.sign_in") }}</a>
             </p>
+            {% if state == "closed" %}
+            <p class="text-center text-gray-700">{{ _("auth.signup_closed_text") }}</p>
+            {% elif state == "code" %}
+            <p class="mb-4 text-gray-700">{{ _("auth.signup_code_text") }}</p>
+            {% if code_problem %}<p class="mb-4 rounded border-l-4 border-red-500 bg-red-100 p-4 text-red-700" role="alert">{{ _(code_problem) }}</p>{% endif %}
+            <form method="post" action="/signup/code" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div>
+                    <label for="code" class="block text-sm font-medium text-gray-700">{{ _("auth.signup_code_label") }}</label>
+                    <input type="text" id="code" name="code" required autocomplete="off" autocapitalize="none" maxlength="255"
+                           class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-500 focus:ring-opacity-50"
+                           style="min-height:44px">
+                </div>
+                <button type="submit"
+                        class="w-full flex justify-center py-2 px-4 rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                        style="min-height:44px">{{ _("onboarding.continue") }}</button>
+            </form>
+            {% else %}
             <div x-data="signupForm">
                 <div x-show="error"
                      x-cloak
@@ -126,14 +144,24 @@
                     </button>
                 </form>
             </div>
+            {% if social_providers %}
+            <p class="mt-6 mb-2 text-center text-sm text-gray-500">{{ _("auth.or_continue_with") }}</p>
+            {% for key, provider in social_providers.items() %}
+            <a href="/social-login/{{ key }}"
+               class="mt-2 w-full flex items-center justify-center py-2 px-4 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+               style="min-height:44px">{{ _("auth.signup_with", provider=provider.name) }}</a>
+            {% endfor %}
+            {% endif %}
+            {% endif %}
             <div class="mt-6 text-center">
                 <a href="/"
                    class="text-sm font-medium text-blue-600 hover:text-blue-500">{{ _("auth.return_home") }}</a>
             </div>
         </main>
         <div class="fixed bottom-4 text-center w-full text-xs text-gray-500">
-            {{ _("app.name") }} {{ app_version|default('', true) }} · <a href="/privacy" class="hover:underline">Privacy</a> · <a href="/terms" class="hover:underline">Terms</a> · <a href="/support" class="hover:underline">Support</a>
+            {{ _("app.name") }} {{ app_version|default('', true) }} · <a href="/privacy" class="hover:underline">{{ _("footer.privacy") }}</a> · <a href="/terms" class="hover:underline">{{ _("footer.terms") }}</a> · <a href="/support" class="hover:underline">{{ _("footer.support") }}</a>
         </div>
+        {% if state == "form" %}
         <script>
             document.addEventListener('alpine:init', () => {
                 Alpine.data('signupForm', () => ({
@@ -218,5 +246,6 @@
                 }));
             });
         </script>
+        {% endif %}
     </body>
 </html>

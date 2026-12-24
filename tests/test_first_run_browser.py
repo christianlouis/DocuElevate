@@ -48,9 +48,9 @@ def _pdf(line: str) -> bytes:
 class Person:
     """Somebody with a browser of their own."""
 
-    def __init__(self, browser, address: str) -> None:
+    def __init__(self, browser, address: str, locale: str = "en-US") -> None:
         self.address = address
-        self.page = browser.new_context(locale="en-US").new_page()
+        self.page = browser.new_context(locale=locale).new_page()
         self.page.set_default_timeout(20000)
         self.problems: list[str] = []
         self.page.on("pageerror", lambda error: self.problems.append(str(error)))

@@ -12,6 +12,7 @@ Provider die Anwendung bereits akzeptiert.
 ```json
 {
   "local_signup": true,
+  "invite_code_required": false,
   "smtp_configured": true,
   "csrf_token": "session-bound-token",
   "email_verification_required": true,
@@ -37,6 +38,10 @@ Account angelegt. Nach erfolgreicher Registrierung bleibt der Account bis zum
 Klick auf den Verifikationslink inaktiv. Mobile Clients können denselben
 Endpoint nutzen, anschließend die Mail-Verifikation abwarten und sich mit dem
 bestehenden Login anmelden.
+
+Ist `invite_code_required` wahr, braucht `POST /api/auth/signup` zusätzlich das Feld
+`invite_code`. Die Zustimmung wird auch in `UserProfile` gespeichert, damit die
+Einrichtung nicht noch einmal fragt.
 
 Auch Social-Login-Konten müssen vor dem Abschluss des Onboardings
 `POST /api/onboarding/complete` mit den vier Feldern `accept_terms`,

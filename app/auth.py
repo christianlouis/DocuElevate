@@ -48,7 +48,22 @@ AUTH_ENABLED = settings.auth_enabled
 SECOND_FACTOR_KEY = "second_factor_ticket"
 SECOND_FACTOR_PATH = "/login/second-factor"
 #: Messages other pages may show on the sign-in page, by translation key.
-LOGIN_ERROR_KEYS = frozenset({"auth.passkey_failed", "auth.second_factor_expired", "auth.too_many_attempts"})
+LOGIN_ERROR_KEYS = frozenset(
+    {
+        "auth.passkey_failed",
+        "auth.second_factor_expired",
+        "auth.too_many_attempts",
+        "auth.verify_link_invalid",
+        "auth.signup_code_first",
+        "auth.signup_no_account",
+    }
+)
+#: Messages of provider sign-ins that come as English text, by translation key.
+_LOGIN_ERROR_TEXTS = {
+    "Social login failed. Please try again.": "auth.social_failed",
+    "Could not retrieve email from provider": "auth.social_no_email",
+    "Account unavailable": "auth.account_unavailable",
+}
 
 # Set up templates for authentication
 templates_dir = pathlib.Path(__file__).parents[1] / "frontend" / "templates"
@@ -695,6 +710,8 @@ async def login(request: Request):
     error = request.query_params.get("error")
     if request.query_params.get("error_key") in LOGIN_ERROR_KEYS:
         error = _translate(str(request.query_params["error_key"]), current_locale)
+    elif error in _LOGIN_ERROR_TEXTS:
+        error = _translate(_LOGIN_ERROR_TEXTS[error], current_locale)
     message = request.query_params.get("message")
     message_key = request.query_params.get("message_key")
     if message_key in {"auth.account_created_success"}:
@@ -1003,6 +1020,12 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
             if _deletion_fenced(request, user_data, db=db):
                 return RedirectResponse(url="/login?error=Account+unavailable", status_code=status.HTTP_302_FOUND)
 
+            from app.utils.signup import social_refusal
+
+            refusal = social_refusal(request, db, user_data, str(_owner_id_from_user(user_data) or ""))
+            if refusal:
+                return RedirectResponse(url=f"/login?error_key={refusal}", status_code=status.HTTP_302_FOUND)
+
             if provider == "apple":
                 _store_apple_grant(db, _owner_id_from_user(user_data), token)
 
@@ -1160,22 +1183,7 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
             )
             # Notify admins and fire webhook for new (non-admin) user signup
             if not is_admin:
-                _start_solo_package(db, str(user_id))
-                try:
-                    from app.utils.notification import notify_user_signup
-                    from app.utils.webhook import dispatch_webhook_event
-
-                    notify_user_signup(user_id, display_name=display_name, email=email)
-                    dispatch_webhook_event(
-                        "user.signup",
-                        {
-                            "user_id": user_id,
-                            "display_name": display_name,
-                            "email": email,
-                        },
-                    )
-                except Exception:
-                    logger.exception("Failed to send signup notification/webhook for user_id=%s", user_id)
+                welcome_new_account(db, str(user_id), display_name, email)
         elif is_admin:
             # Ensure existing admin profiles always have complimentary flag set.
             # Also upgrade from free tier to highest if still on default.
@@ -1196,6 +1204,30 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
     except Exception:
         db.rollback()
         logger.exception("Failed to auto-create/update UserProfile for user_id=%s", user_id)
+
+
+def welcome_new_account(
+    db: Session, user_id: str, display_name: str | None, email: str | None, *, trial: bool = True
+) -> None:
+    """Start the trial of an account that is new and tell the operator about it. Never raises.
+
+    Args:
+        db: Active database session.
+        user_id: Owner id of the account.
+        display_name: Name for the operator's note.
+        email: Address for the operator's note.
+        trial: ``False`` for somebody who joins a Tribe that has its own package.
+    """
+    if trial:
+        _start_solo_package(db, user_id)
+    try:
+        from app.utils.notification import notify_user_signup
+        from app.utils.webhook import dispatch_webhook_event
+
+        notify_user_signup(user_id, display_name=display_name, email=email)
+        dispatch_webhook_event("user.signup", {"user_id": user_id, "display_name": display_name, "email": email})
+    except Exception:
+        logger.exception("Failed to send signup notification/webhook for user_id=%s", user_id)
 
 
 def _start_solo_package(db: Session, user_id: str) -> None:

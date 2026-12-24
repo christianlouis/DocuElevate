@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.cloud_folders import SIGN_IN_PAGES, folder_provider
+from app.services.trial_journey import way_back
 from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
 from app.utils.i18n import detect_language, translate
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
@@ -150,6 +151,7 @@ async def integration_folder_page(request: Request, integration_id: int, db: Ses
             "integration_name": row.name,
             "is_source": row.direction == IntegrationDirection.SOURCE,
             "provider_name": translate(f"integrations.source_{provider}", detect_language(request)),
+            "return_url": way_back(db, get_current_owner_id(request)),
             "sign_in_url": f"{SIGN_IN_PAGES[provider]}?integration_id={row.id}",
         },
     )

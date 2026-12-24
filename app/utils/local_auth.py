@@ -17,6 +17,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import bcrypt
 
@@ -170,7 +171,9 @@ def _smtp_send(
     logger.info("Sent %r to %s", subject, recipient)
 
 
-def send_verification_email(email: str, username: str, token: str, base_url: str) -> None:
+def send_verification_email(
+    email: str, username: str, token: str, base_url: str, *, locale: str = "en", invitation: str | None = None
+) -> None:
     """Send a double opt-in verification email to *email*.
 
     Args:
@@ -178,26 +181,28 @@ def send_verification_email(email: str, username: str, token: str, base_url: str
         username: The user's chosen username (used in greeting).
         token: The verification token to embed in the link.
         base_url: The base URL of the application (e.g. https://app.example.com).
+        locale: Language of the mail.
+        invitation: Token of the Tribe invitation the person came with, so that it also works in another browser.
     """
-    verify_url = f"{base_url}/verify-email?token={token}"
-    subject = "Verify your DocuElevate account"
+    from app.utils.i18n import translate
+
+    def text(key: str, **values: str) -> str:
+        return translate(f"mail_verify.{key}", locale, **values)
+
+    query = {"token": token, **({"invite": invitation} if invitation else {})}
+    verify_url = f"{base_url}/verify-email?{urlencode(query)}"
     html_body = _mail_html(
         art="arrive",
-        heading=f"Welcome to DocuElevate, {html.escape(username)}!",
+        heading=html.escape(text("heading", name=username)),
         content=(
-            '<p style="color:#33425c;margin:0 0 12px;">'
-            "Thanks for signing up. Please confirm your email address to activate your account.</p>"
-            + _mail_button(html.escape(verify_url, quote=True), "Confirm my email address")
-            + '<p style="color:#46566f;font-size:14px;margin:0;">'
-            "This link expires in 24 hours. If you did not create an account, you can safely ignore this email.</p>"
+            _paragraph(html.escape(text("text")))
+            + _mail_button(html.escape(verify_url, quote=True), html.escape(text("button")))
+            + _small(html.escape(text("expiry")))
         ),
+        lang=locale,
     )
-    plain_body = (
-        f"Welcome to DocuElevate, {username}!\n\n"
-        f"Please verify your email address by visiting:\n{verify_url}\n\n"
-        "This link expires in 24 hours."
-    )
-    _smtp_send(subject, html_body, plain_body, email, art="arrive")
+    plain_body = f"{text('heading', name=username)}\n\n{text('text')}\n{verify_url}\n\n{text('expiry')}"
+    _smtp_send(text("subject"), html_body, plain_body, email, art="arrive")
 
 
 def send_password_reset_email(email: str, username: str, token: str, base_url: str) -> None:

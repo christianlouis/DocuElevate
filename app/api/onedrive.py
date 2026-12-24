@@ -17,6 +17,7 @@ from app.auth import get_current_user, require_admin_when_auth_enabled, require_
 from app.config import settings
 from app.database import get_db
 from app.models import UserIntegration
+from app.services.trial_journey import switch_on_after_sign_in
 from app.utils.borrowed_credentials import is_borrowed_for
 from app.utils.encryption import encrypt_value
 from app.utils.env_utils import update_env_file
@@ -132,6 +133,7 @@ async def exchange_onedrive_token(
             if use_operator_app
             else {"client_id": client_id, "client_secret": client_secret}
         )
+        switch_on_after_sign_in(integration)
         integration.credentials = encrypt_value(
             json.dumps({**app_credentials, "refresh_token": token_data["refresh_token"], "tenant_id": tenant_id})
         )

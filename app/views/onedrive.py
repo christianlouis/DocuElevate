@@ -15,6 +15,7 @@ from app.models import UserIntegration
 from app.utils.onedrive_oauth import OneDriveOAuthTransactionUnavailable, store_pending_onedrive_oauth
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, settings, templates
+from app.views.storage_sign_in import failed_page, finishing_page, refused_reason
 
 router = APIRouter()
 
@@ -115,32 +116,19 @@ async def onedrive_setup_page(
 
 @router.get("/onedrive-callback")
 @require_login
-async def onedrive_callback(request: Request, code: str = None, error: str = None):
+async def onedrive_callback(request: Request, code: str = None, error: str = None, db: Session = Depends(get_db)):
     """
     Callback endpoint for OneDrive OAuth flow.
     Now automatically exchanges the code for a token and saves it to the configuration.
     """
-    if error:
-        return templates.TemplateResponse("onedrive_callback_error.html", {"request": request, "error": error})
-
-    if not code:
-        return templates.TemplateResponse(
-            "onedrive_callback_error.html",
-            {"request": request, "error": "No authorization code received from Microsoft"},
-        )
-
-    # Display the processing page with automatic token exchange
     oauth = request.session.get("onedrive_oauth", {})
-    return templates.TemplateResponse(
-        "onedrive_callback.html",
-        {
-            "request": request,
-            "code": code,
-            "state": request.query_params.get("state", ""),
-            "tenant_id": oauth.get("tenant_id") or "common",
-            "integration_id": oauth.get("integration_id"),
-        },
-    )
+    integration_id = oauth.get("integration_id")
+    if error or not code:
+        return failed_page(request, db, "OneDrive", refused_reason(error or ""), integration_id=integration_id)
+
+    # The page posts code and state back once. Everything else comes from the pending sign-in on the server.
+    fields = {"code": code, "state": request.query_params.get("state", ""), "integration_id": integration_id}
+    return finishing_page(request, db, "OneDrive", "/api/onedrive/exchange-token", fields, integration_id)
 
 
 @router.post("/onedrive-auth-start")
