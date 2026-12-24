@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.43 (2026-12-24)
+
+### Features
+
+- **auth**: Sign in with a passkey and protect the password with a second step
+  ([#1910](https://github.com/christianlouis/DocuElevate/pull/1910),
+  [`69ef896`](https://github.com/christianlouis/DocuElevate/commit/69ef896c3de83ad4649b3d3c305631499b4be159))
+
+
 ## v0.276.42 (2026-12-24)
 
 ### Features
