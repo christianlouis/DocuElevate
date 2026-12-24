@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import create_engine, event, exc
-from sqlalchemy.engine.url import make_url
+from sqlalchemy.engine.url import URL, make_url
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool, QueuePool
 
@@ -17,6 +17,23 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 Base = declarative_base()
+
+# libpq settings that notice a database server that vanished without closing its
+# connections, within about 30 seconds. The system defaults wait 15 minutes or longer (#902).
+_POSTGRESQL_FAILOVER_ARGS: dict[str, int] = {
+    "connect_timeout": 10,
+    "keepalives": 1,
+    "keepalives_idle": 15,
+    "keepalives_interval": 5,
+    "keepalives_count": 3,
+    "tcp_user_timeout": 30_000,
+}
+
+
+def postgresql_failover_args(url: URL) -> dict[str, int]:
+    """Return the connection settings above, without those the database URL sets itself."""
+    return {name: value for name, value in _POSTGRESQL_FAILOVER_ARGS.items() if name not in url.query}
+
 
 # ---------------------------------------------------------------------------
 # Engine construction
@@ -37,6 +54,8 @@ if _parsed_url.get_backend_name() == "sqlite":
     _connect_args["check_same_thread"] = False
     _engine_kwargs["poolclass"] = NullPool
 else:
+    if _parsed_url.get_backend_name() == "postgresql":
+        _connect_args.update(postgresql_failover_args(_parsed_url))
     # PostgreSQL / MySQL — use a bounded QueuePool with configurable limits.
     _engine_kwargs["poolclass"] = QueuePool
     _engine_kwargs.update(

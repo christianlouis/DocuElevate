@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import uuid
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pypdf.errors import DeprecationError, FileNotDecryptedError, LimitReachedError, PdfReadError
 
@@ -77,6 +77,8 @@ logger = logging.getLogger(__name__)
 
 _POPPLER_TEXT_MAX_BYTES = 50 * 1024 * 1024
 _POPPLER_TIMEOUT_SECONDS = 30
+# Log step that links a new record to the task that created it.
+_RECORD_CREATED_STEP = "create_file_record"
 _STRICT_PDF_VALIDATOR = (
     "import pikepdf, sys; "
     "pdf = pikepdf.Pdf.open(sys.argv[1], attempt_recovery=False); "
@@ -604,6 +606,34 @@ def _split_check_started(file_id: int | None) -> bool:
         return db.query(DocumentSplitProposal.id).filter(DocumentSplitProposal.file_id == file_id).first() is not None
 
 
+def _record_of_earlier_attempt(db: "Session", request: Any) -> FileRecord | None:
+    """Return the record an earlier, interrupted delivery of this same task already created.
+
+    When a worker or its server is lost, Celery delivers the task again. Without this check
+    the second run finds the record of the first one by its hash, files the document as a
+    duplicate of itself, and the real record is never finished (#902).
+    """
+    if not request.id or not (request.retries or (request.delivery_info or {}).get("redelivered")):
+        return None
+    return (
+        db.query(FileRecord)
+        .join(ProcessingLog, ProcessingLog.file_id == FileRecord.id)
+        .filter(ProcessingLog.task_id == request.id, ProcessingLog.step_name == _RECORD_CREATED_STEP)
+        .order_by(ProcessingLog.id.asc())
+        .first()
+    )
+
+
+def _remember_created_record(db: "Session", task_id: str | None, record: FileRecord, message: str) -> None:
+    """Link the new record to this task in the transaction that creates it."""
+    db.flush()
+    db.add(
+        ProcessingLog(
+            task_id=task_id, file_id=record.id, step_name=_RECORD_CREATED_STEP, status="in_progress", message=message
+        )
+    )
+
+
 def _with_parent_privacy(db, scope: dict, split_parent_id: int | None) -> dict:
     """Keep a part of a split scan as private, and as locked for AI, as the scan it was cut from."""
     parent = db.get(FileRecord, split_parent_id) if split_parent_id is not None else None
@@ -687,6 +717,7 @@ def process_document(
 
     task_id = self.request.id
     is_new_file = file_id is None
+    resumed = False
     mark_bulk_processing(file_id)
     logger.info(f"[{task_id}] Starting document processing: {original_local_file}")
     log_task_progress(
@@ -765,6 +796,19 @@ def process_document(
                 if repaired:
                     original_local_file = repaired
                     mime_type = "application/pdf"
+        elif (earlier := _record_of_earlier_attempt(db, self.request)) is not None:
+            if earlier.is_duplicate:
+                return {
+                    "status": "duplicate_file",
+                    "file_id": earlier.id,
+                    "original_file_id": earlier.duplicate_of_id,
+                    "detail": "File already processed.",
+                }
+            logger.info(f"[{task_id}] Continuing with file record {earlier.id} of an interrupted attempt")
+            resumed = True
+            new_record = earlier
+            # A separator sheet can have handed the document to another person in the first attempt.
+            owner_id = new_record.owner_id
         else:
             # Check for duplicate only if this is a new file (not reprocessing)
             # IMPORTANT: Only consider it a duplicate if it matches a DIFFERENT file
@@ -801,6 +845,7 @@ def process_document(
                     **scope,
                 )
                 db.add(duplicate_record)
+                _remember_created_record(db, task_id, duplicate_record, "Creating record of a duplicate")
                 db.commit()
                 db.refresh(duplicate_record)
                 _link_conversion_log(db, self.request.parent_id, duplicate_record.id)
@@ -871,6 +916,7 @@ def process_document(
             )
             protect_new_file(db, new_record)
             db.add(new_record)
+            _remember_created_record(db, task_id, new_record, "Creating file record")
             db.commit()
             db.refresh(new_record)
             _link_conversion_log(db, self.request.parent_id, new_record.id)
@@ -908,7 +954,10 @@ def process_document(
 
         # 2. Save immutable copy to /workdir/original (only for new files, not reprocessing)
         # For reprocessing, the original_file_path should already exist in the database
-        if file_id is None:  # New file - save original copy
+        original_saved = bool(
+            resumed and new_record.original_file_path and os.path.exists(new_record.original_file_path)
+        )
+        if file_id is None and not original_saved:  # New file - save original copy
             # This copy serves as the permanent, untouched reference of the ingested file
             original_dir = os.path.join(settings.workdir, "original")
             os.makedirs(original_dir, exist_ok=True)
@@ -1080,7 +1129,7 @@ def process_document(
 
     if (
         is_pdf
-        and (is_new_file or (fresh_intake and not _split_check_started(file_id)))
+        and ((is_new_file and not resumed) or ((resumed or fresh_intake) and not _split_check_started(file_id)))
         and not index_only
         and not split_checked
         and split_parent_id is None

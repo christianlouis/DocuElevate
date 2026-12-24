@@ -40,6 +40,15 @@ class TestReadinessProbe:
         assert data["status"] == "ready"
         assert data["checks"]["database"]["status"] == "ok"
 
+    def test_readiness_does_not_block_the_event_loop(self):
+        """Waiting for a failover in the event loop would also stop the liveness probe (#902)."""
+        import inspect
+
+        from app.api.diagnostic import readiness_probe, scheduler_probe
+
+        assert not inspect.iscoroutinefunction(readiness_probe)
+        assert not inspect.iscoroutinefunction(scheduler_probe)
+
     def test_readiness_returns_503_when_database_fails(self, client):
         """Readiness probe returns 503 when database is unreachable."""
         with (
