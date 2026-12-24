@@ -301,7 +301,12 @@ def start_solo(db: Session, owner_id: str) -> TribeSubscription | None:
     existing = get_subscription(db, tribe_id)
     if existing is not None:
         return existing
-    return start_trial(db, tribe_id, first_plan_id(offered_plan_ids(db)), owner_id)
+    package = start_trial(db, tribe_id, first_plan_id(offered_plan_ids(db)), owner_id)
+    from app.services import referrals  # imports this module
+
+    if referrals.was_recommended(db, owner_id):
+        referrals.lengthen_trial(package)
+    return package
 
 
 def move_solo_package(db: Session, owner_id: str, tribe_id: str) -> None:

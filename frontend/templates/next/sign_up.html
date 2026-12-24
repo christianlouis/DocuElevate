@@ -19,7 +19,7 @@
 </form>
 {% else %}
 <h1>{{ _("auth.signup_heading") }}</h1>
-{% if recommended %}<p>{{ _("referral.signup_note") }}</p>{% endif %}
+{% if recommended %}<p>{{ _("referral.signup_note", days=recommended_days) }}</p>{% endif %}
 {% if can_sign_up %}
 <form method="post" data-send="/api/auth/signup" data-same="password password_confirm" data-mismatch="{{ _('auth.signup_passwords_mismatch') }}" data-failed="{{ _('auth.signup_registration_failed') }}" data-detail>
   {{ form.problem() }}
