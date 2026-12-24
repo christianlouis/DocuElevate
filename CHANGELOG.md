@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- **restore**: Record the drill of search by meaning in a restored copy
+  ([#1907](https://github.com/christianlouis/DocuElevate/pull/1907),
+  [`7a32a5b`](https://github.com/christianlouis/DocuElevate/commit/7a32a5b0e7525a61cd4ef92fdc87724a35700cea))
+
+
 ## v0.276.43 (2026-12-24)
 
 ### Features
