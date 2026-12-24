@@ -40,6 +40,7 @@ nav:
       - Overview: HowToGuides.md
       - Guided Setup: howto/GuidedSetup.md
       - Sign-up with a Trial: howto/SignUpWithTrial.md
+      - Recommend DocuElevate: howto/RecommendDocuElevate.md
       - The New Interface: howto/NewInterface.md
       - Your Own Logo and Colours: howto/Branding.md
       - Your Own AI (Ollama): howto/LocalAI.md

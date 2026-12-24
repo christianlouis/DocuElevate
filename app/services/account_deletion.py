@@ -404,6 +404,9 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         db.query(TribeSubscription).filter(TribeSubscription.contact_id == owner_id).update(
             {TribeSubscription.contact_id: None}, synchronize_session=False
         )
+        from app.services.referrals import forget_person
+
+        forget_person(db, owner_id)
         # The mapped owner sweep includes PdfPassword in multi-user mode.
         # The single-account vault uses a fixed key even for a named login.
         if not settings.multi_user_enabled:

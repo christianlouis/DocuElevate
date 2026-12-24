@@ -66,6 +66,9 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {% if recommend_path %}
+  <p class="mt-8 text-sm text-gray-700">{{ _("referral.plan_hint") }} <a class="font-medium text-blue-600 hover:underline" href="{{ recommend_path }}">{{ _("referral.plan_link") }}</a></p>
+  {% endif %}
 </div>
 
 <script>
