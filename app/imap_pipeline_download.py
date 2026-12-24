@@ -38,7 +38,8 @@ from app.tasks.imap_tasks import (
 )
 from app.utils.allowed_types import get_allowed_types_for_categories
 from app.utils.imap import IMAP_SOCKET_TIMEOUT_SECONDS, _shutdown_imap_connection
-from app.utils.mail_oauth import MailOAuthError, XOAuth2Credential, account_secret, imap_login
+from app.utils.mail_collect import category_keys, rules_for
+from app.utils.mail_oauth import MailOAuthError, XOAuth2Credential, account_secret, imap_login, sign_in_expired
 from app.utils.network import is_private_ip
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,9 @@ def _user_account_secret(account: UserImapAccount, db: Any) -> str | XOAuth2Cred
     own = SessionLocal()
     try:
         fresh = own.query(UserImapAccount).filter(UserImapAccount.id == account.id).first()
-        return account_secret(fresh, own) if fresh else None
+        if fresh is None or sign_in_expired(fresh):
+            return None
+        return account_secret(fresh, own)
     except MailOAuthError:
         logger.info("IMAP account %s needs a new sign-in; download deferred", account.id)
         return None
@@ -401,8 +404,11 @@ def _account_from_ref(db, account_ref: str) -> dict[str, Any] | None:
             "username": account.username,
             "password": _user_account_secret(account, db),
             "use_ssl": account.use_ssl,
-            "delete_after_process": account.delete_after_process,
+            "delete_after_process": account.delete_after_process and rules_for(account) is None,
+            "gmail_apply_labels": rules_for(account) is None,
             "profile_id": account.profile_id,
+            "categories": category_keys(account),
+            "rules": rules_for(account),
             "source_integration_id": None,
         }
     if account_ref.startswith("integration_"):
@@ -588,7 +594,8 @@ def download_claimed_batch(
                 _finish_fenced(db, row, claim_token, "retry_wait", error_type="MailboxIdentityChanged")
             stats["deferred"] = len(rows)
             return stats
-        categories = _resolve_categories_for_profile(account.get("profile_id"))
+        rules = account.get("rules")
+        categories = account.get("categories") or _resolve_categories_for_profile(account.get("profile_id"))
         mime_types, extensions = get_allowed_types_for_categories(categories)
         source_ready = True
         for row in rows:
@@ -653,6 +660,7 @@ def download_claimed_batch(
                     effective_extensions=extensions,
                     ingestion_prefix=f"{row.owner_key}:{row.mailbox_key}:{row.uidvalidity}:{row.uid}",
                     background=lane == "backlog",
+                    **({"rules": rules} if rules else {}),
                 )
                 handoff_seconds += time.monotonic() - handoff_started
                 if accepted and not settings.imap_readonly_mode:

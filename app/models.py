@@ -24,6 +24,9 @@ from sqlalchemy import event as _sa_event
 from sqlalchemy import (
     false as sa_false,
 )
+from sqlalchemy import (
+    true as sa_true,
+)
 from sqlalchemy.orm import ORMExecuteState as _ORMExecuteState
 from sqlalchemy.orm import Session as _SaSession
 from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
@@ -2177,6 +2180,12 @@ class UserImapAccount(Base):
 
     # When False the account is not polled by the periodic task (but not deleted)
     is_active = Column(Boolean, nullable=False, default=True)
+
+    # Set when somebody switches on a mailbox they connected by signing in (#1536): only mails from this moment on
+    # are read, attachments are chosen carefully and nothing in the mailbox is changed. NULL: read in full, as before.
+    collect_since = Column(DateTime(timezone=True), nullable=True)
+    # False keeps the documents of this mailbox away from AI. Only used together with ``collect_since``.
+    ai_processing = Column(Boolean, nullable=False, default=True, server_default=sa_true())
 
     # Last time this mailbox was successfully polled
     last_checked_at = Column(DateTime(timezone=True), nullable=True)
