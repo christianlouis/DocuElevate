@@ -76,10 +76,12 @@ def _health(db: Session) -> dict[str, Any]:
 def _attention(db: Session) -> dict[str, int]:
     """Counts of things that wait for someone to step in."""
     from app.api.queue import _get_db_processing_summary
+    from app.services.emergency_login import recent_count
     from app.services.mail_copies import crowded_destinations
 
     summary = _get_db_processing_summary(db)
     return {
+        "emergency_logins": recent_count(db),
         "failed_documents": int(summary.get("failed", 0)),
         "delivery_incomplete": int(summary.get("delivery_incomplete", 0)),
         "paused_destinations": db.query(func.count(UserIntegration.id))

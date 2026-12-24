@@ -869,6 +869,52 @@ def restore_check_command(
     ctx.exit({DIFFERENT: 1, TIME_GAP: 3}.get(report.outcome, 0))
 
 
+@cli.command("emergency-login", help=translate("cli.emergency_help"))
+@click.option("--account", help=translate("cli.emergency_account"))
+@click.option("--yes", is_flag=True, allow_from_autoenv=False, help=translate("cli.emergency_yes"))
+def emergency_login_command(account: str | None, yes: bool) -> None:
+    """Create a one-time password for an existing admin while single sign-on is unreachable (#1827)."""
+    from app.database import SessionLocal
+    from app.services.emergency_login import (
+        SESSION_HOURS,
+        VALID_MINUTES,
+        EmergencyLoginError,
+        admin_accounts,
+        find_admin,
+        issue,
+    )
+
+    with SessionLocal() as db:
+        if not account:
+            rows = admin_accounts(db)
+            if not rows:
+                raise click.ClickException(translate("cli.emergency_no_admin"))
+            _print_table(
+                [
+                    {
+                        translate("cli.emergency_id"): row.owner_id,
+                        translate("cli.emergency_name"): row.name,
+                        translate("cli.emergency_documents"): row.documents,
+                    }
+                    for row in rows
+                ]
+            )
+            click.echo(translate("cli.emergency_choose"))
+            return
+        try:
+            admin = find_admin(db, account)
+            if not yes:
+                question = translate("cli.emergency_confirm", name=admin.name, count=str(admin.documents))
+                click.confirm(question, abort=True)
+            password = issue(db, admin)
+        except EmergencyLoginError as exc:
+            raise click.ClickException(translate(f"cli.emergency_{exc.code}")) from None
+    click.echo(translate("cli.emergency_open"))
+    click.echo(f"  {translate('cli.emergency_user')}: {admin.owner_id}")
+    click.echo(f"  {translate('cli.emergency_password')}: {password}")
+    click.echo(translate("cli.emergency_valid", minutes=str(VALID_MINUTES), hours=str(SESSION_HOURS)))
+
+
 @cli.command("repair-text")
 @click.option("--owner", required=True, help="Account whose own files should be checked.")
 @click.option("--limit", type=click.IntRange(min=1))

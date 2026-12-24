@@ -14,6 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 from starlette.responses import RedirectResponse
 
 from app.config import settings
@@ -1363,6 +1364,31 @@ def _create_mobile_redirect(request: Request, db: Session) -> RedirectResponse |
     return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
 
 
+def _emergency_login(request: Request, db: Session, username: str, password: str) -> RedirectResponse | None:
+    """Sign in with a one-time password from ``docuelevate emergency-login`` (#1827), or return ``None``."""
+    from app.services import emergency_login
+
+    user = emergency_login.claim(db, username, password)
+    if user is None:
+        return None
+    ip_address = get_client_ip(request)
+    try:
+        token = emergency_login.open_session(db, user, ip_address, request.headers.get("user-agent"))
+    except Exception:
+        db.rollback()
+        logger.exception("[SECURITY] Emergency sign-in could not be recorded and was refused")
+        return RedirectResponse(url="/login?error=Account+unavailable", status_code=302)
+    # Never hand out a long-lived app token for this sign-in.
+    request.session.pop("mobile_redirect_uri", None)
+    request.session["user"] = user
+    request.session["_session_token"] = token
+    return RedirectResponse(
+        url=request.session.pop("redirect_after_login", "/upload"),
+        status_code=302,
+        background=BackgroundTask(emergency_login.notify_used, str(user["name"]), ip_address),
+    )
+
+
 async def auth(request: Request, db: Session = Depends(get_db)):
     """Handle local username/password authentication.
 
@@ -1388,6 +1414,10 @@ async def auth(request: Request, db: Session = Depends(get_db)):
         bool(password),
         settings.multi_user_enabled,
     )
+
+    emergency = _emergency_login(request, db, str(username or ""), str(password or ""))
+    if emergency is not None:
+        return emergency
 
     # --- LocalUser check (multi-user mode only) ---
     if settings.multi_user_enabled:

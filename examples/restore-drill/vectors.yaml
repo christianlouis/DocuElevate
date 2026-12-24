@@ -1,0 +1,51 @@
+# Search by meaning in the restored copy: an empty Qdrant and one container that computes vectors itself.
+# Replace RESTORE_NODE and LITE_IMAGE (the "-lite" tag of APP_IMAGE, it contains onnxruntime).
+apiVersion: v1
+kind: Service
+metadata: {name: drill-qdrant, namespace: docuelevate-restore-test}
+spec: {selector: {app: drill-qdrant}, ports: [{port: 6333}]}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-qdrant, namespace: docuelevate-restore-test, labels: {app: drill-qdrant}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  securityContext: {runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000}
+  containers:
+  - name: q
+    image: qdrant/qdrant:v1.20.3-unprivileged
+    env: [{name: QDRANT__TELEMETRY_DISABLED, value: "true"}]
+    resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 2Gi, ephemeral-storage: 5Gi}}
+    volumeMounts: [{name: d, mountPath: /qdrant/storage}, {name: s, mountPath: /qdrant/snapshots}]
+  volumes: [{name: d, emptyDir: {sizeLimit: 4Gi}}, {name: s, emptyDir: {sizeLimit: 1Gi}}]
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: drill-vectors, namespace: docuelevate-restore-test, labels: {app: drill-vectors}}
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  imagePullSecrets: [{name: ghcr-pull-secret}]
+  nodeSelector: {kubernetes.io/hostname: RESTORE_NODE}
+  containers:
+  - name: v
+    image: LITE_IMAGE
+    command: [sleep, "36000"]
+    envFrom: [{secretRef: {name: drill-env}}]
+    env:
+    - {name: VECTOR_INDEX_ENABLED, value: "true"}
+    - {name: VECTOR_INDEX_URL, value: "http://drill-qdrant:6333"}
+    - {name: EMBEDDING_PROVIDER, value: local}
+    - {name: LOCAL_EMBEDDING_DIR, value: /models}
+    - {name: LOCAL_EMBEDDING_THREADS, value: "4"}
+    # Splits texts by characters. The word list for the other way would come from the internet.
+    - {name: AI_PROVIDER, value: ollama}
+    - {name: REDIS_URL, value: "redis://redis:6379/0"}
+    - {name: GOTENBERG_URL, value: "http://127.0.0.1:9"}
+    - {name: WORKDIR, value: /models}
+    resources: {requests: {cpu: 500m, memory: 512Mi}, limits: {cpu: "4", memory: 3Gi, ephemeral-storage: 2Gi}}
+    volumeMounts: [{name: m, mountPath: /models}]
+  volumes: [{name: m, emptyDir: {sizeLimit: 1Gi}}]

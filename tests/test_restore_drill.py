@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -10,6 +11,8 @@ from typing import Any
 
 import pytest
 import yaml
+
+from app.config import settings
 
 DRILL = Path(__file__).parent.parent / "examples" / "restore-drill"
 TEST_NAMESPACE, PRODUCTION = "docuelevate-restore-test", "docuelevate-prod"
@@ -240,3 +243,76 @@ def test_production_as_target_and_empty_files_are_refused(tmp_path: Path) -> Non
     empty.write_text("---\n", "utf-8")
     assert check_manifests.main([TEST_NAMESPACE, PRODUCTION, str(empty)]) == 1
     assert check_manifests.check([_pod()], PRODUCTION, PRODUCTION)
+
+
+@pytest.fixture()
+def vectors(db_session: Any, monkeypatch: pytest.MonkeyPatch) -> Callable[..., int]:
+    """The rebuild script on two documents, with a stand-in for Qdrant."""
+    from app.models import FileRecord
+
+    for number, summary in ((1, "a bill"), (2, "a letter")):
+        db_session.add(
+            FileRecord(
+                owner_id="u",
+                filehash=str(number),
+                local_filename="x",
+                file_size=1,
+                ocr_text=f"text {number}",
+                ai_metadata=json.dumps({"summary": summary}),
+            )
+        )
+    db_session.commit()
+    script = _load("rebuild_vector_index")
+    logging.disable(logging.NOTSET)
+    monkeypatch.setattr(script, "SessionLocal", lambda: db_session)
+    monkeypatch.setattr(script.settings, "database_url", "postgresql://u@drill-db:5432/d")
+    monkeypatch.setattr(script.settings, "vector_index_url", "http://drill-qdrant:6333")
+    monkeypatch.setattr(script.settings, "embedding_provider", "local")
+
+    def run(answers: dict[str, int]) -> int:
+        class Index:
+            stored: list[int] = []
+
+            def index_document(self, record: Any) -> int:
+                self.stored = [*self.stored, record.id]
+                return 1
+
+            def search(self, question: str, *, limit: int, owner_id: str) -> list[dict[str, Any]]:
+                assert owner_id == "u"
+                return [{"payload": {"document_id": answers[question]}}]
+
+            def status(self) -> dict[str, int]:
+                return {"points_count": len(self.stored)}
+
+        monkeypatch.setattr(script, "QdrantVectorIndex", Index)
+        return script.main()
+
+    return run
+
+
+@pytest.mark.unit
+def test_search_by_meaning_must_find_the_right_documents(
+    vectors: Callable[..., int], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert vectors({"a bill": 1, "a letter": 2}) == 0
+    output = capsys.readouterr().out
+    assert "found by meaning: 2 of 2" in output and "USD" in output
+    assert "a bill" not in output
+    assert vectors({"a bill": 1, "a letter": 1}) == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("database_url", "postgresql://u@production:5432/d"),
+        ("vector_index_url", "http://docuelevate-qdrant:6333"),
+        ("embedding_provider", "api"),
+    ],
+)
+def test_vectors_are_only_rebuilt_in_the_copy_and_without_a_service(
+    vectors: Callable[..., int], monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setattr(settings, name, value)
+    with pytest.raises(SystemExit):
+        vectors({})
