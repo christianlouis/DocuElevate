@@ -70,6 +70,12 @@ It is not another archive. It does the work that comes before one.
 
 <sub>All people, companies and letters in the pictures are invented.</sub>
 
+## Two ways to use it
+
+| Run it yourself | Use the hosted service |
+|---|---|
+| One container on your NAS, Raspberry Pi or server, with every feature. Start with the [quick start](#quick-start). | [app.docuelevate.org](https://app.docuelevate.org) runs the same code. It takes no new sign-ups yet; people with an account or an invitation can sign in. |
+
 ## Quick start
 
 One container and one volume. It runs on a NAS, a Raspberry Pi 4 or 5 (64-bit) or any small server.
@@ -136,6 +142,15 @@ flowchart LR
 
 The iOS app and the browser extension are not in the public stores yet. The extension can be
 [loaded from this repository](docs/BrowserExtension.md#installation).
+
+## How it compares
+
+DocuElevate does not replace [Paperless-ngx](https://docs.paperless-ngx.com/). Paperless is the archive: search, tags,
+permissions and long-term storage. DocuElevate does the intake work before it (splitting stacks, noticing missing pages,
+naming, finding the recipient) and files the result **into** Paperless, or into a plain cloud drive.
+
+If you scan single letters for yourself and want one place to keep them, Paperless-ngx alone is the better choice.
+[Which tool fits?](docs/SelfHosting.md#which-tool-fits) has the full table.
 
 ## Your data
 
