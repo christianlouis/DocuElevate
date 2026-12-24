@@ -3,7 +3,7 @@
 {% block title %}{{ _("webhooks.page_title") }}{% endblock %}
 
 {% block admin_content %}
-<div x-data="webhooksDashboard()" x-init="init()">
+<div x-data="webhooksDashboard()">
   <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
     <div>
       <h1 class="text-2xl font-semibold text-gray-900 dark:text-white">{{ _("webhooks.heading") }}</h1>

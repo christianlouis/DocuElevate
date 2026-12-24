@@ -4,7 +4,7 @@
 
 {% block account_content %}
 {% import "components/ui.html" as ui %}
-<div x-data="tribeJourney()" x-init="init()" class="max-w-6xl">
+<div x-data="tribeJourney()" class="max-w-6xl">
   {{ ui.page_header(_("tribes.heading"), subtitle=_("tribes.subtitle"), icon="fas fa-people-roof") }}
 
   <section x-show="inviteToken" x-cloak class="mb-6 rounded-lg border border-blue-300 bg-white p-5 shadow dark:border-blue-800 dark:bg-gray-800" aria-labelledby="invite-heading">

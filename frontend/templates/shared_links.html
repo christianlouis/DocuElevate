@@ -4,7 +4,7 @@
 
 {% block account_content %}
 {% import "components/ui.html" as ui %}
-<div x-data="sharedLinks()" x-init="init(); loadLinks()" class="max-w-5xl">
+<div x-data="sharedLinks()" x-init="loadLinks()" class="max-w-5xl">
   {{ ui.page_header(_("shared.heading"), subtitle=_("shared.subtitle"), icon="fas fa-share-alt") }}
 
   <!-- Create link section -->
