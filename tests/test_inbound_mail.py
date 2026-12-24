@@ -231,7 +231,8 @@ def test_cloudflare_mail_creates_one_document_even_when_sent_twice(client, db_se
         (["mx.cloudflare.net; spf=softfail; dkim=pass; dmarc=pass"], "done"),  # forwarded, but signed by the sender
         (["mx.cloudflare.net 1; spf=pass; dmarc=none"], "done"),
         (["mx.cloudflare.net;\r\n spf=pass;\r\n dkim=pass; dmarc=fail (p=none)"], "held"),
-        (["mx.cloudflare.net; spf=softfail; dkim=pass; dmarc=none"], "held"),
+        (["mx.cloudflare.net; spf=softfail; dkim=pass; dmarc=none"], "done"),
+        (["mx.cloudflare.net; spf=softfail; dkim=none; dmarc=none"], "held"),
         (["mx.cloudflare.net; dmarc=fail; spf=pass", "mx.cloudflare.net; dmarc=pass"], "held"),
         (['mx.cloudflare.net; spf=pass smtp.mailfrom="x; dmarc=pass"@evil.example; dmarc=fail'], "held"),
         (["other.example; dmarc=pass", "mx.cloudflare.net; dmarc=pass"], "held"),

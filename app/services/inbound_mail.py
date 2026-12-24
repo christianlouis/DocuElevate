@@ -184,9 +184,8 @@ def _cloudflare_doubts_sender(message: Message) -> bool:
             results.setdefault(found[1], set()).add(found[2])
     if dmarc := results.get("dmarc", set()) - {"none"}:
         return dmarc != {"pass"}
-    if not results:
-        return True
-    return bool(results.get("spf", set()) & {"fail", "softfail"})
+    # The sender's domain has no DMARC policy: then one of the two other checks has to confirm the mail.
+    return "pass" not in results.get("spf", set()) | results.get("dkim", set())
 
 
 def from_cloudflare(body: bytes, recipients: list[str]) -> IncomingMail:
