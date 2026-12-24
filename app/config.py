@@ -426,6 +426,15 @@ class Settings(BaseSettings):
         ),
     )
 
+    auto_translate_max_chars: int = Field(
+        default=400_000,
+        ge=0,
+        description=(
+            "Longest document text, in characters, that is translated automatically. Longer documents are "
+            "skipped to limit AI cost. 0 means no limit. Env: AUTO_TRANSLATE_MAX_CHARS. Default: 400000."
+        ),
+    )
+
     # Authentication settings
     auth_enabled: bool = True  # Default to enabled
     admin_username: Optional[str] = None

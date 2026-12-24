@@ -61,6 +61,10 @@ def _ensure_collector_installed() -> None:
         _collector_installed = True
 
 
+# Statuses that end a step.
+_FINISHED_STATUSES = ("success", "warning", "failure", "skipped")
+
+
 def log_task_progress(
     task_id: str,
     step_name: str,
@@ -80,7 +84,8 @@ def log_task_progress(
     Args:
         task_id: The Celery task ID
         step_name: Name of the processing step
-        status: Current status (pending, in_progress, success, failure)
+        status: Current status (pending, in_progress, success, warning, failure, skipped). "warning" means
+            that the step finished, but with a degraded result
         message: Short summary message
         file_id: Optional associated file record ID
         detail: Optional verbose log output for diagnostics.
@@ -114,7 +119,7 @@ def log_task_progress(
                         step_name=step_name,
                         status=status,
                         started_at=now if status == "in_progress" else None,
-                        completed_at=now if status in ("success", "failure", "skipped") else None,
+                        completed_at=now if status in _FINISHED_STATUSES else None,
                         error_message=message if status == "failure" else None,
                     )
                     db.add(step_record)
@@ -155,7 +160,7 @@ def log_task_progress(
                         step_record.status = status
                     if new_attempt:
                         step_record.started_at = now
-                    if not same_timed_out_attempt and status in ("success", "failure", "skipped"):
+                    if not same_timed_out_attempt and status in _FINISHED_STATUSES:
                         step_record.completed_at = now
                     if not same_timed_out_attempt and status == "failure":
                         step_record.error_message = message or detail

@@ -1141,6 +1141,18 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "auto_translate_max_chars": {
+        "category": "AI Services",
+        "description": (
+            "Longest document text, in characters, that is translated automatically. "
+            "Longer documents are skipped to limit AI cost. 0 means no limit."
+        ),
+        "type": "integer",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+        "min": 0,
+    },
     # OCR Engine Configuration
     "ocr_providers": {
         "category": "OCR Engines",
