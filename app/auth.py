@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from functools import wraps
 from urllib.parse import urlencode, urlparse
 
+from authlib.integrations.base_client.errors import MismatchingStateError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -27,7 +28,7 @@ from app.middleware.rate_limit import check_auth_rate_limit
 # Guards at call-sites ensure they are never *called* in single-user mode.
 from app.models import LocalUser as _LocalUser
 from app.models import UserProfile as _UserProfile
-from app.services import login_tickets, second_factor
+from app.services import login_links, login_tickets, second_factor
 from app.services.tribe_invitations import connect_login, finish_pending_invitation, signed_in_as_profile
 from app.utils.apple_signin import apple_client_secret, apple_sign_in_configured
 from app.utils.features import home_mode, legal_pages_enabled
@@ -765,19 +766,33 @@ async def social_login(request: Request, provider: str):
         )
         return RedirectResponse(url="/login?error=Unknown+social+provider", status_code=status.HTTP_302_FOUND)
 
+    response = await start_social_login(request, provider)
+    if response is None:
+        logger.debug("[AUTH] social_login: provider=%r registered but OAuth client not configured", provider)
+        return RedirectResponse(url="/login?error=Provider+not+configured", status_code=status.HTTP_302_FOUND)
+    return response
+
+
+async def start_social_login(request: Request, provider: str, *, choose_account: bool = False):
+    """Return the redirect to the provider's authorization page, or ``None`` when its client is not configured.
+
+    Args:
+        request: The current FastAPI request.
+        provider: One of the registered social provider keys.
+        choose_account: Ask Google and Microsoft to show their account list instead of taking the current account.
+    """
     redirect_uri = request.url_for("social_callback", provider=provider)
     oauth_client = getattr(oauth, provider, None)
     if oauth_client is None:
-        logger.debug("[AUTH] social_login: provider=%r registered but OAuth client not configured", provider)
-        return RedirectResponse(url="/login?error=Provider+not+configured", status_code=status.HTTP_302_FOUND)
-
+        return None
     logger.debug(
-        "[AUTH] social_login: initiating %s OAuth, redirect_uri=%s session_keys=%s",
+        "[AUTH] start_social_login: initiating %s OAuth, redirect_uri=%s session_keys=%s",
         provider,
         redirect_uri,
         list(request.session.keys()),
     )
-    return await oauth_client.authorize_redirect(request, redirect_uri)
+    extra = {"prompt": "select_account"} if choose_account and provider in ("google", "microsoft") else {}
+    return await oauth_client.authorize_redirect(request, redirect_uri, **extra)
 
 
 def _normalize_social_userinfo(provider: str, token: dict, raw_userinfo: dict | None) -> dict:
@@ -841,6 +856,76 @@ async def apple_callback_post(code: str = Form(""), state: str = Form(""), error
     return RedirectResponse(url=f"/social-callback/apple?{query}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+def _store_apple_grant(db: Session, owner: str | None, token: dict) -> None:
+    """Keep Apple's refresh grant encrypted so that account deletion can revoke it. Raises without a usable grant."""
+    from app.models import ProviderGrant
+    from app.utils.encryption import encrypt_value
+
+    grant_token = token.get("refresh_token")
+    grant = db.query(ProviderGrant).filter_by(owner_id=owner, provider="apple").first()
+    if grant_token:
+        encrypted = encrypt_value(grant_token)
+        if not encrypted or not encrypted.startswith("enc:"):
+            raise RuntimeError("Apple grant encryption unavailable")
+        if not grant:
+            db.add(ProviderGrant(owner_id=owner, provider="apple", encrypted_token=encrypted))
+        else:
+            grant.encrypted_token = encrypted
+        db.commit()
+    elif not grant:
+        raise RuntimeError("Apple did not provide a revocable grant")
+
+
+def _finish_linking(
+    request: Request, db: Session, provider: str, pending: dict, subject: str, token: dict
+) -> RedirectResponse:
+    """Connect the provider sign-in to the account that asked for it. Never signs anybody in."""
+    from app.utils.user_scope import _owner_id_from_user
+
+    user = get_current_user(request)
+    owner = _owner_id_from_user(user) if isinstance(user, dict) else None
+    if not owner or owner != pending.get("owner") or not login_links.is_fresh(pending):
+        return _signed_in_redirect(request, login_links.result_url("expired"))
+    if login_links.is_emergency(user):
+        return _signed_in_redirect(request, login_links.result_url("emergency"))
+    if not subject:
+        return _signed_in_redirect(request, login_links.result_url("failed"))
+    result = login_links.refusal(db, owner, provider, subject)
+    task = None
+    if result is None:
+        if provider == "apple":
+            _store_apple_grant(db, owner, token)
+        result = login_links.connect(db, user, owner, provider, subject, get_client_ip(request))
+        if result == "connected":
+            task = BackgroundTask(
+                login_links.notify_changed,
+                user,
+                owner,
+                SOCIAL_PROVIDERS[provider]["name"],
+                connected=True,
+                locale=detect_language(request),
+            )
+    return _signed_in_redirect(request, login_links.result_url(result), background=task)
+
+
+def _signed_in_redirect(request: Request, url: str, background: BackgroundTask | None = None) -> RedirectResponse:
+    """Go on to *url* and remember it, in case the browser sends the provider's answer a second time."""
+    request.session["signed_in_target"] = url
+    return RedirectResponse(url=url, status_code=status.HTTP_302_FOUND, background=background)
+
+
+def _repeated_answer(request: Request, error: Exception) -> RedirectResponse | None:
+    """Return where to go when the provider's answer was used already and the person is signed in, else ``None``.
+
+    Browsers sometimes request the callback twice. The second request finds its state used up, which is no failure
+    for somebody whose sign-in just worked. Nothing is taken from the repeated answer.
+    """
+    if not isinstance(error, MismatchingStateError) or not get_current_user(request):
+        return None
+    target = request.session.get("signed_in_target") or "/upload"
+    return RedirectResponse(url=target, status_code=status.HTTP_302_FOUND)
+
+
 async def social_callback(request: Request, provider: str, db: Session = Depends(get_db)):
     """Handle the OAuth callback from a social login provider.
 
@@ -865,6 +950,7 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
         logger.debug("[AUTH] social_callback: provider=%r not configured", provider)
         return RedirectResponse(url="/login?error=Provider+not+configured", status_code=status.HTTP_302_FOUND)
 
+    linking = login_links.take_request(request, provider)
     try:
         logger.debug("[AUTH] social_callback: exchanging auth code for provider=%s", provider)
         if provider == "apple":
@@ -891,6 +977,9 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
             provider,
         )
 
+        if linking is not None:
+            return _finish_linking(request, db, provider, linking, str(user_data.get("sub") or ""), token)
+
         if not user_data.get("email"):
             logger.debug("[AUTH] social_callback: no email in user_data — aborting")
             return RedirectResponse(
@@ -912,27 +1001,7 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
                 return RedirectResponse(url="/login?error=Account+unavailable", status_code=status.HTTP_302_FOUND)
 
             if provider == "apple":
-                # Keep the refresh grant encrypted so account deletion can revoke it.
-                from app.models import ProviderGrant
-                from app.utils.encryption import encrypt_value
-
-                grant_token = token.get("refresh_token")
-                from app.utils.user_scope import _owner_id_from_user
-
-                owner = _owner_id_from_user(user_data)
-                grant = db.query(ProviderGrant).filter_by(owner_id=owner, provider="apple").first()
-                if grant_token:
-                    encrypted = encrypt_value(grant_token)
-                    if not encrypted or not encrypted.startswith("enc:"):
-                        raise RuntimeError("Apple grant encryption unavailable")
-                    if not grant:
-                        grant = ProviderGrant(owner_id=owner, provider="apple", encrypted_token=encrypted)
-                        db.add(grant)
-                    else:
-                        grant.encrypted_token = encrypted
-                    db.commit()
-                elif not grant:
-                    raise RuntimeError("Apple did not provide a revocable grant")
+                _store_apple_grant(db, _owner_id_from_user(user_data), token)
 
             # Add Gravatar if no picture provided
             if not user_data.get("picture") and user_data.get("email"):
@@ -974,6 +1043,9 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
             logger.info(
                 "[SECURITY] SOCIAL_LOGIN_SUCCESS provider=%s user=%s", provider_name, user_data.get("email", "unknown")
             )
+            # The address of a connected sign-in stays out of the audit log.
+            account_name = user_data["preferred_username" if "login_email" in user_data else "email"]
+            _record_login_event(db, request, account_name, success=True, method=f"social:{provider}")
 
             # Redirect first-time users to onboarding
             user_id = (
@@ -1000,12 +1072,20 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
                     logger.debug("[AUTH] social_callback: user=%s needs onboarding, redirecting", user_id)
                     post_onboarding = request.session.pop("redirect_after_login", "/upload")
                     request.session["post_onboarding_redirect"] = post_onboarding
-                    return RedirectResponse(url="/onboarding", status_code=status.HTTP_302_FOUND)
+                    return _signed_in_redirect(request, "/onboarding")
 
             redirect_url = request.session.pop("redirect_after_login", "/upload")
             logger.debug("[AUTH] social_callback: login complete, redirecting to %s", redirect_url)
-            return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
+            return _signed_in_redirect(request, redirect_url)
     except Exception as e:
+        if linking is not None:
+            db.rollback()
+            logger.warning("[SECURITY] LOGIN_CONNECT_FAILURE provider=%s error=%s", provider, type(e).__name__)
+            done = login_links.recently_connected(db, str(linking.get("owner")), provider)
+            return _signed_in_redirect(request, login_links.result_url("connected" if done else "failed"))
+        repeated = _repeated_answer(request, e)
+        if repeated:
+            return repeated
         logger.warning("[SECURITY] SOCIAL_LOGIN_FAILURE provider=%s error=%s", provider, type(e).__name__)
         logger.debug("[AUTH] social_callback: full exception for provider=%s", provider, exc_info=True)
         return RedirectResponse(
@@ -1237,13 +1317,16 @@ async def oauth_callback(request: Request, db: Session = Depends(get_db)):
                     logger.debug("[AUTH] oauth_callback: user=%s needs onboarding, redirecting", user_id)
                     post_onboarding = request.session.pop("redirect_after_login", "/upload")
                     request.session["post_onboarding_redirect"] = post_onboarding
-                    return RedirectResponse(url="/onboarding", status_code=status.HTTP_302_FOUND)
+                    return _signed_in_redirect(request, "/onboarding")
 
             # Redirect to original destination or default
             redirect_url = request.session.pop("redirect_after_login", "/upload")
             logger.debug("[AUTH] oauth_callback: login complete, redirecting to %s", redirect_url)
-            return RedirectResponse(url=redirect_url, status_code=status.HTTP_302_FOUND)
+            return _signed_in_redirect(request, redirect_url)
     except Exception as e:
+        repeated = _repeated_answer(request, e)
+        if repeated:
+            return repeated
         logger.warning(f"[SECURITY] OAUTH_LOGIN_FAILURE error={type(e).__name__}")
         logger.debug("[AUTH] oauth_callback: full exception details", exc_info=True)
         return RedirectResponse(url=f"/login?error=Authentication+failed:+{str(e)}", status_code=status.HTTP_302_FOUND)

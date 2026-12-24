@@ -401,6 +401,33 @@ def send_app_connected_email(
     _smtp_send(t("subject", values), html_body, plain_body, email, art="invite")
 
 
+def send_login_changed_email(email: str, provider_name: str, page_url: str, locale: str, *, connected: bool) -> None:
+    """Tell a person that a sign-in was connected to their account or disconnected from it.
+
+    Args:
+        email: Address of the account, never the one of the new sign-in.
+        provider_name: For example ``Google``.
+        page_url: The page that lists the connected sign-ins.
+        locale: Language of the mail.
+        connected: ``True`` for connected, ``False`` for disconnected.
+    """
+    from app.utils.i18n import translate
+
+    def t(key: str) -> str:
+        return translate(f"login_mail.{key}", locale, provider=provider_name)
+
+    kind = "connected" if connected else "disconnected"
+    lines = [t(f"{kind}_body"), t(f"{kind}_wrong")]
+    html_body = _mail_html(
+        art="invite",
+        lang=locale,
+        heading=t(f"{kind}_subject"),
+        content="".join(_paragraph(line) for line in lines)
+        + _mail_button(html.escape(page_url, quote=True), t("open")),
+    )
+    _smtp_send(t(f"{kind}_subject"), html_body, "\n\n".join([*lines, page_url]), email, art="invite")
+
+
 def send_forgot_username_email(email: str, username: str) -> None:
     """Send an email reminding the user of their username.
 

@@ -139,7 +139,7 @@ def has_no_login(db: Session, user_id: str) -> bool:
     return user_id in profiles_without_login(db, [user_id])
 
 
-def _has_own_data(db: Session, user_id: str) -> bool:
+def has_own_data(db: Session, user_id: str) -> bool:
     """Return whether an account already holds something that connecting it elsewhere would hide."""
     if db.query(FileRecord.id).filter(FileRecord.owner_id == user_id).first():
         return True
@@ -159,12 +159,14 @@ def signed_in_as_profile(db: Session, user_data: dict[str, Any], provider: str) 
         .filter(LoginIdentity.provider == provider, LoginIdentity.subject == str(subject))
         .first()
     )
-    return _as_profile(db, user_data, str(row.owner_id)) if row is not None else user_data
+    if row is None:
+        return user_data
+    return _as_profile(db, user_data, str(row.owner_id), str(row.username) if row.username else None)
 
 
-def _as_profile(db: Session, user_data: dict[str, Any], owner_id: str) -> dict[str, Any]:
+def _as_profile(db: Session, user_data: dict[str, Any], owner_id: str, username: str | None = None) -> dict[str, Any]:
     name = db.query(UserProfile.display_name).filter(UserProfile.user_id == owner_id).scalar()
-    result = {**user_data, "sub": owner_id, "id": owner_id, "preferred_username": owner_id}
+    result = {**user_data, "sub": owner_id, "id": owner_id, "preferred_username": username or owner_id}
     result["login_email"] = user_data.get("email")
     if "@" in owner_id:
         result["email"] = owner_id
@@ -188,7 +190,7 @@ def connect_login(request: Request, db: Session, user_data: dict[str, Any], prov
     if provider not in CONNECT_PROVIDERS or invitation is None:
         return user_data
     owner_id = str(invitation.invitee_id)
-    if not has_no_login(db, owner_id) or _has_own_data(db, subject):
+    if not has_no_login(db, owner_id) or has_own_data(db, subject):
         return user_data
 
     from app.middleware.audit_log import get_client_ip

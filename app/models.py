@@ -1876,7 +1876,8 @@ class LoginIdentity(Base):
     """A provider sign-in that opens an existing profile (#1593).
 
     Normally the provider's ``sub`` is the owner ID. A member who first existed only as a profile keeps the profile's
-    ID, with its documents and destinations, and this row maps the sign-in to it.
+    ID, with its documents and destinations, and this row maps the sign-in to it. People can also connect further
+    sign-ins to their account themselves (``/account/logins``).
     """
 
     __tablename__ = "login_identities"
@@ -1886,6 +1887,8 @@ class LoginIdentity(Base):
     provider = Column(String(40), nullable=False)
     subject = Column(String(255), nullable=False)
     owner_id = Column(String, nullable=False, index=True)
+    # ``preferred_username`` of the account: saved searches, comments and pipelines are stored under it.
+    username = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 

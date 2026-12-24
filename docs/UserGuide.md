@@ -244,6 +244,7 @@ button above the page) leads to its sections:
 | Section | Address | What you do there |
 |---|---|---|
 | **Profile** | `/account/profile` | Picture, name, contact email, language, theme, password, signed-in sessions |
+| **Sign-ins** | `/account/logins` | Connect Google or another sign-in to your account, or disconnect it; shown only when such a sign-in is set up. See [how it works](SocialLoginSetup.md#connect-a-sign-in-to-an-existing-account) |
 | **Privacy and AI** | `/account/privacy` | The AI processing switch, your own AI key and cloud OCR credentials, the automatic privacy rules, and a link to the list of services that receive your data (`/data-processors`) |
 | **Tribe** | `/account/tribes` | Your Tribes, members and invitations |
 | **Where your documents are** | `/account/places` | The folders your documents are filed in, with a link where the service has one. It says so when a folder is in someone else's account and has to be shared with you |

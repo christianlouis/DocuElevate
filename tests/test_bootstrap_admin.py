@@ -22,6 +22,7 @@ from app.models import (
     FileProcessingStep,
     FileRecord,
     LocalUser,
+    LoginIdentity,
     RecipientProfile,
     SavedSearch,
     Tribe,
@@ -61,6 +62,7 @@ NOT_MOVED = {
     ("local_user_passkeys", "user_handle"),  # random WebAuthn handle, not an owner id
     ("local_users", "username"),
     ("settings_audit_log", "changed_by"),
+    ("login_identities", "username"),  # Cleared instead, see test_everything_moves_to_the_new_account.
     ("sftp_credentials", "username"),
     ("user_imap_accounts", "username"),
     ("user_sessions", "user_agent"),
@@ -148,6 +150,7 @@ def test_everything_moves_to_the_new_account(db_session, home):
                 config=json.dumps({"folder_path": "/scans", "tribe_id": old_tribe}),
             ),
             SavedSearch(user_id="admin", name="Taxes", filters="{}"),
+            LoginIdentity(provider="google", subject="g-1", owner_id="admin", username="admin"),
             DocumentFact(file_id=record.id, owner_id="admin", kind="deadline", label="Pay"),
             RecipientProfile(
                 tribe_id=old_tribe,
@@ -169,6 +172,8 @@ def test_everything_moves_to_the_new_account(db_session, home):
     for model, column in ((UserIntegration, "owner_id"), (SavedSearch, "user_id"), (DocumentFact, "owner_id")):
         assert [getattr(row, column) for row in db.query(model)] == [NEW], model
     assert json.loads(db.query(UserIntegration).one().config)["tribe_id"] == new_tribe
+    login = db.query(LoginIdentity).one()
+    assert (login.owner_id, login.username) == (NEW, None)
     people = db.query(RecipientProfile).one()
     assert people.tribe_id == new_tribe
     assert json.loads(people.member_ids) == [NEW, "julia@example.com", "administrator"]
