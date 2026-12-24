@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.34 (2026-12-24)
+
+### Features
+
+- **onboarding**: Finish the first setup at home, with a test from an empty installation
+  ([#1894](https://github.com/christianlouis/DocuElevate/pull/1894),
+  [`00dfd3a`](https://github.com/christianlouis/DocuElevate/commit/00dfd3a0cc3b382434d96a86534cb6d0cdac2208))
+
+
 ## v0.276.33 (2026-12-24)
 
 ### Features
