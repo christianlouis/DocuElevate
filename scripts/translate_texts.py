@@ -94,6 +94,7 @@ for example as "Documents waiting: {{count}}".
 Words in this app:
 - storage, storage place: where files are kept, for example Dropbox or a network drive. Not computer memory.
 - key: an access key for a service. checked: somebody looked at it and it is fine, not ticked.
+- to upload: to send a file to DocuElevate. Never use a word that people read as "download".
 - post, letters: documents that arrive, on paper or as files. mail, mails: e-mail.
 - to file, filed: to put a document in its folder. receipt: proof of an expense for the tax return.
 
