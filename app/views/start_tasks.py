@@ -42,6 +42,7 @@ class StartContext:
         review: Own documents waiting for review.
         questions: Open questions of connected assistants (#1563).
         mails: Mails from unknown senders that wait for a decision (#1557).
+        copies_paused: Own mail addresses whose copies stopped after failures (#1634).
         paused: Own destinations that are paused.
         upcoming: Open dates and payments that are overdue or due soon.
         tax_year: Year of the tax folder to prepare, or ``None`` outside tax season.
@@ -58,6 +59,7 @@ class StartContext:
     review: int = 0
     questions: int = 0
     mails: int = 0
+    copies_paused: int = 0
     paused: int = 0
     upcoming: int = 0
     tax_year: int | None = None
@@ -163,6 +165,12 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.mails > 0,
         lambda _ctx: MAIL_ADDRESS_PATH,
         count=lambda ctx: ctx.mails,
+    ),
+    StartTask(
+        "mail_copies",
+        "fas fa-share-from-square",
+        lambda ctx: ctx.copies_paused > 0,
+        lambda _ctx: MAIL_ADDRESS_PATH,
     ),
     StartTask(
         "fixed_year",

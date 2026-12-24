@@ -522,3 +522,12 @@ its result above everything the sender wrote.
 **Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
 unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
 host only. Tests in `test_inbound_mail.py`.
+
+## 2026-12-24 - Copies of mail to a mailbox the user names (#1634)
+**Vulnerability:** A copy address typed by a user could turn DocuElevate into a relay to strangers. The API token can also
+change every destination address of the Cloudflare account, including those other people set up.
+**Learning:** "Verified at Cloudflare" says that the owner agreed to some mail once, not to mail of this user.
+**Prevention:** Cloudflare asks the owner of every new mailbox. One that already is a destination, or is used by somebody
+else here, is refused unless it is the person's own sign-in address. DocuElevate removes only destinations it created.
+Confirmation mails are limited to five per hour and account, copies to 200 per day and address, and a header stops loops.
+Mail without a confirmed sender is never copied. Tests in `test_mail_copies.py` and `copies.test.mjs`.

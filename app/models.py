@@ -1992,8 +1992,28 @@ class InboundAddress(Base):
     local_part = Column(String(64), nullable=False, unique=True, index=True)
     allowed_senders = Column(Text, nullable=False, default="[]", server_default="[]")
     hold_unknown = Column(Boolean, nullable=False, default=True, server_default=true())
+    #: ``scanner`` (only allowed senders) or ``shops`` (every confirmed sender, with a copy to ``copy_to``, #1634).
+    kind = Column(String(10), nullable=False, default="scanner", server_default="scanner")
+    copy_to = Column(String(320), nullable=True, index=True)
+    #: ``pending`` until the owner of ``copy_to`` confirmed it, then ``verified``; ``paused`` after failed copies.
+    copy_state = Column(String(10), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class InboundCopyTarget(Base):
+    """A destination address DocuElevate created at Cloudflare for mail copies (#1634).
+
+    The row stays until the address is removed there, also after its account is gone. It therefore names no owner:
+    a target that no :class:`InboundAddress` uses is on its way out.
+    """
+
+    __tablename__ = "inbound_copy_targets"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(320), nullable=False, unique=True, index=True)
+    external_id = Column(String(64), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class RetiredInboundName(Base):
@@ -2037,6 +2057,8 @@ class InboundMail(Base):
     attempts = Column(Integer, nullable=False, default=0, server_default="0")
     error = Column(String(255), nullable=True)
     attention_item_id = Column(Integer, nullable=True)
+    #: What became of the copy (#1634): ``copied``, or why there is none: ``auth``, ``cap``, ``failed``.
+    copy_result = Column(String(10), nullable=True)
     received_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

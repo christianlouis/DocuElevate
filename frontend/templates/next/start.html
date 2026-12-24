@@ -41,7 +41,7 @@
   {% for card in cards %}
   <a class="askcard" href="{{ card.path }}">
     {% if card.file_id %}<span class="ask-paper">{{ ui.paper(card.file_id, width=120) }}<span class="seal">{{ ui.icon("question", 18) }}</span></span>
-    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
+    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
     {% set more = "" if not card.more else (_("next.start.more_one") if card.more == 1 else _("next.start.more", count=format_number_l10n(card.more))) %}
     {% if card.count %}{{ ui.info(_("next.start.ask." ~ card.key), _("next.start.ask." ~ card.key ~ "_text", count=format_number_l10n(card.count))) }}
     {% else %}{{ ui.info(_("next.start.ask." ~ card.key), [card.title, more] | select | join(" · ")) }}{% endif %}

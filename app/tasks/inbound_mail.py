@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+
 from app.celery_app import celery
 from app.database import SessionLocal
-from app.services import inbound_mail
+from app.services import inbound_mail, mail_copies
+
+logger = logging.getLogger(__name__)
 
 
 @celery.task(name="app.tasks.inbound_mail.process_inbound_mail", soft_time_limit=240, time_limit=300)
@@ -22,3 +26,16 @@ def sweep_inbound_mails() -> dict[str, int]:
     for mail_id in result.pop("ids"):
         inbound_mail.enqueue(mail_id)
     return result
+
+
+@celery.task(name="app.tasks.inbound_mail.sync_mail_copies", soft_time_limit=100, time_limit=120)
+def sync_mail_copies() -> dict[str, int]:
+    """Bring routes and destinations of mail copies at Cloudflare up to date (#1634). Safe to run more than once."""
+    if not mail_copies.available():
+        return {}
+    with SessionLocal() as db:
+        try:
+            return mail_copies.sync(db)
+        except mail_copies.CloudflareError as exc:
+            logger.warning("Mail copies not synchronised, trying again with the next run: %s", exc)
+            return {}
