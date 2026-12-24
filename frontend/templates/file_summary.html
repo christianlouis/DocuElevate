@@ -195,6 +195,10 @@
         {{ ui.button(_("mail_address.download_mail"), variant="secondary", icon="fas fa-envelope",
                      href="/api/files/" ~ file.id ~ "/mail") }}
       {% endif %}
+      {% if processed_file_exists and current_user_role == "owner" %}
+        {{ ui.button(_("letters.send_link"), variant="secondary", icon="fas fa-envelopes-bulk",
+                     href="/files/" ~ file.id ~ "/letter") }}
+      {% endif %}
       {% if current_user_role == "owner" and allow_file_delete %}
         {{ ui.button(_("file_summary.delete"), variant="danger", icon="fas fa-trash",
                      attrs={"data-confirm": _("file_summary.confirm_delete"), "@click": "remove($el.dataset.confirm)", ":disabled": "busy"}) }}

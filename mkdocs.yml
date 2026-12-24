@@ -57,6 +57,7 @@ nav:
       - Carve-out (copies per person): howto/CarveOut.md
       - Choose What Goes to a Destination: howto/DestinationRules.md
       - Send Documents to Any Service (Webhook): howto/OutgoingWebhook.md
+      - Send a Document as a Printed Letter: howto/SendLetters.md
       - Collect a House or Another Matter in a Project: howto/Projects.md
       - Companion Files for AI Assistants: howto/AgentCompanionFiles.md
       - Notes for a Second Brain: howto/NotesForSecondBrain.md

@@ -52,6 +52,7 @@ from app.api.intake import router as intake_router
 from app.api.integration_folders import router as integration_folders_router
 from app.api.integrations import router as integrations_router
 from app.api.knowledge import router as knowledge_router
+from app.api.letters import router as letters_router  # Printed letters
 from app.api.logs import router as logs_router
 from app.api.mobile import router as mobile_router
 from app.api.mobile_next import router as mobile_next_router
@@ -218,5 +219,6 @@ router.include_router(bank_connections_router)
 router.include_router(bank_consents_router)
 router.include_router(bank_lines_router)
 router.include_router(payments_router)
+router.include_router(letters_router)
 router.include_router(sharing_router, dependencies=[Depends(require_feature("sharing"))])
 router.include_router(pass_on_router, dependencies=[Depends(require_feature("sharing"))])
