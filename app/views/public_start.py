@@ -11,12 +11,15 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.utils.features import feature_enabled
 from app.utils.subscription import get_all_tiers
 from app.utils.tribe_subscriptions import first_plan_id, tribe_billing_enabled
 from app.views.account_nav import billing_configured
 
 REPOSITORY_URL = "https://github.com/christianlouis/DocuElevate"
-SELF_HOSTING_URL = f"{REPOSITORY_URL}/blob/main/docs/SelfHosting.md"
+DOCS_URL = f"{REPOSITORY_URL}/blob/main/docs"
+SELF_HOSTING_URL = f"{DOCS_URL}/SelfHosting.md"
+FIRST_MONTH_URL = f"{DOCS_URL}/howto/FirstMonthSelfEmployed.md"
 
 
 def build_public_start(db: Session) -> dict[str, Any]:
@@ -40,6 +43,7 @@ def build_public_start(db: Session) -> dict[str, Any]:
         "plans": plans if show_prices else [],
         "price_per_tribe": show_prices and per_tribe,
         "own_ai_key": bool(settings.ai_byok_enabled),
+        "self_employed": feature_enabled("tax_and_deadlines"),
         "repository_url": REPOSITORY_URL,
         "self_hosting_url": SELF_HOSTING_URL,
     }
