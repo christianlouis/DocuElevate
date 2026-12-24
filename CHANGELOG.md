@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## Unreleased
+
+### Documentation
+
+- Plan the next roadmap stages after 1.0
+  ([#1959](https://github.com/christianlouis/DocuElevate/pull/1959),
+  [`ec8a01c`](https://github.com/christianlouis/DocuElevate/commit/ec8a01ce2da22c7df9b3252dab14e7a0684f3198))
+
+
 ## v0.276.62 (2026-12-24)
 
 ### Bug Fixes
