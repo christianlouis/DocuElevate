@@ -5,7 +5,8 @@
  * translation file.  Falls back to English for missing keys or unsupported
  * locales.
  *
- * Supported languages: English, German, Spanish, French, Italian.
+ * Supported languages: English, German, French, Spanish, Italian, Portuguese,
+ * Dutch, Polish, Czech, Danish, Swedish, Finnish.
  *
  * ## React integration
  *
@@ -24,11 +25,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import React from "react";
 
+import cs from "./cs.json";
+import da from "./da.json";
 import de from "./de.json";
 import en from "./en.json";
 import es from "./es.json";
+import fi from "./fi.json";
 import fr from "./fr.json";
 import it from "./it.json";
+import nl from "./nl.json";
+import pl from "./pl.json";
+import pt from "./pt.json";
+import sv from "./sv.json";
 
 // ---------------------------------------------------------------------------
 // Translation catalog
@@ -36,7 +44,9 @@ import it from "./it.json";
 
 type TranslationMap = Record<string, Record<string, string>>;
 
-const translations: Record<string, TranslationMap> = { en, de, es, fr, it };
+const translations: Record<string, TranslationMap> = {
+  en, de, es, fr, it, pt, nl, pl, cs, da, sv, fi,
+};
 
 // ---------------------------------------------------------------------------
 // Locale detection
@@ -122,6 +132,13 @@ export function getSupportedLanguages(): { code: string; label: string }[] {
     { code: "es", label: "Español" },
     { code: "fr", label: "Français" },
     { code: "it", label: "Italiano" },
+    { code: "pt", label: "Português" },
+    { code: "nl", label: "Nederlands" },
+    { code: "pl", label: "Polski" },
+    { code: "cs", label: "Čeština" },
+    { code: "da", label: "Dansk" },
+    { code: "sv", label: "Svenska" },
+    { code: "fi", label: "Suomi" },
   ];
 }
 

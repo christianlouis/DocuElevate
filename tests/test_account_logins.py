@@ -364,3 +364,32 @@ def test_page_needs_a_provider(client, session):
     with patch("app.auth.SOCIAL_PROVIDERS", {}):
         assert "logins" not in {item["key"] for group in build_account_area_nav() for item in group["items"]}
         assert client.get("/account/logins", follow_redirects=False).headers["location"] == "/account/profile"
+
+
+@pytest.mark.integration
+class TestAccountOpenedByTheProvider:
+    """A person who signs in with Google first gets a new account, and the page has to say so."""
+
+    HINT = "Looking for your documents?"
+
+    def test_empty_account_names_its_sign_in_and_the_way_to_the_other_account(self, client, session):
+        session["user"] = {**EVE, "auth_provider": "google"}
+        page = client.get("/account/logins?result=already").text
+        assert "You opened this account with this sign-in" in page
+        assert self.HINT in page and 'href="/logout"' in page
+        assert "No sign-in is connected yet" not in page and "/disconnect" not in page
+
+    def test_no_hint_once_the_account_holds_documents(self, client, session, db_session):
+        db_session.add(
+            FileRecord(owner_id="eve", filehash="h", original_filename="a.pdf", local_filename="a.pdf", file_size=1)
+        )
+        db_session.commit()
+        session["user"] = {**EVE, "auth_provider": "google"}
+        page = client.get("/account/logins").text
+        assert "You opened this account with this sign-in" in page and self.HINT not in page
+
+    @pytest.mark.parametrize("extra", [{}, {"auth_provider": "google", "login_email": "private@gmail.example"}])
+    def test_other_sign_ins_are_not_named_as_the_own_one(self, client, session, extra):
+        session["user"] = {**CHRIS, **extra}
+        page = client.get("/account/logins").text
+        assert "You opened this account with this sign-in" not in page and self.HINT not in page
