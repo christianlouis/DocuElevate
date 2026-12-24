@@ -14,7 +14,7 @@ import pypdf
 import pytest
 from pypdf.errors import LimitReachedError, PdfReadError
 
-from app.models import FileRecord
+from app.models import FileRecord, ProcessingLog
 from app.tasks.process_document import _extract_text_with_strict_pdf_fallback, process_document
 
 
@@ -1570,3 +1570,85 @@ def test_process_document_dispatches_routed_webhook(db_session, tmp_path):
     routed_record, task_id = mock_dispatch.call_args.args
     assert routed_record.pipeline_assignment_source == "routing_rule"
     assert task_id is None  # Direct .run() calls have no Celery request context.
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
+class TestRedeliveryAfterWorkerLoss:
+    """A task delivered again after its server was lost finishes its own document (#902)."""
+
+    @staticmethod
+    def _run(db_session, tmp_path, source, *, redelivered, fail=False, **settings):
+        """Run the task with one Celery id, as the broker does when it delivers it again."""
+        dispatch = MagicMock(side_effect=RuntimeError("server lost") if fail else None)
+        with (
+            patch("app.tasks.process_document.SessionLocal", return_value=nullcontext(db_session)),
+            patch.multiple("app.tasks.process_document.settings", workdir=str(tmp_path / "work"), **settings),
+            patch("app.tasks.process_document.log_task_progress"),
+            patch("app.tasks.process_document._read_document_pdf", return_value="Some text"),
+            patch("app.tasks.process_document.extract_metadata_with_gpt.delay", dispatch),
+        ):
+            process_document.push_request(id="task-1", delivery_info={"redelivered": redelivered}, retries=0)
+            try:
+                if not fail:
+                    return process_document.run(str(source), "letter.pdf")
+                with pytest.raises(RuntimeError, match="server lost"):
+                    process_document.run(str(source), "letter.pdf")
+            finally:
+                process_document.pop_request()
+
+    @pytest.fixture
+    def source(self, tmp_path):
+        writer = pypdf.PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        path = tmp_path / "work" / "letter.pdf"
+        path.parent.mkdir()
+        writer.write(path)
+        return path
+
+    OPTIONS = {"enable_deduplication": True, "enable_text_quality_check": False, "split_on_ingest_enabled": False}
+
+    def test_the_interrupted_record_is_finished(self, db_session, tmp_path, source):
+        self._run(db_session, tmp_path, source, redelivered=False, fail=True, **self.OPTIONS)
+        first = db_session.query(FileRecord).one()
+        original = first.original_file_path
+
+        result = self._run(db_session, tmp_path, source, redelivered=True, **self.OPTIONS)
+
+        record = db_session.query(FileRecord).one()
+        assert result == {**result, "file_id": record.id, "status": "Text extracted locally"}
+        assert record.is_duplicate is False
+        assert record.original_file_path == original
+        assert len(list((tmp_path / "work" / "original").iterdir())) == 1
+
+    def test_the_original_is_saved_when_the_first_attempt_did_not_get_that_far(self, db_session, tmp_path, source):
+        self._run(db_session, tmp_path, source, redelivered=False, fail=True, **self.OPTIONS)
+        record = db_session.query(FileRecord).one()
+        Path(record.original_file_path).unlink()
+        record.original_file_path = None
+        db_session.commit()
+
+        self._run(db_session, tmp_path, source, redelivered=True, **self.OPTIONS)
+
+        assert Path(db_session.query(FileRecord).one().original_file_path).is_file()
+
+    def test_a_duplicate_is_recorded_once(self, db_session, tmp_path, source):
+        self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
+        db_session.query(ProcessingLog).update({"task_id": "earlier-task"})
+        db_session.commit()
+        first = self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
+
+        again = self._run(db_session, tmp_path, source, redelivered=True, **self.OPTIONS)
+
+        assert first["status"] == "duplicate_file"
+        assert again == first
+        assert db_session.query(FileRecord).count() == 2
+
+    def test_the_same_file_sent_twice_is_still_a_duplicate(self, db_session, tmp_path, source):
+        self._run(db_session, tmp_path, source, redelivered=False, **self.OPTIONS)
+        db_session.query(ProcessingLog).update({"task_id": "earlier-task"})
+        db_session.commit()
+
+        result = self._run(db_session, tmp_path, source, redelivered=True, **self.OPTIONS)
+
+        assert result["status"] == "duplicate_file"

@@ -197,7 +197,9 @@
     "local_only": "Nur den lokalen Speicher verwenden",
     "configure_cloud": "Integrationen im Browser einrichten",
     "status_failed": "Die Kontoeinrichtung konnte nicht geprüft werden.",
-    "invited_intro": "Du gehörst zum Tribe „{tribe}“. Alles ist schon für dich eingerichtet."
+    "invited_intro": "Du gehörst zum Tribe „{tribe}“. Alles ist schon für dich eingerichtet.",
+    "signed_in_as": "Angemeldet als {account}",
+    "change_account": "Mit anderem Konto anmelden"
   },
   "tabs": {
     "upload": "Hochladen",

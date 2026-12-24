@@ -197,7 +197,9 @@
     "local_only": "Usar apenas armazenamento local",
     "configure_cloud": "Configurar integrações no navegador",
     "status_failed": "Não foi possível verificar a configuração da conta.",
-    "invited_intro": "É membro da Tribe “{tribe}”. Está tudo pronto para si."
+    "invited_intro": "É membro da Tribe “{tribe}”. Está tudo pronto para si.",
+    "signed_in_as": "Sessão iniciada como {account}",
+    "change_account": "Iniciar sessão com outra conta"
   },
   "tabs": {
     "upload": "Enviar",

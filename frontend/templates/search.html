@@ -460,6 +460,7 @@
 
 <script>
   const searchI18n = {
+    unavailable: {{ _("search.error_message") | tojson }},
     loadingPreview: {{ _("search.preview_loading") | tojson }},
     previewUnavailable: {{ _("search.preview_unavailable") | tojson }},
     previewSelect: {{ _("search.preview_select") | tojson }},
@@ -818,8 +819,8 @@
     fetch('/api/search?' + params.toString())
       .then(function(r) { if (!r.ok) throw new Error('Search returned ' + r.status); return r.json(); })
       .then(function(data) { renderResults(data, q); })
-      .catch(function(err) {
-        resultsDiv.innerHTML = '<div style="text-align:center;padding:2rem;color:#dc2626;"><i class="fas fa-exclamation-triangle fa-2x"></i><p style="margin-top:0.5rem;">Search is temporarily unavailable. Please try again in a moment.</p><p style="font-size:0.75rem;color:#9ca3af;margin-top:0.25rem;">' + escapeHtml(err.message) + '</p></div>';
+      .catch(function() {
+        resultsDiv.innerHTML = '<div style="text-align:center;padding:2rem;color:#dc2626;"><i class="fas fa-exclamation-triangle fa-2x"></i><p style="margin-top:0.5rem;">' + escapeHtml(searchI18n.unavailable) + '</p></div>';
       });
   }
 

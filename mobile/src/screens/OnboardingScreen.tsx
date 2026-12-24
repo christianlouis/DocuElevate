@@ -3,7 +3,8 @@
  *
  * Collects the display name, contact email, personal or shared space, the
  * optional "local storage only" choice and explicit legal consent, then marks
- * onboarding as complete on the server.
+ * onboarding as complete on the server.  Whoever signed in with the wrong
+ * account can leave without completing anything.
  */
 
 import * as Linking from "expo-linking";
@@ -27,7 +28,7 @@ function readable(value: string): string {
 export default function OnboardingScreen() {
   useLocale();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { home } = useInterface();
   const [name, setName] = useState(user?.display_name || "");
   const [email, setEmail] = useState(user?.email || "");
@@ -91,6 +92,12 @@ export default function OnboardingScreen() {
     }
   }
 
+  // The route guard shows the sign-in screens as soon as the session is gone.
+  function changeAccount() {
+    if (!saving) void signOut();
+  }
+
+  const account = user?.email || user?.display_name;
   const openOnServer = (path: string) => void Linking.openURL(new URL(path, api.getBaseUrl()).toString());
   const canFinish = !!capabilities && accepted && !(spaceMode === "shared" && !spaceName.trim());
 
@@ -98,6 +105,12 @@ export default function OnboardingScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+          <View style={styles.account}>
+            {!!account && <Text style={styles.note}>{t("onboarding.signed_in_as", { account })}</Text>}
+            <View style={styles.accountLink}>
+              <LinkButton title={t("onboarding.change_account")} onPress={changeAccount} />
+            </View>
+          </View>
           <Text style={styles.title}>{t("onboarding.title")}</Text>
           <Text style={styles.text}>
             {invitedTo ? t("onboarding.invited_intro", { tribe: invitedTo }) : t("onboarding.intro")}
@@ -174,6 +187,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   container: { flexGrow: 1, padding: 24, gap: 16 },
+  account: { alignItems: "flex-start" },
+  accountLink: { marginLeft: -8 },
   title: { fontSize: 28, fontWeight: "700", color: colors.text },
   text: { fontSize: 16, lineHeight: 23, color: "#374151" },
   card: { backgroundColor: "#ffffff", borderRadius: 12, padding: 16, gap: 12 },

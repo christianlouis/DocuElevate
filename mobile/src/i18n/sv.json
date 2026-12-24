@@ -197,7 +197,9 @@
     "local_only": "Använd endast lokal lagring",
     "configure_cloud": "Konfigurera integrationer i webbläsaren",
     "status_failed": "Kunde inte kontrollera kontokonfigurationen.",
-    "invited_intro": "Du är medlem i Tribe ”{tribe}”. Allt är klart för dig."
+    "invited_intro": "Du är medlem i Tribe ”{tribe}”. Allt är klart för dig.",
+    "signed_in_as": "Inloggad som {account}",
+    "change_account": "Logga in med ett annat konto"
   },
   "tabs": {
     "upload": "Ladda upp",

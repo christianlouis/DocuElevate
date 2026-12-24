@@ -197,7 +197,9 @@
     "local_only": "Alleen lokale opslag gebruiken",
     "configure_cloud": "Integraties instellen in de browser",
     "status_failed": "De accountinstellingen konden niet worden gecontroleerd.",
-    "invited_intro": "Je bent lid van de Tribe ‘{tribe}’. Alles is al voor je ingesteld."
+    "invited_intro": "Je bent lid van de Tribe ‘{tribe}’. Alles is al voor je ingesteld.",
+    "signed_in_as": "Aangemeld als {account}",
+    "change_account": "Aanmelden met een ander account"
   },
   "tabs": {
     "upload": "Uploaden",

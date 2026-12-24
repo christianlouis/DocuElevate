@@ -197,7 +197,9 @@
     "local_only": "Usa solo l'archiviazione locale",
     "configure_cloud": "Configura le integrazioni nel browser",
     "status_failed": "Impossibile verificare la configurazione dell'account.",
-    "invited_intro": "Fai parte del Tribe «{tribe}». È già tutto pronto per te."
+    "invited_intro": "Fai parte del Tribe «{tribe}». È già tutto pronto per te.",
+    "signed_in_as": "Hai effettuato l'accesso come {account}",
+    "change_account": "Accedi con un altro account"
   },
   "tabs": {
     "upload": "Carica",
