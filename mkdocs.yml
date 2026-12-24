@@ -34,6 +34,7 @@ nav:
       - Setup Wizard: SetupWizard.md
       - Agentic Setup: AgenticSetup.md
       - User Guide: UserGuide.md
+      - How Search Results Are Ranked: SearchRanking.md
       - Browser Extension: BrowserExtension.md
   - How-To Guides:
       - Overview: HowToGuides.md

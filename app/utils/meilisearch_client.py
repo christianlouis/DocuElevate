@@ -342,6 +342,78 @@ def search_snippets(query: str, file_ids: list[int], *, matching_strategy: str =
     }
 
 
+def _filter_expressions(
+    *,
+    file_ids: Optional[list[int]] = None,
+    mime_type: Optional[str] = None,
+    document_type: Optional[str] = None,
+    language: Optional[str] = None,
+    tags: Optional[str] = None,
+    sender: Optional[str] = None,
+    text_quality: Optional[str] = None,
+    date_from: Optional[int] = None,
+    date_to: Optional[int] = None,
+) -> list[str]:
+    """Build the Meilisearch filter of a search; all expressions have to match."""
+    filters: list[str] = []
+    if file_ids is not None:
+        filters.append(f"file_id IN [{', '.join(str(file_id) for file_id in file_ids)}]")
+    if mime_type:
+        filters.append(f'mime_type = "{_escape_filter_value(mime_type)}"')
+    if document_type:
+        filters.append(f'document_type = "{_escape_filter_value(document_type)}"')
+    if language:
+        filters.append(f'language = "{_escape_filter_value(language)}"')
+    if tags:
+        filters.append(f'tags = "{_escape_filter_value(tags)}"')
+    if sender:
+        filters.append(f'sender = "{_escape_filter_value(sender)}"')
+    if text_quality:
+        # Translate text_quality labels into ocr_text_length ranges
+        _tq_filters = {
+            "no_text": "ocr_text_length = 0",
+            "low": "ocr_text_length > 0 AND ocr_text_length < 500",
+            "medium": "ocr_text_length >= 500 AND ocr_text_length < 2000",
+            "high": "ocr_text_length >= 2000",
+        }
+        tq_expr = _tq_filters.get(text_quality)
+        if tq_expr:
+            filters.append(tq_expr)
+    if date_from is not None:
+        filters.append(f"created_at_ts >= {date_from}")
+    if date_to is not None:
+        filters.append(f"created_at_ts <= {date_to}")
+    return filters
+
+
+def search_ranked_ids(
+    query: str, *, file_ids: list[int] | None = None, **filters: Any
+) -> list[tuple[int, float]] | None:
+    """Return ``(file_id, score)`` of the best matches, up to :data:`MAX_ID_HITS`, with the filters of a search.
+
+    Takes the filters of :func:`search_documents`. Returns ``None`` when the search service does not answer.
+    """
+    if file_ids is not None and not file_ids:
+        return []
+    client = get_meilisearch_client(timeout=20)
+    if client is None:
+        return None
+    params: dict[str, Any] = {
+        "limit": MAX_ID_HITS,
+        "attributesToRetrieve": ["file_id"],
+        "showRankingScore": True,
+    }
+    expressions = _filter_expressions(file_ids=file_ids, **filters)
+    if expressions:
+        params["filter"] = " AND ".join(expressions)
+    try:
+        hits = _get_or_create_index(client).search(query, params).get("hits", [])
+    except Exception as exc:
+        logger.warning("Meilisearch ranked id search failed: %s", type(exc).__name__)
+        return None
+    return [(int(hit["file_id"]), float(hit.get("_rankingScore") or 0.0)) for hit in hits]
+
+
 def search_documents(
     query: str,
     *,
@@ -405,37 +477,19 @@ def search_documents(
     try:
         index = _get_or_create_index(client)
 
-        # Build filter expressions
-        filters: list[str] = []
-        if file_ids is not None:
-            if not file_ids:
-                return empty
-            filters.append(f"file_id IN [{', '.join(str(file_id) for file_id in file_ids)}]")
-        if mime_type:
-            filters.append(f'mime_type = "{_escape_filter_value(mime_type)}"')
-        if document_type:
-            filters.append(f'document_type = "{_escape_filter_value(document_type)}"')
-        if language:
-            filters.append(f'language = "{_escape_filter_value(language)}"')
-        if tags:
-            filters.append(f'tags = "{_escape_filter_value(tags)}"')
-        if sender:
-            filters.append(f'sender = "{_escape_filter_value(sender)}"')
-        if text_quality:
-            # Translate text_quality labels into ocr_text_length ranges
-            _tq_filters = {
-                "no_text": "ocr_text_length = 0",
-                "low": "ocr_text_length > 0 AND ocr_text_length < 500",
-                "medium": "ocr_text_length >= 500 AND ocr_text_length < 2000",
-                "high": "ocr_text_length >= 2000",
-            }
-            tq_expr = _tq_filters.get(text_quality)
-            if tq_expr:
-                filters.append(tq_expr)
-        if date_from is not None:
-            filters.append(f"created_at_ts >= {date_from}")
-        if date_to is not None:
-            filters.append(f"created_at_ts <= {date_to}")
+        if file_ids is not None and not file_ids:
+            return empty
+        filters = _filter_expressions(
+            file_ids=file_ids,
+            mime_type=mime_type,
+            document_type=document_type,
+            language=language,
+            tags=tags,
+            sender=sender,
+            text_quality=text_quality,
+            date_from=date_from,
+            date_to=date_to,
+        )
 
         search_params: dict[str, Any] = {
             "offset": (page - 1) * per_page,

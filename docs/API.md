@@ -628,6 +628,8 @@ Search documents by full text across OCR content, titles, filenames, tags, sende
 | `text_quality` | string | No | Filter by OCR text quality: `no_text`, `low`, `medium`, `high` |
 | `date_from` | int | No | Filter results created after this Unix timestamp |
 | `date_to` | int | No | Filter results created before this Unix timestamp |
+| `mode` | string | No | `keyword`, `semantic` or `hybrid`, see [How search results are ranked](SearchRanking.md). Default: set by `HYBRID_SEARCH_MODE` |
+| `debug_ranking` | bool | No | Administrators only: adds the parts of each score |
 | `page` | int | No | Page number, default: 1 |
 | `per_page` | int | No | Results per page (1–100), default: 20 |
 

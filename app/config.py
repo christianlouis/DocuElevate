@@ -143,6 +143,25 @@ class Settings(BaseSettings):
         le=1.0,
         description="Minimum Qdrant similarity score for semantic research expansion.",
     )
+    hybrid_search_mode: Literal["off", "on_request", "always"] = Field(
+        default="on_request",
+        description=(
+            "Search that combines keywords with meaning: off, only when a request asks for it with mode=hybrid, "
+            "or always. Every combined search computes one embedding of the query."
+        ),
+    )
+    hybrid_search_semantic_weight: float = Field(
+        default=0.45,
+        ge=0.0,
+        le=1.0,
+        description="Share of the meaning in the combined ranking; the rest is the share of the keywords.",
+    )
+    hybrid_search_recency_weight: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Bonus for recently added documents in the combined ranking. It halves with every year of age.",
+    )
     knowledge_research_retention_days: int = Field(
         default=30,
         ge=1,

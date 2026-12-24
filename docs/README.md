@@ -8,6 +8,7 @@ Welcome to the DocuElevate documentation. This directory contains comprehensive 
 - [Run DocuElevate yourself](SelfHosting.md) - Quick start, lite or full, connecting your storage, AI choices, privacy, comparison
 - [Setup Wizard Guide](SetupWizard.md) - First-run wizard walkthrough and initial configuration
 - [User Guide](UserGuide.md) - How to use DocuElevate's features and interface
+- [How search results are ranked](SearchRanking.md) - Keywords, meaning and bonuses, and how to inspect a result
 - [Browser Extension](BrowserExtension.md) - Send PDFs from your browser to DocuElevate, by click or automatically
 
 ### Deployment
