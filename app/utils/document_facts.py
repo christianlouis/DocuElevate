@@ -195,11 +195,22 @@ def only_payment(db: Session, file_id: int) -> DocumentFact | None:
     return facts[0] if len(facts) == 1 else None
 
 
+def paid_by_bank(db: Session, file_id: int) -> DocumentFact | None:
+    """Return the latest payment of a document that a line of the bank statement closed (#1939)."""
+    return (
+        db.query(DocumentFact)
+        .filter(DocumentFact.file_id == file_id, DocumentFact.status == "done", DocumentFact.paid_on.isnot(None))
+        .order_by(DocumentFact.paid_on.desc(), DocumentFact.id.desc())
+        .first()
+    )
+
+
 def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, Any]:
     """Return the JSON shape the API uses.
 
     The IBAN is decrypted only when *owner_view* is true, that is for the document's owner; ``can_pay`` says
-    whether the payment dialog (#1527) may be offered.
+    whether the payment dialog (#1527) may be offered. ``paid_on`` comes from the owner's bank statement, so
+    nobody else gets it.
     """
     return {
         "id": fact.id,
@@ -216,6 +227,7 @@ def fact_to_dict(fact: DocumentFact, *, owner_view: bool = True) -> dict[str, An
         "evidence": fact.evidence,
         "confidence": fact.confidence,
         "status": fact.status,
+        "paid_on": fact.paid_on.isoformat() if fact.paid_on and owner_view else None,
         "source": fact.source,
         "created_at": fact.created_at.isoformat() if fact.created_at else None,
         "resolved_at": fact.resolved_at.isoformat() if fact.resolved_at else None,

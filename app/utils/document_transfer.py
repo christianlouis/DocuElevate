@@ -143,7 +143,9 @@ def transfer(
         )
         if old_owner:
             db.query(DocumentFact).filter(DocumentFact.file_id == record.id, DocumentFact.owner_id == old_owner).update(
-                {DocumentFact.owner_id: target_id}, synchronize_session=False
+                # The old owner's bank statement is nothing the new owner may see.
+                {DocumentFact.owner_id: target_id, DocumentFact.paid_on: None, DocumentFact.paid_line_id: None},
+                synchronize_session=False,
             )
             db.query(TaxItem).filter(TaxItem.file_id == record.id, TaxItem.owner_id == old_owner).update(
                 {TaxItem.owner_id: target_id}, synchronize_session=False

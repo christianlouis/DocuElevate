@@ -2060,7 +2060,8 @@ the past is stored as `done`. Advertising and newsletters never get facts, and n
 switched off for the account.
 
 The IBAN is decrypted only for the document's owner; other members who can see the document get `iban: null`.
-`can_pay` is true on the owner's open `payment_due` facts.
+`can_pay` is true on the owner's open `payment_due` facts. `paid_on` is the booking date of the payment in the bank
+statement that closed the fact (#1939), only for the owner, otherwise `null`; a later change of the status clears it.
 
 **Pay with a banking app.** The document page and the "Coming up" list show **Pay** on such a fact. The dialog
 shows an EPC QR code ("GiroCode", EPC069-12 version 002, UTF-8, SEPA credit transfer, error correction M) plus
@@ -4644,7 +4645,8 @@ Only the caller's own bank lines and own documents; everything else is `404`.
 - `POST /api/payments/match` compares again (`202`).
 - `GET /api/payments/lines/{id}/candidates` lists up to 10 documents that could belong to a payment.
 - `POST /api/payments/lines/{id}/links` with `{"file_ids": [1]}` (up to 5) links by hand; `/accept` says yes to the
-  suggestion; `/undo` refuses or undoes, and the pair is not proposed again.
+  suggestion; `/undo` refuses or undoes, and the pair is not proposed again. Linking closes the document's payment fact
+  when it is the only one and the amount is equal; `/undo` opens what this payment closed.
 - `PUT /api/payments/lines/{id}` with `{"no_receipt_needed": true}` takes a payment off the list.
 - `POST /api/payments/{year}/package` queues the ZIP for the tax adviser (`202` with `id`; `409` when there is nothing).
   Status, download and link: `/api/tax-folder/exports/{id}`.

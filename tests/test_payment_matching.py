@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import (
+    AttentionItem,
     BankLine,
     DocumentFact,
     FileRecord,
@@ -23,11 +24,14 @@ from app.models import (
     PaymentLink,
     TaxExport,
     TaxItem,
+    Tribe,
     TribeMembership,
 )
 from app.services import adviser_package
 from app.services import payment_matching as pm
 from app.tasks.payment_matching import match_payments
+from app.utils.attention_items import answer_question, produce_fact_due
+from app.utils.document_transfer import transfer
 from app.utils.encryption import encrypt_value
 from app.utils.learned_identifiers import digest
 from app.utils.payment_rules import Payment, Receipt, copies, match, similar, words
@@ -547,3 +551,143 @@ class TestStartPage:
         ]
         with signed_in(client, "bob"):
             assert "/payments/2026" not in client.get("/").text
+
+
+@pytest.fixture
+def due(db_session: Session, tine):
+    """The invoice of the hoster with its payment reminder and the open question about it."""
+    record = tine["hosting"]
+    fact = db_session.query(DocumentFact).filter_by(file_id=record.id).one()
+    item = produce_fact_due(db_session, fact, record)
+    db_session.commit()
+    return fact, item
+
+
+@pytest.mark.unit
+class TestPaidInvoices:
+    """A payment that was found closes the payment reminder of the invoice (#1939)."""
+
+    def test_a_certain_match_closes_the_reminder_and_undo_opens_it(self, db_session: Session, tine, due):
+        fact, item = due
+        pm.run(db_session, "alice")
+        assert (fact.status, fact.paid_on, fact.paid_line_id) == ("done", date(2026, 4, 2), tine["iban"].id)
+        assert fact.resolved_at is not None
+        assert (item.state, item.answered_via) == ("answered", "payment")
+        pm.undo(db_session, tine["iban"])
+        assert (fact.status, fact.paid_on, fact.paid_line_id, fact.resolved_at) == ("open", None, None, None)
+        assert (item.state, item.answered_via, item.answered_at) == ("open", None, None)
+        pm.run(db_session, "alice")
+        assert fact.status == "open"
+
+    def test_a_mere_suggestion_changes_nothing_until_yes(self, db_session: Session, tine, due):
+        fact, item = due
+        tine["iban"].counterparty_key = None
+        tine["hosting"].ai_metadata = json.dumps({"date": "2026-04-01", "correspondent": "Hoster AG"})
+        pm.run(db_session, "alice")
+        assert (tine["iban"].id, tine["hosting"].id) in _pairs(db_session, "suggested")
+        assert (fact.status, item.state) == ("open", "open")
+        pm.accept(db_session, tine["iban"])
+        assert (fact.status, item.state) == ("done", "answered")
+
+    def test_a_suggestion_that_becomes_certain(self, db_session: Session, tine, due):
+        key, tine["iban"].counterparty_key = tine["iban"].counterparty_key, None
+        pm.run(db_session, "alice")
+        assert due[0].status == "open"
+        tine["iban"].counterparty_key = key
+        pm.run(db_session, "alice")
+        assert due[0].status == "done"
+
+    def test_linked_by_hand(self, db_session: Session, tine, due):
+        pm.link(db_session, tine["iban"], [int(tine["hosting"].id)])
+        assert due[0].status == "done"
+
+    @pytest.mark.parametrize("change", [{"amount_cents": 5000}, {"currency": "USD"}, {"amount_cents": None}])
+    def test_another_amount_stays_open(self, db_session: Session, tine, due, change):
+        for name, value in change.items():
+            setattr(due[0], name, value)
+        pm.link(db_session, tine["iban"], [int(tine["hosting"].id)])
+        assert (due[0].status, due[1].state) == ("open", "open")
+
+    def test_money_that_came_in_pays_nothing(self, db_session: Session, tine, due):
+        back = _line(db_session, tine["shop"], "2026-04-05", 4990, "Hoster", "Rücklastschrift")
+        pm.link(db_session, back, [int(tine["hosting"].id)])
+        assert due[0].status == "open"
+
+    @pytest.mark.parametrize("first", ["open", "done"])
+    def test_several_instalments_stay_open(self, db_session: Session, tine, due, first):
+        db_session.add(
+            DocumentFact(
+                file_id=tine["hosting"].id, owner_id="alice", kind="payment_due", label="Rate 1", amount_cents=4990,
+                currency="EUR", due_date=date(2026, 3, 20), status=first,
+            )
+        )  # fmt: skip
+        db_session.flush()
+        pm.run(db_session, "alice")
+        assert (tine["iban"].id, tine["hosting"].id) in _pairs(db_session, "linked")
+        assert due[0].status == "open"
+
+    def test_undo_leaves_what_a_person_closed(self, db_session: Session, tine, due):
+        fact, item = due
+        answer_question(db_session, item.id, "done", "alice", "web")
+        pm.run(db_session, "alice")
+        assert fact.paid_on is None
+        pm.undo(db_session, tine["iban"])
+        assert (fact.status, item.state) == ("done", "answered")
+
+    def test_a_person_can_take_over(self, client: TestClient, db_session: Session, tine, due, monkeypatch):
+        fact, _ = due
+        _login(monkeypatch, "alice")
+        pm.run(db_session, "alice")
+        db_session.commit()
+        assert client.get(f"/api/files/{tine['hosting'].id}/facts").json()["facts"][0]["paid_on"] == "2026-04-02"
+        opened = client.patch(f"/api/facts/{fact.id}", json={"status": "open"}).json()
+        assert (opened["status"], opened["paid_on"]) == ("open", None)
+        pm.run(db_session, "alice")  # the link is still there and does not close it again
+        assert fact.status == "open"
+        client.patch(f"/api/facts/{fact.id}", json={"status": "done"})
+        client.post(f"/api/payments/lines/{tine['iban'].id}/undo")
+        db_session.refresh(fact)
+        assert fact.status == "done"
+
+    def test_undo_keeps_one_open_question(self, db_session: Session, tine, due):
+        fact, item = due
+        pm.run(db_session, "alice")
+        other = produce_fact_due(db_session, fact, tine["hosting"])
+        assert other.id != item.id
+        pm.undo(db_session, tine["iban"])
+        assert db_session.query(AttentionItem).filter_by(kind="fact_due", state="open").all() == [other]
+
+    @pytest.mark.parametrize("reader,seen", [("alice", "2026-04-02"), ("bob", None)])
+    def test_the_date_is_for_the_owner_alone(
+        self, client: TestClient, db_session: Session, tine, due, monkeypatch, reader, seen
+    ):
+        tenant, tribe = ensure_document_scope(db_session, "alice")
+        db_session.add(TribeMembership(tenant_id=tenant, tribe_id=tribe, user_id="bob", role="member"))
+        record = tine["hosting"]
+        record.tenant_id, record.tribe_id, record.is_private = tenant, tribe, False
+        pm.run(db_session, "alice")
+        db_session.commit()
+        monkeypatch.delenv("UI_INTERFACE_MODE", raising=False)
+        for name, value in (("ui_interface_mode", "optional"), ("multi_user_enabled", True), ("auth_enabled", True)):
+            monkeypatch.setattr(settings, name, value)
+        with signed_in(client, reader):
+            facts = client.get(f"/api/files/{record.id}/facts").json()["facts"]
+            page = client.get(f"/files/{record.id}", headers={"Accept-Language": "en"})
+            done = client.get("/upcoming?status=done", headers={"Accept-Language": "en"}).text
+        assert [(fact["status"], fact["paid_on"]) for fact in facts] == [("done", seen)]
+        assert page.status_code == 200 and "letterpage" in page.text
+        for text in (page.text, done):
+            assert ("according to the bank statement" in text) is bool(seen)
+
+    def test_a_document_given_away_forgets_the_payment(self, db_session: Session, tine, due, monkeypatch):
+        tenant, tribe = ensure_document_scope(db_session, "alice")
+        db_session.add(TribeMembership(tenant_id=tenant, tribe_id=tribe, user_id="bob", role="member"))
+        tine["hosting"].tenant_id, tine["hosting"].tribe_id = tenant, tribe
+        pm.run(db_session, "alice")
+        db_session.commit()
+        monkeypatch.setattr("app.utils.document_transfer.drop_vector_chunks", lambda _records: None)
+        home = db_session.get(Tribe, tribe)
+        transfer(db_session, [tine["hosting"]], actor_id="alice", tribe=home, target_id="bob", visibility="private")
+        db_session.commit()
+        db_session.expire_all()
+        assert (due[0].owner_id, due[0].status, due[0].paid_on) == ("bob", "done", None)
