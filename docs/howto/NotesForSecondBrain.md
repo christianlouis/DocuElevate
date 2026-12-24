@@ -44,7 +44,8 @@ curl -X POST https://docs.example.com/api/integrations/12/notes \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"days": 90}'
 ```
 
-Contracts are listed whatever their age. Projects start with the year of the first day that counts.
+Contracts are listed whatever their age. The note of an entry you marked **Not a contract**, or merged into another
+one, stays in the folder and only says that it is no longer kept. Projects start with the year of the first day that counts.
 
 ## Text by AI
 

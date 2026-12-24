@@ -1407,8 +1407,8 @@ class FactBackfillJob(Base):
 class Contract(Base):
     """A running contract of one provider and one contract or customer number (#1531).
 
-    Suggested when a contract, policy or price notice arrives; ``status`` is ``suggested``, ``active`` or
-    ``ended``. ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
+    Suggested when a contract, policy or price notice arrives; ``status`` is ``suggested``, ``active``,
+    ``ended`` or ``dismissed`` (a person said it is no contract). ``provider_key`` and ``reference_key`` are the normalised match keys: documents only join a
     contract with the same provider and the same reference, never across providers. ``period`` is ``month``,
     ``quarter``, ``half_year`` or ``year``.
     """

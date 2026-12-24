@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.39 (2026-12-24)
+
+### Bug Fixes
+
+- Recognise tickets, vouchers and contracts that are listed twice
+  ([#1908](https://github.com/christianlouis/DocuElevate/pull/1908),
+  [`54c97ed`](https://github.com/christianlouis/DocuElevate/commit/54c97ed8afa859e2987c1c56d86ce5ec1398b625))
+
+
+## v0.276.38 (2026-12-24)
+
+### Bug Fixes
+
+- **ui**: Add the 386 missing German texts and require German with English
+  ([#1901](https://github.com/christianlouis/DocuElevate/pull/1901),
+  [`ba8131f`](https://github.com/christianlouis/DocuElevate/commit/ba8131f886787cb060b09914a80cff5d8e3194a4))
+
+
 ## v0.276.37 (2026-12-24)
 
 ### Continuous Integration
