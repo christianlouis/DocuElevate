@@ -1532,6 +1532,14 @@ Revoke one session or one API token of any account. Both are written to the audi
 
 ---
 
+**GET** `/api/audit-logs/export?format=csv`
+
+Download the audit log as `csv` (default) or `json`, newest first, for administrators only. Takes the same filters as
+`GET /api/audit-logs`: `action`, `user`, `resource_type`, `severity`, `since`, `until`. More than 100,000 matching
+entries answer `413`: choose a shorter period. Each export is written to the audit log (`audit_log.export`).
+
+---
+
 **GET** `/api/admin/users/{user_id}`
 
 Return profile and document statistics for a specific user.

@@ -875,7 +875,11 @@ LOG_SYSLOG_ENABLED=true
 
 ### Audit Logging
 
-DocuElevate provides comprehensive audit logging that records significant actions (logins, document CRUD, settings changes) to an append-only database table. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details.
+DocuElevate provides comprehensive audit logging that records significant actions to an append-only database table: sign-ins and sign-outs, API tokens (created, revoked, reactivated, deleted), documents moved to the trash, restored or deleted for good, workflow changes, and actions of the operator and of Tribe admins. Every entry captures the timestamp, user, action, resource, client IP, and optional JSON details. Entries name documents by their id, never by title or content.
+
+Settings changes have their own history under **Admin > Settings > Audit log**. What happened to a single document during processing and delivery is in its processing log.
+
+The operator can filter the entries under **Admin > Audit logs** and download the matching ones as CSV or JSON (`GET /api/audit-logs/export`, at most 100,000 entries per file).
 
 | **Variable**                   | **Description**                                                                                   | **Default** |
 |--------------------------------|---------------------------------------------------------------------------------------------------|-------------|

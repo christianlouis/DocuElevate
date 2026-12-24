@@ -29,6 +29,7 @@ from app.pipeline_templates import (
     list_builtin_templates,
     validate_pipeline_template,
 )
+from app.utils.audit_service import record_change
 
 logger = logging.getLogger(__name__)
 
@@ -504,6 +505,7 @@ def create_pipeline(request: Request, db: DbSession, body: PipelineCreate) -> di
         )
 
     logger.info("Pipeline created: id=%s, owner=%s, name=%r", pipeline.id, user_id, name)
+    record_change(db, request, action="pipeline.create", resource_type="pipeline", resource_id=pipeline.id)
     return _serialize_pipeline(pipeline)
 
 
@@ -586,6 +588,7 @@ def create_pipeline_from_preset(
         )
 
     logger.info("Pipeline created from preset: id=%s, preset=%s", pipeline.id, preset_key)
+    record_change(db, request, action="pipeline.create", resource_type="pipeline", resource_id=pipeline.id)
     return _serialize_pipeline(pipeline, include_steps=True, db=db)
 
 
@@ -681,6 +684,7 @@ def import_pipeline_template(
         )
 
     logger.info("Pipeline imported from template: id=%s, template=%s", pipeline.id, template["key"])
+    record_change(db, request, action="pipeline.create", resource_type="pipeline", resource_id=pipeline.id)
     return _serialize_pipeline(pipeline, include_steps=True, db=db)
 
 
@@ -813,6 +817,7 @@ def update_pipeline(pipeline_id: int, request: Request, db: DbSession, body: Pip
         )
 
     logger.info("Pipeline updated: id=%s, user=%s", pipeline_id, user_id)
+    record_change(db, request, action="pipeline.update", resource_type="pipeline", resource_id=pipeline_id)
     return _serialize_pipeline(pipeline, include_steps=True, db=db)
 
 
@@ -851,6 +856,7 @@ def delete_pipeline(pipeline_id: int, request: Request, db: DbSession) -> None:
         )
 
     logger.info("Pipeline deleted: id=%s, user=%s", pipeline_id, user_id)
+    record_change(db, request, action="pipeline.delete", resource_type="pipeline", resource_id=pipeline_id)
 
 
 # ---------------------------------------------------------------------------
@@ -913,6 +919,14 @@ def create_system_pipeline(request: Request, db: DbSession, body: PipelineCreate
         )
 
     logger.info(f"System pipeline created: id={pipeline.id}, name={name!r}")
+    record_change(
+        db,
+        request,
+        action="pipeline.create",
+        resource_type="pipeline",
+        resource_id=pipeline.id,
+        details={"system": True},
+    )
     return _serialize_pipeline(pipeline)
 
 
@@ -1007,6 +1021,7 @@ def add_step(pipeline_id: int, request: Request, db: DbSession, body: PipelineSt
         )
 
     logger.info(f"Step added: pipeline={pipeline_id}, step_type={body.step_type!r}, pos={insert_pos}")
+    record_change(db, request, action="pipeline.step_add", resource_type="pipeline", resource_id=pipeline_id)
     return _serialize_step(step)
 
 
@@ -1066,6 +1081,7 @@ def reorder_steps(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to reorder steps",
         )
+    record_change(db, request, action="pipeline.step_reorder", resource_type="pipeline", resource_id=pipeline_id)
 
     updated = (
         db.query(PipelineStep).filter(PipelineStep.pipeline_id == pipeline_id).order_by(PipelineStep.position).all()
@@ -1150,6 +1166,7 @@ def update_step(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to update step",
         )
+    record_change(db, request, action="pipeline.step_update", resource_type="pipeline", resource_id=pipeline_id)
 
     return _serialize_step(step)
 
@@ -1196,6 +1213,7 @@ def delete_step(pipeline_id: int, step_id: int, request: Request, db: DbSession)
         )
 
     logger.info(f"Step deleted: id={step_id}, pipeline={pipeline_id}")
+    record_change(db, request, action="pipeline.step_delete", resource_type="pipeline", resource_id=pipeline_id)
 
 
 # ---------------------------------------------------------------------------
@@ -1282,6 +1300,14 @@ def publish_pipeline(pipeline_id: int, request: Request, db: DbSession) -> dict[
     pipeline.lifecycle_state = "published"
     pipeline.published_version = version_number
     db.commit()
+    record_change(
+        db,
+        request,
+        action="pipeline.publish",
+        resource_type="pipeline",
+        resource_id=pipeline_id,
+        details={"version": version_number},
+    )
     return {"pipeline_id": pipeline_id, "state": "published", "version": version_number}
 
 
@@ -1316,6 +1342,14 @@ def rollback_pipeline_version(pipeline_id: int, version_number: int, request: Re
         )
     pipeline.lifecycle_state = "draft"
     db.commit()
+    record_change(
+        db,
+        request,
+        action="pipeline.rollback",
+        resource_type="pipeline",
+        resource_id=pipeline_id,
+        details={"version": version_number},
+    )
     return {"pipeline_id": pipeline_id, "state": "draft", "restored_from_version": version_number}
 
 

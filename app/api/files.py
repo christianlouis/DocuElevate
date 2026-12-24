@@ -60,6 +60,7 @@ from app.utils.agent_access import require_content, token_withholds_content
 from app.utils.ai_quality import levels, quality_info
 from app.utils.allowed_types import ALLOWED_EXTENSIONS, ALLOWED_MIME_TYPES, IMAGE_MIME_TYPES, require_upload_conversion
 from app.utils.attention import CAUSE_PASSWORD, build_failed_list
+from app.utils.audit_service import record_change
 from app.utils.document_facts import only_payment
 from app.utils.document_summary import build_document_summary, build_text_excerpt, label_destinations
 from app.utils.einvoice_pdf import invoice_xml_from_file, is_xml
@@ -841,6 +842,13 @@ def restore_from_trash(request: Request, body: TrashSelection, db: DbSession) ->
     invalidate_attention_counts(get_current_owner_id(request))
     for record in records:
         queue_property_index(record.owner_id, property_memberships(db, record.id))
+    record_change(
+        db,
+        request,
+        action="document.restore",
+        resource_type="document",
+        details={"count": len(restored), "ids": restored},
+    )
     return {"status": "success", "restored_ids": restored}
 
 
@@ -854,6 +862,9 @@ def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> 
     if any(r.legal_hold for r in records):
         raise HTTPException(status_code=409, detail="Files under legal hold cannot be deleted")
     deleted = trash.delete_permanently(db, records)
+    record_change(
+        db, request, action="document.delete", resource_type="document", details={"count": len(deleted), "ids": deleted}
+    )
     return {"status": "success", "deleted_ids": deleted}
 
 
@@ -896,6 +907,7 @@ def delete_file_record(request: Request, file_id: int, db: DbSession):
         invalidate_attention_counts(owner_id)
         discard_delivery_copies(file_id)
         queue_property_index(record_owner, property_years)  # the property year file loses it (#1621)
+        record_change(db, request, action="document.trash", resource_type="document", resource_id=file_id)
 
         return {
             "status": "success",
@@ -971,6 +983,13 @@ def bulk_delete_files(request: Request, file_ids: List[int], db: DbSession):
             discard_delivery_copies(deleted_id)
         for record_owner, years in property_years.items():
             queue_property_index(record_owner, years)  # the property year files lose them (#1621)
+        record_change(
+            db,
+            request,
+            action="document.trash",
+            resource_type="document",
+            details={"count": deleted_count, "ids": deleted_ids},
+        )
 
         return {
             "status": "success",
