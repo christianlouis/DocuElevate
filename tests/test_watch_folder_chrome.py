@@ -69,6 +69,7 @@ def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
         expect(page.get_by_role("link", name="Authorize Pending")).to_be_visible()
         dropbox.assert_not_called()
 
+        page.get_by_role("button", name="More actions for Receipts").click()
         page.get_by_role("button", name="Test connection for Receipts").click()
         expect(page.get_by_role("status").filter(has_text=_SUCCESS)).to_be_visible()
         dropbox.return_value.files_list_folder.assert_called_once_with("/Receipts", limit=1)
@@ -95,12 +96,11 @@ def test_watch_folder_connection_messages_in_chrome(client: TestClient) -> None:
         dialog.get_by_role("button", name="Cancel", exact=True).click()
 
         with page.expect_response("**/api/integrations/*/test"):
+            page.get_by_role("button", name="More actions for Receipts").click()
             page.get_by_role("button", name="Test connection for Receipts").click()
         dropbox.return_value.files_list_folder.assert_called_with("/Receipts", limit=1)
 
-        page.get_by_role("button", name="Add Integration", exact=True).click()
-        dialog.locator("#intg-direction").select_option("SOURCE")
-        dialog.locator("#intg-type").select_option("WATCH_FOLDER")
+        page.get_by_role("button", name="Set up Watched folder", exact=True).click()
         dialog.locator("#wf-source-type").select_option("dropbox")
         expect(test_button).to_be_hidden()
         expect(dialog.get_by_role("button", name="Save and connect Dropbox")).to_be_visible()

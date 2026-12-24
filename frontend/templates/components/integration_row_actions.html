@@ -1,0 +1,66 @@
+{# Buttons of one connected service on the Integrations page. Expects `intg` in the surrounding Alpine loop. #}
+{% set item = "flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 disabled:opacity-50 dark:text-gray-200 dark:hover:bg-gray-700" %}
+<div class="relative flex shrink-0 items-center gap-2" x-data="{ open: false }" x-show="intg.integration_type !== 'MAIL_ADDRESS'">
+  <template x-if="isOAuthType(intg) && !intg.credentials_borrowed && !intg.has_credentials">
+    <a
+      :href="oauthLink(intg) + '?integration_id=' + intg.id"
+      class="inline-flex items-center rounded border border-yellow-400 bg-yellow-50 px-3 py-1.5 text-sm font-medium text-yellow-700 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-yellow-500"
+      style="min-height:40px;"
+      :aria-label="`${integrationI18n.authorize} ${intg.name}`"
+    >
+      <i class="fas fa-key mr-1" aria-hidden="true"></i>{{ _("integrations.authorize_btn") }}
+    </a>
+  </template>
+  <button
+    type="button"
+    @click="openEditModal(intg)"
+    class="inline-flex items-center rounded border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+    style="min-height:40px;"
+    :aria-label="`${integrationI18n.edit} ${intg.name}`"
+  >
+    {{ _("common.edit") }}
+  </button>
+  <div class="sm:relative" @click.outside="open = false" @keydown.escape="open = false; $refs.more.focus()">
+    <button
+      type="button"
+      x-ref="more"
+      @click="open = !open"
+      class="inline-flex items-center justify-center rounded border border-gray-300 text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+      style="min-height:40px;min-width:40px;"
+      :aria-expanded="open.toString()"
+      :aria-label="integrationI18n.moreActions.replace('__name__', () => intg.name)"
+    >
+      <i class="fas" :class="testingId === intg.id || folderCheckingId === intg.id ? 'fa-spinner fa-spin' : 'fa-ellipsis'" aria-hidden="true"></i>
+    </button>
+    <div x-show="open" x-cloak @click="open = false" class="absolute left-0 z-20 sm:left-auto sm:right-0 mt-1 w-64 overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800">
+      <button
+        x-show="!isOAuthType(intg) || intg.has_credentials"
+        type="button"
+        @click="testSavedIntegration(intg)"
+        :disabled="testingId === intg.id"
+        class="{{ item }}"
+        :aria-label="`${integrationI18n.testConnection} ${intg.name}`"
+      >
+        <i class="fas fa-plug w-4" aria-hidden="true"></i>{{ _("common.test_connection") }}
+      </button>
+      <template x-if="canChooseFolder(intg)">
+        <a :href="`/integrations/${intg.id}/folder`" class="{{ item }}" :aria-label="`${integrationI18n.chooseFolder} ${intg.name}`">
+          <i class="fas fa-folder-open w-4" aria-hidden="true"></i>{{ _("folder_picker.choose") }}
+        </a>
+      </template>
+      <template x-if="intg.direction === 'DESTINATION' && FOLDER_CHECK_TYPES.includes(intg.integration_type)">
+        <button type="button" @click="checkFolders(intg)" :disabled="folderCheckingId === intg.id" class="{{ item }}" :aria-label="`${integrationI18n.folderCheck} ${intg.name}`">
+          <i class="fas fa-folder-tree w-4" aria-hidden="true"></i>{{ _("folder_check.button") }}
+        </button>
+      </template>
+      <template x-if="isOAuthType(intg) && !intg.credentials_borrowed && intg.has_credentials">
+        <a :href="oauthLink(intg) + '?integration_id=' + intg.id" class="{{ item }}" :aria-label="`${integrationI18n.reauthorize} ${intg.name}`">
+          <i class="fas fa-key w-4" aria-hidden="true"></i>{{ _("integrations.authorize_reauth") }}
+        </a>
+      </template>
+      <button type="button" @click="confirmDelete(intg)" class="{{ item }} border-t border-gray-200 text-red-600 dark:border-gray-600 dark:text-red-400" :aria-label="`${integrationI18n.delete} ${intg.name}`">
+        <i class="fas fa-trash-alt w-4" aria-hidden="true"></i>{{ _("common.delete") }}
+      </button>
+    </div>
+  </div>
+</div>

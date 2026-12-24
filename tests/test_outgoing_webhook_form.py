@@ -45,9 +45,7 @@ def _shot(page, name: str) -> None:
 
 
 def test_create_edit_log_and_resend(page, db_session, monkeypatch):
-    page.locator("button[\\@click='openCreateModal()']").first.click()
-    page.select_option("#intg-direction", "DESTINATION")
-    page.select_option("#intg-type", "OUTGOING_WEBHOOK")
+    page.get_by_role("button", name="Webhook (eigene Adresse) einrichten").click()
     page.fill("#intg-name", "Post per Mail")
     page.wait_for_selector("#webhook-preset option[value=postmark]", state="attached")
     assert page.input_value("#document-rule-level") == "C"
@@ -108,9 +106,7 @@ def test_create_edit_log_and_resend(page, db_session, monkeypatch):
 
 
 def test_a_tribe_webhook_offers_no_personal_choices(page):
-    page.locator("button[\\@click='openCreateModal()']").first.click()
-    page.select_option("#intg-direction", "DESTINATION")
-    page.select_option("#intg-type", "OUTGOING_WEBHOOK")
+    page.get_by_role("button", name="Webhook (eigene Adresse) einrichten").click()
     page.select_option("#webhook-scope", "fam")
     assert page.input_value("#webhook-scope") == "fam"
     assert page.locator("#tribe-deliveries").count() == 0

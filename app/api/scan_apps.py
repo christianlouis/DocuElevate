@@ -14,6 +14,7 @@ from app.models import ApiToken
 from app.services import scan_apps
 from app.services.scan_apps import DbSession
 from app.utils.audit_service import record_change
+from app.utils.times import as_utc
 from app.utils.user_scope import get_current_owner_id
 
 router = APIRouter(prefix="/scan-apps", tags=["Scan apps"])
@@ -42,7 +43,12 @@ def _owner(request: Request) -> str:
 
 
 def _connection(row: ApiToken) -> dict[str, Any]:
-    return {"id": row.id, "name": row.name, "created_at": row.created_at, "last_used_at": row.last_used_at}
+    return {
+        "id": row.id,
+        "name": row.name,
+        "created_at": as_utc(row.created_at),
+        "last_used_at": as_utc(row.last_used_at),
+    }
 
 
 @router.get("")

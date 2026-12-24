@@ -90,10 +90,9 @@ def add(page, direction: str, kind: str, name: str, source: str = "") -> None:
     page.goto("/integrations")
     if page.locator("#cookieNoticeAccept").is_visible():
         page.locator("#cookieNoticeAccept").click()
-    page.get_by_role("button", name="Add Integration", exact=True).first.click()
+    service = "Watched folder" if direction == "SOURCE" else LABELS[kind.lower()]
+    page.get_by_role("button", name=f"Set up {service}", exact=True).click()
     dialog = page.get_by_role("dialog")
-    dialog.locator("#intg-direction").select_option(direction)
-    dialog.locator("#intg-type").select_option(kind)
     dialog.locator("#intg-name").fill(name)
     if source:
         dialog.locator("#wf-source-type").select_option(source)
@@ -133,7 +132,7 @@ def test_source_from_sign_in_to_picked_up_documents(page, client, db_session, cl
         assert page.get_by_role("button", name="Create", exact=True).is_hidden()
     page.get_by_role("button", name="Use this folder").click()
     page.wait_for_url("**/integrations")
-    page.get_by_role("button", name="Test connection for Scans").wait_for()
+    page.get_by_role("button", name="More actions for Scans").wait_for()
     picture(page, f"list-{provider}")
     row, config = stored(db_session)
     assert config["folder_path"] == "/Post & Papers/2026"
@@ -142,6 +141,7 @@ def test_source_from_sign_in_to_picked_up_documents(page, client, db_session, cl
 
     # The person withdraws the access at the provider: the page says so and leads back to the sign-in.
     cloud.revoked.add(provider)
+    page.get_by_role("button", name="More actions for Scans").click()
     page.get_by_role("link", name="Choose a folder for Scans").click()
     page.get_by_text(f"The sign-in to {LABELS[provider]} has expired or was withdrawn.").wait_for()
     assert page.locator("#folder-retry").is_hidden()

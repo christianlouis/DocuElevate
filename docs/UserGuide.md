@@ -394,34 +394,21 @@ The **Integrations** page (`/integrations`) provides a unified view of all your 
 
 **Opening the dashboard:** Click **Sources and destinations** in the main menu, then **Sources** or **Storage destinations**. Both open the Integrations page.
 
-**Quota indicators** at the top of the page show your current usage:
-- **Mailbox Sources** — how many IMAP ingestion accounts you have vs. your plan limit
-- **Storage Destinations** — how many storage targets you have vs. your plan limit
-- An **Upgrade Plan** link appears when you have reached your plan limit
+The page lists what you have set up at the top and the services you can add below, under **Available services**. If your plan limits the number of mailboxes or destinations, one line shows how many you use.
 
-**Adding a new integration:**
+**Adding a service:**
 
-1. Click **Add Integration**.
-2. Choose a **Direction** — Source (ingestion) or Destination (storage).
-3. Choose an **Integration Type** (e.g. IMAP, S3, Dropbox, WebDAV).
-4. Fill in the type-specific fields — the form adapts dynamically based on your choice:
-   - **IMAP** — host, port, username, password, SSL toggle, delete after processing, Gmail labels & star toggle
-   - **S3** — bucket, region, access key, secret key
-   - **WebDAV / Nextcloud** — URL, folder, username, password
-   - **FTP / SFTP** — host, port, remote path, username, password
-   - **Dropbox / Google Drive / OneDrive / SharePoint** — folder path, with a link to the OAuth setup page
-   - **Email Forward** — recipient email address
-   - **Watch Folder** — source type (Local, S3, Dropbox, Google Drive, OneDrive, Nextcloud, WebDAV), per-type config fields, delete after processing toggle
-   - **Paperless NGX** — URL and API token
-   - **Notion** — data source or database ID, integration token, optional PDF attachment and document link
-   - **Webhook** — no configuration needed; the form shows a quick-start guide with sample `curl` and Python snippets for uploading documents via the API
-5. Click **Test Connection** to verify the settings before saving.
-6. Click **Save** to persist the integration.
+1. Find the service under **Available services**. Filter by group or type part of a name, for example `mail` or `NAS`.
+2. Click **Set up**. The form says what you need to have at hand and asks only for that. The name is already filled in, change it if you like.
+3. Open **More settings** for everything optional, such as rules, companion files or size limits.
+4. Click **Test Connection** to check your entries, then **Save**.
 
-**Managing existing integrations:**
-- Click **Test** on any card to re-verify the connection.
-- Click **Edit** to update the configuration or credentials.
-- Click **Delete** to permanently remove the integration.
+You can set up the same service more than once, for example for two accounts. Dropbox, Google Drive and OneDrive ask you to sign in after saving.
+
+**Managing what you have set up:**
+- Below each name you see where the documents go, for example the server and the folder.
+- Click **Edit** to change the settings or the sign-in.
+- The **…** button holds the rest: test the connection, choose or check the folder, sign in again, delete.
 
 ### Learning from your corrections
 
