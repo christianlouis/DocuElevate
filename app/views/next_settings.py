@@ -19,7 +19,7 @@ from app.utils.ai_consent import ai_enabled_for_owner
 from app.utils.features import feature_enabled
 from app.utils.file_queries import STATUS_DELIVERY_INCOMPLETE, apply_status_filter
 from app.utils.notification_plan import mail_address, plan_of, round_hour
-from app.utils.post_routes import destinations, last_file_name, sources, stops
+from app.utils.post_routes import SCAN_APPS_PATH, destinations, last_file_name, sources, stops
 from app.utils.start_page import own_files
 from app.utils.topic_folders import user_topics
 from app.utils.tribe_people import tribe_people
@@ -96,6 +96,7 @@ def _in_context(db: Session, request: Request) -> dict[str, Any]:
         "sources": found,
         "address_offered": inbound_addresses.available() and not any(one.kind == "address" for one in found),
         "scanner_path": SCANNER_GUIDE_PATH,
+        "scan_apps_path": SCAN_APPS_PATH if settings.scan_app_intake_enabled else None,
     }
 
 

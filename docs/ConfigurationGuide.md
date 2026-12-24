@@ -471,6 +471,15 @@ FTP and SFTP polling remains a system-level feature configured with the ingest s
 - Individual scan failures are handled gracefully and recorded on the integration's `last_error` field without interrupting the scanning of other integrations.
 - The scan runs alongside the system-level watch folder polling cycle.
 
+### Scan apps and WebDAV
+
+Scan apps and scanners can upload to a WebDAV inbox (`/dav`), and apps made for Paperless-ngx to `/paperless`. Each user
+creates upload-only passwords under `/account/scan-apps`. How-to: [Scan apps](howto/ScanApps.md).
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `SCAN_APP_INTAKE_ENABLED` | Offer both inboxes and the account page. | `true` |
+
 ### SFTP intake for scanners
 
 A built-in, upload-only SFTP server (`python -m app.sftp_intake`, Compose profile `sftp`). Each user creates a login
