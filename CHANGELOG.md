@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.42 (2026-12-24)
+
+### Features
+
+- **backup**: Copy each new original to external storage right after intake
+  ([#1904](https://github.com/christianlouis/DocuElevate/pull/1904),
+  [`05db695`](https://github.com/christianlouis/DocuElevate/commit/05db6959c273b86d84cf5c3a766a5c5d9a66e9b9))
+
+- **mail**: Collect documents from Google and Microsoft mailboxes after a preview
+  ([#1906](https://github.com/christianlouis/DocuElevate/pull/1906),
+  [`c74922e`](https://github.com/christianlouis/DocuElevate/commit/c74922ee692e518a2c44257dfd1e6a4d838547be))
+
+
 ## v0.276.41 (2026-12-24)
 
 ### Features
