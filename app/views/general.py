@@ -13,12 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.utils.cache import cache_get, cache_set
 from app.utils.config_validator import get_provider_status, validate_storage_configs
-from app.utils.features import home_mode, require_hosted_service, require_legal_pages
+from app.utils.features import home_mode, require_feature, require_hosted_service, require_legal_pages
 from app.utils.ui_interface import CLASSIC, RESCUE_COOKIE, RESCUE_COOKIE_SECONDS
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, logger, require_login, templates
 from app.views.next_start import next_start_page
-from app.views.public_start import build_public_start
+from app.views.public_start import FIRST_MONTH_URL, build_public_start
 
 router = APIRouter()
 
@@ -214,6 +214,16 @@ async def open_classic_interface(request: Request) -> RedirectResponse:
 async def serve_about(request: Request):
     """Serve the about page."""
     return templates.TemplateResponse("about.html", {"request": request})
+
+
+@router.get(
+    "/self-employed",
+    include_in_schema=False,
+    dependencies=[Depends(require_hosted_service), Depends(require_feature("tax_and_deadlines"))],
+)
+async def serve_self_employed(request: Request):
+    """Tell self-employed visitors how a box of receipts becomes a sorted folder (#1625)."""
+    return templates.TemplateResponse("self_employed.html", {"request": request, "guide_url": FIRST_MONTH_URL})
 
 
 @router.get("/privacy", include_in_schema=False, dependencies=[Depends(require_legal_pages)])
