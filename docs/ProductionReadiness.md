@@ -189,6 +189,11 @@ Never point `CELERY_RESULT_BACKEND` at a generic service that can select a
 replica. A worker deliberately refuses to start when only a read-only route is
 available.
 
+While Redis does not answer, for example during a failover, each API process counts requests for itself instead of
+rejecting them.
+
+For the loss of a whole server see [Losing a Server](KubernetesDeployment.md#losing-a-server).
+
 See the [Configuration Guide — Rate Limiting](ConfigurationGuide.md#rate-limiting) for per-endpoint tuning.
 
 ### Secrets Management
