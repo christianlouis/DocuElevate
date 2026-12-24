@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.45 (2026-12-24)
+
+### Bug Fixes
+
+- Read very long PDF pages and load twelve pages only once
+  ([#1909](https://github.com/christianlouis/DocuElevate/pull/1909),
+  [`585754b`](https://github.com/christianlouis/DocuElevate/commit/585754b18118d822b3515627543523e8202c74ad))
+
+
 ## v0.276.44 (2026-12-24)
 
 ### Documentation
