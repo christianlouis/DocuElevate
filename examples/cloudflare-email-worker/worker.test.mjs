@@ -1,5 +1,6 @@
 // Run with: node --test examples/cloudflare-email-worker/worker.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import worker, { endpoint } from "./worker.mjs";
@@ -44,7 +45,7 @@ test("hands over the unchanged mail with secret and recipient", async () => {
   assert.deepEqual(message.rejected, []);
 });
 
-for (const [status, reason] of [[400, /could not be read/], [413, /too large/], [401, /does not accept/]]) {
+for (const [status, reason] of [[400, /could not be read/], [413, /too large/]]) {
   test(`rejects the mail with a reason after ${status}`, async () => {
     answer(status);
     const message = mail();
@@ -54,7 +55,7 @@ for (const [status, reason] of [[400, /could not be read/], [413, /too large/], 
   });
 }
 
-for (const status of [302, 408, 429, 500, 503]) {
+for (const status of [302, 401, 403, 404, 408, 418, 429, 500, 503]) {
   test(`lets the sender try again after ${status}`, async () => {
     answer(status);
     const message = mail();
@@ -77,4 +78,9 @@ test("sends nothing without secret or over plain HTTP", async () => {
   await assert.rejects(worker.email(mail(), { ...env, INBOUND_MAIL_SECRET: "" }), /missing/);
   assert.throws(() => endpoint("http://docs.example.com", "a@b.example"), /https/);
   assert.equal(calls.length, 0);
+});
+
+test("the Worker reaches a DocuElevate in its own zone over HTTPS", () => {
+  const config = readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
+  assert.match(config, /^compatibility_flags = \["global_fetch_strictly_public"\]$/m);
 });

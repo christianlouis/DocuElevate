@@ -115,9 +115,14 @@ turns larger ones away.
 8. Set up an address in DocuElevate and send a test mail with a PDF. If nothing arrives, look at the activity log of Email
    Routing and at the logs of the Worker.
 
-What happens to a mail DocuElevate does not take: after 400, 401, 404 and 413 the Worker rejects it, and the sender gets a
-message with the reason. After 408, 429, 5xx or when DocuElevate cannot be reached, Cloudflare gives a temporary error and
-the sending server tries again, for how long depends on that server.
+What happens to a mail DocuElevate does not take: after 400 (not readable) and 413 (too large) the Worker rejects it, and
+the sender gets a message with the reason. After every other answer, or when DocuElevate cannot be reached, Cloudflare
+gives a temporary error and the sending server tries again, for how long depends on that server. So a wrong secret does
+not cost a mail as long as you correct it soon.
+
+Did you deploy the Worker before 2026-12-24, and is DocuElevate in the same Cloudflare zone? Deploy it again with the
+current `wrangler.toml` and replace the secret in both places. With the SSL mode *Flexible*, the older file let
+Cloudflare hand over mails and the secret unencrypted. The logs then showed the status 418 or 308.
 
 DocuElevate reads Cloudflare's check of the sender (`Authentication-Results`). Mail whose sender Cloudflare could not
 confirm waits for a decision, even from an allowed sender.
