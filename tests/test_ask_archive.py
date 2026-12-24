@@ -2,6 +2,7 @@
 
 import json
 import runpy
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import settings
-from app.models import KnowledgeResearchJob, UserProfile
+from app.models import FileRecord, KnowledgeResearchJob, UserProfile
 from app.services.archive_questions import ANALYSIS, LIST, LOOKUP, QuestionPlan, read_plan
 from app.services.mcp_tools import Hit
 from tests.browser import launch_browser
@@ -195,6 +196,35 @@ class TestWhatMayBeUsed:
         db_session.commit()
         assert archive.used("anna") == [mine]
         assert archive.ask("ben").status_code == 403
+
+    def test_long_questions_leave_level_e_out_too(self, archive, db_session):
+        """When the job is queued, and again when it runs: the level may have been raised in between."""
+        from app.tasks import knowledge_research as research
+
+        kept, raised = letter(db_session, "Strom"), letter(db_session, "Strom alt")
+        letter(db_session, "Passwords", protection_level="E")
+        letter(db_session, "Old scan", superseded_at=datetime.now(timezone.utc))
+        archive.plan = {"kind": ANALYSIS, "queries": ["Strom"]}
+        with patch("app.tasks.knowledge_research.run_knowledge_research.delay"):
+            assert archive.ask(message="How much for power?").status_code == 202
+        job = db_session.query(KnowledgeResearchJob).one()
+        assert sorted(json.loads(job.accessible_file_ids_json)) == [kept, raised]
+
+        db_session.query(FileRecord).filter_by(id=raised).update({"protection_level": "E"})
+        db_session.commit()
+        seen = []
+
+        def stop(ids, *_args, **_kwargs):
+            seen.append(sorted(ids))
+            raise RuntimeError("far enough")
+
+        with (
+            patch.object(research, "SessionLocal", return_value=nullcontext(db_session)),
+            patch.object(research, "_plan_research"),
+            patch.object(research, "_candidate_ids", stop),
+        ):
+            research.run_knowledge_research.run(job.id)
+        assert seen == [[kept]]
 
     def test_only_a_few_long_questions_at_once(self, archive, db_session):
         letter(db_session, "Strom")
