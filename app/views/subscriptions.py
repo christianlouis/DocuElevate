@@ -27,6 +27,7 @@ from app.utils.tribe_inbox import admins as tribe_admins
 from app.utils.tribe_scope import tribe_display_name
 from app.utils.tribe_subscriptions import billing_subscription, describe
 from app.utils.user_scope import get_current_owner_id
+from app.views.account_nav import referrals_available
 from app.views.base import APIRouter, get_db, require_login, templates
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ def _tribe_plan_page(request: Request, db: Session, owner_id: str, package: Trib
             "tiers": get_all_tiers(db),
             "can_manage": owner_id in tribe_admins(db, str(package.tribe_id)),
             "can_pay": bool(settings.stripe_secret_key),
+            "recommend_path": "/account/recommend" if referrals_available() else None,
         },
     )
 

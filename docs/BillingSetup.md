@@ -168,6 +168,7 @@ Stripe webhooks allow DocuElevate to sync subscription status in real time.
    - `checkout.session.completed`
    - `customer.subscription.updated`
    - `customer.subscription.deleted`
+   - `invoice.paid` (needed for [free months for recommendations](howto/RecommendDocuElevate.md))
    - `invoice.payment_failed`
 5. Copy the **Signing secret** and set `STRIPE_WEBHOOK_SECRET` in your environment.
    The webhook endpoint rejects every request with `503` until this secret is set, so

@@ -349,6 +349,12 @@ celery.conf.beat_schedule = {
         "schedule": crontab(hour="7", minute="5"),
         "options": {"expires": 3600},
     },
+    # Free months for recommendations, before trials end; does nothing while TRIBE_BILLING_ENABLED is off
+    "give-referral-months": {
+        "task": "app.tasks.subscription_tasks.give_referral_months",
+        "schedule": crontab(hour="7", minute="10"),
+        "options": {"expires": 3600},
+    },
     # Trials per Tribe (#1504): reminders and the end; does nothing while TRIBE_BILLING_ENABLED is off
     "advance-tribe-trials": {
         "task": "app.tasks.subscription_tasks.advance_tribe_trials",

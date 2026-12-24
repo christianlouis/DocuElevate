@@ -258,6 +258,34 @@ class TribeSubscription(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
+class ReferralCode(Base):
+    """The code in the link with which a person recommends DocuElevate (``/r/<code>``)."""
+
+    __tablename__ = "referral_codes"
+
+    owner_id = Column(String, primary_key=True)
+    code = Column(String(16), nullable=False, unique=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Referral(Base):
+    """An account that came through the link of ``owner_id``, see app/services/referrals.py."""
+
+    __tablename__ = "referrals"
+
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(String, nullable=False, index=True)
+    # The new account. Emptied when it is deleted.
+    referred_id = Column(String, nullable=True, unique=True)
+    # joined, paid, rewarded or void
+    state = Column(String(10), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    # When the waiting time was over and the new customer still paid.
+    checked_at = Column(DateTime(timezone=True), nullable=True)
+    rewarded_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class TribeUsageDaily(Base):
     """What a Tribe used on one day, one row per kind of service (#1506). Numbers only, see app/utils/tribe_usage.py.
 

@@ -4684,6 +4684,17 @@ SETTING_METADATA = {
         "required": False,
         "restart_required": False,
     },
+    "referral_program_enabled": {
+        "category": "Subscriptions",
+        "description": (
+            "Recommend DocuElevate: people get a link of their own, and when somebody who signed up through it pays, "
+            "the Tribe of the person who recommended gets one month free. Needs TRIBE_BILLING_ENABLED. Default: off."
+        ),
+        "type": "boolean",
+        "sensitive": False,
+        "required": False,
+        "restart_required": False,
+    },
     "usage_ai_prices": {
         "category": "Subscriptions",
         "description": (

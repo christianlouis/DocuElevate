@@ -29,6 +29,7 @@ from app.middleware.rate_limit import check_auth_rate_limit
 from app.models import LocalUser as _LocalUser
 from app.models import UserProfile as _UserProfile
 from app.services import login_links, login_tickets, second_factor
+from app.services.referrals import note_new_sign_in
 from app.services.tribe_invitations import connect_login, finish_pending_invitation, signed_in_as_profile
 from app.utils.apple_signin import apple_client_secret, apple_sign_in_configured
 from app.utils.branding import register_brand
@@ -1042,7 +1043,8 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
             # via the Authentik/OIDC admin group or manually in the admin panel)
             user_data["is_admin"] = False
 
-            _ensure_user_profile(db, user_data, is_admin=False)
+            if _ensure_user_profile(db, user_data, is_admin=False) is True:
+                note_new_sign_in(request, db, user_data)
             request.session["user"] = user_data
 
             # Create server-side session for tracking and revocation
@@ -1121,7 +1123,7 @@ async def social_callback(request: Request, provider: str, db: Session = Depends
         )
 
 
-def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -> None:
+def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -> bool:
     """Create or update a UserProfile row for *user_data*.
 
     Uses the same identifier priority as ``get_current_owner_id`` (sub →
@@ -1145,6 +1147,9 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
             or built by :func:`app.utils.local_auth.build_session_user`.
         is_admin: When ``True``, apply admin-specific defaults on first login
             and ensure the complimentary flag is always set.
+
+    Returns:
+        Whether a new account was created for somebody who is no admin.
     """
     from app.models import UserProfile
     from app.utils.subscription import TIER_ORDER
@@ -1156,7 +1161,7 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
     )
     if not user_id:
         logger.warning("Cannot create UserProfile: no stable user identifier in OAuth userinfo")
-        return
+        return False
 
     # This check must propagate failures so callers never create a session or
     # mobile token when the fence cannot be verified.
@@ -1186,6 +1191,7 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
             # Notify admins and fire webhook for new (non-admin) user signup
             if not is_admin:
                 welcome_new_account(db, str(user_id), display_name, email)
+                return True
         elif is_admin:
             # Ensure existing admin profiles always have complimentary flag set.
             # Also upgrade from free tier to highest if still on default.
@@ -1206,6 +1212,7 @@ def _ensure_user_profile(db: Session, user_data: dict, is_admin: bool = False) -
     except Exception:
         db.rollback()
         logger.exception("Failed to auto-create/update UserProfile for user_id=%s", user_id)
+    return False
 
 
 def welcome_new_account(
@@ -1292,7 +1299,8 @@ async def oauth_callback(request: Request, db: Session = Depends(get_db)):
             # Set is_admin flag (defaults to False for OAuth users unless they're in admin group)
             user_data["is_admin"] = is_admin
 
-            _ensure_user_profile(db, user_data, is_admin=is_admin)
+            if _ensure_user_profile(db, user_data, is_admin=is_admin) is True:
+                note_new_sign_in(request, db, user_data)
             request.session["user"] = user_data
 
             # Create server-side session for tracking and revocation
