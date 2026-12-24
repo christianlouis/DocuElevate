@@ -197,7 +197,9 @@
     "local_only": "Używaj tylko pamięci lokalnej",
     "configure_cloud": "Skonfiguruj integracje w przeglądarce",
     "status_failed": "Nie udało się sprawdzić konfiguracji konta.",
-    "invited_intro": "Należysz do Tribe „{tribe}”. Wszystko jest już dla Ciebie gotowe."
+    "invited_intro": "Należysz do Tribe „{tribe}”. Wszystko jest już dla Ciebie gotowe.",
+    "signed_in_as": "Zalogowano jako {account}",
+    "change_account": "Zaloguj się na inne konto"
   },
   "tabs": {
     "upload": "Prześlij",

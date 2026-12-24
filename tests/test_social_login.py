@@ -69,6 +69,7 @@ class TestSocialLogin:
         from app.auth import social_login
 
         mock_request = MagicMock(spec=Request)
+        mock_request.session = {}
         mock_request.url_for = MagicMock(return_value="http://localhost/social-callback/google")
 
         mock_google = MagicMock()
@@ -86,6 +87,28 @@ class TestSocialLogin:
             mock_google.authorize_redirect.assert_called_once_with(
                 mock_request, "http://localhost/social-callback/google"
             )
+
+    @pytest.mark.asyncio
+    async def test_app_sign_in_shows_the_account_list(self):
+        """The app shares the browser's cookies, so Google must ask which account to use."""
+        from app.auth import social_login
+
+        mock_request = MagicMock(spec=Request)
+        mock_request.session = {"mobile_redirect_uri": "docuelevate://callback"}
+        mock_request.url_for = MagicMock(return_value="http://localhost/social-callback/google")
+        mock_google = MagicMock()
+        mock_google.authorize_redirect = AsyncMock(return_value="google_redirect")
+
+        with (
+            patch("app.auth.SOCIAL_PROVIDERS", {"google": {"name": "Google", "icon": "fab fa-google", "color": "red"}}),
+            patch("app.auth.oauth") as mock_oauth,
+        ):
+            mock_oauth.google = mock_google
+            await social_login(mock_request, "google")
+
+        mock_google.authorize_redirect.assert_called_once_with(
+            mock_request, "http://localhost/social-callback/google", prompt="select_account"
+        )
 
 
 @pytest.mark.unit
