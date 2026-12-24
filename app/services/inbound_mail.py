@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import AttentionItem, FileRecord, InboundAddress, InboundMail, InboundMailFile
-from app.services import inbound_addresses
+from app.services import inbound_addresses, mail_copies
 from app.services.account_deletion import DeletionBlocked, assert_account_active
 from app.utils import attention_events
 
@@ -71,6 +71,9 @@ class IncomingMail:
     fallback_id: str | None = None
     #: The provider's own checks say that the mail is spam or that its sender may be forged.
     suspicious: bool = False
+    #: What the Cloudflare Email Worker says about its copy (#1634), and how many failed in a row.
+    copy_result: str | None = None
+    copy_failures: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -188,11 +191,18 @@ def _cloudflare_doubts_sender(message: Message) -> bool:
     return "pass" not in results.get("spf", set()) | results.get("dkim", set())
 
 
-def from_cloudflare(body: bytes, recipients: list[str]) -> IncomingMail:
+def from_cloudflare(
+    body: bytes, recipients: list[str], copy_result: str | None = None, copy_failures: str | None = None
+) -> IncomingMail:
     """Read the mail that the Email Worker in ``examples/cloudflare-email-worker`` passes on."""
     mail = from_raw(body, recipients)
     return replace(
-        mail, provider="cloudflare", verdict_headers=[], suspicious=_cloudflare_doubts_sender(message_from_bytes(body))
+        mail,
+        provider="cloudflare",
+        verdict_headers=[],
+        suspicious=copy_result == mail_copies.AUTH or _cloudflare_doubts_sender(message_from_bytes(body)),
+        copy_result=copy_result if copy_result in mail_copies.RESULTS else None,
+        copy_failures=int(copy_failures) if re.fullmatch(r"[0-9]{1,6}", copy_failures or "") else 0,
     )
 
 
@@ -303,6 +313,9 @@ def receive(db: Session, incoming: IncomingMail) -> list[InboundMail]:
             assert_account_active(db, str(address.owner_id))
         except DeletionBlocked:
             continue
+        shops = address.kind == mail_copies.SHOPS
+        if shops and incoming.copy_failures:
+            mail_copies.note_failures(db, address, incoming.copy_failures)
         reason = None
         if suspicious:
             reason = SUSPICIOUS
@@ -323,6 +336,7 @@ def receive(db: Session, incoming: IncomingMail) -> list[InboundMail]:
             size=len(incoming.raw),
             state=HELD if reason else QUEUED,
             hold_reason=reason,
+            copy_result=incoming.copy_result if shops else None,
         )
         db.add(mail)
         try:
@@ -474,7 +488,13 @@ def process(db: Session, mail_id: int) -> str:
         logger.warning("Incoming mail %s could not be processed: %s", mail_id, type(exc).__name__)
         state, error = QUEUED if mail.attempts < MAX_ATTEMPTS else FAILED, type(exc).__name__
     mail.state, mail.error = state, error
+    # An address for shops gets a lot of mail without a document (#1634): only the line in the list stays.
+    obsolete = raw_file(mail) if state == NO_DOCUMENTS and address.kind == mail_copies.SHOPS else None
+    if obsolete:
+        mail.raw_path = None
     db.commit()
+    if obsolete:
+        obsolete.unlink(missing_ok=True)
     return state
 
 
@@ -484,6 +504,18 @@ def link_file(db: Session, mail_id: Any, file_id: int) -> None:
         return
     if not db.query(InboundMailFile.id).filter_by(mail_id=mail_id, file_id=file_id).first():
         db.add(InboundMailFile(mail_id=mail_id, file_id=file_id))
+
+
+def _forget_shop_mails(db: Session, before: datetime) -> None:
+    """Delete the lines of old mails to addresses for shops that brought no document (#1634). The caller commits."""
+    shops = db.query(InboundAddress.id).filter(InboundAddress.kind == mail_copies.SHOPS)
+    db.query(InboundMail).filter(
+        InboundMail.address_id.in_(shops),
+        InboundMail.state.in_((NO_DOCUMENTS, REJECTED, EXPIRED)),
+        InboundMail.raw_path.is_(None),
+        InboundMail.received_at < before,
+        InboundMail.id.notin_(db.query(InboundMailFile.mail_id)),
+    ).delete(synchronize_session=False)
 
 
 def sweep(db: Session) -> dict[str, Any]:
@@ -520,6 +552,8 @@ def sweep(db: Session) -> dict[str, Any]:
         if mail.state in {HELD, FAILED}:
             mail.state = EXPIRED
             close_question(db, mail, None, "expired")
+    db.flush()
+    _forget_shop_mails(db, now - timedelta(days=KEEP_DAYS))
     db.commit()
     for path in paths:
         path.unlink(missing_ok=True)

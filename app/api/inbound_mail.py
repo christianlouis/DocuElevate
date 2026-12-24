@@ -26,7 +26,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import InboundAddress, InboundMail, Tribe
 from app.services import inbound_addresses as addresses
-from app.services import inbound_mail
+from app.services import inbound_mail, mail_copies
 from app.utils.i18n import detect_language, translate
 from app.utils.user_scope import get_current_owner_id
 
@@ -36,6 +36,7 @@ DbSession = Annotated[Session, Depends(get_db)]
 
 PROVIDERS = ("cloudflare", "postmark", "raw")
 RATE = parse("300/minute")
+COPY_RATE = parse("5/hour")
 RECENT = 50
 
 
@@ -57,6 +58,17 @@ def _within_rate(request: Request) -> bool:
     except Exception as exc:  # noqa: BLE001
         logger.warning("Rate limit for incoming mail not checked: %s", type(exc).__name__)
         return True
+
+
+def _may_ask_for_confirmation(owner: str) -> bool:
+    """Bound the confirmation mails one account can make Cloudflare send to addresses of its choice."""
+    from app.middleware.rate_limit import _get_auth_limiter
+
+    try:
+        return bool(_get_auth_limiter().hit(COPY_RATE, "mail-copy", owner))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Rate limit for mail copies not checked: %s", type(exc).__name__)
+        return False
 
 
 def _presented_secret(request: Request) -> str:
@@ -94,7 +106,9 @@ async def _limited_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
-def _receive(provider: str, body: bytes, recipients: list[str]) -> list[tuple[int, str]]:
+def _receive(
+    provider: str, body: bytes, recipients: list[str], copy_result: str | None = None, copy_failures: str | None = None
+) -> list[tuple[int, str]]:
     from app.database import SessionLocal
     from app.utils.workdir_capacity import ensure_intake_capacity
 
@@ -103,7 +117,7 @@ def _receive(provider: str, body: bytes, recipients: list[str]) -> list[tuple[in
         if provider == "postmark":
             incoming = inbound_mail.from_postmark(body)
         elif provider == "cloudflare":
-            incoming = inbound_mail.from_cloudflare(body, recipients)
+            incoming = inbound_mail.from_cloudflare(body, recipients, copy_result, copy_failures)
         else:
             incoming = inbound_mail.from_raw(body, recipients)
         with SessionLocal() as db:
@@ -124,7 +138,8 @@ async def receive_mail(request: Request, provider: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="Unknown mail provider")
     body = await _limited_body(request)
     recipients = request.query_params.getlist("recipient")
-    mails = await run_in_threadpool(_receive, provider, body, recipients)
+    copy = (request.headers.get("x-docuelevate-copy"), request.headers.get("x-docuelevate-copy-failures"))
+    mails = await run_in_threadpool(_receive, provider, body, recipients, *copy)
     for mail_id, state in mails:
         if state == inbound_mail.QUEUED:
             await run_in_threadpool(inbound_mail.enqueue, mail_id)
@@ -143,6 +158,14 @@ class NewAddress(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     with_secret: bool = True
     tribe_id: str | None = Field(default=None, max_length=64)
+    kind: Literal["scanner", "shops"] = "scanner"
+
+
+class CopyTarget(BaseModel):
+    """Where copies of the mail go."""
+
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=320)
 
 
 class AddressChange(BaseModel):
@@ -170,8 +193,20 @@ def _owner(request: Request) -> str:
     return str(owner)
 
 
+def _login_email(request: Request, owner: str) -> str:
+    user = get_current_user(request)
+    return str((user.get("email") if isinstance(user, dict) else None) or owner)
+
+
 def _problem(request: Request, error: addresses.AddressError) -> HTTPException:
-    status = {"taken": 409, "exists": 409, "not_tribe_admin": 403}.get(error.code, 422)
+    status = {
+        "taken": 409,
+        "exists": 409,
+        "copy_taken": 409,
+        "copy_full": 409,
+        "not_tribe_admin": 403,
+        "copy_often": 429,
+    }.get(error.code, 422)
     return HTTPException(
         status_code=status, detail=translate(f"mail_address.error_{error.code}", detect_language(request))
     )
@@ -199,14 +234,17 @@ def _address_view(db: Session, address: InboundAddress) -> dict[str, Any]:
         "allowed_senders": addresses.allowed_senders(address),
         "hold_unknown": bool(address.hold_unknown),
         "ai_processing": addresses.ai_allowed(db, address),
+        "kind": address.kind,
+        "copy_to": address.copy_to,
+        "copy_state": address.copy_state,
     }
 
 
-def _state(db: Session, owner: str) -> dict[str, Any]:
+def _state(db: Session, owner: str, email: str) -> dict[str, Any]:
     from app.views.tribe_manage import managed_tribes
 
     own = addresses.manageable(db, owner)
-    taken = {address.tribe_id for address in own}
+    taken = {address.tribe_id for address in own if address.kind == mail_copies.SCANNER}
     ids = [address.id for address in own]
     base = db.query(InboundMail).filter(InboundMail.address_id.in_(ids))
     # Everything that waits, then the latest others: a decision must never slip off the list.
@@ -217,7 +255,9 @@ def _state(db: Session, owner: str) -> dict[str, Any]:
     return {
         "addresses": [_address_view(db, address) for address in own],
         "can_create_own": None not in taken,
+        "can_create_shops": mail_copies.available() and all(one.kind != mail_copies.SHOPS for one in own),
         "tribes": [tribe for tribe in managed_tribes(db, owner) if tribe["id"] not in taken],
+        "email": email if "@" in email else "",
         "pattern": addresses.address_pattern(),
         "keep_days": inbound_mail.KEEP_DAYS,
         "mails": [
@@ -228,6 +268,7 @@ def _state(db: Session, owner: str) -> dict[str, Any]:
                 "subject": mail.subject,
                 "state": mail.state,
                 "reason": mail.hold_reason if mail.state == inbound_mail.HELD else mail.error,
+                "copy": mail.copy_result,
                 "received_at": _iso(mail.received_at),
                 "documents": documents[int(mail.id)],
             }
@@ -241,7 +282,8 @@ def _state(db: Session, owner: str) -> dict[str, Any]:
 def get_mail_addresses(request: Request, response: Response, db: DbSession) -> dict[str, Any]:
     """Return the addresses the person manages, what they can still set up and the mails that arrived."""
     response.headers["Cache-Control"] = "no-store"
-    return _state(db, _owner(request))
+    owner = _owner(request)
+    return _state(db, owner, _login_email(request, owner))
 
 
 @router.get("/mail-address/available", summary="Check whether a name is free")
@@ -264,15 +306,16 @@ def check_name(request: Request, db: DbSession, name: str, tribe_id: str | None 
 def create_address(request: Request, body: NewAddress, db: DbSession) -> dict[str, Any]:
     """Create the own address or the one of a Tribe the person administers. The login address may send at once."""
     owner = _owner(request)
-    user = get_current_user(request)
-    email = str((user.get("email") if isinstance(user, dict) else None) or owner)
+    if body.kind == mail_copies.SHOPS and not mail_copies.available():
+        raise HTTPException(status_code=404, detail="Addresses for shops are not enabled")
+    email = _login_email(request, owner)
     try:
         senders = addresses.clean_senders([email])
     except addresses.AddressError:
         senders = []
     try:
         address = addresses.create(
-            db, owner, body.name, with_secret=body.with_secret, tribe_id=body.tribe_id, senders=senders
+            db, owner, body.name, with_secret=body.with_secret, tribe_id=body.tribe_id, senders=senders, kind=body.kind
         )
     except addresses.AddressError as exc:
         raise _problem(request, exc) from None
@@ -309,6 +352,63 @@ def rotate_address(request: Request, address_id: int, db: DbSession) -> dict[str
 def delete_address(request: Request, address_id: int, db: DbSession) -> None:
     """Remove the address and its waiting mails. Documents that came in through it stay."""
     addresses.remove(db, _address(db, address_id, _owner(request)))
+
+
+def _copy_address(request: Request, db: Session, address_id: int) -> InboundAddress:
+    """The person's own address for shops. Where its copies go is nobody else's business."""
+    address = _address(db, address_id, _owner(request))
+    if address.kind != mail_copies.SHOPS or not mail_copies.available():
+        raise HTTPException(status_code=404, detail="Mail address not found")
+    return address
+
+
+def _cloudflare_problem(request: Request, error: mail_copies.CloudflareError) -> HTTPException:
+    logger.warning("Copy of a mail address not changed: %s", error)
+    return HTTPException(status_code=502, detail=translate("mail_address.error_copy_service", detect_language(request)))
+
+
+@router.put("/mail-address/{address_id}/copy", summary="Send a copy of every mail to an own mailbox")
+@require_login
+def set_copy(request: Request, address_id: int, body: CopyTarget, db: DbSession) -> dict[str, Any]:
+    """Choose the mailbox. Copies start once its owner has clicked the link in a mail from Cloudflare."""
+    address = _copy_address(request, db, address_id)
+    owner = str(address.owner_id)
+    if not _may_ask_for_confirmation(owner):
+        raise _problem(request, addresses.AddressError("copy_often"))
+    try:
+        mail_copies.set_copy(db, address, body.email, _login_email(request, owner))
+    except addresses.AddressError as exc:
+        raise _problem(request, exc) from None
+    except mail_copies.CloudflareError as exc:
+        raise _cloudflare_problem(request, exc) from None
+    mail_copies.request_sync()
+    return _address_view(db, address)
+
+
+@router.post("/mail-address/{address_id}/copy/check", summary="Check whether the mailbox is confirmed")
+@require_login
+def check_copy(request: Request, address_id: int, db: DbSession) -> dict[str, Any]:
+    """Ask Cloudflare whether the owner of the mailbox has confirmed it, or start again after failed copies."""
+    address = _copy_address(request, db, address_id)
+    before = address.copy_state
+    try:
+        mail_copies.resume(db, address)
+        mail_copies.refresh(db, address)
+    except mail_copies.CloudflareError as exc:
+        raise _cloudflare_problem(request, exc) from None
+    if address.copy_state != before:
+        mail_copies.request_sync()
+    return _address_view(db, address)
+
+
+@router.delete("/mail-address/{address_id}/copy", summary="Send no more copies")
+@require_login
+def stop_copy(request: Request, address_id: int, db: DbSession) -> dict[str, Any]:
+    """Stop the copies. The mailbox is also removed at Cloudflare when nothing else uses it."""
+    address = _address(db, address_id, _owner(request))
+    mail_copies.stop_copy(db, address)
+    mail_copies.request_sync()
+    return _address_view(db, address)
 
 
 @router.post("/mail-address/mails/{mail_id}/decision", summary="Decide about a waiting mail")

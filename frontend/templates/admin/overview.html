@@ -72,6 +72,7 @@
           ("failing_credentials", "/admin/credentials", "fas fa-key"),
           ("splits_to_review", "/files/splits", "fas fa-scissors"),
           ("documents_to_review", "/files", "fas fa-user-check"),
+          ("mail_copy_destinations", "https://dash.cloudflare.com/?to=/:account/email-service/routing", "fas fa-share-from-square"),
         ] %}
         <li x-show="attention && attention.{{ key }} > 0" x-cloak>
           <a href="{{ href }}" class="flex items-center gap-3 py-2 text-sm text-gray-700 hover:text-indigo-700">
