@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.72 (2026-12-24)
+
+### Features
+
+- **matters**: Link letters of the same matter by their reference numbers
+  ([#1975](https://github.com/christianlouis/DocuElevate/pull/1975),
+  [`ebd365d`](https://github.com/christianlouis/DocuElevate/commit/ebd365d1391d81cbf31800fe385b0fc0e860ce38))
+
+
 ## v0.276.71 (2026-12-24)
 
 ### Features
