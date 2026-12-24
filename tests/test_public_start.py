@@ -105,18 +105,19 @@ def test_own_ai_key_needs_its_switch(client, hosted):
 def test_german_page_has_no_english_text(client, hosted):
     for name in ("allow_local_signup", "demo_mode", "tribe_billing_enabled", "ai_byok_enabled"):
         hosted.setattr(settings, name, True)
+    hosted.setattr(settings, "feature_tax_and_deadlines", True)
     hosted.setattr(settings, "stripe_secret_key", "sk_test_x")
-    page = _main(_visit(client, "de"))
+    page = _main(_visit(client, "de")) + _main(client.get("/self-employed", headers={"Accept-Language": "de"}).text)
     english, german = (
         {
             key: value
             for key, value in json.loads((TRANSLATIONS / f"{locale}.json").read_text(encoding="utf-8")).items()
-            if key.startswith("front.")
+            if key.startswith(("front.", "self_employed."))
         }
         for locale in ("en", "de")
     )
     assert english.keys() == german.keys()
-    assert "front." not in page  # no untranslated key
+    assert "front." not in page and "self_employed." not in page  # no untranslated key
     for key, text in english.items():
         assert german[key] != text, key
         assert text.split("{")[0] not in page, key
@@ -129,3 +130,18 @@ def test_signed_in_people_and_single_user_mode_get_the_task_cards(client, hosted
         page = client.get("/").text
     assert 'id="start-tasks"' in page
     assert "front-heading" not in page
+
+
+@pytest.mark.integration
+def test_self_employed_page_exists_only_with_the_tax_pages(client, hosted):
+    hosted.setattr(settings, "feature_tax_and_deadlines", False)
+    assert client.get("/self-employed").status_code == 404
+    assert "/self-employed" not in _visit(client)
+    hosted.setattr(settings, "feature_tax_and_deadlines", True)
+    assert 'href="/self-employed"' in _visit(client)
+    page = client.get("/self-employed", headers={"Accept-Language": "en"})
+    assert page.status_code == 200
+    assert "It does no bookkeeping" in page.text
+    assert "not yet checked with a real import" in page.text
+    hosted.setattr(settings, "home_mode", True)
+    assert client.get("/self-employed").status_code == 404
