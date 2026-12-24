@@ -6038,7 +6038,7 @@
   "mail_address.copy_hint": "Ohne Kopie verpasst du Versandmeldungen und Mails zum Zurücksetzen deines Passworts von diesen Shops.",
   "mail_address.copy_email": "Kopie schicken an",
   "mail_address.copy_start": "Kopien schicken",
-  "mail_address.copy_pending": "Noch nicht bestätigt. Cloudflare hat eine Mail an {email} geschickt. Öffne sie und klicke auf den Link darin. Sie kommt von Cloudflare, nicht von DocuElevate, und liegt vielleicht im Spam-Ordner.",
+  "mail_address.copy_pending": "Noch nicht bestätigt. Cloudflare hat eine Mail an {email} geschickt. Öffne sie und klicke auf den Link darin. Die Mail kommt von Cloudflare, nicht von DocuElevate, und liegt vielleicht im Spam-Ordner.",
   "mail_address.copy_verified": "Eine Kopie jeder Mail geht an {email}.",
   "mail_address.copy_paused": "Dein Postfach {email} hat mehrere Kopien hintereinander abgelehnt, deshalb gibt es gerade keine mehr. Deine Dokumente kommen weiter an.",
   "mail_address.copy_check": "Ich habe auf den Link geklickt",
