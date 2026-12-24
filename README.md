@@ -37,7 +37,8 @@ It is not another archive. It does the work that comes before one.
   in that person's own folder. The people who share documents form a *Tribe*; private documents stay private, even from
   its admins.
 - **Self-employed people with a box of receipts.** Receipts and statements become a sorted folder that a tax adviser
-  can use. DocuElevate prepares the documents. It does no bookkeeping and gives no tax advice.
+  can use. DocuElevate prepares the documents. It does no bookkeeping and gives no tax advice. Start with
+  [your first month](docs/howto/FirstMonthSelfEmployed.md).
 - **People who run their own archive or AI agents.** One intake in front of
   [Paperless-ngx](docs/howto/PaperlessCompanion.md), a second brain or an agent.
 
