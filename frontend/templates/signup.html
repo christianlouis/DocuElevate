@@ -44,7 +44,7 @@
                         style="min-height:44px">{{ _("onboarding.continue") }}</button>
             </form>
             {% else %}
-            {% if recommended %}<p class="mb-4 rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">{{ _("referral.signup_note") }}</p>{% endif %}
+            {% if recommended %}<p class="mb-4 rounded border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">{{ _("referral.signup_note", days=recommended_days) }}</p>{% endif %}
             <div x-data="signupForm">
                 <div x-show="error"
                      x-cloak

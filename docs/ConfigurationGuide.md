@@ -42,7 +42,7 @@ operations remain at-least-once: an ambiguous provider result is not an exactly-
 | `DEPLOYMENT_LABEL`     | Optional label shown during onboarding so users can distinguish installations. | *(empty)* |
 | `DEFAULT_STORAGE_PATH` | Default folder suggested for newly configured sources and destinations. Give non-production deployments a clearly separated path. | `/DocuElevate` |
 | `ALLOW_FILE_DELETE`    | Enable file deletion in the web interface (`true`/`false`). | `true`                      |
-| `TRASH_RETENTION_DAYS` | Days a deleted document stays in the trash and can be restored; then the daily purge removes it for good. | `30` |
+| `TRASH_RETENTION_DAYS` | Days a deleted document stays in the trash and can be restored; then the daily purge removes it for good, together with its files in `WORKDIR`. | `30` |
 | `FACTORY_RESET_ON_STARTUP` | Wipe all user data on every startup (demo/testing). | `false` |
 | `ENABLE_FACTORY_RESET` | Show the System Reset page in the admin UI.         | `false` |
 
@@ -811,7 +811,7 @@ default overage buffer applied across all plans.
 | **Variable**                     | **Description**                                                                                                                                                                                                     | **Default** |
 |----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
 | `TRIBE_BILLING_ENABLED` | Packages per Tribe: plan, seats and document limit belong to the Tribe instead of the single account, and new accounts start with a trial. Tribes without a package are not affected. Needs `MULTI_USER_ENABLED`. See [Subscription Tiers](SubscriptionTiers.md#packages-per-tribe). | `false` |
-| `REFERRAL_PROGRAM_ENABLED` | People get a link to recommend DocuElevate (**Account → Recommend DocuElevate**). When somebody who signed up through it pays for a plan, the Tribe of the person who recommended gets one month free. Needs `TRIBE_BILLING_ENABLED`. See [Recommend DocuElevate](howto/RecommendDocuElevate.md). | `false` |
+| `REFERRAL_PROGRAM_ENABLED` | People get a link to recommend DocuElevate (**Account → Recommend DocuElevate**). When somebody who signed up through it pays for a plan, the Tribe of the person who recommended gets one month free. The new person gets a 45-day trial and, when paying by the year, 12 months for the price of 11. Needs `TRIBE_BILLING_ENABLED`. See [Recommend DocuElevate](howto/RecommendDocuElevate.md). | `false` |
 | `FAIR_USE_MONTHS` | Months (3 to 6) over which the documents of a Tribe are averaged for the fair-use check, so a single busy month never counts as overuse. | `3` |
 | `USAGE_AI_PRICES` | EUR per million tokens per model for the cost estimate on `/admin/usage`, as a JSON object, e.g. `{"gpt-6-luna": {"input": 0.1, "output": 0.4}}`. Use the model names as they are configured in DocuElevate (with a gateway: its alias), also for the embedding model with `"output": 0`. A model without an entry counts as unknown, not as free. | *(empty)* |
 | `USAGE_OCR_PRICES` | EUR per 1,000 pages per cloud OCR provider (`azure`, `mistral`, `google_docai`, `aws_textract`), e.g. `{"azure": 1.4}`. A provider without an entry counts as unknown. Local engines cost nothing. | *(empty)* |

@@ -866,6 +866,10 @@ def delete_from_trash(request: Request, body: TrashSelection, db: DbSession) -> 
     record_change(
         db, request, action="document.delete", resource_type="document", details={"count": len(deleted), "ids": deleted}
     )
+    if len(deleted) != len(records):
+        raise HTTPException(
+            status_code=500, detail="Some files could not be removed; their documents stay in the trash"
+        )
     return {"status": "success", "deleted_ids": deleted}
 
 

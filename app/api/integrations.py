@@ -520,13 +520,22 @@ def _checked_projects(
 
 def _validate_mail_destination(integration_type: str, config: dict[str, Any] | None) -> None:
     """Refuse an unusable recipient address and, for a receipt inbox (#1649), an unusable name pattern."""
-    from app.utils.receipt_inbox import PATTERN_KEY, is_receipt_inbox, valid_recipient, validate_pattern
+    from app.utils.receipt_inbox import (
+        PATTERN_KEY,
+        PROGRAM_KEY,
+        is_receipt_inbox,
+        valid_program,
+        valid_recipient,
+        validate_pattern,
+    )
 
     if integration_type != IntegrationType.EMAIL or not config:
         return
     recipient = config.get("recipient")
     if (recipient or is_receipt_inbox(config)) and not valid_recipient(recipient):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter one valid recipient address")
+    if not valid_program(config.get(PROGRAM_KEY)):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown receipt_program")
     if is_receipt_inbox(config) and config.get(PATTERN_KEY) is not None:
         error = validate_pattern(config.get(PATTERN_KEY))
         if error:
