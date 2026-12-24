@@ -3335,6 +3335,7 @@ Session logins are not affected.
 | `profile:write` | `PUT /api/account/context`, `PUT /api/onboarding/interview` |
 | `questions:write` | `GET`, `POST /api/agent-questions` |
 | `questions:answer` | `POST /api/attention/items/{id}/answer`: answers the open questions of the token's owner (#1589). A token that also has `questions:write` cannot answer questions of assistants |
+| `payments:read` | `GET /api/payments/{year}/missing`: date, amount and payee of business payments without a receipt. The other payment routes stay closed |
 | `profile:read_secrets` | reserved; opens no route yet |
 | `upload` | `POST /api/ui-upload`, `/api/uploads/…`, `/api/automation/actions/upload`, `PUT /api/receipt-months/{month}/accounts/{id}` (say which account an uploaded statement is for) |
 | `*` | everything |
@@ -4519,6 +4520,9 @@ Only the caller's own bank lines and own documents; everything else is `404`.
 - `GET /api/payments/{year}?month=1-12` returns `suggested`, `missing` (business accounts), `unpaid`, `matched`,
   `not_needed` and a `summary` with the counts. A matched or suggested payment has `documents` and a `rule`
   (`reference`, `iban`, `similar`, `sum`, `user`).
+- `GET /api/payments/{year}/missing?month=1-12&limit=100&offset=0` returns only date, amount and payee of the
+  payments in `missing`, with `total`, `next_offset` and `waiting_for_user` (payments whose suggested receipt waits
+  for a yes). It is the only one of these routes a limited token can call, with the scope `payments:read`.
 - `POST /api/payments/match` compares again (`202`).
 - `GET /api/payments/lines/{id}/candidates` lists up to 10 documents that could belong to a payment.
 - `POST /api/payments/lines/{id}/links` with `{"file_ids": [1]}` (up to 5) links by hand; `/accept` says yes to the

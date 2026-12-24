@@ -33,6 +33,9 @@ There are two ways to give an AI assistant access to your documents:
       deliveries again and mark deadlines as done. This takes effect at once.
     - **Read and fill in my context profile:** what you noted for assistants under **Account → Context for
       agents**, and your answers to the guided setup. Your calendar address stays hidden.
+    - **See which payments lack a receipt:** date, amount and payee of payments from your business accounts that
+      have [no receipt yet](howto/PaymentsAndReceipts.md). Your other payments, balances and account numbers stay
+      hidden, and it cannot link a receipt.
 
 A connection keeps exactly what you allowed. To allow more, disconnect the assistant and connect it again. If the
 boxes are missing on the page, remove the connector in the assistant and add it anew.
@@ -51,6 +54,7 @@ after 90 days without use and after one year at the latest.
 | `similar_documents` | Finds documents with a text close to that of one document | `read_fulltext` |
 | `list_values` | Lists senders, recipients, types or tags with counts, for all documents or those of one query | `read` |
 | `list_tax_items` | Tax entries by year, category and project | `tax:read` |
+| `list_payments_without_receipt` | Business payments of a year or month that lack a receipt: date, amount, payee | `payments:read` |
 | `list_tasks` | What waits for you: checks, split proposals, assignments, failed deliveries, dates | `read` |
 | `list_upcoming` | Open deadlines and payments, soonest first | `read` |
 | `ask_user`, `list_answers` | Asks you a question and reads the answer later, see below | `questions:write` |
