@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "167_outgoing_webhook_calls"
-down_revision = "165_mailbox_collect"
+down_revision = "166_second_factor"
 branch_labels = None
 depends_on = None
 
