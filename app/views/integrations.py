@@ -12,6 +12,7 @@ from app.services.cloud_folders import SIGN_IN_PAGES, folder_provider
 from app.services.trial_journey import way_back
 from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
 from app.utils.i18n import detect_language, translate
+from app.utils.receipt_inbox import program_presets
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
@@ -102,6 +103,7 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
             "integrations_dashboard.html",
             {
                 "request": request,
+                "receipt_programs": program_presets(),
                 "dest_count": dest_count,
                 "src_count": src_count,
                 "max_destinations": max_destinations,

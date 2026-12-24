@@ -744,7 +744,7 @@
             <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.email_settings") }}</p>
             <div>
               <label for="email-to" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.recipient_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="email-to" type="email" x-model="form.config.recipient" placeholder="archive@example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+              <input id="email-to" type="email" x-model="form.config.recipient" :placeholder="receiptProgram()?.recipient_example || 'archive@example.com'" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
             </div>
             <!-- Receipt inbox preset (#1649) -->
             <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-2">
@@ -752,13 +752,22 @@
                 <input type="checkbox" :checked="form.config.receipt_inbox === true" @change="setReceiptInbox($event.target.checked)" />
                 {{ _("integrations.receipt_inbox_label") }}
               </label>
-              <p class="text-xs text-gray-500 dark:text-gray-400">
-                {{ _("integrations.receipt_inbox_where") }}
-                <a href="https://www.buhl.de/steuer/so-funktionierts/steuer-box/" target="_blank" rel="noopener noreferrer" class="underline">WISO Steuer-Box</a>,
-                <a href="https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten" target="_blank" rel="noopener noreferrer" class="underline">Lexware Office</a>
-              </p>
               <template x-if="form.config.receipt_inbox === true">
                 <div class="space-y-2">
+                  <label for="receipt-program" class="block text-sm">{{ _("integrations.receipt_program_label") }}</label>
+                  <select id="receipt-program" :value="form.config.receipt_program || ''" @change="setReceiptProgram($event.target.value)" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700">
+                    <option value="">{{ _("integrations.receipt_program_other") }}</option>
+                    {% for program in receipt_programs %}
+                    <option value="{{ program.key }}" :selected="form.config.receipt_program === '{{ program.key }}'">{{ program.label }}</option>
+                    {% endfor %}
+                  </select>
+                  <p class="text-xs text-gray-500 dark:text-gray-400" x-show="!form.config.receipt_program">{{ _("integrations.receipt_program_hint_other") }}</p>
+                  {% for program in receipt_programs %}
+                  <p class="text-xs text-gray-500 dark:text-gray-400" x-show="form.config.receipt_program === '{{ program.key }}'">
+                    {{ _(program.hint_key) }}
+                    <a href="{{ program.help_url }}" target="_blank" rel="noopener noreferrer" class="underline">{{ _("integrations.receipt_program_help", program=program.label) }}</a>
+                  </p>
+                  {% endfor %}
                   <label for="receipt-pattern" class="block text-sm">{{ _("integrations.receipt_inbox_pattern") }}</label>
                   <input id="receipt-pattern" type="text" x-model="form.config.attachment_name" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md text-sm dark:bg-gray-700" />
                   <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.receipt_inbox_pattern_help") }}</p>
@@ -784,6 +793,30 @@
                   </template>
                 </div>
               </template>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <label for="email-host" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.mail_server_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                <input id="email-host" type="text" x-model="form.config.host" placeholder="smtp.example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+              </div>
+              <div>
+                <label for="email-port" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.port_label") }}</label>
+                <input id="email-port" type="number" x-model.number="form.config.port" min="1" max="65535" placeholder="587" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.mail_server_hint") }}</p>
+            <div>
+              <label for="email-from" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.mail_sender_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="email-from" type="email" x-model="form.config.sender" placeholder="me@example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+            </div>
+            <!-- The stored sign-in is replaced as a pair, so one half alone is never sent. -->
+            <div>
+              <label for="email-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }}</label>
+              <input id="email-user" type="text" autocomplete="off" x-model="form.credentials.username" :required="Boolean(form.credentials.password)" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+            </div>
+            <div>
+              <label for="email-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }}</label>
+              <input id="email-pass" type="password" autocomplete="new-password" x-model="form.credentials.password" :required="Boolean(form.credentials.username)" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
           </div>
         </template>
@@ -1604,6 +1637,7 @@ function integrationsDashboard() {
   const SIDECAR_TYPES = ['DROPBOX', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'RCLONE', 'ICLOUD', 'S3', 'ONEDRIVE', 'SHAREPOINT'];
   // Default attachment name of a receipt inbox (#1649).
   const RECEIPT_PATTERN = '{date}_{sender}_{amount}_{category}.pdf';
+  const RECEIPT_PROGRAMS = {{ receipt_programs | tojson }};
   const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
@@ -1924,8 +1958,8 @@ function integrationsDashboard() {
         }[this.form.integration_type];
         this.form.credentials = {};
       } else if (this.form.integration_type === 'EMAIL') {
-        this.form.config = { recipient: '', size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
-        this.form.credentials = {};
+        this.form.config = { recipient: '', host: '', port: 587, sender: '', use_tls: true, size_policy: 'stop', optimize_pdf: false, shrink_pdf: false, size_policy_overrides: {} };
+        this.form.credentials = { username: '', password: '' };
       } else if (this.form.integration_type === 'WATCH_FOLDER') {
         this.form.config = { source_type: 'local', folder_path: DEFAULT_STORAGE_PATH, preserve_source_files: true, delete_after_process: false };
         this.form.credentials = {};
@@ -2212,6 +2246,31 @@ function integrationsDashboard() {
     setReceiptInbox(on) {
       this.form.config.receipt_inbox = on;
       if (on && !this.form.config.attachment_name) this.form.config.attachment_name = RECEIPT_PATTERN;
+      if (!on) this.setReceiptProgram('');
+    },
+
+    receiptProgram(key = this.form.config.receipt_program) {
+      return RECEIPT_PROGRAMS.find((program) => program.key === key);
+    },
+
+    // Fills in what is the same for every customer of a program. Only values of the program chosen before are replaced.
+    setReceiptProgram(key) {
+      const config = this.form.config;
+      const before = this.receiptProgram();
+      const program = this.receiptProgram(key);
+      if (before?.recipient && config.recipient === before.recipient) config.recipient = '';
+      if (before?.max_message_size_bytes && config.max_message_size_bytes === before.max_message_size_bytes) config.max_message_size_bytes = null;
+      if (!this.form.name || this.form.name === before?.label) this.form.name = program?.label || '';
+      if (!program) {
+        delete config.receipt_program;
+        return;
+      }
+      config.receipt_program = key;
+      if (program.recipient) config.recipient = program.recipient;
+      if (program.max_message_size_bytes) {
+        config.max_message_size_bytes = program.max_message_size_bytes;
+        config.shrink_pdf = true;
+      }
     },
 
     receiptPlanText() {

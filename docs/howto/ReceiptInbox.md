@@ -1,6 +1,7 @@
 # Send receipts to your tax software
 
-Tax and accounting tools such as **WISO Steuer (Steuer-Box)** and **Lexware Office** give you a mail address for receipts.
+Tax and accounting tools such as **WISO Steuer (Steuer-Box)**, **Lexware Office**, **sevdesk**, **FastBill** and
+**BuchhaltungsButler** take receipts by mail.
 DocuElevate can send your confirmed tax receipts there, one mail per document, with a file name that tells what it is.
 
 ## How it works
@@ -14,14 +15,26 @@ DocuElevate can send your confirmed tax receipts there, one mail per document, w
 
 ## Set it up
 
-1. Find the receipt address of your tool:
-   - WISO Steuer: [Steuer-Box](https://www.buhl.de/steuer/so-funktionierts/steuer-box/) (mail forwarding).
-   - Lexware Office: [Belegempfang per E-Mail](https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten).
-     Lexware only accepts mail from sender addresses you registered there, so register the sender address of the mail
-     destination first.
-2. Go to **Integrations**, add a destination of type **Email**, enter your SMTP server and the receipt address as
-   recipient. The recipient must be one plain address.
-3. Tick **Receipt inbox** and, if you like, change the attachment name.
+1. Go to **Integrations** and add a destination of type **Email**.
+2. Tick **Receipt inbox** and choose your **program**. The form shows what this program needs and links to its
+   instructions. For any program that is not in the list, choose **Another program**.
+3. Enter the receipt address as recipient. It must be one plain address.
+4. Enter the outgoing mail server (SMTP) of your mail provider, the sender address and the sign-in. The connection uses
+   STARTTLS, usually on port 587. Port 465 does not work.
+5. If you like, change the attachment name. Save.
+6. Confirm the tax entry of **one** document and check that it arrives in your program. A program that does not know the
+   sender may drop the mail without telling anybody; DocuElevate then still shows it as sent.
+
+| Program | Receipt address | Sender address | Good to know |
+|---|---|---|---|
+| [WISO Steuer-Box](https://www.buhl.de/steuer/so-funktionierts/steuer-box/) | your own address | | |
+| [Lexware Office](https://help.lexware.de/de-form/articles/617012-automatischen-belegempfang-per-e-mail-einrichten) | your own address | register it in Lexware Office first | |
+| [sevdesk](https://hilfe.sevdesk.de/de/articles/9453113-belege-erfassen) | `autobox@sevdesk.email` for everybody, filled in for you | must be the address stored in sevdesk under Einstellungen, Benutzer | needs the plan Buchhaltung or higher; receipts arrive as drafts |
+| [FastBill](https://support.fastbill.com/hc/de/articles/225474647-Belege-erfassen) | your FastBill inbox, under Einstellungen, Übersicht | | from the Pro plan on; can take up to 10 minutes to show up |
+| [BuchhaltungsButler](https://wissen.buchhaltungsbutler.de/hc/de/articles/11443147763101-Belege-hochladen-und-verarbeiten) | the address for **incoming** receipts, under Einstellungen, Belegübertragung | add it there as an authorised address | files up to 10 MB: DocuElevate makes larger PDFs smaller, and reports a failed delivery if that is not enough; text recognition there only up to three pages |
+
+As stated by the providers on 2026-12-24. The delivery to sevdesk, FastBill and BuchhaltungsButler has not been tried with
+a real account yet.
 
 ## Attachment name
 

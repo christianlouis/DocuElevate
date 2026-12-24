@@ -4523,7 +4523,8 @@ The check is deterministic (no AI). Strong signals: a name, alias or household l
 A mail destination (`integration_type: EMAIL`) with `"receipt_inbox": true` in its config sends only documents with a
 confirmed tax entry, once per document, when the entry is confirmed. `attachment_name` sets the file name pattern
 (placeholders `{date}`, `{sender}`, `{amount}`, `{category}`, `{year}`, `{title}`; `400` for others). Saving a mail
-destination refuses a recipient that is not one plain address (`400`).
+destination refuses a recipient that is not one plain address (`400`). `receipt_program` (optional: `wiso`, `lexware`,
+`sevdesk`, `fastbill`, `buchhaltungsbutler`; `400` for others) only tells the form which hints to show.
 
 `POST /api/integrations/{id}/receipt-inbox/send-year` with `{"year": 2026, "apply": false}` lists the caller's own
 documents with a confirmed entry for that year that this inbox has not received yet (at most 500); `"apply": true`
