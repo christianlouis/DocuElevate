@@ -20,6 +20,7 @@
   {% endfor %}
 </ol>
 {% endif %}
+{% if effect %}<p>{{ _("answer_link.effect_split", effect=effect) }}</p>{% endif %}
 <form method="post" action="/a/{{ token }}">
   {{ form.csrf(proof) }}
   {% for answer in answers %}
@@ -44,7 +45,7 @@
   {{ form.csrf(proof) }}
   <button type="submit" class="outline">{{ _("answer_link.undo") }}</button>
 </form>
-<p class="hint">{{ _("answer_link.undo_hint") }}</p>
+<p class="hint">{{ _("answer_link.undo_hint_split" if splitting else "answer_link.undo_hint") }}</p>
 {% endif %}
 
 {% elif state == "mail_stop" %}

@@ -14,8 +14,17 @@ from app.middleware.audit_log import get_client_ip
 from app.middleware.rate_limit import require_answer_link_rate_limit
 from app.models import AttentionAnswerLink, AttentionItem, DocumentFact, FileRecord, UserProfile
 from app.utils import answer_links, calendar_answers, notification_plan
-from app.utils.attention_items import OPEN_WEB, AttentionError, describe, is_sensitive, later_options, web_url
+from app.utils.attention_items import (
+    KIND_SPLIT,
+    OPEN_WEB,
+    AttentionError,
+    describe,
+    is_sensitive,
+    later_options,
+    web_url,
+)
 from app.utils.audit_service import record_event
+from app.utils.decision_cards import card_details
 from app.utils.i18n import detect_language, translate
 from app.utils.log_masking import install_access_log_filter
 from app.views.base import APIRouter, follow_account, get_db, settings, templates
@@ -88,6 +97,7 @@ def _question_page(
         preselected=preselected if preselected in allowed else None,
         web_url=web_url(item) if hidden or any(option["key"] == OPEN_WEB for option in options) else None,
         parts=answer_links.preview_pages(db, item),
+        effect=card_details(db, item, record, locale).consequences["correct"] if item.kind == KIND_SPLIT else None,
         problem=problem,
     )
 
@@ -196,14 +206,21 @@ def give_answer(
         )
     if done is None:
         return _closed(request)
-    item, _result, reversible = done
+    item, result, reversible = done
     locale = _locale(request, db, owner_id)
     answers = [*describe(db, item, locale)[1], *later_options(locale)]
     label = next((o["label"] for o in answers if o["key"] == answer_key), answer_key)
     _audit(db, request, "attention_answered", owner_id, item, answer_key)
     follow_account(request, db, owner_id)
     return _page(
-        request, "done", locale, token=token, proof=answer_links.csrf_proof(token), answer=label, reversible=reversible
+        request,
+        "done",
+        locale,
+        token=token,
+        proof=answer_links.csrf_proof(token),
+        answer=label,
+        reversible=reversible,
+        splitting=result.get("splitting"),
     )
 
 
