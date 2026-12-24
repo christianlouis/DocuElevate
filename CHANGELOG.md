@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.28 (2026-12-24)
+
+### Features
+
+- **payments**: Read a bank statement with AI after a click
+  ([#1891](https://github.com/christianlouis/DocuElevate/pull/1891),
+  [`295e102`](https://github.com/christianlouis/DocuElevate/commit/295e102fdc6a15dc60b0085a9f83d28576f5804a))
+
+
+## v0.276.27 (2026-12-24)
+
+### Features
+
+- **auth**: One-time emergency sign-in for the operator
+  ([#1886](https://github.com/christianlouis/DocuElevate/pull/1886),
+  [`87bf05c`](https://github.com/christianlouis/DocuElevate/commit/87bf05c1f0731e4a70c67a6230c66156f9d4a7bb))
+
+
 ## v0.276.26 (2026-12-24)
 
 ### Features
