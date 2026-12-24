@@ -662,6 +662,35 @@ def test_process_document_unknown_mime_type(db_session, tmp_path):
 
 @pytest.mark.unit
 @pytest.mark.requires_db
+def test_a_pdf_with_an_encoded_mail_name_is_not_sent_to_the_converter(db_session, tmp_path):
+    """An undecoded mail name hides the ``.pdf`` ending, so the content decides (#1604)."""
+    test_file = tmp_path / "stored.pdf?="
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    with open(test_file, "wb") as stream:
+        writer.write(stream)
+
+    with (
+        patch("app.tasks.process_document.SessionLocal") as mock_session_local,
+        patch("app.tasks.process_document.settings") as mock_settings,
+        patch("app.tasks.process_document.log_task_progress"),
+        patch("app.tasks.process_document.celery") as mock_celery,
+        patch("app.tasks.process_document.process_with_ocr") as mock_ocr,
+    ):
+        mock_settings.workdir = str(tmp_path)
+        mock_settings.enable_deduplication = False
+        mock_session_local.return_value.__enter__.return_value = db_session
+        mock_session_local.return_value.__exit__.return_value = None
+
+        result = process_document.run(str(test_file), original_filename="=?utf-8?Q?Offer.pdf?=", force_cloud_ocr=True)
+
+    assert result["status"] != "Queued for PDF conversion"
+    mock_celery.send_task.assert_not_called()
+    assert mock_ocr.delay.call_args.args[0].endswith(".pdf")
+
+
+@pytest.mark.unit
+@pytest.mark.requires_db
 def test_process_document_force_cloud_ocr(db_session, tmp_path):
     """
     Test that process_document correctly handles force_cloud_ocr flag,

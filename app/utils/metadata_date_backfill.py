@@ -47,14 +47,21 @@ def corrected_filename(filename: str, text: str | None, arrived_as: str | None =
     """Return ``(new_filename, reason)`` when the filename's date must go, else None.
 
     ``reason`` is ``"placeholder"`` for dates like ``0000-00-00`` and ``"not_in_text"`` for a real-looking date
-    whose year the document text does not contain. ``"default_date"`` is the known default that neither the text
+    whose year the document text does not contain and that *arrived_as* does not confirm either (photos, faxes
+    and statements often carry their date only in the name). ``"default_date"`` is the known default that neither the text
     nor *arrived_as*, the name of the uploaded file, confirms. ``"future"`` is a year no document can carry yet.
     Any other date is left alone when there is no text to check it against.
     """
     if has_placeholder_date(filename):
         return strip_placeholder_date(filename), "placeholder"
     iso_date = filename_date(filename)
-    if iso_date and text and text.strip() and not date_supported_by_text(iso_date, text):
+    if (
+        iso_date
+        and text
+        and text.strip()
+        and not date_supported_by_text(iso_date, text)
+        and not contains_date(iso_date, arrived_as or "")
+    ):
         return strip_unsupported_date(filename, text), "not_in_text"
     if iso_date == DEFAULT_DATE and not contains_date(iso_date, f"{text or ''}\n{arrived_as or ''}"):
         return strip_date(filename), "default_date"

@@ -273,7 +273,7 @@ def contains_date(iso_date: str, text: str) -> bool:
     d, m = rf"0?{day.day}", rf"0?{day.month}"
     names = "|".join({_MONTHS_DE[day.month - 1], _MONTHS_EN[day.month - 1], _MONTHS_EN[day.month - 1][:3]})
     patterns = (
-        rf"{day.year}[-./_ ]?{day.month:02d}[-./_ ]?{day.day:02d}",
+        rf"{day.year}[-./_: ]?{day.month:02d}[-./_: ]?{day.day:02d}",
         rf"{d}[-./_]\s?{m}[-./_]\s?{year}",
         rf"{m}/{d}/{year}",
         rf"{d}\.?(?:st|nd|rd|th)?\s+(?:{names})\.?,?\s+{day.year}",

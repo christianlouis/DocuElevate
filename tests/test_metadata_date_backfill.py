@@ -35,6 +35,20 @@ def test_the_uploaded_name_can_confirm_the_default_date():
     assert corrected_filename("2023-10-01_Foto", None, "IMG_0042.jpg") == ("Foto", "default_date")
 
 
+@pytest.mark.parametrize(
+    ("filename", "arrived_as"),
+    [
+        ("2004-05-27_Rheumakuren", "FAX from +49 30 1234 at 2004:05:27 10:59:53.pdf"),
+        ("2024-11-10_Foto", "2024-11-10 14.41.58.jpg"),
+        ("2017-09-20_Angebot", "Angebot_20.09.2017.pdf"),
+        ("2015-02-23_Bordkarte", "SN_2624_20150223.pdf"),
+    ],
+)
+def test_the_uploaded_name_can_confirm_a_date_the_text_lacks(filename, arrived_as):
+    assert corrected_filename(filename, "Text ohne Datum", arrived_as) is None
+    assert corrected_filename(filename, "Text ohne Datum", "scan.pdf") == (filename[11:], "not_in_text")
+
+
 def _add(db, idx, metadata, text):
     record = FileRecord(
         filehash=f"h{idx}",
