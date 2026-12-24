@@ -19,6 +19,8 @@ READ_SENSITIVE = "read_sensitive"
 #: Answer open questions for the token's owner, e.g. from a home-made channel (#1589).
 QUESTIONS_ANSWER = "questions:answer"
 QUESTIONS_WRITE = "questions:write"
+#: Date, amount and payee of business payments that lack a receipt, nothing else of the bank lines (#1805).
+PAYMENTS_READ = "payments:read"
 SCOPES = (
     "read",
     "read_fulltext",
@@ -28,6 +30,7 @@ SCOPES = (
     "profile:read",
     "profile:write",
     "profile:read_secrets",
+    PAYMENTS_READ,
     QUESTIONS_WRITE,
     QUESTIONS_ANSWER,
     "upload",
@@ -70,6 +73,8 @@ ROUTE_SCOPES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("GET", r"/api/tax-folder", "tax:read"),
         ("POST", _FILE + r"/tax-items", "tax:write"),
         ("PATCH", r"/api/tax-items/\d+", "tax:write"),
+        # payments without a receipt; the other lists and everything that changes something stay closed
+        ("GET", r"/api/payments/\d{4}/missing", PAYMENTS_READ),
         # profile
         ("GET", r"/api/account/context", "profile:read"),
         ("GET", r"/api/financial-accounts", "profile:read"),

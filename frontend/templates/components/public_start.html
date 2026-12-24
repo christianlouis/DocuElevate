@@ -57,6 +57,10 @@
     </dl>
   </section>
 
+  {% if public_start.self_employed %}
+  <p id="front-self-employed" class="mt-10 text-lg"><a href="/self-employed" class="text-blue-600 underline dark:text-blue-400">{{ _("front.self_employed") }}</a></p>
+  {% endif %}
+
   {% if public_start.plans %}
   <section id="front-prices" class="mt-16" aria-labelledby="front-prices-heading">
     <h2 id="front-prices-heading" class="mb-6 text-2xl font-bold text-gray-900">{{ _("front.prices_heading") }}</h2>
