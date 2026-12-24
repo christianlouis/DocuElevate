@@ -112,6 +112,20 @@ def test_one_mail_a_day_with_working_links(client: TestClient, db: Session, out)
     assert (first.state, second.state) == ("answered", "open")
 
 
+def test_the_mail_counts_every_question_and_dates_come_first(db: Session, out, monkeypatch) -> None:  # noqa: F811
+    _person(db)
+    dated = _question(db)
+    dated.due_at = NOW + dt.timedelta(days=2)
+    db.commit()
+    for _ in range(3):
+        _question(db)
+    monkeypatch.setattr(visible_items, "__kwdefaults__", {"now": None, "limit": 2})
+    run_rounds(db, NOW)
+    assert "4 " in _mails(out)[0][1]
+    shown = visible_items(db, "christian", now=NOW)
+    assert len(shown) == 2 and shown[0].id == dated.id  # the oldest question, but it has a date
+
+
 def test_nothing_open_or_nothing_new_sends_nothing(db: Session, out) -> None:  # noqa: F811
     _person(db)
     assert run_rounds(db, NOW) == {"mails": 0, "pushes": 0}
