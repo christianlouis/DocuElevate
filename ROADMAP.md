@@ -270,9 +270,9 @@ Epic: #1501. Open: 1 ready, 2 blocked, 1 needs decision.
 
 ### Später
 
-Epic: #865, #863. Open: 1 in progress, 1 ready, 2 needs concept, 1 parked.
+Open: 1 in progress, 1 ready, 2 needs concept, 1 parked.
 
-#863, #865, #902, #1297, #1544, #1647, #1928
+#902, #1297, #1544, #1647, #1928
 <!-- /generated:milestones -->
 
 ## Already done
