@@ -1021,7 +1021,8 @@
       let page = 1;
       let pages = 1;
       do {
-        const params = new URLSearchParams({q: query, page: page, per_page: 100});
+        // Keyword search only: a bulk action must not touch documents that merely have a similar meaning.
+        const params = new URLSearchParams({q: query, page: page, per_page: 100, mode: 'keyword'});
         Object.keys(filters).forEach(function(key) { params.set(key, filters[key]); });
         const response = await fetch('/api/search?' + params.toString());
         if (!response.ok) throw new Error(searchI18n.selectAllFailed);
