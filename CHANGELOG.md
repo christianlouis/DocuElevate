@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.53 (2026-12-24)
+
+### Features
+
+- **attention**: Answer open questions on decision cards
+  ([#1921](https://github.com/christianlouis/DocuElevate/pull/1921),
+  [`838101b`](https://github.com/christianlouis/DocuElevate/commit/838101b0ea07a2ffab6c3ae75cefe9f38d8402a7))
+
+
 ## v0.276.52 (2026-12-24)
 
 ### Features

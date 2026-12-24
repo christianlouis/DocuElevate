@@ -34,6 +34,7 @@ from app.views.help import router as help_router  # Built-in help / How-To docs
 from app.views.imap_accounts import router as imap_accounts_router
 from app.views.integrations import router as integrations_router  # Unified integrations dashboard
 from app.views.invite import router as invite_router  # Tribe invitation page (#1594)
+from app.views.letters import router as letters_router  # Printed letters
 from app.views.license_routes import router as license_router  # Add the license router
 from app.views.login_steps import router as login_steps_router  # Second step and passkey sign-in (#1710)
 from app.views.mcp_connect import router as mcp_connect_router  # Assistants over MCP (#1560)
@@ -123,6 +124,7 @@ router.include_router(topic_folders_router)  # /account/topic-folders (#1609)
 router.include_router(context_profile_router)  # /account/context (#1579)
 router.include_router(projects_router)  # /projects (#1564)
 router.include_router(financial_accounts_router)  # /account/financial-accounts (#1629)
+router.include_router(letters_router)  # /account/letters and /files/<id>/letter
 router.include_router(demo_router)  # /demo (404 unless DEMO_MODE)
 router.include_router(tax_folder_router)  # /tax and /tax-export/<token>
 router.include_router(upcoming_router)  # What is coming up (/upcoming)

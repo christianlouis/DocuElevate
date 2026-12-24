@@ -488,3 +488,13 @@ def test_secrets_stay_out_of_logs_and_csrf_covers_only_these_pages() -> None:
         assert EMERGENCY_PATH.fullmatch(path)
     for path in ("/api/emergency-folder", "/account/emergency-folder", "/emergency/abc/other"):
         assert not EMERGENCY_PATH.fullmatch(path)
+
+
+def test_request_is_a_decision_card(client, db, person, mails):  # noqa: F811
+    contact, token = _name(client, db, mails)
+    _post(client, token, "ask")
+    db.refresh(contact)
+    html = client.get("/attention/cards?kind=emergency").text
+    assert "The emergency folder stays closed." in html
+    assert f"Opens on {folder.when(contact.opens_at, 'en')}" in html
+    assert 'href="/account/emergency-folder"' in html

@@ -251,6 +251,8 @@
     "more_on_web": "Další možnosti na webu",
     "lists": "Všechny seznamy",
     "feed_empty": "Momentálně není potřeba nic řešit.",
+    "recommended": "Doporučeno",
+    "why": "Proč: {reason}",
     "one_more": "Poté zbývá ještě jeden dotaz.",
     "many_more": "Počet dalších dotazů: {count}.",
     "later": "Později:",

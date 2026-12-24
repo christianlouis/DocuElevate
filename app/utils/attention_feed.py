@@ -32,6 +32,7 @@ from app.utils.attention_items import (
     options_of,
     web_url,
 )
+from app.utils.decision_cards import card_details
 from app.utils.document_summary import destination_label
 from app.utils.i18n import translate
 
@@ -45,14 +46,19 @@ def feed_entry(db: Session, item: AttentionItem, locale: str | None) -> dict[str
     """The item for a signed-in person, in their language.
 
     ``thumbnail`` tells whether a picture of the first page may be shown (not for private or sensitive documents),
-    ``web_only`` that the answer is given on the web page, which shows what it does to a tax entry.
+    ``web_only`` that the answer is given on the web page, which shows what it does to a tax entry. ``consequence`` of
+    every answer, ``background``, ``recommended`` and ``reason`` are what a decision card shows around the question.
     """
     question, options = describe(db, item, locale)
     record = db.get(FileRecord, item.file_id) if item.file_id else None
+    card = card_details(db, item, record, locale)
     return {
         **item_to_dict(item, locale),
         "question": question,
-        "options": options,
+        "options": [{**option, "consequence": card.consequences.get(option["key"], "")} for option in options],
+        "background": card.background,
+        "recommended": card.recommended,
+        "reason": card.reason,
         "created_at": item.created_at.isoformat() if item.created_at else None,
         "thumbnail": record is not None and not is_sensitive(record),
         "web_only": item.kind == KIND_AGENT_QUESTION and bool(context_of(item).get("tax_item_id")),

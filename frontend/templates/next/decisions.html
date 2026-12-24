@@ -1,0 +1,8 @@
+{# Decision cards in the new interface; the cards themselves are the same in both, see components/decision_cards.html. #}
+{% extends "next/_layout.html" %}
+{% block title %}{{ _("decision_cards.title") }}{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/decision-cards.css?v={{ version | urlencode }}">{% endblock %}
+{% block content %}
+<div class="page slim">{% include "components/decision_cards.html" %}</div>
+{% endblock %}
+{% block js %}<script src="/static/js/decision-cards.js?v={{ version | urlencode }}" defer></script>{% endblock %}

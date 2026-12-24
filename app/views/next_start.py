@@ -16,6 +16,7 @@ from app.utils.attention_items import (
     KIND_DELIVERY,
     KIND_EMERGENCY,
     KIND_FACT_DUE,
+    KIND_MAIL,
     KIND_REVIEW,
     KIND_SPLIT,
     visible_items,
@@ -27,6 +28,7 @@ from app.utils.start_page import attention_counts
 from app.utils.tribe_people import tribe_people
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import render_next_page
+from app.views.decisions import CARDS_PATH
 from app.views.next_ask import ASK_PATH
 from app.views.start_tasks import PAYMENTS_PATH
 
@@ -36,17 +38,23 @@ QUESTION_ORDER = (
     KIND_SPLIT,
     KIND_REVIEW,
     KIND_AGENT_QUESTION,
+    KIND_MAIL,
     KIND_FACT_DUE,
     KIND_DELIVERY,
 )
 """Kinds of questions in the order of their cards."""
 
+CARD_KINDS = frozenset({KIND_REVIEW, KIND_AGENT_QUESTION, KIND_MAIL, KIND_FACT_DUE})
+"""Kinds whose card leads to the decision cards. The others have a page that does more: names, scissors, all at once."""
+
 LETTERS_PER_COMPARTMENT = 3
 LETTERS_WHEN_ALONE = 6
 
 
-def _question_path(item: AttentionItem) -> str:
-    """Return the page that answers this kind of question."""
+def _question_path(item: AttentionItem, mobile_app: bool) -> str:
+    """Return the page that answers this kind of question. The app shows the cards itself."""
+    if item.kind in CARD_KINDS and not mobile_app:
+        return f"{CARDS_PATH}?kind={item.kind}"
     if item.kind == KIND_FACT_DUE:
         return "/upcoming" if feature_enabled("tax_and_deadlines") else f"/files/{item.file_id}"
     return {
@@ -59,7 +67,7 @@ def _question_path(item: AttentionItem) -> str:
     }.get(str(item.kind), "/")
 
 
-def _question_cards(db: Session, items: list[AttentionItem]) -> list[dict[str, Any]]:
+def _question_cards(db: Session, items: list[AttentionItem], mobile_app: bool) -> list[dict[str, Any]]:
     """Return one card per kind of question: the first letter it is about, and how many more there are."""
     first: dict[str, AttentionItem] = {}
     for item in items:
@@ -76,27 +84,26 @@ def _question_cards(db: Session, items: list[AttentionItem]) -> list[dict[str, A
     return [
         {
             "key": kind,
-            "path": _question_path(first[kind]),
+            "path": _question_path(first[kind], mobile_app),
             "file_id": first[kind].file_id,
             "title": titles.get(first[kind].file_id) or (first[kind].question if not first[kind].file_id else ""),
             "more": counts[kind] - 1,
         }
         for kind in QUESTION_ORDER
-        if kind in first
+        # Apps in use have no text for these two cards. Push, mail and the conversation tell about them.
+        if kind in first and not (mobile_app and kind in (KIND_MAIL, KIND_EMERGENCY))
     ]
 
 
 def _open_work(
     db: Session, request: Request, owner_id: str | None, mobile_app: bool
-) -> tuple[int, list[dict[str, Any]]]:
-    """Return how many things are open for the user, and the cards that lead to them."""
+) -> tuple[int, int, list[dict[str, Any]]]:
+    """Return how many things are open for the user, how many of them are decision cards, and what leads to them."""
     from app.auth import get_current_user
     from app.services.bootstrap_admin import needs_own_admin_account
 
     items = visible_items(db, owner_id)
-    cards = _question_cards(db, items)
-    if mobile_app:  # apps in use have no text for this card; push, mail and the conversation tell about it
-        cards = [card for card in cards if card["key"] != KIND_EMERGENCY]
+    cards = _question_cards(db, items, mobile_app)
     total = len(items)
     if incomplete := incomplete_letters(db, request, owner_id):
         total += len(incomplete)
@@ -131,7 +138,7 @@ def _open_work(
             add("mail_copies", paused_query(db, owner_id).count(), "/account/mail-address")
     if home_mode() and needs_own_admin_account(db, get_current_user(request)):
         add("setup", 1, "/onboarding")
-    return total, cards
+    return total, len(items), cards
 
 
 def start_context(db: Session, request: Request, name: str, *, mobile_app: bool = False) -> dict[str, Any]:
@@ -140,7 +147,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
     people = tribe_people(db, owner_id, name)
     per_person = LETTERS_WHEN_ALONE if len(people) == 1 else LETTERS_PER_COMPARTMENT
     shelf = build_shelf(db, request, people, per_person)
-    total, cards = _open_work(db, request, owner_id, mobile_app)
+    total, decisions, cards = _open_work(db, request, owner_id, mobile_app)
     return {
         "me": people[0],
         "greeting_name": name,
@@ -148,6 +155,7 @@ def start_context(db: Session, request: Request, name: str, *, mobile_app: bool 
         "letters": sum(compartment.total for compartment in shelf),
         "new_letters": sum(compartment.new for compartment in shelf),
         "open_total": total,
+        "decisions": decisions,
         "cards": cards,
     }
 

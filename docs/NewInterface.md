@@ -88,6 +88,20 @@ admin can correct and approve a member's stack; only its owner or an editor can 
 
 Recalculating a proposal and the lists of earlier decisions exist only on the classic page (`?ui=classic`).
 
+## Decision cards
+
+`/attention/cards` shows the open questions as cards, ten at a time, in both interfaces (`app/views/decisions.py`,
+`components/decision_cards.html`, `decision-cards.css` and `decision-cards.js`). `?kind=review` shows one kind only,
+`?first=<id>` puts one question first. The questions, their answers and the permission check are those of
+`app/utils/attention_items.py`; the iPhone app shows the same words.
+
+- `app/utils/decision_cards.py` adds what each answer does, what is known and, where something on record supports it, a
+  recommendation with its reason. It uses no AI. A new kind of question needs a builder there; a test checks this.
+- The browser holds an answer back for ten seconds, so that **Undo** needs nothing on the server. It sends earlier when
+  the person follows a link or leaves the page. A failed answer opens the card again.
+- Who a letter is for, stacks and failed filing keep their own pages on the start page, because these can do more. They
+  are among the cards as well.
+
 ## Question page
 
 `/attention/ask` shows one letter and one question at a time: who a letter of a shared intake is for, and what to do

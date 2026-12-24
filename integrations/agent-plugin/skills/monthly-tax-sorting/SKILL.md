@@ -91,7 +91,8 @@ Then:
 - `suggest_tax_entry` for each sure entry, with a `reason` of one sentence. To correct a suggestion that is still
   open, pass its `tax_item_id`. Entries the user decided on stay as they are.
 - `ask_user` for the rest. One thing per question, two to four answers, with date, amount and `document_ids`. Use a
-  key that stays the same next time, such as `trip-2026-11-14-lodging`.
+  key that stays the same next time, such as `trip-2026-11-14-lodging`. If something speaks for one answer, mark it
+  `recommended` and say why in `reason`; otherwise recommend nothing.
 - When the question decides about an entry, suggest the entry first, then pass its `tax_item_id` and give every answer
   its tax decision. The user's answer then settles the entry.
 - Do not put bank transactions, calendar entries or names of third parties into a question unless it cannot be

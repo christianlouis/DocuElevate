@@ -3615,6 +3615,61 @@ class OriginalCopy(Base):
     copied_at = Column(DateTime(timezone=True), nullable=False)
 
 
+class LetterAccount(Base):
+    """A person's access to a letter service that prints and posts letters. One per person.
+
+    ``credentials_encrypted`` holds a JSON object. ``live`` is off until the person switches it on: before that the
+    service only checks what it gets and prints nothing.
+    """
+
+    __tablename__ = "letter_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, unique=True, index=True)
+    provider = Column(String(20), nullable=False)
+    credentials_encrypted = Column(Text, nullable=False)
+    sender_name = Column(String(80), nullable=False)
+    sender_street = Column(String(80), nullable=False)
+    sender_zip = Column(String(20), nullable=False)
+    sender_city = Column(String(80), nullable=False)
+    live = Column(Boolean, nullable=False, default=False, server_default=sa_false())
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class SentLetter(Base):
+    """One letter: shown with its price first (``prepared``), and handed to the service only after a confirmation.
+
+    ``reference`` goes along to the service. It finds the letter again when the answer to the upload got lost.
+    """
+
+    __tablename__ = "sent_letters"
+
+    id = Column(Integer, primary_key=True, index=True)
+    owner_id = Column(String, nullable=False, index=True)
+    file_id = Column(Integer, ForeignKey(_FILES_ID_FK, ondelete="SET NULL"), nullable=True, index=True)
+    title = Column(String(300), nullable=False)
+    provider = Column(String(20), nullable=False)
+    provider_id = Column(String(40), nullable=True)
+    reference = Column(String(40), nullable=False, unique=True)
+    #: prepared, sending, unclear, accepted, held, sent, cancelled, failed or checked (a test, nothing was printed)
+    status = Column(String(12), nullable=False, default="prepared", server_default="prepared", index=True)
+    is_test = Column(Boolean, nullable=False)
+    #: JSON: recipient and print options as confirmed by the person.
+    options = Column(Text, nullable=False)
+    pages = Column(Integer, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    #: What the service quoted before sending, and what it charged including VAT.
+    quoted_cents = Column(Integer, nullable=True)
+    charged_cents = Column(Integer, nullable=True)
+    error = Column(String(40), nullable=True)
+    tracking_code = Column(String(40), nullable=True)
+    tracking_status = Column(String(300), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False)
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    checked_at = Column(DateTime(timezone=True), nullable=True)
+
+
 class ArchiveSortItem(Base):
     """One file of an archive sort run: copy *source_path* to *target_path*; the original is never touched."""
 

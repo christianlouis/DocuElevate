@@ -881,6 +881,9 @@ Items that were open before this existed are created by the Celery task
 person and of the Tribes they administer. Each item has `id`, `kind`, `file_id`, `question`,
 `options` (`key`, `label`), `later` (`key`, `label`), `agent_may_answer`, `due_at`, `state`, `url` and
 `still_open_since` (set once an unanswered question came back). Texts come in the reader's language.
+For a decision card each option also has `consequence` (one sentence about what the answer does), and the item has
+`background` (what is known, such as sender and date), `recommended` (the `key` of one option or `null`) and `reason`
+(set whenever `recommended` is).
 `thumbnail` tells whether a picture of the document may be shown (not for private documents and those from protection
 level D1 on), `web_only` that the answer is given on the web page. `order=oldest` sorts by age instead of due date,
 `first=<id>` puts one question before all others, `limit` shortens the list; `total` always counts all of them.
@@ -939,7 +942,9 @@ one-way notifiers use it; `app.utils.answer_links.issue_answer_link(db, item, re
 }
 ```
 
-Only `key`, `question` and two to four `options` are required. The answer is `201` for a new question and `200` with
+Only `key`, `question` and two to four `options` are required. An option may have a `consequence` (one
+sentence, at most 200 characters) and `"recommended": true`; at most one is recommended, together with a `reason` of the
+question. The answer is `201` for a new question and `200` with
 the existing one, including its answer, when the key was used before. With `tax_item_id` an option may carry a
 decision for that tax entry: `{"label": "Yes, for work", "tax": {"purpose": "business", "share_percent": 50}}` or
 `{"label": "No", "tax": {"counts": false}}`. It is stored when the user picks the option on the web page; no API
@@ -2242,6 +2247,21 @@ once.
 
 All of them answer 404 for another user's webhook. Payload, signature and retries:
 [Send Documents to Any Service](howto/OutgoingWebhook.md).
+
+### Printed letters
+
+Letters cost money, so these endpoints need a full sign-in or a token without limits. See
+[Send a Document as a Printed Letter](howto/SendLetters.md).
+
+- `GET`, `PUT` and `DELETE /api/letters/account`: access to LetterXpress with `username`, `apikey`, `sender` (`name`,
+  `street`, `zip`, `city`) and `live`. With `"live": false`, the default, nothing is printed. The key is never returned.
+- `POST /api/files/{id}/letters` with `recipient` (`name`, `extra`, `street`, `zip`, `city`, `country`), `cover`, `color`,
+  `duplex` and `registered` (`""`, `drop` or `hand`) returns `id`, `price_cents`, `sheets` and a picture of the first
+  page. Nothing is sent.
+- `POST /api/letters/{id}/send` sends exactly this letter, once, within one hour. Status `unclear` means that the service
+  did not answer. Do not prepare the letter again then; the state follows by itself.
+- `POST /api/letters/{id}/cancel` takes a letter back within 15 minutes.
+- `GET /api/letters` returns the latest 100 letters.
 
 ### Companion files for AI assistants
 

@@ -19,6 +19,7 @@
     <h1>{{ heading() }}</h1>
     <p>{% if letters %}{{ _("next.start.week_none") if not new_letters else (_("next.start.week_one") if new_letters == 1 else _("next.start.week_many", count=format_number_l10n(new_letters))) }}{% else %}{{ _("next.start.empty_text") }}{% endif %}</p>
     {% if not letters %}<a class="primary" href="{{ upload_path }}">{{ ui.icon("plus") }}{{ _("next.nav.add_long") }}</a>{% endif %}
+    {% if decisions > 1 %}<a class="primary" href="/attention/cards">{{ ui.icon("layers") }}{{ _("next.start.decide") }}</a>{% endif %}
   </div>
   {# Up to four people stand in one row, five and six in rows of three, more in rows of four. #}
   <ul class="shelf{% if count > 6 %} many{% endif %}{% if count == 1 %} single{% endif %}" style="--columns:{{ count if count <= 4 else (3 if count <= 6 else 4) }}">
@@ -41,7 +42,7 @@
   {% for card in cards %}
   <a class="askcard" href="{{ card.path }}">
     {% if card.file_id %}<span class="ask-paper">{{ ui.paper(card.file_id, width=120) }}<span class="seal">{{ ui.icon("question", 18) }}</span></span>
-    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
+    {% else %}<span class="symbol">{{ ui.icon({"failed": "page", "paused": "folder", "mail": "mail", "mail_copies": "page", "setup": "user"}.get(card.key, "question"), 24) }}</span>{% endif %}
     {% set more = "" if not card.more else (_("next.start.more_one") if card.more == 1 else _("next.start.more", count=format_number_l10n(card.more))) %}
     {% if card.count %}{{ ui.info(_("next.start.ask." ~ card.key), _("next.start.ask." ~ card.key ~ "_text", count=format_number_l10n(card.count), year=card.title)) }}
     {% else %}{{ ui.info(_("next.start.ask." ~ card.key), [card.title, more] | select | join(" · ")) }}{% endif %}

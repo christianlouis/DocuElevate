@@ -65,6 +65,7 @@ from app.tasks.finalize_document_storage import finalize_document_storage  # noq
 from app.tasks.imap_tasks import pull_all_inboxes  # noqa: F401
 from app.tasks.inbound_mail import process_inbound_mail, sweep_inbound_mails, sync_mail_copies  # noqa: F401
 from app.tasks.knowledge_research import cleanup_knowledge_research_jobs, run_knowledge_research  # noqa: F401
+from app.tasks.letters import refresh_letters  # noqa: F401
 from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 from app.tasks.original_copy import copy_new_originals  # noqa: F401
 
@@ -159,6 +160,12 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.bank_consents.fetch_all_bank_consents",
         "schedule": crontab(hour=5, minute=40),
         "options": {"expires": 3600},
+    },
+    # Where are the printed letters? Asks the letter service only about letters on their way.
+    "refresh-letters": {
+        "task": "app.tasks.letters.refresh_letters",
+        "schedule": crontab(minute="7,37"),
+        "options": {"expires": 1500},
     },
     # IMAP polling — always enabled because per-user IMAP integrations may
     # exist in the database even when no system-level IMAP hosts are configured.

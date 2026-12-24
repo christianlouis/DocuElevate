@@ -22,6 +22,7 @@ from typing import Any
 
 from app.views.main_nav import ADMIN_HOME_PATH, UPLOAD_PATH
 
+DECISIONS_PATH = "/attention/cards"
 SEPARATOR_SHEETS_PATH = "/account/separator-sheets"
 MAIL_ADDRESS_PATH = "/account/mail-address"
 PAYMENTS_PATH = "/payments"
@@ -165,19 +166,20 @@ START_TASKS: tuple[StartTask, ...] = (
         lambda ctx: ctx.attention_total > 0,
         _review_path,
         count=lambda ctx: ctx.attention_total,
+        secondary=("start.task.review_cards", DECISIONS_PATH),
     ),
     StartTask(
         "questions",
         "fas fa-comment-dots",
         lambda ctx: ctx.questions > 0,
-        lambda _ctx: "/attention/questions",
+        lambda _ctx: f"{DECISIONS_PATH}?kind=agent_question",
         count=lambda ctx: ctx.questions,
     ),
     StartTask(
         "mails",
         "fas fa-envelope-open-text",
         lambda ctx: ctx.mails > 0,
-        lambda _ctx: MAIL_ADDRESS_PATH,
+        lambda _ctx: f"{DECISIONS_PATH}?kind=mail",
         count=lambda ctx: ctx.mails,
     ),
     StartTask(

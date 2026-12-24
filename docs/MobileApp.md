@@ -155,7 +155,7 @@ Push notifications are delivered via the **Expo Push Notification** service, whi
 
 The *Needs you* tab asks one open question at a time, the oldest first. A tapped notification puts its question first.
 
-- Each question shows the document's title, a picture of its first page and the answers as buttons. Private documents and those from protection level D1 on have no picture.
+- Each question shows the document's title, a picture of its first page and the answers, each with one sentence about what it does. One answer may be marked *Recommended*, with the reason below. Private documents and those from protection level D1 on have no picture.
 - After an answer the app says what happened ("Done, sent again to Dropbox.") and asks the next question.
 - *Later* asks the same question again tomorrow, in 3 days or in a week.
 - Questions of assistants can also be answered in your own words. Decisions about tax entries are made on the web page, which shows what they do.
