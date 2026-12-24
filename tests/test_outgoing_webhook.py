@@ -7,7 +7,9 @@ import hashlib
 import hmac
 import importlib.util
 import json
+import threading
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -448,6 +450,36 @@ def test_redirects_are_not_followed(receiver):
     assert len(receiver.requests) == 1
 
 
+def test_a_real_server_gets_the_document_and_can_check_it(db, tmp_path, monkeypatch):
+    """Nothing is replaced here: a server on this computer receives the call."""
+    seen: list[tuple[str, Any, bytes]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_PUT(self) -> None:  # noqa: N802 - name given by the base class
+            seen.append((self.path, self.headers, self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(202)
+            self.end_headers()
+
+        def log_message(self, *args: Any) -> None:
+            """Keep the test output quiet."""
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.handle_request, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/hook?a=1"
+        monkeypatch.setattr("app.config.settings.integration_allowed_private_hosts", "127.0.0.1")
+        _deliver(_file(db, tmp_path), _webhook(db, url=url, method="PUT", file_mode="multipart"))
+    finally:
+        thread.join(timeout=5)
+        server.server_close()
+    ((path, headers, body),) = seen
+    assert path == "/hook?a=1" and headers["Authorization"] == SECRET and hook.SAMPLE_PDF in body
+    stamp, signature = (part.split("=", 1)[1] for part in headers["X-DocuElevate-Signature"].split(","))
+    assert signature == hmac.new(b"whsec_key", stamp.encode() + b"." + body, hashlib.sha256).hexdigest()
+    assert _calls(db)[0].response_status == 202
+
+
 # ---------------------------------------------------------------------------
 # Through the normal upload task
 # ---------------------------------------------------------------------------
@@ -600,6 +632,14 @@ def test_tribe_webhook_gets_only_shared_documents_of_its_tribe(db, tmp_path, rec
     if sent:
         step = db.query(FileProcessingStep).filter_by(step_name=f"tribe_webhook_{row.id}").one()
         assert step.status == "success"
+
+
+def test_tribe_webhook_is_called_once_the_document_has_its_people(db, tmp_path, queued):
+    from app.api.tribe_inbox import _deliver_now
+
+    record, row = _file(db, tmp_path, owner="ben"), _webhook(db, scope="tribe", tribe_id="fam")
+    _deliver_now(record, [])
+    queued["tribe"].assert_called_once_with(row.id, record.id)
 
 
 def test_tribe_webhook_stops_when_its_owner_is_no_longer_admin(db, tmp_path, receiver, queued):
