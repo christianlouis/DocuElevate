@@ -19,6 +19,7 @@ from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.filename_utils import sanitize_filename
 from app.utils.i18n import translate
 from app.utils.network import find_blocked_integration_host
+from app.utils.onedrive_credentials import onedrive_tenant, resolve_onedrive_app
 
 _TIMEOUT = 10
 _CHECK_LOCAL = "_check_local"
@@ -156,12 +157,13 @@ def _onedrive(cfg: _Config, creds: _Config) -> str:
     token = _text(creds, "refresh_token")
     if not token:
         return "not_authorized"
-    client_id, secret = _text(creds, "client_id"), _text(creds, "client_secret")
+    # Without app credentials this raises a ValueError, which the caller reports as "incomplete".
+    client_id, secret = resolve_onedrive_app(creds)
     folder = _text(cfg, "folder_path")
-    if not client_id or not secret or not folder:
+    if not folder:
         return "incomplete"
     response = requests.post(
-        "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        f"https://login.microsoftonline.com/{onedrive_tenant(cfg, creds)}/oauth2/v2.0/token",
         data={
             "grant_type": "refresh_token",
             "refresh_token": token,

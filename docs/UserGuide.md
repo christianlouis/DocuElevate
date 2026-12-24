@@ -428,8 +428,8 @@ Watch folders allow DocuElevate to automatically monitor directories for new fil
 #### Test a Watch Folder
 
 1. Open **Integrations** and choose **Test** on the source card, or **Test Connection** while editing a Watch Folder.
-2. If prompted to connect Dropbox, choose **Save & connect Dropbox**, authorize your account and select a folder.
-   Testing before selecting a folder checks the account only. Test again after selection to verify folder access.
+2. For Dropbox, Google Drive and OneDrive the test appears once the account is connected: choose **Save and connect**,
+   sign in and choose a folder. **Choose folder** in the list opens the same page later.
 3. If the test fails, complete missing settings, reconnect an expired account, or check the folder and its permissions.
    For an unreachable provider, check the address and network. Ask your administrator about blocked private hosts.
 

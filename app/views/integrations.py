@@ -1,5 +1,6 @@
 """User-facing view for the unified Sources & Destinations dashboard."""
 
+import json
 import logging
 
 from fastapi import HTTPException, Request, status
@@ -7,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.services.cloud_folders import SIGN_IN_PAGES, folder_provider
 from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
+from app.utils.i18n import detect_language, translate
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
@@ -121,3 +124,32 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to load integrations dashboard",
         )
+
+
+@router.get("/integrations/{integration_id}/folder")
+@require_login
+async def integration_folder_page(request: Request, integration_id: int, db: Session = Depends(get_db)):
+    """Let the person choose the folder of a connected Dropbox, Google Drive or OneDrive account (#1040)."""
+    row = (
+        db.query(UserIntegration)
+        .filter(UserIntegration.id == integration_id, UserIntegration.owner_id == get_current_owner_id(request))
+        .first()
+    )
+    try:
+        config = json.loads(row.config or "{}") if row else {}
+    except (json.JSONDecodeError, TypeError):
+        config = {}
+    provider = folder_provider(row, config) if row else None
+    if row is None or provider is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+    return templates.TemplateResponse(
+        "integration_folder.html",
+        {
+            "request": request,
+            "integration_id": row.id,
+            "integration_name": row.name,
+            "is_source": row.direction == IntegrationDirection.SOURCE,
+            "provider_name": translate(f"integrations.source_{provider}", detect_language(request)),
+            "sign_in_url": f"{SIGN_IN_PAGES[provider]}?integration_id={row.id}",
+        },
+    )

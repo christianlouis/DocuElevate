@@ -2375,54 +2375,61 @@ Get the current user's integration quota usage.
 }
 ```
 
-## Cloud Provider Folder Browser
+## Folders of Connected Cloud Accounts
 
-Browse folders in connected cloud storage providers. These endpoints are used by the OAuth callback pages to let users select a target folder after authorization.
+Browse, create and choose folders in a connected Dropbox, Google Drive or OneDrive account. This works for
+destinations and for Watch Folders with one of these sources. The server signs in with the encrypted grant stored in
+the integration; no provider token is accepted from or sent to the browser. You can only open your own integrations.
+An integration that uses someone else's account answers 403.
 
-### POST /api/dropbox/list-folders
+A folder is named by its `ref`: the path in Dropbox and OneDrive, the file ID in Google Drive. Treat it as opaque.
+The empty `ref` is the top of the account.
 
-List folders in a Dropbox account. Requires a short-lived OAuth access token obtained during the authorization flow.
+### GET /api/integrations/{id}/folders
 
-**Request (form-data):**
-
-| Field          | Type   | Required | Description                          |
-|----------------|--------|----------|--------------------------------------|
-| `access_token` | string | Yes      | Dropbox OAuth access token           |
-| `path`         | string | No       | Folder path to list (default: root)  |
-
-**Response (200):**
-```json
-{
-  "folders": [
-    { "name": "Documents", "path": "/Documents", "id": "id:abc123" },
-    { "name": "Photos", "path": "/Photos", "id": "id:def456" }
-  ],
-  "path": "/",
-  "has_more": false
-}
-```
-
-### POST /api/onedrive/list-folders
-
-List folders in a OneDrive account. Requires a short-lived OAuth access token obtained during the authorization flow.
-
-**Request (form-data):**
-
-| Field          | Type   | Required | Description                          |
-|----------------|--------|----------|--------------------------------------|
-| `access_token` | string | Yes      | Microsoft Graph access token         |
-| `path`         | string | No       | Folder path to list (default: root)  |
+| Query    | Required | Description                                                                        |
+|----------|----------|------------------------------------------------------------------------------------|
+| `folder` | No       | `ref` of the folder to open. Without it, the folder the integration uses now opens. |
 
 **Response (200):**
 ```json
 {
-  "folders": [
-    { "name": "Documents", "path": "/Documents", "id": "abc123", "child_count": 5 },
-    { "name": "Pictures", "path": "/Pictures", "id": "def456", "child_count": 12 }
-  ],
-  "path": "/"
+  "ref": "/Post/2026",
+  "path": "/Post/2026",
+  "trail": [{ "ref": "/Post", "name": "Post" }, { "ref": "/Post/2026", "name": "2026" }],
+  "folders": [{ "ref": "/Post/2026/January", "name": "January" }],
+  "truncated": false,
+  "can_create": true,
+  "own_folders_only": false
 }
 ```
+
+`own_folders_only` is true for Google Drive destinations: with the `drive.file` right, Google shows only folders that
+DocuElevate created.
+
+### POST /api/integrations/{id}/folders
+
+Create a folder: `{"parent": "/Post", "name": "Taxes"}`. Answers 201 with `ref` and `name`. An existing folder of that
+name is left alone and answers 409.
+
+### PUT /api/integrations/{id}/folder
+
+Use an existing folder: `{"folder": "/Post/2026"}`. Answers with the integration, like `PUT /api/integrations/{id}`. For a
+Dropbox source with `true_up_existing`, a new folder starts the import of what is already there.
+
+**Problems** carry a stable code: `{"detail": {"code": "expired", "message": "…"}}`.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `not_connected`, `expired` | 409 | Sign in (again) |
+| `denied` | 403 | The provider refused; sign in again and agree to the requested access |
+| `read_only` | 403 | The sign-in may only read, so no folder can be created |
+| `not_found` | 404 | The folder does not exist |
+| `name_taken` | 409 | There is already a folder with this name |
+| `invalid_name` | 422 | The name cannot be used |
+| `app` | 503 | The operator's app at the provider is not set up correctly |
+| `unreachable` | 502 | The provider does not answer |
+| `unsupported` | 400 | This integration has no folder to browse |
 
 ## Webhooks
 

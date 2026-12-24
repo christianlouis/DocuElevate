@@ -531,3 +531,12 @@ its result above everything the sender wrote.
 **Prevention:** Only the first field counts, comments and quoted text are removed before it is read, and a missing or
 unreadable result makes the mail wait. The Worker refuses plain HTTP and follows no redirects, so the secret goes to one
 host only. Tests in `test_inbound_mail.py`.
+
+## 2026-12-24 - Cloud sign-ins of personal integrations (#1040)
+**Vulnerability:** After a Dropbox or OneDrive sign-in, the answer handed a live access token to the page, which sent it
+back with every folder request, so a script on the page could have read the whole account. A OneDrive sign-in through the
+operator's app also copied the operator's client secret into the record of every person.
+**Learning:** A folder browser does not need the token in the browser: the server already holds the grant.
+**Prevention:** Folders are listed, created and chosen through `/api/integrations/{id}/folders` with the stored grant.
+The endpoints that took a token are gone. Someone else's account (#1596) is never opened. The operator's OneDrive secret
+is read from the settings at each use. Tests in `test_integration_folders.py`.

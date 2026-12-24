@@ -26,11 +26,13 @@ End users can authorize their own Google Drive integration directly from the **I
 
 1. Navigate to `/integrations` and click **+ Add Destination** (or **+ Add Source** for Watch Folder).
 2. Create a Google Drive destination integration (or a Watch Folder with `source_type = google_drive`).
-3. Click the **Authorize** button — it opens the OAuth wizard pre-loaded with your integration's configuration.
+3. Choose **Save and connect Google Drive**. The sign-in page for this integration opens.
 4. The server uses deployment-wide Google app credentials (`GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET`). The client secret never enters the browser.
 5. Click **Start Authentication Flow** and authorize access in Google.
-6. Credentials are saved automatically to your personal integration record; the page redirects back to `/integrations`.
-7. Re-authorization is available at any time via the **Re-Authorize** button.
+6. Your sign-in is saved in your personal integration record, and the page **Choose a folder** opens. Go to any subfolder and choose **Use this folder**. The folder is stored by its ID, so renaming or moving it in Google Drive changes nothing.
+7. To change the folder later, use **Choose folder** in the list. If the sign-in has expired or was withdrawn, that page leads back to it, as does **Re-Authorize**.
+
+What the page shows depends on the granted right. A source sees all your folders, including those shared with you, but cannot create one. A destination sees only folders that DocuElevate created, because `drive.file` shows nothing else: create the folder there and move it in Google Drive if you like.
 
 > **Note:** Only the user's refresh token, granted scope, and token endpoint are stored in the encrypted integration record. Provider app credentials remain deployment-managed. Access tokens are short-lived and are refreshed automatically in the API/worker when needed.
 

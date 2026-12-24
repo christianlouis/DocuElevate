@@ -323,21 +323,21 @@ def _drive_item_web_url(response: Any) -> str | None:
     return url if isinstance(url, str) else None
 
 
-def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str) -> dict[str, Any]:
+def _upload_onedrive(
+    file_path: str, cfg: dict[str, Any], creds: dict[str, Any], task_id: str, *, integration_id: int | None = None
+) -> dict[str, Any]:
     """Upload *file_path* to OneDrive using per-user MSAL credentials."""
     import urllib.parse
 
     import msal
     import requests as _requests
 
-    client_id = creds.get("client_id") or ""
-    client_secret = creds.get("client_secret") or ""
-    refresh_token = creds.get("refresh_token") or ""
-    tenant = cfg.get("tenant_id") or "common"
-    folder_path = cfg.get("folder_path") or ""
+    from app.utils.onedrive_credentials import keep_renewed_token, onedrive_tenant, resolve_onedrive_app
 
-    if not (client_id and client_secret):
-        raise ValueError("OneDrive integration is missing client_id or client_secret in credentials")
+    client_id, client_secret = resolve_onedrive_app(creds)
+    refresh_token = creds.get("refresh_token") or ""
+    tenant = onedrive_tenant(cfg, creds)
+    folder_path = (cfg.get("folder_path") or "").strip("/")
 
     scopes = ["https://graph.microsoft.com/.default"]
     msal_app = msal.ConfidentialClientApplication(
@@ -353,6 +353,8 @@ def _upload_onedrive(file_path: str, cfg: dict[str, Any], creds: dict[str, Any],
 
     if "access_token" not in token_resp:
         raise ValueError(f"OneDrive token acquisition failed: {token_resp.get('error_description', 'unknown')}")
+    if refresh_token:
+        keep_renewed_token(integration_id, refresh_token, token_resp.get("refresh_token"))
 
     access_token = token_resp["access_token"]
     filename = os.path.basename(file_path)
@@ -1709,6 +1711,8 @@ def upload_to_user_integration(
             notion_page_created = True
         elif itype in (IntegrationType.EMAIL, IntegrationType.PAPERLESS):
             result = handler(file_path, cfg, creds, task_id, file_id=file_id, integration_id=integration_id)
+        elif itype == IntegrationType.ONEDRIVE:
+            result = handler(file_path, cfg, creds, task_id, integration_id=integration_id)
         else:
             result = handler(file_path, cfg, creds, task_id)
 

@@ -1836,10 +1836,14 @@ def _scan_user_onedrive_folder(
     """
     import requests as req_lib
 
-    refresh_token = creds.get("refresh_token", "")
-    client_id = creds.get("client_id", "")
-    client_secret = creds.get("client_secret", "")
-    if not (refresh_token and client_id and client_secret):
+    from app.utils.onedrive_credentials import renew_onedrive_access, resolve_onedrive_app
+
+    try:
+        resolve_onedrive_app(creds)
+    except ValueError:
+        logger.warning("User OneDrive watch folder: credentials incomplete.")
+        return 0
+    if not creds.get("refresh_token"):
         logger.warning("User OneDrive watch folder: credentials incomplete.")
         return 0
 
@@ -1850,19 +1854,12 @@ def _scan_user_onedrive_folder(
 
     # Exchange refresh token for an access token
     try:
-        token_resp = req_lib.post(
-            "https://login.microsoftonline.com/common/oauth2/v2.0/token",
-            data={
-                "grant_type": "refresh_token",
-                "refresh_token": refresh_token,
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "scope": "https://graph.microsoft.com/.default",
-            },
+        access_token = renew_onedrive_access(
+            cfg,
+            creds,
+            integration_id=source_integration_id,
             timeout=getattr(settings, "http_request_timeout", 120),
         )
-        token_resp.raise_for_status()
-        access_token = token_resp.json()["access_token"]
     except Exception as exc:
         logger.error("User OneDrive watch folder: token exchange failed: %s", exc)
         return 0
@@ -1870,8 +1867,11 @@ def _scan_user_onedrive_folder(
     headers = {"Authorization": f"Bearer {access_token}"}
     import urllib.parse
 
-    encoded_path = urllib.parse.quote(folder_path.lstrip("/"))
-    list_url: str | None = f"https://graph.microsoft.com/v1.0/me/drive/root:/{encoded_path}:/children"
+    # "/" is the top of the account; Graph has no path address for it.
+    encoded_path = urllib.parse.quote(folder_path.strip("/"))
+    list_url: str | None = "https://graph.microsoft.com/v1.0/me/drive/root" + (
+        f":/{encoded_path}:/children" if encoded_path else "/children"
+    )
 
     count = 0
     timeout = getattr(settings, "http_request_timeout", 120)
