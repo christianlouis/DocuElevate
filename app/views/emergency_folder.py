@@ -110,6 +110,7 @@ def _status_page(request: Request, db: Session, token: str, contact: EmergencyCo
 
 
 @public_router.get("/emergency/{token}", include_in_schema=False)
+@public_router.get("/emergency/{token}/", include_in_schema=False)
 def show(token: str, request: Request, db: Session = Depends(get_db)) -> Any:
     """Show how the request stands, or the documents when this is the link to the open folder."""
     found = folder.find(db, token)
@@ -181,7 +182,8 @@ def _act(token: str, request: Request, csrf_token: str, db: Session, action: str
         done = folder.may_resend(contact) and folder.send_access(db, contact)
     if done:
         _audit(db, request, f"emergency_{action}", contact)
-    return RedirectResponse(f"/emergency/{token}", status_code=303, headers=_HEADERS)
+    # Relative to /emergency/<token>/<action>: back to the page of this link, without a value from the request.
+    return RedirectResponse("./", status_code=303, headers=_HEADERS)
 
 
 @public_router.post("/emergency/{token}/ask", include_in_schema=False)
