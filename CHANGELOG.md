@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.65 (2026-12-24)
+
+### Bug Fixes
+
+- Use known deadlines and newer documents for archive questions
+  ([#1968](https://github.com/christianlouis/DocuElevate/pull/1968),
+  [`9076281`](https://github.com/christianlouis/DocuElevate/commit/9076281a4545df1312d45855e2b1fd76d5fc658a))
+
+
 ## v0.276.64 (2026-12-24)
 
 ### Bug Fixes
