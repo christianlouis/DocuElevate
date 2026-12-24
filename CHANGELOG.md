@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.61 (2026-12-24)
+
+### Features
+
+- **mobile**: Show the own look of a Tribe and ask for the invitation code
+  ([#1962](https://github.com/christianlouis/DocuElevate/pull/1962),
+  [`ac935b4`](https://github.com/christianlouis/DocuElevate/commit/ac935b46aa336da10e75e94cba9b2f9ef6430c85))
+
+
 ## v0.276.60 (2026-12-24)
 
 ### Bug Fixes
