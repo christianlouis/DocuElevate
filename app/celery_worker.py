@@ -68,6 +68,7 @@ from app.tasks.monitor_stalled_steps import monitor_stalled_steps  # noqa: F401
 from app.tasks.original_copy import copy_new_originals  # noqa: F401
 
 # **Ensure all tasks are imported before Celery starts**
+from app.tasks.outgoing_webhook import purge_webhook_calls, send_tribe_webhook, send_waiting_webhooks  # noqa: F401
 from app.tasks.page_completeness import check_page_completeness  # noqa: F401
 from app.tasks.paperless_import import run_paperless_import  # noqa: F401
 from app.tasks.payment_matching import match_payments  # noqa: F401
@@ -266,6 +267,17 @@ celery.conf.beat_schedule = {
         "task": "app.tasks.app_welcome.send_due_app_codes",
         "schedule": crontab(minute="*/1"),
         "options": {"expires": 50},
+    },
+    # Webhook destinations (#1558) that wait until a document reached all its other destinations
+    "send-waiting-webhooks": {
+        "task": "app.tasks.outgoing_webhook.send_waiting_webhooks",
+        "schedule": crontab(minute="*/1"),
+        "options": {"expires": 50},
+    },
+    "purge-webhook-calls-daily": {
+        "task": "app.tasks.outgoing_webhook.purge_webhook_calls",
+        "schedule": crontab(hour="3", minute="40"),
+        "options": {"expires": 3600},
     },
     "purge-trash-daily": {
         "task": "app.tasks.trash_purge.purge_trash",

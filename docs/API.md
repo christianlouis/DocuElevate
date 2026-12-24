@@ -2210,6 +2210,36 @@ frequent `types` of your own documents. `config.max_protection_level` (`A`,
 `B`, `C`, `D1` or `D2`) keeps documents of stricter levels out; no level counts as D2. Unknown values answer 400. See
 [Choose What Goes to a Destination](howto/DestinationRules.md).
 
+### Outgoing webhooks
+
+`OUTGOING_WEBHOOK` calls a web address for every document. It uses the same create, update, delete and test endpoints.
+
+| Field in `config` | Values |
+|---|---|
+| `url` | `https://…`, no user name or password in it |
+| `method` | `POST` (default), `PUT`, `PATCH` |
+| `event` | `document.processed` (default) or `document.distributed` |
+| `content_type` | `application/json` (default) or `application/x-www-form-urlencoded` |
+| `template` | Payload template; empty sends every field as JSON |
+| `include_text` | Boolean, default false |
+| `file_mode`, `link_days` | `none` (default), `link`, `base64` or `multipart`; 1 to 30 days, default 7 |
+| `max_protection_level` | Default and fallback `C` |
+| `scope`, `tribe_id` | `"scope": "tribe"` for a webhook of a Tribe, only for its admins |
+
+`credentials` is `{"headers": {"Authorization": "…"}}`. On an update an empty value keeps the stored one, and a missing
+header is removed. `config.header_names` in responses lists the names. The response to a create holds `signing_key`,
+once.
+
+- `GET /api/integrations/webhook/presets` returns ready-made settings.
+- `POST /api/integrations/webhook/preview` with `{"config": {…}}` returns the payload for a sample document.
+- `GET /api/integrations/{id}/calls?limit=50` returns the latest calls, without payloads.
+- `POST /api/integrations/{id}/resend` with `{"hours": 24, "only_failed": false, "apply": false}` counts the documents;
+  with `"apply": true` it queues at most 500 of them. Returns `documents`, `queued`, `slice` and `dry_run`.
+- `POST /api/integrations/{id}/signing-key` returns a new `signing_key`; the previous one also signs for 24 hours.
+
+All of them answer 404 for another user's webhook. Payload, signature and retries:
+[Send Documents to Any Service](howto/OutgoingWebhook.md).
+
 ### Companion files for AI assistants
 
 Folder destinations (Dropbox, WebDAV, Nextcloud, FTP, SFTP, rclone, iCloud Drive, S3, OneDrive, SharePoint) take

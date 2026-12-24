@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Tribe, TribeInvitation, TribeMembership, TribeSettings, UserProfile
 from app.services import app_welcome, member_app_login, tribe_invitations
+from app.services.outgoing_webhook import tribe_webhook_notes
 from app.utils import tribe_history
 from app.utils.destination_rules import members_taking_tribe_mail
 from app.utils.i18n import detect_language, translate
@@ -186,12 +187,14 @@ def list_tribes(request: Request, db: DbSession) -> list[dict[str, Any]]:
         .order_by(Tribe.name.asc())
         .all()
     )
+    webhooks = tribe_webhook_notes(db, [str(tribe.id) for _membership_row, tribe in rows])
     return [
         {
             "tenant_id": tribe.tenant_id,
             "tribe_id": tribe.id,
             "name": tribe_display_name(tribe, user_id, locale),
             "role": membership.role,
+            "webhooks": webhooks[str(tribe.id)],
             "personal": tribe.id == personal_tribe_id(user_id, tribe.tenant_id),
         }
         for membership, tribe in rows

@@ -37,7 +37,15 @@ from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
 from app.utils.borrowed_credentials import changed_location_keys, is_borrowed_for, lender_name
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
+from app.utils.features import feature_enabled
 from app.utils.i18n import detect_language, translate
+from app.utils.outgoing_webhook import (
+    PayloadError,
+    WebhookConfigError,
+    clean_config,
+    clean_credentials,
+    is_tribe_webhook,
+)
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 
@@ -541,6 +549,90 @@ def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | 
         )
 
 
+def webhook_error(exc: WebhookConfigError, locale: str | None) -> HTTPException:
+    """Return the 400 answer for settings of a webhook destination that cannot be stored (#1558)."""
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail=translate(f"outgoing_webhook.error_{exc.key}", locale, **exc.params),
+    )
+
+
+def _checked_webhook(
+    direction: str,
+    config: dict[str, Any] | None,
+    credentials: dict[str, Any] | None,
+    locale: str | None,
+    stored: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return config and secrets of a webhook destination, ready to store.
+
+    The names of the headers go into the config, so that the form can show them; their values never come back.
+    """
+    if direction != IntegrationDirection.DESTINATION:
+        raise webhook_error(WebhookConfigError("choice", field="direction"), locale)
+    try:
+        cleaned = clean_config(config)
+        secrets = clean_credentials(credentials, stored)
+        if is_tribe_webhook(cleaned) and cleaned.get("project_ids"):
+            raise WebhookConfigError("tribe_projects")
+        if cleaned["file_mode"] == "link" and not feature_enabled("sharing"):
+            raise WebhookConfigError("link_off")
+    except WebhookConfigError as exc:
+        raise webhook_error(exc, locale) from exc
+    cleaned["header_names"] = list(secrets["headers"])
+    return cleaned, secrets
+
+
+def _test_webhook(
+    db: Session,
+    config: dict[str, Any],
+    credentials: dict[str, Any],
+    locale: str | None,
+    integration: UserIntegration | None = None,
+) -> dict[str, Any]:
+    """Send the sample document to a webhook and describe the answer in the reader's language."""
+    from app.services.outgoing_webhook import send_test
+
+    try:
+        result = send_test(config, credentials, db, integration)
+    except PayloadError as exc:
+        reason = str(exc)
+        return {"success": False, "message": translate("outgoing_webhook.error_template_fill", locale, reason=reason)}
+    if result["success"]:
+        result["message"] = translate("outgoing_webhook.test_ok", locale, status=result["status"])
+    elif result["status"]:
+        result["message"] = translate("outgoing_webhook.test_refused", locale, status=result["status"])
+    else:
+        result["message"] = translate("outgoing_webhook.test_unreachable", locale)
+    return result
+
+
+def _test_unsaved_webhook(request: Request, body: IntegrationTestRequest, db: Session, owner_id: str) -> dict[str, Any]:
+    """Test the webhook in the form. Stored secrets are used only for the address they were saved for."""
+    locale = detect_language(request)
+    stored: dict[str, Any] = {}
+    if body.integration_id is not None:
+        saved = (
+            db.query(UserIntegration)
+            .filter(
+                UserIntegration.id == body.integration_id,
+                UserIntegration.owner_id == owner_id,
+                UserIntegration.integration_type == IntegrationType.OUTGOING_WEBHOOK,
+            )
+            .first()
+        )
+        if not saved:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Integration not found")
+        if is_borrowed_for(db, saved, owner_id):
+            raise HTTPException(status_code=403, detail=translate("integrations.borrowed_locked", locale))
+        if json.loads(str(saved.config or "{}")).get("url") != (body.config or {}).get("url"):
+            message = translate("integrations.watch_test_save_first", locale)
+            return {"success": False, "code": "save_first", "message": message}
+        stored = _decode_credentials(saved.credentials) or {}
+    config, secrets = _checked_webhook(IntegrationDirection.DESTINATION, body.config, body.credentials, locale, stored)
+    return _test_webhook(db, config, secrets, locale)
+
+
 def _to_response(
     integration: UserIntegration, db: Session | None = None, caller_id: str | None = None
 ) -> dict[str, Any]:
@@ -654,6 +746,10 @@ def create_integration(
     """
     _validate_direction(body.direction)
     _validate_integration_type(body.integration_type)
+    if body.integration_type == IntegrationType.OUTGOING_WEBHOOK:
+        body.config, body.credentials = _checked_webhook(
+            body.direction, body.config, body.credentials, detect_language(request)
+        )
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
@@ -696,7 +792,11 @@ def create_integration(
         integration.id,
         body.integration_type,
     )
-    return _to_response(integration)
+    response = _to_response(integration)
+    if body.integration_type == IntegrationType.OUTGOING_WEBHOOK and body.credentials:
+        # Shown this once; the receiver needs it to check the signature.
+        response["signing_key"] = body.credentials["signing_key"]
+    return response
 
 
 @router.get("/document-kinds", summary="Kinds of documents a destination rule can name")
@@ -759,7 +859,11 @@ def update_integration(
     if is_borrowed_for(db, integration, owner_id):
         # Someone else's account (#1596): the member may not change where it writes or whose sign-in it uses.
         redirects = body.credentials is not None or (
-            body.config is not None and changed_location_keys(previous_config, body.config)
+            body.config is not None
+            and (
+                integration.integration_type == IntegrationType.OUTGOING_WEBHOOK
+                or changed_location_keys(previous_config, body.config)
+            )
         )
         if redirects:
             logger.warning("User %s tried to redirect borrowed integration %d", owner_id, integration_id)
@@ -768,6 +872,17 @@ def update_integration(
                 detail=translate("integrations.borrowed_locked", detect_language(request)),
             )
 
+    if integration.integration_type == IntegrationType.OUTGOING_WEBHOOK and (
+        body.config is not None or body.credentials is not None
+    ):
+        # Header values and the signing key are never shown, so the form cannot send them back: they are kept.
+        body.config, body.credentials = _checked_webhook(
+            str(integration.direction),
+            body.config if body.config is not None else previous_config,
+            body.credentials,
+            detect_language(request),
+            _decode_credentials(integration.credentials),
+        )
     if body.name is not None:
         integration.name = body.name
     if body.config is not None:
@@ -1353,6 +1468,9 @@ def test_saved_integration(
             _decode_credentials(integration.credentials),
             detect_language(request),
         )
+    elif integration.integration_type == IntegrationType.OUTGOING_WEBHOOK:
+        credentials = _decode_credentials(integration.credentials) or {}
+        result = _test_webhook(db, config or {}, credentials, detect_language(request), integration)
     else:
         tester = _CONNECTION_TESTERS.get(integration.integration_type)
         if tester is None:
@@ -1532,6 +1650,8 @@ def test_integration_connection(
 
     if body.integration_type in FILE_SERVER_TYPES:
         return _test_file_server(request, body, db, owner_id)
+    if body.integration_type == IntegrationType.OUTGOING_WEBHOOK:
+        return _test_unsaved_webhook(request, body, db, owner_id)
 
     tester = _CONNECTION_TESTERS.get(body.integration_type)
     if tester is None:

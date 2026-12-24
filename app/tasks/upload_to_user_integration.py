@@ -45,6 +45,10 @@ EMAIL       credentials = {"username", "password"}
 PAPERLESS   credentials = {"api_token"}
             config      = {"host"}
 
+OUTGOING_WEBHOOK
+            credentials = {"headers": {name: value}, "signing_key"}
+            config      = see :mod:`app.utils.outgoing_webhook`
+
 RCLONE      credentials = {"rclone_conf"}   (full rclone config file text)
             config      = {"remote": "myremote:", "folder": "dest/path"}
 """
@@ -75,6 +79,7 @@ from app.utils.encryption import decrypt_value
 from app.utils.folder_template import resolve_destination_config
 from app.utils.logging import log_task_progress
 from app.utils.network import find_blocked_integration_host
+from app.utils.outgoing_webhook import PayloadError, is_tribe_webhook, with_level_limit
 from app.utils.pdf_delivery import SmallerCopyNeeded, delivery_path, discard_delivery_copies, size_message
 from app.utils.project_delivery import NOT_IN_PROJECT
 from app.utils.project_delivery import blocked as project_blocked
@@ -1415,6 +1420,24 @@ def _upload_vector_database(
     }
 
 
+def _upload_outgoing_webhook(
+    file_path: str,
+    cfg: dict[str, Any],
+    creds: dict[str, Any],
+    task_id: str,
+    *,
+    file_id: int | None,
+    integration_id: int,
+    attempt: int,
+    last: bool,
+) -> dict[str, Any]:
+    """Call the person's own web address for this document (#1558)."""
+    from app.services.outgoing_webhook import deliver
+
+    logger.info("[%s] Calling webhook destination %d for file %s", task_id, integration_id, file_id)
+    return deliver(file_path, cfg, creds, file_id=file_id, integration_id=integration_id, attempt=attempt, last=last)
+
+
 # Map IntegrationType → upload helper
 _UPLOAD_HANDLERS = {
     IntegrationType.DROPBOX: _upload_dropbox,
@@ -1432,6 +1455,7 @@ _UPLOAD_HANDLERS = {
     IntegrationType.ICLOUD: _upload_icloud,
     IntegrationType.VECTOR_DATABASE: _upload_vector_database,
     IntegrationType.NOTION: upload_to_notion,
+    IntegrationType.OUTGOING_WEBHOOK: _upload_outgoing_webhook,
 }
 
 
@@ -1519,6 +1543,7 @@ def probe_paused_destinations() -> dict[str, Any]:
         NotionWorkspaceLimitError,
         DestinationSizeLimitError,
         DestinationDeliveryUncertain,
+        PayloadError,
     ),
 )
 def upload_to_user_integration(
@@ -1624,6 +1649,10 @@ def upload_to_user_integration(
         cfg.pop("_prepared_copy", None)
         cfg.pop("_delivery_override", None)
         cfg.pop("_attachment_name", None)
+        if itype == IntegrationType.OUTGOING_WEBHOOK:
+            if is_tribe_webhook(cfg):
+                raise PayloadError("A webhook of a Tribe is not a personal destination")
+            cfg = with_level_limit(cfg)
         # Receipt inbox (#1649): only documents with a confirmed tax entry, under a telling name.
         skip_reason: str | None = None
         if itype == IntegrationType.EMAIL and is_receipt_inbox(cfg) and file_record is not None:
@@ -1721,6 +1750,18 @@ def upload_to_user_integration(
             result = handler(file_path, cfg, creds, task_id, file_id=file_id, integration_id=integration_id)
         elif itype == IntegrationType.ONEDRIVE:
             result = handler(file_path, cfg, creds, task_id, integration_id=integration_id)
+        elif itype == IntegrationType.OUTGOING_WEBHOOK:
+            attempt = int(self.request.retries or 0) + 1
+            result = handler(
+                file_path,
+                cfg,
+                creds,
+                task_id,
+                file_id=file_id,
+                integration_id=integration_id,
+                attempt=attempt,
+                last=attempt > int(self.max_retries or 0),
+            )
         else:
             result = handler(file_path, cfg, creds, task_id)
 

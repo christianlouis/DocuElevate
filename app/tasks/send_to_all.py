@@ -7,6 +7,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import INCLUDE_TRASHED, FileRecord, IntegrationDirection, UserIntegration
+from app.services.outgoing_webhook import mark_waiting, queue_tribe_webhooks, waits_for_others
 from app.tasks.retry_config import BaseTaskWithRetry
 from app.tasks.upload_to_dropbox import upload_to_dropbox
 from app.tasks.upload_to_email import upload_to_email
@@ -78,6 +79,7 @@ def dispatch_document_destinations(
                 raise UserDestinationRoutingError(f"Could not resolve destinations for owner {owner_id}") from exc
 
         if destination_count > 0:
+            queue_tribe_webhooks(file_id)
             result = user_task.delay(file_path, owner_id, file_id)
             _dispatch_recipient_copies(file_path, file_id, user_task)
             _dispatch_project_copies(owner_id, file_id)
@@ -85,6 +87,8 @@ def dispatch_document_destinations(
         if settings.strict_user_destination_routing:
             raise UserDestinationRoutingError(f"No active personal destinations for owner {owner_id}")
 
+    # Before the dispatcher: a webhook that waits for the other destinations must be marked when it finishes.
+    queue_tribe_webhooks(file_id)
     global_kwargs = {"folder_overrides": folder_overrides} if folder_overrides else {}
     result = global_task.delay(file_path, use_validator, file_id, **global_kwargs)
     _dispatch_recipient_copies(file_path, file_id, user_task)
@@ -531,11 +535,12 @@ def send_to_user_destinations(
             .all()
         )
         # Snapshot the IDs so we don't keep the session open
-        integration_ids = [
-            (i.id, i.name, i.integration_type)
-            for i in integrations
-            if not from_tribe or takes_tribe_mail(parse_config(i.config))
-        ]
+        taking = [i for i in integrations if not from_tribe or takes_tribe_mail(parse_config(i.config))]
+        # A webhook for "delivered everywhere" is called later, when the others are finished (#1558).
+        later = [i.id for i in taking if file_id and waits_for_others(i.integration_type, parse_config(i.config))]
+        integration_ids = [(i.id, i.name, i.integration_type) for i in taking if i.id not in later]
+        for int_id in later:
+            mark_waiting(db, file_id, f"upload_to_user_integration_{int_id}")
 
     queued = 0
     task_results: dict[str, str] = {}

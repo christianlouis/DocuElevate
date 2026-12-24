@@ -96,6 +96,8 @@ celery.conf.task_routes = {
     "app.tasks.upload_to_sharepoint.upload_to_sharepoint": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_user_integration.upload_to_user_integration": {"queue": settings.celery_upload_queue},
     "app.tasks.upload_to_webdav.upload_to_webdav": {"queue": settings.celery_upload_queue},
+    "app.tasks.outgoing_webhook.send_tribe_webhook": {"queue": settings.celery_upload_queue},
+    "app.tasks.outgoing_webhook.*": {"queue": "upload_maintenance"},
     # Agent-readable companion files (#1578) are small second uploads to the same destinations.
     "app.tasks.agent_sidecar.deliver_agent_sidecar": {"queue": settings.celery_upload_queue},
     "app.tasks.agent_sidecar.backfill_agent_sidecars": {"queue": "upload_maintenance"},

@@ -60,6 +60,7 @@ from app.api.onboarding import router as onboarding_router
 from app.api.onboarding_home import router as onboarding_home_router
 from app.api.onedrive import router as onedrive_router
 from app.api.openai import router as openai_router
+from app.api.outgoing_webhooks import router as outgoing_webhooks_router
 from app.api.paperless_imports import router as paperless_imports_router
 from app.api.pass_on import router as pass_on_router
 from app.api.payments import router as payments_router  # Payments and their receipts (#1606)
@@ -172,6 +173,8 @@ router.include_router(privacy_rules_router)
 router.include_router(routing_rules_router, dependencies=[Depends(require_admin_unless_feature("user_pipelines"))])
 router.include_router(imap_accounts_router)
 router.include_router(imap_profiles_router)
+# First, because /integrations/{integration_id} would take its fixed paths.
+router.include_router(outgoing_webhooks_router)
 router.include_router(integrations_router)
 router.include_router(integration_folders_router)
 router.include_router(intake_router)

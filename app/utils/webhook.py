@@ -26,7 +26,7 @@ import socket
 import ssl
 import time
 from typing import Any
-from urllib.parse import ParseResult, urlparse
+from urllib.parse import ParseResult, SplitResult, urlparse
 
 from app.config import settings
 from app.database import SessionLocal
@@ -99,16 +99,31 @@ def _resolve_public_address(hostname: str, port: int) -> str | None:
     return candidates[0] if candidates else None
 
 
-def _send_pinned_post(
-    parsed_url: ParseResult,
+def send_pinned_request(
+    method: str,
+    parsed_url: ParseResult | SplitResult,
     address: str,
     body_bytes: bytes,
     headers: dict[str, str],
-) -> tuple[bool, int]:
-    """Send the webhook over a socket pinned to a pre-validated address."""
+    *,
+    excerpt_bytes: int = 0,
+) -> tuple[int, bytes]:
+    """Send one request over a socket pinned to a pre-validated address. Redirects are not followed.
+
+    Args:
+        method: HTTP method.
+        parsed_url: The target; its host name goes into the ``Host`` header and the certificate check.
+        address: The IP address that was validated for this host.
+        body_bytes: The request body.
+        headers: Request headers; a ``Host`` header in here is ignored.
+        excerpt_bytes: How much of the answer to read. By default nothing is read.
+
+    Returns:
+        The HTTP status and the first *excerpt_bytes* bytes of the answer.
+    """
     hostname = parsed_url.hostname
     if not hostname:
-        return False, 0
+        raise ValueError("The address has no host name")
 
     port = parsed_url.port or (443 if parsed_url.scheme == "https" else 80)
     raw_socket = socket.create_connection((address, port), timeout=WEBHOOK_TIMEOUT)
@@ -139,14 +154,27 @@ def _send_pinned_post(
         connection_cls = http.client.HTTPSConnection if parsed_url.scheme == "https" else http.client.HTTPConnection
         connection = connection_cls(hostname, port, timeout=WEBHOOK_TIMEOUT)
         connection.sock = raw_socket
-        connection.request("POST", path, body=body_bytes, headers=request_headers)
+        connection.request(method, path, body=body_bytes, headers=request_headers)
         response = connection.getresponse()
-        return 200 <= response.status < 300, response.status
+        return response.status, response.read(excerpt_bytes) if excerpt_bytes else b""
     finally:
         if connection is not None:
             connection.close()
         else:
             raw_socket.close()
+
+
+def _send_pinned_post(
+    parsed_url: ParseResult,
+    address: str,
+    body_bytes: bytes,
+    headers: dict[str, str],
+) -> tuple[bool, int]:
+    """Send the webhook over a socket pinned to a pre-validated address."""
+    if not parsed_url.hostname:
+        return False, 0
+    status, _ = send_pinned_request("POST", parsed_url, address, body_bytes, headers)
+    return 200 <= status < 300, status
 
 
 def compute_signature(payload_bytes: bytes, secret: str) -> str:
