@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Incoming mail"])
 DbSession = Annotated[Session, Depends(get_db)]
 
-PROVIDERS = ("postmark", "raw")
+PROVIDERS = ("cloudflare", "postmark", "raw")
 RATE = parse("300/minute")
 RECENT = 50
 
@@ -100,9 +100,12 @@ def _receive(provider: str, body: bytes, recipients: list[str]) -> list[tuple[in
 
     ensure_intake_capacity()
     try:
-        incoming = (
-            inbound_mail.from_postmark(body) if provider == "postmark" else inbound_mail.from_raw(body, recipients)
-        )
+        if provider == "postmark":
+            incoming = inbound_mail.from_postmark(body)
+        elif provider == "cloudflare":
+            incoming = inbound_mail.from_cloudflare(body, recipients)
+        else:
+            incoming = inbound_mail.from_raw(body, recipients)
         with SessionLocal() as db:
             return [(int(mail.id), str(mail.state)) for mail in inbound_mail.receive(db, incoming)]
     except inbound_mail.InvalidMail:
