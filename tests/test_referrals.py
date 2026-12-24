@@ -13,6 +13,7 @@ from app.config import settings
 from app.models import (
     Referral,
     ReferralCode,
+    SubscriptionPlan,
     Tenant,
     Tribe,
     TribeMembership,
@@ -180,6 +181,107 @@ def test_tribe_that_existed_before_does_not_count(program, db_session):
     package = db_session.get(TribeSubscription, personal_tribe_id(MIA))
     package.created_at = datetime.now(timezone.utc) - timedelta(days=40)
     assert _pay(db_session).state == "void"
+
+
+# ── What the new person gets ──
+
+
+def _trial_days(db, who: str) -> int:
+    db.expire_all()
+    package = db.get(TribeSubscription, personal_tribe_id(who))
+    return round((package.trial_ends_at - package.period_start) / timedelta(days=1))
+
+
+def test_trial_through_the_link_lasts_45_days(program, db_session, session):  # noqa: F811
+    _confirmed(program, "ben@example.com")
+    assert _trial_days(db_session, "ben@example.com") == 30
+    _join(program)
+    assert _trial_days(db_session, MIA) == 45
+    program.get("/r/annacode", follow_redirects=False)
+    assert "45 Tage kostenlos" in program.get("/signup", headers=GERMAN).text
+    _google_sign_in(db_session, session, "google-7", "lea@example.com")
+    assert _trial_days(db_session, "google-7") == 45
+
+
+def test_longer_trial_of_a_plan_stays(program, db_session):
+    db_session.query(SubscriptionPlan).filter_by(plan_id="solo").update({"trial_days": 60})
+    db_session.commit()
+    _join(program)
+    assert _trial_days(db_session, MIA) == 60
+
+
+@pytest.fixture
+def checkout(program, db_session, provider, session):  # noqa: F811
+    """Return what a yearly or monthly checkout of a person sends to Stripe."""
+    prices = {"stripe_price_id_monthly": "price_m", "stripe_price_id_yearly": "price_y"}
+    db_session.query(SubscriptionPlan).filter_by(plan_id="solo").update(prices)
+    db_session.commit()
+    provider.customers.create.return_value = MagicMock(id="cus_new")
+    provider.checkout.sessions.create.return_value = MagicMock(id="cs_1", url="https://checkout.example")
+
+    def send(cycle: str, who: str = MIA) -> dict:
+        session["user"] = {"sub": who, "email": who}
+        answer = program.post("/api/billing/create-checkout-session", json={"plan_id": "solo", "billing_cycle": cycle})
+        assert answer.status_code == 200, answer.text
+        return provider.checkout.sessions.create.call_args.kwargs["params"]
+
+    return send
+
+
+def test_first_yearly_payment_costs_eleven_months(program, db_session, provider, checkout):
+    _join(program)
+    missing = stripe.InvalidRequestError("No such coupon", "id", code="resource_missing")
+    provider.coupons.retrieve.side_effect = missing
+    params = checkout("yearly")
+    coupon = provider.coupons.create.call_args.kwargs["params"]
+    assert params["discounts"] == [{"coupon": coupon["id"]}] and "allow_promotion_codes" not in params
+    # "once" would be used up by the invoice over 0 of the trial; 12 months could reach the renewal.
+    assert (coupon["percent_off"], coupon["duration"], coupon["duration_in_months"]) == (8.34, "repeating", 11)
+    assert "trial_end" in params["subscription_data"]
+    page = program.get("/account/plan", headers=GERMAN).text
+    assert "26.58" in page and "29.00" not in page and "12 Monate zum Preis von 11" in page
+
+    provider.coupons.retrieve.side_effect = None
+    checkout("yearly")
+    provider.coupons.create.assert_called_once()
+
+
+def test_monthly_payment_has_no_discount(program, checkout):
+    _join(program)
+    params = checkout("monthly")
+    assert "discounts" not in params and params["allow_promotion_codes"] is True
+
+
+def test_no_discount_without_a_recommendation_or_after_the_first_payment(program, db_session, checkout):
+    _confirmed(program, "ben@example.com")
+    assert "discounts" not in checkout("yearly", "ben@example.com")
+    assert "29.00" in program.get("/account/plan").text
+    _join(program)
+    _pay(db_session)
+    package = db_session.get(TribeSubscription, personal_tribe_id(MIA))
+    package.status, package.stripe_subscription_id = "ended", None
+    db_session.commit()
+    assert "discounts" not in checkout("yearly")
+
+
+def test_no_discount_for_a_tribe_of_the_person_who_recommended(program, db_session):
+    _join(program)
+    package = db_session.get(TribeSubscription, personal_tribe_id(MIA))
+    assert referrals.yearly_discount(db_session, package)
+    db_session.add(TribeMembership(tenant_id="default", tribe_id=personal_tribe_id(MIA), user_id=ANNA, role="member"))
+    db_session.commit()
+    assert not referrals.yearly_discount(db_session, package)
+
+
+def test_promise_stays_after_the_programme_is_closed(program, checkout, monkeypatch):
+    _join(program)
+    monkeypatch.setattr(settings, "referral_program_enabled", False)
+    assert "discounts" in checkout("yearly")
+
+
+@pytest.mark.parametrize("price", [29, 59, 99, 28.99, 57.99, 76.99])
+def test_first_year_never_costs_more_than_eleven_months(price):
+    assert 0 <= price * 11 / 12 - referrals.first_year_price(price) + 0.005 < 0.02
 
 
 # ── The free month ──

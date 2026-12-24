@@ -254,6 +254,7 @@ def answer_attention_group(request: Request, body: GroupAnswerBody, db: DbSessio
     """Give up to 200 similar questions the same answer; each is checked and answered on its own (#1931)."""
     from app.utils.attention_items import LATER_DAYS, InvalidOption
     from app.utils.question_groups import answer_group
+    from app.utils.split_start import undo_seconds
 
     owner_id = get_current_owner_id(request)
     try:
@@ -261,9 +262,13 @@ def answer_attention_group(request: Request, body: GroupAnswerBody, db: DbSessio
     except InvalidOption:
         raise HTTPException(status_code=422, detail="Not one of the answers") from None
     key = "later" if body.answer_key in LATER_DAYS else "answered"
-    return _group_result(
-        result, translate(f"decision_cards.group.{key}", detect_language(request), count=len(result.done))
-    )
+    locale = detect_language(request)
+    sentence = translate(f"decision_cards.group.{key}", locale, count=len(result.done))
+    if not result.splitting:
+        return _group_result(result, sentence)
+    splitting = translate("decision_cards.group.splitting", locale, count=result.splitting)
+    sentence = splitting if result.splitting == len(result.done) else f"{sentence}. {splitting}"
+    return {**_group_result(result, sentence), "undo_seconds": undo_seconds()}
 
 
 @router.post("/item-groups/undo")

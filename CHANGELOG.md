@@ -10,6 +10,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.68 (2026-12-24)
+
+### Documentation
+
+- Add ten invented matters for the matching rules
+  ([#1967](https://github.com/christianlouis/DocuElevate/pull/1967),
+  [`30bce29`](https://github.com/christianlouis/DocuElevate/commit/30bce29fbc3f39d46d2b9335848fb7f2d1f83b5d))
+
+- **changelog**: Update changelog [skip ci]
+  ([`0d0c14f`](https://github.com/christianlouis/DocuElevate/commit/0d0c14f4b253f04c5c585804506951153ec485d3))
+
+### Features
+
+- **billing**: A longer trial and a cheaper first year for people who were recommended
+  ([#1976](https://github.com/christianlouis/DocuElevate/pull/1976),
+  [`d0f6663`](https://github.com/christianlouis/DocuElevate/commit/d0f66639a4883355e18d4b0d26dd4575c49b99fc))
+
+
+## Unreleased
+
+### Documentation
+
+- Add ten invented matters for the matching rules
+  ([#1967](https://github.com/christianlouis/DocuElevate/pull/1967),
+  [`30bce29`](https://github.com/christianlouis/DocuElevate/commit/30bce29fbc3f39d46d2b9335848fb7f2d1f83b5d))
+
+
+## v0.276.67 (2026-12-24)
+
+### Features
+
+- **attention**: Split the scan when its proposed split is confirmed
+  ([#1974](https://github.com/christianlouis/DocuElevate/pull/1974),
+  [`7e03a78`](https://github.com/christianlouis/DocuElevate/commit/7e03a780ead045b80bd17bcc834b6418a747f4d3))
+
+
 ## v0.276.66 (2026-12-24)
 
 ### Features

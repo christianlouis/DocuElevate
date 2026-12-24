@@ -26,6 +26,7 @@ import logging
 import os
 import shutil
 from datetime import datetime, timedelta, timezone
+from math import ceil
 
 from celery.exceptions import SoftTimeLimitExceeded
 
@@ -40,12 +41,14 @@ from app.tasks.document_split import (
     source_pdf_path,
     store_proposal,
 )
+from app.utils.attention_items import produce_split, safe_produce
 from app.utils.document_recipients import add_sheet_recipient
 from app.utils.filename_utils import sanitize_filename
 from app.utils.logging import log_task_progress
 from app.utils.pdf_security import classify_pdf_input
 from app.utils.separator_codes import sheet_before
 from app.utils.split_edit import ranges_of
+from app.utils.split_start import seconds_left
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +200,13 @@ def _write_manual_parts(file_id: int) -> bool:
         except Exception as exc:  # noqa: BLE001 - nothing was handed on yet, let the person decide again
             logger.warning("Split by hand failed for file_id=%s: %s", file_id, type(exc).__name__)
             shutil.rmtree(out_dir, ignore_errors=True)
-            data.pop("ingest", None)
+            asked = data.pop("ingest", None) or {}
             data["apply_failed"] = True
             row.status = STATUS_PROPOSED
             row.review = row.reviewed_by = row.reviewed_at = None
             row.parts = json.dumps(data)
+            if asked.get("token"):
+                safe_produce("split", produce_split, db, file_id)  # it was a question, so it is asked again
             db.commit()
             return False
         data["ingest"]["dir"] = out_dir
@@ -274,8 +279,12 @@ def split_incoming_document(
     file_id: int,
     owner_id: str | None = None,
     source_integration_id: int | None = None,
+    token: str | None = None,
 ) -> dict:
     """Split the new scan *file_id* into documents, or let it continue in one piece.
+
+    *token* names a split that a person asked for by answering the question about the scan. When the answer was
+    taken back meanwhile, nothing happens.
 
     Safe to run again for the same scan: a finished scan is left alone and a
     half-finished hand-off is resumed.
@@ -285,7 +294,15 @@ def split_incoming_document(
         record = db.get(FileRecord, file_id)
         row, data = _load_outbox(db, file_id)
         # A split a person asked for looks for a usable copy itself.
-        manual = row is not None and row.status == STATUS_APPLYING and bool((data.get("ingest") or {}).get("manual"))
+        asked = data.get("ingest") or {}
+        manual = row is not None and row.status == STATUS_APPLYING and bool(asked.get("manual"))
+        if token is not None:
+            if not manual or asked.get("token") != token:
+                return {"status": "outdated", "file_id": file_id}
+            if (left := seconds_left(asked.get("hold_until"))) > 0:
+                # This worker's clock is behind: the person may still take the answer back.
+                split_incoming_document.apply_async(args=(file_id,), kwargs={"token": token}, countdown=ceil(left))
+                return {"status": "waiting", "file_id": file_id}
         if record is None or (
             not manual and (not record.original_file_path or not os.path.exists(record.original_file_path))
         ):

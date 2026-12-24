@@ -7,8 +7,6 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.services import referrals
-from app.utils.subscription import get_tier
-from app.utils.tribe_subscriptions import first_plan_id, offered_plan_ids
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, get_db, require_login, settings, templates
 
@@ -33,7 +31,7 @@ def recommend_page(request: Request, db: Session = Depends(get_db)) -> HTMLRespo
     context: dict[str, Any] = {
         "request": request,
         "link": f"{base}/r/{referrals.code_of(db, owner_id)}",
-        "trial_days": int(get_tier(first_plan_id(offered_plan_ids(db)), db).get("trial_days") or 0),
+        "trial_days": referrals.trial_days(db),
         "hold_days": referrals.HOLD_DAYS,
         "max_per_year": referrals.MAX_PER_YEAR,
         "recommendations": referrals.overview(db, owner_id),

@@ -175,6 +175,7 @@ def _signup_page(request: Request, db: Session, problem: str | None = None, stat
         state="closed" if not is_open else "code" if needs_code else "form",
         code_problem=problem,
         recommended=referrals.came_through_link(request),
+        recommended_days=referrals.trial_days(db),
         social_providers=SOCIAL_PROVIDERS if settings.allow_social_signup else {},
     )
     page.status_code = status_code

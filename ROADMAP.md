@@ -189,13 +189,13 @@ Generated from GitHub. Status and priority are the labels on the issue.
 <!-- generated:milestones -->
 ### Kernjob
 
-Open: 3 in progress.
+Open: 2 in progress, 1 ready.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1604 | Clean up the backlog: documents without metadata, with the placeholder date, without embedding | in progress | high |
 | #1914 | Keep the original when an old document is processed again | in progress | medium |
-| #1913 | Stop the translation tests from failing by chance in parallel runs | in progress | low |
+| #1964 | Stop the embedding backfill from retrying documents without text | ready | low |
 
 ### Trennung
 
@@ -208,26 +208,25 @@ Epic: #1142. Open: 1 blocked, 1 needs decision.
 
 ### Alltag
 
-Epic: #1930. Open: 2 ready, 1 needs concept.
+Epic: #1930. Open: 1 ready, 1 needs concept.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
-| #1931 | Answer many similar questions in one step | ready | high |
 | #1932 | Measure how often DocuElevate was right on real documents | ready | high |
 | #1933 | Count which optional features are used and propose what to switch off | needs concept | medium |
 
 ### Vorgänge
 
-Epic: #1934. Open: 1 ready, 4 blocked, 1 needs concept.
+Epic: #1934. Open: 1 in progress, 2 ready, 3 blocked.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
+| #1935 | Write the concept for matters: what belongs together and how it ends | in progress | high |
+| #1936 | Link letters of the same matter by their reference numbers | ready | high |
 | #1939 | Mark an invoice as paid when its payment is found in the bank statement | ready | high |
-| #1936 | Link letters of the same matter by their reference numbers | blocked | high |
 | #1937 | Show one page per matter with timeline, state and next step | blocked | high |
 | #1938 | Remind me when a reply has not arrived | blocked | medium |
 | #1940 | Show on a payment reminder whether the invoice was already paid | blocked | medium |
-| #1935 | Write the concept for matters: what belongs together and how it ends | needs concept | high |
 
 ### Vollständig
 
@@ -272,14 +271,13 @@ Epic: #1954. Open: 2 blocked, 1 needs decision.
 
 ### Selbstbetrieb
 
-Open: 4 in progress.
+Open: 3 in progress.
 
 | Issue | What | Status | Priority |
 |---|---|---|---|
 | #1825 | Notice a missing nightly file backup and keep one stuck node from stopping it | in progress | high |
 | #1829 | Shorten the loss window for files from a day to minutes | in progress | high |
 | #1826 | Leave database dumps and temporary files out of the file backup | in progress | medium |
-| #1915 | Notification credentials (Pushover) appear unmasked in the start-up log | in progress | medium |
 
 ### Kontext für Agenten
 
@@ -352,9 +350,9 @@ Epic: #1501. Open: 2 blocked, 1 needs decision.
 
 ### Später
 
-Open: 1 in progress, 2 needs concept, 1 parked.
+Open: 2 needs concept, 1 parked.
 
-#902, #1297, #1544, #1647
+#1297, #1544, #1647
 <!-- /generated:milestones -->
 
 ## Already done
