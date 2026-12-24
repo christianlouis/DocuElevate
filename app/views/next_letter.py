@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import DocumentRecipient, FileRecord
 from app.utils import pass_on
-from app.utils.document_facts import only_payment
+from app.utils.document_facts import only_payment, paid_by_bank
 from app.utils.document_summary import build_document_summary, label_destinations
 from app.utils.features import feature_enabled
 from app.utils.file_metadata import stored_metadata
@@ -145,6 +145,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
     status = get_files_processing_status(db, [int(record.id)])[int(record.id)]
     may_give = settings.multi_user_enabled and role == "owner" and not record.legal_hold
     pages = completeness_detail(record).get("page_count")
+    paid = paid_by_bank(db, int(record.id)) if role == "owner" else None
     state = ""
     if record.superseded_by_id is not None:
         state = "replaced"
@@ -166,6 +167,7 @@ def _context(db: Session, request: Request, record: FileRecord) -> dict[str, Any
         "question": _question(db, request, record, owner_id),
         "ask_path": ASK_PATH,
         "state": state,
+        "paid_on": paid.paid_on if paid else None,
     }
 
 

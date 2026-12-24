@@ -111,6 +111,7 @@ def _upcoming_context(request: Request, db: Session, done: bool, offset: int) ->
     page = upcoming_list(db, request, owner_id, "done" if done else "open", limit=PAGE_SIZE, offset=offset)
     for item in page["items"]:  # the groups hold the same objects
         item["day"] = _day(item["due_date"])
+        item["paid"] = _day(item["paid_on"])
         cents = item["amount_cents"]
         item["amount"] = "" if cents is None else shown_money(cents, item["currency"], language)
     return {

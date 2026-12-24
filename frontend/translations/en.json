@@ -7203,6 +7203,8 @@
   "azure_storage.error_refused": "Azure refused the access. Check the account name, the key and the firewall of the storage account.",
   "azure_storage.error_unreachable": "The storage account cannot be reached. Check its name or try again in a moment.",
   "azure_storage.error_failed": "Azure Storage did not accept the request. Try again in a moment.",
+  "upcoming.paid_on": "Paid on {date} according to the bank statement",
+  "next.letter.paid_more": "See the payment",
   "integration_catalog.title": "Available services",
   "integration_catalog.intro": "Choose where DocuElevate gets documents from and where it files them. You can set up every service more than once, for example for two accounts.",
   "integration_catalog.filter": "Show",

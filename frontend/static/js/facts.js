@@ -29,6 +29,8 @@ function factsBase(locale) {
     date(value) { return factFormatDate(value, this.locale); },
     amount(fact) { return factFormatAmount(fact.amount_cents, fact.currency, this.locale); },
 
+    paid(fact, text) { return fact.paid_on ? text.replace('{date}', this.date(fact.paid_on)) : ''; },
+
     startEdit(fact) {
       this.editing = fact.id;
       this.form = {

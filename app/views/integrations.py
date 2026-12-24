@@ -10,6 +10,7 @@ from app.config import settings
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
 from app.services.cloud_folders import SIGN_IN_PAGES, folder_provider
 from app.services.trial_journey import way_back
+from app.utils.box_client import box_configured
 from app.utils.destination_rules import GROUPS as DOCUMENT_RULE_GROUPS
 from app.utils.i18n import detect_language, translate
 from app.utils.receipt_inbox import program_presets
@@ -118,6 +119,7 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
                 "tier_id": tier_id,
                 "tier_name": tier_name,
                 "default_storage_path": settings.default_storage_path,
+                "box_available": box_configured(),
                 "document_rule_groups": DOCUMENT_RULE_GROUPS,
                 "onboarding_mode": request.query_params.get("onboarding") in {"source", "destination"},
                 "onboarding_direction": request.query_params.get("onboarding", ""),

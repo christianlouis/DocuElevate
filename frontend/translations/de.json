@@ -7207,6 +7207,8 @@
   "azure_storage.error_refused": "Azure hat den Zugang abgelehnt. Prüfe den Kontonamen, den Schlüssel und die Firewall des Speicherkontos.",
   "azure_storage.error_unreachable": "Das Speicherkonto ist nicht erreichbar. Prüfe den Namen oder versuche es gleich noch einmal.",
   "azure_storage.error_failed": "Azure Storage hat die Anfrage nicht angenommen. Versuche es gleich noch einmal.",
+  "upcoming.paid_on": "Bezahlt am {date} laut Kontoauszug",
+  "next.letter.paid_more": "Zahlung ansehen",
   "integration_catalog.title": "Verfügbare Dienste",
   "integration_catalog.intro": "Wähle, woher DocuElevate Dokumente holt und wo es sie ablegt. Du kannst jeden Dienst mehrfach einrichten, zum Beispiel für zwei Konten.",
   "integration_catalog.filter": "Anzeigen",
