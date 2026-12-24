@@ -238,6 +238,22 @@ def _sftp(cfg: dict[str, Any], creds: dict[str, Any]) -> list[str]:
         ssh.close()
 
 
+def _box(cfg: dict[str, Any], creds: dict[str, Any]) -> list[str]:
+    from app.utils.box_client import BoxClient
+
+    client = BoxClient(creds)
+    trail = client.find(cfg.get("folder_path"))
+    if trail is None:
+        return []  # The folder is created with the first document.
+    return [name for _, name in client.folders(trail[-1][0] if trail else "0")[0]]
+
+
+def _azure_storage(cfg: dict[str, Any], creds: dict[str, Any]) -> list[str]:
+    from app.utils.azure_storage import folder_names
+
+    return folder_names(cfg, creds, MAX_FOLDERS)
+
+
 _READERS = {
     "DROPBOX": _dropbox,
     "ONEDRIVE": _onedrive,
@@ -245,6 +261,8 @@ _READERS = {
     "NEXTCLOUD": _webdav,
     "S3": _s3,
     "SFTP": _sftp,
+    "BOX": _box,
+    "AZURE_STORAGE": _azure_storage,
 }
 
 

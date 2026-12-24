@@ -30,10 +30,12 @@ from sqlalchemy.orm import Session
 from app.auth import get_admin_user
 from app.database import get_db
 from app.models import IntegrationDirection, IntegrationType, UserIntegration
+from app.services.cloud_folders import CloudFolderError, open_account
 from app.services.file_server_connection import FILE_SERVER_TYPES, TARGET_KEYS, check_file_server
 from app.services.watch_folder_connection import check_watch_folder
 from app.tasks.upload_to_notion import test_notion_connection
 from app.utils.agent_sidecar import SIDECAR_CONFIG_KEY, SIDECAR_TYPES
+from app.utils.azure_storage import AzureStorageError, check_connection, check_names, parse_access
 from app.utils.borrowed_credentials import changed_location_keys, is_borrowed_for, lender_name
 from app.utils.dropbox_credentials import resolve_dropbox_oauth_credentials
 from app.utils.encryption import decrypt_value, encrypt_value
@@ -549,6 +551,45 @@ def _validate_integration_hosts(integration_type: str, config: dict[str, Any] | 
         )
 
 
+def _validate_azure_storage(
+    integration_type: str, config: dict[str, Any] | None, credentials: dict[str, Any] | None, locale: str | None
+) -> None:
+    """Refuse names and access data that cannot belong to an Azure storage account."""
+    if integration_type != IntegrationType.AZURE_STORAGE:
+        return
+    try:
+        if config is not None:
+            check_names(config)
+        if credentials and credentials.get("access_key"):
+            parse_access(credentials["access_key"])
+    except AzureStorageError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=translate(f"azure_storage.error_{exc.code}", locale),
+        ) from exc
+
+
+def _test_azure_storage(
+    config: dict[str, Any] | None, credentials: dict[str, Any] | None, locale: str | None
+) -> dict[str, Any]:
+    """Ask Azure whether the access works. Nothing is written."""
+    try:
+        outcome = check_connection(config, credentials)
+    except AzureStorageError as exc:
+        logger.info("Azure Storage test failed: %s", exc)
+        return {"success": False, "message": translate(f"azure_storage.error_{exc.code}", locale)}
+    return {"success": True, "message": translate(f"azure_storage.test_{outcome}", locale)}
+
+
+def _test_box(db: Session, integration: UserIntegration, locale: str | None) -> dict[str, Any]:
+    """Sign in to Box with the stored grant and look at the top folder."""
+    try:
+        open_account(db, integration, {}, _decode_credentials(integration.credentials) or {}).children("")
+    except CloudFolderError as exc:
+        return {"success": False, "message": translate(f"folder_picker.error_{exc.code}", locale, provider="Box")}
+    return {"success": True, "message": translate("integrations.box_test_ok", locale)}
+
+
 def webhook_error(exc: WebhookConfigError, locale: str | None) -> HTTPException:
     """Return the 400 answer for settings of a webhook destination that cannot be stored (#1558)."""
     return HTTPException(
@@ -753,6 +794,7 @@ def create_integration(
     _validate_destination_size_config(body.integration_type, body.config, db, owner_id, detect_language(request))
     _validate_ai_processing_config(body.config, db, owner_id)
     _validate_integration_hosts(body.integration_type, body.config)
+    _validate_azure_storage(body.integration_type, body.config or {}, body.credentials, detect_language(request))
     _validate_mail_destination(body.integration_type, body.config)
     _validate_folder_template(body.direction, body.integration_type, body.config, detect_language(request))
 
@@ -883,6 +925,7 @@ def update_integration(
             detect_language(request),
             _decode_credentials(integration.credentials),
         )
+    _validate_azure_storage(str(integration.integration_type), body.config, body.credentials, detect_language(request))
     if body.name is not None:
         integration.name = body.name
     if body.config is not None:
@@ -1471,6 +1514,10 @@ def test_saved_integration(
     elif integration.integration_type == IntegrationType.OUTGOING_WEBHOOK:
         credentials = _decode_credentials(integration.credentials) or {}
         result = _test_webhook(db, config or {}, credentials, detect_language(request), integration)
+    elif integration.integration_type == IntegrationType.BOX:
+        result = _test_box(db, integration, detect_language(request))
+    elif integration.integration_type == IntegrationType.AZURE_STORAGE:
+        result = _test_azure_storage(config, _decode_credentials(integration.credentials), detect_language(request))
     else:
         tester = _CONNECTION_TESTERS.get(integration.integration_type)
         if tester is None:
@@ -1569,6 +1616,37 @@ def set_folder_template(
 # ---------------------------------------------------------------------------
 
 
+def _test_unsaved_azure_storage(
+    request: Request, body: IntegrationTestRequest, db: Session, owner_id: str
+) -> dict[str, Any]:
+    """Test the Azure settings in the form, with the stored access data when the form holds none."""
+    locale = detect_language(request)
+    config, credentials = body.config or {}, body.credentials
+    if body.integration_id is not None and not credentials:
+        saved = (
+            db.query(UserIntegration)
+            .filter(
+                UserIntegration.id == body.integration_id,
+                UserIntegration.owner_id == owner_id,
+                UserIntegration.integration_type == IntegrationType.AZURE_STORAGE,
+            )
+            .first()
+        )
+        if not saved:
+            raise HTTPException(status_code=404, detail="Integration not found")
+        if is_borrowed_for(db, saved, owner_id):
+            raise HTTPException(status_code=403, detail=translate("integrations.borrowed_locked", locale))
+        # Never send a stored access signature to an account it was not saved for.
+        if config.get("account_name") != json.loads(saved.config or "{}").get("account_name"):
+            return {
+                "success": False,
+                "code": "save_first",
+                "message": translate("integrations.watch_test_save_first", locale),
+            }
+        credentials = _decode_credentials(saved.credentials)
+    return _test_azure_storage(config, credentials, locale)
+
+
 def _test_file_server(request: Request, body: IntegrationTestRequest, db: Session, owner_id: str) -> dict[str, Any]:
     """Test the FTP or SFTP settings in the form, with the stored credentials when the form holds none."""
     locale = detect_language(request)
@@ -1652,6 +1730,8 @@ def test_integration_connection(
         return _test_file_server(request, body, db, owner_id)
     if body.integration_type == IntegrationType.OUTGOING_WEBHOOK:
         return _test_unsaved_webhook(request, body, db, owner_id)
+    if body.integration_type == IntegrationType.AZURE_STORAGE:
+        return _test_unsaved_azure_storage(request, body, db, owner_id)
 
     tester = _CONNECTION_TESTERS.get(body.integration_type)
     if tester is None:

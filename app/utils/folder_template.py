@@ -39,6 +39,8 @@ FOLDER_KEYS: dict[str, str] = {
     "S3": "folder_prefix",
     "ONEDRIVE": "folder_path",
     "SHAREPOINT": "folder_path",
+    "BOX": "folder_path",
+    "AZURE_STORAGE": "folder_prefix",
 }
 
 #: Placeholder name (German and English alias) -> canonical name.

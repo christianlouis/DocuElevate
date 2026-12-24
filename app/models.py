@@ -2464,6 +2464,8 @@ class IntegrationType:
     ICLOUD = "ICLOUD"
     VECTOR_DATABASE = "VECTOR_DATABASE"
     NOTION = "NOTION"
+    BOX = "BOX"
+    AZURE_STORAGE = "AZURE_STORAGE"
     #: Calls a web address with a payload of the person's own design (#1558). ``WEBHOOK`` above is a source.
     OUTGOING_WEBHOOK = "OUTGOING_WEBHOOK"
 
@@ -2486,6 +2488,8 @@ class IntegrationType:
         ICLOUD,
         VECTOR_DATABASE,
         NOTION,
+        BOX,
+        AZURE_STORAGE,
         OUTGOING_WEBHOOK,
     }
 

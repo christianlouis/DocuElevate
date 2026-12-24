@@ -100,7 +100,9 @@ nav:
       - Dropbox: DropboxSetup.md
       - Google Drive: GoogleDriveSetup.md
       - OneDrive: OneDriveSetup.md
+      - Box: BoxSetup.md
       - Amazon S3: AmazonS3Setup.md
+      - Azure Storage: AzureStorageSetup.md
       - Notion: Notion.md
       - Authentication: AuthenticationSetup.md
       - Notifications: NotificationsSetup.md

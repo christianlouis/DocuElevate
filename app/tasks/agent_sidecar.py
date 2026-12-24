@@ -33,6 +33,7 @@ from app.utils.agent_sidecar import (
     sidecar_name,
     withdrawn_sidecar,
 )
+from app.utils.box_client import bound_credentials
 from app.utils.destination_rules import blocking_rule, tribe_blocked
 from app.utils.encryption import decrypt_value
 from app.utils.folder_template import FOLDER_KEYS, resolve_destination_config
@@ -105,7 +106,7 @@ def _load_destination(db: Session, integration_id: int) -> tuple[UserIntegration
 def _credentials(integration: UserIntegration) -> dict[str, Any]:
     raw = decrypt_value(integration.credentials) if integration.credentials else None
     creds = json.loads(raw) if raw else {}
-    return creds if isinstance(creds, dict) else {}
+    return bound_credentials(integration.integration_type, integration.id, creds if isinstance(creds, dict) else {})
 
 
 def _delivered_files(

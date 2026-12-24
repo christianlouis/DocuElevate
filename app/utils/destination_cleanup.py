@@ -635,13 +635,14 @@ HANDLERS: dict[str, Callable[[dict[str, Any], dict[str, Any]], Handler]] = {
 
 
 def _load_integration(integration: Any) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    from app.utils.box_client import bound_credentials
     from app.utils.encryption import decrypt_value
 
     itype = str(getattr(integration.integration_type, "value", integration.integration_type)).upper()
     cfg = json.loads(integration.config) if integration.config else {}
     raw = decrypt_value(integration.credentials) if integration.credentials else None
     creds = json.loads(raw) if raw else {}
-    return itype, cfg, creds
+    return itype, cfg, bound_credentials(itype, integration.id, creds)
 
 
 def _destinations(db: Session, owner_id: str | None, only: list[int] | None) -> list[Any]:
