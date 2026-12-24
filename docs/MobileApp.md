@@ -60,6 +60,8 @@ The **Mobile iOS build** workflow builds and uploads the app to TestFlight:
 
 The workflow needs five repository secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (App Store Connect API key, role App Manager) and `IOS_DIST_CERT_P12_BASE64`, `IOS_DIST_CERT_PASSWORD` (Apple Distribution certificate). `mobile/README.md` explains how to get them, including how to download the certificate EAS used so far.
 
+The current certificate expires on 2027-03-14. The workflow `.github/workflows/ios-certificate.yml` checks the date every Monday. From 45 days before the end it opens an issue with the renewal steps, from 30 days before the end its run also fails. App builds are not held up by it.
+
 GitHub validates dependency updates with the pinned `.nvmrc` Node version, `npm ci --ignore-scripts --engine-strict`, Expo package and prebuild configuration checks, lint, type checking, the mobile auth/share tests, and Metro exports for iOS and Android. For security updates, compare all locked copies of an affected package with the advisory's version range. Keep Expo SDK upgrades aligned with its native dependency versions and verify them with Android and iOS builds before promoting the resulting binaries.
 
 Expo SDK 58's mobile lockfile keeps the Expo and React Native native modules on their bundled versions. When changing security overrides, verify the clean install on the pinned Node version and export both platform bundles.

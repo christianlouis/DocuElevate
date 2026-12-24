@@ -1,0 +1,70 @@
+name: iOS certificate check
+
+# Warns before the Apple distribution certificate of the iOS build expires (issue #1512).
+# From 45 days before the end it opens one issue with the renewal steps, assigned to the repository owner.
+# From 30 days before the end the run also fails every week until the certificate is replaced.
+#
+# Uses two secrets of mobile-ios.yml: IOS_DIST_CERT_P12_BASE64 and IOS_DIST_CERT_PASSWORD. It never signs or uploads
+# anything, and it does not hold up app builds.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ios-certificate
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the expiry date
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the expiry date
+        id: certificate
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: python3 scripts/check_ios_certificate.py
+
+      - name: Open an issue with the renewal steps
+        if: steps.certificate.outputs.warn == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          EXPIRES: ${{ steps.certificate.outputs.expires }}
+        run: |
+          # The expiry date in the title makes sure that each certificate gets exactly one issue.
+          title="Renew the iOS distribution certificate before ${EXPIRES}"
+          existing="$(gh issue list --state open --limit 500 --json title --jq '.[].title' | grep -cxF "$title" || true)"
+          if [ "$existing" != "0" ]; then
+            echo "The issue is already open."
+            exit 0
+          fi
+          {
+            echo "The Apple distribution certificate of the iOS build expires on **${EXPIRES}**. After that no app build can be signed. Installed apps keep working."
+            echo
+            echo "- [ ] Create a new Apple Distribution certificate in the Apple developer portal and export it with its private key as \`.p12\`."
+            echo "- [ ] Replace the repository secrets \`IOS_DIST_CERT_P12_BASE64\` and \`IOS_DIST_CERT_PASSWORD\` (see \`mobile/README.md\`)."
+            echo "- [ ] Start the workflow \"Mobile iOS build\" by hand and check that the build reaches TestFlight."
+            echo "- [ ] Start the workflow \"iOS certificate check\" by hand: it shows the new expiry date."
+          } > body.md
+          gh issue create --title "$title" --body-file body.md --assignee "$OWNER"
+
+      - name: Fail when little time is left
+        if: steps.certificate.outputs.urgent == 'true'
+        env:
+          DAYS_LEFT: ${{ steps.certificate.outputs.days_left }}
+        run: |
+          echo "::error::Only ${DAYS_LEFT} days left to replace the iOS distribution certificate."
+          exit 1
