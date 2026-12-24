@@ -10,6 +10,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.49 (2026-12-24)
+
+### Features
+
+- **mobile**: Offer the ten core languages in the iPhone app
+  ([#1918](https://github.com/christianlouis/DocuElevate/pull/1918),
+  [`ebb4abc`](https://github.com/christianlouis/DocuElevate/commit/ebb4abc35c5a46d70725a7938e8d0a21f476486a))
+
+
+## v0.276.48 (2026-12-24)
+
+### Bug Fixes
+
+- **auth**: Show the way out of an empty account on the page "Sign-ins"
+  ([#1916](https://github.com/christianlouis/DocuElevate/pull/1916),
+  [`c30ac54`](https://github.com/christianlouis/DocuElevate/commit/c30ac54fe2dcb16ac99526e181fe88680515f3dc))
+
+
 ## v0.276.47 (2026-12-24)
 
 ### Features
