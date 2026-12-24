@@ -437,6 +437,10 @@ def _delete_account_locked(db: Session, owner_id: str, *, workdir: str | Path | 
         tombstone.cleanup_manifest = None
         tombstone.completed_at = datetime.now(timezone.utc)
         db.commit()
+        # The route of the person's mail address and the mailbox for its copies also go at Cloudflare (#1634).
+        from app.services.mail_copies import request_sync
+
+        request_sync()
         return {
             "status": "deleted",
             "files_deleted": len(file_ids),

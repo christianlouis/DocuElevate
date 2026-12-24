@@ -44,7 +44,7 @@ def start(request: Request, owner_id: CurrentOwner, db: DbSession) -> dict[str, 
     from app.views.general import _greeting_name
     from app.views.next_start import start_context
 
-    page = start_context(db, request, _greeting_name(get_current_user(request)))
+    page = start_context(db, request, _greeting_name(get_current_user(request)), mobile_app=True)
     return {
         "greeting_name": page["greeting_name"],
         "letters": page["letters"],

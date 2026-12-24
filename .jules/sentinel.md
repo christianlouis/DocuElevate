@@ -531,6 +531,15 @@ only known after the text was read. A decision taken once at task start is too e
 AI call. `ai_enabled_for_file` and `ai_enabled_file_condition` then ask those people. While the recipient is open and the
 answer could depend on them, AI and cloud OCR stay off. Tests in `test_tribe_ai_settings.py`.
 
+## 2026-12-24 - Copies of mail to a mailbox the user names (#1634)
+**Vulnerability:** A copy address typed by a user could turn DocuElevate into a relay to strangers. The API token can also
+change every destination address of the Cloudflare account, including those other people set up.
+**Learning:** "Verified at Cloudflare" says that the owner agreed to some mail once, not to mail of this user.
+**Prevention:** Cloudflare asks the owner of every new mailbox. One that already is a destination, or is used by somebody
+else here, is refused unless it is the person's own sign-in address. DocuElevate removes only destinations it created.
+Confirmation mails are limited to five per hour and account, copies to 200 per day and address, and a header stops loops.
+Mail without a confirmed sender is never copied. Tests in `test_mail_copies.py` and `copies.test.mjs`.
+
 ## 2026-12-24 - Sender check for mail that comes through Cloudflare (#1838)
 **Vulnerability:** An allowed sender's mail is processed at once. Passed on as plain raw mail, a forged sender would have
 got through, because Cloudflare reports its SPF, DKIM and DMARC results only in `Authentication-Results`, and a sender can
