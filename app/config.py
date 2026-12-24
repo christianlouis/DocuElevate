@@ -1214,6 +1214,21 @@ class Settings(BaseSettings):
         le=500,
         description="Largest request a mail provider may send, in MB. Attachments grow by a third in transit.",
     )
+    mail_copy_cloudflare_account_id: str | None = Field(
+        default=None,
+        description="Cloudflare account whose Email Worker sends copies of mail to users' own mailboxes (#1634).",
+    )
+    mail_copy_cloudflare_namespace_id: str | None = Field(
+        default=None,
+        description="Workers KV namespace from which the Email Worker reads where each mail address leads (#1634).",
+    )
+    mail_copy_cloudflare_api_token: str | None = Field(
+        default=None,
+        description=(
+            "Cloudflare API token for mail copies (#1634), limited to Email Routing Addresses and Workers KV Storage. "
+            "Without all three settings nobody can set up an address for shops."
+        ),
+    )
     trash_retention_days: int = Field(
         default=30,
         ge=1,

@@ -122,6 +122,49 @@ the sending server tries again, for how long depends on that server.
 DocuElevate reads Cloudflare's check of the sender (`Authentication-Results`). Mail whose sender Cloudflare could not
 confirm waits for a decision, even from an allowed sender.
 
+### Copies to the user's own mailbox
+
+Optional, and only with Cloudflare. Users can then set up a second address for online shops and have a copy of every mail
+sent to their own mailbox. The Worker sends the copy; the mail does not travel back out of DocuElevate. What users see:
+[Use your DocuElevate address at online shops](ShopMailAddress.md).
+
+1. **Create a KV namespace and an R2 bucket.** The namespace tells the Worker where copies go. The bucket keeps a mail
+   whose copy is out already while DocuElevate cannot be reached.
+
+   ```bash
+   npx wrangler kv namespace create docuelevate-routes
+   npx wrangler r2 bucket create docuelevate-mail
+   ```
+
+2. **Uncomment the last blocks in `wrangler.toml`**, enter the id of the namespace, but do not deploy yet.
+3. **Create an API token** in the Cloudflare dashboard with two account permissions: *Email Routing Addresses: Edit* and
+   *Workers KV Storage: Edit*. Limit it to this one account.
+4. **Configure DocuElevate** (API and workers):
+
+   ```bash
+   MAIL_COPY_CLOUDFLARE_ACCOUNT_ID=<account id>
+   MAIL_COPY_CLOUDFLARE_NAMESPACE_ID=<id of the namespace>
+   MAIL_COPY_CLOUDFLARE_API_TOKEN=<the token>
+   ```
+
+5. **Wait until the namespace is filled.** The Celery beat service brings it up to date every five minutes; every mail
+   address in DocuElevate then has an entry that starts with `route:`.
+6. **Deploy the Worker** with `npx wrangler deploy`. From now on it rejects mail to addresses that have no entry, so do
+   not swap steps 5 and 6. A new address works after about a minute.
+
+Good to know:
+
+- Cloudflare allows **200 destination addresses per account**, for all purposes together. The administration overview
+  warns from 150 on. At 200 DocuElevate accepts no further mailboxes.
+- DocuElevate never removes destination addresses it did not create, and does not let users choose one of them, unless it
+  is their own sign-in address.
+- The namespace holds a hash of each address, the mailbox for copies and counters, but no names and no mail content.
+- A mail in the bucket under `waiting/` is handed over by the cron trigger every ten minutes. One that DocuElevate refused
+  moves to `failed/` and is deleted after 30 days.
+- `COPIES_PER_DAY` under `[vars]` in `wrangler.toml` changes the daily limit of 200 copies per address. It is approximate,
+  because the namespace is not updated everywhere at once.
+- Cloudflare then appears on the data processors page by itself.
+
 ## For operators: any other source
 
 `POST /api/inbound/mail/raw` takes a plain RFC 822 mail, for example from a mail server's pipe:

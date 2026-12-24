@@ -29,6 +29,7 @@ def test_registry_order_and_unique_keys() -> None:
         "review",
         "questions",
         "mails",
+        "mail_copies",
         "payments",
         "fixed_year",
         "upload",
@@ -61,6 +62,7 @@ def test_every_card_visible_when_every_rule_holds() -> None:
         checklist=CHECKLIST_OPEN,
         fixed_years=1,
         mails=1,
+        copies_paused=1,
         payments={2026: 3},
     )
     assert _keys(ctx) == [task.key for task in START_TASKS]

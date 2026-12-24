@@ -42,6 +42,7 @@ _VENDORS: dict[str, dict[str, str]] = {
     "aws_textract": {"name": "Amazon Web Services (Textract)", "url": "https://aws.amazon.com/privacy/"},
     "sentry": {"name": "Sentry (Functional Software)", "url": "https://sentry.io/privacy/"},
     "enable_banking": {"name": "Enable Banking", "url": "https://enablebanking.com/terms"},
+    "cloudflare_copies": {"name": "Cloudflare", "url": "https://www.cloudflare.com/privacypolicy/"},
     "stripe": {"name": "Stripe", "url": "https://stripe.com/privacy"},
 }
 
@@ -212,6 +213,18 @@ def list_data_processors() -> list[dict[str, Any]]:
                 "processors.data_bank",
                 ai=False,
                 note="processors.note_bank",
+            )
+        )
+    from app.services.mail_copies import available as mail_copies_available
+
+    if mail_copies_available():
+        detected.append(
+            _entry(
+                "cloudflare_copies",
+                "processors.purpose_mail_copies",
+                "processors.data_mail_copies",
+                ai=False,
+                note="processors.note_mail_copies",
             )
         )
     if getattr(settings, "stripe_secret_key", None):

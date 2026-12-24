@@ -155,3 +155,9 @@ def test_overview_tells_unreachable_from_empty_when_reads_fail(client):
         data = client.get("/api/admin/overview").json()
     assert data["health"]["queued_tasks"] is None
     assert data["health"]["queue_state"] == "unreachable"
+
+
+@pytest.mark.unit
+def test_overview_warns_about_destination_addresses(client):
+    with patch("app.services.mail_copies.crowded_destinations", return_value=151):
+        assert _get(client).json()["attention"]["mail_copy_destinations"] == 151

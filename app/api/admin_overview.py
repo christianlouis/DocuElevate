@@ -77,6 +77,7 @@ def _attention(db: Session) -> dict[str, int]:
     """Counts of things that wait for someone to step in."""
     from app.api.queue import _get_db_processing_summary
     from app.services.emergency_login import recent_count
+    from app.services.mail_copies import crowded_destinations
 
     summary = _get_db_processing_summary(db)
     return {
@@ -99,6 +100,7 @@ def _attention(db: Session) -> dict[str, int]:
         .filter(DocumentReviewItem.status == "pending")
         .scalar()
         or 0,
+        "mail_copy_destinations": crowded_destinations(),
     }
 
 
