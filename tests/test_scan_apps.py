@@ -220,6 +220,17 @@ def test_connections_belong_to_one_person(client: TestClient, db_session: Sessio
     assert db_session.query(ApiToken).one().is_active is False
 
 
+def test_times_carry_their_zone(client: TestClient, db_session: Session, queued, monkeypatch) -> None:
+    """Without a zone the browser reads the time as local, so it was an hour behind in Germany."""
+    monkeypatch.setattr("app.auth.AUTH_ENABLED", False)
+    monkeypatch.setattr("app.auth.get_current_user", lambda request: {"sub": "alice"})
+    client.post("/api/scan-apps", json={"name": "Scanner"})
+    db_session.query(ApiToken).one().last_used_at = datetime(2026, 12, 24, 21, 40)
+    db_session.commit()
+    scan_app = client.get("/api/scan-apps").json()["connections"][0]
+    assert scan_app["last_used_at"] in ("2026-12-24T21:40:00Z", "2026-12-24T21:40:00+00:00")
+
+
 def test_other_tokens_are_not_touched(db_session: Session) -> None:
     _password(db_session, scopes=["*"])
     assert scan_apps.connections(db_session, "alice") == []

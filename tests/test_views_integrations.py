@@ -127,11 +127,11 @@ class TestIntegrationsDashboardView:
         assert "Warning: source files are deleted after the import" in body
 
     def test_integrations_page_contains_quota_indicators(self, client):
-        """GET /integrations page includes quota labels."""
+        """GET /integrations page can say how much of the plan is in use."""
         response = client.get("/integrations")
         assert response.status_code == 200
-        assert b"Mailbox Sources" in response.content
-        assert b"Storage Destinations" in response.content
+        assert b"mailboxes in use." in response.content
+        assert b"destinations in use." in response.content
 
     def test_integrations_page_contains_upgrade_plan_link(self, client):
         """GET /integrations page includes an upgrade plan CTA."""

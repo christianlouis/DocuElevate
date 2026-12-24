@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import ApiToken
 from app.utils.audit_service import record_change
+from app.utils.times import as_utc
 from app.utils.token_scopes import ALL, MAX_SCOPED_DAYS, parse_scopes, validate_scopes
 from app.utils.user_scope import get_current_owner_id
 
@@ -104,11 +105,11 @@ def _token_to_dict(t: ApiToken) -> dict[str, Any]:
         "name": t.name,
         "token_prefix": t.token_prefix,
         "is_active": t.is_active,
-        "last_used_at": t.last_used_at,
+        "last_used_at": as_utc(t.last_used_at),
         "last_used_ip": t.last_used_ip,
-        "created_at": t.created_at,
-        "revoked_at": t.revoked_at,
-        "expires_at": t.expires_at,
+        "created_at": as_utc(t.created_at),
+        "revoked_at": as_utc(t.revoked_at),
+        "expires_at": as_utc(t.expires_at),
         "scopes": parse_scopes(getattr(t, "scopes", None)),
     }
 
@@ -225,11 +226,11 @@ async def create_token(
         "name": db_token.name,
         "token_prefix": db_token.token_prefix,
         "is_active": db_token.is_active,
-        "last_used_at": db_token.last_used_at,
+        "last_used_at": as_utc(db_token.last_used_at),
         "last_used_ip": db_token.last_used_ip,
-        "created_at": db_token.created_at,
-        "revoked_at": db_token.revoked_at,
-        "expires_at": db_token.expires_at,
+        "created_at": as_utc(db_token.created_at),
+        "revoked_at": as_utc(db_token.revoked_at),
+        "expires_at": as_utc(db_token.expires_at),
         "scopes": scopes,
         "token": plaintext,
     }

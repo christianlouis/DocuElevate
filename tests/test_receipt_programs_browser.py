@@ -46,10 +46,9 @@ def open_mail_form(page):
     page.goto("/integrations")
     if page.locator("#cookieNoticeAccept").is_visible():
         page.locator("#cookieNoticeAccept").click()
-    page.locator("button[\\@click='openCreateModal()']").first.click()
+    page.get_by_role("button", name="Set up Forward by mail").click()
     dialog = page.get_by_role("dialog")
-    dialog.locator("#intg-direction").select_option("DESTINATION")
-    dialog.locator("#intg-type").select_option("EMAIL")
+    dialog.locator("#intg-name").fill("")
     dialog.locator("input[type=checkbox][\\@change^='setReceiptInbox']").check()
     return dialog
 
@@ -76,6 +75,18 @@ def test_changing_the_program_replaces_only_its_own_values(page) -> None:
     dialog.locator("a[href*='support.fastbill.com']").wait_for()
     assert recipient.input_value() == "mine@example.com"
     assert dialog.locator("#email-size-limit").input_value() == ""
+
+
+def test_a_program_can_be_chosen_from_the_list_of_services(page) -> None:
+    page.goto("/integrations")
+    page.fill("#catalog-search", "sevdesk")
+    page.get_by_role("button", name="Set up sevdesk").click()
+    dialog = page.get_by_role("dialog")
+    dialog.locator("a[href*='hilfe.sevdesk.de']").wait_for()
+    assert dialog.locator("#receipt-program").input_value() == "sevdesk"
+    assert dialog.locator("#intg-name").input_value() == "sevdesk"
+    assert dialog.locator("#email-to").input_value() == "autobox@sevdesk.email"
+    picture(page, "form-sevdesk")
 
 
 def test_saved_destination_has_all_that_sending_needs(page, db_session) -> None:

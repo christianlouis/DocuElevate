@@ -20,7 +20,7 @@ In a company account of Box, an administrator may have to allow the app first.
 
 ## For everybody: connect your account
 
-1. Open **Integrations**, add a destination and choose **Box**. It is only offered after the steps above.
+1. Open **Sources and destinations** and click **Set up** at **Box**. It is only offered after the steps above.
 2. Enter a folder, or keep the suggestion. Missing folders are created. [Folder templates](FolderTemplates.md) such as
    `/Post/{Eingangsjahr}` work.
 3. Choose **Save and connect Box** and sign in at Box.

@@ -15,9 +15,9 @@ DocuElevate can send your confirmed tax receipts there, one mail per document, w
 
 ## Set it up
 
-1. Go to **Integrations** and add a destination of type **Email**.
-2. Tick **Receipt inbox** and choose your **program**. The form shows what this program needs and links to its
-   instructions. For any program that is not in the list, choose **Another program**.
+1. Open **Sources and destinations**, look for your program under **Available services** and press **Set up**. For any
+   program that is not in the list, set up **Forward by mail** and tick **Receipt inbox**.
+2. The form shows what this program needs and links to its instructions.
 3. Enter the receipt address as recipient. It must be one plain address.
 4. Enter the outgoing mail server (SMTP) of your mail provider, the sender address and the sign-in. The connection uses
    STARTTLS, usually on port 587. Port 465 does not work.

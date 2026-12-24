@@ -17,6 +17,8 @@ from app.utils.receipt_inbox import program_presets
 from app.utils.subscription import get_tier, get_user_tier_id, has_unlimited_destinations
 from app.utils.user_scope import get_current_owner_id
 from app.views.base import APIRouter, Depends, get_db, require_login, templates
+from app.views.integration_catalog import GROUPS as CATALOG_GROUPS
+from app.views.integration_catalog import catalog_for_page
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -100,10 +102,13 @@ async def integrations_dashboard(request: Request, db: Session = Depends(get_db)
             can_add_destination = max_destinations is None or dest_count < max_destinations
             can_add_source = max_sources is None or (max_sources > 0 and src_count < max_sources)
 
+        locale = detect_language(request)
         return templates.TemplateResponse(
             "integrations_dashboard.html",
             {
                 "request": request,
+                "catalog": catalog_for_page(lambda key: translate(key, locale)),
+                "catalog_groups": CATALOG_GROUPS,
                 "receipt_programs": program_presets(),
                 "dest_count": dest_count,
                 "src_count": src_count,

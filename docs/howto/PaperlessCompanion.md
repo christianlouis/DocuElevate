@@ -48,8 +48,8 @@ Scanner / mail / phone ──► DocuElevate ──► Paperless-ngx
    DocuElevate refuses the address, because it lies in a private network (see [The address
    check](#the-address-check)). If Paperless runs on another machine, enter that machine's address instead.
    Then open DocuElevate in the browser and follow the first-run setup.
-3. **Add the destination.** In DocuElevate open *Sources and destinations*, press *Add Integration*, choose
-   *Destination* and *Paperless NGX*, and press **Paperless-ngx (recommended settings)**. Enter the Paperless
+3. **Add the destination.** In DocuElevate open *Sources and destinations*, press *Set up* at
+   *Paperless-ngx*, and press **Paperless-ngx (recommended settings)**. Enter the Paperless
    address (here `http://webserver:8000`) and the token, press *Test Connection* and then *Save*.
 4. **Point your scanner at DocuElevate.** Follow the guide at `/setup/scanner` in the app. Use separator sheets
    (`/account/separator-sheets`) when you scan stacks.

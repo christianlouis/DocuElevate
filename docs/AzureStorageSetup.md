@@ -16,7 +16,7 @@ needed.
 
 ## Connect it
 
-1. Open **Integrations**, add a destination and choose **Azure Storage**.
+1. Open **Sources and destinations** and click **Set up** at **Azure Storage**.
 2. Enter the name of the storage account, without an address, and the name of the container.
 3. Enter a folder, or leave it empty. [Folder templates](FolderTemplates.md) such as `Post/{Eingangsjahr}` work.
 4. Paste the key, the signature or the whole connection string, and test the connection. The test writes nothing.

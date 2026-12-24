@@ -76,7 +76,7 @@ docker run -d --name docuelevate \
   ghcr.io/christianlouis/docuelevate:lite
 ```
 
-Then open *Sources and destinations*, press *Add Integration* and choose *Destination*.
+Then open *Sources and destinations*, look under *Available services* and press *Set up* at the one you use.
 
 ### Paperless-ngx
 

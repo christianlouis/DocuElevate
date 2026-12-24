@@ -14,6 +14,7 @@ from app.config import settings
 from app.database import get_db
 from app.models import SftpCredential
 from app.services import sftp_credentials
+from app.utils.times import as_utc
 from app.utils.user_scope import get_current_owner_id
 
 router = APIRouter(prefix="/sftp-intake", tags=["SFTP intake"])
@@ -37,7 +38,8 @@ def _owner(request: Request) -> str:
 
 
 def _iso(value: datetime | None) -> str | None:
-    return value.isoformat() if value else None
+    utc = as_utc(value)
+    return utc.isoformat() if utc else None
 
 
 def _state(credential: SftpCredential | None) -> dict[str, Any]:

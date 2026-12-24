@@ -28,114 +28,21 @@
       {% endif %}
       <button
         type="button"
-        @click="openCreateModal()"
-        :disabled="!canAddAny"
-        class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+        @click="showCatalog('')"
+        class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
         style="min-height:44px;"
-        :aria-disabled="!canAddAny"
       >
         <i class="fas fa-plus mr-2" aria-hidden="true"></i> {{ _("integrations.add_button") }}
       </button>
     </div>
   </div>
 
-  <!-- ── Quota indicators ─────────────────────────────────────────────────── -->
-  <div class="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-    <!-- Sources quota -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow px-5 py-4">
-      <div class="flex items-center gap-3">
-        <div class="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-inbox text-blue-600 dark:text-blue-400" aria-hidden="true"></i>
-        </div>
-        <div class="flex-1 min-w-0">
-          <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {{ _("integrations.sources_quota_label") }}
-            <strong x-text="quota.src_count"></strong>
-            <template x-if="quota.max_sources !== null && quota.max_sources > 0">
-              <span> / <strong x-text="quota.max_sources"></strong></span>
-            </template>
-            <template x-if="quota.max_sources === null">
-              <span class="text-gray-400"> {{ _("integrations.quota_unlimited") }}</span>
-            </template>
-            <template x-if="quota.max_sources === 0">
-              <span class="text-gray-400 ml-1">{{ _("integrations.quota_not_available") }}</span>
-            </template>
-          </p>
-          <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-            {{ _("integrations.plan_label") }} <span x-text="quota.tier_name"></span>
-          </p>
-        </div>
-        <!-- Mini usage bar -->
-        <template x-if="quota.max_sources !== null && quota.max_sources > 0">
-          <div class="w-24 flex-shrink-0">
-            <div class="bg-gray-200 dark:bg-gray-600 rounded-full h-2 overflow-hidden">
-              <div
-                class="h-2 rounded-full transition-all"
-                :class="quota.src_count >= quota.max_sources ? 'bg-red-500' : 'bg-blue-500'"
-                :style="`width:${Math.min(100, quota.src_count / quota.max_sources * 100)}%`"
-                role="progressbar"
-                :aria-valuenow="quota.src_count"
-                :aria-valuemin="0"
-                :aria-valuemax="quota.max_sources"
-                :aria-label="`${quota.src_count} of ${quota.max_sources} source integrations used`"
-              ></div>
-            </div>
-          </div>
-        </template>
-      </div>
-      <template x-if="quota.max_sources !== null && quota.src_count >= quota.max_sources && quota.max_sources >= 0">
-        <a href="/account/plan" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
-          <i class="fas fa-arrow-up mr-1" aria-hidden="true"></i> {{ _("integrations.upgrade_plan") }}
-        </a>
-      </template>
-    </div>
-
-    <!-- Destinations quota -->
-    <div class="bg-white dark:bg-gray-800 rounded-lg shadow px-5 py-4">
-      <div class="flex items-center gap-3">
-        <div class="h-10 w-10 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center flex-shrink-0">
-          <i class="fas fa-hdd text-green-600 dark:text-green-400" aria-hidden="true"></i>
-        </div>
-        <div class="flex-1 min-w-0">
-          <p class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {{ _("integrations.destinations_quota_label") }}
-            <strong x-text="quota.dest_count"></strong>
-            <template x-if="quota.max_destinations !== null">
-              <span> / <strong x-text="quota.max_destinations"></strong></span>
-            </template>
-            <template x-if="quota.max_destinations === null">
-              <span class="text-gray-400"> {{ _("integrations.quota_unlimited") }}</span>
-            </template>
-          </p>
-          <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-            {{ _("integrations.plan_label") }} <span x-text="quota.tier_name"></span>
-          </p>
-        </div>
-        <!-- Mini usage bar -->
-        <template x-if="quota.max_destinations !== null && quota.max_destinations > 0">
-          <div class="w-24 flex-shrink-0">
-            <div class="bg-gray-200 dark:bg-gray-600 rounded-full h-2 overflow-hidden">
-              <div
-                class="h-2 rounded-full transition-all"
-                :class="quota.dest_count >= quota.max_destinations ? 'bg-red-500' : 'bg-green-500'"
-                :style="`width:${Math.min(100, quota.dest_count / quota.max_destinations * 100)}%`"
-                role="progressbar"
-                :aria-valuenow="quota.dest_count"
-                :aria-valuemin="0"
-                :aria-valuemax="quota.max_destinations"
-                :aria-label="`${quota.dest_count} of ${quota.max_destinations} destination integrations used`"
-              ></div>
-            </div>
-          </div>
-        </template>
-      </div>
-      <template x-if="quota.max_destinations !== null && quota.dest_count >= quota.max_destinations">
-        <a href="/account/plan" class="inline-flex items-center text-xs text-indigo-600 hover:text-indigo-800 mt-2">
-          <i class="fas fa-arrow-up mr-1" aria-hidden="true"></i> {{ _("integrations.upgrade_plan") }}
-        </a>
-      </template>
-    </div>
-  </div>
+  <!-- ── Limits of the plan, only where there are some ────────────────────── -->
+  <p class="mb-6 text-sm text-gray-600 dark:text-gray-400" x-show="quota.max_destinations !== null || quota.max_sources" x-cloak>
+    <span x-show="quota.max_destinations !== null" x-text="integrationI18n.quotaDestinations.replace('__used__', quota.dest_count).replace('__max__', quota.max_destinations)"></span>
+    <span x-show="quota.max_sources" x-text="integrationI18n.quotaMailboxes.replace('__used__', quota.src_count).replace('__max__', quota.max_sources)"></span>
+    <a href="/account/plan" class="text-indigo-600 underline dark:text-indigo-300">{{ _("integration_catalog.plan") }}</a>
+  </p>
 
   <!-- ── Alert banner ─────────────────────────────────────────────────────── -->
   <div aria-live="polite" aria-atomic="true">
@@ -171,26 +78,6 @@
     </div>
   </template>
 
-  <!-- ── Empty state ──────────────────────────────────────────────────────── -->
-  <template x-if="!loading && integrations.length === 0">
-    <div class="text-center py-16 bg-white dark:bg-gray-800 rounded-lg shadow">
-      <i class="fas fa-plug text-5xl text-gray-300 mb-4" aria-hidden="true"></i>
-      <h2 class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">{{ _("integrations.empty_state") }}</h2>
-      <p class="text-gray-500 dark:text-gray-400 mb-6 max-w-md mx-auto">
-        {{ _("integrations.no_integrations_body") }}
-      </p>
-      <button
-        type="button"
-        @click="openCreateModal()"
-        :disabled="!canAddAny"
-        class="inline-flex items-center px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md"
-        style="min-height:44px;"
-      >
-        <i class="fas fa-plus mr-2" aria-hidden="true"></i> {{ _("integrations.add_first_button") }}
-      </button>
-    </div>
-  </template>
-
   <!-- ── Section: Sources ─────────────────────────────────────────────────── -->
   <template x-if="!loading && sources.length > 0">
     <section id="sources" class="mb-8 scroll-mt-20">
@@ -200,16 +87,17 @@
       <div class="space-y-3">
         <template x-for="intg in sources" :key="intg.id">
           <div
-            class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden border"
+            class="bg-white dark:bg-gray-800 shadow rounded-lg border"
             :class="sourceDeletionEnabled(intg) ? 'border-red-600 ring-2 ring-red-500' : (sourceDeletionProtectionDisabled(intg) ? 'border-amber-500' : 'border-gray-100 dark:border-gray-700')"
           >
             <div class="p-5 flex flex-col sm:flex-row sm:items-center gap-4">
               <div class="flex items-start gap-3 flex-1 min-w-0">
                 <div class="mt-0.5 flex-shrink-0">
-                  <i class="fas text-lg" :class="typeIcon(intg.integration_type)" aria-hidden="true"></i>
+                  <i class="text-lg" :class="typeIcon(intg.integration_type)" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h3 class="text-base font-semibold text-gray-900 dark:text-white truncate" x-text="intg.name"></h3>
+                  <h3 class="text-base font-semibold text-gray-900 dark:text-white break-words" x-text="intg.name"></h3>
+                  <p class="mb-1 break-words text-sm text-gray-600 dark:text-gray-400" x-show="placeOf(intg)" x-text="placeOf(intg)"></p>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-900 dark:text-blue-300" x-text="typeLabel(intg.integration_type)"></span>
                     <span
@@ -271,66 +159,7 @@
                   <i class="fas fa-gear mr-1" aria-hidden="true"></i>{{ _("mail_address.manage") }}
                 </a>
               </template>
-              <div class="flex items-center gap-2 shrink-0" x-show="intg.integration_type !== 'MAIL_ADDRESS'">
-                <template x-if="isOAuthType(intg) && !intg.credentials_borrowed">
-                  <a
-                    :href="oauthLink(intg) + '?integration_id=' + intg.id"
-                    :class="intg.has_credentials
-                      ? 'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
-                      : 'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-yellow-400 text-yellow-700 bg-yellow-50 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-yellow-500'"
-                    style="min-height:36px;"
-                    :aria-label="`${intg.has_credentials ? integrationI18n.reauthorize : integrationI18n.authorize} ${intg.name}`"
-                  >
-                    <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                    <span x-text="intg.has_credentials ? '{{ _('integrations.authorize_reauth') }}' : '{{ _('integrations.authorize_btn') }}'"></span>
-                  </a>
-                </template>
-                <template x-if="canChooseFolder(intg)">
-                  <a
-                    :href="`/integrations/${intg.id}/folder`"
-                    class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    style="min-height:36px;"
-                    :aria-label="`${integrationI18n.chooseFolder} ${intg.name}`"
-                  >
-                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>{{ _("folder_picker.choose") }}
-                  </a>
-                </template>
-                <button
-                  x-show="!isOAuthType(intg) || intg.has_credentials"
-                  type="button"
-                  @click="testSavedIntegration(intg)"
-                  :disabled="testingId === intg.id"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.testConnection} ${intg.name}`"
-                >
-                  <template x-if="testingId === intg.id">
-                    <i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
-                  </template>
-                  <template x-if="testingId !== intg.id">
-                    <i class="fas fa-plug mr-1" aria-hidden="true"></i>
-                  </template>
-                  {{ _("common.test") }}
-                </button>
-                <button
-                  type="button"
-                  @click="openEditModal(intg)"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.edit} ${intg.name}`"
-                >
-                  <i class="fas fa-edit mr-1" aria-hidden="true"></i>{{ _("common.edit") }}
-                </button>
-                <button
-                  type="button"
-                  @click="confirmDelete(intg)"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-red-200 text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.delete} ${intg.name}`"
-                >
-                  <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>{{ _("common.delete") }}
-                </button>
-              </div>
+              {% include "components/integration_row_actions.html" %}
             </div>
           </div>
         </template>
@@ -346,14 +175,15 @@
       </h2>
       <div class="space-y-3">
         <template x-for="intg in destinations" :key="intg.id">
-          <div class="bg-white dark:bg-gray-800 shadow rounded-lg overflow-hidden border border-gray-100 dark:border-gray-700">
+          <div class="bg-white dark:bg-gray-800 shadow rounded-lg border border-gray-100 dark:border-gray-700">
             <div class="p-5 flex flex-col sm:flex-row sm:items-center gap-4">
               <div class="flex items-start gap-3 flex-1 min-w-0">
                 <div class="mt-0.5 flex-shrink-0">
-                  <i class="fas text-lg" :class="typeIcon(intg.integration_type)" aria-hidden="true"></i>
+                  <i class="text-lg" :class="typeIcon(intg.integration_type)" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                  <h3 class="text-base font-semibold text-gray-900 dark:text-white truncate" x-text="intg.name"></h3>
+                  <h3 class="text-base font-semibold text-gray-900 dark:text-white break-words" x-text="intg.name"></h3>
+                  <p class="mb-1 break-words text-sm text-gray-600 dark:text-gray-400" x-show="placeOf(intg)" x-text="placeOf(intg)"></p>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
                     <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700 dark:bg-green-900 dark:text-green-300" x-text="typeLabel(intg.integration_type)"></span>
                     <span
@@ -374,84 +204,16 @@
                 </div>
               </div>
               <!-- Actions -->
-              <div class="flex items-center gap-2 shrink-0">
-                <template x-if="isOAuthType(intg) && !intg.credentials_borrowed">
-                  <a
-                    :href="oauthLink(intg) + '?integration_id=' + intg.id"
-                    :class="intg.has_credentials
-                      ? 'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-blue-300 text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500'
-                      : 'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-yellow-400 text-yellow-700 bg-yellow-50 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-yellow-500'"
-                    style="min-height:36px;"
-                    :aria-label="`${intg.has_credentials ? integrationI18n.reauthorize : integrationI18n.authorize} ${intg.name}`"
-                  >
-                    <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                    <span x-text="intg.has_credentials ? '{{ _('integrations.authorize_reauth') }}' : '{{ _('integrations.authorize_btn') }}'"></span>
-                  </a>
-                </template>
-                <template x-if="canChooseFolder(intg)">
-                  <a
-                    :href="`/integrations/${intg.id}/folder`"
-                    class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    style="min-height:36px;"
-                    :aria-label="`${integrationI18n.chooseFolder} ${intg.name}`"
-                  >
-                    <i class="fas fa-folder-open mr-1" aria-hidden="true"></i>{{ _("folder_picker.choose") }}
-                  </a>
-                </template>
-                <button
-                  x-show="!isOAuthType(intg) || intg.has_credentials"
-                  type="button"
-                  @click="testSavedIntegration(intg)"
-                  :disabled="testingId === intg.id"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.testConnection} ${intg.name}`"
-                >
-                  <template x-if="testingId === intg.id">
-                    <i class="fas fa-spinner fa-spin mr-1" aria-hidden="true"></i>
-                  </template>
-                  <template x-if="testingId !== intg.id">
-                    <i class="fas fa-plug mr-1" aria-hidden="true"></i>
-                  </template>
-                  {{ _("common.test") }}
-                </button>
-                <template x-if="FOLDER_CHECK_TYPES.includes(intg.integration_type)">
-                <button
-                  type="button"
-                  @click="checkFolders(intg)"
-                  :disabled="folderCheckingId === intg.id"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.folderCheck} ${intg.name}`"
-                >
-                  <i class="fas mr-1" :class="folderCheckingId === intg.id ? 'fa-spinner fa-spin' : 'fa-folder-tree'" aria-hidden="true"></i>{{ _("folder_check.button") }}
-                </button>
-                </template>
-                <button
-                  type="button"
-                  @click="openEditModal(intg)"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.edit} ${intg.name}`"
-                >
-                  <i class="fas fa-edit mr-1" aria-hidden="true"></i>{{ _("common.edit") }}
-                </button>
-                <button
-                  type="button"
-                  @click="confirmDelete(intg)"
-                  class="inline-flex items-center px-3 py-1.5 text-xs font-medium rounded border border-red-200 text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500"
-                  style="min-height:36px;"
-                  :aria-label="`${integrationI18n.delete} ${intg.name}`"
-                >
-                  <i class="fas fa-trash-alt mr-1" aria-hidden="true"></i>{{ _("common.delete") }}
-                </button>
-              </div>
+              {% include "components/integration_row_actions.html" %}
             </div>
           </div>
         </template>
       </div>
     </section>
   </template>
+
+  <!-- ── Services that can be connected ───────────────────────────────────── -->
+  {% include "components/integration_catalog.html" %}
 
   <!-- ── Create / Edit modal ──────────────────────────────────────────────── -->
   <div
@@ -477,7 +239,7 @@
         <h2
           :id="editingIntegration ? 'modal-title-edit' : 'modal-title-create'"
           class="text-lg font-semibold text-gray-900 dark:text-white"
-          x-text="editingIntegration ? '{{ _('integrations.modal_title_edit') }}' : '{{ _('integrations.modal_title_add') }}'"
+          x-text="editingIntegration ? '{{ _('integrations.modal_title_edit') }}' : integrationI18n.setUpTitle"
         ></h2>
         <button
           type="button"
@@ -491,45 +253,13 @@
 
       <form @submit.prevent="saveIntegration()" class="px-6 pb-6 pt-4 space-y-4">
 
-        <!-- Direction -->
+        <!-- The chosen service, and what to have at hand -->
         <div>
-          <label for="intg-direction" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            {{ _("integrations.direction_label") }} <span class="text-red-500" aria-hidden="true">*</span>
-          </label>
-          <select
-            id="intg-direction"
-            x-model="form.direction"
-            required
-            :disabled="!!editingIntegration"
-            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
-            aria-required="true"
-            @change="onDirectionChange()"
-          >
-            <option value="">{{ _("integrations.direction_placeholder") }}</option>
-            <option value="SOURCE">{{ _("integrations.direction_source") }}</option>
-            <option value="DESTINATION">{{ _("integrations.direction_destination") }}</option>
-          </select>
-        </div>
-
-        <!-- Integration type -->
-        <div>
-          <label for="intg-type" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">
-            {{ _("integrations.type_label") }} <span class="text-red-500" aria-hidden="true">*</span>
-          </label>
-          <select
-            id="intg-type"
-            x-model="form.integration_type"
-            required
-            :disabled="!!editingIntegration"
-            class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm"
-            aria-required="true"
-            @change="onTypeChange()"
-          >
-            <option value="">{{ _("integrations.type_placeholder") }}</option>
-            <template x-for="t in availableTypes" :key="t">
-              <option :value="t" x-text="typeLabel(t)"></option>
-            </template>
-          </select>
+          <p class="flex items-center gap-3 font-semibold text-gray-900 dark:text-white">
+            <i class="w-6 text-center text-xl" :class="chosenService ? chosenService.icon : typeIcon(form.integration_type)" aria-hidden="true"></i>
+            <span x-text="chosenService ? chosenService.label : typeLabel(form.integration_type)"></span>
+          </p>
+          <p id="service-need" class="mt-2 text-sm text-gray-600 dark:text-gray-400" x-show="!editingIntegration && chosenService" x-text="chosenService ? chosenService.need : ''"></p>
         </div>
 
         <!-- Name -->
@@ -558,7 +288,6 @@
         <!-- IMAP fields -->
         <template x-if="form.integration_type === 'IMAP'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.imap_settings") }}</p>
             <div class="grid grid-cols-3 gap-3">
               <div class="col-span-2">
                 <label for="imap-host" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.host_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
@@ -575,7 +304,7 @@
             </div>
             <div>
               <label for="imap-password" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="imap-password" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="imap-password" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <div class="flex flex-wrap items-center gap-4">
               <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
@@ -605,7 +334,6 @@
         <!-- S3 fields -->
         <template x-if="form.integration_type === 'S3'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.s3_settings") }}</p>
             <div>
               <label for="s3-bucket" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.bucket_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="s3-bucket" type="text" x-model="form.config.bucket" placeholder="my-bucket" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
@@ -627,11 +355,11 @@
             </div>
             <div>
               <label for="s3-key" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.access_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="s3-key" type="text" x-model="form.credentials.access_key_id" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="s3-key" type="text" x-model="form.credentials.access_key_id" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <div>
               <label for="s3-secret" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.secret_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="s3-secret" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.secret_access_key" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="s3-secret" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.secret_access_key" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
               <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
@@ -643,7 +371,6 @@
         <!-- Azure Storage fields -->
         <template x-if="form.integration_type === 'AZURE_STORAGE'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="typeLabel(form.integration_type)"></p>
             <div>
               <label for="azure-account" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("azure_storage.account_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="azure-account" type="text" x-model="form.config.account_name" placeholder="mystorageaccount" pattern="[a-z0-9]{3,24}" required autocapitalize="none" spellcheck="false" aria-describedby="azure-account-hint" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
@@ -674,7 +401,6 @@
         <!-- WebDAV / Nextcloud fields -->
         <template x-if="form.integration_type === 'WEBDAV' || form.integration_type === 'NEXTCLOUD'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="form.integration_type === 'NEXTCLOUD' ? 'Nextcloud Settings' : 'WebDAV Settings'"></p>
             <div>
               <label for="webdav-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.webdav_url_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="webdav-url" type="url" x-model="form.config.url" placeholder="https://cloud.example.com/remote.php/dav/files/user/" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
@@ -690,7 +416,7 @@
             </div>
             <div>
               <label for="webdav-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="webdav-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="webdav-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
               <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
@@ -702,7 +428,6 @@
         <!-- FTP / SFTP fields -->
         <template x-if="form.integration_type === 'FTP' || form.integration_type === 'SFTP'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="form.integration_type + ' Settings'"></p>
             <div class="grid grid-cols-3 gap-3">
               <div class="col-span-2">
                 <label for="ftp-host" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.host_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
@@ -724,7 +449,7 @@
             </div>
             <div>
               <label for="ftp-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="ftp-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="ftp-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
               <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
@@ -736,7 +461,6 @@
         <!-- Dropbox / Google Drive / OneDrive / Box (OAuth) fields -->
         <template x-if="isOAuthDestination()">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="typeLabel(form.integration_type)"></p>
             <template x-if="form.integration_type === 'DROPBOX'">
               <div>
                 <label for="oauth-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.oauth_folder_label") }} <span class="text-gray-400">{{ _("integrations.folder_optional") }}</span></label>
@@ -761,7 +485,6 @@
         <!-- Vector database (operator-managed Qdrant) -->
         <template x-if="form.integration_type === 'VECTOR_DATABASE'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.vector_database_settings") }}</p>
             <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
               <i class="fas fa-database mr-1" aria-hidden="true"></i>
               {{ _("integrations.vector_database_hint") }}
@@ -772,7 +495,6 @@
         <!-- Email (destination) fields -->
         <template x-if="form.integration_type === 'EMAIL'">
           <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.email_settings") }}</p>
             <div>
               <label for="email-to" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.recipient_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
               <input id="email-to" type="email" x-model="form.config.recipient" :placeholder="receiptProgram()?.recipient_example || 'archive@example.com'" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
@@ -843,16 +565,405 @@
             <!-- The stored sign-in is replaced as a pair, so one half alone is never sent. -->
             <div>
               <label for="email-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }}</label>
-              <input id="email-user" type="text" autocomplete="off" x-model="form.credentials.username" :required="Boolean(form.credentials.password)" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="email-user" type="text" autocomplete="off" x-model="form.credentials.username" :required="Boolean(form.credentials.password)" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
             <div>
               <label for="email-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }}</label>
-              <input id="email-pass" type="password" autocomplete="new-password" x-model="form.credentials.password" :required="Boolean(form.credentials.username)" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <input id="email-pass" type="password" autocomplete="new-password" x-model="form.credentials.password" :required="Boolean(form.credentials.username)" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
             </div>
           </div>
         </template>
 
         </fieldset>
+
+        <!-- Watch Folder fields -->
+        <template x-if="form.integration_type === 'WATCH_FOLDER'">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3"
+               @input="watchRevision++; testResult = null">
+            <div>
+              <label for="wf-source-type" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.source_type_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <select id="wf-source-type" x-model="form.config.source_type" @change="onWatchFolderSourceTypeChange()" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true">
+                <option value="local">{{ _("integrations.source_local") }}</option>
+                <option value="s3">Amazon S3</option>
+                <option value="dropbox">Dropbox</option>
+                <option value="google_drive">Google Drive</option>
+                <option value="onedrive">OneDrive</option>
+                <option value="nextcloud">Nextcloud</option>
+                <option value="webdav">WebDAV</option>
+              </select>
+            </div>
+
+            <!-- Local filesystem fields -->
+            <template x-if="form.config.source_type === 'local'">
+              <div>
+                <label for="wf-path" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                <input id="wf-path" type="text" x-model="form.config.folder_path" placeholder="/data/inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+              </div>
+            </template>
+
+            <!-- S3 fields -->
+            <template x-if="form.config.source_type === 's3'">
+              <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="wf-s3-bucket" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.bucket_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-s3-bucket" type="text" x-model="form.config.bucket" placeholder="my-bucket" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                  </div>
+                  <div>
+                    <label for="wf-s3-region" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.region_label") }}</label>
+                    <input id="wf-s3-region" type="text" x-model="form.config.region" placeholder="us-east-1" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <label for="wf-s3-prefix" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.s3_prefix_label") }}</label>
+                  <input id="wf-s3-prefix" type="text" x-model="form.config.prefix" placeholder="inbox/" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                </div>
+                <div>
+                  <label for="wf-s3-endpoint" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.endpoint_label") }} <span class="text-xs text-gray-400">{{ _("integrations.endpoint_optional") }}</span></label>
+                  <input id="wf-s3-endpoint" type="text" x-model="form.config.endpoint_url" placeholder="https://s3.example.com" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="wf-s3-ak" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.access_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-s3-ak" type="text" x-model="form.credentials.access_key_id" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                  </div>
+                  <div>
+                    <label for="wf-s3-sk" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.secret_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-s3-sk" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.secret_access_key" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Dropbox fields -->
+            <template x-if="form.config.source_type === 'dropbox'">
+              <div class="space-y-3">
+                <div>
+                  <label for="wf-dbx-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
+                  <input id="wf-dbx-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
+                </div>
+                <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+                  <input type="checkbox" x-model="form.config.true_up_existing" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                  <span>
+                    <strong>{{ _("connections.true_up_title") }}</strong><br />
+                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.true_up_hint") }}</span>
+                  </span>
+                </label>
+                <template x-if="form.config.true_up_existing">
+                  <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+                      <input type="checkbox" x-model="form.config.backfill_index_first_enabled" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                      <span>
+                        <strong>{{ _("integrations.index_first_title") }}</strong><br />
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.index_first_hint") }}</span>
+                      </span>
+                    </label>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+                      <input type="checkbox" x-model="form.config.backfill_token_budget_enabled" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                      <span>
+                        <strong>{{ _("connections.token_budget_title") }}</strong><br />
+                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_hint") }}</span>
+                      </span>
+                    </label>
+                    <div>
+                      <label for="wf-dbx-token-budget" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.token_budget_label") }}</label>
+                      <input id="wf-dbx-token-budget" type="number" min="0" step="1000" x-model.number="form.config.backfill_daily_llm_token_budget" :disabled="!form.config.backfill_token_budget_enabled" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-gray-700 dark:text-white text-sm" />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_off_hint") }}</p>
+                    </div>
+                  </div>
+                </template>
+                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
+                </div>
+              </div>
+            </template>
+
+            <!-- Google Drive fields -->
+            <template x-if="form.config.source_type === 'google_drive'">
+              <div class="space-y-3">
+                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
+                </div>
+                <details>
+                  <summary class="cursor-pointer text-sm text-gray-600 dark:text-gray-300">{{ _("connections.google_manual_title") }}</summary>
+                  <div class="mt-3 space-y-3">
+                    <div>
+                      <label for="wf-gd-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_folder_id_label") }}</label>
+                      <input id="wf-gd-folder" type="text" x-model="form.config.folder_id" @input="delete form.config.folder_path" placeholder="1ABCdef..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
+                    </div>
+                    <div>
+                      <label for="wf-gd-creds" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_service_account_label") }}</label>
+                      <textarea id="wf-gd-creds" x-model="form.credentials.credentials_json" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm font-mono"></textarea>
+                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.google_service_account_hint") }}</p>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </template>
+
+            <!-- OneDrive fields -->
+            <template x-if="form.config.source_type === 'onedrive'">
+              <div class="space-y-3">
+                <div>
+                  <label for="wf-od-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
+                  <input id="wf-od-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
+                </div>
+                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
+                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
+                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
+                </div>
+              </div>
+            </template>
+
+            <!-- Nextcloud fields -->
+            <template x-if="form.config.source_type === 'nextcloud'">
+              <div class="space-y-3">
+                <div>
+                  <label for="wf-nc-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.nextcloud_url_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                  <input id="wf-nc-url" type="url" x-model="form.config.url" placeholder="https://cloud.example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                </div>
+                <div>
+                  <label for="wf-nc-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                  <input id="wf-nc-folder" type="text" x-model="form.config.folder_path" placeholder="/Documents/Inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="wf-nc-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-nc-user" type="text" x-model="form.credentials.username" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                  </div>
+                  <div>
+                    <label for="wf-nc-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-nc-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- WebDAV fields -->
+            <template x-if="form.config.source_type === 'webdav'">
+              <div class="space-y-3">
+                <div>
+                  <label for="wf-dav-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.webdav_url_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                  <input id="wf-dav-url" type="url" x-model="form.config.url" placeholder="https://webdav.example.com/dav/" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                </div>
+                <div>
+                  <label for="wf-dav-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                  <input id="wf-dav-folder" type="text" x-model="form.config.folder_path" placeholder="/remote.php/webdav/Inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="wf-dav-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-dav-user" type="text" x-model="form.credentials.username" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+                  </div>
+                  <div>
+                    <label for="wf-dav-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="wf-dav-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Common watch folder options -->
+            <div class="space-y-3 pt-2">
+              <label class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200 cursor-pointer">
+                <input type="checkbox" x-model="form.config.preserve_source_files" class="mt-0.5 rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
+                <span>
+                  <strong>{{ _("connections.keep_sources_title") }}</strong><br />
+                  <span class="text-xs">{{ _("connections.keep_sources_hint") }}</span>
+                </span>
+              </label>
+              <template x-if="form.config.preserve_source_files === false">
+                <label class="inline-flex items-center gap-2 text-sm text-red-700 dark:text-red-300 cursor-pointer">
+                  <input type="checkbox" x-model="form.config.delete_after_process" class="rounded border-gray-300 text-red-600 focus:ring-red-500" />
+                  {{ _("integrations.delete_files_label") }}
+                </label>
+              </template>
+              <template x-if="form.config.source_type !== 'local'">
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+                  <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+                  {{ _("integrations.show_secrets") }}
+                </label>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <!-- Webhook destination (#1558) -->
+        <template x-if="form.integration_type === 'OUTGOING_WEBHOOK'">
+          {% include "components/outgoing_webhook_form.html" %}
+        </template>
+
+        <!-- Paperless fields -->
+        <template x-if="form.integration_type === 'PAPERLESS'">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <div>
+              <label for="paperless-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">URL <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="paperless-url" type="url" x-model="form.config.url" placeholder="https://paperless.example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
+            </div>
+            <div>
+              <label for="paperless-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.api_token_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="paperless-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.api_token" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+              <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              {{ _("integrations.show_token") }}
+            </label>
+            <div class="rounded-md border border-gray-200 p-3 dark:border-gray-700">
+              <p class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("integrations.paperless_handover") }}</p>
+              <p class="mb-2 text-xs text-gray-500">{{ _("integrations.paperless_handover_hint") }}</p>
+              <button type="button" class="mb-3 rounded-md border border-indigo-600 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300"
+                      @click="form.config.create_correspondents = true; form.config.create_document_types = false; form.config.create_tags = false">
+                {{ _("integrations.paperless_preset") }}
+              </button>
+              <label class="mb-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_correspondents !== false" @change="form.config.create_correspondents = $event.target.checked" />
+                {{ _("integrations.paperless_create_correspondents") }}
+              </label>
+              <label class="mb-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_document_types === true" @change="form.config.create_document_types = $event.target.checked" />
+                {{ _("integrations.paperless_create_types") }}
+              </label>
+              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_tags === true" @change="form.config.create_tags = $event.target.checked" />
+                {{ _("integrations.paperless_create_tags") }}
+              </label>
+            </div>
+          </div>
+        </template>
+
+        <!-- Notion fields -->
+        <template x-if="form.integration_type === 'NOTION'">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <div>
+              <label for="notion-data-source" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Data source ID <span class="text-xs text-gray-400">one parent ID required</span></label>
+              <input id="notion-data-source" type="text" x-model="form.config.data_source_id" placeholder="Notion data source UUID" :required="!form.config.database_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p class="text-xs text-gray-500 mt-1">Enter a data source ID, or use the database ID below—never both.</p>
+            </div>
+            <div>
+              <label for="notion-database" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Database ID <span class="text-xs text-gray-400">optional alternative</span></label>
+              <input id="notion-database" type="text" x-model="form.config.database_id" placeholder="Notion database UUID" :required="!form.config.data_source_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p class="text-xs text-gray-500 mt-1">Use a database ID only when it has exactly one data source.</p>
+            </div>
+            <div>
+              <label for="notion-title-property" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Title property <span class="text-xs text-gray-400">optional</span></label>
+              <input id="notion-title-property" type="text" x-model="form.config.title_property" placeholder="Detected automatically" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+            </div>
+            <div>
+              <label for="notion-document-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">DocuElevate base URL <span class="text-xs text-gray-400">optional</span></label>
+              <input id="notion-document-url" type="url" x-model="form.config.document_url_base" placeholder="https://your-docuelevate-host" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+              <p class="text-xs text-gray-500 mt-1">Defaults to the server URL and links to the authenticated /files/{id} page.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+              <input type="checkbox" x-model="form.config.attach_pdf" @change="if (!$event.target.checked) clearSplitPolicies()"
+                     class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              {{ _("integrations.notion_attach_pdf") }}
+            </label>
+            <div>
+              <label for="notion-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Integration token <span class="text-red-500" aria-hidden="true">*</span></label>
+              <input id="notion-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.api_token" :placeholder="editingIntegration ? integrationI18n.unchanged : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
+            </div>
+            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
+              <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
+              {{ _("integrations.show_token") }}
+            </label>
+          </div>
+        </template>
+
+        <!-- Webhook explanation and sample snippets -->
+        <template x-if="form.integration_type === 'WEBHOOK'">
+          <div class="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <p class="text-xs font-semibold text-purple-500 uppercase tracking-wider">
+              <i class="fas fa-bolt mr-1" aria-hidden="true"></i> {{ _("integrations.webhook_heading") }}
+            </p>
+
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+              <h4 class="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
+                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
+                {{ _("integrations.webhook_how_heading") }}
+              </h4>
+              <p class="text-sm text-blue-700 dark:text-blue-300 leading-relaxed">
+                {{ _("integrations.webhook_how_text") }}
+              </p>
+              <p class="text-sm text-blue-700 dark:text-blue-300 leading-relaxed mt-2">
+                {{ _("integrations.webhook_ideal_text") }}
+              </p>
+            </div>
+
+            <div class="bg-gray-50 dark:bg-gray-750 rounded-lg p-4">
+              <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-2">
+                <i class="fas fa-terminal mr-1" aria-hidden="true"></i>
+                {{ _("integrations.webhook_quick_start") }}
+              </h4>
+              <ol class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-decimal list-inside">
+                <li>
+                  {% set api_tokens_link %}<a href="/account/api-tokens" class="text-indigo-600 hover:underline font-medium">{{ _("nav.api_tokens") }}</a>{% endset %}
+                  {{ _("integrations.webhook_step1", api_tokens_link=api_tokens_link) | safe }}
+                </li>
+                <li>{{ _("integrations.webhook_upload_with_token") }}</li>
+              </ol>
+
+              <div class="mt-3 relative">
+                <pre class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs overflow-x-auto font-mono leading-relaxed"><code>curl -X POST "<span x-text="window.location.origin"></span>/api/files/ui-upload" \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -F "file=@/path/to/document.pdf"</code></pre>
+                <button
+                  type="button"
+                  @click="navigator.clipboard.writeText('curl -X POST \'' + window.location.origin + '/api/files/ui-upload\' \\\n  -H \'Authorization: Bearer YOUR_API_TOKEN\' \\\n  -F \'file=@/path/to/document.pdf\'')"
+                  class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  style="min-height:28px; min-width:28px;"
+                  aria-label="Copy curl example to clipboard"
+                >
+                  <i class="fas fa-copy" aria-hidden="true"></i>
+                </button>
+              </div>
+
+              <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-4 mb-2">
+                <i class="fab fa-python mr-1" aria-hidden="true"></i>
+                Python Example
+              </h4>
+              <div class="relative">
+                <pre class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs overflow-x-auto font-mono leading-relaxed"><code>import requests
+
+response = requests.post(
+    "<span x-text="window.location.origin"></span>/api/files/ui-upload",
+    headers={"Authorization": "Bearer YOUR_API_TOKEN"},
+    files={"file": open("document.pdf", "rb")},
+)
+print(response.json())</code></pre>
+                <button
+                  type="button"
+                  @click="navigator.clipboard.writeText('import requests\n\nresponse = requests.post(\n    \'' + window.location.origin + '/api/files/ui-upload\',\n    headers={\'Authorization\': \'Bearer YOUR_API_TOKEN\'},\n    files={\'file\': open(\'document.pdf\', \'rb\')},\n)\nprint(response.json())')"
+                  class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  style="min-height:28px; min-width:28px;"
+                  aria-label="Copy Python example to clipboard"
+                >
+                  <i class="fas fa-copy" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
+              <p class="text-xs text-yellow-800 dark:text-yellow-300">
+                <i class="fas fa-shield-alt mr-1" aria-hidden="true"></i>
+                {{ _("integrations.webhook_security_tip") }}
+              </p>
+            </div>
+          </div>
+        </template>
+
+        <!-- Generic fallback for types without dedicated fields (excludes WEBHOOK) -->
+        <template x-if="form.integration_type && !hasFormFields(form.integration_type) && form.integration_type !== 'WEBHOOK'">
+          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+              {{ _("integrations.generic_settings_hint") }}
+            </p>
+          </div>
+        </template>
 
         <!-- Per-source AI switch (hidden in advanced options) -->
         <template x-if="form.direction === 'SOURCE'">
@@ -885,6 +996,22 @@
           </details>
         </template>
 
+        <!-- Documents that come through the Tribe (#1146) -->
+        <template x-if="form.direction === 'DESTINATION' && sharedTribes.length && !isTribeWebhook()">
+          <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
+            <label class="flex items-center gap-2 text-sm">
+              <input id="tribe-deliveries" type="checkbox" x-model="tribeDeliveries" aria-describedby="tribe-deliveries-hint" /> {{ _("integrations.tribe_consent_label") }}
+            </label>
+            <p id="tribe-deliveries-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.tribe_consent_hint") }}</p>
+          </div>
+        </template>
+
+        <!-- Everything a first set-up can leave alone -->
+        <template x-if="form.direction === 'DESTINATION'">
+          <details id="more-settings" class="border-t border-gray-200 dark:border-gray-700 pt-3" :open="moreOpen">
+            <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("integration_catalog.more") }}</summary>
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integration_catalog.more_hint") }}</p>
+            <div class="mt-3 space-y-4">
         <!-- Which kinds of documents this destination takes (#1605) -->
         <template x-if="form.direction === 'DESTINATION' && form.integration_type">
           <div class="space-y-2 border-t border-gray-200 dark:border-gray-700 pt-3">
@@ -923,16 +1050,6 @@
               <option value="A" x-show="documentRule.level === 'A'">{{ _("integrations.rule_level_a") }}</option>
             </select>
             <p id="document-rule-level-hint" class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.rule_level_hint") }}</p>
-          </div>
-        </template>
-
-        <!-- Documents that come through the Tribe (#1146) -->
-        <template x-if="form.direction === 'DESTINATION' && sharedTribes.length && !isTribeWebhook()">
-          <div class="border-t border-gray-200 dark:border-gray-700 pt-3">
-            <label class="flex items-center gap-2 text-sm">
-              <input id="tribe-deliveries" type="checkbox" x-model="tribeDeliveries" aria-describedby="tribe-deliveries-hint" /> {{ _("integrations.tribe_consent_label") }}
-            </label>
-            <p id="tribe-deliveries-hint" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.tribe_consent_hint") }}</p>
           </div>
         </template>
 
@@ -1059,402 +1176,12 @@
             </template>
           </div>
         </template>
-
-        <!-- Watch Folder fields -->
-        <template x-if="form.integration_type === 'WATCH_FOLDER'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3"
-               @input="watchRevision++; testResult = null">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.watch_folder_settings") }}</p>
-            <div>
-              <label for="wf-source-type" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.source_type_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <select id="wf-source-type" x-model="form.config.source_type" @change="onWatchFolderSourceTypeChange()" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true">
-                <option value="local">{{ _("integrations.source_local") }}</option>
-                <option value="s3">Amazon S3</option>
-                <option value="dropbox">Dropbox</option>
-                <option value="google_drive">Google Drive</option>
-                <option value="onedrive">OneDrive</option>
-                <option value="nextcloud">Nextcloud</option>
-                <option value="webdav">WebDAV</option>
-              </select>
             </div>
-
-            <!-- Local filesystem fields -->
-            <template x-if="form.config.source_type === 'local'">
-              <div>
-                <label for="wf-path" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                <input id="wf-path" type="text" x-model="form.config.folder_path" placeholder="/data/inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-              </div>
-            </template>
-
-            <!-- S3 fields -->
-            <template x-if="form.config.source_type === 's3'">
-              <div class="space-y-3">
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label for="wf-s3-bucket" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.bucket_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-s3-bucket" type="text" x-model="form.config.bucket" placeholder="my-bucket" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                  </div>
-                  <div>
-                    <label for="wf-s3-region" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.region_label") }}</label>
-                    <input id="wf-s3-region" type="text" x-model="form.config.region" placeholder="us-east-1" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  </div>
-                </div>
-                <div>
-                  <label for="wf-s3-prefix" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.s3_prefix_label") }}</label>
-                  <input id="wf-s3-prefix" type="text" x-model="form.config.prefix" placeholder="inbox/" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                </div>
-                <div>
-                  <label for="wf-s3-endpoint" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.endpoint_label") }} <span class="text-xs text-gray-400">{{ _("integrations.endpoint_optional") }}</span></label>
-                  <input id="wf-s3-endpoint" type="text" x-model="form.config.endpoint_url" placeholder="https://s3.example.com" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label for="wf-s3-ak" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.access_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-s3-ak" type="text" x-model="form.credentials.access_key_id" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                  </div>
-                  <div>
-                    <label for="wf-s3-sk" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.secret_key_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-s3-sk" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.secret_access_key" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  </div>
-                </div>
-              </div>
-            </template>
-
-            <!-- Dropbox fields -->
-            <template x-if="form.config.source_type === 'dropbox'">
-              <div class="space-y-3">
-                <div>
-                  <label for="wf-dbx-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
-                  <input id="wf-dbx-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
-                </div>
-                <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                  <input type="checkbox" x-model="form.config.true_up_existing" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                  <span>
-                    <strong>{{ _("connections.true_up_title") }}</strong><br />
-                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.true_up_hint") }}</span>
-                  </span>
-                </label>
-                <template x-if="form.config.true_up_existing">
-                  <div class="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-3">
-                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                      <input type="checkbox" x-model="form.config.backfill_index_first_enabled" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                      <span>
-                        <strong>{{ _("integrations.index_first_title") }}</strong><br />
-                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("integrations.index_first_hint") }}</span>
-                      </span>
-                    </label>
-                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                      <input type="checkbox" x-model="form.config.backfill_token_budget_enabled" class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                      <span>
-                        <strong>{{ _("connections.token_budget_title") }}</strong><br />
-                        <span class="text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_hint") }}</span>
-                      </span>
-                    </label>
-                    <div>
-                      <label for="wf-dbx-token-budget" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.token_budget_label") }}</label>
-                      <input id="wf-dbx-token-budget" type="number" min="0" step="1000" x-model.number="form.config.backfill_daily_llm_token_budget" :disabled="!form.config.backfill_token_budget_enabled" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-gray-700 dark:text-white text-sm" />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.token_budget_off_hint") }}</p>
-                    </div>
-                  </div>
-                </template>
-                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
-                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
-                </div>
-              </div>
-            </template>
-
-            <!-- Google Drive fields -->
-            <template x-if="form.config.source_type === 'google_drive'">
-              <div class="space-y-3">
-                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
-                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
-                </div>
-                <details>
-                  <summary class="cursor-pointer text-sm text-gray-600 dark:text-gray-300">{{ _("connections.google_manual_title") }}</summary>
-                  <div class="mt-3 space-y-3">
-                    <div>
-                      <label for="wf-gd-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_folder_id_label") }}</label>
-                      <input id="wf-gd-folder" type="text" x-model="form.config.folder_id" @input="delete form.config.folder_path" placeholder="1ABCdef..." class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
-                    </div>
-                    <div>
-                      <label for="wf-gd-creds" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("connections.google_service_account_label") }}</label>
-                      <textarea id="wf-gd-creds" x-model="form.credentials.credentials_json" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm font-mono"></textarea>
-                      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.google_service_account_hint") }}</p>
-                    </div>
-                  </div>
-                </details>
-              </div>
-            </template>
-
-            <!-- OneDrive fields -->
-            <template x-if="form.config.source_type === 'onedrive'">
-              <div class="space-y-3">
-                <div>
-                  <label for="wf-od-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }}</label>
-                  <input id="wf-od-folder" type="text" x-model="form.config.folder_path" placeholder="{{ _("folder_picker.after_sign_in") }}" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ _("connections.cloud_folder_hint") }}</p>
-                </div>
-                <div class="bg-blue-50 dark:bg-blue-900/30 rounded-md p-3 text-sm text-blue-700 dark:text-blue-300">
-                  <i class="fas fa-key mr-1" aria-hidden="true"></i>
-                  <span x-text="cloudText(needsCloudAuthorization() ? integrationI18n.cloudConnectHint : integrationI18n.cloudConnectedHint)"></span>
-                </div>
-              </div>
-            </template>
-
-            <!-- Nextcloud fields -->
-            <template x-if="form.config.source_type === 'nextcloud'">
-              <div class="space-y-3">
-                <div>
-                  <label for="wf-nc-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.nextcloud_url_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-nc-url" type="url" x-model="form.config.url" placeholder="https://cloud.example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                </div>
-                <div>
-                  <label for="wf-nc-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-nc-folder" type="text" x-model="form.config.folder_path" placeholder="/Documents/Inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label for="wf-nc-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-nc-user" type="text" x-model="form.credentials.username" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                  </div>
-                  <div>
-                    <label for="wf-nc-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-nc-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  </div>
-                </div>
-              </div>
-            </template>
-
-            <!-- WebDAV fields -->
-            <template x-if="form.config.source_type === 'webdav'">
-              <div class="space-y-3">
-                <div>
-                  <label for="wf-dav-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.webdav_url_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-dav-url" type="url" x-model="form.config.url" placeholder="https://webdav.example.com/dav/" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                </div>
-                <div>
-                  <label for="wf-dav-folder" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.folder_path_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                  <input id="wf-dav-folder" type="text" x-model="form.config.folder_path" placeholder="/remote.php/webdav/Inbox" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                </div>
-                <div class="grid grid-cols-2 gap-3">
-                  <div>
-                    <label for="wf-dav-user" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.username_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-dav-user" type="text" x-model="form.credentials.username" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-                  </div>
-                  <div>
-                    <label for="wf-dav-pass" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.password_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="wf-dav-pass" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.password" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-                  </div>
-                </div>
-              </div>
-            </template>
-
-            <!-- Common watch folder options -->
-            <div class="space-y-3 pt-2">
-              <label class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200 cursor-pointer">
-                <input type="checkbox" x-model="form.config.preserve_source_files" class="mt-0.5 rounded border-gray-300 text-amber-600 focus:ring-amber-500" />
-                <span>
-                  <strong>{{ _("connections.keep_sources_title") }}</strong><br />
-                  <span class="text-xs">{{ _("connections.keep_sources_hint") }}</span>
-                </span>
-              </label>
-              <template x-if="form.config.preserve_source_files === false">
-                <label class="inline-flex items-center gap-2 text-sm text-red-700 dark:text-red-300 cursor-pointer">
-                  <input type="checkbox" x-model="form.config.delete_after_process" class="rounded border-gray-300 text-red-600 focus:ring-red-500" />
-                  {{ _("integrations.delete_files_label") }}
-                </label>
-              </template>
-              <template x-if="form.config.source_type !== 'local'">
-                <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-                  <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-                  {{ _("integrations.show_secrets") }}
-                </label>
-              </template>
-            </div>
-          </div>
-        </template>
-
-        <!-- Webhook destination (#1558) -->
-        <template x-if="form.integration_type === 'OUTGOING_WEBHOOK'">
-          {% include "components/outgoing_webhook_form.html" %}
-        </template>
-
-        <!-- Paperless fields -->
-        <template x-if="form.integration_type === 'PAPERLESS'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">{{ _("integrations.paperless_settings") }}</p>
-            <div>
-              <label for="paperless-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">URL <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="paperless-url" type="url" x-model="form.config.url" placeholder="https://paperless.example.com" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" aria-required="true" />
-            </div>
-            <div>
-              <label for="paperless-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">{{ _("integrations.api_token_label") }} <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="paperless-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.api_token" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-              <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-              {{ _("integrations.show_token") }}
-            </label>
-            <div class="rounded-md border border-gray-200 p-3 dark:border-gray-700">
-              <p class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ _("integrations.paperless_handover") }}</p>
-              <p class="mb-2 text-xs text-gray-500">{{ _("integrations.paperless_handover_hint") }}</p>
-              <button type="button" class="mb-3 rounded-md border border-indigo-600 px-3 py-1 text-sm text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300"
-                      @click="form.config.create_correspondents = true; form.config.create_document_types = false; form.config.create_tags = false">
-                {{ _("integrations.paperless_preset") }}
-              </button>
-              <label class="mb-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_correspondents !== false" @change="form.config.create_correspondents = $event.target.checked" />
-                {{ _("integrations.paperless_create_correspondents") }}
-              </label>
-              <label class="mb-1 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_document_types === true" @change="form.config.create_document_types = $event.target.checked" />
-                {{ _("integrations.paperless_create_types") }}
-              </label>
-              <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
-                <input type="checkbox" class="rounded border-gray-300 text-indigo-600" :checked="form.config.create_tags === true" @change="form.config.create_tags = $event.target.checked" />
-                {{ _("integrations.paperless_create_tags") }}
-              </label>
-            </div>
-          </div>
-        </template>
-
-        <!-- Notion fields -->
-        <template x-if="form.integration_type === 'NOTION'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Notion settings</p>
-            <div>
-              <label for="notion-data-source" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Data source ID <span class="text-xs text-gray-400">one parent ID required</span></label>
-              <input id="notion-data-source" type="text" x-model="form.config.data_source_id" placeholder="Notion data source UUID" :required="!form.config.database_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Enter a data source ID, or use the database ID below—never both.</p>
-            </div>
-            <div>
-              <label for="notion-database" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Database ID <span class="text-xs text-gray-400">optional alternative</span></label>
-              <input id="notion-database" type="text" x-model="form.config.database_id" placeholder="Notion database UUID" :required="!form.config.data_source_id" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Use a database ID only when it has exactly one data source.</p>
-            </div>
-            <div>
-              <label for="notion-title-property" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Title property <span class="text-xs text-gray-400">optional</span></label>
-              <input id="notion-title-property" type="text" x-model="form.config.title_property" placeholder="Detected automatically" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <div>
-              <label for="notion-document-url" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">DocuElevate base URL <span class="text-xs text-gray-400">optional</span></label>
-              <input id="notion-document-url" type="url" x-model="form.config.document_url_base" placeholder="https://your-docuelevate-host" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-              <p class="text-xs text-gray-500 mt-1">Defaults to the server URL and links to the authenticated /files/{id} page.</p>
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-              <input type="checkbox" x-model="form.config.attach_pdf" @change="if (!$event.target.checked) clearSplitPolicies()"
-                     class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-              {{ _("integrations.notion_attach_pdf") }}
-            </label>
-            <div>
-              <label for="notion-token" class="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-1">Integration token <span class="text-red-500" aria-hidden="true">*</span></label>
-              <input id="notion-token" :type="showPassword ? 'text' : 'password'" x-model="form.credentials.api_token" :placeholder="editingIntegration ? '(unchanged if blank)' : ''" :required="!editingIntegration" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-white text-sm" />
-            </div>
-            <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
-              <input type="checkbox" x-model="showPassword" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
-              {{ _("integrations.show_token") }}
-            </label>
-          </div>
-        </template>
-
-        <!-- Webhook explanation and sample snippets -->
-        <template x-if="form.integration_type === 'WEBHOOK'">
-          <div class="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-purple-500 uppercase tracking-wider">
-              <i class="fas fa-bolt mr-1" aria-hidden="true"></i> {{ _("integrations.webhook_heading") }}
-            </p>
-
-            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-              <h4 class="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
-                <i class="fas fa-info-circle mr-1" aria-hidden="true"></i>
-                {{ _("integrations.webhook_how_heading") }}
-              </h4>
-              <p class="text-sm text-blue-700 dark:text-blue-300 leading-relaxed">
-                {{ _("integrations.webhook_how_text") }}
-              </p>
-              <p class="text-sm text-blue-700 dark:text-blue-300 leading-relaxed mt-2">
-                {{ _("integrations.webhook_ideal_text") }}
-              </p>
-            </div>
-
-            <div class="bg-gray-50 dark:bg-gray-750 rounded-lg p-4">
-              <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-2">
-                <i class="fas fa-terminal mr-1" aria-hidden="true"></i>
-                {{ _("integrations.webhook_quick_start") }}
-              </h4>
-              <ol class="text-sm text-gray-600 dark:text-gray-400 space-y-2 list-decimal list-inside">
-                <li>
-                  {% set api_tokens_link %}<a href="/account/api-tokens" class="text-indigo-600 hover:underline font-medium">{{ _("nav.api_tokens") }}</a>{% endset %}
-                  {{ _("integrations.webhook_step1", api_tokens_link=api_tokens_link) | safe }}
-                </li>
-                <li>{{ _("integrations.webhook_upload_with_token") }}</li>
-              </ol>
-
-              <div class="mt-3 relative">
-                <pre class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs overflow-x-auto font-mono leading-relaxed"><code>curl -X POST "<span x-text="window.location.origin"></span>/api/files/ui-upload" \
-  -H "Authorization: Bearer YOUR_API_TOKEN" \
-  -F "file=@/path/to/document.pdf"</code></pre>
-                <button
-                  type="button"
-                  @click="navigator.clipboard.writeText('curl -X POST \'' + window.location.origin + '/api/files/ui-upload\' \\\n  -H \'Authorization: Bearer YOUR_API_TOKEN\' \\\n  -F \'file=@/path/to/document.pdf\'')"
-                  class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  style="min-height:28px; min-width:28px;"
-                  aria-label="Copy curl example to clipboard"
-                >
-                  <i class="fas fa-copy" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <h4 class="text-sm font-semibold text-gray-800 dark:text-gray-200 mt-4 mb-2">
-                <i class="fab fa-python mr-1" aria-hidden="true"></i>
-                Python Example
-              </h4>
-              <div class="relative">
-                <pre class="bg-gray-900 text-green-400 rounded-lg p-4 text-xs overflow-x-auto font-mono leading-relaxed"><code>import requests
-
-response = requests.post(
-    "<span x-text="window.location.origin"></span>/api/files/ui-upload",
-    headers={"Authorization": "Bearer YOUR_API_TOKEN"},
-    files={"file": open("document.pdf", "rb")},
-)
-print(response.json())</code></pre>
-                <button
-                  type="button"
-                  @click="navigator.clipboard.writeText('import requests\n\nresponse = requests.post(\n    \'' + window.location.origin + '/api/files/ui-upload\',\n    headers={\'Authorization\': \'Bearer YOUR_API_TOKEN\'},\n    files={\'file\': open(\'document.pdf\', \'rb\')},\n)\nprint(response.json())')"
-                  class="absolute top-2 right-2 px-2 py-1 bg-gray-700 text-gray-300 rounded text-xs hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  style="min-height:28px; min-width:28px;"
-                  aria-label="Copy Python example to clipboard"
-                >
-                  <i class="fas fa-copy" aria-hidden="true"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
-              <p class="text-xs text-yellow-800 dark:text-yellow-300">
-                <i class="fas fa-shield-alt mr-1" aria-hidden="true"></i>
-                {{ _("integrations.webhook_security_tip") }}
-              </p>
-            </div>
-          </div>
-        </template>
-
-        <!-- Generic fallback for types without dedicated fields (excludes WEBHOOK) -->
-        <template x-if="form.integration_type && !hasFormFields(form.integration_type) && form.integration_type !== 'WEBHOOK'">
-          <div class="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-3">
-            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider" x-text="form.integration_type + ' Settings'"></p>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-              {{ _("integrations.generic_settings_hint") }}
-            </p>
-          </div>
+          </details>
         </template>
 
         <!-- Active toggle -->
-        <div class="flex items-center gap-2 pt-2">
+        <div class="flex items-center gap-2 pt-2" x-show="editingIntegration">
           <label class="inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200 cursor-pointer">
             <input type="checkbox" x-model="form.is_active" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500" />
             {{ _("integrations.active_label") }}
@@ -1604,6 +1331,7 @@ print(response.json())</code></pre>
 </div>
 
 <script src="/static/js/outgoing-webhook.js"></script>
+<script src="/static/js/integration-catalog.js"></script>
 <script>
 const webhookI18n = {
   scopeTribe: {{ _("outgoing_webhook.scope_tribe") | tojson }},
@@ -1624,6 +1352,13 @@ const webhookI18n = {
 };
 const FOLDER_CHECK_TYPES = ['DROPBOX', 'ONEDRIVE', 'WEBDAV', 'NEXTCLOUD', 'S3', 'SFTP', 'BOX', 'AZURE_STORAGE'];
 const integrationI18n = {
+  setUp: {{ _("integration_catalog.set_up_name", name="__name__") | tojson }},
+  unchanged: {{ _("integration_catalog.unchanged") | tojson }},
+  setUpTitle: {{ _("integration_catalog.set_up_title") | tojson }},
+  catalogNone: {{ _("integration_catalog.none") | tojson }},
+  moreActions: {{ _("integration_catalog.more_actions", name="__name__") | tojson }},
+  quotaDestinations: {{ _("integration_catalog.quota_destinations", used="__used__", max="__max__") | tojson }},
+  quotaMailboxes: {{ _("integration_catalog.quota_mailboxes", used="__used__", max="__max__") | tojson }},
   folderCheck: {{ _("folder_check.button") | tojson }},
   folderYes: {{ _("folder_check.yes", template="__template__") | tojson }},
   folderDone: {{ _("folder_check.done", template="__template__") | tojson }},
@@ -1672,15 +1407,12 @@ function integrationsDashboard() {
   const FOLDER_TEMPLATE_PREVIEW = {{ _("integrations.folder_template_preview") | tojson }};
   const ONBOARDING_MODE = {{ onboarding_mode | tojson }};
   const DEFAULT_BACKFILL_TOKEN_BUDGET = {{ default_backfill_token_budget | tojson }};
-  const SOURCE_TYPES = ['IMAP', 'WATCH_FOLDER', 'WEBHOOK'];
-  // Box needs an app that the operator registers there.
-  const BOX_AVAILABLE = {{ box_available | default(false) | tojson }};
-  const DEST_TYPES = ['VECTOR_DATABASE', 'NOTION', 'S3', 'AZURE_STORAGE', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', ...(BOX_AVAILABLE ? ['BOX'] : []), 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'EMAIL', 'PAPERLESS', 'RCLONE', 'OUTGOING_WEBHOOK'];
+  const CATALOG = {{ catalog | tojson }};
   const TYPES_WITH_FORM_FIELDS = new Set(['IMAP', 'VECTOR_DATABASE', 'NOTION', 'S3', 'WEBDAV', 'NEXTCLOUD', 'FTP', 'SFTP', 'DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX', 'AZURE_STORAGE', 'EMAIL', 'WATCH_FOLDER', 'PAPERLESS', 'OUTGOING_WEBHOOK']);
   const OAUTH_TYPES = new Set(['DROPBOX', 'GOOGLE_DRIVE', 'ONEDRIVE', 'BOX']);
 
   const TYPE_LABELS = {
-    IMAP: 'IMAP Email',
+    IMAP: {{ _("integration_catalog.imap_label") | tojson }},
     MAIL_ADDRESS: {{ _("account.nav.mail_address") | tojson }},
     WATCH_FOLDER: {{ _("connections.type_watch_folder") | tojson }},
     WEBHOOK: 'Webhook',
@@ -1694,8 +1426,8 @@ function integrationsDashboard() {
     NEXTCLOUD: 'Nextcloud',
     FTP: 'FTP',
     SFTP: 'SFTP',
-    EMAIL: 'Email Forward',
-    PAPERLESS: 'Paperless NGX',
+    EMAIL: {{ _("integration_catalog.email_label") | tojson }},
+    PAPERLESS: 'Paperless-ngx',
     NOTION: 'Notion',
     RCLONE: 'Rclone',
     OUTGOING_WEBHOOK: {{ _("outgoing_webhook.type") | tojson }},
@@ -1703,26 +1435,9 @@ function integrationsDashboard() {
   };
 
   const TYPE_ICONS = {
-    IMAP: 'fa-inbox text-blue-500',
-    MAIL_ADDRESS: 'fa-envelope-open-text text-blue-500',
-    WATCH_FOLDER: 'fa-folder-open text-yellow-500',
-    WEBHOOK: 'fa-bolt text-purple-500',
-    S3: 'fa-cube text-orange-500',
-    DROPBOX: 'fa-dropbox text-blue-600',
-    GOOGLE_DRIVE: 'fa-cloud text-green-500',
-    ONEDRIVE: 'fa-cloud text-blue-400',
-    BOX: 'fa-box text-blue-600',
-    AZURE_STORAGE: 'fa-database text-blue-500',
-    WEBDAV: 'fa-cloud text-gray-500',
-    NEXTCLOUD: 'fa-cloud text-blue-500',
-    FTP: 'fa-server text-gray-600',
-    SFTP: 'fa-server text-green-600',
-    EMAIL: 'fa-paper-plane text-indigo-500',
-    PAPERLESS: 'fa-file-pdf text-red-500',
-    NOTION: 'fa-book text-gray-700',
-    RCLONE: 'fa-sync text-teal-500',
-    OUTGOING_WEBHOOK: 'fa-bolt text-purple-500',
-    VECTOR_DATABASE: 'fa-database text-purple-500',
+    MAIL_ADDRESS: 'fas fa-envelope-open-text text-blue-500',
+    RCLONE: 'fas fa-sync text-teal-500',
+    ...Object.fromEntries(CATALOG.filter((service) => !Object.keys(service.preset).length).map((service) => [service.type, service.icon])),
   };
 
   return {
@@ -1765,6 +1480,11 @@ function integrationsDashboard() {
     loading: true,
     alert: { show: false, type: '', title: '', message: '' },
 
+    // Services to choose from
+    catalog: { query: '', group: '', direction: '' },
+    chosenService: null,
+    moreOpen: false,
+
     // Modal state
     modalOpen: false,
     editingIntegration: null,
@@ -1803,18 +1523,40 @@ function integrationsDashboard() {
       return this.integrations.filter(i => i.direction === 'DESTINATION');
     },
 
-    get canAddAny() {
-      return this.quota.can_add_destination || this.quota.can_add_source;
+    catalogMatches() {
+      return integrationCatalog.filterCatalog(CATALOG, this.catalog.query, this.catalog.group)
+        .filter((service) => !this.catalog.direction || service.direction === this.catalog.direction);
     },
-
-    get availableTypes() {
-      if (this.form.direction === 'SOURCE') return SOURCE_TYPES;
-      if (this.form.direction === 'DESTINATION') return DEST_TYPES;
-      return [];
+    // Mirrors the check of the server: the plan limits destinations and mailboxes.
+    catalogAllowed(service) {
+      if (service.direction === 'DESTINATION') return this.quota.can_add_destination;
+      return service.type !== 'IMAP' || this.quota.can_add_source;
+    },
+    placeOf(intg) { return integrationCatalog.placeOf(intg, TYPE_LABELS); },
+    showCatalog(direction) {
+      this.catalog = { query: '', group: '', direction };
+      document.getElementById('catalog').scrollIntoView();
+      document.getElementById('catalog-search').focus({ preventScroll: true });
+    },
+    setUp(service) {
+      this.openCreateModal();
+      this.chosenService = service;
+      this.form.direction = service.direction;
+      this.form.integration_type = service.type;
+      this.onTypeChange();
+      Object.assign(this.form.config, service.preset);
+      if (service.preset.receipt_program) {
+        this.setReceiptInbox(true);
+        this.setReceiptProgram(service.preset.receipt_program);
+      }
+      // A webhook starts with a protection level. Show it, because it decides what is sent.
+      this.moreOpen = Boolean(this.documentRule.level);
+      this.form.name = integrationCatalog.freeName(service.label, this.integrations.map((intg) => intg.name));
+      this.$nextTick(() => document.getElementById('intg-name').focus());
     },
 
     typeLabel(t) { return TYPE_LABELS[t] || t; },
-    typeIcon(t) { return TYPE_ICONS[t] || 'fa-plug text-gray-400'; },
+    typeIcon(t) { return TYPE_ICONS[t] || 'fas fa-plug text-gray-400'; },
     hasFormFields(t) { return TYPES_WITH_FORM_FIELDS.has(t); },
     _watchFolderOAuthSource(intg) {
       if (intg.integration_type !== 'WATCH_FOLDER') return null;
@@ -1918,21 +1660,19 @@ function integrationsDashboard() {
       } finally {
         this.loading = false;
         // The setup overview links to #sources and #destinations (#1412); the sections exist only after loading.
-        if (window.location.hash === '#sources' || window.location.hash === '#destinations') {
+        if (['#sources', '#destinations', '#catalog'].includes(window.location.hash)) {
           this.$nextTick(() => {
-            const section = document.getElementById(window.location.hash.slice(1));
+            // Without a connected service there is no such section yet: show what can be connected.
+            const section = document.getElementById(window.location.hash.slice(1)) || document.getElementById('catalog');
             if (section) section.scrollIntoView();
           });
         }
         const onboardingDirection = new URLSearchParams(window.location.search).get('onboarding');
         if (onboardingDirection === 'source' || onboardingDirection === 'destination') {
-          this.openCreateModal();
-          this.form.direction = onboardingDirection.toUpperCase();
           // The wizard at home links straight to a watched folder (#1723).
           if (onboardingDirection === 'source' && new URLSearchParams(window.location.search).get('type') === 'WATCH_FOLDER') {
-            this.form.integration_type = 'WATCH_FOLDER';
+            this.setUp(CATALOG.find((service) => service.type === 'WATCH_FOLDER'));
             this.$nextTick(() => {
-              this.onTypeChange();
               if (new URLSearchParams(window.location.search).get('storage') === 'cloud') {
                 // The guided setup: old files in a cloud folder (#1607).
                 this.form.config.source_type = 'dropbox';
@@ -1942,6 +1682,8 @@ function integrationsDashboard() {
                 this.form.config.folder_path = '/scans';
               }
             });
+          } else {
+            this.$nextTick(() => this.showCatalog(onboardingDirection.toUpperCase()));
           }
         }
       }
@@ -1963,13 +1705,6 @@ function integrationsDashboard() {
         return integrationI18n.vectorIndexingFailed;
       }
       return intg.last_error;
-    },
-
-    onDirectionChange() {
-      this.form.integration_type = '';
-      this.form.config = {};
-      this.form.credentials = {};
-      this.testResult = null;
     },
 
     onTypeChange() {
@@ -2098,6 +1833,8 @@ function integrationsDashboard() {
 
     openCreateModal() {
       this.editingIntegration = null;
+      this.chosenService = null;
+      this.moreOpen = false;
       this.loadDocumentRule({});
       this.form = {
         direction: '',
@@ -2115,6 +1852,7 @@ function integrationsDashboard() {
 
     openEditModal(intg) {
       this.editingIntegration = intg;
+      this.chosenService = null;
       const config = intg.config ? JSON.parse(JSON.stringify(intg.config)) : {};
       this.loadDocumentRule(config);
       if (intg.integration_type === 'WATCH_FOLDER' && config.preserve_source_files === undefined) {
@@ -2139,6 +1877,8 @@ function integrationsDashboard() {
         credentials: {},
         is_active: intg.is_active,
       };
+      // Open when something in there is set, so that nobody overlooks it.
+      this.moreOpen = Boolean(config.document_rule || config.max_protection_level || config.project_ids || config.notes);
       if (intg.integration_type === 'OUTGOING_WEBHOOK') this.loadWebhookForm();
       this.showPassword = false;
       this.testResult = null;

@@ -557,10 +557,10 @@ class TestFoldersAndPages:
     def test_box_is_offered_once_the_operator_set_it_up(self, client, box, as_user, monkeypatch):
         from app.services.trial_journey import offered_storages
 
-        assert "BOX_AVAILABLE = true" in client.get("/integrations").text
+        assert '"key": "box"' in client.get("/integrations").text
         assert "box" in [storage["id"] for storage in offered_storages()]
         monkeypatch.setattr(settings, "box_client_secret", None)
-        assert "BOX_AVAILABLE = false" in client.get("/integrations").text
+        assert '"key": "box"' not in client.get("/integrations").text
         assert "box" not in [storage["id"] for storage in offered_storages()]
 
     def test_a_source_cannot_use_box(self):

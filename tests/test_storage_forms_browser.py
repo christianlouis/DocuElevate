@@ -19,6 +19,7 @@ SAS = "sv=2025-01-05&sr=c&sp=cw&se=2999-01-01T00:00:00Z&sig=abc"
 def open_dashboard(client: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[[], Any]]:
     """Open the dashboard; every request goes through the app and its test database."""
     monkeypatch.setattr("app.api.integrations.get_current_owner_id", lambda request: "alice")
+    monkeypatch.setattr("app.views.integrations.get_current_owner_id", lambda request: "alice")
     monkeypatch.setattr(settings, "box_client_id", "operator-app")
     monkeypatch.setattr(settings, "box_client_secret", "operator-secret")
 
@@ -48,23 +49,15 @@ def open_dashboard(client: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Cal
         yield go
 
 
-def _add(page: Any, kind: str) -> Any:
-    page.evaluate(
-        """kind => {
-            const data = Alpine.$data([...document.querySelectorAll('[x-data]')]
-                .find(e => e.getAttribute('x-data').startsWith('integrationsDashboard')));
-            data.openCreateModal(); data.form.direction = 'DESTINATION'; data.onDirectionChange();
-            data.form.integration_type = kind; data.onTypeChange();
-        }""",
-        kind,
-    )
+def _add(page: Any, name: str) -> Any:
+    page.get_by_role("button", name=f"Set up {name}", exact=True).click()
     return page.get_by_role("dialog").first
 
 
 @pytest.mark.integration
 def test_azure_storage_can_be_tested_saved_and_edited(open_dashboard, db_session):
     page = open_dashboard()
-    dialog = _add(page, "AZURE_STORAGE")
+    dialog = _add(page, "Azure Storage")
     dialog.locator("input[x-model='form.name']").fill("Archive")
     dialog.get_by_label("Storage account").fill("familypost")
     dialog.get_by_label("Container").fill("documents")
@@ -90,7 +83,7 @@ def test_azure_storage_can_be_tested_saved_and_edited(open_dashboard, db_session
 @pytest.mark.integration
 def test_box_leads_to_the_sign_in_after_saving(open_dashboard, db_session):
     page = open_dashboard()
-    dialog = _add(page, "BOX")
+    dialog = _add(page, "Box")
     dialog.locator("input[x-model='form.name']").fill("My Box")
     dialog.get_by_text("Save and connect Box").wait_for()
     page.route("**/box-setup*", lambda route: route.fulfill(status=200, body="Box sign-in"))
