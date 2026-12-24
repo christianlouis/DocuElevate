@@ -287,13 +287,14 @@ pytest tests/test_i18n.py tests/test_translate_texts.py -q --no-cov
 | `--changed` | Also renew texts whose English original changed since the translation. Without it, existing translations are never touched. |
 | `--max-cost 1` | Stop at this many US dollars (default 1). Start again to continue. |
 | `--model`, `--price IN OUT` | Another model and its price per million tokens |
+| `--workers 4` | Requests at the same time (default 4) |
 | `--check` | Exit with 1 while texts are missing |
 
 What the script takes care of:
 
 - It sends only the texts of `en.json` and `de.json` and existing translations, never documents.
 - It drops an answer that loses a placeholder, a line break or the names "DocuElevate" and "Tribe", or that is
-  damaged. It asks once more for those texts; what still fails is listed and stays English.
+  damaged or written in another language. It asks once more for those texts; what still fails is listed and stays English.
 - It saves each finished batch, so an interrupted run continues where it stopped.
 - `translation_state.json` keeps a fingerprint of the English text behind each translation. `--changed` uses it.
 

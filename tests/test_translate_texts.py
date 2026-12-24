@@ -107,6 +107,30 @@ def test_rejected_text_is_asked_once_more_and_then_left_out(directory: Path) -> 
 
 
 @pytest.mark.unit
+def test_german_answer_is_asked_again_without_the_german_text(directory: Path) -> None:
+    requests: list[dict] = []
+    results, _, _ = run(directory, fake_ask({"Save": "Speichern"}, requests), ["a.save"])
+    assert requests[0]["translate"]["1"]["de"] == "Speichern"
+    assert "de" not in requests[1]["translate"]["1"]
+    # Asked without the German text, the same word counts as the model's own answer ("Profil" in Polish).
+    assert results["fr"].written == 1
+
+
+@pytest.mark.unit
+def test_answer_in_another_language_is_recognised() -> None:
+    vocabulary = script.load_vocabulary(script.TRANSLATIONS)
+    finnish = [
+        "Vahvistetut tositteesi ladataan tiedostona, joten tarkista päivämäärä, summa ja asiakirja ennen kuin jatkat"
+    ]
+    swedish = ["Dina dokument sparas i mappen som du har valt, och du kan ändra den när som helst i inställningarna"]
+    assert script.wrong_language("sv", finnish, vocabulary) == "fi"
+    assert script.wrong_language("sv", swedish, vocabulary) is None
+    good = {"x": finnish[0]}
+    assert script.drop_wrong_language("sv", good, {"x": "Your receipts"}, {}, vocabulary)
+    assert good == {}
+
+
+@pytest.mark.unit
 def test_answer_that_is_not_json_writes_nothing(directory: Path) -> None:
     results, _, _ = run(directory, lambda system, user: ("Sorry", script.Usage()), ["a.save"])
     assert results["fr"].written == 0

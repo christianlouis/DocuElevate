@@ -17,7 +17,7 @@ their existing translations are sent.
 
 The script adds missing texts and never rewords an existing one, except with ``--changed``: then it
 also renews texts whose English original changed since they were translated. An answer that loses a
-placeholder or a fixed name, or that is damaged, is asked for once more and then left out, so the page
+placeholder or a fixed name, that is damaged or in the wrong language, is asked for once more and then left out, so the page
 keeps showing English. Finished batches are saved at once, so an interrupted run continues where it stopped.
 """
 
@@ -56,6 +56,11 @@ DEFAULT_BASE_URL = "https://api.openai.com/v1"
 # Texts per request: first round, then the second round for answers that were rejected.
 BATCH_SIZES = (40, 10)
 EXAMPLES_PER_BATCH = 12
+
+# A batch is thrown away when its words fit another language better than the wanted one by this share.
+# Once in about 1,400 requests a model answers in the wrong language; close relatives stay below it.
+WRONG_LANGUAGE_MARGIN = 0.15
+MIN_WORDS_FOR_LANGUAGE = 12
 
 # Names that stay as they are in every language.
 FIXED_NAMES = ("DocuElevate", "Tribe")
@@ -164,6 +169,27 @@ def find_problem(source: str, translation: object) -> str | None:
     return None
 
 
+def words(text: str) -> set[str]:
+    """Return the words of *text* in lower case, without placeholders, fixed names and numbers."""
+    return {word for word in re.findall(r"[^\W\d_]+", PLACEHOLDER.sub(" ", text).lower()) if len(word) > 1}
+
+
+def load_vocabulary(directory: Path) -> dict[str, set[str]]:
+    """Return the words of every language's file, to recognise the language of an answer."""
+    codes = [language["code"] for language in SUPPORTED_LANGUAGES]
+    return {code: words(" ".join(load(directory / f"{code}.json").values())) for code in codes}
+
+
+def wrong_language(code: str, texts: list[str], vocabulary: dict[str, set[str]]) -> str | None:
+    """Return the language *texts* are written in when it is clearly not *code*."""
+    found = words(" ".join(texts))
+    if len(found) < MIN_WORDS_FOR_LANGUAGE or not vocabulary.get(code):
+        return None
+    share = {other: len(found & known) / len(found) for other, known in vocabulary.items()}
+    best = max(share, key=lambda other: share[other])
+    return best if share[best] > share[code] + WRONG_LANGUAGE_MARGIN else None
+
+
 def keep_outer_spaces(source: str, translation: str) -> str:
     """Give *translation* the leading and trailing white space of *source*; sentences are joined with it."""
     start = source[: len(source) - len(source.lstrip())]
@@ -203,6 +229,29 @@ def build_prompt(
     }
     system = INSTRUCTIONS.format(language=language["name"], native=language["native"])
     return system, json.dumps(request, ensure_ascii=False)
+
+
+def drop_wrong_language(
+    code: str,
+    good: dict[str, str],
+    english: dict[str, str],
+    german: dict[str, str],
+    vocabulary: dict[str, set[str]],
+) -> dict[str, str]:
+    """Remove texts in another language from *good* and return why. *german* is what the request contained."""
+    other = wrong_language(code, [text for key, text in good.items() if text != english[key]], vocabulary)
+    if other:
+        rejected = dict.fromkeys(good, f"the answer looks like {other!r}")
+    else:
+        pair = {name: vocabulary[name] for name in (code, "de") if name in vocabulary}
+        rejected = {
+            key: "the answer is German"
+            for key, text in good.items()
+            if (text == german.get(key) and text != english[key]) or wrong_language(code, [text], pair)
+        }
+    for key in rejected:
+        del good[key]
+    return rejected
 
 
 def read_answer(answer: str, keys: list[str], english: dict[str, str]) -> tuple[dict[str, str], dict[str, str]]:
@@ -273,14 +322,15 @@ def batches(keys: list[str], size: int) -> Iterator[list[str]]:
         yield keys[start : start + size]
 
 
-def store(directory: Path, code: str, english: dict[str, str], texts: dict[str, str]) -> None:
-    """Add *texts* to one language, in the order of en.json, and remember which English text they belong to."""
-    path = directory / f"{code}.json"
-    translated = load(path) | texts
-    ordered = {key: translated[key] for key in english if key in translated}
-    save(path, ordered | translated)
+def store(directory: Path, english: dict[str, str], finished: dict[str, dict[str, str]]) -> None:
+    """Add *finished* (language code to new texts) in the order of en.json, and remember their English texts."""
     state = load(directory / STATE_FILE)
-    state[code] = state.get(code, {}) | {key: fingerprint(english[key]) for key in texts}
+    for code, texts in finished.items():
+        path = directory / f"{code}.json"
+        translated = load(path) | texts
+        ordered = {key: translated[key] for key in english if key in translated}
+        save(path, ordered | translated)
+        state[code] = state.get(code, {}) | {key: fingerprint(english[key]) for key in texts}
     save(directory / STATE_FILE, state)
 
 
@@ -300,6 +350,7 @@ def translate_all(
     """
     english = load(directory / "en.json")
     german = load(directory / "de.json")
+    vocabulary = load_vocabulary(directory)
     results = {language["code"]: Result() for language in languages}
     total = Usage()
     stopped = False
@@ -307,6 +358,8 @@ def translate_all(
         for size in BATCH_SIZES:
             waiting = [(language, batch) for language in languages for batch in batches(todo[language["code"]], size)]
             todo = {language["code"]: [] for language in languages}
+            if size != BATCH_SIZES[0]:
+                german = {}  # models sometimes copy the German text; without it, equal words like "Profil" are fine
             # Small groups instead of one big queue, so that the limit is checked while the run goes on.
             for group_start in range(0, len(waiting), workers):
                 if total.cost >= max_cost:
@@ -317,6 +370,7 @@ def translate_all(
                     translated = load(directory / f"{language['code']}.json")
                     system, user = build_prompt(language, keys, english, german, translated)
                     running.append((language["code"], keys, pool.submit(ask, system, user)))
+                finished: dict[str, dict[str, str]] = {}
                 failure: Exception | None = None
                 for code, keys, future in running:
                     try:
@@ -326,12 +380,14 @@ def translate_all(
                         continue
                     total.add(usage)
                     good, rejected = read_answer(answer, keys, english)
-                    if good:
-                        store(directory, code, english, good)
+                    rejected |= drop_wrong_language(code, good, english, german, vocabulary)
+                    finished[code] = finished.get(code, {}) | good
                     result = results[code]
                     result.written += len(good)
                     result.rejected = {k: v for k, v in result.rejected.items() if k not in good} | rejected
                     todo[code] += list(rejected)
+                if any(finished.values()):
+                    store(directory, english, finished)
                 if failure:
                     raise SystemExit(f"Stopped, finished batches are saved: {failure}")
                 done = min(group_start + workers, len(waiting))
@@ -371,11 +427,13 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "--price", type=float, nargs=2, metavar=("IN", "OUT"), help="USD per million tokens, needed with --model"
     )
     parser.add_argument("--max-cost", type=float, default=1.0, help="stop at this many USD (default: 1)")
+    parser.add_argument("--workers", type=int, default=4, help="requests at the same time (default: 4)")
     arguments = parser.parse_args(argv)
     if arguments.price is None:
         if arguments.model != DEFAULT_MODEL:
             parser.error("--model needs --price, otherwise --max-cost cannot work")
         arguments.price = DEFAULT_PRICE
+    arguments.workers = max(1, arguments.workers)
     return arguments
 
 
@@ -418,7 +476,9 @@ def main(argv: list[str] | None = None, directory: Path = TRANSLATIONS) -> int:
         raise SystemExit("Set TRANSLATION_API_KEY")
     base_url = os.environ.get("TRANSLATION_BASE_URL") or DEFAULT_BASE_URL
     ask = make_ask(base_url, api_key, arguments.model, arguments.effort, price)
-    results, usage, stopped = translate_all(directory, languages, todo, ask, max_cost=arguments.max_cost)
+    results, usage, stopped = translate_all(
+        directory, languages, todo, ask, max_cost=arguments.max_cost, workers=arguments.workers
+    )
 
     for code, result in results.items():
         print(f"{code:6} {result.written:5} written, {len(result.rejected)} left out")
