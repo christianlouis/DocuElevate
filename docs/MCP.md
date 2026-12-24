@@ -30,7 +30,8 @@ There are two ways to give an AI assistant access to your documents:
 4. Tick what else it may do, if you want. Nothing is ticked by itself:
     - **Ask me and suggest tax entries:** its questions wait on your start page, and you confirm every tax entry.
     - **Do tasks for me:** confirm checks and split proposals, give documents to people in your Tribe, start failed
-      deliveries again and mark deadlines as done. This takes effect at once.
+      deliveries again and mark deadlines as done. This takes effect at once. Confirming a split proposal only leaves a
+      note: the scan is split when you answer yourself.
     - **Read and fill in my context profile:** what you noted for assistants under **Account → Context for
       agents**, and your answers to the guided setup. Your calendar address stays hidden.
     - **See which payments lack a receipt:** date, amount and payee of payments from your business accounts that

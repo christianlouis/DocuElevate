@@ -108,6 +108,8 @@ def confirmation(
         return say("assign", name=name)
     if item.kind == KIND_AGENT_QUESTION:
         return say("dismissed" if answer_key == DISMISS else "agent")
+    if item.kind == KIND_SPLIT and result.get("splitting"):
+        return say("split_started", count=result["splitting"])
     if item.kind == KIND_MAIL and answer_key == "reject":
         return say("mail_rejected")
     if item.kind == KIND_MATTER and answer_key == "matter_no":

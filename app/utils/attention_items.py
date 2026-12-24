@@ -873,10 +873,32 @@ def _act_review(db: Session, item: AttentionItem, key: str, actor: str | None, c
 
 
 def _act_split(db: Session, item: AttentionItem, key: str, actor: str | None, channel: str) -> dict[str, Any]:
-    """Write the verdict on the split proposal, as the review endpoint does."""
-    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
-    if row is None:
+    """Write the verdict on the split proposal; "correct" also splits the scan, a moment later (see split_start).
+
+    An assistant only notes the verdict: that new documents are made and delivered takes the person's own answer.
+    """
+    from app.utils.split_edit import LOCKED_STATUSES, load_data, ranges_of, recalc_pending
+    from app.utils.split_start import queue_split, start_split
+
+    query = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id)
+    row = query.with_for_update().first()
+    record = db.query(FileRecord).filter(FileRecord.id == item.file_id).first()  # none for one in the trash
+    if row is None or record is None:
         raise NotFound(item.id)
+    if row.status in LOCKED_STATUSES:
+        raise AlreadyAnswered("already being split")
+    data = load_data(row)
+    if key == "correct" and channel != "mcp" and len(ranges_of(data)) > 1:
+        if record.owner_id != item.owner_id:
+            raise NotAllowed("the scan belongs to somebody else by now")
+        if recalc_pending(data):
+            raise NotAllowed("this proposal is being recalculated")
+        ingest = start_split(db, row, record, actor, hold=True)
+        if ingest is None:
+            raise AlreadyAnswered("already being split")
+        item.context = json.dumps({**context_of(item), "split_at": ingest["hold_until"]})
+        file_id, parts = int(record.id), len(ranges_of(data))
+        return {"splitting": parts, "after_commit": lambda: queue_split(file_id, ingest)}
     row.review = key
     row.reviewed_by = actor
     row.reviewed_at = _now()
@@ -1021,7 +1043,13 @@ _ACTIONS = {
 
 def is_reversible(item: AttentionItem) -> bool:
     """Whether the last answer can be taken back: only where nothing was sent, copied or read by an assistant."""
-    return item.answer_key is not None and (item.kind in _UNDO or item.answer_key in LATER_DAYS)
+    from app.utils.split_start import can_cancel
+
+    if item.answer_key is None:
+        return False
+    if item.kind == KIND_SPLIT and item.answer_key == "correct" and (split_at := context_of(item).get("split_at")):
+        return can_cancel(split_at)
+    return item.kind in _UNDO or item.answer_key in LATER_DAYS
 
 
 def undo_answer(db: Session, item: AttentionItem, actor: str | None) -> bool:
@@ -1076,12 +1104,17 @@ def _undo_review(db: Session, item: AttentionItem) -> bool:
 
 
 def _undo_split(db: Session, item: AttentionItem) -> bool:
-    """Clear the verdict unless the scan was split meanwhile."""
+    """Clear the verdict, and call the split off while it still waits."""
     from app.utils.split_edit import LOCKED_STATUSES
+    from app.utils.split_start import cancel_split
 
-    row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
-    if row is None or row.status in LOCKED_STATUSES or row.review != item.answer_key:
+    query = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id)
+    row = query.with_for_update().populate_existing().first()
+    if row is None or row.review != item.answer_key or (row.status in LOCKED_STATUSES and not cancel_split(row)):
         return False
+    context = context_of(item)
+    if context.pop("split_at", None):
+        item.context = json.dumps(context) if context else None
     row.review = row.reviewed_by = row.reviewed_at = None
     return True
 

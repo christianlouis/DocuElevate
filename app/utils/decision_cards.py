@@ -49,6 +49,7 @@ from app.utils.document_summary import destination_label
 from app.utils.i18n import format_date, format_number, translate
 from app.utils.letter_questions import likely_people
 from app.utils.protection import clean_value, metadata_of
+from app.utils.split_edit import load_data, ranges_of
 from app.utils.tribe_inbox import members
 from app.utils.tribe_people import Person, readable_name
 
@@ -141,10 +142,15 @@ def _review_card(record: FileRecord | None, reasons: set[str], locale: str | Non
 
 
 def _split(db: Session, item: AttentionItem, record: FileRecord | None, locale: str | None) -> CardDetails:
-    card = CardDetails(consequences={key: _say(f"split.{key}", locale) for key in ("correct", "wrong")})
     row = db.query(DocumentSplitProposal).filter(DocumentSplitProposal.file_id == item.file_id).first()
+    data = load_data(row) if row is not None else {}
+    correct = "correct" if len(ranges_of(data)) > 1 else "one_piece"
+    card = CardDetails(consequences={"correct": _say(f"split.{correct}", locale), "wrong": _say("split.wrong", locale)})
     if row is not None and row.page_count and row.part_count:
-        card.background = _say("split.known", locale, pages=row.page_count, parts=row.part_count)
+        card.background = _line(
+            _say("split.known", locale, pages=row.page_count, parts=row.part_count),
+            _say("split.failed", locale) if data.get("apply_failed") else None,
+        )
     return card
 
 
