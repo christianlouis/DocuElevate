@@ -23,7 +23,7 @@ from app.celery_app import celery
 from app.config import settings
 from app.database import SessionLocal
 from app.models import DocumentSplitProposal, FileRecord
-from app.utils.ai_consent import ai_allowed_for, ai_enabled_for_file
+from app.utils.ai_consent import ai_allowed_for, ai_blocked_scope, ai_enabled_for_file
 from app.utils.document_boundaries import (
     DETECTOR_VERSION,
     SplitProposal,
@@ -31,6 +31,7 @@ from app.utils.document_boundaries import (
     propose_separator_split,
     propose_split,
 )
+from app.utils.intake_people import people_decide_ai
 from app.utils.separator_codes import find_separator_codes
 from app.utils.split_ai import AI_REVIEW_BELOW, AISplitResult, ai_split, feedback_text, ocr_page_texts
 from app.utils.split_edit import (
@@ -96,6 +97,8 @@ def analyse_file(
         return {"status": STATUS_SKIPPED, "detail": "pdf_not_found"}
     if getattr(record, "ai_source_locked", False):
         owner_allows_ai = False
+    elif getattr(record, "tribe_intake", False):
+        owner_allows_ai = None  # the people named on the pages decide, see analyse_pdf
     elif owner_allows_ai is None:
         owner_allows_ai = ai_allowed_for(
             record.owner_id, getattr(record, "source_integration_id", None), getattr(record, "tribe_id", None)
@@ -170,15 +173,21 @@ def analyse_pdf(
 
     ai_wanted = getattr(settings, "split_ai_review_enabled", False) if use_ai is None else use_ai
     if ai_wanted and (proposal.is_split or proposal.needs_review or feedback):
+        ask = splitter or ai_split
         if owner_allows_ai is None:
-            owner_allows_ai = ai_enabled_for_file(file_id)
+            owner_allows_ai = people_decide_ai(file_id, texts)
+            if owner_allows_ai is None:
+                owner_allows_ai = ai_enabled_for_file(file_id)
+            elif owner_allows_ai:
+                # The task started before anybody knew whom the pages are for, so its guard may still block AI.
+                ask = _allowed(ask)
         if not owner_allows_ai:
             values["detail"] = "ai_disabled_for_account"
             return values
         rule_parts = [(p.start_page, p.end_page) for p in proposal.parts]
         extra = {"feedback": feedback} if feedback else {}
         try:
-            result = (splitter or ai_split)(texts, rule_parts, **extra)
+            result = ask(texts, rule_parts, **extra)
         except Exception as exc:  # noqa: BLE001 - keep the rule proposal, a person decides
             logger.warning("AI split review failed for file_id=%s: %s", file_id, type(exc).__name__)
             values["status"] = STATUS_NEEDS_REVIEW
@@ -188,7 +197,7 @@ def analyse_pdf(
         votes = [result.parts]
         for _ in range(max(ai_votes, 1) - 1):
             try:
-                again = (splitter or ai_split)(texts, rule_parts, **extra)
+                again = ask(texts, rule_parts, **extra)
             except Exception as exc:  # noqa: BLE001 - an unusable second answer counts as disagreement
                 logger.warning("AI split vote failed for file_id=%s: %s", file_id, type(exc).__name__)
                 agree = False
@@ -214,6 +223,16 @@ def analyse_pdf(
             "detail": ("ai_page_ocr" if ocr_used else "ai") + ("" if agree else "_disagree"),
         }
     return values
+
+
+def _allowed(ask: Callable[..., AISplitResult]) -> Callable[..., AISplitResult]:
+    """Return *ask* so that it runs although the guard of the running task blocks AI."""
+
+    def run(*args: Any, **kwargs: Any) -> AISplitResult:
+        with ai_blocked_scope(False):
+            return ask(*args, **kwargs)
+
+    return run
 
 
 def _rule_values(proposal: SplitProposal) -> dict:

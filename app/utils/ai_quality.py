@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.utils.ai_consent import ai_allowed_for
+from app.utils.ai_consent import ai_allowed_for, files_allowing_ai
 from app.utils.user_ai import effective_ai_config
 
 _KEYS = ("standard", "gruendlich", "maximal")
@@ -105,9 +105,16 @@ def quality_info(db: Session, records: Iterable[Any]) -> dict[int, dict[str, Any
             # An unreadable own key must not offer an instance upgrade.
             return True
 
+    records = list(records)
+    # For documents of a Tribe's shared intake the recipients decide, so they are looked up one by one.
+    intake = {record.id for record in records if getattr(record, "tribe_intake", False) is True}
+    intake_allowed = files_allowing_ai(intake, db)
     result = {}
     for record in records:
-        ok = not record.ai_source_locked and allowed(record.owner_id, record.source_integration_id, record.tribe_id)
+        if record.id in intake:
+            ok = record.id in intake_allowed
+        else:
+            ok = not record.ai_source_locked and allowed(record.owner_id, record.source_integration_id, record.tribe_id)
         own = ok and own_key(record.owner_id, record.tribe_id)
         level = current_level(record)
         result[record.id] = {
