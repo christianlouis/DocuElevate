@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- version list -->
 
+## v0.276.47 (2026-12-24)
+
+### Features
+
+- **integrations**: Add an outgoing webhook as a destination
+  ([#1911](https://github.com/christianlouis/DocuElevate/pull/1911),
+  [`c070d8b`](https://github.com/christianlouis/DocuElevate/commit/c070d8b1495fc5eac94bed09b9e428dab384151f))
+
+
 ## v0.276.46 (2026-12-24)
 
 ### Features
