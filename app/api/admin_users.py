@@ -17,8 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
+from app.middleware.audit_log import get_client_ip
 from app.models import FileRecord, LocalUser, UserProfile
+from app.services.second_factor import remove_all
 from app.services.subscription_end import SubscriptionNotEnded, end_own_subscription, end_payments, tell_new_contacts
+from app.utils.audit_service import record_event
 from app.utils.i18n import detect_language, translate
 from app.utils.local_auth import generate_token, hash_password, send_password_reset_email
 
@@ -463,6 +466,7 @@ def delete_local_user(request: Request, local_user_id: int, db: DbSession, _admi
         db.delete(profile)
 
     try:
+        remove_all(db, int(user.id))
         db.delete(user)
         db.commit()
     except Exception:
@@ -604,6 +608,35 @@ def admin_set_password(
 
     logger.info("[SECURITY] ADMIN_SET_PASSWORD user=%s admin=%s", user.email, _admin.get("email", "unknown"))
     return {"updated": True, "email": user.email}
+
+
+@router.post("/local/{local_user_id}/reset-second-factor", summary="Remove a user's second factor and passkeys")
+def admin_reset_second_factor(
+    request: Request, local_user_id: int, db: DbSession, admin: AdminUser
+) -> dict[str, bool | str]:
+    """Remove authenticator app, recovery codes and passkeys of a local user who is locked out.
+
+    The password stays as it is. Somebody who lost the device should also get a new one.
+
+    Raises:
+        404: Local user not found.
+    """
+    user = db.query(LocalUser).filter(LocalUser.id == local_user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Local user not found.")
+    remove_all(db, local_user_id)
+    db.commit()
+    record_event(
+        db,
+        action="second_factor.admin_reset",
+        user=str(admin.get("email") or admin.get("id") or "unknown"),
+        resource_type="user",
+        resource_id=str(user.email),
+        ip_address=get_client_ip(request),
+        severity="warning",
+    )
+    logger.info("[SECURITY] ADMIN_RESET_SECOND_FACTOR local_user_id=%d", local_user_id)
+    return {"reset": True, "email": str(user.email)}
 
 
 @router.get("/{user_id:path}", summary="Get details for a single user")

@@ -2208,6 +2208,31 @@ See the [Database Configuration Guide](DatabaseConfiguration.md#backup-procedure
 | `BACKUP_MIN_FREE_BYTES`        | Free-space reserve on the backup filesystem. `0` automatically reserves 10%, capped at 1 GiB. | `0` |
 | `BACKUP_MAX_LOCAL_BYTES`       | Local-backup byte budget. `0` automatically limits backups to 25% of the filesystem.         | `0` |
 
+#### External copies of new originals
+
+A file backup usually runs once per night, so a storage failure can cost a day of new documents. With this switch every
+new original is copied to S3-compatible storage about a minute after it arrived. It is off by default.
+
+| **Variable** | **Description** | **Default** |
+|---|---|---|
+| `ORIGINAL_COPY_DESTINATION` | `s3` uses `AWS_*` and `S3_BUCKET_NAME`, `s3_secondary` uses `S3_SECONDARY_*`. The destination does not have to be enabled for deliveries. Empty: off. | *(empty)* |
+| `ORIGINAL_COPY_FOLDER` | Folder in the bucket. Below it the copies keep their path in `WORKDIR`. | `docuelevate-originals` |
+
+- Switching it on also copies the documents of the last seven days. Older ones belong in the regular file backup.
+- After an outage the waiting documents are caught up. If one waits for more than an hour, the worker logs an error, and
+  **Admin → Backup** shows a warning.
+- The copy stays as long as the document, also while it is in the trash. When the document or the account is deleted for
+  good, the copy goes within minutes, even if the switch is off by then. Keep the credentials until **Admin → Backup**
+  shows no copies any more.
+- DocuElevate does not encrypt the files itself. Use a private bucket whose provider encrypts stored data.
+- The service appears on the page "Data processors" while the switch is on.
+- Do not deliver documents into the same folder.
+- Check the bucket for lifecycle rules. A rule that moves files to an archive class such as Glacier makes
+  `restore-originals` fail until the files are requested back.
+- The worker with the queue `upload_maintenance` needs `WORKDIR` and the credentials.
+
+To get missing originals back, see [`restore-originals`](CLIGuide.md#restore-originals-fetch-missing-originals-from-their-external-copies).
+
 **Retention schedule:**
 
 | Tier    | Frequency        | Default retention | Coverage     |

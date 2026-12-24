@@ -1,0 +1,129 @@
+{% extends "account/_layout.html" %}
+{% block title %}{{ _("account.nav.security") }} - DocuElevate{% endblock %}
+{% block head_extra %}{{ super() }}<script src="/static/js/passkey.js"></script><script src="/static/js/account-security.js"></script>{% endblock %}
+
+{% block account_content %}
+{% import "components/ui.html" as ui %}
+{% set field = "mt-1 block w-full max-w-sm rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900" %}
+
+{# Asks for the password below the button that was pressed. ``when`` is an Alpine expression, ``id`` a fixed name. #}
+{% macro ask_password(id, when) %}
+<template x-if="{{ when }}">
+  <form class="mt-4" @submit.prevent="run()">
+    <input type="text" autocomplete="username" value="{{ (request.session.get('user') or {}).get('email', '') }}" class="hidden" aria-hidden="true" tabindex="-1" readonly>
+    <label for="password-{{ id }}" class="block text-sm font-medium text-gray-700">{{ _("security.password") }}</label>
+    <input id="password-{{ id }}" type="password" required maxlength="128" autocomplete="current-password" x-model="password" x-init="$el.focus()" class="{{ field }}">
+    <div class="mt-3 flex flex-wrap gap-2">
+      {{ ui.button(_("security.continue"), type="submit", attrs={":disabled": "busy"}) }}
+      {{ ui.button(_("common.cancel"), variant="secondary", attrs={"@click": "ask('')"}) }}
+    </div>
+  </form>
+</template>
+{% endmacro %}
+
+<div class="max-w-4xl" x-data="accountSecurity(JSON.parse($refs.texts.textContent))" x-init="load()">
+  <script type="application/json" x-ref="texts">{{ {
+    "failed": _("security.failed"),
+    "never": _("security.never"),
+    "wrong_password": _("security.wrong_password"),
+    "wrong_code": _("auth.second_factor_wrong"),
+    "too_many": _("security.too_many"),
+    "too_many_attempts": _("auth.too_many_attempts"),
+    "not_accepted": _("security.passkey_failed"),
+    "on": _("security.now_on"),
+    "off": _("security.now_off"),
+    "passkey_added": _("security.passkey_added"),
+    "passkey_removed": _("security.passkey_removed"),
+    "copied": _("security.copied"),
+  } | tojson }}</script>
+  {{ ui.page_header(_("account.nav.security"), subtitle=_("security.intro"), icon="fas fa-lock") }}
+  <div x-ref="messages" class="scroll-mt-24">
+  <p role="status" x-show="status" x-text="status" class="mb-4 text-sm text-gray-700" x-cloak></p>
+  <p role="alert" x-show="error" x-text="error" class="mb-4 break-words text-sm text-red-700" x-cloak></p>
+  </div>
+  <p x-show="loading" class="text-sm text-gray-500">{{ _("common.loading") }}</p>
+
+  <div x-show="!loading && state && !state.local_account" x-cloak>
+    {% call ui.card() %}<p class="text-sm text-gray-700">{{ _("security.not_local") }}</p>{% endcall %}
+  </div>
+
+  <div x-show="state && state.local_account" x-cloak>
+  {% call ui.card(_("security.passkeys"), extra_class="mb-6") %}
+    <p class="text-sm text-gray-600">{{ _("security.passkeys_text") }}</p>
+    <ul class="mt-4 divide-y divide-gray-200" x-show="state?.passkeys?.length">
+      <template x-for="one in state?.passkeys || []" :key="one.id">
+        <li class="py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="break-words text-sm font-medium text-gray-900" x-text="one.name"></p>
+              <p class="text-xs text-gray-500">{{ _("security.added") }} <span x-text="date(one.created_at)"></span> · {{ _("security.last_used") }} <span x-text="date(one.last_used_at)"></span></p>
+            </div>
+            {{ ui.button(_("security.remove"), variant="secondary", size="sm",
+                         attrs={"@click": "ask('remove', one.id)", ":disabled": "busy", ":aria-label": "$el.textContent.trim() + ': ' + one.name"}) }}
+          </div>
+          {{ ask_password("remove", "asking === 'remove' && target === one.id") }}
+        </li>
+      </template>
+    </ul>
+    <p class="mt-4 text-sm text-gray-700" x-show="!canAddPasskey">{{ _("security.passkeys_unavailable") }}</p>
+    <div class="mt-4" x-show="canAddPasskey && asking !== 'passkey'">
+      {{ ui.button(_("security.passkey_add"), icon="fas fa-fingerprint", attrs={"@click": "ask('passkey')", ":disabled": "busy"}) }}
+    </div>
+    <div class="mt-4" x-show="asking === 'passkey'">
+      <label for="passkey-name" class="block text-sm font-medium text-gray-700">{{ _("security.passkey_name") }}</label>
+      <input id="passkey-name" type="text" maxlength="80" x-model="name" placeholder="{{ _('security.passkey_name_example') }}" class="{{ field }}">
+      {{ ask_password("passkey", "asking === 'passkey'") }}
+    </div>
+  {% endcall %}
+
+  {% call ui.card(_("security.totp"), extra_class="mb-6") %}
+    <p class="text-sm text-gray-600">{{ _("security.totp_text") }}</p>
+    <p class="mt-3 text-sm font-medium text-gray-900" x-text="state?.totp_enabled ? {{ _("security.is_on") | tojson | forceescape }} : {{ _("security.is_off") | tojson | forceescape }}"></p>
+
+    <div class="mt-4" x-show="!state?.totp_enabled && !setup && asking !== 'start'">
+      {{ ui.button(_("security.totp_set_up"), icon="fas fa-mobile-alt", attrs={"@click": "ask('start')", ":disabled": "busy"}) }}
+    </div>
+    {{ ask_password("start", "asking === 'start'") }}
+
+    <template x-if="setup">
+      <form class="mt-4" @submit.prevent="confirmCode()">
+        <p class="text-sm text-gray-700">{{ _("security.totp_scan") }}</p>
+        <img :src="setup.qr_code" alt="{{ _('security.totp_qr') }}" class="mt-3 h-48 w-48 rounded bg-white p-2">
+        <p class="mt-3 text-sm text-gray-600">{{ _("security.totp_secret") }}</p>
+        <p class="mt-1 break-all font-mono text-sm text-gray-900" x-text="setup.secret"></p>
+        <label for="totp-code" class="mt-4 block text-sm font-medium text-gray-700">{{ _("security.totp_code") }}</label>
+        <input id="totp-code" type="text" inputmode="numeric" required maxlength="10" autocomplete="one-time-code" x-model="code" class="{{ field }}">
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("security.totp_confirm"), type="submit", attrs={":disabled": "busy"}) }}
+          {{ ui.button(_("common.cancel"), variant="secondary", attrs={"@click": "setup = null"}) }}
+        </div>
+      </form>
+    </template>
+
+    <template x-if="recovery.length">
+      <div class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4" tabindex="-1" x-init="$el.focus()">
+        <p class="text-sm font-medium text-amber-900">{{ _("security.recovery_once") }}</p>
+        <ul class="mt-3 grid gap-1 font-mono text-sm text-gray-900 sm:grid-cols-2">
+          <template x-for="one in recovery" :key="one"><li x-text="one"></li></template>
+        </ul>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {{ ui.button(_("security.copy"), variant="secondary", size="sm", icon="fas fa-copy", attrs={"@click": "copyCodes()"}) }}
+          {{ ui.button(_("security.recovery_saved"), size="sm", attrs={"@click": "recovery = []"}) }}
+        </div>
+      </div>
+    </template>
+
+    <div x-show="state?.totp_enabled">
+      <p class="mt-2 text-sm text-gray-600">{{ _("security.recovery_left") }} <span x-text="state?.recovery_codes_left"></span></p>
+      <div class="mt-4 flex flex-wrap gap-2" x-show="asking !== 'codes' && asking !== 'off'">
+        {{ ui.button(_("security.recovery_new"), variant="secondary", attrs={"@click": "ask('codes')", ":disabled": "busy"}) }}
+        {{ ui.button(_("security.totp_off"), variant="danger", attrs={"@click": "ask('off')", ":disabled": "busy"}) }}
+      </div>
+      <p class="mt-4 text-sm text-gray-700" x-show="asking === 'codes'">{{ _("security.recovery_new_hint") }}</p>
+      <p class="mt-4 text-sm text-gray-700" x-show="asking === 'off'">{{ _("security.totp_off_hint") }}</p>
+      {{ ask_password("change", "asking === 'codes' || asking === 'off'") }}
+    </div>
+  {% endcall %}
+  </div>
+</div>
+{% endblock %}

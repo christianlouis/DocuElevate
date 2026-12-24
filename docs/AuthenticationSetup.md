@@ -189,6 +189,37 @@ Expired sessions are automatically cleaned up by a periodic background task.
 | `DELETE` | `/api/sessions/{id}` | Revoke a single session |
 | `POST` | `/api/sessions/revoke-all` | Revoke all sessions for the current user |
 
+## Passkeys and Second Factor
+
+People with a local account (`MULTI_USER_ENABLED=True`) can protect it under **Account → Sign-in and security**
+(`/account/security`). Both are voluntary, and there is nothing to configure.
+
+- **Passkey:** sign in with fingerprint, face or device PIN instead of the password. No second step follows, because the
+  device already checks the person. Each account can have up to 20 passkeys.
+- **Second factor:** after the password, DocuElevate asks for a six-digit code from an authenticator app. Switching it on
+  shows ten recovery codes once. Each works one time, for example after losing the phone.
+
+Every change asks for the password again. API tokens cannot change these settings.
+
+| What | Rule |
+|------|------|
+| Address for passkeys | Taken from `PUBLIC_BASE_URL`, otherwise `https://EXTERNAL_HOSTNAME`. It must be HTTPS with a host name; an IP address does not work. `localhost` works for development. If the host name changes, everybody has to add their passkeys again. |
+| Wrong codes | Five wrong codes end the sign-in. After five in a row the authenticator codes rest for 15 minutes, later up to one hour. Recovery codes and passkeys keep working. |
+| Lost phone, no recovery codes | An admin opens the account under **Administration → Users** and selects **Reset second step**. This removes the authenticator, the recovery codes and all passkeys. The password stays. |
+| Changed `SESSION_SECRET` | The stored authenticator keys are encrypted with it. Rotate it as described in the [Credential Rotation Guide](CredentialRotationGuide.md); otherwise people need a recovery code or a reset. |
+
+Some sign-ins do not ask for the second factor: Google, Apple and other providers (set it up there), `ADMIN_USERNAME`
+with `ADMIN_PASSWORD`, and the operator's one-time password from `docuelevate emergency-login`. API tokens and phones
+that are already connected also keep working.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/account/security` | What is set up for the own account |
+| `POST` | `/api/account/security/totp/start`, `/totp/confirm`, `/totp/disable` | Set the authenticator app up, switch it on or off |
+| `POST` | `/api/account/security/recovery-codes` | Replace the recovery codes |
+| `POST` | `/api/account/security/passkeys/options`, `/passkeys`, `/passkeys/{id}/remove` | Add or remove a passkey |
+| `POST` | `/api/admin/users/local/{id}/reset-second-factor` | Reset an account (admin) |
+
 ## QR Code Login
 
 QR code login allows users to authenticate a mobile device by scanning a QR code displayed in the web UI, without manually entering credentials on the phone.
@@ -229,7 +260,7 @@ QR code login allows users to authenticate a mobile device by scanning a QR code
 ## Troubleshooting Authentication Issues
 
 - **Single sign-on is down and you need to get in as admin:** create a one-time password in a shell of the application with
-  `docuelevate emergency-login`. See the [CLI guide](CLIGuide.md).
+  `python -m app.cli emergency-login`. See the [CLI guide](CLIGuide.md).
 
 If you encounter issues with authentication:
 

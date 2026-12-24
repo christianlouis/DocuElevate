@@ -31,11 +31,23 @@ def remote_mcp_available() -> bool:
     return bool(settings.mcp_remote_enabled and settings.auth_enabled)
 
 
+def local_accounts_available() -> bool:
+    """Return whether people sign in with accounts of this instance (second factor and passkeys, #1710)."""
+    return bool(settings.auth_enabled and settings.multi_user_enabled)
+
+
 def mail_address_available() -> bool:
     """Return whether people can have their own mail address for documents (#1557)."""
     from app.services.inbound_addresses import available
 
     return available()
+
+
+def logins_available() -> bool:
+    """Return whether people can connect a sign-in with Google and the like to their account."""
+    from app import auth
+
+    return bool(settings.auth_enabled and auth.SOCIAL_PROVIDERS)
 
 
 @dataclass(frozen=True)
@@ -68,6 +80,8 @@ ACCOUNT_AREA_NAV: tuple[AccountNavGroup, ...] = (
         "main",
         (
             AccountNavItem("profile", "/account/profile", "fas fa-user-circle"),
+            AccountNavItem("logins", "/account/logins", "fas fa-right-to-bracket", enabled=logins_available),
+            AccountNavItem("security", "/account/security", "fas fa-lock", enabled=local_accounts_available),
             AccountNavItem("privacy", "/account/privacy", "fas fa-user-shield"),
             AccountNavItem("pdf_passwords", "/account/pdf-passwords", "fas fa-file-pdf"),
             AccountNavItem("separator_sheets", "/account/separator-sheets", "fas fa-qrcode"),

@@ -1669,6 +1669,18 @@ class Settings(BaseSettings):
         ge=0,
         description="Remote weekly backups to keep. 0 uses BACKUP_RETAIN_WEEKLY.",
     )
+    # External copy of each new original right after intake (#1829). Empty = off.
+    original_copy_destination: Literal["", "s3", "s3_secondary"] = Field(
+        default="",
+        description=(
+            "Copy each new original document to external storage within about a minute. 's3' uses the AWS_* and "
+            "S3_BUCKET_NAME settings, 's3_secondary' the S3_SECONDARY_* settings. Empty (default): off."
+        ),
+    )
+    original_copy_folder: str = Field(
+        default="docuelevate-originals",
+        description="Folder in the bucket for the external copies of new originals. Default: 'docuelevate-originals'.",
+    )
     # Retention counts (number of snapshots to keep per tier)
     backup_retain_hourly: int = Field(
         default=96,

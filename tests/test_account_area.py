@@ -21,8 +21,14 @@ _ROOT = Path(__file__).resolve().parent.parent
 _TRANSLATIONS = _ROOT / "frontend" / "translations"
 _USER = {"id": "u1", "sub": "u1", "email": "user@example.com", "name": "User One"}
 
-# Every section that renders inside the account frame for a signed-in user.
-_SECTIONS = [item.path for group in ACCOUNT_AREA_NAV for item in group.items if item.path != "/account/delete"]
+# Every section that renders inside the account frame for a signed-in user. The sign-ins need a provider and an account:
+# see test_account_logins.py.
+_SECTIONS = [
+    item.path
+    for group in ACCOUNT_AREA_NAV
+    for item in group.items
+    if item.path not in ("/account/delete", "/account/logins")
+]
 
 # (module, handler) of every login-protected account page.
 _GUARDED_VIEWS = [
@@ -31,6 +37,8 @@ _GUARDED_VIEWS = [
     ("app.views.account", "post_out", "/account/post-out"),
     ("app.views.profile", "profile_page", "/account/profile"),
     ("app.views.privacy_rules", "privacy_rules_page", "/account/privacy"),
+    ("app.views.account_logins", "logins_page", "/account/logins"),
+    ("app.views.account", "security_page", "/account/security"),
     ("app.views.account", "pdf_passwords_page", "/account/pdf-passwords"),
     ("app.views.account", "separator_sheets_page", "/account/separator-sheets"),
     ("app.views.tribes", "tribes_page", "/account/tribes"),
@@ -139,7 +147,7 @@ def test_section_renders_inside_the_account_frame(client, path):
         patch.object(settings, "inbound_mail_address_pattern", "{name}@inbox.example.com"),
         patch.object(settings, "inbound_mail_secret", "0123456789abcdef"),
         patch.object(settings, "mcp_remote_enabled", True),
-        patch.object(settings, "auth_enabled", path == "/account/assistants"),
+        patch.object(settings, "auth_enabled", path in ("/account/assistants", "/account/security")),
         patch.object(settings, "public_base_url", "https://docs.example.com"),
     ):
         response = client.get(path, follow_redirects=False)
